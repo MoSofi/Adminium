@@ -21,7 +21,15 @@
  *   memory only, under a hash with a key made at start, so no address is
  *   kept even there; at most {@link DEDUPE_MAX} entries, the oldest let go
  *   first, from the front (a mark seen again moves to the back), so a full
- *   map costs one step a view, never a walk;
+ *   map costs one step a view, never a walk. A browser that objected ("Don't
+ *   measure my visits", or Global Privacy Control or Do Not Track read as
+ *   that) is never marked: its plain view is counted with nothing of its
+ *   address used, and a reload may count twice;
+ * - a page change a site's own script told of (a page shown again from the
+ *   back-forward cache, `beacon`), unless the visitor said "yes" to the
+ *   `measure` group or is known to be outside the EU, the EEA, the UK and
+ *   Switzerland: a request whose only purpose is counting, sent by the
+ *   page's script, is held to the script's asking;
  * - a key the table cannot hold (an empty or too-long thing or place).
  *
  * A sent form (`form-sent`) is an event, not a view: every answer kept is
@@ -105,7 +113,7 @@ import { isPrefetch, isKnownBot } from './bots.js';
 import { browserOf, deviceOf, languageOf, systemOf } from './facets.js';
 import { isStaffRequest } from './leave-out.js';
 import { TRACKING_LEVELS, type TrackingLevel } from './level.js';
-import { trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
+import { knownOutsideStrict, trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
 import type { Newcomer, VisitorProof } from './visitor.js';
 
 /**
@@ -204,6 +212,8 @@ export interface CountInput {
    * look is kept (at the flush, never before the decision).
    */
   customer?: { entry: string; claimed: () => Promise<{ table: string; row: string } | null> } | undefined;
+  /** Told by the page's own script, not read by a page load (a site's page shown again from the back-forward cache). */
+  beacon?: boolean | undefined;
 }
 
 /** What a page's script measured of one visit: each value a bucket, at the thing's kind and door. */
@@ -440,10 +450,14 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     const asked: DecideRequest =
       deps.askOf !== undefined ? deps.askOf(input.request, proof) : { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
     if (snap.decide('views', door, asked) !== 'count') return;
+    // A count only the page's script sent: as the script's own measures are asked (see the header).
+    if (input.beacon === true && asked.choice?.groups?.measure !== 'yes' && !knownOutsideStrict(asked.country)) return;
     const at = now();
     if (kind !== 'form-sent') {
       if (isKnownBot(input.request.headers['user-agent']) || isPrefetch(input.request.headers)) return;
-      if (repeated(input, at)) return;
+      // A browser that objected is never marked by its address: its view counts, nothing more is made of it.
+      const objected = asked.choice?.optOut === true || snap.honoursGpc(asked);
+      if (!objected && repeated(input, at)) return;
     }
     const quarter = Math.floor(at / QUARTER_MS) * QUARTER_MS;
     const id = JSON.stringify([installId, kind, thing, place, quarter]);

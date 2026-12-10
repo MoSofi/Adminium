@@ -32,7 +32,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { countryOf } from './geo.js';
-import { sendsGpc, type Decision, type DecideRequest, type TrackingSnapshot, type VisitorChoice } from './signals.js';
+import { type Decision, type DecideRequest, type TrackingSnapshot, type VisitorChoice } from './signals.js';
 import { appendCookie, visitorProofOf, type VisitorProof } from './visitor.js';
 import { wordingVersion } from './wording.js';
 
@@ -257,7 +257,7 @@ export function choiceBlockOf(snapshot: TrackingSnapshot, door: DoorKey, asked: 
     if (mode === 'notice') notice = true;
     if (decision === 'ask' && group !== null) ask.add(group);
   }
-  const honoured = snapshot.tracking.leaveOut.honourGpc && sendsGpc(asked.headers);
+  const honoured = snapshot.honoursGpc(asked);
   return {
     ask: [...ask],
     groups: [...groups],

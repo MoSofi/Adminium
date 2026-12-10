@@ -136,8 +136,12 @@ describe('the block a page is told, and the decisions in it', () => {
     expect(block.ask.sort()).toEqual(['measure', 'remember']);
     expect(block.groups.sort()).toEqual(['measure', 'remember']);
     expect(block.footer).toBe(true);
-    expect(block.notice).toBe(true);
-    expect(block.decisions).toEqual({ views: 'count', visitors: 'count', referrer: 'count', measure: 'ask', perVisitor: 'ask' });
+    // The full referring address asks first, with the rest of its group: nothing tells.
+    expect(block.notice).toBe(false);
+    expect(block.decisions).toEqual({ views: 'count', visitors: 'count', referrer: 'ask', measure: 'ask', perVisitor: 'ask' });
+    // A measure set to tell (stricter than its class): the footer's line.
+    const telling = trackingSnapshot(setting(['views', 'visitors'], (one) => (one.signals.visitors.consent = 'notice')));
+    expect(choiceBlockOf(telling, 'pages', ask)).toMatchObject({ notice: true, decisions: { visitors: 'count' } });
     // Views alone: no footer, nothing asked.
     expect(choiceBlockOf(trackingSnapshot(setting(['views'])), 'pages', ask)).toMatchObject({ ask: [], groups: [], footer: false, notice: false, decisions: { views: 'count' } });
   });
@@ -145,15 +149,18 @@ describe('the block a page is told, and the decisions in it', () => {
   it('follows the visitor first, then GPC, then the asking', () => {
     const snap = trackingSnapshot(setting(['views', 'visitors', 'referrer', 'measure']));
     const gpc = { 'sec-gpc': '1' };
-    // GPC: a no for every measure that asks or tells; a totals measure is counted.
-    expect(choiceBlockOf(snap, 'pages', { headers: gpc, country: null, choice: {} }).decisions).toEqual({ views: 'count', visitors: 'count', referrer: 'skip', measure: 'skip' });
+    // GPC: "Don't measure my visits", every measure but plain views, totals included.
+    expect(choiceBlockOf(snap, 'pages', { headers: gpc, country: null, choice: {} })).toMatchObject({ gpc: true, decisions: { views: 'count', visitors: 'skip', referrer: 'skip', measure: 'skip' } });
     // An explicit yes overrides GPC; DNT reads as GPC does.
     expect(snap.decide('measure', 'pages', { headers: { dnt: '1' }, country: null, choice: { groups: { measure: 'yes' } } })).toBe('count');
     // "Don't measure my visits" stops everything but plain views, a yes included.
     expect(choiceBlockOf(snap, 'pages', { headers: {}, country: null, choice: { groups: { measure: 'yes' }, optOut: true } }).decisions).toEqual({ views: 'count', visitors: 'skip', referrer: 'skip', measure: 'skip' });
-    // GPC not honoured: notice counts, yes still asks.
-    const loose = trackingSnapshot(setting(['views', 'referrer', 'measure'], (one) => (one.leaveOut.honourGpc = false)));
-    expect(choiceBlockOf(loose, 'pages', { headers: gpc, country: null, choice: {} }).decisions).toEqual({ views: 'count', referrer: 'count', measure: 'ask' });
+    // GPC not honoured, a lowering: outside the strict countries the asking holds; inside, or unknown, GPC still stops all.
+    const loose = trackingSnapshot(setting(['views', 'visitors', 'referrer', 'measure'], (one) => (one.leaveOut.honourGpc = false)));
+    expect(choiceBlockOf(loose, 'pages', { headers: gpc, country: 'US', choice: {} })).toMatchObject({ gpc: false, decisions: { views: 'count', visitors: 'count', referrer: 'ask', measure: 'ask' } });
+    for (const country of ['FR', null]) {
+      expect(choiceBlockOf(loose, 'pages', { headers: gpc, country, choice: {} })).toMatchObject({ gpc: true, decisions: { views: 'count', visitors: 'skip', referrer: 'skip', measure: 'skip' } });
+    }
   });
 
   it('applies a lowering only outside the strict countries, unknown inside, never to a customer (O1 B)', () => {

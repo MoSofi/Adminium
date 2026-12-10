@@ -100,14 +100,15 @@ describe('the counter writes each breakdown that counts', () => {
     const written: ViewFacetCount[] = [];
     const tracking = trackingWith(['views', 'country', 'device', 'language', 'referrer'], 1);
     const snapshot = () => trackingSnapshot(tracking);
-    const arrivals = createArrivals({ snapshot });
+    // The full referring address asks first: this browser said yes to measuring the site.
+    const arrivals = createArrivals({ snapshot, askOf: (one) => ({ headers: one.headers, country: 'FR', choice: { groups: { measure: 'yes' } } }) });
     const counter = createViewCounter({
       add: async () => {},
       addFacets: async (counts) => void written.push(...counts),
       takeArrival: (one) => arrivals.take(one),
       zoneOf: async () => 'UTC',
       readTracking: async () => tracking,
-      askOf: (one) => ({ headers: one.headers, country: one.ip === '203.0.113.9' ? null : 'FR', choice: {} }),
+      askOf: (one) => ({ headers: one.headers, country: one.ip === '203.0.113.9' ? null : 'FR', choice: { groups: { measure: 'yes' } } }),
     });
     await counter.refresh();
     arrivals.note({ ip: '198.51.100.1', url: '/', headers: { ...request('198.51.100.1').headers, referer: 'https://blog.example/mugs/best' }, host: 'shop.example' }, ['pages']);

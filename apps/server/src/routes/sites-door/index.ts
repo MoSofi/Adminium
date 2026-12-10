@@ -54,8 +54,10 @@
  * page has: nothing. A page the browser shows again from its back-forward
  * cache makes no read; it sends `seen` with the page's id (a beacon, the
  * page's own origin only, its own bucket, at most 2 KiB), counted the same
- * way, and an id the published document has not is answered 204 with
- * nothing written. The counter decides the rest (`views/counter.ts`): what
+ * way where the visitor said yes to the `measure` group or is known to be
+ * outside the EU, the EEA, the UK and Switzerland (a request made only to
+ * count, by the page's script, is asked as the script is), and an id the
+ * published document has not is answered 204 with nothing written. The counter decides the rest (`views/counter.ts`): what
  * the setting counts at this site, bots, prefetches, a repeat within 30
  * minutes. What is counted is a read a browser made, not proof of a person.
  *
@@ -336,12 +338,15 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
       },
     );
 
-    /** One view of a site's page, by its id, at the site's own door; nothing for no page, or with no counter. */
-    async function countPage(request: FastifyRequest, appKey: string, page: string | null): Promise<void> {
+    /**
+     * One view of a site's page, by its id, at the site's own door; nothing for no page, or with no counter. `beacon`:
+     * told by the page's script (`seen`), which the counter holds to the script's asking.
+     */
+    async function countPage(request: FastifyRequest, appKey: string, page: string | null, beacon = false): Promise<void> {
       if (page === null || deps.views === undefined) return;
       const scope = await deps.scopes.scopeFor(appKey).catch(() => null);
       if (scope === null) return;
-      deps.views.count({ installId: scope.installId, kind: 'site-page', thing: page, door: siteDoor(appKey), request });
+      deps.views.count({ installId: scope.installId, kind: 'site-page', thing: page, door: siteDoor(appKey), request, ...(beacon ? { beacon: true } : {}) });
     }
 
     app.post(
@@ -379,7 +384,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         if (document === null) return unavailable(reply);
         // An id the published document has not: answered as any other, and nothing is written.
         const page = document.pages.some((one) => one.id === parsed.data.page) ? parsed.data.page : null;
-        await countPage(request, appKey, page);
+        await countPage(request, appKey, page, true);
         return reply.status(204).send();
       },
     );

@@ -2,13 +2,14 @@
 /**
  * `decide()` over every part that can change its answer: a measure off, a place's own value, a place left
  * out, views off, the class's asking, a place's and a region's asking, an unknown country, the O1 floor, a known
- * customer, the visitor's own choice, "Don't measure my visits", and GPC/DNT honoured or not.
+ * customer, the visitor's own choice, "Don't measure my visits", and GPC/DNT read as it, honoured or not (not
+ * honouring them stops at the strict regions' border).
  */
 import { describe, expect, it } from 'vitest';
 
 import { SIGNAL_IDS, freshTracking, trackingWith, type AnalyticsTracking, type ConsentMode, type SignalId } from '@adminium/meta';
 
-import { sendsGpc, trackingSnapshot, type DecideRequest } from '../src/views/signals.js';
+import { knownOutsideStrict, sendsGpc, trackingSnapshot, type DecideRequest } from '../src/views/signals.js';
 
 const T0 = 1_765_000_000_000;
 const plain: DecideRequest = { headers: {} };
@@ -41,16 +42,16 @@ describe('decide', () => {
     expect(doors.offered('source', 'site:marrow')).toBe(false);
     // A place may turn on what the server leaves off.
     const onHere = trackingSnapshot({ ...freshTracking(T0), doors: { 'site:marrow': { referrer: { on: true } } } });
-    expect(onHere.decide('referrer', 'site:marrow', plain)).toBe('count');
+    expect(onHere.decide('referrer', 'site:marrow', plain)).toBe('ask');
     expect(onHere.decide('referrer', 'pages', plain)).toBe('skip');
     expect(onHere.onAnywhere('referrer')).toBe(true);
   });
 
-  it('counts totals, tells for the referrer, and asks first for the script, remembering and a customer', () => {
+  it('counts totals, and asks first for the full referring address, the script, remembering and a customer', () => {
     const all = everything();
     for (const id of ['views', 'visitors', 'source', 'campaign', 'country', 'device', 'language'] as const) expect(all.decide(id, 'pages', plain), id).toBe('count');
-    expect(all.decide('referrer', 'pages', plain)).toBe('count');
-    for (const id of ['measure', 'clicks', 'appScreens', 'perVisitor', 'customer'] as const) expect(all.decide(id, 'pages', plain), id).toBe('ask');
+    for (const id of ['referrer', 'measure', 'clicks', 'appScreens', 'perVisitor', 'customer'] as const) expect(all.decide(id, 'pages', plain), id).toBe('ask');
+    expect(all.decide('referrer', 'pages', { headers: {}, choice: { groups: { measure: 'yes' } } })).toBe('count');
   });
 
   it('keeps a visitor\'s own answer per group, and "Don\'t measure my visits" stops all but plain views', () => {
@@ -60,24 +61,42 @@ describe('decide', () => {
     expect(all.decide('perVisitor', 'pages', said({ groups: { measure: 'yes' } }))).toBe('ask');
     expect(all.decide('perVisitor', 'pages', said({ groups: { remember: 'yes' } }))).toBe('count');
     expect(all.decide('referrer', 'pages', said({ groups: { measure: 'no' } }))).toBe('skip');
+    expect(all.decide('referrer', 'pages', said({ groups: { measure: 'yes' } }))).toBe('count');
     expect(all.decide('clicks', 'pages', said({ groups: { measure: 'no' } }))).toBe('skip');
     const optOut = said({ optOut: true, groups: { measure: 'yes' } });
     expect(all.decide('views', 'pages', optOut)).toBe('count');
     for (const id of SIGNAL_IDS.filter((one) => one !== 'views')) expect(all.decide(id, 'pages', optOut), id).toBe('skip');
   });
 
-  it('reads GPC or DNT as a "no" for every measure that asks, unless the visitor said yes, and only while honoured', () => {
+  it('reads GPC or DNT as "Don\'t measure my visits": every measure but plain views stops, unless its group said yes', () => {
     const all = everything();
-    expect(all.decide('source', 'pages', gpc)).toBe('count');
-    expect(all.decide('referrer', 'pages', gpc)).toBe('skip');
-    expect(all.decide('clicks', 'pages', gpc)).toBe('skip');
+    expect(all.decide('views', 'pages', gpc)).toBe('count');
+    for (const id of SIGNAL_IDS.filter((one) => one !== 'views')) {
+      expect(all.decide(id, 'pages', gpc), id).toBe('skip');
+      expect(all.decide(id, 'pages', { headers: { dnt: '1' }, country: 'US' }), id).toBe('skip');
+    }
     expect(all.decide('clicks', 'pages', { ...gpc, choice: { groups: { measure: 'yes' } } })).toBe('count');
-    expect(all.decide('referrer', 'pages', { headers: { dnt: '1' } })).toBe('skip');
-    const ignored = everything((tracking) => (tracking.leaveOut.honourGpc = false));
-    expect(ignored.decide('referrer', 'pages', gpc)).toBe('count');
-    expect(ignored.decide('clicks', 'pages', gpc)).toBe('ask');
+    expect(all.decide('referrer', 'pages', { ...gpc, choice: { groups: { measure: 'yes' } } })).toBe('count');
+    expect(all.decide('perVisitor', 'pages', { ...gpc, choice: { groups: { measure: 'yes' } } })).toBe('skip');
+    expect(all.honoursGpc(gpc)).toBe(true);
+    expect(all.honoursGpc(plain)).toBe(false);
     expect(sendsGpc({ 'sec-gpc': ['1'] })).toBe(true);
     expect(sendsGpc({ 'sec-gpc': '0', dnt: '0' })).toBe(false);
+  });
+
+  it('stops honouring GPC or DNT, a lowering, only for a visitor known to be outside the EU, EEA, UK and Switzerland', () => {
+    const ignored = everything((tracking) => (tracking.leaveOut.honourGpc = false));
+    expect(ignored.decide('source', 'pages', { ...gpc, country: 'US' })).toBe('count');
+    expect(ignored.decide('clicks', 'pages', { ...gpc, country: 'US' })).toBe('ask');
+    expect(ignored.honoursGpc({ ...gpc, country: 'US' })).toBe(false);
+    for (const country of ['DE', 'NO', 'GB', 'CH', null, 'zz']) {
+      expect(ignored.honoursGpc({ ...gpc, country }), String(country)).toBe(true);
+      expect(ignored.decide('source', 'pages', { ...gpc, country }), String(country)).toBe('skip');
+      expect(ignored.decide('views', 'pages', { ...gpc, country }), String(country)).toBe('count');
+    }
+    expect(knownOutsideStrict('US')).toBe(true);
+    expect(knownOutsideStrict('IE')).toBe(false);
+    expect(knownOutsideStrict(undefined)).toBe(false);
   });
 
   it('takes the first region rule that holds the country, and the strictest of all when the country is unknown', () => {

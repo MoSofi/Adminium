@@ -14,10 +14,12 @@
  * 3. **The floor (O1 B).** An asking below its class's (a lowering, made with the typed sentence) applies only to a
  *    visitor known to be outside the EU, the EEA, the UK and Switzerland; inside, or unknown, the class's asking holds.
  *    A known customer's activity is never counted without a "yes".
- * 4. **The visitor.** Their own choice first: "Don't measure my visits" stops every measure but plain views; a
- *    "yes" or "no" for the measure's group is kept. Then Global Privacy Control or Do Not Track, a "no" for every
- *    measure that asks at all (while the setting honours them). Then the asking: `none` counts; `notice` counts unless
- *    the visitor said no; `yes` counts only after a "yes", and asks while there is no answer.
+ * 4. **The visitor.** Their own choice first: "Don't measure my visits" stops every measure but plain views. Then
+ *    Global Privacy Control or Do Not Track, read as that same objection (Art. 21(5) GDPR): every measure but plain
+ *    views stops, unless the visitor said "yes" to that measure's group themselves. Not honouring them (a lowering)
+ *    takes effect only for a visitor known to be outside the strict regions, as every lowering does. Then the asking:
+ *    `none` counts; `notice` counts unless the visitor said no; `yes` counts only after a "yes", and asks while there is
+ *    no answer.
  *
  * The counter takes one frozen {@link TrackingSnapshot} per refresh (at most every 5 s), so every view of one request
  * is decided against the same setting.
@@ -71,6 +73,8 @@ export interface TrackingSnapshot {
   offered(signal: SignalId, door: DoorKey): boolean;
   /** Whether a measure is on anywhere: at the server or at any place. */
   onAnywhere(signal: SignalId): boolean;
+  /** Whether this request's Global Privacy Control or Do Not Track is read as its objection (see step 4). */
+  honoursGpc(request: Pick<DecideRequest, 'headers' | 'country'>): boolean;
   /** What is left out whatever is on: address ranges, query parameters, signed-in staff. */
   readonly leaveOut: LeaveOut;
 }
@@ -83,6 +87,17 @@ function deepFreeze<T>(value: T): T {
     for (const inner of Object.values(value as Record<string, unknown>)) deepFreeze(inner);
   }
   return value;
+}
+
+/** A country code as a decision reads it: two upper-case letters, else unknown (null). */
+function countryCode(country: string | null | undefined): string | null {
+  return typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
+}
+
+/** Whether a visitor is known to be outside the EU, the EEA, the UK and Switzerland: unknown counts as inside. */
+export function knownOutsideStrict(country: string | null | undefined): boolean {
+  const code = countryCode(country);
+  return code !== null && !STRICT.has(code);
 }
 
 /** A request's Global Privacy Control or Do Not Track. */
@@ -121,12 +136,15 @@ export function trackingSnapshot(tracking: AnalyticsTracking, opts: { noticeRead
   };
 
   const askingOf = (signal: SignalId, door: DoorKey, request: Pick<DecideRequest, 'country'>): ConsentMode => {
-    const country = typeof request.country === 'string' && /^[A-Z]{2}$/.test(request.country) ? request.country : null;
+    const country = countryCode(request.country);
     const def = SIGNALS[signal];
     const asking = askingFor(signal, door, country);
     // The floor (O1 B): a lowering stops at the border of the strict countries, and unknown is inside.
     return consentRank(asking) < consentRank(def.consent) && (country === null || STRICT.has(country) || def.class === 'known-person') ? def.consent : asking;
   };
+
+  // Not honouring GPC is a lowering: like every lowering, it stops at the border of the strict countries.
+  const honoursGpc = (request: Pick<DecideRequest, 'headers' | 'country'>): boolean => sendsGpc(request.headers) && (held.leaveOut.honourGpc || !knownOutsideStrict(request.country));
 
   const decide = (signal: SignalId, door: DoorKey, request: DecideRequest): Decision => {
     if (!offered(signal, door)) return 'skip';
@@ -134,17 +152,17 @@ export function trackingSnapshot(tracking: AnalyticsTracking, opts: { noticeRead
     const asking = askingOf(signal, door, request);
     const choice = request.choice ?? {};
     if (choice.optOut === true && signal !== 'views') return 'skip';
-    if (asking === 'none') return 'count';
     const said = def.group === null ? undefined : choice.groups?.[def.group];
-    if (said === 'yes') return 'count';
+    // GPC or DNT is "Don't measure my visits", unless the visitor said yes to this measure's group themselves.
+    if (signal !== 'views' && said !== 'yes' && honoursGpc(request)) return 'skip';
+    if (asking === 'none' || said === 'yes') return 'count';
     if (said === 'no') return 'skip';
-    if (held.leaveOut.honourGpc && sendsGpc(request.headers)) return 'skip';
     return asking === 'notice' ? 'count' : 'ask';
   };
 
   const onAnywhere = (signal: SignalId): boolean => held.signals[signal].on || Object.values(held.doors).some((door) => door?.[signal]?.on === true);
 
-  return { tracking: held, level: oldLevelOf(held), decide, askingOf, groupOf: (signal) => SIGNALS[signal].group, offered, onAnywhere, leaveOut: leaveOutOf(held) };
+  return { tracking: held, level: oldLevelOf(held), decide, askingOf, groupOf: (signal) => SIGNALS[signal].group, offered, onAnywhere, honoursGpc, leaveOut: leaveOutOf(held) };
 }
 
 /** Every measure that is on somewhere: what the counter's second pass compares. */

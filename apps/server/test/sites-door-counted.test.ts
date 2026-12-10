@@ -3,7 +3,8 @@
  * A SITE'S PAGES COUNTED (`routes/sites-door/index.ts`): the live document's read counts the page its
  * `?at=` address shows, as kind `site-page` at the site's own door; a preview, a HEAD, an address no page has and a
  * closed site count nothing. `POST …/seen` counts a page by its id from the site's own page alone, answers an id the
- * published document has not with 204 and nothing counted, weighs at most 2 KiB, and is never kept.
+ * published document has not with 204 and nothing counted, weighs at most 2 KiB, and is never kept; it is marked as the
+ * script's word, which the counter holds to a yes to measuring, or a visitor outside the strict countries.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -151,6 +152,8 @@ describe('the site door counts', () => {
     expect(answer.statusCode).toBe(200);
     expect(counted).toHaveLength(1);
     expect(counted[0]).toMatchObject({ installId: INSTALL, kind: 'site-page', thing: 'dish', door: 'site:bakery' });
+    // The page load itself: counted wherever views count, never held back as a script's word.
+    expect(counted[0]!.beacon).not.toBe(true);
     await app.close();
   });
 
@@ -182,6 +185,8 @@ describe('the site door counts', () => {
       ['site-page', 'menu', 'site:bakery'],
       ['site-page', 'home', 'site:bakery'],
     ]);
+    // Told by the page's own script: the counter counts it only after a yes to measuring, or outside the strict countries.
+    expect(counted.every((one) => one.beacon === true)).toBe(true);
     await app.close();
   });
 

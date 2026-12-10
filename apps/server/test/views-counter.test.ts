@@ -9,15 +9,21 @@
  * cannot hold is dropped; the repeat check is bounded; a flush writes one row
  * per (thing, kind, place, day) in the business's zone, never a zero, and two
  * flushes add, on all three engines; a failing store never reaches the door;
- * and a visitor's visits wait only at "Per visitor", never in a frame.
+ * a visitor's visits wait only at "Per visitor", never in a frame; a browser
+ * that objected (its own choice, GPC, DNT) has its plain views counted and
+ * nothing else kept, its address never marked; and a site's page its script
+ * told of counts only after a yes to measuring, or outside the strict
+ * countries.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { trackingWith, viewDaysRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type SignalId, type VisitInput } from '@adminium/meta';
+import { trackingWith, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type SignalId, type VisitInput } from '@adminium/meta';
 
+import { createArrivals } from '../src/views/arrival.js';
 import { BOT_MARKERS, isKnownBot, isPrefetch } from '../src/views/bots.js';
 import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, type CountInput } from '../src/views/counter.js';
 import type { TrackingLevel } from '../src/views/level.js';
+import { trackingSnapshot } from '../src/views/signals.js';
 import type { Newcomer } from '../src/views/visitor.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -364,6 +370,58 @@ describe('the view counter', () => {
     ]);
     expect(visits).toEqual([]);
   });
+
+  it('counts each plain view of a browser that objected, never marking its address; a reload of another counts once', async () => {
+    const views = createViewCounter({
+      add: async (count) => void written.push(count),
+      zoneOf: async () => 'UTC',
+      readTracking: async () => trackingWith(['views', 'visitors', 'country'], T0),
+      askOf: (request) => ({ headers: request.headers, country: 'FR', choice: request.ip === '198.51.100.1' ? { optOut: true } : {} }),
+      now: () => at,
+    });
+    await views.refresh();
+    for (let n = 0; n < 3; n += 1) {
+      // "Don't measure my visits", Global Privacy Control, Do Not Track: three reloads, three views.
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: req('198.51.100.1') });
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: req('198.51.100.2', CHROME, { 'sec-gpc': '1' }) });
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: req('198.51.100.3', CHROME, { dnt: '1' }) });
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: req('198.51.100.4') });
+    }
+    await views.flush();
+    // Nine views of the three that objected, one of the browser that reloaded.
+    expect(written).toEqual([{ installId: INSTALL, kind: 'page', thing: 'home', place: '', day: '2026-11-18', views: 10 }]);
+  });
+
+  it('counts a site\'s page its script told of only after a yes to measuring, or outside the strict countries', async () => {
+    let country: string | null = 'FR';
+    let measure: 'yes' | 'no' | undefined;
+    const views = createViewCounter({
+      add: async (count) => void written.push(count),
+      zoneOf: async () => 'UTC',
+      readTracking: async () => trackingWith(['views'], T0),
+      askOf: (request) => ({ headers: request.headers, country, choice: measure === undefined ? {} : { groups: { measure } } }),
+      now: () => at,
+    });
+    await views.refresh();
+    const seen = (ip: string, thing: string) => views.count({ installId: INSTALL, kind: 'site-page', thing, door: 'site:bakery', request: req(ip), beacon: true });
+    seen('198.51.100.1', 'fr');
+    country = null;
+    seen('198.51.100.2', 'unknown');
+    measure = 'no';
+    country = 'US';
+    seen('198.51.100.3', 'us-no');
+    measure = 'yes';
+    country = 'DE';
+    seen('198.51.100.4', 'de-yes');
+    measure = undefined;
+    country = 'US';
+    seen('198.51.100.5', 'us');
+    // The page load itself is no beacon: counted wherever views count.
+    country = 'FR';
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'fr-load', door: 'site:bakery', request: req('198.51.100.6') });
+    await views.flush();
+    expect(written.map((one) => one.thing).sort()).toEqual(['de-yes', 'fr-load', 'us', 'us-no']);
+  });
 });
 
 for (const engine of META_ENGINES) {
@@ -438,6 +496,48 @@ for (const engine of META_ENGINES) {
       expect(plain.pending().visitors).toBe(0);
       await plain.flush();
       expect((await salts.held()).map((one) => one.installId)).toEqual([INSTALL]);
+    });
+
+    it('keeps nothing of a browser that sends GPC or DNT but its plain view: no day\'s visitor, no breakdown, no arrival', async () => {
+      const facets = viewFacetsRepo(handle.meta);
+      const salts = viewSaltsRepo(handle.meta);
+      const sketches = viewVisitorsRepo(handle.meta);
+      const tracking = trackingWith(['views', 'visitors', 'source', 'campaign', 'country', 'device', 'language'], T0);
+      const snapshot = trackingSnapshot(tracking);
+      const askOf = (request: { headers: CountInput['request']['headers'] }) => ({ headers: request.headers, country: 'US', choice: {} });
+      const arrivals = createArrivals({ snapshot: () => snapshot, askOf, now: () => T0 });
+      const views = createViewCounter({
+        add: (count) => viewDaysRepo(handle.meta).add(count),
+        addFacets: (counts) => facets.add(counts),
+        visitors: { saltOf: (id, day) => salts.saltOf(id, day), merge: (key, sketch) => sketches.merge(key, sketch), forget: (id, today) => salts.forget(id, today) },
+        takeArrival: (request) => arrivals.take(request),
+        zoneOf: async () => 'UTC',
+        readTracking: async () => tracking,
+        askOf,
+        now: () => T0,
+      });
+      await views.refresh();
+      const page = (ip: string, extra: Record<string, string>) => ({ ...req(ip, CHROME, extra), host: 'shop.example', url: '/?utm_source=news' });
+      for (const [ip, extra] of [
+        ['198.51.100.1', { 'sec-gpc': '1' }],
+        ['198.51.100.2', { dnt: '1' }],
+      ] as const) {
+        arrivals.note({ ...page(ip, { ...extra, referer: 'https://blog.example/post' }), method: 'GET' }, ['pages']);
+        views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: page(ip, extra) });
+        expect(arrivals.take(page(ip, extra))).toBeNull();
+      }
+      await views.flush();
+      expect(await viewDaysRepo(handle.meta).read({ installId: INSTALL, kind: 'page', things: ['home'], from: '2026-11-18', to: '2026-11-18' })).toMatchObject([{ views: 2 }]);
+      expect(await handle.meta.db.selectFrom('adminium_view_facets').selectAll().execute()).toEqual([]);
+      expect(await handle.meta.db.selectFrom('adminium_view_visitors').selectAll().execute()).toEqual([]);
+      expect(await salts.held()).toEqual([]);
+      // The same view without the signal keeps each of them.
+      arrivals.note({ ...page('198.51.100.3', { referer: 'https://blog.example/post' }), method: 'GET' }, ['pages']);
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: page('198.51.100.3', {}) });
+      await views.flush();
+      const dims = (await handle.meta.db.selectFrom('adminium_view_facets').select('dim').execute()).map((row) => row.dim).sort();
+      expect(dims).toEqual(['browser', 'country', 'device', 'language', 'os', 'source', 'utm_campaign', 'utm_medium', 'utm_source']);
+      expect(await handle.meta.db.selectFrom('adminium_view_visitors').selectAll().execute()).toHaveLength(1);
     });
 
     it('writes a visitor\'s visits in the same flush, and drops those of a visitor gone since', async () => {
