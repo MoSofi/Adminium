@@ -71,7 +71,7 @@ const RAW: unknown = [
     date: '2026-12-10',
     title: 'Sites, the canvas and templates are on',
     summary:
-      'Sites, the Designer’s canvas and site templates are on for everyone, and Landing pages move to the site format. Sites now speak more than one language, show visitors more of your app, and let their forms write; the launch templates come with Adminium.',
+      'Sites, the Designer’s canvas and site templates are on for everyone, and Landing pages move to the site format. Sites now speak more than one language, show visitors more of your app, and let their forms write.',
     notice: {
       title: 'Before you upgrade',
       items: [
@@ -85,7 +85,7 @@ const RAW: unknown = [
       { tag: 'New', text: 'Sites, their canvas and templates are on by default: make a site in the Designer, remix a template from Studio › Templates or `adminium new --from`, and publish it when you are ready.' },
       { tag: 'New', text: 'A site can list more than one language, each with its own words, and the canvas edits it in each. Visitors see your opening hours, address and phone number, prices in their currency, and dark colours when their device asks for them.' },
       { tag: 'New', text: 'When a site’s form has nowhere to write, the Designer adds the forms entry it needs, and a refused Publish offers the same fix on the canvas.' },
-      { tag: 'New', text: 'Adminium’s launch site templates come inside the Docker image and the desktop app, so they can be listed and remixed while adminium.dev can’t be reached, and `adminium template preview` shows a template’s forms.' },
+      { tag: 'New', text: 'The Docker image and the desktop app can carry Adminium’s site templates, listed and remixed while adminium.dev can’t be reached (this release carries none yet), and `adminium template preview` shows a template’s forms.' },
       { tag: 'New', text: 'Landing pages move to the site format when their add-on updates to a version that asks for it; a version 1 copy of each is kept, and `adminium pages restore-v1` puts them back.' },
       { tag: 'Improved', text: '`adminium skin check` reads a skin’s CSS in the browsers you have installed by default, and says which one to install when `--browsers` asks for one you don’t have.' },
       { tag: 'Fixed', text: 'A Landing page moved to the site format looks as it did, at /x/pages/ and in a shop.' },

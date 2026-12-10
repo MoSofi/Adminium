@@ -113,7 +113,7 @@ describe('the site templates that come with Adminium', { timeout: 300_000 }, () 
   });
 
   it.skipIf(DIR === null)('are each pinned, and listed offline, said as bundled', async () => {
-    expect(BUNDLED_TEMPLATE_PINS.length).toBeGreaterThan(0);
+    // An empty pin list is a release with no template built in (release.yml says how): then none is listed.
     const { call } = await server(META_ENGINES.find((engine) => engine.name === 'sqlite')!);
     const listed = (await call('GET', '/api/v1/designer/templates')).body as { templates: { key: string; version: string; bundled?: boolean }[] };
     expect(listed.templates.map((one) => `${one.key}@${one.version}:${String(one.bundled)}`).sort()).toEqual(BUNDLED_TEMPLATE_PINS.map((pin) => `${pin.key}@${pin.version}:true`).sort());

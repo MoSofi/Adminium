@@ -16,8 +16,4 @@ export interface TemplatePin {
   integrity: string;
 }
 
-export const BUNDLED_TEMPLATE_PINS: readonly TemplatePin[] = [
-  { key: 'template-comb-clover', version: '1.0.0', integrity: 'sha512-/eh79vFw2Z6QceQNec3RbbATAJT30x0zc5KbeO9w1EUlcWThENZ4ZFpUTrEXBWhMJ9mD6dzZzxjIOgs+zBv/jw==' },
-  { key: 'template-crumb-kettle', version: '1.0.0', integrity: 'sha512-Y0FbC+3D1qTN1+kgAa3/N1GO7WbnAL9VOOBvlRRwNH0mm5Gr3VHvL55uxav8W6rwiGU/gNyxcftOLFxvXpjQRA==' },
-  { key: 'template-pizzeria-ventolina', version: '1.0.0', integrity: 'sha512-zWjoY30hrMrtkzqL+4NmgkzVFWro36YMV0ifFqlJjxSAARN3RK7Qcas4vMK5y1Xfd30d0CxuNyXfsga96o5xeg==' },
-];
+export const BUNDLED_TEMPLATE_PINS: readonly TemplatePin[] = [];
