@@ -9,7 +9,7 @@
 import { connectionTenantConfig, settingsRepo, viewDaysRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
-import { createViewCounter, type ViewCounter } from './counter.js';
+import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
 import { startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, type VisitorDoor } from './visitor.js';
 
@@ -63,10 +63,11 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
       if (visitors !== null) await visitors.admit(newcomers);
       return kept.addVisits(list);
     },
-    // Going down from "Per visitor", once more at this process's next flush.
+    // Going down from "Per visitor", once more at this process's next flush; or, at one place alone, its visits.
     dropVisitors: () => kept.deleteAll(),
+    dropDoorVisits: (door) => kept.deleteVisitsOfKinds(kindsOfDoor(door)),
     zoneOf: zoneOfInstall(meta, now),
-    readLevel: () => settings.get('privacy.tracking'),
+    readTracking: () => settings.get('analytics.tracking'),
     visitorOf: (request) => (visitors === null || request.protocol === undefined ? null : visitors.proofOf({ headers: request.headers as never, protocol: request.protocol })),
     now,
     onError: (error) => deps.log.warn({ err: error }, 'view counts could not be written; this minute is dropped'),

@@ -52,15 +52,26 @@
  * (`tracking.ts`); each process, at its next flush after it sees the level
  * go down, deletes them all once more ({@link ViewCounterDeps.dropVisitors}):
  * a process that wrote a visitor in the moment between the change and its
- * own reading of it leaves nothing behind.
+ * own reading of it leaves nothing behind. Remembering visitors turned off at
+ * one place alone deletes that place's visits the same way, twice
+ * ({@link ViewCounterDeps.dropDoorVisits}).
+ *
+ * ─── WHAT IS COUNTED (plan 89) ─────────────────────────────────────────────
+ * The setting is `analytics.tracking`, held as one frozen snapshot per read
+ * (`signals.ts`); "the level" is what it reads as (Off, Counts only, Per
+ * visitor) for what still asks a level. Every count asks `decide('views', …)`
+ * at its place (a landing page and a form block on it: `pages`; a form on its
+ * own page or in a frame, and a sent form: `forms`), and every visit
+ * `decide('perVisitor', …)` with the visitor's cookie as their "yes".
  */
 import { createHmac, randomBytes } from 'node:crypto';
 
-import type { VisitInput } from '@adminium/meta';
+import { trackingWith, type AnalyticsTracking, type DoorKey, type VisitInput } from '@adminium/meta';
 
 import { ipv6Network, rateAddress } from '../public-api/limiter.js';
 import { isPrefetch, isKnownBot } from './bots.js';
 import { TRACKING_LEVELS, type TrackingLevel } from './level.js';
+import { trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
 import type { Newcomer, VisitorProof } from './visitor.js';
 
 /** What is counted: a landing page, a form on its own page or in a frame, a form block opened on a page, a form sent. */
@@ -80,6 +91,21 @@ export const LEVEL_FRESH_MS = 5_000;
 /** The longest thing and place a count keeps (the table's widths). */
 const THING_MAX = 64;
 const INSTALL_MAX = 64;
+
+/** The public place a kind is counted at (plan 89's doors): a form block opened on a landing page is the page's. */
+export function doorOfKind(kind: ViewKind): DoorKey {
+  return kind === 'page' || kind === 'form-opened' ? 'pages' : 'forms';
+}
+
+/** The kinds counted at a place: whose visits go when remembering visitors is turned off there. */
+export function kindsOfDoor(door: DoorKey): ViewKind[] {
+  return VIEW_KINDS.filter((kind) => doorOfKind(kind) === door);
+}
+
+/** What an old level counts, as a setting (a counter given a level rather than the setting: tests, and `setLevel`). */
+export function trackingOfLevel(level: TrackingLevel): AnalyticsTracking {
+  return trackingWith(level === 'off' ? [] : level === 'counts' ? ['views'] : ['views', 'perVisitor'], null);
+}
 
 /** A quarter of an hour: every time zone's offset from UTC is a whole number of them. */
 const QUARTER_MS = 15 * 60_000;
@@ -118,6 +144,10 @@ export interface ViewCounter {
   level(): TrackingLevel;
   /** The level changed here (the Privacy page's save): used at once. */
   setLevel(level: TrackingLevel): void;
+  /** What is counted, as this process holds it. */
+  snapshot(): TrackingSnapshot;
+  /** What is counted changed here (Tracking's save): used at once. */
+  setTracking(tracking: AnalyticsTracking): void;
   /** Read the level again from the settings. */
   refresh(): Promise<TrackingLevel>;
   /** The level, read again from the settings when what is held is older than {@link LEVEL_FRESH_MS}. */
@@ -137,10 +167,14 @@ export interface ViewCounterDeps {
   addVisits?: ((visits: readonly VisitInput[], newcomers: readonly Newcomer[]) => Promise<number>) | undefined;
   /** Deletes every visitor and visit: the second pass after the level went down from "Per visitor". */
   dropVisitors?: (() => Promise<unknown>) | undefined;
+  /** Deletes one place's visits: the second pass after remembering visitors was turned off there alone. */
+  dropDoorVisits?: ((door: DoorKey) => Promise<unknown>) | undefined;
   /** The business's time zone for an install's things: its database's zone, else UTC. */
   zoneOf: (installId: string) => Promise<string>;
-  /** The level, read from the settings. */
-  readLevel: () => Promise<TrackingLevel>;
+  /** What is counted, read from the settings (`analytics.tracking`). */
+  readTracking?: (() => Promise<AnalyticsTracking>) | undefined;
+  /** The old level, read from the settings: used when {@link readTracking} is not given. */
+  readLevel?: (() => Promise<TrackingLevel>) | undefined;
   /** What the request's visitor cookie proves, or null. Read only at "Per visitor", never in a frame. */
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
   now?: () => number;
@@ -178,12 +212,19 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   };
   // The repeat check's hashes are keyed by bytes made at start: no address is kept, even in memory.
   const dedupeKey = randomBytes(32);
-  let current: TrackingLevel = 'counts';
+  let held: TrackingSnapshot = trackingSnapshot(trackingOfLevel('counts'));
+  const readSetting = async (): Promise<AnalyticsTracking> => {
+    if (deps.readTracking !== undefined) return deps.readTracking();
+    if (deps.readLevel !== undefined) return trackingOfLevel(await deps.readLevel());
+    throw new Error('A view counter needs readTracking or readLevel.');
+  };
   /** When the level was last read from the settings, and the read under way. */
   let readAt = Number.NEGATIVE_INFINITY;
   let reading: Promise<TrackingLevel> | null = null;
   /** Set when this process saw the level go down from "Per visitor": its next flush deletes every visitor once more. */
   let wentDown = false;
+  /** Places where remembering visitors went off alone: their visits go once more at the next flush. */
+  let doorsDown = new Set<DoorKey>();
   let counts = new Map<string, Pending>();
   let visits: VisitInput[] = [];
   let newcomers = new Map<string, Newcomer>();
@@ -214,11 +255,18 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   }
 
   function countOne(input: CountInput): void {
-    if (current === 'off') return;
+    const snap = held;
+    if (snap.level === 'off') return;
     const { installId, kind, thing } = input;
     const place = input.place ?? '';
     if (installId === undefined || installId === '' || installId.length > INSTALL_MAX) return;
     if (!KINDS.has(kind) || thing === '' || thing.length > THING_MAX || place.length > THING_MAX) return;
+    const door = doorOfKind(kind);
+    // The visitor's cookie is their "yes" to being remembered, read only where remembering is on and never in a frame.
+    const remembers = kind !== 'form-sent' && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
+    const proof = remembers ? deps.visitorOf!(input.request) : null;
+    const asked: DecideRequest = { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
+    if (snap.decide('views', door, asked) !== 'count') return;
     const at = now();
     if (kind !== 'form-sent') {
       if (isKnownBot(input.request.headers['user-agent']) || isPrefetch(input.request.headers)) return;
@@ -235,36 +283,36 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     }
     // A visitor's visit: a view (never a send, which the answer's own join records), only at "Per visitor",
     // only on the install's own pages, only with their cookie.
-    if (kind !== 'form-sent' && current === 'visitor' && input.framed !== true && deps.visitorOf !== undefined && visits.length < VISITS_MAX) {
-      const proof = deps.visitorOf(input.request);
-      if (proof !== null) {
-        visits.push({ visitorId: proof.id, installId, kind, thing, at });
-        // The first view of a "yes" may make its visitor row at the flush: kept with keyed labels of its networks, never the address.
-        if (!newcomers.has(proof.id)) {
-          const wide = ipv6Network(input.request.ip, 48);
-          newcomers.set(proof.id, { proof, host: input.request.host ?? '', at, networks: { address: label(`a|${rateAddress(input.request.ip)}`), wide: wide === null ? null : label(`w|${wide}`) } });
-        }
+    if (proof !== null && visits.length < VISITS_MAX && snap.decide('perVisitor', door, asked) === 'count') {
+      visits.push({ visitorId: proof.id, installId, kind, thing, at });
+      // The first view of a "yes" may make its visitor row at the flush: kept with keyed labels of its networks, never the address.
+      if (!newcomers.has(proof.id)) {
+        const wide = ipv6Network(input.request.ip, 48);
+        newcomers.set(proof.id, { proof, host: input.request.host ?? '', at, networks: { address: label(`a|${rateAddress(input.request.ip)}`), wide: wide === null ? null : label(`w|${wide}`) } });
       }
     }
   }
 
-  /** Takes a level read from the settings; going down from "Per visitor" is remembered for the next flush. */
-  function take(level: TrackingLevel): TrackingLevel {
-    if (!(TRACKING_LEVELS as readonly string[]).includes(level)) return current;
-    if (current === 'visitor' && level !== 'visitor') wentDown = true;
-    current = level;
-    return current;
+  /** Takes a setting read; remembering visitors turned off (everywhere, or at a place) is remembered for the next flush. */
+  function take(tracking: AnalyticsTracking): TrackingLevel {
+    const next = trackingSnapshot(tracking);
+    if (held.onAnywhere('perVisitor') && !next.onAnywhere('perVisitor')) wentDown = true;
+    else if (next.onAnywhere('perVisitor')) {
+      for (const door of ['pages', 'forms'] as const) if (held.offered('perVisitor', door) && !next.offered('perVisitor', door)) doorsDown.add(door);
+    }
+    held = next;
+    return held.level;
   }
 
   async function refresh(): Promise<TrackingLevel> {
-    const level = await deps.readLevel();
+    const tracking = await readSetting();
     readAt = now();
-    return take(level);
+    return take(tracking);
   }
 
   /** Read the level again when what is held is stale; one read at a time. */
   function refreshStale(): Promise<TrackingLevel> {
-    if (now() - readAt < LEVEL_FRESH_MS) return Promise.resolve(current);
+    if (now() - readAt < LEVEL_FRESH_MS) return Promise.resolve(held.level);
     if (reading === null) {
       // A read that fails is not tried again by every view: the next one waits its turn.
       readAt = now();
@@ -296,11 +344,16 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
       full = false;
       try {
         // Switched off elsewhere since these were counted: nothing is written.
-        const level = await refresh().catch(() => current);
+        const level = await refresh().catch(() => held.level);
         if (wentDown && level !== 'visitor' && deps.dropVisitors !== undefined) {
           // The second pass: whatever any process wrote between the change and its reading of it.
           wentDown = false;
           await deps.dropVisitors();
+        }
+        if (doorsDown.size > 0 && deps.dropDoorVisits !== undefined) {
+          const doors = [...doorsDown].filter((door) => !held.offered('perVisitor', door));
+          doorsDown = new Set();
+          for (const door of doors) await deps.dropDoorVisits(door);
         }
         if (level === 'off' || batch.size === 0) return;
         const zones = new Map<string, string>();
@@ -333,9 +386,15 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
       }
     },
 
-    level: () => current,
+    level: () => held.level,
     setLevel(level) {
-      take(level);
+      if (!(TRACKING_LEVELS as readonly string[]).includes(level)) return;
+      take(trackingOfLevel(level));
+      readAt = now();
+    },
+    snapshot: () => held,
+    setTracking(tracking) {
+      take(tracking);
       readAt = now();
     },
     refresh,

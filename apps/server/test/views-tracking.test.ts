@@ -9,9 +9,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { settingsRepo, viewDaysRepo, visitorsRepo } from '@adminium/meta';
+import { TRACKING_OFF, settingsRepo, viewDaysRepo, visitorsRepo } from '@adminium/meta';
 
-import { changeCounting, monthsBefore, PerVisitorNeedsNotice, startCounting, sweepCounting } from '../src/views/tracking.js';
+import { changeCounting, changeKeeping, monthsBefore, PerVisitorNeedsNotice, startCounting, sweepCounting } from '../src/views/tracking.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
 const NOW = Date.UTC(2026, 10, 18, 12, 0, 0);
@@ -38,7 +38,7 @@ for (const engine of META_ENGINES) {
       expect(await settings.get('privacy.countingSince')).toBe(NOW + 3);
       // Off from the start: nothing has started.
       await settings.set('privacy.countingSince', null);
-      await settings.set('privacy.tracking', 'off');
+      await settings.set('analytics.tracking', TRACKING_OFF);
       await startCounting(handle.meta, NOW + 4);
       expect(await settings.get('privacy.countingSince')).toBeNull();
     });
@@ -77,7 +77,7 @@ for (const engine of META_ENGINES) {
       expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 1, visits: 2, visitors: 1 });
       expect(await visitors.find('b'.repeat(64))).not.toBeNull();
       // Kept for longer: nothing more goes.
-      await settingsRepo(handle.meta).set('privacy.viewCountsMonths', 36);
+      await changeKeeping(handle.meta, { views: 36 }, { by: null, at: NOW });
       expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, visits: 0, visitors: 0 });
     });
   });

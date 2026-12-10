@@ -9,6 +9,7 @@
 import { z } from 'zod';
 
 import { accentSchema, densitySchema, localeSchema, themeSchema } from './json-payloads.js';
+import { TRACKING_OFF, analyticsTrackingSchema, type AnalyticsTracking } from './analytics-tracking.js';
 
 export interface SettingDef<T = unknown> {
   schema: z.ZodType<T>;
@@ -1120,7 +1121,13 @@ export const SETTINGS_REGISTRY = {
   // to them if they send a form). Per server, one banner and one notice for
   // all: portable, configuration the owner chose. "Per visitor" is refused
   // while the privacy notice is not set (the routes say so).
-  'privacy.tracking': def<'off' | 'counts' | 'visitor'>(z.enum(['off', 'counts', 'visitor']), 'counts', 'How visitors are counted: off, counts only, or per visitor', P),
+  'privacy.tracking': def<'off' | 'counts' | 'visitor'>(z.enum(['off', 'counts', 'visitor']), 'counts', 'How visitors are counted: off, counts only, or per visitor (a mirror of analytics.tracking)'),
+  // What is counted, measure by measure, place by place and region by region (plan 89, `views/signals.ts`): the one
+  // setting the counter reads. `privacy.tracking` and the two keeping months above and below are its mirror, written
+  // only by `writeTracking` (`apps/server/src/views/tracking.ts`). Unset it is Off; a fresh install and an updated one
+  // are given theirs once at boot (`seedSystemSettings`). Instance state, not portable: an import never changes what a
+  // server counts.
+  'analytics.tracking': def<AnalyticsTracking>(analyticsTrackingSchema, TRACKING_OFF, 'What visitors are counted, per measure, place and region'),
   // When counting last started: set the first time counting is on (on boot,
   // when unset) and each time it goes up from Off. What "Counting started on"
   // reads, since a day with no views has no row. Instance state: not portable.
@@ -1130,14 +1137,12 @@ export const SETTINGS_REGISTRY = {
   'privacy.viewCountsMonths': def<number>(
     z.number().int().refine((months) => KEEPING_MONTHS.includes(months), 'must be one of 3, 6, 12, 13, 24 or 36 months'),
     13,
-    'How long view counts are kept, in months',
-    P,
+    'How long view counts are kept, in months (a mirror of analytics.tracking)',
   ),
   'privacy.visitsMonths': def<number>(
     z.number().int().refine((months) => KEEPING_MONTHS.includes(months), 'must be one of 3, 6, 12, 13, 24 or 36 months'),
     6,
-    'How long the pages one visitor saw are kept, in months',
-    P,
+    'How long the pages one visitor saw are kept, in months (a mirror of analytics.tracking)',
   ),
   // The owner's own words for the "Per visitor" banner, per language (the
   // `/x/` pages' eight); a language or a field not set reads the engine's

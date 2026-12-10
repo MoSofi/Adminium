@@ -25,7 +25,7 @@
  * person or a staff key (`requireAuth`); staff only.
  */
 import { formsOf, isAddOnManifest, landingOf, validateManifest, type AddOnManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, realTableOf, settingsRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, oldLevelOf, realTableOf, settingsRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -126,7 +126,8 @@ export function viewCountsRoutes(deps: ViewCountsRouteDeps): FastifyPluginAsyncZ
 
       const rows = await viewDaysRepo(meta).read({ installId, kind, things, from, to, place });
       const settings = settingsRepo(meta);
-      const [level, countingSince] = await Promise.all([settings.get('privacy.tracking'), settings.get('privacy.countingSince')]);
+      const [tracking, countingSince] = await Promise.all([settings.get('analytics.tracking'), settings.get('privacy.countingSince')]);
+      const level = oldLevelOf(tracking);
       return {
         data: {
           level,

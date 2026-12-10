@@ -216,6 +216,13 @@ export function visitorsRepo(meta: MetaDb) {
       return { visitors: affected(p.numDeletedRows), visits: affected(v.numDeletedRows) };
     },
 
+    /** A place where remembering visitors was turned off: the visits of those kinds go; the visitors wait for the sweep. */
+    async deleteVisitsOfKinds(kinds: readonly string[]): Promise<number> {
+      if (kinds.length === 0) return 0;
+      const v = await db.deleteFrom(visits).where('kind', 'in', [...kinds]).executeTakeFirst();
+      return affected(v.numDeletedRows);
+    },
+
     /**
      * The daily sweep: every visit made before `before` (epoch ms), then
      * every visitor last seen before it with no visit left.
