@@ -13,7 +13,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { trackingWith, viewDaysRepo, visitorsRepo, type VisitInput } from '@adminium/meta';
+import { trackingWith, viewDaysRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type SignalId, type VisitInput } from '@adminium/meta';
 
 import { BOT_MARKERS, isKnownBot, isPrefetch } from '../src/views/bots.js';
 import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, type CountInput } from '../src/views/counter.js';
@@ -313,7 +313,7 @@ describe('the view counter', () => {
     views.count({ installId: INSTALL, kind: 'page', thing: '8', request: req('198.51.100.1') });
     await expect(views.flush()).resolves.toBeUndefined();
     expect(errors).toHaveLength(1);
-    expect(views.pending()).toEqual({ counts: 0, visits: 0, facets: 0 });
+    expect(views.pending()).toEqual({ counts: 0, visits: 0, facets: 0, visitors: 0 });
     // A request with nothing a counter can read still never throws into the door.
     expect(() => views.count({ installId: INSTALL, kind: 'page', thing: '7', request: { ip: undefined as never, headers: {} } })).not.toThrow();
   });
@@ -341,7 +341,7 @@ describe('the view counter', () => {
     const anonymous = counter();
     await anonymous.refresh();
     anonymous.count({ installId: INSTALL, kind: 'form-page', thing: '41', request: req('198.51.100.1') });
-    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0 });
+    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0, visitors: 0 });
   });
 
   it('counts a site\'s page at the site\'s own door, never with no door, never as a visit, and not where that site is off', async () => {
@@ -356,7 +356,7 @@ describe('the view counter', () => {
     views.setTracking({ ...tracking, doors: { 'site:closed': { views: { on: false } } } });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:closed', request: req('198.51.100.3') });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'about', door: 'site:bakery', request: req('198.51.100.3') });
-    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0 });
+    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0, visitors: 0 });
     await views.flush();
     expect(written.map((one) => [one.kind, one.thing])).toEqual([
       ['site-page', 'menu'],
@@ -392,6 +392,51 @@ for (const engine of META_ENGINES) {
       expect(await repo.read({ installId: INSTALL, kind: 'form-opened', things: ['41'], from: '2026-11-18', to: '2026-11-18' })).toEqual([{ installId: INSTALL, kind: 'form-opened', thing: '41', place: '7', day: '2026-11-18', views: 1 }]);
       const rows = await handle.meta.db.selectFrom('adminium_view_days').select('views').execute();
       expect(rows.every((row) => Number(row.views) > 0)).toBe(true);
+    });
+
+    it('counts a day\'s different visitors under the day\'s salt, keeps none of them, and lets an ended day\'s salt go (V4)', async () => {
+      let at = T0;
+      const salts = viewSaltsRepo(handle.meta);
+      const sketches = viewVisitorsRepo(handle.meta);
+      const make = (on: readonly SignalId[]) =>
+        createViewCounter({
+          add: (count) => viewDaysRepo(handle.meta).add(count),
+          visitors: { saltOf: (id, day) => salts.saltOf(id, day), merge: (key, sketch) => sketches.merge(key, sketch), forget: (id, today) => salts.forget(id, today) },
+          zoneOf: async () => 'UTC',
+          readTracking: async () => trackingWith(on, T0),
+          now: () => at,
+        });
+      const views = make(['views', 'visitors']);
+      await views.refresh();
+      // 30 networks; each sees three pages, one of them twice (counted once in 30 minutes); a form sent is no visitor.
+      for (let n = 0; n < 30; n += 1) {
+        for (const thing of ['home', 'menu', 'home', 'about']) views.count({ installId: INSTALL, kind: 'page', thing, request: req(`198.51.100.${String(n)}`) });
+        views.count({ installId: INSTALL, kind: 'form-sent', thing: 'f', request: req(`203.0.113.${String(n)}`) });
+      }
+      // The same network in another browser is another visitor.
+      views.count({ installId: INSTALL, kind: 'page', thing: 'contact', request: req('198.51.100.0', FIREFOX) });
+      expect(views.pending().visitors).toBe(91);
+      await views.flush();
+      expect(views.pending().visitors).toBe(0);
+      const [day] = await sketches.days({ from: '2026-11-18', to: '2026-11-18', of: [{ installId: INSTALL, kind: 'page' }, { installId: INSTALL, kind: 'form-sent' }] });
+      expect(day!.day).toBe('2026-11-18');
+      expect(Math.abs(day!.about - 31)).toBeLessThanOrEqual(1);
+      // Nothing of a visitor is kept: the registers alone.
+      const stored = JSON.stringify(await handle.meta.db.selectFrom('adminium_view_visitors').selectAll().execute());
+      expect(stored).not.toMatch(/198\.51|Mozilla|Firefox/);
+      expect(await salts.held()).toEqual([{ installId: INSTALL, day: '2026-11-18' }]);
+      // The next day: yesterday's salt goes with the first flush, today's is made.
+      at = T0 + 86_400_000;
+      views.count({ installId: INSTALL, kind: 'page', thing: 'home', request: req('198.51.100.0') });
+      await views.flush();
+      expect(await salts.held()).toEqual([{ installId: INSTALL, day: '2026-11-19' }]);
+      // Visitors not counted: no mark, no salt, no sketch.
+      const plain = make(['views']);
+      await plain.refresh();
+      plain.count({ installId: 'mf_other', kind: 'page', thing: 'home', request: req('198.51.100.77') });
+      expect(plain.pending().visitors).toBe(0);
+      await plain.flush();
+      expect((await salts.held()).map((one) => one.installId)).toEqual([INSTALL]);
     });
 
     it('writes a visitor\'s visits in the same flush, and drops those of a visitor gone since', async () => {

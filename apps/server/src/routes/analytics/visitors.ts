@@ -25,6 +25,10 @@
  *    words may name a person): it stays in the total alone. A kind whose
  *    things are rows gives its breakdowns only where none of its tables was
  *    left out for this reader.
+ *  - `visitors`: about how many different visitors each day had (V4, N13),
+ *    over the same installs and kinds as `breakdowns`: an estimate from a
+ *    sketch (about 3 % off), and per day only (a day's salt hashes one person
+ *    apart on two days, so no range figure is given).
  *
  * `/api/v1/views` (an add-on's own funnel read, one install's things by key)
  * is a different door and stays as it is (WD-6).
@@ -37,7 +41,7 @@
  * also asks for that table's read, whole, as `/api/v1/views` does: a reader
  * held to some rows is not told the keys of the others ({@link kindRule}).
  */
-import { FACET_DIMS, SIGNAL_IDS, manifestsRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, type MetaDb, type SignalId, type ViewInstallKind } from '@adminium/meta';
+import { FACET_DIMS, SIGNAL_IDS, manifestsRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewVisitorsRepo, type MetaDb, type SignalId, type ViewInstallKind } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -94,6 +98,8 @@ export const analyticsVisitorsReply = z.object({
     installs: z.array(z.object({ installId: z.string(), key: z.string().nullable(), kind: z.enum(['app', 'add-on']).nullable() })),
     left: z.array(z.object({ installId: z.string(), kind: z.enum(VIEW_KINDS), place: z.string(), reason: z.enum(LEFT_REASONS) })),
     breakdowns: z.array(z.object({ dim: z.enum(FACET_DIMS), views: z.number(), values: z.array(z.object({ value: z.string(), views: z.number() })) })),
+    /** About how many different visitors each day had (V4: an estimate, about 3 % off; none for a range: N13). */
+    visitors: z.array(z.object({ day: z.string(), about: z.number() })),
   }),
 });
 export type AnalyticsVisitorsReply = z.infer<typeof analyticsVisitorsReply>;
@@ -203,6 +209,9 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
           breakdowns.push({ dim, views, values: (await facets.tops({ from, to, dim, of: facetsOf, limit: top, least: FACET_FEW })).map((row) => ({ value: row.value, views: row.views })) });
         }
 
+        // A day's different visitors: over the same installs and kinds, each day's doors united (an estimate: "about").
+        const visitors = await viewVisitorsRepo(meta).days({ from, to, of: facetsOf });
+
         const manifests = manifestsRepo(meta, NO_SECRETS);
         const installs: AnalyticsVisitorsReply['data']['installs'] = [];
         for (const installId of new Set(tops.map((one) => one.installId))) {
@@ -228,6 +237,7 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
             installs,
             left,
             breakdowns,
+            visitors,
           },
         };
       },

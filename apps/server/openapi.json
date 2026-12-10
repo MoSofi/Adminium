@@ -159465,6 +159465,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "visitors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "about": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "about"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -159477,7 +159496,8 @@
                         "tops",
                         "installs",
                         "left",
-                        "breakdowns"
+                        "breakdowns",
+                        "visitors"
                       ],
                       "additionalProperties": false
                     }

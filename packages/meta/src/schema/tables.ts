@@ -2976,6 +2976,22 @@ export interface AdminiumViewDaysTable {
   views: number;
 }
 
+/** Wave 0169 — one door's different visitors of one day, as a HyperLogLog sketch (base64; `view-sketch.ts`). */
+export interface AdminiumViewVisitorsTable {
+  installId: string;
+  kind: string;
+  door: string;
+  day: string;
+  sketch: string;
+}
+
+/** Wave 0169 — one install's random salt of one day: deleted as soon as the day has ended in the business's zone. */
+export interface AdminiumViewSaltsTable {
+  installId: string;
+  day: string;
+  salt: string;
+}
+
 /**
  * Wave 0165 — what one door's counted views were, per day, by one dimension (plan 89 N6): `source` (the site a visitor
  * came from, folded), `utm_source`, `utm_medium`, `utm_campaign`; each view measured writes one value per dimension.
@@ -3357,6 +3373,8 @@ export interface MetaDB {
   adminium_view_facets: AdminiumViewFacetsTable;
   adminium_view_ledger: AdminiumViewLedgerTable;
   adminium_view_ledger_days: AdminiumViewLedgerDaysTable;
+  adminium_view_salts: AdminiumViewSaltsTable;
+  adminium_view_visitors: AdminiumViewVisitorsTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3511,6 +3529,8 @@ export const META_TABLE_NAMES = [
   'adminium_view_facets',
   'adminium_view_ledger',
   'adminium_view_ledger_days',
+  'adminium_view_salts',
+  'adminium_view_visitors',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

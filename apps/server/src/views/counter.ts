@@ -77,10 +77,20 @@
  * The full referring address (S7) comes with the arrival too, where `referrer` counts. Every counted view (not only
  * the first) adds its country (S1; `(unknown)` when it is not known), its device type, browser and system (S2) and its
  * language (S3), each where its measure counts, from closed lists (`facets.ts`).
+ *
+ * ─── A DAY'S DIFFERENT VISITORS (V4, N13) ──────────────────────────────────
+ * Where `decide('visitors', …)` counts, a counted view (never a send) waits
+ * with its browser's network and user agent until the next flush (at most
+ * {@link VISITOR_MARKS_MAX}, in memory only). The flush hashes each under its
+ * install's salt of the business's day (`adminium_view_salts`, shared by every
+ * process, deleted once that day has ended: {@link ViewCounterDeps.visitors}),
+ * adds the hash to the door's sketch of the day and merges it into the stored
+ * one. Nothing of the visitor outlives the flush: neither address, agent nor
+ * hash, only the registers.
  */
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { trackingWith, type AnalyticsTracking, type DoorKey, type FacetDim, type ViewFacetCount, type VisitInput } from '@adminium/meta';
+import { addHash, emptySketch, trackingWith, type Sketch, type AnalyticsTracking, type DoorKey, type FacetDim, type ViewFacetCount, type VisitInput } from '@adminium/meta';
 
 import { ipv6Network, rateAddress } from '../public-api/limiter.js';
 import type { Arrival } from './arrival.js';
@@ -108,6 +118,8 @@ export const PENDING_MAX = 20_000;
 export const VISITS_MAX = 20_000;
 /** The most facet values that wait for one flush; a view whose values would pass it is dropped whole. */
 export const FACETS_MAX = 40_000;
+/** The most views whose visitor waits for one flush (V4); past it a view is still counted, its visitor not. */
+export const VISITOR_MARKS_MAX = 20_000;
 /** How long the level held in memory is trusted before a view asks the settings again. */
 export const LEVEL_FRESH_MS = 5_000;
 /** The longest thing and place a count keeps (the table's widths). */
@@ -193,8 +205,8 @@ export interface ViewCounter {
   refresh(): Promise<TrackingLevel>;
   /** The level, read again from the settings when what is held is older than {@link LEVEL_FRESH_MS}. */
   levelNow(): Promise<TrackingLevel>;
-  /** Counts, visits and facet values waiting for the next flush (a test seam). */
-  pending(): { counts: number; visits: number; facets: number };
+  /** Counts, visits, facet values and visitor marks waiting for the next flush (a test seam). */
+  pending(): { counts: number; visits: number; facets: number; visitors: number };
 }
 
 export interface ViewCounterDeps {
@@ -212,6 +224,18 @@ export interface ViewCounterDeps {
   dropDoorVisits?: ((door: DoorKey) => Promise<unknown>) | undefined;
   /** Adds views by dimension (`viewFacetsRepo.add`): where visitors came from (V3). */
   addFacets?: ((counts: readonly ViewFacetCount[]) => Promise<unknown>) | undefined;
+  /**
+   * A day's different visitors (V4): the install's salt of a day, made when there is none (`viewSaltsRepo.saltOf`);
+   * a door's sketch of a day merged into the stored one (`viewVisitorsRepo.merge`); and an install's salts of the
+   * days before one deleted (`viewSaltsRepo.forget`), asked once a day per install, when its day has turned.
+   */
+  visitors?:
+    | {
+        saltOf: (installId: string, day: string) => Promise<string>;
+        merge: (key: { installId: string; kind: string; door: string; day: string }, sketch: Sketch) => Promise<unknown>;
+        forget: (installId: string, today: string) => Promise<unknown>;
+      }
+    | undefined;
   /** The arrival noted at this request's browser's page, taken once (`arrival.ts`). */
   takeArrival?: ((request: CountedRequest) => Arrival | null) | undefined;
   /** The business's time zone for an install's things: its database's zone, else UTC. */
@@ -231,6 +255,21 @@ export interface ViewCounterDeps {
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
   now?: () => number;
   onError?: (error: unknown) => void;
+}
+
+/** A counted view's visitor, until the flush hashes it under the day's salt. */
+interface VisitorMark {
+  installId: string;
+  kind: ViewKind;
+  door: DoorKey;
+  quarter: number;
+  /** The browser's network (`rateAddress`) and user agent: never written. */
+  who: string;
+}
+
+/** The 8-byte hash a sketch takes of one visitor of one install's day. */
+export function visitorHash(salt: string, installId: string, who: string): Uint8Array {
+  return createHash('sha256').update(salt).update('\u0000').update(installId).update('\u0000').update(who).digest();
 }
 
 interface PendingFacet {
@@ -302,6 +341,10 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   let newcomers = new Map<string, Newcomer>();
   let facets = new Map<string, PendingFacet>();
   let facetsFull = false;
+  let marks: VisitorMark[] = [];
+  let marksFull = false;
+  /** Per install, the day its old salts were last let go of. */
+  const forgotten = new Map<string, string>();
   const seen = new Map<string, number>();
   let full = false;
 
@@ -396,6 +439,16 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         }
       }
     }
+    // A day's different visitors (V4): the browser's network and agent wait for the flush's salt, then go.
+    if (kept && kind !== 'form-sent' && deps.visitors !== undefined && snap.decide('visitors', door, asked) === 'count') {
+      if (marks.length < VISITOR_MARKS_MAX) {
+        const agent = input.request.headers['user-agent'];
+        marks.push({ installId, kind, door, quarter, who: `${rateAddress(input.request.ip)}|${typeof agent === 'string' ? agent.slice(0, 512) : ''}` });
+      } else if (!marksFull) {
+        marksFull = true;
+        report(new Error('The view counter\'s visitors are full until its next write: new visitors this minute are not counted.'));
+      }
+    }
     // A visitor's visit: a view (never a send, which the answer's own join records), only at "Per visitor",
     // only on the install's own pages, only with their cookie.
     if (proof !== null && visits.length < VISITS_MAX && snap.decide('perVisitor', door, asked) === 'count') {
@@ -405,6 +458,45 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         const wide = ipv6Network(input.request.ip, 48);
         newcomers.set(proof.id, { proof, host: input.request.host ?? '', at, networks: { address: label(`a|${rateAddress(input.request.ip)}`), wide: wide === null ? null : label(`w|${wide}`) } });
       }
+    }
+  }
+
+  /** Hashes each mark under its install's salt of the day, into one sketch per door and day, and merges those (V4). */
+  async function flushVisitors(batch: readonly VisitorMark[], zones: Map<string, string>): Promise<void> {
+    const visitors = deps.visitors!;
+    const zoneFor = async (installId: string): Promise<string> => {
+      let zone = zones.get(installId);
+      if (zone === undefined) {
+        zone = await deps.zoneOf(installId).catch(() => 'UTC');
+        zones.set(installId, zone);
+      }
+      return zone;
+    };
+    const salts = new Map<string, string>();
+    const sketches = new Map<string, { key: { installId: string; kind: string; door: string; day: string }; sketch: Sketch }>();
+    for (const mark of batch) {
+      const day = dayIn(await zoneFor(mark.installId), mark.quarter);
+      const saltId = `${mark.installId}|${day}`;
+      let salt = salts.get(saltId);
+      if (salt === undefined) {
+        salt = await visitors.saltOf(mark.installId, day);
+        salts.set(saltId, salt);
+      }
+      const id = JSON.stringify([mark.installId, mark.kind, mark.door, day]);
+      let held = sketches.get(id);
+      if (held === undefined) {
+        held = { key: { installId: mark.installId, kind: mark.kind, door: mark.door, day }, sketch: emptySketch() };
+        sketches.set(id, held);
+      }
+      addHash(held.sketch, visitorHash(salt, mark.installId, mark.who));
+    }
+    for (const one of sketches.values()) await visitors.merge(one.key, one.sketch);
+    // A salt goes as soon as its day has ended in the install's zone: asked once a day per install.
+    for (const installId of new Set(batch.map((mark) => mark.installId))) {
+      const today = dayIn(await zoneFor(installId), now());
+      if (forgotten.get(installId) === today) continue;
+      await visitors.forget(installId, today);
+      forgotten.set(installId, today);
     }
   }
 
@@ -459,6 +551,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
       const facetBatch = facets;
       facets = new Map();
       facetsFull = false;
+      const markBatch = marks;
+      marks = [];
+      marksFull = false;
       counts = new Map();
       visits = [];
       newcomers = new Map();
@@ -517,6 +612,14 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
             failed = true;
           }
         }
+        if (markBatch.length > 0 && deps.visitors !== undefined) {
+          try {
+            await flushVisitors(markBatch, zones);
+          } catch (error) {
+            if (!failed) report(error);
+            failed = true;
+          }
+        }
         if (level === 'visitor' && visitBatch.length > 0 && deps.addVisits !== undefined) await deps.addVisits(visitBatch, newBatch);
       } catch (error) {
         report(error);
@@ -536,6 +639,6 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     },
     refresh,
     levelNow: refreshStale,
-    pending: () => ({ counts: counts.size, visits: visits.length, facets: facets.size }),
+    pending: () => ({ counts: counts.size, visits: visits.length, facets: facets.size, visitors: marks.length }),
   };
 }

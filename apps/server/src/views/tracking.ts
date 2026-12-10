@@ -38,6 +38,8 @@ import {
   viewDaysRepo,
   viewFacetsRepo,
   viewLedgerRepo,
+  viewSaltsRepo,
+  viewVisitorsRepo,
   FACET_DIMS,
   FACET_MEASURE,
   visitorsRepo,
@@ -51,7 +53,7 @@ import {
 } from '@adminium/meta';
 
 import { privacyNoticeReady } from '../privacy/business.js';
-import { kindsOfDoor } from './counter.js';
+import { dayIn, kindsOfDoor } from './counter.js';
 import type { TrackingLevel } from './level.js';
 import { trackingSnapshot } from './signals.js';
 
@@ -240,22 +242,34 @@ export interface CountingSwept {
   viewFacets: number;
   visits: number;
   visitors: number;
+  /** Days of different visitors (V4) before the `visitors` measure's months. */
+  visitorDays: number;
+  /** Salts of days already ended in their install's zone (V4: the flush lets go of a counted install's at once). */
+  salts: number;
 }
 
 /**
  * The daily sweep: view counts on days before `privacy.viewCountsMonths`,
  * each breakdown before its measure's months (`source`, `campaign`, `country`, `device`, `language`, `referrer`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
- * were not seen since.
+ * were not seen since; a day's different visitors before the `visitors` months, and every salt of a day that has
+ * ended in its install's zone (V4).
  */
-export async function sweepCounting(meta: MetaDb, at: number): Promise<CountingSwept> {
+export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId: string) => Promise<string> = async () => 'UTC'): Promise<CountingSwept> {
   const { signals } = await settingsRepo(meta).get('analytics.tracking');
   const viewDays = await viewDaysRepo(meta).purgeBefore(monthsBefore(at, signals.views.months));
+  const visitorDays = await viewVisitorsRepo(meta).purgeBefore(monthsBefore(at, signals.visitors.months));
+  // Every salt of a day that has ended where its install is, so nobody can make that day's hashes again.
+  const saltRepo = viewSaltsRepo(meta);
+  let salts = 0;
+  for (const installId of new Set((await saltRepo.held()).map((one) => one.installId))) {
+    salts += await saltRepo.forget(installId, dayIn(await zoneOf(installId).catch(() => 'UTC'), at));
+  }
   let viewFacets = 0;
   for (const measure of [...new Set(Object.values(FACET_MEASURE))]) {
     viewFacets += await viewFacetsRepo(meta).purgeBefore(FACET_DIMS.filter((dim) => FACET_MEASURE[dim] === measure), monthsBefore(at, signals[measure].months));
   }
   const cutoff = Date.parse(`${monthsBefore(at, signals.perVisitor.months)}T00:00:00Z`);
   const gone = await visitorsRepo(meta).sweep(cutoff);
-  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors };
+  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors, visitorDays, salts };
 }

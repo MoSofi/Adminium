@@ -6,7 +6,7 @@
  * to the doors (`counter`, `visitors`), the pages' HTML (`arrivals`), the privacy routes (`counter`) and the
  * scheduler ({@link registerCountingSchedules}).
  */
-import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
 import { privacyNoticeReady } from '../privacy/business.js';
@@ -62,6 +62,8 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   const views = viewDaysRepo(meta);
   const facets = viewFacetsRepo(meta);
   const kept = visitorsRepo(meta);
+  const salts = viewSaltsRepo(meta);
+  const sketches = viewVisitorsRepo(meta);
   const ring = addressKeyRing(meta, deps.secret);
   let visitors: VisitorDoor | null = null;
   let arrivals: Arrivals | null = null;
@@ -70,6 +72,12 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     add: (count) => views.add(count),
     addFacets: (counts) => facets.add(counts),
     takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
+    // A day's different visitors (V4): the day's salt, the door's sketch, and yesterday's salt let go of.
+    visitors: {
+      saltOf: (installId, day) => salts.saltOf(installId, day),
+      merge: (key, sketch) => sketches.merge(key, sketch),
+      forget: (installId, today) => salts.forget(installId, today),
+    },
     // The rows of the "yes"es whose first counted view this is, then the visits (a visit of nobody kept is dropped).
     addVisits: async (list, newcomers) => {
       if (visitors !== null) await visitors.admit(newcomers);
@@ -113,7 +121,7 @@ export interface CountingScheduler {
 export function registerCountingSchedules(scheduler: CountingScheduler, deps: { meta: MetaDb; counting: Counting; log: CountingLogger }): void {
   scheduler.registerSchedule(VIEW_COUNTS_FLUSH_NAME, VIEW_COUNTS_FLUSH_CRON, () => deps.counting.counter.flush(), { jitterMs: 2_000 });
   scheduler.registerSchedule(VIEW_COUNTS_SWEEP_NAME, VIEW_COUNTS_SWEEP_CRON, async () => {
-    const swept = await sweepCounting(deps.meta, Date.now());
-    if (swept.viewDays > 0 || swept.viewFacets > 0 || swept.visits > 0 || swept.visitors > 0) deps.log.info({ ...swept }, 'view counts sweep');
+    const swept = await sweepCounting(deps.meta, Date.now(), zoneOfInstall(deps.meta));
+    if (Object.values(swept).some((n) => n > 0)) deps.log.info({ ...swept }, 'view counts sweep');
   });
 }
