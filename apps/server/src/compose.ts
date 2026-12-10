@@ -987,7 +987,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * one. An empty registry serves nothing extra and the next install refreshes
    * it.
    */
-  // Sites exist only where the host turned them on: before any app's surfaces are read.
+  // Sites exist unless the host turned them off: set before any app's surfaces are read.
   useSites(env.ADMINIUM_EXPERIMENTAL_SITES);
   const appStore = createAppStore({ dataDir: env.ADMINIUM_DATA_DIR });
   // The owners' own builds of an install's customer screens (`apps/forks.ts`).
@@ -1158,6 +1158,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   if (devTrusted.length > 0) app.log.warn({ addOns: devTrusted }, `${DEV_TRUST_ENV} is on: these add-ons' server code runs whatever its bytes, for test and development servers only`);
   const devTrustIgnored = devTrustIgnoredKeys();
   if (devTrustIgnored.length > 0) app.log.warn({ addOns: devTrustIgnored }, `${DEV_TRUST_ENV} is ignored: NODE_ENV is production, so these add-ons' code runs only from a package this server vouches for. Remove it.`);
+  // Sites are on by default; an operator who turns them off is told what that costs, once, at boot.
+  if (!env.ADMINIUM_EXPERIMENTAL_SITES) {
+    app.log.warn(
+      'ADMINIUM_EXPERIMENTAL_SITES is off: no site, canvas or template, and Landing pages are read and written in version 1 only. Pages already moved to the site format are neither shown nor published while it is off.',
+    );
+  }
   try {
     // Once per release and translation change, not on every start (see the function).
     await seedBuiltinEmailTemplatesIfChanged(meta, process.env['NODE_ENV'] === 'production' ? APP_VERSION : null, Date.now());
@@ -4280,7 +4286,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         });
         // A start template where sites are off is never offered: said once at boot, so the operator learns why.
         if (env.ADMINIUM_DESIGNER_START_TEMPLATE !== undefined && !env.ADMINIUM_EXPERIMENTAL_SITES) {
-          app.log.warn('ADMINIUM_DESIGNER_START_TEMPLATE is set, but sites are off (ADMINIUM_EXPERIMENTAL_SITES): its Remix card is not offered.');
+          app.log.warn('ADMINIUM_DESIGNER_START_TEMPLATE is set, but sites are off (ADMINIUM_EXPERIMENTAL_SITES=off): its Remix card is not offered.');
         }
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
         if (startPromptText !== null) {

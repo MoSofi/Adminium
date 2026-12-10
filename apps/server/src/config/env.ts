@@ -1613,10 +1613,14 @@ export const envSchema = z.object({
    */
   ADMINIUM_PRESENCE: booleanVar(false),
   /*
-   * Sites (an app whose customer side is a site document the engine draws), their canvas and their templates, while
-   * they are being built. Off by default: while off, no route, tab, start choice or CLI command of theirs shows.
+   * Sites (an app whose customer side is a site document the engine draws), their canvas, their templates and Landing
+   * pages in the site format. On by default since 0.3.96. Off gives back 0.3.95's pages and nothing of sites: no
+   * route, tab, start choice or CLI command of theirs shows, and Landing pages are read and written in version 1
+   * only. So off is a bridge for the time before the Landing pages add-on moves its pages to the site format: once
+   * an install's pages moved, off leaves them unserved and unpublishable. The name keeps its word "experimental" so
+   * an operator's setting still holds.
    */
-  ADMINIUM_EXPERIMENTAL_SITES: booleanVar(false),
+  ADMINIUM_EXPERIMENTAL_SITES: booleanVar(true),
   /* The operator's switch for every site's door: off, no site answers a visitor, whatever an app or project says. */
   ADMINIUM_SITES: booleanVar(true),
   /*
@@ -2055,7 +2059,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_PACKAGE_REVIEW: 'off (default) or operator: a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (needs ADMINIUM_OPERATOR_LISTEN)',
   ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 'uploads in 24 hours the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator (default 10; 0 refuses every upload)',
   ADMINIUM_AI_OPERATOR_ONLY: `one of ${BOOLEANISH.join(', ')} (default off; on: AI runs on the operator's connection unless the user adds their own key)`,
-  ADMINIUM_EXPERIMENTAL_SITES: `one of ${BOOLEANISH.join(', ')} (default off; on: sites, their canvas and templates, while they are being built)`,
+  ADMINIUM_EXPERIMENTAL_SITES: `one of ${BOOLEANISH.join(', ')} (default on: sites, their canvas and templates; off: Landing pages in version 1 only, and pages already moved to the site format are neither shown nor published)`,
   ADMINIUM_SITES: `one of ${BOOLEANISH.join(', ')} (default on; off: no site answers a visitor)`,
   ADMINIUM_TEMPLATES_CATALOG_URL: 'where the site templates list is read, default https://adminium.dev/api/v1/marketplace/templates: https://…, or http://127.0.0.1 on a test or development server only',
   ADMINIUM_TEMPLATES_DOWNLOAD_URL: 'where site template packages are downloaded from, default https://downloads.adminium.dev: https://…, or http://127.0.0.1 on a test or development server only',
@@ -2069,7 +2073,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_DATABASE_DENY_ADDRESSES: 'comma-separated IP addresses or CIDR ranges of the operator\'s own servers, e.g. 203.0.113.7,10.0.0.0/8',
   ADMINIUM_AI_BUILD_API_KEY: 'the operator gateway\'s key for Designer runs and the schema assistant (default: ADMINIUM_AI_COMPATIBLE_API_KEY)',
   ADMINIUM_DESIGNER_START_PROMPT_B64: `the Designer's first prompt after setup, base64, at most ${String(START_PROMPT_MAX_CHARS)} characters decoded`,
-  ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (needs ADMINIUM_EXPERIMENTAL_SITES=on)',
+  ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (not offered with ADMINIUM_EXPERIMENTAL_SITES=off)',
   ADMINIUM_DESIGNER_START_PROMPT_FILE: `absolute path to a read-only file holding the Designer's first prompt, at most ${String(START_PROMPT_MAX_CHARS)} characters`,
   ADMINIUM_ADD_ON_DEV_TRUST: 'developer machines only, with NODE_ENV=development or test; never with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',
   NODE_OPTIONS: 'never set with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',

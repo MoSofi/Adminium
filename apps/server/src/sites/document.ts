@@ -11,9 +11,9 @@
  * No manifest field says an app is a site: older engines refuse a frontend
  * kind they don't know, so the folder is the mark.
  *
- * Sites exist only while the host turned them on (`ADMINIUM_EXPERIMENTAL_SITES`):
- * `useSites` is called once at boot with that switch; until then, and while
- * it is off, no folder makes a site.
+ * Sites exist unless the host turned them off (`ADMINIUM_EXPERIMENTAL_SITES`,
+ * on by default): `useSites` is called once at boot with that switch; until
+ * then, and while it is off, no folder makes a site.
  */
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';

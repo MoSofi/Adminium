@@ -90,8 +90,8 @@ describe('loadEnv — valid input', () => {
       // Due jobs run, and the dashboard reports nobody's presence, unless an operator says otherwise.
       ADMINIUM_SCHEDULER: true,
       ADMINIUM_PRESENCE: false,
-      // Sites stay off until the operator turns them on; once on, their doors answer unless the operator closes them.
-      ADMINIUM_EXPERIMENTAL_SITES: false,
+      // Sites are on unless the operator turns them off; their doors answer unless the operator closes them.
+      ADMINIUM_EXPERIMENTAL_SITES: true,
       ADMINIUM_SITES: true,
     });
   });

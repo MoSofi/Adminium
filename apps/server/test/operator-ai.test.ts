@@ -978,7 +978,7 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operator’s AI', { time
   });
 
   it('a site session is refused plainly on a server without sites', async () => {
-    const client = await server({});
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'off' });
     const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake' });
     expect(created.status).toBe(422);
     expect(JSON.stringify(created.body)).toContain('SITES_OFF');

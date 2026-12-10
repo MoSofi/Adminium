@@ -150,7 +150,8 @@ describe.each(LEGS)('a shop\'s own pages on the real server — %s', (dialect, a
 
     const runService = createRunService({ meta: h.meta });
     composed = await composeServer({
-      env: makeEnv({ ADMINIUM_DATA_DIR: h.dataDir, HOST: '127.0.0.1', ADMINIUM_SECRET: TEST_SECRET }),
+      // Version 1 pages, as a server with sites switched off reads them (the site format's own tests turn them on).
+      env: makeEnv({ ADMINIUM_DATA_DIR: h.dataDir, HOST: '127.0.0.1', ADMINIUM_SECRET: TEST_SECRET, ADMINIUM_EXPERIMENTAL_SITES: 'off' }),
       metaStore: { meta: h.meta, url: 'sqlite::memory:', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
       manager: h.manager,
       runService,

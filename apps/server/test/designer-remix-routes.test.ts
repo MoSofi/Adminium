@@ -78,7 +78,8 @@ async function server(opts: { sites?: boolean; templates?: boolean; site?: Retur
       ADMINIUM_DATA_DIR: project.dataDir,
       ADMINIUM_AI_OLLAMA_BASE_URL: 'http://127.0.0.1:9',
       ADMINIUM_AI_MODEL: 'ollama/fake',
-      ...(sites ? { ADMINIUM_EXPERIMENTAL_SITES: 'on' } : {}),
+      // Sites are on by default; a server without them is one that switched them off.
+      ...(sites ? {} : { ADMINIUM_EXPERIMENTAL_SITES: 'off' }),
       ...(opts.startTemplate === undefined ? {} : { ADMINIUM_DESIGNER_START_TEMPLATE: opts.startTemplate }),
       // Without fakes, the server's own list: never adminium.dev from a test.
       ...(opts.templates === false && opts.site === undefined ? { ADMINIUM_NETWORK_FEATURES: 'off' } : {}),

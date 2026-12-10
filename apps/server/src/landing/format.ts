@@ -6,8 +6,9 @@
  * (`@adminium/add-on-contracts/landing`) or, from the switch, in the site
  * format's landing profile (`@adminium/site`). Which one an install writes is
  * decided per install by its manifest (`addOn.landing.format: 2`), and only
- * on a server that has sites (`ADMINIUM_EXPERIMENTAL_SITES`); everywhere else
- * every install is format 1 and nothing here reads the site format.
+ * on a server that has sites (`ADMINIUM_EXPERIMENTAL_SITES`, on by default);
+ * where the host turned them off every install is format 1 and nothing here
+ * reads the site format.
  *
  * Version 1 is read as input for good: a format 2 install still receives v1
  * writes (an open old editor, a file brought in, a rule, a restore), and the
