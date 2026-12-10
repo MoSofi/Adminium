@@ -57,6 +57,8 @@ describe('Alert me', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Orders today · on Weekly sales')).toBeTruthy();
+    // It says where the person finds it again.
+    expect(screen.getByText('Saved in your name: Analytics › Your alerts')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Save alert/ }).hasAttribute('disabled')).toBe(true);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Direction' }), 'below');
     await userEvent.type(screen.getByRole('textbox', { name: 'Line' }), '5');

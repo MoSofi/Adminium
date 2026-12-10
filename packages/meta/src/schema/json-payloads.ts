@@ -2937,6 +2937,8 @@ export const automationFigureStateSchema = z.object({
   /** The venue's day of `fired`, and how many times the rule ran on it (at most 10). */
   day: z.string().max(10),
   fired: z.number().int().min(0),
+  /** When a crossing last ran the rule ("last fired"); absent or null while it never has. */
+  firedAt: z.number().int().nullable().optional(),
   /** Why the rule was paused; null while it runs. */
   paused: z.enum(['failures', 'lost-read', 'no-saver']).nullable(),
 });

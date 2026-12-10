@@ -2500,7 +2500,7 @@ export default {
       "ruleBelow": "每次越過界線時觸發一次，然後等待數字回到 {line} 以上。每天最多 10 次提醒。",
       "ruleChange": "每當數字相對上一期間變化 {line}% 或更多時觸發一次，然後等待其回到該範圍內。每天最多 10 次提醒。",
       "failed": "無法儲存提醒。請再試一次。",
-      "where": "以你的名義儲存：自動化 › 數字提醒",
+      "savedIn": "以你的名義儲存：分析 › 你的提醒",
       "save": "儲存提醒"
     },
     "email": {
@@ -2543,6 +2543,29 @@ export default {
       "open": "開啟看板",
       "close": "完成",
       "failed": "無法新增該數字。請再試一次。"
+    },
+    "alerts": {
+      "title": "你的提醒",
+      "subtitle": "以你的名義儲存。每則提醒都依你的權限讀取它的數字。",
+      "above": "高於 {line}",
+      "below": "低於 {line}",
+      "change": "變化幅度達 {line}%",
+      "every15": "每 15 分鐘檢查一次",
+      "everyHour": "每小時檢查一次",
+      "everyDay": "每天 09:00 檢查",
+      "byBoth": "Adminium 內通知和電子郵件",
+      "byEmail": "電子郵件",
+      "byNotice": "Adminium 內通知",
+      "pausedLostRead": "已暫停：你已無法讀取這個數字",
+      "pausedFailures": "已暫停：連續 3 次無法讀取",
+      "paused": "已暫停",
+      "loadFailed": "無法載入你的提醒。請再試一次。",
+      "none": "還沒有提醒。要設定提醒，請在數字的 ⋯ 選單中選擇「提醒我」。",
+      "never": "尚未提醒過你",
+      "lastFired": "上次提醒：{when}",
+      "deleteLabel": "刪除提醒「{figure}」",
+      "delete": "刪除",
+      "deleteFailed": "無法刪除提醒。請再試一次。"
     }
   }
 } as const;

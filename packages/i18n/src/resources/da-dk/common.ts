@@ -2500,7 +2500,7 @@ export default {
       "ruleBelow": "Den udløses én gang, hver gang grænsen krydses, og venter så, til tallet er over {line} igen. Højst 10 beskeder om dagen.",
       "ruleChange": "Den udløses én gang, hver gang tallet ændrer sig med {line} % eller mere i forhold til perioden før, og venter så, til det er inden for igen. Højst 10 beskeder om dagen.",
       "failed": "Beskeden kunne ikke gemmes. Prøv igen.",
-      "where": "Gemmes i dit navn: Automatiseringer › Talbeskeder",
+      "savedIn": "Gemmes i dit navn: Analyse › Dine beskeder",
       "save": "Gem besked"
     },
     "email": {
@@ -2543,6 +2543,29 @@ export default {
       "open": "Åbn tavlen",
       "close": "Færdig",
       "failed": "Tallet kunne ikke tilføjes. Prøv igen."
+    },
+    "alerts": {
+      "title": "Dine beskeder",
+      "subtitle": "Gemt i dit navn. Hver læser sit tal med din adgang.",
+      "above": "Over {line}",
+      "below": "Under {line}",
+      "change": "Ændrer sig med {line} %",
+      "every15": "tjekkes hvert 15. minut",
+      "everyHour": "tjekkes hver time",
+      "everyDay": "tjekkes hver dag kl. 09:00",
+      "byBoth": "Besked i Adminium og e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Besked i Adminium",
+      "pausedLostRead": "Sat på pause: du kan ikke længere læse dette tal",
+      "pausedFailures": "Sat på pause: det kunne ikke læses 3 gange i træk",
+      "paused": "Sat på pause",
+      "loadFailed": "Dine beskeder kunne ikke indlæses. Prøv igen.",
+      "none": "Ingen beskeder endnu. Vælg Giv mig besked i et tals ⋯-menu for at oprette en.",
+      "never": "Har ikke givet dig besked endnu",
+      "lastFired": "Gav dig sidst besked {when}",
+      "deleteLabel": "Slet beskeden “{figure}”",
+      "delete": "Slet",
+      "deleteFailed": "Beskeden kunne ikke slettes. Prøv igen."
     }
   }
 } as const;

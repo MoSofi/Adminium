@@ -3,7 +3,8 @@
  * The Analytics place's frame: the tab band with the one period control and "Compare with", the period menu and
  * the custom period open (a `play` presses them), and the Visitors tab where nobody can come (no public address,
  * and Adminium Desktop). The Overview with its board and visitor card, the day counting starts, counting off (for a
- * marketer and for who looks after privacy) and figures held back by rows. Also at a phone's width. Nothing asks a
+ * marketer and for who looks after privacy) and figures held back by rows. "Your alerts" over the place, with alerts
+ * and with none. Also at a phone's width. Nothing asks a
  * server: each state is written into the page's cache, and the figures' one batch is answered here. Dark and
  * right-to-left come from the Storybook globals and the VRT matrix.
  */
@@ -12,7 +13,18 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } fr
 import { useState, type ReactNode } from 'react';
 
 import { makeBootstrap } from '../test/fixtures.js';
-import { boardChangesQuery, boardsQuery, overviewQuery, placeQuery, type AnalyticsPlaceFacts, type BoardChangeView, type BoardSummary, type OverviewFacts } from './api.js';
+import {
+  alertsQuery,
+  boardChangesQuery,
+  boardsQuery,
+  overviewQuery,
+  placeQuery,
+  type AnalyticsPlaceFacts,
+  type BoardChangeView,
+  type BoardSummary,
+  type FigureAlert,
+  type OverviewFacts,
+} from './api.js';
 import { analyticsRoutes } from './routes.js';
 
 const FACTS: AnalyticsPlaceFacts = { zone: 'Europe/London', reach: 'reachable', counting: { on: true, since: Date.UTC(2026, 10, 1) } };
@@ -101,6 +113,13 @@ const CHANGES: BoardChangeView[] = [
   { id: 'c1', tool: 'set_board_period', summary: { figures: [], fields: ['period'], period: '7d' }, userId: 'u_n', userName: 'Nadia Brook', createdAt: NOW - 26 * 3_600_000, undoneAt: 0, undo: 'expired' },
 ];
 
+const ALERT: FigureAlert = { id: 'a1', title: 'Orders today', connectionId: 'conn_1', crosses: 'below', line: 5, everyMinutes: 15, by: { notice: true, email: true }, pageId: 'page_w', widgetId: 'orders', enabled: true, paused: null, lastFiredAt: null, createdAt: NOW };
+const ALERTS: FigureAlert[] = [
+  ALERT,
+  { ...ALERT, id: 'a2', title: 'Revenue this week', crosses: 'change', line: 20, everyMinutes: 1440, by: { notice: false, email: true }, lastFiredAt: NOW - 26 * 3_600_000 },
+  { ...ALERT, id: 'a3', title: 'Refunds', crosses: 'above', line: 1500, everyMinutes: 60, by: { notice: true, email: false }, enabled: false, paused: 'lost-read', lastFiredAt: NOW - 5 * 86_400_000 },
+];
+
 function Place({
   path,
   facts = FACTS,
@@ -108,6 +127,7 @@ function Place({
   actions = ['analytics.view', 'privacy.manage'],
   narrow = false,
   boards = BOARDS,
+  alerts = ALERTS,
 }: {
   path: string;
   facts?: AnalyticsPlaceFacts;
@@ -115,6 +135,7 @@ function Place({
   actions?: string[];
   narrow?: boolean;
   boards?: BoardSummary[];
+  alerts?: FigureAlert[];
 }): ReactNode {
   const [client] = useState(() => {
     answerTheBatch();
@@ -123,6 +144,7 @@ function Place({
     seeded.setQueryData(placeQuery().queryKey, facts);
     seeded.setQueryData(overviewQuery(undefined).queryKey, overview);
     seeded.setQueryData(boardsQuery().queryKey, { boards, canCreate: true });
+    seeded.setQueryData(alertsQuery().queryKey, alerts);
     for (const board of boards) seeded.setQueryData(boardChangesQuery(board.pageId).queryKey, { revision: 4, changes: CHANGES });
     return seeded;
   });
@@ -190,3 +212,6 @@ export const OverviewHeldToRows = {
     />
   ),
 };
+export const YourAlerts = { tags: ['vrt'], render: (): ReactNode => <Place path="/analytics?alerts=1" /> };
+export const YourAlertsNone = { tags: ['vrt'], render: (): ReactNode => <Place path="/analytics?alerts=1" alerts={[]} /> };
+export const YourAlertsNarrow = { tags: ['vrt'], render: (): ReactNode => <Place path="/analytics?alerts=1" narrow /> };

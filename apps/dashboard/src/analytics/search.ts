@@ -5,7 +5,8 @@
  * - `tab`: `overview` (the default, left out), `boards` or `visitors`;
  * - `period` and `compare`: the one period control of the whole place (`period.ts`), left out at their defaults;
  * - `connection`: the database the Overview is drawn from (absent: the person's last one, else the first);
- * - `board`: a board opened from Boards, by its slug.
+ * - `board`: a board opened from Boards, by its slug;
+ * - `alerts`: the person's own alerts open over the place ("Your alerts").
  *
  * Every value is checked as it is read, so a hand-typed address never reaches the figures with a word they do not
  * know: it falls back to the default.
@@ -23,10 +24,17 @@ export interface AnalyticsSearch {
   board?: string | undefined;
   /** The board's History opens over it (a link from a change Milo cannot undo). */
   history?: '1' | undefined;
+  /** "Your alerts" opens over the place (the header's button, and a paused alert's notice). */
+  alerts?: '1' | undefined;
 }
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,127}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A flag set to 1: the router reads a typed-in `?alerts=1` as the number, and its own links as the text. */
+function isOne(value: unknown): boolean {
+  return value === '1' || value === 1;
+}
 
 export function validateAnalyticsSearch(search: Record<string, unknown>): AnalyticsSearch {
   const tab = search['tab'] === 'boards' || search['tab'] === 'visitors' ? search['tab'] : undefined;
@@ -40,7 +48,8 @@ export function validateAnalyticsSearch(search: Record<string, unknown>): Analyt
     ...(compare === 'prior' ? {} : { compare }),
     ...(connection === undefined ? {} : { connection }),
     ...(board === undefined ? {} : { board }),
-    ...(board !== undefined && search['history'] === '1' ? { history: '1' as const } : {}),
+    ...(board !== undefined && isOne(search['history']) ? { history: '1' as const } : {}),
+    ...(isOne(search['alerts']) ? { alerts: '1' as const } : {}),
   };
 }
 

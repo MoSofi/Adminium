@@ -163636,6 +163636,12 @@
                               "null"
                             ]
                           },
+                          "lastFiredAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "createdAt": {
                             "type": "number"
                           }
@@ -163652,6 +163658,7 @@
                           "widgetId",
                           "enabled",
                           "paused",
+                          "lastFiredAt",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -163834,6 +163841,12 @@
                             "null"
                           ]
                         },
+                        "lastFiredAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "createdAt": {
                           "type": "number"
                         }
@@ -163850,6 +163863,7 @@
                         "widgetId",
                         "enabled",
                         "paused",
+                        "lastFiredAt",
                         "createdAt"
                       ],
                       "additionalProperties": false

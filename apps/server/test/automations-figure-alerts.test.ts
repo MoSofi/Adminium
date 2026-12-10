@@ -40,7 +40,9 @@ import {
   FIGURE_CHECK_KIND,
   FIGURE_PAUSED_KIND,
   figureJitterMs,
+  isOwnAlert,
   nextFigureCheck,
+  OWN_ALERTS_URL,
   registerFigureCheckHandler,
   scanDueFigures,
   sideOf,
@@ -207,7 +209,12 @@ describe('checking a figure', () => {
     now += 15 * MINUTE;
     expect(await check(rule)).toMatchObject({ value: 600, ran: true });
     expect(await runsOf(rule)).toHaveLength(2);
-    expect((await automationsRepo(t.meta).findById(rule.id))?.figureState).toMatchObject({ value: 600, failures: 0, fired: 2, day: '2026-12-10', paused: null });
+    expect((await automationsRepo(t.meta).findById(rule.id))?.figureState).toMatchObject({ value: 600, failures: 0, fired: 2, firedAt: now, day: '2026-12-10', paused: null });
+    // A check that runs nothing keeps when it last ran.
+    const ranAt = now;
+    now += 15 * MINUTE;
+    await check(rule);
+    expect((await automationsRepo(t.meta).findById(rule.id))?.figureState).toMatchObject({ firedAt: ranAt });
   });
 
   it('runs at most ten times a day: a crossing past that moves the side and runs nothing', async () => {
@@ -243,8 +250,28 @@ describe('checking a figure', () => {
     const told = (await notificationsRepo(t.meta).listForUser(t.users.viewer.id)).filter((note) => note.kind === FIGURE_PAUSED_KIND);
     expect(told).toHaveLength(1);
     expect(told[0]?.title).toBe('Rule paused: Sales pass 150');
+    // A rule made in Automations is opened there.
+    expect(told[0]?.actionUrl).toBe('/automations');
     // Paused, it is not checked again.
     expect(await check(rule)).toMatchObject({ checked: false });
+  });
+
+  it('sends the saver of their own alert to their alerts list when it pauses', async () => {
+    const viewer = t.users.viewer.id;
+    const tell: AutomationGraph = {
+      version: 1,
+      nodes: [
+        { id: 'trigger', kind: 'trigger', title: 'Sales pass 150' },
+        { id: 'tell', kind: 'action', title: '', onError: false, action: { kind: 'notification', to: { users: [viewer] }, title: 'Sales pass 150', body: null } },
+      ],
+    };
+    const rule = await automationsRepo(t.meta).create({ connectionId, name: 'Sales pass 150', trigger: figure(connectionId), graph: tell, enabled: true, nextRunAt: now, createdBy: viewer }, now);
+    expect(isOwnAlert(rule, viewer)).toBe(true);
+    expect(isOwnAlert(rule, t.users.admin.id)).toBe(false);
+    await t.grantTable(t.roles.viewer, connectionId, 'main.orders', { read: false });
+    expect(await check(rule)).toMatchObject({ paused: 'lost-read' });
+    const told = (await notificationsRepo(t.meta).listForUser(viewer)).filter((note) => note.kind === FIGURE_PAUSED_KIND && note.entity?.['automationId'] === rule.id);
+    expect(told.map((note) => note.actionUrl)).toEqual([OWN_ALERTS_URL]);
   });
 
   it('pauses after three failed reads in a row, not before', async () => {

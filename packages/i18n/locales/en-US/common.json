@@ -2490,7 +2490,7 @@
       "ruleBelow": "It fires once each time it crosses the line, then waits until the figure is back above {line}. At most 10 alerts a day.",
       "ruleChange": "It fires once each time the figure moves by {line} % or more against the period before, then waits until it is back within it. At most 10 alerts a day.",
       "failed": "The alert could not be saved. Try again.",
-      "where": "Saved in your name: Automations › Figure alerts",
+      "savedIn": "Saved in your name: Analytics › Your alerts",
       "save": "Save alert"
     },
     "email": {
@@ -2533,6 +2533,29 @@
       "open": "Open the board",
       "close": "Done",
       "failed": "The figure could not be added. Try again."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "subtitle": "Saved in your name. Each reads its figure with your access.",
+      "above": "Above {line}",
+      "below": "Below {line}",
+      "change": "Changes by {line} %",
+      "every15": "checked every 15 minutes",
+      "everyHour": "checked every hour",
+      "everyDay": "checked every day at 09:00",
+      "byBoth": "Notice in Adminium and email",
+      "byEmail": "Email",
+      "byNotice": "Notice in Adminium",
+      "pausedLostRead": "Paused: you can no longer read this figure",
+      "pausedFailures": "Paused: it could not be read 3 times in a row",
+      "paused": "Paused",
+      "loadFailed": "Your alerts could not be loaded. Try again.",
+      "none": "No alerts yet. To set one, choose Alert me in a figure’s ⋯ menu.",
+      "never": "Not told you yet",
+      "lastFired": "Last told you {when}",
+      "deleteLabel": "Delete the alert “{figure}”",
+      "delete": "Delete",
+      "deleteFailed": "The alert could not be deleted. Try again."
     }
   }
 }

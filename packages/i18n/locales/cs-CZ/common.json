@@ -2490,7 +2490,7 @@
       "ruleBelow": "Spustí se jednou pokaždé, když překročí hranici, a pak čeká, až číslo stoupne zpět nad {line}. Nejvýše 10 upozornění denně.",
       "ruleChange": "Spustí se jednou pokaždé, když se číslo oproti předchozímu období změní o {line} % nebo více, a pak čeká, až se vrátí do tohoto rozmezí. Nejvýše 10 upozornění denně.",
       "failed": "Upozornění se nepodařilo uložit. Zkuste to znovu.",
-      "where": "Uloží se pod vaším jménem: Automatizace › Upozornění na čísla",
+      "savedIn": "Uloží se pod vaším jménem: Analytika › Vaše upozornění",
       "save": "Uložit upozornění"
     },
     "email": {
@@ -2533,6 +2533,29 @@
       "open": "Otevřít nástěnku",
       "close": "Hotovo",
       "failed": "Číslo se nepodařilo přidat. Zkuste to znovu."
+    },
+    "alerts": {
+      "title": "Vaše upozornění",
+      "subtitle": "Uložená pod vaším jménem. Každé čte své číslo s vašimi oprávněními.",
+      "above": "Nad {line}",
+      "below": "Pod {line}",
+      "change": "Změní se o {line} %",
+      "every15": "kontroluje se každých 15 minut",
+      "everyHour": "kontroluje se každou hodinu",
+      "everyDay": "kontroluje se každý den v 09:00",
+      "byBoth": "Oznámení v Adminiu a e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Oznámení v Adminiu",
+      "pausedLostRead": "Pozastaveno: toto číslo už číst nemůžete",
+      "pausedFailures": "Pozastaveno: třikrát po sobě se ho nepodařilo přečíst",
+      "paused": "Pozastaveno",
+      "loadFailed": "Vaše upozornění se nepodařilo načíst. Zkuste to znovu.",
+      "none": "Zatím žádná upozornění. Nastavíte ho volbou Upozornit mě v nabídce ⋯ u čísla.",
+      "never": "Zatím vás neupozornilo",
+      "lastFired": "Naposledy upozornilo {when}",
+      "deleteLabel": "Smazat upozornění „{figure}“",
+      "delete": "Smazat",
+      "deleteFailed": "Upozornění se nepodařilo smazat. Zkuste to znovu."
     }
   }
 }

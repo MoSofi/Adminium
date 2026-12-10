@@ -5027,6 +5027,10 @@
     "status": "mt",
     "srcHash": "5b1cf4050beb"
   },
+  "common.analytics.alert.savedIn": {
+    "status": "mt",
+    "srcHash": "043769f69fd6"
+  },
   "common.analytics.alert.title": {
     "status": "mt",
     "srcHash": "a5a888ee006b"
@@ -5035,9 +5039,89 @@
     "status": "mt",
     "srcHash": "5d15d0a47eae"
   },
-  "common.analytics.alert.where": {
+  "common.analytics.alerts.above": {
     "status": "mt",
-    "srcHash": "4bd1eb557c66"
+    "srcHash": "b975995ed166"
+  },
+  "common.analytics.alerts.below": {
+    "status": "mt",
+    "srcHash": "c5a326dc94ca"
+  },
+  "common.analytics.alerts.byBoth": {
+    "status": "mt",
+    "srcHash": "d8ca01482a1a"
+  },
+  "common.analytics.alerts.byEmail": {
+    "status": "mt",
+    "srcHash": "84add5b29527"
+  },
+  "common.analytics.alerts.byNotice": {
+    "status": "mt",
+    "srcHash": "88629ede9dd6"
+  },
+  "common.analytics.alerts.change": {
+    "status": "mt",
+    "srcHash": "0dff1b252bbc"
+  },
+  "common.analytics.alerts.delete": {
+    "status": "mt",
+    "srcHash": "f6fdbe48dc54"
+  },
+  "common.analytics.alerts.deleteFailed": {
+    "status": "mt",
+    "srcHash": "542e223b31a6"
+  },
+  "common.analytics.alerts.deleteLabel": {
+    "status": "mt",
+    "srcHash": "c457987a96d8"
+  },
+  "common.analytics.alerts.every15": {
+    "status": "mt",
+    "srcHash": "bed628ad14cb"
+  },
+  "common.analytics.alerts.everyDay": {
+    "status": "mt",
+    "srcHash": "b25ba591388e"
+  },
+  "common.analytics.alerts.everyHour": {
+    "status": "mt",
+    "srcHash": "d4ccf7f6b1fd"
+  },
+  "common.analytics.alerts.lastFired": {
+    "status": "mt",
+    "srcHash": "de322235f0cb"
+  },
+  "common.analytics.alerts.loadFailed": {
+    "status": "mt",
+    "srcHash": "c4f8749fc2d8"
+  },
+  "common.analytics.alerts.never": {
+    "status": "mt",
+    "srcHash": "57827ecbaf49"
+  },
+  "common.analytics.alerts.none": {
+    "status": "mt",
+    "srcHash": "c98ae3bbc10b"
+  },
+  "common.analytics.alerts.paused": {
+    "status": "mt",
+    "srcHash": "c7dfb6f1d9c5"
+  },
+  "common.analytics.alerts.pausedFailures": {
+    "status": "mt",
+    "srcHash": "3f00cf024c56"
+  },
+  "common.analytics.alerts.pausedLostRead": {
+    "status": "mt",
+    "srcHash": "7d646e6d06a3"
+  },
+  "common.analytics.alerts.subtitle": {
+    "status": "mt",
+    "srcHash": "9c256d5af76f"
+  },
+  "common.analytics.alerts.title": {
+    "status": "mt",
+    "srcHash": "113f5ddb1051"
   },
   "common.analytics.board.asPage": {
     "status": "mt",

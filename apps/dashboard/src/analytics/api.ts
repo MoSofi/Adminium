@@ -129,7 +129,10 @@ export interface FigureAlert {
   pageId: string | null;
   widgetId: string | null;
   enabled: boolean;
+  /** Why it stopped: it can no longer read the figure (`lost-read`), three reads failed (`failures`), or no saver. */
   paused: string | null;
+  /** When a crossing last told the person; null while it never has. */
+  lastFiredAt: number | null;
   createdAt: number;
 }
 
@@ -150,6 +153,19 @@ export const ALERTS_QUERY_KEY = ['analytics', 'alerts'] as const;
 /** A person's own figure alert, in their name. */
 export async function createFigureAlert(alert: NewFigureAlert): Promise<FigureAlert> {
   return (await api.post<{ data: FigureAlert }>('/api/v1/analytics/alerts', alert)).data;
+}
+
+/** The person's own alerts, newest first ("Your alerts"). */
+export function alertsQuery() {
+  return queryOptions({
+    queryKey: ALERTS_QUERY_KEY,
+    queryFn: async () => (await api.get<{ data: FigureAlert[] }>('/api/v1/analytics/alerts')).data,
+  });
+}
+
+/** Deletes one of the person's own alerts. */
+export async function deleteFigureAlert(id: string): Promise<void> {
+  await api.delete(`/api/v1/analytics/alerts/${encodeURIComponent(id)}`);
 }
 
 /** A board as it was right after one change (History › a version), read-only. */

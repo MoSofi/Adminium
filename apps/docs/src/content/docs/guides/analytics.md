@@ -118,6 +118,9 @@ both.
 
 - **Your own alerts.** Anyone who may see the figure may set one. It is saved in your name and
   read with your access every time, so it never tells you more than you may see.
+- **Your alerts.** The **Your alerts** button at the top of Analytics lists the alerts you saved:
+  the figure, its rule and how often it is checked, how it tells you, when it last did, and
+  whether it paused. **Delete** removes one. The notice a paused alert sends opens this list.
 - **Once per crossing.** It tells you once when the figure crosses the line, then waits until the
   figure is back on the other side. "Changes by n %" tells you once when the figure moves by n %
   or more against the period before, then waits until it is back within it.

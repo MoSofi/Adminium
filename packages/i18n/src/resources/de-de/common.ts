@@ -2500,7 +2500,7 @@ export default {
       "ruleBelow": "Sie löst bei jedem Überschreiten einmal aus und wartet dann, bis die Zahl wieder über {line} liegt. Höchstens 10 Benachrichtigungen am Tag.",
       "ruleChange": "Sie löst jedes Mal einmal aus, wenn sich die Zahl gegenüber dem Vorzeitraum um {line} % oder mehr ändert, und wartet dann, bis sie wieder darunter liegt. Höchstens 10 Benachrichtigungen am Tag.",
       "failed": "Die Benachrichtigung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
-      "where": "In Ihrem Namen gespeichert: Automatisierungen › Zahlen-Benachrichtigungen",
+      "savedIn": "In Ihrem Namen gespeichert: Analysen › Ihre Benachrichtigungen",
       "save": "Benachrichtigung speichern"
     },
     "email": {
@@ -2543,6 +2543,29 @@ export default {
       "open": "Board öffnen",
       "close": "Fertig",
       "failed": "Die Zahl konnte nicht hinzugefügt werden. Versuchen Sie es erneut."
+    },
+    "alerts": {
+      "title": "Ihre Benachrichtigungen",
+      "subtitle": "In Ihrem Namen gespeichert. Jede liest ihre Zahl mit Ihren Rechten.",
+      "above": "Über {line}",
+      "below": "Unter {line}",
+      "change": "Ändert sich um {line} %",
+      "every15": "alle 15 Minuten geprüft",
+      "everyHour": "stündlich geprüft",
+      "everyDay": "täglich um 09:00 geprüft",
+      "byBoth": "Mitteilung in Adminium und E-Mail",
+      "byEmail": "E-Mail",
+      "byNotice": "Mitteilung in Adminium",
+      "pausedLostRead": "Pausiert: Sie können diese Zahl nicht mehr lesen",
+      "pausedFailures": "Pausiert: Sie konnte dreimal hintereinander nicht gelesen werden",
+      "paused": "Pausiert",
+      "loadFailed": "Ihre Benachrichtigungen konnten nicht geladen werden. Versuchen Sie es erneut.",
+      "none": "Noch keine Benachrichtigungen. Wählen Sie im ⋯-Menü einer Zahl „Benachrichtige mich“, um eine einzurichten.",
+      "never": "Hat Sie noch nicht benachrichtigt",
+      "lastFired": "Zuletzt benachrichtigt: {when}",
+      "deleteLabel": "Benachrichtigung „{figure}“ löschen",
+      "delete": "Löschen",
+      "deleteFailed": "Die Benachrichtigung konnte nicht gelöscht werden. Versuchen Sie es erneut."
     }
   }
 } as const;

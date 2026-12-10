@@ -2500,7 +2500,7 @@ export default {
       "ruleBelow": "Elle se déclenche une fois à chaque franchissement, puis attend que le chiffre repasse au-dessus de {line}. 10 alertes par jour au maximum.",
       "ruleChange": "Elle se déclenche une fois chaque fois que le chiffre varie de {line} % ou plus par rapport à la période précédente, puis attend qu’il revienne en deçà. 10 alertes par jour au maximum.",
       "failed": "L’alerte n’a pas pu être enregistrée. Réessayez.",
-      "where": "Enregistrée à votre nom : Automatisations › Alertes sur les chiffres",
+      "savedIn": "Enregistrée à votre nom : Analyses › Vos alertes",
       "save": "Enregistrer l’alerte"
     },
     "email": {
@@ -2543,6 +2543,29 @@ export default {
       "open": "Ouvrir le tableau",
       "close": "Terminé",
       "failed": "Le chiffre n’a pas pu être ajouté. Réessayez."
+    },
+    "alerts": {
+      "title": "Vos alertes",
+      "subtitle": "Enregistrées à votre nom. Chacune lit son chiffre avec vos accès.",
+      "above": "Au-dessus de {line}",
+      "below": "En dessous de {line}",
+      "change": "Varie de {line} %",
+      "every15": "vérifiée toutes les 15 minutes",
+      "everyHour": "vérifiée toutes les heures",
+      "everyDay": "vérifiée chaque jour à 09:00",
+      "byBoth": "Notification dans Adminium et e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Notification dans Adminium",
+      "pausedLostRead": "En pause : vous ne pouvez plus lire ce chiffre",
+      "pausedFailures": "En pause : il n’a pas pu être lu 3 fois de suite",
+      "paused": "En pause",
+      "loadFailed": "Vos alertes n’ont pas pu être chargées. Réessayez.",
+      "none": "Aucune alerte pour l’instant. Pour en créer une, choisissez M’alerter dans le menu ⋯ d’un chiffre.",
+      "never": "Ne vous a pas encore prévenu",
+      "lastFired": "Dernière alerte : {when}",
+      "deleteLabel": "Supprimer l’alerte « {figure} »",
+      "delete": "Supprimer",
+      "deleteFailed": "L’alerte n’a pas pu être supprimée. Réessayez."
     }
   }
 } as const;
