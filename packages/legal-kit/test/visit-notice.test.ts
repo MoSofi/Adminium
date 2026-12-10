@@ -62,6 +62,15 @@ describe('the words', () => {
     expect(visitLoweringWarning('de-DE')).toContain('DSGVO');
     expect(visitLoweringWarning('xx')).toBe('Your business is in the EU, the EEA, the UK or Switzerland. The GDPR, and possibly your own country\'s cookie rules, still apply to visitors elsewhere. Lowering this is your decision as the controller.');
   });
+
+  it('give the banner its placeholders in every language: the list of what a yes allows, the day of a yes', () => {
+    for (const locale of LOCALES) {
+      const words = VISIT_BANNER_WORDS[locale];
+      expect(words.withYes.match(/\{[a-z]+\}/g), locale).toEqual(['{list}']);
+      expect(words.yesSince.match(/\{[a-z]+\}/g), locale).toEqual(['{date}']);
+      for (const [key, word] of Object.entries(words)) if (key !== 'withYes' && key !== 'yesSince' && typeof word === 'string') expect(word, `${locale} ${key}`).not.toMatch(/\{[a-z]+\}/);
+    }
+  });
 });
 
 describe('the paragraph', () => {

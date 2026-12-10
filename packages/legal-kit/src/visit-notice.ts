@@ -166,6 +166,8 @@ export interface VisitNoticeWords {
 export interface VisitBannerGroupWords {
   name: string;
   text: string;
+  /** What a yes to the group lets us do, as one item of {@link VisitBannerWords.withYes}'s list. */
+  doing: string;
 }
 
 export interface VisitBannerWords {
@@ -176,10 +178,37 @@ export interface VisitBannerWords {
   choose: string;
   save: string;
   groups: Record<VisitGroup, VisitBannerGroupWords>;
-  /** The footer link at every page where anything beyond plain counts is on. */
+  /** The footer link at every page where anything beyond plain counts is on, or where the browser holds an answer. */
   footerLink: string;
   optOut: string;
   deleteHistory: string;
+  /** The first layer's first sentence: what is counted with no question asked. */
+  lead: string;
+  /** `{list}`: what a yes lets us do, from the groups asked about at this place ({@link VisitBannerGroupWords.doing}). */
+  withYes: string;
+  /** The Choose sheet: its title, the line under it, and the line under its groups. */
+  sheetTitle: string;
+  sheetText: string;
+  sheetFoot: string;
+  close: string;
+  /** The "Visit counting" panel at the foot of the page. */
+  panelText: string;
+  yes: string;
+  /** `{date}`: the day the yes was given. */
+  yesSince: string;
+  no: string;
+  panelHelp: string;
+  change: string;
+  /** The footer line where a measure only tells the visitor and lets them say no: "We measure visits · How · Say no". */
+  noticeLine: string;
+  how: string;
+  sayNo: string;
+  /** Said in a polite status line after an answer is kept, after "Don't measure my visits", and after a deletion. */
+  saved: string;
+  optedOut: string;
+  deleted: string;
+  failed: string;
+  privacyNotice: string;
 }
 
 export const VISIT_NOTICE_WORDS: InEvery<VisitNoticeWords> = {
@@ -588,13 +617,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'Choose',
     save: 'Save choices',
     groups: {
-      measure: { name: 'Measure the site', text: 'With a small script, measure your screen size, time on a page, how far you scroll, what you click and which screens of our app you open; and note the full address of the page that linked here. As totals only.' },
-      remember: { name: 'Remember me between visits', text: 'Keep a cookie that remembers which of our pages you saw; if you send us a form, link those pages to it.' },
-      link: { name: 'Link to my account', text: 'While you are signed in, keep what you looked at with your account.' },
+      measure: { name: 'Measure the site', text: 'With a small script, measure your screen size, time on a page, how far you scroll, what you click and which screens of our app you open; and note the full address of the page that linked here. As totals only.', doing: 'measure the site with a small script' },
+      remember: { name: 'Remember me between visits', text: 'Keep a cookie that remembers which of our pages you saw; if you send us a form, link those pages to it.', doing: 'remember you between visits' },
+      link: { name: 'Link to my account', text: 'While you are signed in, keep what you looked at with your account.', doing: 'keep what you looked at on your account while you’re signed in' },
     },
     footerLink: 'Visit counting',
     optOut: 'Don\'t measure my visits',
     deleteHistory: 'Delete my history',
+    lead: 'We count visits without asking, as totals only.',
+    withYes: 'With your yes, we also: {list}.',
+    sheetTitle: 'Choose what we may do',
+    sheetText: 'Page views are counted without asking. Nothing below is on until you turn it on.',
+    sheetFoot: 'Change this any time under Visit counting at the foot of every page.',
+    close: 'Close',
+    panelText: 'Page views are counted without asking. You decide about the rest.',
+    yes: 'Yes',
+    yesSince: 'Yes, since {date}',
+    no: 'No',
+    panelHelp: '“Don’t measure my visits” stops everything but plain page views in this browser. “Delete my history” deletes the pages this browser was remembered for.',
+    change: 'Change each choice',
+    noticeLine: 'We measure visits',
+    how: 'How',
+    sayNo: 'Say no',
+    saved: 'Saved. Change it any time under Visit counting.',
+    optedOut: 'Saved: nothing but plain page views is measured in this browser.',
+    deleted: 'Your history here is deleted.',
+    failed: 'Your choice could not be saved. Try again.',
+    privacyNotice: 'Privacy notice',
   },
   'de-DE': {
     title: 'Dürfen wir Ihren Besuch messen?',
@@ -604,13 +653,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'Auswählen',
     save: 'Auswahl speichern',
     groups: {
-      measure: { name: 'Die Website messen', text: 'Mit einem kleinen Skript Ihre Bildschirmgröße, die Zeit auf einer Seite, wie weit Sie scrollen, was Sie anklicken und welche Ansichten unserer App Sie öffnen, messen; und die vollständige Adresse der Seite notieren, die hierher verlinkt hat. Nur als Summen.' },
-      remember: { name: 'Mich zwischen Besuchen merken', text: 'Ein Cookie speichern, das sich merkt, welche unserer Seiten Sie gesehen haben; senden Sie uns ein Formular, diese Seiten damit verknüpfen.' },
-      link: { name: 'Mit meinem Konto verbinden', text: 'Solange Sie angemeldet sind, bei Ihrem Konto speichern, was Sie angesehen haben.' },
+      measure: { name: 'Die Website messen', text: 'Mit einem kleinen Skript Ihre Bildschirmgröße, die Zeit auf einer Seite, wie weit Sie scrollen, was Sie anklicken und welche Ansichten unserer App Sie öffnen, messen; und die vollständige Adresse der Seite notieren, die hierher verlinkt hat. Nur als Summen.', doing: 'die Website mit einem kleinen Skript messen' },
+      remember: { name: 'Mich zwischen Besuchen merken', text: 'Ein Cookie speichern, das sich merkt, welche unserer Seiten Sie gesehen haben; senden Sie uns ein Formular, diese Seiten damit verknüpfen.', doing: 'Sie zwischen Besuchen wiedererkennen' },
+      link: { name: 'Mit meinem Konto verbinden', text: 'Solange Sie angemeldet sind, bei Ihrem Konto speichern, was Sie angesehen haben.', doing: 'speichern, was Sie angesehen haben, bei Ihrem Konto, solange Sie angemeldet sind' },
     },
     footerLink: 'Zählen von Besuchen',
     optOut: 'Meine Besuche nicht messen',
     deleteHistory: 'Meinen Verlauf löschen',
+    lead: 'Wir zählen Besuche ohne zu fragen, nur als Summen.',
+    withYes: 'Mit Ihrem Ja tun wir außerdem Folgendes: {list}.',
+    sheetTitle: 'Wählen Sie, was wir tun dürfen',
+    sheetText: 'Seitenaufrufe werden ohne Nachfrage gezählt. Nichts davon ist an, bevor Sie es einschalten.',
+    sheetFoot: 'Sie können das jederzeit unter „Zählen von Besuchen“ am Fuß jeder Seite ändern.',
+    close: 'Schließen',
+    panelText: 'Seitenaufrufe werden ohne Nachfrage gezählt. Über den Rest entscheiden Sie.',
+    yes: 'Ja',
+    yesSince: 'Ja, seit {date}',
+    no: 'Nein',
+    panelHelp: '„Meine Besuche nicht messen“ stoppt in diesem Browser alles außer einfachen Seitenaufrufen. „Meinen Verlauf löschen“ löscht die Seiten, für die sich dieser Browser gemerkt wurde.',
+    change: 'Jede Auswahl ändern',
+    noticeLine: 'Wir messen Besuche',
+    how: 'Wie',
+    sayNo: 'Nein sagen',
+    saved: 'Gespeichert. Sie können es jederzeit unter „Zählen von Besuchen“ ändern.',
+    optedOut: 'Gespeichert: In diesem Browser wird nur noch der einfache Seitenaufruf gezählt.',
+    deleted: 'Ihr Verlauf hier ist gelöscht.',
+    failed: 'Ihre Auswahl konnte nicht gespeichert werden. Versuchen Sie es erneut.',
+    privacyNotice: 'Datenschutzerklärung',
   },
   'fr-FR': {
     title: 'Pouvons-nous mesurer votre visite ?',
@@ -620,13 +689,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'Choisir',
     save: 'Enregistrer mes choix',
     groups: {
-      measure: { name: 'Mesurer le site', text: 'Avec un petit script, mesurer la taille de votre écran, le temps passé sur une page, jusqu’où vous faites défiler, ce sur quoi vous cliquez et les écrans de notre application que vous ouvrez ; et noter l’adresse complète de la page qui a mené ici. En totaux seulement.' },
-      remember: { name: 'Se souvenir de moi entre deux visites', text: 'Garder un cookie qui mémorise les pages que vous avez vues ; si vous nous envoyez un formulaire, relier ces pages à celui-ci.' },
-      link: { name: 'Lier à mon compte', text: 'Tant que vous êtes connecté, conserver avec votre compte ce que vous avez consulté.' },
+      measure: { name: 'Mesurer le site', text: 'Avec un petit script, mesurer la taille de votre écran, le temps passé sur une page, jusqu’où vous faites défiler, ce sur quoi vous cliquez et les écrans de notre application que vous ouvrez ; et noter l’adresse complète de la page qui a mené ici. En totaux seulement.', doing: 'mesurer le site avec un petit script' },
+      remember: { name: 'Se souvenir de moi entre deux visites', text: 'Garder un cookie qui mémorise les pages que vous avez vues ; si vous nous envoyez un formulaire, relier ces pages à celui-ci.', doing: 'vous reconnaître d’une visite à l’autre' },
+      link: { name: 'Lier à mon compte', text: 'Tant que vous êtes connecté, conserver avec votre compte ce que vous avez consulté.', doing: 'conserver avec votre compte ce que vous avez consulté tant que vous êtes connecté' },
     },
     footerLink: 'Comptage des visites',
     optOut: 'Ne pas mesurer mes visites',
     deleteHistory: 'Effacer mon historique',
+    lead: 'Nous comptons les visites sans demander, en totaux seulement.',
+    withYes: 'Avec votre accord, nous allons aussi : {list}.',
+    sheetTitle: 'Choisissez ce que nous pouvons faire',
+    sheetText: 'Les pages vues sont comptées sans demander. Rien ci-dessous n’est actif tant que vous ne l’activez pas.',
+    sheetFoot: 'Modifiez cela à tout moment avec « Comptage des visites » en bas de chaque page.',
+    close: 'Fermer',
+    panelText: 'Les pages vues sont comptées sans demander. Vous décidez du reste.',
+    yes: 'Oui',
+    yesSince: 'Oui, depuis le {date}',
+    no: 'Non',
+    panelHelp: '« Ne pas mesurer mes visites » arrête tout sauf les simples pages vues dans ce navigateur. « Effacer mon historique » efface les pages pour lesquelles ce navigateur a été reconnu.',
+    change: 'Modifier chaque choix',
+    noticeLine: 'Nous mesurons les visites',
+    how: 'Comment',
+    sayNo: 'Refuser',
+    saved: 'Enregistré. Modifiez-le à tout moment avec « Comptage des visites ».',
+    optedOut: 'Enregistré : seules les simples pages vues sont comptées dans ce navigateur.',
+    deleted: 'Votre historique ici est effacé.',
+    failed: 'Votre choix n’a pas pu être enregistré. Réessayez.',
+    privacyNotice: 'Politique de confidentialité',
   },
   'da-DK': {
     title: 'Må vi måle dit besøg?',
@@ -636,13 +725,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'Vælg',
     save: 'Gem valg',
     groups: {
-      measure: { name: 'Måle webstedet', text: 'Med et lille script måle din skærmstørrelse, tiden på en side, hvor langt du ruller, hvad du klikker på, og hvilke skærme i vores app du åbner; og notere den fulde adresse på siden, der linkede hertil. Kun som summer.' },
-      remember: { name: 'Huske mig mellem besøg', text: 'Gemme en cookie, der husker, hvilke af vores sider du så; sender du os en formular, knytte de sider til den.' },
-      link: { name: 'Knytte til min konto', text: 'Mens du er logget ind, gemme det du så, med din konto.' },
+      measure: { name: 'Måle webstedet', text: 'Med et lille script måle din skærmstørrelse, tiden på en side, hvor langt du ruller, hvad du klikker på, og hvilke skærme i vores app du åbner; og notere den fulde adresse på siden, der linkede hertil. Kun som summer.', doing: 'måle webstedet med et lille script' },
+      remember: { name: 'Huske mig mellem besøg', text: 'Gemme en cookie, der husker, hvilke af vores sider du så; sender du os en formular, knytte de sider til den.', doing: 'huske dig mellem besøg' },
+      link: { name: 'Knytte til min konto', text: 'Mens du er logget ind, gemme det du så, med din konto.', doing: 'gemme det, du så, på din konto, mens du er logget ind' },
     },
     footerLink: 'Optælling af besøg',
     optOut: 'Mål ikke mine besøg',
     deleteHistory: 'Slet min historik',
+    lead: 'Vi tæller besøg uden at spørge, kun som summer.',
+    withYes: 'Med dit ja gør vi også dette: {list}.',
+    sheetTitle: 'Vælg, hvad vi må gøre',
+    sheetText: 'Sidevisninger tælles uden at spørge. Intet nedenfor er slået til, før du slår det til.',
+    sheetFoot: 'Du kan altid ændre det under "Optælling af besøg" nederst på hver side.',
+    close: 'Luk',
+    panelText: 'Sidevisninger tælles uden at spørge. Du bestemmer resten.',
+    yes: 'Ja',
+    yesSince: 'Ja, siden {date}',
+    no: 'Nej',
+    panelHelp: '"Mål ikke mine besøg" stopper alt andet end almindelige sidevisninger i denne browser. "Slet min historik" sletter de sider, denne browser blev husket for.',
+    change: 'Skift hvert valg',
+    noticeLine: 'Vi måler besøg',
+    how: 'Hvordan',
+    sayNo: 'Sig nej',
+    saved: 'Gemt. Du kan altid ændre det under "Optælling af besøg".',
+    optedOut: 'Gemt: kun almindelige sidevisninger tælles i denne browser.',
+    deleted: 'Din historik her er slettet.',
+    failed: 'Dit valg kunne ikke gemmes. Prøv igen.',
+    privacyNotice: 'Privatlivspolitik',
   },
   'cs-CZ': {
     title: 'Smíme měřit vaši návštěvu?',
@@ -652,13 +761,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'Vybrat',
     save: 'Uložit volbu',
     groups: {
-      measure: { name: 'Měřit web', text: 'Malým skriptem měřit velikost vaší obrazovky, čas na stránce, jak daleko stránku posunete, na co kliknete a které obrazovky naší aplikace otevřete; a zaznamenat úplnou adresu stránky, která sem odkázala. Jen jako součty.' },
-      remember: { name: 'Pamatovat si mě mezi návštěvami', text: 'Uložit cookie, které si pamatuje, které naše stránky jste viděli; pošlete-li nám formulář, propojit tyto stránky s ním.' },
-      link: { name: 'Propojit s mým účtem', text: 'Dokud jste přihlášeni, ukládat k vašemu účtu, co jste si prohlédli.' },
+      measure: { name: 'Měřit web', text: 'Malým skriptem měřit velikost vaší obrazovky, čas na stránce, jak daleko stránku posunete, na co kliknete a které obrazovky naší aplikace otevřete; a zaznamenat úplnou adresu stránky, která sem odkázala. Jen jako součty.', doing: 'měřit web malým skriptem' },
+      remember: { name: 'Pamatovat si mě mezi návštěvami', text: 'Uložit cookie, které si pamatuje, které naše stránky jste viděli; pošlete-li nám formulář, propojit tyto stránky s ním.', doing: 'pamatovat si vás mezi návštěvami' },
+      link: { name: 'Propojit s mým účtem', text: 'Dokud jste přihlášeni, ukládat k vašemu účtu, co jste si prohlédli.', doing: 'ukládat k vašemu účtu, co jste si prohlédli, dokud jste přihlášeni' },
     },
     footerLink: 'Počítání návštěv',
     optOut: 'Neměřit mé návštěvy',
     deleteHistory: 'Smazat mou historii',
+    lead: 'Návštěvy počítáme bez ptaní, jen jako součty.',
+    withYes: 'S vaším souhlasem navíc: {list}.',
+    sheetTitle: 'Vyberte, co smíme dělat',
+    sheetText: 'Zobrazení stránek se počítají bez ptaní. Nic z toho není zapnuté, dokud to nezapnete.',
+    sheetFoot: 'Kdykoli to můžete změnit přes „Počítání návštěv“ v patičce každé stránky.',
+    close: 'Zavřít',
+    panelText: 'Zobrazení stránek se počítají bez ptaní. O zbytku rozhodujete vy.',
+    yes: 'Ano',
+    yesSince: 'Ano, od {date}',
+    no: 'Ne',
+    panelHelp: '„Neměřit mé návštěvy“ v tomto prohlížeči zastaví vše kromě prostých zobrazení stránek. „Smazat mou historii“ smaže stránky, pro které si nás tento prohlížeč pamatoval.',
+    change: 'Změnit jednotlivé volby',
+    noticeLine: 'Měříme návštěvy',
+    how: 'Jak',
+    sayNo: 'Odmítnout',
+    saved: 'Uloženo. Kdykoli to můžete změnit přes „Počítání návštěv“.',
+    optedOut: 'Uloženo: v tomto prohlížeči se počítají jen prostá zobrazení stránek.',
+    deleted: 'Vaše historie zde je smazaná.',
+    failed: 'Vaši volbu se nepodařilo uložit. Zkuste to znovu.',
+    privacyNotice: 'Zásady ochrany osobních údajů',
   },
   'ar-EG': {
     title: 'هل تسمح لنا بقياس زيارتك؟',
@@ -668,13 +797,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: 'اختيار',
     save: 'حفظ الاختيارات',
     groups: {
-      measure: { name: 'قياس الموقع', text: 'باستخدام شيفرة صغيرة، قياس حجم شاشتك والوقت على الصفحة ومدى التمرير وما تنقر عليه وشاشات تطبيقنا التي تفتحها؛ وتسجيل العنوان الكامل للصفحة التي أحالت إلى هنا. كمجاميع فقط.' },
-      remember: { name: 'تذكّرني بين الزيارات', text: 'حفظ ملف تعريف ارتباط يتذكر صفحاتنا التي شاهدتها؛ وإذا أرسلت إلينا نموذجًا، ربط هذه الصفحات به.' },
-      link: { name: 'الربط بحسابي', text: 'أثناء تسجيل دخولك، حفظ ما شاهدته مع حسابك.' },
+      measure: { name: 'قياس الموقع', text: 'باستخدام شيفرة صغيرة، قياس حجم شاشتك والوقت على الصفحة ومدى التمرير وما تنقر عليه وشاشات تطبيقنا التي تفتحها؛ وتسجيل العنوان الكامل للصفحة التي أحالت إلى هنا. كمجاميع فقط.', doing: 'قياس الموقع بنص برمجي صغير' },
+      remember: { name: 'تذكّرني بين الزيارات', text: 'حفظ ملف تعريف ارتباط يتذكر صفحاتنا التي شاهدتها؛ وإذا أرسلت إلينا نموذجًا، ربط هذه الصفحات به.', doing: 'تذكّرك بين الزيارات' },
+      link: { name: 'الربط بحسابي', text: 'أثناء تسجيل دخولك، حفظ ما شاهدته مع حسابك.', doing: 'حفظ ما شاهدته في حسابك ما دمت مسجّل الدخول' },
     },
     footerLink: 'إحصاء الزيارات',
     optOut: 'لا تقِس زياراتي',
     deleteHistory: 'حذف سجلي',
+    lead: 'نحصي الزيارات دون أن نسأل، كمجاميع فقط.',
+    withYes: 'وبموافقتك نقوم أيضًا بما يلي: {list}.',
+    sheetTitle: 'اختر ما تسمح لنا به',
+    sheetText: 'تُحصى مشاهدات الصفحات دون سؤال. لا يُفعَّل شيء مما يلي حتى تفعّله أنت.',
+    sheetFoot: 'غيّر ذلك في أي وقت من «إحصاء الزيارات» أسفل كل صفحة.',
+    close: 'إغلاق',
+    panelText: 'تُحصى مشاهدات الصفحات دون سؤال. والباقي قرارك.',
+    yes: 'نعم',
+    yesSince: 'نعم، منذ {date}',
+    no: 'لا',
+    panelHelp: '«لا تقِس زياراتي» يوقف كل شيء في هذا المتصفح عدا مشاهدات الصفحات العادية. «حذف سجلي» يحذف الصفحات التي تذكّرنا هذا المتصفح بها.',
+    change: 'غيّر كل اختيار',
+    noticeLine: 'نقيس الزيارات',
+    how: 'كيف',
+    sayNo: 'ارفض',
+    saved: 'تم الحفظ. غيّره في أي وقت من «إحصاء الزيارات».',
+    optedOut: 'تم الحفظ: لا يُحصى في هذا المتصفح إلا مشاهدات الصفحات العادية.',
+    deleted: 'حُذف سجلك هنا.',
+    failed: 'تعذّر حفظ اختيارك. حاول مرة أخرى.',
+    privacyNotice: 'إشعار الخصوصية',
   },
   'zh-CN': {
     title: '我们可以统计您的访问吗？',
@@ -684,13 +833,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: '自行选择',
     save: '保存选择',
     groups: {
-      measure: { name: '统计网站使用', text: '通过一小段脚本，测量您的屏幕尺寸、页面停留时间、滚动深度、您点击的内容以及您打开的我们应用中的界面；并记录链接到本站的页面的完整地址。仅作为汇总。' },
-      remember: { name: '在多次访问之间记住我', text: '保留一个 Cookie，记住您看过我们的哪些页面；如果您向我们提交表单，将这些页面与该表单关联。' },
-      link: { name: '关联到我的账户', text: '在您登录期间，将您查看过的内容保存到您的账户。' },
+      measure: { name: '统计网站使用', text: '通过一小段脚本，测量您的屏幕尺寸、页面停留时间、滚动深度、您点击的内容以及您打开的我们应用中的界面；并记录链接到本站的页面的完整地址。仅作为汇总。', doing: '用一个小脚本统计网站使用' },
+      remember: { name: '在多次访问之间记住我', text: '保留一个 Cookie，记住您看过我们的哪些页面；如果您向我们提交表单，将这些页面与该表单关联。', doing: '在多次访问之间记住您' },
+      link: { name: '关联到我的账户', text: '在您登录期间，将您查看过的内容保存到您的账户。', doing: '在您登录期间将您查看过的内容保存到您的账户' },
     },
     footerLink: '访问统计',
     optOut: '不要统计我的访问',
     deleteHistory: '删除我的记录',
+    lead: '我们不经询问统计访问，仅作为汇总。',
+    withYes: '在您同意后，我们还会：{list}。',
+    sheetTitle: '选择允许我们做的事',
+    sheetText: '页面浏览量不经询问即统计。以下各项在您开启前都不会生效。',
+    sheetFoot: '您可以随时通过每个页面底部的“访问统计”更改。',
+    close: '关闭',
+    panelText: '页面浏览量不经询问即统计。其余由您决定。',
+    yes: '是',
+    yesSince: '是，自 {date} 起',
+    no: '否',
+    panelHelp: '“不要统计我的访问”会在此浏览器中停止除普通页面浏览外的一切统计。“删除我的记录”会删除此浏览器被记住的页面。',
+    change: '逐项更改',
+    noticeLine: '我们会统计访问',
+    how: '如何统计',
+    sayNo: '拒绝',
+    saved: '已保存。您可以随时通过“访问统计”更改。',
+    optedOut: '已保存：此浏览器中只统计普通页面浏览。',
+    deleted: '您在这里的记录已删除。',
+    failed: '无法保存您的选择。请重试。',
+    privacyNotice: '隐私声明',
   },
   'zh-TW': {
     title: '我們可以統計您的造訪嗎？',
@@ -700,13 +869,33 @@ export const VISIT_BANNER_WORDS: InEvery<VisitBannerWords> = {
     choose: '自行選擇',
     save: '儲存選擇',
     groups: {
-      measure: { name: '統計網站使用', text: '透過一小段指令碼，測量您的螢幕尺寸、頁面停留時間、捲動深度、您點擊的內容以及您開啟的我們應用程式中的畫面；並記錄連結到本站之頁面的完整位址。僅作為彙總。' },
-      remember: { name: '在多次造訪之間記住我', text: '保留一個 Cookie，記住您看過我們的哪些頁面；若您向我們送出表單，將這些頁面與該表單連結。' },
-      link: { name: '連結到我的帳戶', text: '在您登入期間，將您檢視過的內容保存到您的帳戶。' },
+      measure: { name: '統計網站使用', text: '透過一小段指令碼，測量您的螢幕尺寸、頁面停留時間、捲動深度、您點擊的內容以及您開啟的我們應用程式中的畫面；並記錄連結到本站之頁面的完整位址。僅作為彙總。', doing: '用一個小指令碼統計網站使用' },
+      remember: { name: '在多次造訪之間記住我', text: '保留一個 Cookie，記住您看過我們的哪些頁面；若您向我們送出表單，將這些頁面與該表單連結。', doing: '在多次造訪之間記住您' },
+      link: { name: '連結到我的帳戶', text: '在您登入期間，將您檢視過的內容保存到您的帳戶。', doing: '在您登入期間將您檢視過的內容保存到您的帳戶' },
     },
     footerLink: '造訪統計',
     optOut: '不要統計我的造訪',
     deleteHistory: '刪除我的紀錄',
+    lead: '我們不經詢問統計造訪，僅作為彙總。',
+    withYes: '在您同意後，我們還會：{list}。',
+    sheetTitle: '選擇允許我們做的事',
+    sheetText: '頁面瀏覽次數不經詢問即統計。以下各項在您開啟前都不會生效。',
+    sheetFoot: '您可以隨時透過每個頁面底部的「造訪統計」變更。',
+    close: '關閉',
+    panelText: '頁面瀏覽次數不經詢問即統計。其餘由您決定。',
+    yes: '是',
+    yesSince: '是，自 {date} 起',
+    no: '否',
+    panelHelp: '「不要統計我的造訪」會在此瀏覽器中停止除一般頁面瀏覽外的一切統計。「刪除我的紀錄」會刪除此瀏覽器被記住的頁面。',
+    change: '逐項變更',
+    noticeLine: '我們會統計造訪',
+    how: '如何統計',
+    sayNo: '拒絕',
+    saved: '已儲存。您可以隨時透過「造訪統計」變更。',
+    optedOut: '已儲存：此瀏覽器中只統計一般頁面瀏覽。',
+    deleted: '您在這裡的紀錄已刪除。',
+    failed: '無法儲存您的選擇。請再試一次。',
+    privacyNotice: '隱私權聲明',
   },
 };
 
@@ -755,6 +944,8 @@ function sharedLines(words: VisitNoticeWords): Omit<VisitNoticeWords, 'measures'
 /** One group's words in one language: the banner's first layer and the group's own, its measures', and the shared lines. */
 export interface VisitGroupWordsShown {
   title: string;
+  lead: string;
+  withYes: string;
   text: string;
   group: VisitBannerGroupWords;
   measures: Partial<Record<VisitMeasure, VisitMeasureWords>>;
@@ -771,7 +962,7 @@ export function visitGroupWords(group: VisitGroup): InEvery<VisitGroupWordsShown
     LOCALES.map((locale) => {
       const banner = VISIT_BANNER_WORDS[locale];
       const notice = VISIT_NOTICE_WORDS[locale];
-      const shown: VisitGroupWordsShown = { title: banner.title, text: banner.text, group: banner.groups[group], measures: Object.fromEntries(mine.map((id) => [id, notice.measures[id]])), shared: sharedLines(notice) };
+      const shown: VisitGroupWordsShown = { title: banner.title, lead: banner.lead, withYes: banner.withYes, text: banner.text, group: banner.groups[group], measures: Object.fromEntries(mine.map((id) => [id, notice.measures[id]])), shared: sharedLines(notice) };
       return [locale, shown];
     }),
   ) as InEvery<VisitGroupWordsShown>;

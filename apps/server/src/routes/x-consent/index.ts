@@ -5,7 +5,8 @@
  *
  *   POST   /x/consent/visit    "Yes": a signed cookie carrying the yes (its visitor row comes with the first counted view)
  *   DELETE /x/consent/visit    withdraw ("Cookie choice", then "No"): the row and its visits go, the cookie is cleared
- *   GET    /x/choice?door=…     what this browser said and what it is asked at a place (`public-client`, the banner)
+ *   GET    /x/choice?door=…     what this browser said and what it is asked at a place (`public-client`, the banner);
+ *                               with `&language=`, the banner's words in that language and the privacy notice too
  *   POST   /x/choice            the banner's answers per group, and "Don't measure my visits"
  *
  * `/x/choice` keeps the answers in the signed `adm_choice` cookie (`views/choice.ts`) and counts each answer in the
@@ -47,13 +48,15 @@
  *   the moment and the banner's wording version. Never the address, the
  *   browser or the value itself.
  */
-import { CHOICE_GROUPS, DOOR_KEY_RE, viewLedgerRepo, visitorsRepo, type DoorKey, type MetaDb } from '@adminium/meta';
+import { localeOf, VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords } from '@adminium/legal-kit';
+import { CHOICE_GROUPS, DOOR_KEY_RE, isHttpsPageUrl, viewLedgerRepo, visitorsRepo, type DoorKey, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import { formsReach, type FormsReachFacts } from '../../forms/reach.js';
+import { privacyNoticeOf } from '../../privacy/business.js';
 import { ipv6Network, rateAddress } from '../../public-api/limiter.js';
 import { hostOf, normalizeHost } from '../../security/csrf.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -93,7 +96,7 @@ const NETWORKS_MAX = 50_000;
 
 const yesBody = z.object({ language: z.string().max(20).optional() }).strict();
 
-const doorQuery = z.object({ door: z.string().regex(DOOR_KEY_RE).max(96) }).strict();
+const doorQuery = z.object({ door: z.string().regex(DOOR_KEY_RE).max(96), language: z.string().max(20).optional() }).strict();
 const answerEnum = z.enum(['yes', 'no']);
 const choiceBody = z
   .object({
@@ -196,7 +199,21 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
       app.get('/x/choice', { config: { rateLimitBucket: 'x-consent' as const }, schema: { hide: true, querystring: doorQuery } }, async (request) => {
         // What is counted, read again when what is held is a few seconds old.
         await deps.levelNow().catch(() => undefined);
-        return { state: 'ok', ...blockOf(request, request.query.door as DoorKey) };
+        const block = blockOf(request, request.query.door as DoorKey);
+        const stored = storedChoiceOf(deps.key, request);
+        // An answer this browser holds (the choice cookie, or the visitor cookie of a yes to being remembered): where
+        // one is held, "Visit counting" is shown at every place of the host, so a yes can be taken back anywhere.
+        const held = stored !== null || visitorProofOf(deps.key, request) !== null;
+        const since: Partial<Record<(typeof CHOICE_GROUPS)[number], number>> = {};
+        for (const group of CHOICE_GROUPS) if (block.said[group] === 'yes' && stored?.groups[group] !== undefined) since[group] = stored.groups[group]!.at;
+        const language = request.query.language;
+        // The words only for a banner that draws them, and none while they wait for a legal read: nothing shows them.
+        let words = {};
+        if (language !== undefined && !VISIT_WORDING_AWAITS_LEGAL_READ) {
+          const { noticeUrl } = await privacyNoticeOf(meta);
+          words = { words: visitBannerWords(localeOf(language)), privacyNotice: noticeUrl !== null && isHttpsPageUrl(noticeUrl) ? noticeUrl : null };
+        }
+        return { state: 'ok', ...block, held, since, awaitingLegalRead: VISIT_WORDING_AWAITS_LEGAL_READ, ...words };
       });
 
       app.post('/x/choice', { config, schema: { hide: true, body: choiceBody } }, async (request, reply) => {

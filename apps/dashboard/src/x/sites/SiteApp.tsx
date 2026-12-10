@@ -24,9 +24,10 @@
  * as text; a price is money in the page's language and the part's currency,
  * else the install's; an icon is drawn by its name (`./icons.tsx`).
  *
- * Not yet here, each with its own task: pictures (the site door's pictures)
- * and the visitor banner (which waits for the door to say "Per visitor"
- * applies, as the pages door does).
+ * VISIT COUNTING is the renderer's banner slot: the slot every `/x/` page
+ * mounts (`../banner/VisitCountingSlot.tsx`), at the site's own place.
+ *
+ * Not yet here, with its own task: pictures (the site door's pictures).
  *
  * A site that is not there, not published, or closed, and an address that no
  * page and no "not found" page answers: "This page isn't available.", in the
@@ -41,6 +42,7 @@ import { pageToDraw, SiteView } from '@adminium/site/render';
 import '@adminium/site/site.css';
 
 import type { XBusiness } from '../api.js';
+import { VisitCountingSlot } from '../banner/VisitCountingSlot.js';
 import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
@@ -177,6 +179,7 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
           },
           form: (element, words) => ('entry' in element ? <SiteForm app={place.head.app} element={element} words={words} language={shown.language} /> : null),
           picture: (picture, { alt }) => <img src={spotSrc(place.head.app, picture.src)} alt={alt} loading="lazy" decoding="async" />,
+          banner: () => <VisitCountingSlot door={`site:${place.head.app}`} language={shown.language} privacyNotice={null} />,
           rowPicture: (entry, row, column, alt) => {
             const src = rowPictureSrc(place.head.app, entry, row, column);
             return src === null ? null : <img src={src} alt={alt} loading="lazy" decoding="async" />;

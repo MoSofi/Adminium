@@ -151,6 +151,7 @@ import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
 import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
+import { analyticsTrackingCheckRoutes } from './routes/analytics/tracking-check.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import type { NoteArrival } from './views/arrival.js';
@@ -3526,6 +3527,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(analyticsVisitorsRoutes({ meta }));
       // What is counted, read and changed with a typed sentence per lowering.
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
+      await api.register(analyticsTrackingCheckRoutes({ meta, trustProxy: env.ADMINIUM_TRUST_PROXY }));
       await api.register(analyticsActivityRoutes({ meta }));
       // The privacy-notice paragraph from the switches, in the reviewed words.
       await api.register(analyticsNoticeRoutes({ meta }));

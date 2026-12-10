@@ -135,6 +135,9 @@ for (const dialect of TEST_DIALECTS) {
 
       const auth = await audit.list({ category: 'auth' });
       expect(auth.map((e) => e.action)).toEqual(['session.revoke', 'session.create']);
+      // By one action, newest first, within the limit.
+      expect((await audit.list({ action: 'session.create' })).map((e) => e.createdAt)).toEqual([T0]);
+      expect((await audit.list({ category: 'auth', action: 'role.create' })).length).toBe(0);
     });
 
     it('gc deletes entries older than the retention window', async () => {

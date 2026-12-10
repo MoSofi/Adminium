@@ -14,7 +14,7 @@
  * it (`system:privacy:manage`), one audit row each.
  */
 import { localeOf, LOCALES, VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords, visitNotice, visitNoticeVersion, type Locale } from '@adminium/legal-kit';
-import { CHOICE_GROUPS, settingsRepo, type MetaDb } from '@adminium/meta';
+import { CHOICE_GROUPS, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -43,7 +43,8 @@ const noticeReply = z.object({
     /** The paragraph, in the legal texts' small Markdown; null while not ready. */
     paragraph: z.string().nullable(),
     version: z.string().nullable(),
-    copied: z.object({ version: z.string(), at: z.number(), by: z.string().nullable() }).nullable(),
+    /** The copy last recorded: its version, when, by whom (their id, and their name while their account exists). */
+    copied: z.object({ version: z.string(), at: z.number(), by: z.string().nullable(), byName: z.string().nullable() }).nullable(),
     /** A paragraph exists and the copy last recorded is not of it (or none was). */
     outOfDate: z.boolean(),
     banner: z.object({
@@ -79,7 +80,9 @@ export function analyticsNoticeRoutes(deps: AnalyticsNoticeDeps): FastifyPluginA
     const tracking = await settings.get('analytics.tracking');
     const facts = await noticeFactsOf(meta, tracking);
     const version = facts === null ? null : visitNoticeVersion(facts);
-    const copied = await settings.get('analytics.noticeCopied');
+    const held = await settings.get('analytics.noticeCopied');
+    const byName = held?.by == null ? null : ((await usersRepo(meta).findById(held.by))?.name ?? null);
+    const copied = held === null ? null : { version: held.version, at: held.at, by: held.by ?? null, byName };
     const versions = groupVersions(tracking);
     return {
       data: {
@@ -117,7 +120,7 @@ export function analyticsNoticeRoutes(deps: AnalyticsNoticeDeps): FastifyPluginA
         if (current.data.version === null || current.data.version !== request.body.version) {
           throw new AppError(409, 'ANALYTICS_NOTICE_CHANGED', 'The paragraph changed since it was shown: copy it again.', { version: current.data.version });
         }
-        const before = current.data.copied;
+        const before = current.data.copied === null ? null : { version: current.data.copied.version, at: current.data.copied.at, by: current.data.copied.by };
         const after = { version: current.data.version, at: now(), by: actingUserId(request) };
         await settings.set('analytics.noticeCopied', after);
         await app.rbac.audit(request, { category: 'settings', action: 'analytics.notice.copied', changes: { before: { copied: before }, after: { copied: after } } });

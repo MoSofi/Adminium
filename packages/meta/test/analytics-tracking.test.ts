@@ -42,7 +42,8 @@ describe('the measures', () => {
 
   it('name each preset by its measures, and any other set custom', () => {
     for (const [preset, ids] of Object.entries(PRESET_SIGNALS)) expect(presetOf(trackingWith(ids, T0).signals)).toBe(preset);
-    expect(presetOf(trackingWith(['views', 'perVisitor'], T0).signals)).toBe('custom');
+    expect(presetOf(trackingWith(['views', 'perVisitor'], T0).signals)).toBe('perVisitor');
+    expect(presetOf(trackingWith(['views', 'visitors', 'perVisitor'], T0).signals)).toBe('custom');
     expect(freshTracking(T0).preset).toBe('counts');
     expect(onOf(freshTracking(T0))).toEqual(['views', 'visitors', 'source', 'campaign', 'country', 'device', 'language']);
     expect(freshTracking(T0).signals.views.since).toBe(T0);
@@ -61,6 +62,7 @@ describe('an updated server', () => {
     const visitor = trackingFromOldLevel({ ...old, level: 'visitor' });
     expect(onOf(visitor)).toEqual(['views', 'perVisitor']);
     expect(visitor.signals.perVisitor).toEqual({ on: true, consent: 'yes', months: 3, since: T0 - 500 });
+    expect(visitor.preset).toBe('perVisitor');
     expect(oldLevelOf(visitor)).toBe('visitor');
     expect(oldLevelOf(counts)).toBe('counts');
     expect(oldLevelOf(TRACKING_OFF)).toBe('off');

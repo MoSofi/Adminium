@@ -17,7 +17,8 @@
  *    description, `og:image`, and no `noindex` on its own host;
  *  - axe (WCAG 2.2 AA and best practice): light, right to left, phone;
  *  - at Counts only no cookie and no storage; at Per visitor nothing before
- *    "Yes", and the banner docked as on a form's page.
+ *    an answer: nothing drawn while the banner's words wait for a legal read,
+ *    else the banner docked as on a form's page.
  *
  * With `E2E_SHOTS` set to a folder, the comp's boards are saved there.
  * Run alone, on its own port: `pnpm --filter @adminium/e2e e2e:landing`.
@@ -264,45 +265,62 @@ test.describe('counting on a landing page', () => {
     const own = watchXPolicy(page);
     await openOnPublicHost(page, 'acoustic-booths');
     await page.getByRole('heading', { level: 2, name: 'Book a showroom visit' }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole('region', { name: 'Can we remember your visit?' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Cookie choice' })).toHaveCount(0);
+    await expect(page.locator('[data-testid="x-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="x-visit-counting"]')).toHaveCount(0);
     expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
     expect(own.outside()).toEqual([]);
     await context.close();
   });
 
-  test('at Per visitor: docked under the page, nothing stored before "Yes", in English and Arabic', async ({ browser }) => {
+  test('at Per visitor: docked under the page, nothing stored before an answer, in English and Arabic', async ({ browser }) => {
     await world.counting('visitor');
     const failures: string[] = [];
-    for (const [slug, title, yes, board] of [
-      ['acoustic-booths', 'Can we remember your visit?', 'Yes', '1g-2'],
-      ['kabain', 'هل نتذكر زيارتك؟', 'نعم', '1i'],
+    for (const [slug, board] of [
+      ['acoustic-booths', '1g-2'],
+      ['kabain', '1i'],
     ] as const) {
       const context = await browser.newContext({ ...fresh, viewport: PHONE });
       const page = await context.newPage();
       const own = watchXPolicy(page);
       await openOnPublicHost(page, slug);
-      const banner = page.getByRole('region', { name: title });
-      await expect(banner).toBeVisible();
-      await expect(page.locator('.x-page')).toHaveAttribute('data-docked', '');
-      // Under the page, never over it.
-      const band = (await page.locator('[data-testid="x-banner"]').boundingBox())!;
-      const scroll = (await page.locator('.x-scroll').boundingBox())!;
-      expect(Math.round(band.y + band.height)).toBe(PHONE.height);
-      expect(scroll.y + scroll.height).toBeLessThanOrEqual(band.y + 1);
-      expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
-      await sweep(page, `${slug}: the banner asking`, failures);
-      await shot(page, board);
-      if (slug === 'acoustic-booths') {
-        await banner.getByRole('button', { name: yes }).click();
-        await expect(page.getByText('Saved: yes. Change it any time under Cookie choice.')).toBeVisible();
-        const after = await stored(context, page);
-        expect(after.local).toEqual([]);
-        // The browser keeps the server's cookie on the page's host (the jar also holds the proxy's own copy for this server's address).
-        const kept = after.cookies.filter((cookie) => cookie.domain === PUBLIC_HOST).map(({ name, path, httpOnly }) => ({ name, path, httpOnly }));
-        expect(kept).toEqual([{ name: 'adm_v', path: '/x/', httpOnly: true }]);
-        expect(after.cookies.every((cookie) => cookie.name === 'adm_v')).toBe(true);
-        await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Cookie choice' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // What the page is told, read as the page reads it.
+      const read = (await page.evaluate(async () => (await fetch(`/x/choice?door=pages&language=${document.documentElement.lang}`, { credentials: 'same-origin' })).json())) as {
+        awaitingLegalRead: boolean;
+        words?: { title: string; acceptAll: string; rejectAll: string; choose: string; saved: string; footerLink: string };
+      };
+      if (read.awaitingLegalRead) {
+        // The words wait for a legal read: nothing of visit counting is drawn, and nothing is stored.
+        expect(read.words).toBeUndefined();
+        await expect(page.locator('[data-testid="x-banner"]')).toHaveCount(0);
+        await expect(page.locator('[data-testid="x-visit-counting"]')).toHaveCount(0);
+        expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
+      } else {
+        const words = read.words!;
+        const banner = page.getByRole('region', { name: words.title });
+        await expect(banner).toBeVisible();
+        await expect(page.locator('.x-page')).toHaveAttribute('data-docked', '');
+        // Under the page, never over it.
+        const band = (await page.locator('[data-testid="x-banner"]').boundingBox())!;
+        const scroll = (await page.locator('.x-scroll').boundingBox())!;
+        expect(Math.round(band.y + band.height)).toBe(PHONE.height);
+        expect(scroll.y + scroll.height).toBeLessThanOrEqual(band.y + 1);
+        const sizes = await Promise.all([words.acceptAll, words.rejectAll, words.choose].map(async (name) => (await banner.getByRole('button', { name }).boundingBox())!));
+        expect(new Set(sizes.map((box) => `${String(Math.round(box.width))}x${String(Math.round(box.height))}`)).size).toBe(1);
+        expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
+        await sweep(page, `${slug}: the banner asking`, failures);
+        await shot(page, board);
+        if (slug === 'acoustic-booths') {
+          await banner.getByRole('button', { name: words.acceptAll }).click();
+          await expect(page.getByText(words.saved)).toBeVisible();
+          const after = await stored(context, page);
+          expect(after.local).toEqual([]);
+          // The browser keeps the server's cookies on the page's host, HttpOnly.
+          const kept = after.cookies.filter((cookie) => cookie.domain === PUBLIC_HOST).map(({ name, path, httpOnly }) => ({ name, path, httpOnly }));
+          expect(kept.map((cookie) => cookie.name).sort()).toEqual(['adm_choice', 'adm_v']);
+          expect(kept.every((cookie) => cookie.httpOnly)).toBe(true);
+          await expect(page.getByRole('button', { name: words.footerLink })).toBeVisible();
+        }
       }
       expect(own.outside()).toEqual([]);
       expect(own.refused()).toEqual([]);
@@ -311,4 +329,5 @@ test.describe('counting on a landing page', () => {
     await world.counting('counts');
     expect(failures, failures.join('\n\n')).toEqual([]);
   });
+
 });

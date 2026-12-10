@@ -28,7 +28,7 @@ function Words({ parts }: { parts: readonly Inline[] }): ReactNode {
   );
 }
 
-function BlockOf({ block }: { block: Block }): ReactNode {
+export function BlockOf({ block }: { block: Block }): ReactNode {
   switch (block.kind) {
     case 'heading': {
       const Tag = block.level === 1 ? 'h4' : block.level === 2 ? 'h5' : 'h6';

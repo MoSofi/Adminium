@@ -39,6 +39,8 @@ export const NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  // What is counted about visitors: Studio's Tracking and Analytics' read-only list.
+  'tracking',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -223,6 +225,12 @@ export const DEFERRED_NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  /*
+   * What is counted about visitors and how they are asked: Studio › Privacy ›
+   * Tracking, and the read-only list Analytics shows. Kept out of `studio`
+   * because a screen outside Studio reads it.
+   */
+  'tracking',
 ] as const;
 export type DeferredNamespace = (typeof DEFERRED_NAMESPACES)[number];
 

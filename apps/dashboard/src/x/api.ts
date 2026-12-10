@@ -60,14 +60,8 @@ export interface XInvitation {
   about: string | null;
 }
 
-/** "Per visitor", as the install's own page is told it: the banner's words in the page's language, and whether this browser said yes. */
-export interface XVisitor {
-  banner: { language: string; title: string; text: string; yes: string; no: string; version: string };
-  said: 'yes' | null;
-}
-
 export type XPage =
-  | { state: 'live'; business: XBusiness; accent: string; form: XForm; today: string; frameOrigins?: string[]; invitation?: XInvitation; visitor?: XVisitor }
+  | { state: 'live'; business: XBusiness; accent: string; form: XForm; today: string; frameOrigins?: string[]; invitation?: XInvitation }
   | { state: 'closed' | 'unavailable' | 'already' | 'dead'; business: XBusiness; accent: string };
 
 export interface XChallenge {

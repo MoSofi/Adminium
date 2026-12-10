@@ -158642,7 +158642,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "tracking"
               ]
             },
             "in": "path",
@@ -158785,7 +158786,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "tracking"
               ]
             },
             "in": "query",
@@ -158987,7 +158989,8 @@
                       "mailDoor",
                       "x",
                       "xChat",
-                      "xConnect"
+                      "xConnect",
+                      "tracking"
                     ]
                   },
                   "key": {
@@ -159137,7 +159140,8 @@
                 "mailDoor",
                 "x",
                 "xChat",
-                "xConnect"
+                "xConnect",
+                "tracking"
               ]
             },
             "in": "query",
@@ -159291,7 +159295,8 @@
                             "mailDoor",
                             "x",
                             "xChat",
-                            "xConnect"
+                            "xConnect",
+                            "tracking"
                           ]
                         },
                         "key": {
@@ -161252,6 +161257,29 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "changed": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "by": {
+                                        "type": "string"
+                                      },
+                                      "at": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "by",
+                                      "at"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -161260,7 +161288,60 @@
                               "signal",
                               "door",
                               "region",
-                              "to"
+                              "to",
+                              "changed"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "changed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "by",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "door": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "pages",
+                                  "forms",
+                                  "site",
+                                  "app"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "door",
+                              "kind",
+                              "name"
                             ],
                             "additionalProperties": false
                           }
@@ -161338,6 +161419,8 @@
                       "required": [
                         "tracking",
                         "lowerings",
+                        "changed",
+                        "places",
                         "noticeReady",
                         "editable",
                         "countryTable",
@@ -161436,6 +161519,29 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "changed": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "by": {
+                                        "type": "string"
+                                      },
+                                      "at": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "by",
+                                      "at"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -161444,7 +161550,60 @@
                               "signal",
                               "door",
                               "region",
-                              "to"
+                              "to",
+                              "changed"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "changed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "by": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "by",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "door": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "pages",
+                                  "forms",
+                                  "site",
+                                  "app"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "door",
+                              "kind",
+                              "name"
                             ],
                             "additionalProperties": false
                           }
@@ -161522,6 +161681,8 @@
                       "required": [
                         "tracking",
                         "lowerings",
+                        "changed",
+                        "places",
                         "noticeReady",
                         "editable",
                         "countryTable",
@@ -161598,6 +161759,180 @@
                       "required": [
                         "door",
                         "deleted"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/tracking/check": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tracking": {},
+                  "country": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z]{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "doors": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 96,
+                      "pattern": "^(?:pages|forms|(?:site|app):[a-z][a-z0-9-]{1,79})$"
+                    }
+                  }
+                },
+                "required": [
+                  "tracking",
+                  "country",
+                  "doors"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "door": {
+                                "type": "string"
+                              },
+                              "leftOut": {
+                                "type": "boolean"
+                              },
+                              "asked": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "told": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "counted": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "groups": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "measure",
+                                    "remember",
+                                    "link"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "door",
+                              "leftOut",
+                              "asked",
+                              "told",
+                              "counted",
+                              "groups"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "country",
+                        "places"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/tracking/you": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "country": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "address",
+                        "country"
                       ],
                       "additionalProperties": false
                     }
@@ -161765,12 +162100,19 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "byName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
                                 "version",
                                 "at",
-                                "by"
+                                "by",
+                                "byName"
                               ],
                               "additionalProperties": false
                             },
@@ -162016,12 +162358,19 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "byName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
                                 "version",
                                 "at",
-                                "by"
+                                "by",
+                                "byName"
                               ],
                               "additionalProperties": false
                             },

@@ -784,14 +784,3 @@ html:has(.x-page[data-frame]) #x-root {
   color: var(--fg-muted);
 }
 
-/* The footer's "Cookie choice" (at "Per visitor"): a link's look on a button. */
-.x-cookie-choice {
-  min-height: 32px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}

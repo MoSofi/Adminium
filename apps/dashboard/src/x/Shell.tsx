@@ -2,8 +2,9 @@
 /**
  * THE `/x/` SHELL'S HEADER AND FOOTER, the same on a form's page and on a
  * landing page: the business's logo (or its initial) and name over the page;
- * its name, where to write, its privacy notice and, at "Per visitor",
- * "Cookie choice" under it. Never the software's name.
+ * its name, where to write and its privacy notice under it; visit counting
+ * draws its own line after it (`banner/VisitCountingSlot.tsx`). Never the
+ * software's name.
  */
 import type { ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
@@ -39,8 +40,8 @@ export function XHeader({ business, children }: { business: XBusiness; children?
   );
 }
 
-/** The footer: the legal name, where to write, the privacy notice, and "Cookie choice" when the page asks per visitor. */
-export function XFooter({ business, onCookieChoice }: { business: XBusiness; onCookieChoice?: (() => void) | undefined }): ReactNode {
+/** The footer: the legal name, where to write, the privacy notice. */
+export function XFooter({ business }: { business: XBusiness }): ReactNode {
   const t = useT();
   return (
     <footer className="x-footer">
@@ -55,11 +56,6 @@ export function XFooter({ business, onCookieChoice }: { business: XBusiness; onC
           <a href={business.privacyNotice} target="_blank" rel="noreferrer">
             {t('x:footer.privacyNotice', 'Privacy notice')}
           </a>
-        )}
-        {onCookieChoice === undefined ? null : (
-          <button type="button" className="x-cookie-choice" onClick={onCookieChoice}>
-            {t('x:banner.cookieChoice', 'Cookie choice')}
-          </button>
         )}
       </div>
     </footer>

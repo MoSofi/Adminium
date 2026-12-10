@@ -110,6 +110,8 @@ for (const engine of META_ENGINES) {
       const copied = await s.send('owner', 'POST', '/api/v1/analytics/notice/copied', { version: built.version });
       expect(said(copied), copied.body).toBe('ok');
       expect((copied.json() as Doc).data).toMatchObject({ outOfDate: false, copied: { version: built.version, by: s.ids['owner'] } });
+      // Named while their account exists, so Tracking can say who copied it.
+      expect(typeof (copied.json() as Doc).data.copied.byName).toBe('string');
       const audit = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.notice.copied').execute();
       expect(audit).toHaveLength(1);
 

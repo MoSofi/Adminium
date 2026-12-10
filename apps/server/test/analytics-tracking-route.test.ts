@@ -17,7 +17,7 @@
  *   words' version, once per change of mind; another origin is refused; "Don't measure my visits" stops every measure
  *   but plain views; the setting is never portable, so an import cannot lower anything.
  */
-import { visitLoweringWarning } from '@adminium/legal-kit';
+import { VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords, visitLoweringWarning } from '@adminium/legal-kit';
 import { SETTINGS_REGISTRY, paymentSettingsRepo, rolesRepo, settingsRepo, viewLedgerRepo, type AnalyticsTracking } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -126,6 +126,16 @@ for (const engine of META_ENGINES) {
       expect((taken.json() as Doc).data.lowerings.map((one: Doc) => one.key)).toEqual(['measure|server|none', 'referrer|region:Americas|none']);
       // Held already: saving it again asks nothing.
       expect(said(await put({ tracking: await tracking() }))).toBe('ok');
+      // Who lowered each and when, from the audit log: the change that brought it, not a later save.
+      const read = (await s.get('owner', '/api/v1/analytics/tracking')).json() as Doc;
+      const by = (read.data.lowerings as Doc[]).map((one) => one.changed);
+      expect(by.every((one) => one !== null && typeof one.by === 'string' && one.by !== '' && typeof one.at === 'number')).toBe(true);
+      expect(read.data.changed.at).toBeGreaterThanOrEqual(by[0].at);
+      // The places: landing pages and forms always, then each place the setting names.
+      expect((read.data.places as Doc[]).slice(0, 2)).toEqual([
+        { door: 'pages', kind: 'pages', name: '' },
+        { door: 'forms', kind: 'forms', name: '' },
+      ]);
       // The audit row: before, after, the sentences typed.
       const rows = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.tracking.update').execute();
       const last = rows.map((row) => (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) as Doc).find((one) => (one.after.sentences as unknown[]).length > 0)!;
@@ -175,6 +185,16 @@ for (const engine of META_ENGINES) {
       expect(await settingsRepo(s.meta).get('privacy.visitsMonths')).toBe(13);
     });
 
+    it('names a place the setting holds by its app\'s name', async () => {
+      const next = structuredClone(await tracking());
+      next.doors = { ...next.doors, 'app:counted': { device: { on: true } } };
+      expect(said(await put({ tracking: next }))).toBe('ok');
+      const read = (await s.get('owner', '/api/v1/analytics/tracking')).json() as Doc;
+      expect(read.data.places).toContainEqual({ door: 'app:counted', kind: 'app', name: 'Counted' });
+      next.doors = {};
+      expect(said(await put({ tracking: next }))).toBe('ok');
+    });
+
     it('never lowers a signed-in customer\'s activity, and takes only its own version', async () => {
       const next = structuredClone(await tracking());
       next.signals.customer.consent = 'notice';
@@ -191,7 +211,12 @@ for (const engine of META_ENGINES) {
     it('tells a page what its visitor is asked, and keeps their answers in the signed cookie and the ledger', async () => {
       const ask = (cookie?: string) => s.app.inject({ method: 'GET', url: '/x/choice?door=pages', remoteAddress: '203.0.113.7', headers: { host: HOST, ...(cookie === undefined ? {} : { cookie }) } });
       const first = (await ask()).json() as Doc;
-      expect(first).toMatchObject({ state: 'ok', ask: ['measure'], footer: true, optOut: false, said: {} });
+      expect(first).toMatchObject({ state: 'ok', ask: ['measure'], footer: true, optOut: false, said: {}, held: false, since: {}, awaitingLegalRead: VISIT_WORDING_AWAITS_LEGAL_READ });
+      // The banner's words come only when asked for in a language, and never while they wait for a legal read.
+      expect(first.words).toBeUndefined();
+      const worded = (await s.app.inject({ method: 'GET', url: '/x/choice?door=pages&language=de-DE', remoteAddress: '203.0.113.7', headers: { host: HOST } })).json() as Doc;
+      if (VISIT_WORDING_AWAITS_LEGAL_READ) expect(worded.words).toBeUndefined();
+      else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: null });
       expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'ask' });
       expect(JSON.stringify(first)).not.toMatch(/"id"/);
       const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>
@@ -204,7 +229,9 @@ for (const engine of META_ENGINES) {
       const set = ([] as string[]).concat(yes.headers['set-cookie'] as string | string[]).find((one) => one.startsWith(`${CHOICE_COOKIE_PLAIN}=`))!;
       expect(set).toMatch(/HttpOnly; SameSite=Lax/);
       const cookie = set.split(';')[0]!;
-      expect((await ask(cookie)).json()).toMatchObject({ ask: [], said: { measure: 'yes' }, decisions: { measure: 'count' } });
+      const held = (await ask(cookie)).json() as Doc;
+      expect(held).toMatchObject({ ask: [], said: { measure: 'yes' }, decisions: { measure: 'count' }, held: true });
+      expect(Math.abs(Date.now() - held.since.measure)).toBeLessThan(60_000);
       // The same answer again counts nothing more; a change of mind counts once.
       await answer({ door: 'pages', groups: { measure: 'yes' } }, undefined, cookie);
       const no = await answer({ door: 'pages', groups: { measure: 'no' }, optOut: true }, undefined, cookie);
