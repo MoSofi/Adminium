@@ -14,7 +14,7 @@ file. Every file is 8 KB or less.
 | `references/guides/site-templates--the-folder.md` | The folder | 952 |
 | `references/guides/site-templates--the-site-document.md` | The site document | 1611 |
 | `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2744 |
-| `references/guides/site-templates--the-catalog.md` | The catalog | 1713 |
+| `references/guides/site-templates--the-catalog.md` | The catalog | 1716 |
 | `references/guides/site-templates--a-remix.md` | A remix | 528 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
