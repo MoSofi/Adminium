@@ -20,6 +20,7 @@ import { createAppRouter } from '../app/router.js';
 import { installTestI18n } from '../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 import type { AnalyticsPlaceFacts } from './api.js';
+import { periodRanges } from './visitors/period.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -33,6 +34,8 @@ class FakeWebSocket {
 
 let systemActions: string[];
 let facts: AnalyticsPlaceFacts;
+/** The visitors read stays unanswered, so the Visitors tab holds its own loading state. */
+let visitorsPending: boolean;
 
 function stub(): void {
   vi.stubGlobal(
@@ -42,6 +45,7 @@ function stub(): void {
       const ok = (data: unknown) => Promise.resolve(jsonResponse(200, JSON.parse(JSON.stringify(data)) as unknown));
       if (url.startsWith('/api/v1/bootstrap')) return ok({ data: makeBootstrap({ roles: ['marketer'], systemActions }) });
       if (url === '/api/v1/analytics/place') return ok({ data: facts });
+      if (visitorsPending && url.startsWith('/api/v1/analytics/visitors?')) return new Promise<Response>(() => undefined);
       return Promise.resolve(jsonResponse(404, { error: { code: 'NOT_FOUND', message: `no route: ${url}` } }));
     }),
   );
@@ -70,6 +74,7 @@ afterAll(() => {
 });
 function reset(): void {
   systemActions = ['analytics.view'];
+  visitorsPending = false;
   facts = { zone: 'Europe/London', reach: 'reachable', counting: { on: true, since: Date.UTC(2026, 10, 1) } };
 }
 reset();
@@ -171,9 +176,19 @@ describe('Visitors where nobody can come', () => {
   });
 
   it('mounts the Visitors tab with the place’s period where visitors can come', async () => {
+    visitorsPending = true;
     await renderAt('/analytics?tab=visitors&period=month&compare=year');
-    const tab = await screen.findByText('Loading', { selector: '[data-period]' });
-    expect(tab.getAttribute('data-period')).toBe('month');
-    expect(tab.getAttribute('data-compare')).toBe('year');
+    // The real tab, reading: its own status line, not the place's spinner.
+    expect((await screen.findByRole('status')).textContent).toBe('Reading the visits…');
+    expect(screen.queryByTestId('analytics-no-reach')).toBeNull();
+    // It reads the place's period, and the same month a year before for "Compare with".
+    const { range, against } = periodRanges('month', 'year');
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => String(input))
+      .filter((url) => url.startsWith('/api/v1/analytics/visitors?'))
+      .map((url) => new URLSearchParams(url.slice(url.indexOf('?') + 1)))
+      .map((params) => `${params.get('from')}..${params.get('to')}`);
+    expect(new Set(asked)).toEqual(new Set([`${range.from}..${range.to}`, `${against?.from}..${against?.to}`]));
   });
 });
