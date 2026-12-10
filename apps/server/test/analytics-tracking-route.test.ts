@@ -170,5 +170,23 @@ for (const engine of META_ENGINES) {
       expect((await ask(`${CHOICE_COOKIE_PLAIN}=${cookie.split('=')[1]!.replace(/.$/, 'A')}`)).json()).toMatchObject({ said: {}, ask: ['measure'] });
       expect((await s.app.inject({ method: 'GET', url: '/x/choice?door=nowhere', headers: { host: HOST } })).statusCode).toBe(422);
     });
+
+    it('deletes a door\'s history under the privacy grant alone, with an audit row (V6)', async () => {
+      await s.meta.db
+        .insertInto('adminium_view_months')
+        .values([
+          { installId: 'mf_x', kind: 'site-page', thing: 'p1', place: '', door: 'site:bakery', month: '2025-01', dim: '', value: '', views: 9, visitorDays: 0 },
+          { installId: 'mf_x', kind: 'page', thing: 'home', place: '', door: 'pages', month: '2025-01', dim: '', value: '', views: 4, visitorDays: 0 },
+        ])
+        .execute();
+      expect(said(await s.send('ana', 'DELETE', '/api/v1/analytics/history?door=site:bakery', undefined))).toMatch(/^403/);
+      expect(said(await s.send('owner', 'DELETE', '/api/v1/analytics/history?door=nowhere', undefined))).toMatch(/^422/);
+      const res = await s.send('owner', 'DELETE', '/api/v1/analytics/history?door=site:bakery', undefined);
+      expect(said(res), res.body).toBe('ok');
+      expect((res.json() as Doc).data).toEqual({ door: 'site:bakery', deleted: { months: 1, days: 0, breakdowns: 0, visitors: 0 } });
+      expect((await s.meta.db.selectFrom('adminium_view_months').select('door').execute()).map((row) => row.door)).toEqual(['pages']);
+      const audit = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.history.delete').execute();
+      expect(audit).toHaveLength(1);
+    });
   });
 }

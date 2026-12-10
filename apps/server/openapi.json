@@ -159484,6 +159484,41 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "month": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "page",
+                                  "form-page",
+                                  "form-opened",
+                                  "form-sent",
+                                  "site-page",
+                                  "row-view"
+                                ]
+                              },
+                              "views": {
+                                "type": "number"
+                              },
+                              "visitorDays": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "month",
+                              "kind",
+                              "views",
+                              "visitorDays"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -159497,7 +159532,8 @@
                         "installs",
                         "left",
                         "breakdowns",
-                        "visitors"
+                        "visitors",
+                        "history"
                       ],
                       "additionalProperties": false
                     }
@@ -159750,6 +159786,77 @@
                         "noticeReady",
                         "editable",
                         "countryTable"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/history": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 96,
+              "pattern": "^(?:pages|forms|(?:site|app):[a-z][a-z0-9-]{1,79})$"
+            },
+            "in": "query",
+            "name": "door",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "door": {
+                          "type": "string"
+                        },
+                        "deleted": {
+                          "type": "object",
+                          "properties": {
+                            "months": {
+                              "type": "number"
+                            },
+                            "days": {
+                              "type": "number"
+                            },
+                            "breakdowns": {
+                              "type": "number"
+                            },
+                            "visitors": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "months",
+                            "days",
+                            "breakdowns",
+                            "visitors"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "door",
+                        "deleted"
                       ],
                       "additionalProperties": false
                     }

@@ -13,6 +13,7 @@ import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
 import { createChoices, type Choices } from './choice.js';
 import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
+import { rollMonths } from './months.js';
 import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
 
@@ -22,6 +23,10 @@ export const VIEW_COUNTS_FLUSH_CRON = '* * * * *';
 /** Daily: view counts and visits past their months (`privacy.viewCountsMonths`, `privacy.visitsMonths`). */
 export const VIEW_COUNTS_SWEEP_NAME = 'view-counts-sweep';
 export const VIEW_COUNTS_SWEEP_CRON = '55 3 * * *';
+
+/** Daily, before the sweep: each day three days behind rolled into its month, kept forever (V6). */
+export const VIEW_MONTHS_ROLL_NAME = 'view-months-roll';
+export const VIEW_MONTHS_ROLL_CRON = '35 3 * * *';
 
 /** How long an install's time zone is kept between reads. */
 const ZONE_KEEP_MS = 5 * 60_000;
@@ -117,9 +122,18 @@ export interface CountingScheduler {
   registerSchedule: (name: string, cron: string, run: () => Promise<void>, opts?: { jitterMs?: number }) => void;
 }
 
-/** The minute flush and the daily sweep. */
+/** The minute flush, the daily roll into the months and the daily sweep. */
 export function registerCountingSchedules(scheduler: CountingScheduler, deps: { meta: MetaDb; counting: Counting; log: CountingLogger }): void {
   scheduler.registerSchedule(VIEW_COUNTS_FLUSH_NAME, VIEW_COUNTS_FLUSH_CRON, () => deps.counting.counter.flush(), { jitterMs: 2_000 });
+  scheduler.registerSchedule(
+    VIEW_MONTHS_ROLL_NAME,
+    VIEW_MONTHS_ROLL_CRON,
+    async () => {
+      const rolled = await rollMonths(deps.meta, Date.now());
+      if (rolled.days > 0) deps.log.info({ ...rolled }, 'view counts rolled into their months');
+    },
+    { jitterMs: 30_000 },
+  );
   scheduler.registerSchedule(VIEW_COUNTS_SWEEP_NAME, VIEW_COUNTS_SWEEP_CRON, async () => {
     const swept = await sweepCounting(deps.meta, Date.now(), zoneOfInstall(deps.meta));
     if (Object.values(swept).some((n) => n > 0)) deps.log.info({ ...swept }, 'view counts sweep');

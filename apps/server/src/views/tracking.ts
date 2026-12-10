@@ -38,6 +38,7 @@ import {
   viewDaysRepo,
   viewFacetsRepo,
   viewLedgerRepo,
+  viewMonthsRepo,
   viewSaltsRepo,
   viewVisitorsRepo,
   FACET_DIMS,
@@ -246,6 +247,8 @@ export interface CountingSwept {
   visitorDays: number;
   /** Salts of days already ended in their install's zone (V4: the flush lets go of a counted install's at once). */
   salts: number;
+  /** Monthly totals of installs removed since (V6's orphan sweep). */
+  monthsOrphaned: number;
 }
 
 /**
@@ -253,7 +256,7 @@ export interface CountingSwept {
  * each breakdown before its measure's months (`source`, `campaign`, `country`, `device`, `language`, `referrer`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
  * were not seen since; a day's different visitors before the `visitors` months, and every salt of a day that has
- * ended in its install's zone (V4).
+ * ended in its install's zone (V4); and the months of an install removed since (V6).
  */
 export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId: string) => Promise<string> = async () => 'UTC'): Promise<CountingSwept> {
   const { signals } = await settingsRepo(meta).get('analytics.tracking');
@@ -271,5 +274,8 @@ export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId
   }
   const cutoff = Date.parse(`${monthsBefore(at, signals.perVisitor.months)}T00:00:00Z`);
   const gone = await visitorsRepo(meta).sweep(cutoff);
-  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors, visitorDays, salts };
+  // Months are kept forever, but not those of an install removed since.
+  const alive = (await meta.db.selectFrom('adminium_manifests').select('id').execute()).map((row) => row.id);
+  const monthsOrphaned = await viewMonthsRepo(meta).deleteInstallsBut(alive);
+  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors, visitorDays, salts, monthsOrphaned };
 }

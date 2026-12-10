@@ -2985,6 +2985,30 @@ export interface AdminiumViewVisitorsTable {
   sketch: string;
 }
 
+/** Wave 0170 — monthly totals kept forever (plan 89 V6): a thing's views, a door's visitor-days, or one value of where visitors came from. */
+export interface AdminiumViewMonthsTable {
+  installId: string;
+  kind: string;
+  /** `''` on a door's and a dimension's rows. */
+  thing: string;
+  place: string;
+  /** `''` for a thing of an install removed since. */
+  door: string;
+  /** `YYYY-MM`. */
+  month: string;
+  /** `''` on a thing's and a door's rows. */
+  dim: string;
+  value: string;
+  views: number;
+  visitorDays: number;
+}
+
+/** Wave 0170 — the last day rolled into the months. */
+export interface AdminiumViewRollupTable {
+  name: string;
+  rolledThrough: string;
+}
+
 /** Wave 0169 — one install's random salt of one day: deleted as soon as the day has ended in the business's zone. */
 export interface AdminiumViewSaltsTable {
   installId: string;
@@ -3375,6 +3399,8 @@ export interface MetaDB {
   adminium_view_ledger_days: AdminiumViewLedgerDaysTable;
   adminium_view_salts: AdminiumViewSaltsTable;
   adminium_view_visitors: AdminiumViewVisitorsTable;
+  adminium_view_months: AdminiumViewMonthsTable;
+  adminium_view_rollup: AdminiumViewRollupTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3531,6 +3557,8 @@ export const META_TABLE_NAMES = [
   'adminium_view_ledger_days',
   'adminium_view_salts',
   'adminium_view_visitors',
+  'adminium_view_months',
+  'adminium_view_rollup',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

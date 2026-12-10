@@ -26,6 +26,7 @@
  * without a sentence typed here.
  */
 import {
+  DOOR_KEY_RE,
   SIGNAL_IDS,
   analyticsTrackingSchema,
   loweringKey,
@@ -47,6 +48,7 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { countryTable } from '../../views/geo.js';
 import { trackingSnapshot } from '../../views/signals.js';
+import { deleteDoorHistory } from '../../views/months.js';
 import { writeTracking } from '../../views/tracking.js';
 import { ANALYTICS_VIEW_PERMISSION } from './visitors.js';
 
@@ -68,6 +70,10 @@ const trackingReply = z.object({
     /** The country table: whether one is read, and the month it was built. */
     countryTable: z.object({ state: z.enum(['ready', 'missing', 'unreadable']), month: z.string().nullable() }),
   }),
+});
+
+const historyDeletedReply = z.object({
+  data: z.object({ door: z.string(), deleted: z.object({ months: z.number(), days: z.number(), breakdowns: z.number(), visitors: z.number() }) }),
 });
 
 const trackingBody = z
@@ -173,6 +179,22 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
           },
         });
         return now(true);
+      },
+    );
+
+    // "Delete this door's history" (V6, WD-5): its months kept forever, and its days, breakdowns and visitors.
+    app.delete(
+      '/analytics/history',
+      {
+        preHandler: manage,
+        config: { audit: audited('rbac') },
+        schema: { querystring: z.object({ door: z.string().regex(DOOR_KEY_RE).max(96) }).strict(), response: { 200: historyDeletedReply } },
+      },
+      async (request) => {
+        const { door } = request.query;
+        const deleted = await deleteDoorHistory(meta, door);
+        await app.rbac.audit(request, { category: 'settings', action: 'analytics.history.delete', changes: { before: { door }, after: { deleted } } });
+        return { data: { door, deleted } };
       },
     );
   };

@@ -182,6 +182,23 @@ for (const engine of META_ENGINES) {
       expect(Math.abs(all.visitors[0]!.about - 50)).toBeLessThanOrEqual(2);
     });
 
+    it('shows the months kept forever, for a period older than the days (V6)', async () => {
+      await handle.meta.db
+        .insertInto('adminium_view_months')
+        .values([
+          { installId, kind: 'page', thing: 'home', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 30, visitorDays: 0 },
+          { installId, kind: 'page', thing: 'about', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 5, visitorDays: 0 },
+          { installId, kind: 'page', thing: '', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 0, visitorDays: 21 },
+          { installId, kind: 'page', thing: '', place: '', door: 'pages', month: '2024-03', dim: 'source', value: 'google', views: 12, visitorDays: 0 },
+          { installId, kind: 'page', thing: 'home', place: '', door: 'pages', month: '2024-05', dim: '', value: '', views: 1, visitorDays: 0 },
+        ])
+        .execute();
+      const data = await read(s, 'owner', 'from=2024-03-10&to=2024-04-30');
+      expect(data.series).toEqual([]);
+      expect(data.history).toEqual([{ month: '2024-03', kind: 'page', views: 35, visitorDays: 21 }]);
+      expect((await read(s, 'owner', 'from=2024-03-01&to=2024-05-31&kind=form-opened')).history).toEqual([]);
+    });
+
     it('answers nothing for a range with no counts', async () => {
       const none = await read(s, 'owner', 'from=2025-01-01&to=2025-01-31');
       expect(none.series).toEqual([]);
@@ -189,6 +206,7 @@ for (const engine of META_ENGINES) {
       expect(none.totals).toEqual([]);
       expect(none.breakdowns).toEqual([]);
       expect(none.visitors).toEqual([]);
+      expect(none.history).toEqual([]);
     });
 
     it('refuses whoever does not hold the grant, and a stranger', async () => {
