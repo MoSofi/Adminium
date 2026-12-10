@@ -2366,8 +2366,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // What this key's own install takes of the legal texts: a build serving several installs sends a version only where this says so.
         const kept = await servedLegal(meta, await legalInstallOfKey(ok.key));
         const legal = kept === null ? {} : { legal: legalForRefs(kept, [...ok.key.scope.byRef.values()].filter((resource) => config.refs[resource.ref] !== undefined)) };
+        // Where the app's customer side is counted (S8): only on one of its customer surfaces.
+        const onSurface = requestSurfaces.get(request);
+        const door = onSurface === undefined || onSurface.surface === null || onSurface.installId === null ? {} : { door: appDoor(onSurface.address.split('~')[0] ?? onSurface.address) };
         void reply.header('cache-control', 'no-store');
-        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets, ...legal } : { ...config, now, ...assets, ...legal } });
+        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets, ...legal, ...door } : { ...config, now, ...assets, ...legal, ...door } });
       },
     );
 

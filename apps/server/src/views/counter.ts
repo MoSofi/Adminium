@@ -111,9 +111,10 @@ import type { Newcomer, VisitorProof } from './visitor.js';
 /**
  * What is counted: a landing page, a form on its own page or in a frame, a form block opened on a page, a form sent,
  * a site's page (plan 89 V1: at the site's door, `site:<app>`, which the sites door names), and a look at one row of
- * an app's entry marked `counted` (V2, `row-view`: at the app's door, `app:<app>`, with the row's table as its place).
+ * an app's entry marked `counted` (V2, `row-view`: at the app's door, `app:<app>`, with the row's table as its place),
+ * and a screen of an app's customer side its page said it showed (S8, `app-screen`, by the screen's name, at the app's door).
  */
-export const VIEW_KINDS = ['page', 'form-page', 'form-opened', 'form-sent', 'site-page', 'row-view'] as const;
+export const VIEW_KINDS = ['page', 'form-page', 'form-opened', 'form-sent', 'site-page', 'row-view', 'app-screen'] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
 
 /** A repeat view of one thing from one address within this time is not counted again: thirty minutes. */
@@ -141,7 +142,7 @@ const INSTALL_MAX = 64;
  * site's page is at its site's own door, which only the count names (`site:<app>`): null here.
  */
 export function doorOfKind(kind: ViewKind): DoorKey | null {
-  if (kind === 'site-page' || kind === 'row-view') return null;
+  if (kind === 'site-page' || kind === 'row-view' || kind === 'app-screen') return null;
   return kind === 'page' || kind === 'form-opened' ? 'pages' : 'forms';
 }
 
@@ -205,9 +206,24 @@ export interface CountInput {
   customer?: { entry: string; claimed: () => Promise<{ table: string; row: string } | null> } | undefined;
 }
 
+/** What a page's script measured of one visit (S4): each value a bucket, at the thing's kind and door. */
+export interface MeasureInput {
+  installId: string;
+  kind: ViewKind;
+  door: DoorKey;
+  request: CountedRequest;
+  /** One value per dimension, each already a bucket of a closed list. */
+  values: readonly (readonly [FacetDim, string])[];
+}
+
 export interface ViewCounter {
   /** Count one view (see the header). Never throws, never waits. */
   count(input: CountInput): void;
+  /**
+   * Keep what a page's script measured (S4, `POST /x/m`), where the `measure` measure counts: added to the
+   * breakdowns, never to a view. Answers whether it was kept. Never throws, never waits.
+   */
+  measure(input: MeasureInput): boolean;
   /** Write what was counted so far. Safe to call concurrently. */
   flush(): Promise<void>;
   /** The level as this process holds it. */
@@ -575,7 +591,43 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     return reading;
   }
 
+  function measureOne(input: MeasureInput): boolean {
+    const snap = held;
+    if (snap.level === 'off' || deps.addFacets === undefined || input.values.length === 0) return false;
+    if (input.installId === '' || input.installId.length > INSTALL_MAX || !KINDS.has(input.kind)) return false;
+    if (snap.leaveOut.leaves(input.request) || (snap.leaveOut.staff && isStaffRequest(input.request))) return false;
+    if (isKnownBot(input.request.headers['user-agent']) || isPrefetch(input.request.headers)) return false;
+    const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(input.request, null) : { headers: input.request.headers, country: null, choice: {} };
+    if (snap.decide('views', input.door, asked) !== 'count' || snap.decide('measure', input.door, asked) !== 'count') return false;
+    const quarter = Math.floor(now() / QUARTER_MS) * QUARTER_MS;
+    const ids = input.values.map(([dim, value]) => ({ id: JSON.stringify([input.installId, input.kind, input.door, dim, value, quarter]), dim, value }));
+    const fresh = ids.filter((one) => !facets.has(one.id)).length;
+    if (facets.size + fresh > FACETS_MAX) {
+      if (!facetsFull) {
+        facetsFull = true;
+        report(new Error('The view counter\'s breakdowns are full until its next write: new ones this minute are dropped.'));
+      }
+      return false;
+    }
+    for (const one of ids) {
+      const kept = facets.get(one.id);
+      if (kept !== undefined) kept.views += 1;
+      else facets.set(one.id, { installId: input.installId, kind: input.kind, door: input.door, dim: one.dim, value: one.value, quarter, views: 1 });
+    }
+    return true;
+  }
+
   return {
+    measure(input) {
+      try {
+        refreshStale().catch(report);
+        return measureOne(input);
+      } catch (error) {
+        report(error);
+        return false;
+      }
+    },
+
     count(input) {
       try {
         // A view asks the settings again when the level held is stale: in the background, never waited on.

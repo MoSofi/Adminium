@@ -35,7 +35,7 @@ function shopManifest(): Record<string, unknown> {
     ],
     frontends: [
       { side: 'staff', kind: 'spa', entry: 'index.html' },
-      { side: 'customer', kind: 'spa', entry: 'index.html' },
+      { side: 'customer', kind: 'spa', entry: 'index.html', routes: { book: '/', visits: '/visits' } },
     ],
   };
 }
@@ -241,6 +241,69 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     expect((await look(`${h.real('products')}/1`, { session: minted.token, choice: withdrawn, address: '10.11.0.6' })).statusCode).toBe(200);
     await flush();
     expect(await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute()).toEqual([]);
+  });
+
+  it.skipIf(!available)('counts the screens a page says it showed and what it measured, only after a yes (S4, S8)', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    await h.meta.db.deleteFrom('adminium_view_facets').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'appScreens', 'measure'], Date.now()));
+    await flush();
+    // The page learns its door from its config, on its customer surface.
+    const config = await served.composed.app.inject({ method: 'GET', url: '/api/v1/public/config', headers: served.headers(undefined, { host: 'shop.example', 'user-agent': CHROME }) });
+    expect((config.json() as { data: { door?: string } }).data.door).toBe('app:studio');
+    const page = { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME };
+    const send = (payload: unknown, opts: { cookie?: string; address: string; headers?: Record<string, string> }) =>
+      served.composed.app.inject({
+        method: 'POST',
+        url: '/x/m',
+        remoteAddress: opts.address,
+        headers: { ...page, 'content-type': typeof payload === 'string' ? 'text/plain' : 'application/json', ...(opts.cookie === undefined ? {} : { cookie: opts.cookie }), ...opts.headers },
+        payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
+      });
+    const answer = async (measure: 'yes' | 'no') => {
+      const said = await served.composed.app.inject({ method: 'POST', url: '/x/choice', remoteAddress: '10.12.0.1', headers: { ...page, 'content-type': 'application/json' }, payload: { door: 'app:studio', groups: { measure } } });
+      expect(said.statusCode, said.body).toBe(200);
+      return ([] as string[]).concat(said.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    };
+    const screen = { door: 'app:studio', screen: 'book' };
+    // Without a yes, or from another site: refused.
+    expect((await send(screen, { address: '10.12.0.2' })).statusCode).toBe(403);
+    const yes = await answer('yes');
+    expect((await send(screen, { cookie: await answer('no'), address: '10.12.0.2' })).statusCode).toBe(403);
+    expect((await send(screen, { cookie: yes, address: '10.12.0.2', headers: { origin: 'http://elsewhere.example', 'sec-fetch-site': 'cross-site' } })).statusCode).toBe(403);
+    // Counted: a screen, a screen with what the page measured, a screen sent as text (`sendBeacon`).
+    expect((await send(screen, { cookie: yes, address: '10.12.0.3' })).statusCode).toBe(204);
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 1300, time: 45_000, scroll: 80 }, { cookie: yes, address: '10.12.0.3' })).statusCode).toBe(204);
+    expect((await send(JSON.stringify(screen), { cookie: yes, address: '10.12.0.4' })).statusCode).toBe(204);
+    // Unknown things: answered 204, nothing written.
+    for (const unknown of [{ door: 'app:studio', screen: 'admin' }, { door: 'app:elsewhere', screen: 'book' }, { door: 'pages', screen: 'book' }, { door: 'not a door' }, 'not json']) {
+      expect((await send(unknown, { cookie: yes, address: '10.12.0.5' })).statusCode).toBe(204);
+    }
+    // At most 2 KiB.
+    expect((await send({ ...screen, padding: 'x'.repeat(2100) }, { cookie: yes, address: '10.12.0.6' })).statusCode).toBe(413);
+    await flush();
+    const days = await h.meta.db.selectFrom('adminium_view_days').selectAll().execute();
+    expect(days.map((row) => [row.kind, row.thing, Number(row.views)]).sort()).toEqual([
+      ['app-screen', 'book', 2],
+      ['app-screen', 'visits', 1],
+    ]);
+    const facets = await h.meta.db.selectFrom('adminium_view_facets').selectAll().execute();
+    expect(facets.map((row) => [row.kind, row.door, row.dim, row.value, Number(row.views)]).sort()).toEqual([
+      ['app-screen', 'app:studio', 'scroll', '75-99', 1],
+      ['app-screen', 'app:studio', 'time', '30s-1m', 1],
+      ['app-screen', 'app:studio', 'width', '1024-1439', 1],
+    ]);
+    // Screens counted, the measures not, where only app screens are on.
+    await h.meta.db.deleteFrom('adminium_view_facets').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'appScreens'], Date.now()));
+    await flush();
+    // What is asked changed, so the yes given to the old words no longer holds: asked again.
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 300 }, { cookie: yes, address: '10.12.0.7' })).statusCode).toBe(403);
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 300 }, { cookie: await answer('yes'), address: '10.12.0.7' })).statusCode).toBe(204);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_view_facets').selectAll().execute()).toEqual([]);
+    expect((await h.meta.db.selectFrom('adminium_view_days').select(['thing', 'views']).where('thing', '=', 'visits').execute()).map((row) => Number(row.views))).toEqual([2]);
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
   });
 
   it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {

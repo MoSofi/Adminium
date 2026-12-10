@@ -159159,7 +159159,8 @@
                 "form-opened",
                 "form-sent",
                 "site-page",
-                "row-view"
+                "row-view",
+                "app-screen"
               ]
             },
             "in": "query",
@@ -159254,7 +159255,8 @@
                                   "form-opened",
                                   "form-sent",
                                   "site-page",
-                                  "row-view"
+                                  "row-view",
+                                  "app-screen"
                                 ]
                               },
                               "views": {
@@ -159284,7 +159286,8 @@
                                   "form-opened",
                                   "form-sent",
                                   "site-page",
-                                  "row-view"
+                                  "row-view",
+                                  "app-screen"
                                 ]
                               },
                               "views": {
@@ -159312,7 +159315,8 @@
                                   "form-opened",
                                   "form-sent",
                                   "site-page",
-                                  "row-view"
+                                  "row-view",
+                                  "app-screen"
                                 ]
                               },
                               "installId": {
@@ -159391,7 +159395,8 @@
                                   "form-opened",
                                   "form-sent",
                                   "site-page",
-                                  "row-view"
+                                  "row-view",
+                                  "app-screen"
                                 ]
                               },
                               "place": {
@@ -159432,7 +159437,10 @@
                                   "browser",
                                   "os",
                                   "language",
-                                  "referrer"
+                                  "referrer",
+                                  "width",
+                                  "time",
+                                  "scroll"
                                 ]
                               },
                               "views": {
@@ -159501,7 +159509,8 @@
                                   "form-opened",
                                   "form-sent",
                                   "site-page",
-                                  "row-view"
+                                  "row-view",
+                                  "app-screen"
                                 ]
                               },
                               "views": {
@@ -219353,6 +219362,9 @@
                           "type": "string"
                         },
                         "assets": {
+                          "type": "string"
+                        },
+                        "door": {
                           "type": "string"
                         },
                         "legal": {

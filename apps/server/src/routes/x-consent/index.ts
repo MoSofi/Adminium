@@ -62,7 +62,9 @@ import { appendCookie, choiceBlockOf, setChoiceCookie, storedChoiceOf, versionsO
 import type { TrackingLevel } from '../../views/level.js';
 import type { TrackingSnapshot } from '../../views/signals.js';
 import { bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, setVisitorCookieValue, visitorProofOf, visitorSince } from '../../views/visitor.js';
+import type { ViewCounter } from '../../views/counter.js';
 import { xDoorHeaders } from '../x-door/headers.js';
+import { createMeasure, MEASURE_BODY_MAX } from './measure.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
 export interface XConsentDeps extends FormsReachFacts {
@@ -75,6 +77,8 @@ export interface XConsentDeps extends FormsReachFacts {
   snapshot?: (() => TrackingSnapshot) | undefined;
   /** What a visitor said and where they are (`views/choice.ts`). */
   choices?: Choices | undefined;
+  /** The counter a page's screens and measures go to (`POST /x/m`, S4, S8); without it `/x/m` is not served. */
+  counter?: Pick<ViewCounter, 'count' | 'measure'> | undefined;
   now?: () => number;
 }
 
@@ -235,6 +239,18 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
         const asked = choices.askOf({ ip: request.ip, headers: request.headers, protocol: request.protocol }, null);
         return { state: 'ok', ...choiceBlockOf(snap, door, { ...asked, choice: visitorChoiceOf(next, versions, null) }) };
       });
+
+      // ── /x/m (plan 89 S4, S8): what a page showed and measured, after a "yes" ──
+      if (deps.counter !== undefined) {
+        const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now });
+        const measureConfig = { ...config, rateLimitBucket: 'x-measure' as const, audit: auditExempt('a stranger\'s page saying what it showed: counted, never a record of anyone') };
+        app.post('/x/m', { config: measureConfig, bodyLimit: MEASURE_BODY_MAX, schema: { hide: true } }, async (request, reply) => {
+          if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });
+          await deps.levelNow().catch(() => undefined);
+          const answer = await measure(request);
+          return answer === 403 ? reply.status(403).send({ state: 'refused' }) : reply.status(204).send();
+        });
+      }
     }
 
     app.delete('/x/consent/visit', { config, schema: { hide: true } }, async (request, reply) => {

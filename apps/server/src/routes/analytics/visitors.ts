@@ -124,6 +124,7 @@ export function kindRule(kind: ViewKind): 'grant' | 'table' {
     case 'form-opened':
     case 'form-sent':
     case 'site-page':
+    case 'app-screen':
       return 'grant';
     case 'row-view':
       return 'table';

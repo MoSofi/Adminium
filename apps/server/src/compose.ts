@@ -4800,6 +4800,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // What is counted and what each visitor said: `/x/choice` (plan 89 C3).
       snapshot: () => counting.counter.snapshot(),
       choices: counting.choices,
+      // What a page showed and measured (`POST /x/m`, S4, S8).
+      counter: counting.counter,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,

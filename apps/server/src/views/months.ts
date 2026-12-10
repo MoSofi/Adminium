@@ -94,10 +94,10 @@ export async function deleteDoorHistory(meta: MetaDb, door: string): Promise<Doo
     days = Number((await db.deleteFrom('adminium_view_days').where('kind', 'in', kindsOfDoor(door)).executeTakeFirst()).numDeletedRows ?? 0n);
   } else {
     const [shape, key] = [door.slice(0, door.indexOf(':')), door.slice(door.indexOf(':') + 1)];
-    const kind = shape === 'site' ? 'site-page' : shape === 'app' ? 'row-view' : null;
-    if (kind !== null && key !== '') {
+    const kinds = shape === 'site' ? ['site-page'] : shape === 'app' ? ['row-view', 'app-screen'] : [];
+    if (kinds.length > 0 && key !== '') {
       const installs = (await manifestsRepo(meta, NO_SECRETS).listByKey(key)).map((one) => one.row.id);
-      if (installs.length > 0) days = Number((await db.deleteFrom('adminium_view_days').where('kind', '=', kind).where('installId', 'in', installs).executeTakeFirst()).numDeletedRows ?? 0n);
+      if (installs.length > 0) days = Number((await db.deleteFrom('adminium_view_days').where('kind', 'in', kinds).where('installId', 'in', installs).executeTakeFirst()).numDeletedRows ?? 0n);
     }
   }
   return { months, days, breakdowns, visitors };
