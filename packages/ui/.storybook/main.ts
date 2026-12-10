@@ -37,6 +37,8 @@ const config: StorybookConfig = {
     '../../../apps/dashboard/src/shown-in/**/*.stories.tsx',
     // Analytics › Visitors: a view fed by props, in the states its comp draws.
     '../../../apps/dashboard/src/analytics/visitors/**/*.stories.tsx',
+    // Studio › Privacy › Tracking: what is counted, where, and how visitors are asked.
+    '../../../apps/dashboard/src/studio/privacy/tracking/**/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
   async viteFinal(viteConfig) {
