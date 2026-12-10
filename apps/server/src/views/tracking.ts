@@ -30,6 +30,7 @@
 import {
   CHOICE_GROUPS,
   SIGNAL_IDS,
+  clampPersonMonths,
   groupSnapshot,
   oldLevelOf,
   presetOf,
@@ -53,7 +54,7 @@ import {
   type VisitorsGone,
 } from '@adminium/meta';
 
-import { visitWordingDigest } from '@adminium/legal-kit';
+import { visitGroupWords, visitWordingDigest } from '@adminium/legal-kit';
 
 import { privacyNoticeReady } from '../privacy/business.js';
 import { dayIn, kindsOfDoor } from './counter.js';
@@ -158,12 +159,13 @@ export interface TrackingWritten {
 
 /**
  * THE writer of what is counted and its mirror (see the header). A measure turned on gets `since` = now; the preset is
- * what the measures make; the old level and the two keeping months are written only when they change.
+ * what the measures make; a person-level measure is kept at most 13 months (`clampPersonMonths`); the old level and
+ * the two keeping months are written only when they change.
  */
 export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts: { by: string | null; at: number }): Promise<TrackingWritten> {
   const settings = settingsRepo(meta);
   const before = await settings.get('analytics.tracking');
-  const after = structuredClone(next);
+  const after = clampPersonMonths(next);
   for (const id of SIGNAL_IDS) {
     const was = before.signals[id];
     const now = after.signals[id];
@@ -193,11 +195,17 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
 /**
  * The words each banner group shows under a setting, in the ledger: a version never seen opens from `at`, and the
  * group's older version closes. Every writer of the setting calls it, and so does every start.
+ *
+ * Each version is kept with every word it showed, in every language (`words`, as `@adminium/legal-kit` gives them),
+ * and their digest (`wording`): what a "yes" was given to can be shown without the package that made it. The group
+ * banner shows the kit's words alone: the owner's own words (`privacy.banner`) belong to the older "Per visitor"
+ * banner, whose "yes" keeps their version with the visitor's own row, and never reach a group's version.
  */
 export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, at: number): Promise<void> {
   const ledger = viewLedgerRepo(meta);
-  // Each version kept with the version of the words it showed.
-  for (const group of CHOICE_GROUPS) await ledger.show(group, wordingVersion(tracking, group), { ...groupSnapshot(tracking, group), wording: visitWordingDigest(group) }, at);
+  for (const group of CHOICE_GROUPS) {
+    await ledger.show(group, wordingVersion(tracking, group), { ...groupSnapshot(tracking, group), wording: visitWordingDigest(group), words: visitGroupWords(group) }, at);
+  }
 }
 
 /**
@@ -268,7 +276,8 @@ export interface CountingSwept {
  * `customer` months.
  */
 export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId: string) => Promise<string> = async () => 'UTC'): Promise<CountingSwept> {
-  const { signals } = await settingsRepo(meta).get('analytics.tracking');
+  // A person-level measure kept longer than it may be, from before the ceiling: swept at the ceiling.
+  const { signals } = clampPersonMonths(await settingsRepo(meta).get('analytics.tracking'));
   const viewDays = await viewDaysRepo(meta).purgeBefore(monthsBefore(at, signals.views.months));
   const visitorDays = await viewVisitorsRepo(meta).purgeBefore(monthsBefore(at, signals.visitors.months));
   // Every salt of a day that has ended where its install is, so nobody can make that day's hashes again.
