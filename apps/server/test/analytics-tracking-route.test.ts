@@ -71,7 +71,10 @@ for (const engine of META_ENGINES) {
     it('is read by the privacy grant as editable, by the analytics grant alone read-only, and by nobody else', async () => {
       const owner = await s.get('owner', '/api/v1/analytics/tracking');
       expect(said(owner), owner.body).toBe('ok');
-      expect((owner.json() as Doc).data).toMatchObject({ editable: true, lowerings: [], noticeReady: false, countryTable: { month: null } });
+      expect((owner.json() as Doc).data).toMatchObject({ editable: true, lowerings: [], noticeReady: false });
+      // The country table ships in the repo, so whether it is loaded depends on the host, not this test.
+      const table = ((owner.json() as Doc).data as { countryTable: { state: string; month: string | null } }).countryTable;
+      expect(table.month).toEqual(table.state === 'ready' ? expect.stringMatching(/^\d{4}-\d{2}$/) : null);
       expect(said(await s.get('ana', '/api/v1/analytics/tracking'))).toBe('403 FORBIDDEN');
       const marketer = await rolesRepo(s.meta).create({ slug: 'marketer', name: 'Marketer' });
       expect(said(await s.send('owner', 'PUT', `/api/v1/roles/${marketer.id}/permissions`, { grants: ['system:analytics:view'] }))).toBe('ok');
