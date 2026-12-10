@@ -2,9 +2,10 @@
 /**
  * Visit counting drawn on its own, as a site's page mounts it: the measuring script is loaded only on a site's page,
  * only after a yes to measuring, and only where the server says its measures or clicks count; and the slot draws nothing until
- * its read has words and something to show.
+ * its read has words and something to show. The panel marks a "yes" apart from a "no", and "Say no" is a full-size
+ * target, as the comp draws them.
  */
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { visitBannerWords } from '@adminium/legal-kit';
 
@@ -83,5 +84,20 @@ describe('the slot', () => {
     const band = await screen.findByTestId('x-banner');
     expect(band.hasAttribute('data-docked')).toBe(false);
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('/x/choice?door=site%3Amarrow-lane&language=en-US');
+  });
+});
+
+describe('as the comp draws it', () => {
+  it('marks a "yes" in the panel apart from a "no"', () => {
+    render(<VisitCounting first={{ ...HELD, groups: ['measure', 'link'], said: { measure: 'yes', link: 'no' }, since: { measure: Date.UTC(2026, 11, 8) } }} door="forms" language="en-US" privacyNotice={null} />);
+    fireEvent.click(screen.getByRole('button', { name: WORDS.footerLink }));
+    const answers = [...screen.getByTestId('x-visit-panel').querySelectorAll('dd')];
+    expect(answers.map((one) => one.hasAttribute('data-yes'))).toEqual([true, false]);
+    expect(answers[1]!.textContent).toBe(WORDS.no);
+  });
+
+  it('draws "Say no" on the notice line as a full-size target', () => {
+    render(<VisitCounting first={{ ...HELD, said: {}, notice: true, held: false }} door="forms" language="en-US" privacyNotice="https://shop.example/privacy" />);
+    expect(screen.getByRole('button', { name: WORDS.sayNo }).classList.contains('x-vc-say')).toBe(true);
   });
 });

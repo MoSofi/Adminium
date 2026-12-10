@@ -203,7 +203,7 @@ export default function VisitCounting({ first, door, language, privacyNotice, on
                 </>
               )}
               <span aria-hidden> · </span>
-              <button type="button" className="x-vc-link" aria-disabled={busy || undefined} onClick={() => void send({ groups: Object.fromEntries(told.map((group) => [group, 'no'])) }, words.saved)}>
+              <button type="button" className="x-vc-link x-vc-say" aria-disabled={busy || undefined} onClick={() => void send({ groups: Object.fromEntries(told.map((group) => [group, 'no'])) }, words.saved)}>
                 {words.sayNo}
               </button>
             </span>
@@ -367,7 +367,7 @@ function Panel({
             return (
               <div key={group} className="x-vc-row">
                 <dt className="x-vc-grow">{words.groups[group].name}</dt>
-                <dd>{choice.said[group] === 'yes' ? (at === undefined ? words.yes : words.yesSince.replace('{date}', dayOf(at, language))) : words.no}</dd>
+                <dd {...(choice.said[group] === 'yes' ? { 'data-yes': '' } : {})}>{choice.said[group] === 'yes' ? (at === undefined ? words.yes : words.yesSince.replace('{date}', dayOf(at, language))) : words.no}</dd>
               </div>
             );
           })}

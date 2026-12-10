@@ -5,7 +5,8 @@
  * Docked: the page is one window high, its own part (`.x-scroll`) scrolls, and the banner's band sits at the bottom
  * of the window under it, never over it. The band: title 14.5/800, text 13/1.55, three buttons the same size (130 wide
  * at least, 44 high, a 1.5px outline); on a phone the text sits above the buttons, which share the width. The Choose
- * sheet comes up from the bottom (radius 20 at its top); the panel is a card of at most 420px.
+ * sheet comes up from the bottom (radius 20 at its top, title 17/800); the panel is a card of at most 420px (title
+ * 16/800, a "yes" in the text colour and bold, a "no" muted). "Say no" on the notice line is 44 high.
  */
 .x-page[data-docked] {
   height: 100vh;
@@ -139,6 +140,11 @@
   cursor: pointer;
 }
 
+/* "Say no" where a measure only tells: a full-size target. */
+.x-vc-say {
+  min-block-size: 44px;
+}
+
 .x-vc-foot {
   display: flex;
   flex-wrap: wrap;
@@ -182,6 +188,15 @@
   color: var(--fg);
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.x-vc-sheet .x-vc-title {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.x-vc-panel .x-vc-title {
+  font-size: 16px;
 }
 
 .x-vc-sheet-head {
@@ -304,6 +319,12 @@
 .x-vc-row dd {
   margin: 0;
   color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.x-vc-row dd[data-yes] {
+  color: var(--fg);
+  font-weight: 700;
 }
 
 .x-vc-panel-buttons {
