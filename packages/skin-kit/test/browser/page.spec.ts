@@ -4,7 +4,9 @@
  * 1.3, a version 1 page converted first), with its stylesheet, in real browsers:
  * at phone width and wide, left to right and right to left, it scrolls no
  * way but down, holds one `h1`, and carries no script, no handler, no inline
- * style and no address that isn't the app's. Built first: it loads `dist/`.
+ * style and no address that isn't the app's. A version 1 page keeps kit 1.2's
+ * look: its hero the tinted panel, its questions a list of cards. Built
+ * first: it loads `dist/`.
  */
 import { readFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
@@ -82,3 +84,35 @@ for (const dir of ['ltr', 'rtl'] as const) {
     });
   }
 }
+
+test('a version 1 page keeps kit 1.2\'s look: the hero a tinted panel, the questions a list of cards', async ({}, info) => {
+  const browser = await LAUNCH[browserOf(info)].launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.route('**/*', (route) => route.abort());
+    await page.setContent(html('ltr'), { waitUntil: 'load' });
+    const drawn = await page.evaluate(() => {
+      const hero = document.querySelector('h1')!.closest('section')!;
+      const heroStyle = getComputedStyle(hero);
+      const asked = [...document.querySelectorAll('details')];
+      const [first, second] = asked.map((one) => one.getBoundingClientRect());
+      const summary = getComputedStyle(asked[0]!.querySelector('summary')!);
+      return {
+        hero: { background: heroStyle.backgroundColor, radius: heroStyle.borderTopLeftRadius, height: Math.round(hero.getBoundingClientRect().height) },
+        questions: asked.length,
+        card: { background: getComputedStyle(asked[0]!).backgroundColor, border: getComputedStyle(asked[0]!).borderTopWidth, top: getComputedStyle(asked[0]!).borderTopLeftRadius, bottom: getComputedStyle(asked[1]!).borderBottomLeftRadius, joined: Math.round(second!.top - first!.bottom) },
+        summary: { display: summary.display, weight: summary.fontWeight },
+      };
+    });
+    // The hero: the app's --surface-3, its card radius, at least kit 1.2's height.
+    expect(drawn.hero.background).toBe('rgb(239, 232, 220)');
+    expect(drawn.hero.radius).toBe('14px');
+    expect(drawn.hero.height).toBeGreaterThanOrEqual(220);
+    // The questions: one list, white cards sharing a 1px rule, rounded at its two ends only.
+    expect(drawn.questions).toBe(2);
+    expect(drawn.card).toEqual({ background: 'rgb(255, 255, 255)', border: '1px', top: '14px', bottom: '14px', joined: -1 });
+    expect(drawn.summary).toEqual({ display: 'flex', weight: '800' });
+  } finally {
+    await browser.close();
+  }
+});

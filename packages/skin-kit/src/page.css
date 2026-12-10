@@ -327,4 +327,60 @@
     block-size: auto;
     border-radius: var(--site-radius-card);
   }
+
+  /*
+   * Kit 1.2's look, kept on the site format's pages (0.3.96), so a page the
+   * engine converted from version 1 looks as it did. A hero (a padded section
+   * holding the page's main heading, with no background of its own) is the
+   * panel kit 1.2 drew; questions (a run of disclosures) are its list of
+   * cards. These rules sit in `kit-page` itself, after its `site` layer.
+   */
+  .kit-page-site .site-main > .site-section.s-padding-xl:has(.site-h1):not([class*=' s-background-']) {
+    display: flex;
+    align-items: flex-end;
+    min-block-size: 220px;
+    padding: 28px;
+    border-radius: var(--site-radius-card);
+    background: var(--surface-3, var(--site-surface-2));
+    box-shadow: var(--site-shadow);
+  }
+  .kit-page-site .site-main > .site-section.s-padding-xl:has(.site-h1):not([class*=' s-background-']) > .site-section-inner {
+    inline-size: 100%;
+    margin-inline: 0;
+    gap: 10px;
+  }
+  .kit-page-site .site-disclosure {
+    max-inline-size: 760px;
+    padding-block: 0;
+    border: 1px solid var(--site-border);
+    background: var(--surface, var(--site-surface));
+  }
+  .kit-page-site .site-disclosure + .site-disclosure {
+    margin-block-start: calc(-1rem * var(--site-density, 1) - 1px);
+  }
+  .kit-page-site .site-disclosure:not(.site-disclosure + .site-disclosure) {
+    border-start-start-radius: var(--site-radius-card);
+    border-start-end-radius: var(--site-radius-card);
+  }
+  .kit-page-site .site-disclosure:not(:has(+ .site-disclosure)) {
+    border-end-start-radius: var(--site-radius-card);
+    border-end-end-radius: var(--site-radius-card);
+  }
+  .kit-page-site .site-summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 48px;
+    padding-block: 12px;
+    padding-inline: 16px;
+    list-style: none;
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+  .kit-page-site .site-summary::-webkit-details-marker {
+    display: none;
+  }
+  .kit-page-site .site-disclosure-body {
+    padding-block: 0 15px;
+    padding-inline: 16px;
+  }
 }
