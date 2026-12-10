@@ -4,11 +4,11 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn.js';
 import { IconTile, type Tone } from '../icon-tile/index.js';
-import { TOAST_DEFAULT_DURATIONS } from './toastDurations.js';
+import { TOAST_DEFAULT_DURATIONS, type ToastVariant } from './toastDurations.js';
 
 export { TOAST_DEFAULT_DURATIONS };
 
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading';
+export type { ToastVariant } from './toastDurations.js';
 
 const variantTone: Record<ToastVariant, Tone> = {
   success: 'pos',

@@ -4,7 +4,8 @@
  * bring the toast's view with it: a bundler keeps a module whole in one chunk, and an app may load the view only
  * once there is a toast to draw.
  */
-import type { ToastVariant } from './Toast.js';
+/** A toast's kind: its tone, its icon and how long it stays. */
+export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
 /**
  * Default auto-dismiss durations in ms. The imperative queue manager
