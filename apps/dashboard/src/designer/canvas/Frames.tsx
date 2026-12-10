@@ -54,6 +54,8 @@ export interface FramesProps {
   /** Keeps an element's words (null: this language takes the first language's). */
   onWord?: (node: SiteNode, word: Word | null) => void;
   profile?: SiteProfile;
+  /** A class on each frame's site root: the host's look for the page (a Landing page's is `/x/`'s). */
+  siteClassName?: string | undefined;
   /** The edited frame was drawn (its document, page, language, theme or width changed): the host may measure it. */
   onDrawn?: ((frame: SiteFrame, root: HTMLElement) => void) | undefined;
 }
@@ -133,7 +135,7 @@ function FrameBox(props: FramesProps & { frame: SiteFrame; edited: boolean }): R
           style={{ '--adm-fw': `${width * view.zoom}px` }}
         >
           <div className={`w-[var(--adm-w)] overflow-hidden rounded-md [zoom:var(--adm-zoom)] ${view.playing ? '' : STILL}`} style={{ '--adm-zoom': String(view.zoom), '--adm-w': `${width}px`, '--site-motion-play': 'running' }}>
-            <SiteView document={props.document} page={props.page} language={props.language} mode="canvas" scheme={props.scheme} idPrefix={`${frame}-`} landmark={false} {...(props.slots !== undefined ? { slots: props.slots } : {})} />
+            <SiteView document={props.document} page={props.page} language={props.language} mode="canvas" scheme={props.scheme} idPrefix={`${frame}-`} landmark={false} {...(props.siteClassName !== undefined ? { className: props.siteClassName } : {})} {...(props.slots !== undefined ? { slots: props.slots } : {})} />
           </div>
         </div>
         {edited ? <Marks {...props} box={box} /> : null}

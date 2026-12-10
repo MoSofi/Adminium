@@ -36,6 +36,10 @@ import { draftOps, openLanding, publishProblems, sealProblem, type PublishProble
 import { LayersTree } from '../panels/LayersTree.js';
 import { useLandingSave } from './useLandingSave.js';
 import type { PageFormatNotes } from '../../../studio/add-ons/PageFormatNote.js';
+import '../../../x/pages/site-look.css';
+
+/** A Landing page's look on the canvas and in its preview: `/x/`'s, where visitors see it (`site-look.css`). */
+const LANDING_LOOK = 'xp-site';
 
 type RightTab = 'milo' | 'style';
 type Pop = null | 'ready' | 'live' | 'refused';
@@ -307,7 +311,7 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
           body: (
             <main aria-label={t('designer:canvas.landing.preview', 'Preview')} className="min-w-0 flex-1 overflow-auto bg-surface-3 px-6 py-3">
               <div className="mx-auto max-w-[1280px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--border-strong)]">
-                <SiteView document={doc.document} page={page.id} language={language} mode="visitor" idPrefix="preview-" landmark={false} />
+                <SiteView document={doc.document} page={page.id} language={language} mode="visitor" idPrefix="preview-" landmark={false} className={LANDING_LOOK} />
               </div>
             </main>
           ),
@@ -332,6 +336,7 @@ export function LandingCanvas(props: AddOnLandingCanvasProps): ReactNode {
         {...(props.canDraft && !readOnly ? { onAsk: () => setRtab('milo') } : {})}
         markFor={markFor}
         profile="landing"
+        siteClassName={LANDING_LOOK}
         preview={previewArea}
         narrow={narrow}
         left={

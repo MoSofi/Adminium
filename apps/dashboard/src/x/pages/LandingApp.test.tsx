@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@adminium/i18n/react';
 import type { FormDefinition } from '@adminium/add-on-contracts/forms';
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
+import { siteFromV1 } from '@adminium/site';
 
 import { routeOf } from '../route.js';
 import { initXWords, languageOfTag } from '../words.js';
@@ -205,6 +206,21 @@ describe('a live landing page', () => {
     const root = document.querySelector('.lp')!;
     expect(root.getAttribute('lang')).toBe('en-US');
     expect(root.getAttribute('data-mode')).toBe('stranger');
+  });
+
+  it('a page in the site format (converted from version 1) wears the /x/ look, inside the one main landmark', async () => {
+    pages['acoustic-booths'] = livePage({ page: siteFromV1(BOOTHS as never, { profile: 'landing', language: 'en-US' }) as never });
+    await show('/x/pages/acoustic-booths');
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Acoustic booths for open offices');
+    // One main: the host's, with the site renderer's page inside it (not a second <main>).
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    const root = document.querySelector('.site-root')!;
+    expect(root.closest('main')).not.toBeNull();
+    // `site-look.css`: the /x/ column, faces, spacing and colours, as version 1 drew them.
+    expect([...root.classList]).toEqual(expect.arrayContaining(['xp-site', 'xp-site-tokens']));
+    expect(document.querySelector('.lp')).toBeNull();
+    // A feature's icon is drawn from the Landing pages' list, as version 1 drew it.
+    expect(document.querySelectorAll('.site-icon svg')).toHaveLength(2);
   });
 
   it('asks while it loads, and says so once', async () => {

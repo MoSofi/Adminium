@@ -57,3 +57,8 @@ export function featureIcon(name: LandingFeatureIcon): ReactNode {
   const Of = ICONS[name];
   return <Of size={19} strokeWidth={2} aria-hidden="true" />;
 }
+
+/** A site-format page's icon by its name: drawn when the name is on the Landing pages' list, none otherwise. */
+export function featureIconByName(name: string): ReactNode {
+  return Object.hasOwn(ICONS, name) ? featureIcon(name as LandingFeatureIcon) : null;
+}

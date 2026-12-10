@@ -79,6 +79,8 @@ export interface SiteCanvasProps {
   dialogs?: ReactNode;
   /** The document's profile (which links its words may hold). */
   profile?: SiteProfile;
+  /** A class on each frame's site root: the host's look for the page, so the frames draw it as visitors see it. */
+  siteClassName?: string;
   /** Under the frames: the host's "+" to insert a section. */
   after?: ReactNode;
   /** The edited frame was drawn: the host may measure it (the render report). */
@@ -212,6 +214,7 @@ export function SiteCanvas(props: SiteCanvasProps): ReactNode {
           onEditText={setEditing}
           onWord={onWord}
           profile={props.profile ?? 'site'}
+          siteClassName={props.siteClassName}
           onDrawn={props.onDrawn}
         />
         {props.after === undefined ? null : <div className="px-[18px] pb-8">{props.after}</div>}

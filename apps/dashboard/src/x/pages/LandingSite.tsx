@@ -4,7 +4,8 @@
  * the site renderer, loaded only when such a page is shown (the `/x/` first
  * load stays small). Its pictures, its links to the add-on's other pages and
  * its forms come from the page's data, as a version 1 page's do: a form the
- * data leaves out is not drawn.
+ * data leaves out is not drawn. It wears the `/x/` look (`xp-site` in
+ * `pages.css`): the column, faces, colours and spacing version 1 drew.
  */
 import { useEffect, type ReactNode } from 'react';
 import { pageHead, type SiteDocument } from '@adminium/site';
@@ -12,8 +13,10 @@ import { SiteView } from '@adminium/site/render';
 import '@adminium/site/site.css';
 
 import type { XBusiness } from '../api.js';
+import './site-look.css';
 import type { XLandingPage } from './api.js';
 import { FormBlock } from './FormBlock.js';
+import { featureIconByName } from './icons.js';
 import { PagePicture } from './Picture.js';
 
 type Live = Extract<XLandingPage, { state: 'live' }>;
@@ -40,9 +43,15 @@ export default function LandingSite({ data, document: site, business, query, say
       dir={data.dir}
       mode="visitor"
       scheme="light"
+      // The host's <main> holds it (one main landmark), and `xp-site` (site-look.css) draws it in the /x/ column, faces and colours, as version 1 was.
+      landmark={false}
+      className="xp-site xp-site-tokens"
       slots={{
         picture: (picture, { alt, decorative }) => <PagePicture src={data.pictures[picture.src]} alt={alt} decorative={decorative} />,
         pageHref: (key) => data.links[key] ?? null,
+        // A feature's icon, from the Landing pages' closed list, as a version 1 page draws it; none for a name off it.
+        // (Never the contracts' list itself: its module checks with `new Function`, which /x/'s Trusted Types refuse.)
+        icon: featureIconByName,
         form: (element) => {
           if (!('addOn' in element)) return null;
           const entry = data.forms[element.addOn]?.[element.form] ?? null;

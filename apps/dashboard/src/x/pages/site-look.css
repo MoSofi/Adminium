@@ -1,0 +1,254 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * A Landing page in the site format, in the look `/x/` drew version 1 with
+ * (`landing.css`): the site renderer's root with the class `xp-site`, on a
+ * stranger's page (`LandingSite.tsx`) and on the Landing pages canvas, so the
+ * two agree.
+ *
+ * - The shell's column: 960px with a `max(16px, 4cqi)` gutter, the box the
+ *   header and footer sit in.
+ * - The house faces; on `/x/`, the tokens' colours too, both themes.
+ * - Version 1's spacing: 12px around a block, more where its style says so.
+ * - A section with a background is version 1's band; features, the quote,
+ *   questions and a form as version 1 drew them.
+ *
+ * Only the renderer's defaults are set here: a page whose document carries a
+ * theme sets these tokens on the same root, inline, and keeps its own look,
+ * and a section with a padding of its own keeps it.
+ */
+
+/* On `/x/` only (`xp-site-tokens`): the canvas draws a page light, whatever the dashboard's theme. */
+.xp-site-tokens.site-root {
+  --site-bg: var(--surface);
+  --site-surface: var(--bg);
+  --site-surface-2: var(--surface-3);
+  --site-fg: var(--fg);
+  --site-fg-muted: var(--fg-muted);
+  --site-border: var(--border);
+  --site-accent: var(--accent);
+  --site-accent-fg: var(--accent-fg);
+}
+
+.xp-site.site-root {
+  --site-font-heading: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --site-font-body: "Manrope", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --site-gutter: max(16px, 4cqi);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.xp-site.site-root:lang(ar) {
+  --site-font-heading: "IBM Plex Sans Arabic", "Manrope", system-ui, sans-serif;
+  --site-font-body: "IBM Plex Sans Arabic", "Manrope", system-ui, sans-serif;
+}
+
+.xp-site .site-main {
+  padding-block: max(20px, 2.4cqi) 28px;
+}
+
+.xp-site .site-section-inner {
+  max-inline-size: calc(960px - 2 * max(16px, 4cqi));
+}
+
+.xp-site .site-main > .site-section:not([class*=" s-padding"]) {
+  padding-block: 12px;
+}
+
+.xp-site .site-heading {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.xp-site .site-h1 {
+  font-size: clamp(27px, 3.6cqi, 40px);
+  line-height: 1.2;
+}
+
+.xp-site .site-h2 {
+  font-size: clamp(21px, 2.4cqi, 26px);
+  line-height: 1.25;
+}
+
+.xp-site:lang(ar) .site-heading {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.xp-site .site-button {
+  min-block-size: 48px;
+  padding-inline: 22px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.xp-site .site-paragraph {
+  color: var(--site-fg-muted);
+  max-inline-size: 64ch;
+}
+
+/* A section with a background of its own: version 1's band, the page's width. */
+.xp-site .site-main > .site-section[class*=" s-background-"]:not([class*=" s-padding"]) {
+  padding-block: max(28px, 3.5cqi);
+}
+
+/* ── Features (the band of a converted Features block) ───────────────── */
+
+.xp-site .s-background-surface .site-grid {
+  gap: 24px;
+}
+
+.xp-site .s-background-surface .site-grid .site-stack {
+  gap: 8px;
+}
+
+.xp-site .s-background-surface .site-grid .site-heading {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+.xp-site .s-background-surface .site-grid .site-paragraph {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.xp-site .site-icon {
+  align-items: center;
+  justify-content: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft-solid, var(--site-surface));
+  color: var(--site-accent);
+}
+
+.xp-site .site-icon > svg {
+  inline-size: 19px;
+  block-size: 19px;
+}
+
+/* ── Quote ───────────────────────────────────────────────────────────── */
+
+/* Centred under an accent quote mark, the words in the page's own quotation marks, then "— who". */
+.xp-site .site-quote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-block: max(16px, 2cqi);
+  padding-inline: 0;
+  border: 0;
+  text-align: center;
+}
+
+.xp-site .site-quote::before {
+  content: "\201C" / "";
+  display: block;
+  block-size: 26px;
+  color: var(--site-accent);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.xp-site[dir="rtl"] .site-quote::before {
+  transform: scaleX(-1);
+}
+
+.xp-site .site-quote blockquote {
+  max-inline-size: 560px;
+  font-size: clamp(18px, 2.6cqi, 22px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  quotes: auto;
+  text-wrap: balance;
+}
+
+.xp-site .site-quote blockquote > p {
+  margin: 0;
+}
+
+.xp-site .site-quote blockquote > p::before {
+  content: open-quote;
+}
+
+.xp-site .site-quote blockquote > p::after {
+  content: close-quote;
+}
+
+.xp-site .site-quote figcaption {
+  margin: 0;
+  font-size: 13px;
+}
+
+.xp-site .site-quote figcaption::before {
+  content: "\2014\00a0" / "";
+}
+
+/* ── A form (the forms add-on's, on its band) ────────────────────────── */
+
+.xp-site .site-main > .site-section:has(.xp-form-block) {
+  padding-block: max(28px, 4cqi);
+  background: var(--site-surface);
+}
+
+.xp-site .site-form {
+  inline-size: 100%;
+  max-inline-size: 560px;
+  margin-inline: auto;
+}
+
+/* ── Questions ───────────────────────────────────────────────────────── */
+
+.xp-site .site-heading + .site-disclosure {
+  margin-block-start: -6px;
+}
+
+.xp-site .site-disclosure {
+  border-block-end: 0;
+  border-block-start: 1px solid var(--site-border);
+  padding-block: 0;
+}
+
+.xp-site .site-disclosure + .site-disclosure {
+  margin-block-start: calc(-1rem * var(--site-density, 1));
+}
+
+.xp-site .site-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.xp-site .site-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron, as version 1 drew it: two borders, down, and up once open. */
+.xp-site .site-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline: auto 5px;
+  border-block-end: 2px solid var(--site-fg-muted);
+  border-inline-end: 2px solid var(--site-fg-muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.xp-site .site-disclosure[open] > .site-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.xp-site .site-disclosure-body {
+  padding-block: 0 16px;
+  font-size: 15px;
+}
