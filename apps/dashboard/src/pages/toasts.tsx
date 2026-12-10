@@ -2,29 +2,67 @@
 /**
  * App-level toast queue (mutations + undo): one `useToastQueue` +
  * `ToastStack` mounted by AppShell; pages push through context.
+ *
+ * The queue is held from the first paint; the stack that draws it is a chunk
+ * of its own (`toastStack.ts`), fetched when the browser is first idle and
+ * drawn from the first toast on. A toast queued before the chunk is in waits
+ * in the queue and is drawn when it lands; each toast is its own `status`
+ * (`alert` for an error), so it is announced as it is drawn, with no region
+ * that had to be there first. The "Notifications" region itself appears with
+ * the first toast and stays.
  * `useUndoToast` is the undo-first mutation companion — a successful
  * mutation's `undoToken` becomes a 5.2 s toast whose Undo action calls `POST
  * /api/v1/data/undo/:token` and invalidates the data + widget caches.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, type ReactNode } from 'react';
-import { ToastStack, useToastQueue, type UseToastQueueReturn } from '@adminium/ui';
+import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useToastQueue, type UseToastQueueReturn } from '@adminium/ui';
 
 import { undoMutation } from '../api/crud.js';
 import { t } from '../i18n/t.js';
 
 const ToastQueueContext = createContext<UseToastQueueReturn | null>(null);
 
+const loadToastStack = () => import('./toastStack.js');
+const ToastStackLazy = lazy(loadToastStack);
+
+/** Fetch the stack's chunk once the first paint is done, so the first toast is not kept waiting for it. */
+function usePreloadWhenIdle(): void {
+  useEffect(() => {
+    const preload = () => void loadToastStack().catch(() => undefined);
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(preload, 1500);
+    return () => window.clearTimeout(handle);
+  }, []);
+}
+
+/** Runs once it is drawn: inside the stack's Suspense, after the stack itself. */
+function WhenDrawn({ run }: { run: () => void }): null {
+  useEffect(run, [run]);
+  return null;
+}
+
 export function AppToastProvider({ children }: { children: ReactNode }) {
   const queue = useToastQueue();
+  usePreloadWhenIdle();
+  // A toast's time runs from when it is drawn: until the stack is in, every timer waits (and none is lost to a slow chunk).
+  const { pauseAll, resumeAll } = queue;
+  useEffect(() => pauseAll(), [pauseAll]);
+  // Drawn from the first toast on, and kept: the region does not come and go with each toast.
+  const [drawn, setDrawn] = useState(false);
+  if (!drawn && queue.toasts.length > 0) setDrawn(true);
   return (
     <ToastQueueContext.Provider value={queue}>
       {children}
-      <ToastStack
-        {...queue.stackProps}
-        dismissLabel={t('common.dismiss', 'Dismiss')}
-        label={t('common.notifications', 'Notifications')}
-      />
+      {drawn ? (
+        <Suspense fallback={null}>
+          <ToastStackLazy {...queue.stackProps} dismissLabel={t('common.dismiss', 'Dismiss')} label={t('common.notifications', 'Notifications')} />
+          <WhenDrawn run={resumeAll} />
+        </Suspense>
+      ) : null}
     </ToastQueueContext.Provider>
   );
 }

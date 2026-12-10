@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { TOAST_DEFAULT_DURATIONS } from './Toast.js';
+import { TOAST_DEFAULT_DURATIONS } from './toastDurations.js';
 import type { ToastActionSpec, ToastItem, ToastVariant } from './Toast.js';
 
 /** Max simultaneously visible toasts. */
