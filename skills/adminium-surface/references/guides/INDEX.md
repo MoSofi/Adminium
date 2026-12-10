@@ -68,9 +68,10 @@
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
 | `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
-| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1427 |
-| `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2516 |
-| `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2566 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
+| `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
+| `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
+| `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 2898 |
 | `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
 | `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
@@ -79,6 +80,5 @@
 | `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
 | `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
 | `references/guides/public-pictures--caching.md` | Caching | 1121 |
-| `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
 
 More: `references/guides/INDEX-2.md`

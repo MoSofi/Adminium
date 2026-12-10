@@ -8,7 +8,7 @@ file. Every file is 8 KB or less.
 | Area | Files | Its index |
 |---|---|---|
 | projects | 10 | `references/projects/INDEX.md` |
-| guides | 213 | `references/guides/INDEX.md` |
+| guides | 214 | `references/guides/INDEX.md` |
 | install | 20 | `references/install/INDEX.md` |
 | manifest | 172 | `references/manifest/INDEX.md` |
 | cli | 31 | `references/cli/INDEX.md` |

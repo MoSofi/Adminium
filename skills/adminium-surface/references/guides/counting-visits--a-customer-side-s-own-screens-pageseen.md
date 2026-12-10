@@ -40,13 +40,6 @@ It is shown in Visitors under **App screens**, by name.
 - **App screens are off until the owner turns them on**, and they always ask first: no visitor is
   counted this way without a yes.
 
-Adminium draws its banner (Accept all, Reject all, Choose) on landing pages, forms and sites, not
-on an app's own screens, and the yes is kept per address. So `pageSeen` counts only a visitor who
-said yes to "Measure the site" on one of those pages, on the same address as the customer side.
-
-### Delete my history
-
-`client.deleteMyHistory()` deletes what this browser was remembered for (the pages a visitor saw,
-when the owner counts per visitor) and its visitor cookie. It answers whether the server took it.
-A visitor remembered only by a cookie cannot be found by name or address, so this is how they
-delete their own history. Offer it where your customer side has a privacy or account screen.
+The yes is kept per address. A visitor gives it in the [visit banner](https://docs.adminium.dev/guides/apps/counting-visits/#the-visit-banner-on-a-customer-side)
+the customer side mounts, or on a landing page, form or site at the same address; `pageSeen`
+counts from the next screen after it.

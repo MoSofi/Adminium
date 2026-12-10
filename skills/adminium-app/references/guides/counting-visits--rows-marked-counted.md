@@ -43,6 +43,7 @@ The name is one line of 1 to 40 characters. `adminium app check` refuses `counte
 
 **A signed-in customer.** When the owner turns on "What a signed-in customer looked at" in
 Tracking, a look by a signed-in customer is also kept on that customer's own row, at most 500 of
-them. It is kept only after the customer said yes to "Link to my account", in every country, and
+them. It is kept only after the customer said yes to "Link to my account", in every country (the
+[visit banner](https://docs.adminium.dev/guides/apps/counting-visits/#the-visit-banner-on-a-customer-side) on the app's own screens is where they say it), and
 it is found and erased with the person (see [A person's data](https://docs.adminium.dev/guides/email/privacy/)). The owner
 reads it at `GET /api/v1/analytics/activity`.

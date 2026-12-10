@@ -165,8 +165,9 @@ Where something at a place asks first, a visitor sees a banner:
 - It speaks the page's language when it is one of Adminium's eight, else English.
 
 The banner is drawn on landing pages and on a form's own page, docked under the page, never over
-it, and on a site's pages, at the foot. A form in a frame on your website, the editor's preview and
-an app's own screens never show it.
+it, and on a site's pages, at the foot. An app's own customer side draws the same banner, in the
+app's own colours and faces, once the app mounts it (see [Counting what visitors look at](/guides/apps/counting-visits/#the-visit-banner-on-a-customer-side)).
+A form in a frame on your website and the editor's preview never show it.
 
 **The answer** is kept in one cookie, `__Host-adm_choice`: this host only, signed so that nobody
 can plant a yes, never readable by a script, holding no id, for 180 days. Then the banner asks
@@ -255,8 +256,8 @@ It is a starting point, not legal advice. Read it before you publish it.
 - **A visitor known only by a cookie** has no name or address you could search for. Under Art. 11
   GDPR you need not identify them, but they must be able to act: **Delete my history** under
   "Visit counting", in that browser, deletes their remembered pages; taking back their yes does
-  too. The notice paragraph tells them so. An app's own screens can offer the same with
-  `deleteMyHistory()` (see [Counting what visitors look at](/guides/apps/counting-visits/#delete-my-history)).
+  too. The notice paragraph tells them so. An app's own screens offer the same under its
+  "Visit counting" (see [Counting what visitors look at](/guides/apps/counting-visits/#delete-my-history)).
 - **Objecting** is "Don't measure my visits", or a browser that sends Global Privacy Control or
   Do Not Track.
 

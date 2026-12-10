@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
 | `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
 | `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |
 | `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
