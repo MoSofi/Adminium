@@ -54,6 +54,15 @@ describe('the words', () => {
     expect(visitBannerWords('de-DE').acceptAll).toBe('Alle annehmen');
     expect(visitBannerWords('xx').acceptAll).toBe('Accept all');
   });
+
+  it('give the banner its placeholders in every language: the list of what a yes allows, the day of a yes', () => {
+    for (const locale of LOCALES) {
+      const words = VISIT_BANNER_WORDS[locale];
+      expect(words.withYes.match(/\{[a-z]+\}/g), locale).toEqual(['{list}']);
+      expect(words.yesSince.match(/\{[a-z]+\}/g), locale).toEqual(['{date}']);
+      for (const [key, word] of Object.entries(words)) if (key !== 'withYes' && key !== 'yesSince' && typeof word === 'string') expect(word, `${locale} ${key}`).not.toMatch(/\{[a-z]+\}/);
+    }
+  });
 });
 
 describe('the paragraph', () => {

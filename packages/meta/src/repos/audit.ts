@@ -123,11 +123,12 @@ export function auditRepo(meta: MetaDb) {
     },
 
     async list(
-      filter: { actorId?: string; category?: AuditCategory; limit?: number } = {},
+      filter: { actorId?: string; category?: AuditCategory; action?: string; limit?: number } = {},
     ): Promise<AuditEntry[]> {
       let q = db.selectFrom('adminium_audit_log').selectAll();
       if (filter.actorId !== undefined) q = q.where('actorId', '=', filter.actorId);
       if (filter.category !== undefined) q = q.where('category', '=', filter.category);
+      if (filter.action !== undefined) q = q.where('action', '=', filter.action);
       const rows = await q
         .orderBy('createdAt', 'desc')
         .orderBy('id', 'desc')

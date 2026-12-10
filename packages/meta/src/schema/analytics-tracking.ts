@@ -241,7 +241,8 @@ export const PRESET_SIGNALS: Readonly<Record<Exclude<TrackingPreset, 'custom'>, 
   off: [],
   countsAsBefore: ['views'],
   counts: TOTALS_SIGNALS,
-  perVisitor: [...TOTALS_SIGNALS, 'perVisitor'],
+  // What the old "Per visitor" level counted, so an updated server reads as the preset it chose.
+  perVisitor: ['views', 'perVisitor'],
   everything: SIGNAL_IDS,
 };
 

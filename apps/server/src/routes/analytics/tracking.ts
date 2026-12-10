@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What is counted (plan 89 §4.3, §4.4, C3): the setting `analytics.tracking`, read and changed.
+ * What is counted: the setting `analytics.tracking`, read and changed.
  *
  *   GET /api/v1/analytics/tracking   the setting, its lowerings with their sentences, whether the notice is set
  *   PUT /api/v1/analytics/tracking   the whole setting, with one typed sentence per new lowering
@@ -29,12 +29,16 @@ import {
   DOOR_KEY_RE,
   SIGNAL_IDS,
   analyticsTrackingSchema,
+  auditRepo,
   loweringKey,
   loweringSentence,
   loweringsOf,
+  manifestsRepo,
   sentenceMatches,
   settingsRepo,
   type AnalyticsTracking,
+  type AuditEntry,
+  type DoorKey,
   type Lowering,
   type MetaDb,
 } from '@adminium/meta';
@@ -59,12 +63,21 @@ export interface AnalyticsTrackingDeps {
 }
 
 const loweringView = z.object({ key: z.string(), sentence: z.string(), signal: z.string().nullable(), door: z.string().nullable(), region: z.string().nullable(), to: z.string().nullable() });
+/** Who made a change and when, as the audit log has it; null when the log no longer holds it. */
+const changeView = z.object({ by: z.string(), at: z.number() }).nullable();
+/** A public place visitors arrive at, as Tracking lists it. */
+const placeView = z.object({ door: z.string(), kind: z.enum(['pages', 'forms', 'site', 'app']), name: z.string() });
 
 const trackingReply = z.object({
   data: z.object({
     /** The setting as stored (a newer server's value reads as Off). */
     tracking: z.unknown(),
-    lowerings: z.array(loweringView),
+    /** Each lowering the setting holds, with who confirmed it and when. */
+    lowerings: z.array(loweringView.extend({ changed: changeView })),
+    /** The last change of the setting. */
+    changed: changeView,
+    /** Landing pages, forms, and each installed app's site and customer side. */
+    places: z.array(placeView),
     noticeReady: z.boolean(),
     editable: z.boolean(),
     /** The country table: whether one is read, and the month it was built. */
@@ -81,6 +94,8 @@ const trackingBody = z
     tracking: z.unknown(),
     /** A typed sentence per lowering, by its key. */
     sentences: z.record(z.string().max(200), z.string().max(400)).optional(),
+    /** The language the reply's warning is written in. */
+    locale: z.string().max(20).optional(),
   })
   .strict();
 
@@ -93,6 +108,61 @@ function viewOf(lowering: Lowering): z.infer<typeof loweringView> {
 export function newLowerings(before: AnalyticsTracking, after: AnalyticsTracking): Lowering[] {
   const held = new Set(loweringsOf(before).map(loweringKey));
   return loweringsOf(after).filter((one) => !held.has(loweringKey(one)));
+}
+
+const NO_SECRETS = {
+  encrypt: (): string => {
+    throw new Error('listing the public places never stores a credential');
+  },
+  decrypt: (): string => {
+    throw new Error('listing the public places never reads a credential');
+  },
+};
+
+/** How far back the audit log is read for who lowered what. */
+const AUDIT_LOOK_BACK = 200;
+
+/**
+ * Who confirmed each lowering and when: the newest change whose "after" holds the lowering and whose "before" did
+ * not. The record of a lowering lives in the audit log, not the setting.
+ */
+export function loweringChanges(entries: readonly AuditEntry[]): { changed: { by: string; at: number } | null; byKey: Map<string, { by: string; at: number }> } {
+  const byKey = new Map<string, { by: string; at: number }>();
+  const listOf = (side: unknown): string[] => {
+    const held = (side as { lowerings?: unknown } | null | undefined)?.lowerings;
+    return Array.isArray(held) ? held.filter((one): one is string => typeof one === 'string') : [];
+  };
+  for (const entry of entries) {
+    const before = new Set(listOf(entry.changes?.['before']));
+    for (const key of listOf(entry.changes?.['after'])) {
+      if (!before.has(key) && !byKey.has(key)) byKey.set(key, { by: entry.actorLabel, at: entry.createdAt });
+    }
+  }
+  const last = entries[0];
+  return { changed: last === undefined ? null : { by: last.actorLabel, at: last.createdAt }, byKey };
+}
+
+/** The public places of this server: landing pages, forms, each app's site and customer side, and any place the setting names. */
+async function placesOf(meta: MetaDb, surfaces: readonly { appKey: string; side: string; site?: true }[], tracking: AnalyticsTracking): Promise<z.infer<typeof placeView>[]> {
+  const names = new Map<string, string>();
+  for (const one of await manifestsRepo(meta, NO_SECRETS).list('app')) {
+    const name = (one.document as { name?: unknown } | null)?.name;
+    names.set(one.row.manifestKey, typeof name === 'string' && name.trim() !== '' ? name : one.row.manifestKey);
+  }
+  const out: z.infer<typeof placeView>[] = [
+    { door: 'pages', kind: 'pages', name: '' },
+    { door: 'forms', kind: 'forms', name: '' },
+  ];
+  const seen = new Set(['pages', 'forms']);
+  const add = (door: DoorKey): void => {
+    if (seen.has(door)) return;
+    seen.add(door);
+    const [kind, key] = door.split(':') as ['site' | 'app', string];
+    out.push({ door, kind, name: names.get(key) ?? key });
+  };
+  for (const surface of surfaces) if (surface.side === 'customer' && DOOR_KEY_RE.test(`app:${surface.appKey}`)) add(surface.site === true ? `site:${surface.appKey}` : `app:${surface.appKey}`);
+  for (const door of [...(Object.keys(tracking.doors) as DoorKey[]), ...tracking.leaveOut.doors]) if (door !== 'pages' && door !== 'forms') add(door);
+  return out;
 }
 
 /** The signed-in person changing it; null for a key. */
@@ -109,10 +179,14 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
     const now = async (editable: boolean): Promise<z.infer<typeof trackingReply>> => {
       const tracking = await settings.get('analytics.tracking');
       const table = countryTable();
+      const log = loweringChanges(await auditRepo(meta).list({ category: 'settings', action: 'analytics.tracking.update', limit: AUDIT_LOOK_BACK }));
+      const surfaces = (app as unknown as { surfaces?: readonly { appKey: string; side: string; site?: true }[] }).surfaces ?? [];
       return {
         data: {
           tracking,
-          lowerings: loweringsOf(tracking).map(viewOf),
+          lowerings: loweringsOf(tracking).map((one) => ({ ...viewOf(one), changed: log.byKey.get(loweringKey(one)) ?? null })),
+          changed: log.changed,
+          places: await placesOf(meta, surfaces, tracking),
           noticeReady: await privacyNoticeReady(meta),
           editable,
           countryTable: { state: table.state, month: table.state === 'ready' ? table.table.month : null },
