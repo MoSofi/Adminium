@@ -69,14 +69,24 @@ const RAW: unknown = [
   {
     version: '0.3.96',
     date: '2026-12-10',
-    title: 'Sites in more languages, and Landing pages in the site format',
+    title: 'Sites, the canvas and templates are on',
     summary:
-      'Sites, still an experiment you switch on with ADMINIUM_EXPERIMENTAL_SITES=true, now speak more than one language, show visitors more of your app, and let their forms write. The launch templates come with Adminium, and skins can carry their pages in the site format.',
+      'Sites, the Designer’s canvas and site templates are on for everyone, and Landing pages move to the site format. Sites now speak more than one language, show visitors more of your app, and let their forms write; the launch templates come with Adminium.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'Back up first: there is no way back to 0.3.95 after this update. Its database migrations run forward only, and an add-on only ever moves up.',
+        'After the engine update, Landing pages keep working at /x/pages/ and their editor keeps saving, but each app not yet updated for the site format shows no Landing pages in its shop until it updates. Its skin, and the skin’s own pages, stay. Studio names what still reads or writes pages in version 1.',
+        'When the Landing pages add-on updates to its site-format version, its pages are rewritten in the site format with their dates kept, a version 1 copy of each is kept, and its editor becomes the canvas. Each app’s update then brings its shop’s pages back. Update the engine, the apps and the Landing pages add-on in one sitting.',
+        'ADMINIUM_EXPERIMENTAL_SITES=off turns sites off again and gives back 0.3.95’s Landing pages, but only until the Landing pages add-on has moved them: after that, those pages are neither shown nor published while it is off.',
+      ],
+    },
     changes: [
-      { tag: 'New', text: 'With the switch on, a site can list more than one language, each with its own words, and the canvas edits it in each. Visitors see your opening hours, address and phone number, prices in their currency, and dark colours when their device asks for them.' },
-      { tag: 'New', text: 'With the switch on, when a site’s form has nowhere to write, the Designer adds the forms entry it needs, and a refused Publish offers the same fix on the canvas.' },
-      { tag: 'New', text: 'With the switch on, Adminium’s launch site templates come inside the Docker image and the desktop app, so they can be listed and remixed while adminium.dev can’t be reached, and `adminium template preview` shows a template’s forms.' },
-      { tag: 'New', text: 'With the switch on, a Landing pages add-on can keep its pages in the site format; its pages move when it updates, a copy of each is kept, and `adminium pages restore-v1` puts them back.' },
+      { tag: 'New', text: 'Sites, their canvas and templates are on by default: make a site in the Designer, remix a template from Studio › Templates or `adminium new --from`, and publish it when you are ready.' },
+      { tag: 'New', text: 'A site can list more than one language, each with its own words, and the canvas edits it in each. Visitors see your opening hours, address and phone number, prices in their currency, and dark colours when their device asks for them.' },
+      { tag: 'New', text: 'When a site’s form has nowhere to write, the Designer adds the forms entry it needs, and a refused Publish offers the same fix on the canvas.' },
+      { tag: 'New', text: 'Adminium’s launch site templates come inside the Docker image and the desktop app, so they can be listed and remixed while adminium.dev can’t be reached, and `adminium template preview` shows a template’s forms.' },
+      { tag: 'New', text: 'Landing pages move to the site format when their add-on updates to a version that asks for it; a version 1 copy of each is kept, and `adminium pages restore-v1` puts them back.' },
       { tag: 'Improved', text: '`adminium skin check` reads a skin’s CSS in the browsers you have installed by default, and says which one to install when `--browsers` asks for one you don’t have.' },
       { tag: 'Fixed', text: 'The chat’s language button is named by the language code it shows, and a page drawn inside another adds no second main region.' },
     ],
