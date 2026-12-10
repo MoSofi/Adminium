@@ -152,3 +152,32 @@ export async function undoBoardChange(meta: MetaDb, input: { page: Page; changeI
   await auditBoard(meta, input.userId, 'page.layout.update', { pageId: page.id, undid: change.id, by: 'assistant' }, page.connectionId, input.at);
   return { ok: true, removed: false, page: written, change: { ...change, undoneAt: input.at, undoneRevision: written.revision } };
 }
+
+/**
+ * What a person's save of a board's layout changed, for its History: the figures it added, took off and moved or
+ * resized (`added`, `removed`, `moved`), by their titles.
+ */
+export function layoutChangeOf(before: readonly PageLayout['items'][number][], after: readonly PageLayout['items'][number][]): BoardChangeSummary {
+  const titleOf = (item: PageLayout['items'][number]): string => {
+    const title = (item.config as { title?: unknown } | undefined)?.title;
+    return typeof title === 'string' && title !== '' ? title : item.widget;
+  };
+  const was = new Map(before.map((item) => [item.i, item]));
+  const now = new Set(after.map((item) => item.i));
+  const figures: { id: string; title: string }[] = [];
+  const fields = new Set<string>();
+  for (const item of after) {
+    const old = was.get(item.i);
+    if (old === undefined) fields.add('added');
+    else if (old.x !== item.x || old.y !== item.y || old.w !== item.w || old.h !== item.h) fields.add('moved');
+    else if (JSON.stringify(old.config ?? {}) !== JSON.stringify(item.config ?? {})) fields.add('figure');
+    else continue;
+    figures.push({ id: item.i, title: titleOf(item) });
+  }
+  for (const item of before) {
+    if (now.has(item.i)) continue;
+    fields.add('removed');
+    figures.push({ id: item.i, title: titleOf(item) });
+  }
+  return { figures: figures.slice(0, 60), fields: [...fields] };
+}

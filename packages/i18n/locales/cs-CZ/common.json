@@ -172,7 +172,8 @@
     "otherDatabases": "Ostatní databáze",
     "recordKeeping": "Vedení záznamů",
     "texts": "SMS",
-    "legalTexts": "Právní texty"
+    "legalTexts": "Právní texty",
+    "analytics": "Analytika"
   },
   "apps": {
     "frame": {
@@ -2316,6 +2317,148 @@
       "noDatabase": "databáze neexistuje",
       "noPermission": "tento účet ji nesmí číst",
       "empty": "nemá žádné tabulky"
+    }
+  },
+  "analytics": {
+    "title": "Analytika",
+    "subtitle": "Čísla z vašich tabulek a od vašich návštěvníků na jednom místě.",
+    "tab": {
+      "overview": "Přehled",
+      "boards": "Nástěnky",
+      "visitors": "Návštěvníci"
+    },
+    "period": {
+      "menu": "Období",
+      "today": "Dnes",
+      "days7": "7 dní",
+      "days30": "30 dní",
+      "month": "Tento měsíc",
+      "lastMonth": "Minulý měsíc",
+      "custom": "Vlastní…",
+      "customShort": "Vlastní",
+      "zoneNote": "„Tento měsíc“ se počítá v časovém pásmu firmy ({zone}).",
+      "applies": "Platí pro {n} z {m} čísel"
+    },
+    "compare": {
+      "label": "Porovnat s:",
+      "menu": "Porovnat s",
+      "prior": "Předchozí období",
+      "year": "Stejné období loni",
+      "note": "Číslo bez údajů za srovnávané období neukazuje žádnou změnu místo +100 %."
+    },
+    "custom": {
+      "title": "Vlastní období",
+      "from": "Od",
+      "to": "Do",
+      "note": "Nejvýše {n} dní.",
+      "apply": "Použít",
+      "order": "První den musí být před posledním.",
+      "future": "Vyberte dny nejpozději do dneška.",
+      "long": "Vyberte nejvýše {n} dní."
+    },
+    "reach": {
+      "title": "Návštěvníci se k tomuto serveru zatím nedostanou",
+      "body": "Tento server nemá veřejnou adresu, kterou by návštěvníci mohli otevřít, takže se nic nepočítá. Jakmile ji mít bude, návštěvy se tu objeví do minuty.",
+      "check": "Dostanou se návštěvníci na vaše veřejné stránky?",
+      "desktopTitle": "Tento počítač neposkytuje veřejné stránky",
+      "desktopBody": "Adminium Desktop běží jen na tomto počítači, takže zvenku ho nikdo nenavštíví a nic se nepočítá. Abyste mohli počítat návštěvníky, přesuňte aplikaci na server. Vaše nástěnky a čísla fungují jako obvykle.",
+      "desktopLink": "Jak přejít na server"
+    },
+    "overview": {
+      "connection": "Připojení",
+      "automatic": "Automatická nástěnka z vašich tabulek",
+      "savedNote": "Uloženo jako nástěnka",
+      "firstEdit": "První úprava ji uloží jako nástěnku",
+      "edit": "Upravit nástěnku",
+      "saveFailed": "Nástěnku se nepodařilo uložit. Zkuste to znovu.",
+      "visitorsTitle": "Návštěvníci",
+      "visitorsWhere": "Váš web a obchod",
+      "vsPrior": "oproti předchozímu období",
+      "vsYear": "oproti stejnému období loni",
+      "allVisitors": "Všichni návštěvníci",
+      "allTime": "Celé období (pevné)",
+      "fixedMonths": "Posledních {n} měsíců (pevné)",
+      "fixedDays": "Posledních {n} dní (pevné)",
+      "fixedOwn": "Vlastní období (pevné)",
+      "dayOne": {
+        "title": "Počítání začalo dnes.",
+        "body": "Návštěvy se zde ukážou, jakmile lidé otevřou váš web a obchod.",
+        "link": "Vaše veřejné stránky"
+      },
+      "reachable": "Návštěvníci se k tomuto serveru dostanou",
+      "off": {
+        "title": "Počítání je vypnuté.",
+        "ask": "Požádejte ty, kdo mají na starosti soukromí, aby ho zapnuli.",
+        "none": "Na tomto serveru se o návštěvnících nic nepočítá.",
+        "turnOn": "Zapnout ve Sledování"
+      },
+      "held": "Některá čísla jsou skrytá, protože můžete číst jen některé řádky.",
+      "nothing": {
+        "title": "Zatím žádná čísla k zobrazení",
+        "body": "Jakmile bude připojena databáze s tabulkami, které můžete číst, její čísla se ukážou zde."
+      },
+      "none": {
+        "title": "Zatím tu není co počítat",
+        "body": "Tato databáze nemá tabulku s daty, ze které by šlo čísla vykreslit. Nástěnky, které vytvoříte, najdete na kartě Nástěnky."
+      }
+    },
+    "boards": {
+      "figure": "1 číslo",
+      "figures": "{n} čísel",
+      "fromApp": "Z aplikace {app}",
+      "savedFromOverview": "Uloženo z Přehledu {date}",
+      "edited": "Upraveno {when}",
+      "editedBy": "Upravil(a) {name} {when}",
+      "more": "{name}: další",
+      "open": "Otevřít",
+      "edit": "Upravit v editoru",
+      "toPages": "Přesunout do Stránek",
+      "toAnalytics": "Přesunout do Analytiky",
+      "history": "Historie",
+      "inAnalytics": "Analytika",
+      "inPages": "Stránky",
+      "madeHere": "Vytvořeno zde",
+      "fromApps": "Z aplikací",
+      "all": "Vše",
+      "show": "Zobrazit",
+      "new": "Nová nástěnka",
+      "newNote": "Otevře se v editoru a zůstane v Analytice.",
+      "name": "Název",
+      "newFailed": "Nástěnku se nepodařilo vytvořit. Zkuste to znovu.",
+      "make": "Vytvořit nástěnku",
+      "none": "Zatím žádné nástěnky",
+      "noneBody": "Nástěnka je stránka čísel, která si vyberete. Vytvořte ji v editoru, nebo upravte Přehled a uloží se jako vaše první nástěnka.",
+      "countOne": "1 nástěnka, kterou můžete otevřít",
+      "count": "{n} nástěnek, které můžete otevřít",
+      "note": "Nástěnka je stránka s přehledem. V postranním panelu je na jednom místě: v Analytice, nebo ve Stránkách.",
+      "moveFailed": "Nástěnku se nepodařilo přesunout. Zkuste to znovu."
+    },
+    "board": {
+      "gone": "Tato nástěnka tu není",
+      "goneBody": "Byla odstraněna, nebo ji nesmíte otevřít.",
+      "back": "Všechny nástěnky",
+      "breadcrumb": "Drobečková navigace",
+      "edit": "Upravit",
+      "menu": "Nabídka nástěnky",
+      "asPage": "Otevřít jako stránku"
+    },
+    "history": {
+      "title": "Historie · posledních 10 verzí",
+      "made": "Vytvořil(a) nástěnku",
+      "period": "Změnil(a) období",
+      "added": "Přidal(a) „{title}“",
+      "removed": "Odebral(a) „{title}“",
+      "movedOne": "Přesunul(a) „{title}“",
+      "moved": "Přesunul(a) {n} čísel",
+      "changedOne": "Změnil(a) „{title}“",
+      "changed": "Změnil(a) nástěnku",
+      "someone": "Někdo, kdo tu už není",
+      "milo": "Milo, na žádost: {name}",
+      "none": "Zatím žádné verze. Každá změna nástěnky se zde uchovává, posledních 10.",
+      "restore": "Obnovit",
+      "restored": "Vráceno",
+      "refused": "Nelze to vrátit: nástěnka se mezitím změnila.",
+      "note": "„Obnovit“ vrátí nástěnku do stavu před touto změnou jako novou verzi."
     }
   }
 }

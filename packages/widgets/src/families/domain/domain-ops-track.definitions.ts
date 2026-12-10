@@ -39,6 +39,7 @@ import {
   webhookEndpointsListConfigSchema,
   webhookEndpointsListDemoData,
 } from './domain-ops-config.js';
+import { visitorTilesConfigSchema, visitorTilesDemoData } from './visitor-tiles-config.js';
 import { defineWidget } from '../../registry/types.js';
 import type { WidgetDefinition } from '../../registry/types.js';
 
@@ -442,6 +443,25 @@ export const onboardingChecklistDefinition: WidgetDefinition = defineWidget({
 });
 
 /** The eighteen ops ids — the slice that closes the annex catalog. */
+// ── visitors ────────────────────────────────────────────────────────────────
+
+/**
+ * What strangers did over the page's period, as one card of four figures (a `visitor-figures` binding,
+ * `figure: 'tiles'`). One widget, so a board's "Applies to n of m" counts it once.
+ */
+export const visitorTilesDefinition: WidgetDefinition = defineWidget({
+  id: 'visitor-tiles',
+  family: 'domain',
+  component: lazy(() => import('./domain-ops-track-components.js').then((m) => ({ default: m.VisitorTilesWidget }))),
+  configSchema: visitorTilesConfigSchema,
+  dataContract: 'record',
+  sizing: { minW: 4, minH: 3, defaultW: 12, defaultH: 3 },
+  placement: 'grid',
+  skeleton: 'card',
+  demoData: visitorTilesDemoData,
+  descriptionKey: 'widgets.domain.visitorTiles.description',
+});
+
 export const domainOpsTrackDefinitions: readonly WidgetDefinition[] = [
   starterTemplatePickerDefinition,
   sloMonitorCardDefinition,
@@ -461,4 +481,5 @@ export const domainOpsTrackDefinitions: readonly WidgetDefinition[] = [
   testimonialCardDefinition,
   trustBadgesDefinition,
   policyListDefinition,
+  visitorTilesDefinition,
 ];

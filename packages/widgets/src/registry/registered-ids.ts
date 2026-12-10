@@ -198,6 +198,7 @@ export const REGISTERED_WIDGET_IDS: readonly string[] = [
   'uptime-segment-bar',
   'usage-meter',
   'validation-issues-list',
+  'visitor-tiles',
   'webhook-endpoints-list',
   'widget-missing',
 ];

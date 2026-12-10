@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "Žádné zápatí",
         "emptyBody": "Sem patří právní text, adresa a odhlášení z odběru."
+      },
+      "visitorTiles": {
+        "description": "Co návštěvníci dělali za období stránky, na jedné kartě: zobrazení, návštěvníci, odeslané formuláře a zobrazení produktů.",
+        "views": "Zobrazení",
+        "visitors": "Návštěvníci",
+        "formsSent": "Odeslané formuláře",
+        "productViews": "Zobrazení produktů",
+        "about": "Asi",
+        "estimateLabel": "Proč odhad",
+        "estimateTitle": "Odhad",
+        "estimateBody": "Různí návštěvníci se počítají jednou denně, bez cookie, takže toto číslo je blízké, ale ne přesné. Kdo se vrátí jiný den, počítá se ten den znovu.",
+        "none": "Zatím žádné návštěvy",
+        "leftOut": "Zobrazení produktů z řádků, z nichž můžete číst jen některé, jsou vynechána."
       }
     },
     "media": {
@@ -1693,6 +1706,11 @@ export default {
         "refused": "Fotka nebyla ponechána: {reason}",
         "removed": "Fotka {n} odebrána."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

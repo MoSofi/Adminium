@@ -20,8 +20,11 @@
  * - `figure: 'breakdown'` — one dimension's most seen values (where visitors
  *   came from): `categorical`, values seen fewer than three times unnamed;
  * - `figure: 'tiles'` — the Overview's four tiles as one card:
- *   `record` with `views` (pages and site pages), `visitors` (null until the
- *   day's estimate is counted), `formsSent` and `productViews`.
+ *   `record` with `views` (pages and site pages), `visitors` (each day's
+ *   estimate summed; null with none), `formsSent` and `productViews`, the
+ *   same four as `<name>Before` over the period held against (null with no
+ *   compare), and `leftOut` (1 when some product views are on rows this
+ *   reader reads only some of).
  *
  * `kinds` narrows to some kinds (pages and site pages when absent, the views
  * a person means), `installId` to one install, `thing` (with one install and
@@ -31,7 +34,7 @@
  * board's connection's zone, UTC with none.
  */
 import type { QueryDescriptor } from '@adminium/engine/config';
-import { FACET_DIMS, viewDaysRepo, viewFacetsRepo, type FacetDim, type MetaDb } from '@adminium/meta';
+import { FACET_DIMS, viewDaysRepo, viewFacetsRepo, viewVisitorsRepo, type FacetDim, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -206,16 +209,41 @@ export async function answerVisitorFigures(input: AnswerVisitorFiguresInput): Pr
       return { shape: 'categorical', items: rows.map((row) => ({ key: row.value, label: row.value, value: row.views })), total: measured };
     }
     case 'tiles': {
-      const sums = await visibleCounts(meta, request, input.tableKindCheck, { ...current, installId: ask.installId });
-      const byKind = new Map<string, number>();
-      for (const point of await days.series({ ...current, of: sums.allowed })) byKind.set(point.kind, (byKind.get(point.kind) ?? 0) + point.views);
-      const of = (list: readonly ViewKind[]) => list.reduce((sum, kind) => sum + (byKind.get(kind) ?? 0), 0);
+      const tilesOf = async (range: { from: string; to: string }) => {
+        const sums = await visibleCounts(meta, request, input.tableKindCheck, { ...range, installId: ask.installId });
+        const byKind = new Map<string, number>();
+        for (const point of await days.series({ ...range, of: sums.allowed })) byKind.set(point.kind, (byKind.get(point.kind) ?? 0) + point.views);
+        const of = (list: readonly ViewKind[]) => list.reduce((sum, kind) => sum + (byKind.get(kind) ?? 0), 0);
+        // Each day's different visitors, summed: a person back on another day counts again. Over the kinds read
+        // whole, as the Visitors screen reads them; null with no day estimated, never a zero that reads as "nobody".
+        const estimated = await viewVisitorsRepo(meta).days({ ...range, of: sums.whole });
+        const visitors = estimated.length === 0 ? null : Math.round(estimated.reduce((sum, day) => sum + day.about, 0));
+        return { views: of(PAGE_KINDS), visitors, formsSent: of(['form-sent']), productViews: of(['row-view']), leftOut: sums.left.length > 0 };
+      };
+      const now = await tilesOf(current);
+      const before = prior === null ? null : await tilesOf(prior);
       const column = (name: string, nullable = false): ColumnMeta => ({ name, logicalType: 'integer', nullable, isPrimaryKey: false });
+      const FIGURES = ['views', 'visitors', 'formsSent', 'productViews'] as const;
       return {
         shape: 'record',
-        // `visitors` waits for the day's estimate: null, never a zero that reads as "nobody".
-        row: { views: of(PAGE_KINDS), visitors: null, formsSent: of(['form-sent']), productViews: of(['row-view']) },
-        columns: [column('views'), column('visitors', true), column('formsSent'), column('productViews')],
+        row: {
+          views: now.views,
+          visitors: now.visitors,
+          formsSent: now.formsSent,
+          productViews: now.productViews,
+          // The same four over the period held against (null with nothing to compare), and whether some product
+          // views were left out because this reader reads only some of their rows.
+          viewsBefore: before?.views ?? null,
+          visitorsBefore: before?.visitors ?? null,
+          formsSentBefore: before?.formsSent ?? null,
+          productViewsBefore: before?.productViews ?? null,
+          leftOut: now.leftOut ? 1 : 0,
+        },
+        columns: [
+          ...FIGURES.map((name) => column(name, name === 'visitors')),
+          ...FIGURES.map((name) => column(`${name}Before`, true)),
+          column('leftOut'),
+        ],
       };
     }
   }

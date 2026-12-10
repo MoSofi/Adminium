@@ -320,7 +320,32 @@ for (const dialect of TEST_DIALECTS) {
       expect(dashboard?.connectionId).toBe(connectionId);
       // No `source` in this fixture's envelope → null, never a throw.
       expect(dashboard?.sourceTable).toBeNull();
+      // A page of figures is a board; a list page is not.
+      expect(dashboard?.board).toBe(true);
+      expect(rows.find((r) => r.slug === 'customers')?.board).toBeUndefined();
       expect(await repo.configVersion()).toBe(5_000);
+    });
+
+    it('keeps a board in the Analytics place, and moves it back to the pages', async () => {
+      const repo = pagesRepo(meta());
+      await repo.upsertGenerated(connectionId, [crudPage('dashboard', { type: 'page-dashboard', navGroup: 'workspace', navOrder: 10 })], { at: 5_000 });
+      const board = (await repo.listForConnection(connectionId)).find((page) => page.slug === 'dashboard')!;
+      expect(board.place).toBeNull();
+      expect((await repo.navRows()).find((row) => row.slug === 'dashboard')?.place).toBeUndefined();
+
+      await repo.updateMeta(board.id, { place: 'analytics' }, { at: 6_000 });
+      expect((await repo.findById(board.id))?.place).toBe('analytics');
+      expect((await repo.navRows()).find((row) => row.slug === 'dashboard')?.place).toBe('analytics');
+
+      await repo.updateMeta(board.id, { place: null }, { at: 7_000 });
+      expect((await repo.findById(board.id))?.place).toBeNull();
+
+      // A connection's Overview, saved as a board of its own: kept in the place from the start.
+      const saved = await repo.create(
+        { id: 'page_overview', connectionId, slug: 'overview', type: 'page-dashboard', title: 'Overview', icon: null, navGroup: null, navOrder: 0, config: { v: 1 }, origin: 'user', createdBy: null, place: 'overview' },
+        8_000,
+      );
+      expect(saved.place).toBe('overview');
     });
 
     it('navRows extracts source.table from the stored envelope', async () => {

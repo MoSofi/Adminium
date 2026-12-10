@@ -172,7 +172,8 @@
     "otherDatabases": "Autres bases de données",
     "recordKeeping": "Conservation des données",
     "texts": "SMS",
-    "legalTexts": "Textes juridiques"
+    "legalTexts": "Textes juridiques",
+    "analytics": "Analyses"
   },
   "apps": {
     "frame": {
@@ -2316,6 +2317,148 @@
       "noDatabase": "la base de données n’existe pas",
       "noPermission": "cet identifiant ne peut pas la lire",
       "empty": "elle n’a aucune table"
+    }
+  },
+  "analytics": {
+    "title": "Analyses",
+    "subtitle": "Les chiffres de vos tables et de vos visiteurs, au même endroit.",
+    "tab": {
+      "overview": "Vue d’ensemble",
+      "boards": "Tableaux",
+      "visitors": "Visiteurs"
+    },
+    "period": {
+      "menu": "Période",
+      "today": "Aujourd’hui",
+      "days7": "7 jours",
+      "days30": "30 jours",
+      "month": "Ce mois-ci",
+      "lastMonth": "Le mois dernier",
+      "custom": "Personnalisée…",
+      "customShort": "Personnalisée",
+      "zoneNote": "« Ce mois-ci » est compté dans le fuseau horaire de l’entreprise ({zone}).",
+      "applies": "S’applique à {n} chiffres sur {m}"
+    },
+    "compare": {
+      "label": "Comparer avec :",
+      "menu": "Comparer avec",
+      "prior": "Période précédente",
+      "year": "Même période l’an dernier",
+      "note": "Un chiffre sans données pour la période comparée n’affiche aucune variation plutôt que +100 %."
+    },
+    "custom": {
+      "title": "Période personnalisée",
+      "from": "Du",
+      "to": "Au",
+      "note": "Jusqu’à {n} jours.",
+      "apply": "Appliquer",
+      "order": "Le premier jour doit précéder le dernier.",
+      "future": "Choisissez des jours jusqu’à aujourd’hui.",
+      "long": "Choisissez au plus {n} jours."
+    },
+    "reach": {
+      "title": "Les visiteurs ne peuvent pas encore atteindre ce serveur",
+      "body": "Ce serveur n’a pas d’adresse publique que les visiteurs peuvent ouvrir, donc rien n’est compté. Dès qu’il en aura une, les visites s’afficheront ici en moins d’une minute.",
+      "check": "Les visiteurs peuvent-ils atteindre vos pages publiques ?",
+      "desktopTitle": "Cet ordinateur ne sert pas de pages publiques",
+      "desktopBody": "Adminium Desktop ne fonctionne que sur cet ordinateur : personne de l’extérieur ne peut le visiter et rien n’est compté. Mettez votre application sur un serveur pour compter les visiteurs. Vos tableaux et vos chiffres fonctionnent comme d’habitude.",
+      "desktopLink": "Comment passer sur un serveur"
+    },
+    "overview": {
+      "connection": "Connexion",
+      "automatic": "Un tableau automatique à partir de vos tables",
+      "savedNote": "Enregistré comme tableau",
+      "firstEdit": "Votre première modification l’enregistre comme tableau",
+      "edit": "Modifier le tableau",
+      "saveFailed": "Le tableau n’a pas pu être enregistré. Réessayez.",
+      "visitorsTitle": "Visiteurs",
+      "visitorsWhere": "Votre site et votre boutique",
+      "vsPrior": "par rapport à la période précédente",
+      "vsYear": "par rapport à la même période l’an dernier",
+      "allVisitors": "Tous les visiteurs",
+      "allTime": "Depuis le début (fixe)",
+      "fixedMonths": "{n} derniers mois (fixe)",
+      "fixedDays": "{n} derniers jours (fixe)",
+      "fixedOwn": "Sa propre période (fixe)",
+      "dayOne": {
+        "title": "Le comptage a commencé aujourd’hui.",
+        "body": "Les visites s’affichent ici dès que des personnes ouvrent votre site et votre boutique.",
+        "link": "Vos pages publiques"
+      },
+      "reachable": "Les visiteurs peuvent atteindre ce serveur",
+      "off": {
+        "title": "Le comptage est désactivé.",
+        "ask": "Demandez aux personnes chargées de la confidentialité de l’activer.",
+        "none": "Rien n’est compté sur les visiteurs sur ce serveur.",
+        "turnOn": "Activer dans Suivi"
+      },
+      "held": "Certains chiffres sont masqués, car vous ne pouvez lire qu’une partie des lignes.",
+      "nothing": {
+        "title": "Aucun chiffre à afficher pour l’instant",
+        "body": "Dès qu’une base de données avec des tables que vous pouvez lire est connectée, ses chiffres s’affichent ici."
+      },
+      "none": {
+        "title": "Rien à compter ici pour l’instant",
+        "body": "Cette base de données n’a aucune table avec des dates pour en tirer des chiffres. Les tableaux que vous créez apparaissent dans l’onglet Tableaux."
+      }
+    },
+    "boards": {
+      "figure": "1 chiffre",
+      "figures": "{n} chiffres",
+      "fromApp": "De l’application {app}",
+      "savedFromOverview": "Enregistré depuis la vue d’ensemble le {date}",
+      "edited": "Modifié {when}",
+      "editedBy": "Modifié {when} par {name}",
+      "more": "{name} : plus",
+      "open": "Ouvrir",
+      "edit": "Modifier dans l’éditeur",
+      "toPages": "Déplacer vers Pages",
+      "toAnalytics": "Déplacer vers Analyses",
+      "history": "Historique",
+      "inAnalytics": "Analyses",
+      "inPages": "Pages",
+      "madeHere": "Créé ici",
+      "fromApps": "Des applications",
+      "all": "Tous",
+      "show": "Afficher",
+      "new": "Nouveau tableau",
+      "newNote": "Il s’ouvre dans l’éditeur et reste dans Analyses.",
+      "name": "Nom",
+      "newFailed": "Le tableau n’a pas pu être créé. Réessayez.",
+      "make": "Créer le tableau",
+      "none": "Aucun tableau pour l’instant",
+      "noneBody": "Un tableau est une page de chiffres que vous choisissez. Créez-en un dans l’éditeur, ou modifiez la vue d’ensemble : elle est enregistrée comme votre premier tableau.",
+      "countOne": "1 tableau que vous pouvez ouvrir",
+      "count": "{n} tableaux que vous pouvez ouvrir",
+      "note": "Un tableau est une page de tableau de bord. Il apparaît à un seul endroit du menu : Analyses ou Pages.",
+      "moveFailed": "Le tableau n’a pas pu être déplacé. Réessayez."
+    },
+    "board": {
+      "gone": "Ce tableau n’existe pas",
+      "goneBody": "Il a été supprimé, ou vous ne pouvez pas l’ouvrir.",
+      "back": "Tous les tableaux",
+      "breadcrumb": "Fil d’Ariane",
+      "edit": "Modifier",
+      "menu": "Menu du tableau",
+      "asPage": "Ouvrir comme page"
+    },
+    "history": {
+      "title": "Historique · 10 dernières versions",
+      "made": "A créé le tableau",
+      "period": "A modifié la période",
+      "added": "A ajouté « {title} »",
+      "removed": "A retiré « {title} »",
+      "movedOne": "A déplacé « {title} »",
+      "moved": "A déplacé {n} chiffres",
+      "changedOne": "A modifié « {title} »",
+      "changed": "A modifié le tableau",
+      "someone": "Quelqu’un qui n’est plus là",
+      "milo": "Milo, à la demande de {name}",
+      "none": "Aucune version pour l’instant. Chaque modification du tableau est conservée ici, les 10 dernières.",
+      "restore": "Restaurer",
+      "restored": "Rétabli",
+      "refused": "Impossible de rétablir : le tableau a changé depuis.",
+      "note": "« Restaurer » remet le tableau tel qu’il était avant cette modification, comme nouvelle version."
     }
   }
 }

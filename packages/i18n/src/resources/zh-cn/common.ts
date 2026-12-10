@@ -182,7 +182,8 @@ export default {
     "otherDatabases": "其他数据库",
     "recordKeeping": "记录保管",
     "texts": "短信",
-    "legalTexts": "法律文本"
+    "legalTexts": "法律文本",
+    "analytics": "分析"
   },
   "apps": {
     "frame": {
@@ -2326,6 +2327,148 @@ export default {
       "noDatabase": "数据库不存在",
       "noPermission": "此登录无权读取",
       "empty": "没有任何表"
+    }
+  },
+  "analytics": {
+    "title": "分析",
+    "subtitle": "来自数据表和访客的数字，集中在一处。",
+    "tab": {
+      "overview": "概览",
+      "boards": "看板",
+      "visitors": "访客"
+    },
+    "period": {
+      "menu": "时间段",
+      "today": "今天",
+      "days7": "7 天",
+      "days30": "30 天",
+      "month": "本月",
+      "lastMonth": "上个月",
+      "custom": "自定义…",
+      "customShort": "自定义",
+      "zoneNote": "“本月”按商家所在时区（{zone}）计算。",
+      "applies": "适用于 {m} 个数字中的 {n} 个"
+    },
+    "compare": {
+      "label": "对比：",
+      "menu": "对比",
+      "prior": "上一时段",
+      "year": "去年同期",
+      "note": "对比时段没有数据的数字显示为无变化，而不是 +100%。"
+    },
+    "custom": {
+      "title": "自定义时间段",
+      "from": "从",
+      "to": "到",
+      "note": "最多 {n} 天。",
+      "apply": "应用",
+      "order": "开始日期须早于结束日期。",
+      "future": "请选择今天及以前的日期。",
+      "long": "最多选择 {n} 天。"
+    },
+    "reach": {
+      "title": "访客暂时无法访问此服务器",
+      "body": "此服务器没有访客可以打开的公开地址，因此不会统计任何数据。一旦有了公开地址，访问会在一分钟内显示在这里。",
+      "check": "访客能访问你的公开页面吗？",
+      "desktopTitle": "这台电脑不提供公开页面",
+      "desktopBody": "Adminium Desktop 只在这台电脑上运行，外部无人能访问，因此不会统计任何数据。把应用放到服务器上即可统计访客。你的看板和数字照常可用。",
+      "desktopLink": "如何迁移到服务器"
+    },
+    "overview": {
+      "connection": "连接",
+      "automatic": "根据数据表自动生成的看板",
+      "savedNote": "已保存为看板",
+      "firstEdit": "首次编辑会将其保存为看板",
+      "edit": "编辑看板",
+      "saveFailed": "无法保存看板。请重试。",
+      "visitorsTitle": "访客",
+      "visitorsWhere": "你的网站和商店",
+      "vsPrior": "对比上一时段",
+      "vsYear": "对比去年同期",
+      "allVisitors": "全部访客",
+      "allTime": "全部时间（固定）",
+      "fixedMonths": "最近 {n} 个月（固定）",
+      "fixedDays": "最近 {n} 天（固定）",
+      "fixedOwn": "自有时段（固定）",
+      "dayOne": {
+        "title": "今天开始计数。",
+        "body": "有人打开你的网站和商店时，访问会显示在这里。",
+        "link": "你的公开页面"
+      },
+      "reachable": "访客可以访问此服务器",
+      "off": {
+        "title": "计数已关闭。",
+        "ask": "请让负责隐私的人开启它。",
+        "none": "此服务器不统计任何访客数据。",
+        "turnOn": "在“跟踪”中开启"
+      },
+      "held": "部分数字已隐藏，因为你只能读取部分行。",
+      "nothing": {
+        "title": "暂无可显示的数字",
+        "body": "连接了包含你可读取数据表的数据库后，其数字会显示在这里。"
+      },
+      "none": {
+        "title": "这里暂无可统计的内容",
+        "body": "此数据库没有含日期的数据表可用来生成数字。你创建的看板会显示在“看板”标签页中。"
+      }
+    },
+    "boards": {
+      "figure": "1 个数字",
+      "figures": "{n} 个数字",
+      "fromApp": "来自 {app} 应用",
+      "savedFromOverview": "于 {date} 从概览保存",
+      "edited": "{when}编辑",
+      "editedBy": "{name}于{when}编辑",
+      "more": "{name}：更多",
+      "open": "打开",
+      "edit": "在构建器中编辑",
+      "toPages": "移到“页面”",
+      "toAnalytics": "移到“分析”",
+      "history": "历史记录",
+      "inAnalytics": "分析",
+      "inPages": "页面",
+      "madeHere": "在此创建",
+      "fromApps": "来自应用",
+      "all": "全部",
+      "show": "显示",
+      "new": "新建看板",
+      "newNote": "它会在构建器中打开，并保存在“分析”中。",
+      "name": "名称",
+      "newFailed": "无法创建看板。请重试。",
+      "make": "创建看板",
+      "none": "暂无看板",
+      "noneBody": "看板是由你挑选的数字组成的页面。可在构建器中创建，或编辑概览，它会保存为你的第一个看板。",
+      "countOne": "你可打开 1 个看板",
+      "count": "你可打开 {n} 个看板",
+      "note": "看板是一个仪表板页面。它只在侧边栏的一个位置显示：“分析”或“页面”。",
+      "moveFailed": "无法移动看板。请重试。"
+    },
+    "board": {
+      "gone": "此看板不存在",
+      "goneBody": "它已被移除，或你无权打开。",
+      "back": "全部看板",
+      "breadcrumb": "面包屑导航",
+      "edit": "编辑",
+      "menu": "看板菜单",
+      "asPage": "作为页面打开"
+    },
+    "history": {
+      "title": "历史记录 · 最近 10 个版本",
+      "made": "创建了看板",
+      "period": "更改了时间段",
+      "added": "添加了“{title}”",
+      "removed": "移除了“{title}”",
+      "movedOne": "移动了“{title}”",
+      "moved": "移动了 {n} 个数字",
+      "changedOne": "更改了“{title}”",
+      "changed": "更改了看板",
+      "someone": "已不在此处的人",
+      "milo": "Milo，应 {name} 的要求",
+      "none": "暂无版本。看板的每次更改都会保存在这里，最多最近 10 次。",
+      "restore": "恢复",
+      "restored": "已恢复",
+      "refused": "无法恢复：看板此后已更改。",
+      "note": "“恢复”会把看板恢复到该更改之前的样子，作为新版本。"
     }
   }
 } as const;

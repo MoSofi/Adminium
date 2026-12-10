@@ -77,7 +77,7 @@ export const ANNEX_CATALOG: Record<WidgetFamily, readonly string[]> = {
     'experiment-variant-compare', 'credit-card-tile', 'plan-pricing-cards', 'api-keys-panel',
     'api-playground', 'code-snippet-block', 'webhook-endpoints-list', 'resource-api-card',
     'live-timer', 'sync-status-card', 'ip-allowlist-card', 'onboarding-checklist',
-    'testimonial-card', 'trust-badges', 'policy-list',
+    'testimonial-card', 'trust-badges', 'policy-list', 'visitor-tiles',
   ],
 };
 

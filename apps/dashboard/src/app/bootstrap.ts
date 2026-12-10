@@ -147,6 +147,10 @@ export interface NavItem {
   addOnPage?: { key: string; ref: string };
   /** An app's page its manifest keeps off the sidebar: it opens by its address and is found by search, and the rail leaves it out. */
   offRail?: true;
+  /** A page of figures (`page-dashboard`): a board, listed in the Analytics place. */
+  board?: true;
+  /** Kept in the Analytics place (its Boards, or a database's Overview) rather than in the rail. */
+  place?: 'analytics' | 'overview';
   /**
    * An entry of an app's section that is not a page: where it opens. It has no
    * slug. `document` is an address the dashboard does not draw (a staff side
@@ -559,6 +563,11 @@ export function appPagesOf(bootstrap: BootstrapData): NavItem[] {
 /** The add-on rail rows and groups, never undefined — see the field's note. */
 export function addOnNavOf(bootstrap: BootstrapData): AddOnNav {
   return bootstrap.addOnNav ?? { groups: [], pages: [] };
+}
+
+/** Whether this person may open any board: the Analytics place is offered to them. */
+export function hasBoard(bootstrap: BootstrapData): boolean {
+  return [...flattenNav(bootstrap.nav), ...appPagesOf(bootstrap), ...hiddenPagesOf(bootstrap)].some((item) => item.board === true);
 }
 
 /** The hidden pages, never undefined — see the field's note. */

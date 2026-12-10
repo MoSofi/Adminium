@@ -172,7 +172,8 @@
     "otherDatabases": "Andre databaser",
     "recordKeeping": "Registrering",
     "texts": "Sms",
-    "legalTexts": "Juridiske tekster"
+    "legalTexts": "Juridiske tekster",
+    "analytics": "Analyse"
   },
   "apps": {
     "frame": {
@@ -2316,6 +2317,148 @@
       "noDatabase": "databasen findes ikke",
       "noPermission": "dette login må ikke læse den",
       "empty": "den har ingen tabeller"
+    }
+  },
+  "analytics": {
+    "title": "Analyse",
+    "subtitle": "Tal fra dine tabeller og fra dine besøgende, samlet ét sted.",
+    "tab": {
+      "overview": "Overblik",
+      "boards": "Tavler",
+      "visitors": "Besøgende"
+    },
+    "period": {
+      "menu": "Periode",
+      "today": "I dag",
+      "days7": "7 dage",
+      "days30": "30 dage",
+      "month": "Denne måned",
+      "lastMonth": "Sidste måned",
+      "custom": "Tilpasset…",
+      "customShort": "Tilpasset",
+      "zoneNote": "“Denne måned” tælles i virksomhedens tidszone ({zone}).",
+      "applies": "Gælder {n} af {m} tal"
+    },
+    "compare": {
+      "label": "Sammenlign med:",
+      "menu": "Sammenlign med",
+      "prior": "Perioden før",
+      "year": "Samme periode sidste år",
+      "note": "Et tal uden data for den sammenlignede periode viser ingen ændring frem for +100 %."
+    },
+    "custom": {
+      "title": "Tilpasset periode",
+      "from": "Fra",
+      "to": "Til",
+      "note": "Op til {n} dage.",
+      "apply": "Anvend",
+      "order": "Den første dag skal komme før den sidste.",
+      "future": "Vælg dage til og med i dag.",
+      "long": "Vælg højst {n} dage."
+    },
+    "reach": {
+      "title": "Besøgende kan ikke nå denne server endnu",
+      "body": "Denne server har ingen offentlig adresse, som besøgende kan åbne, så intet tælles. Når den får en, vises besøg her inden for et minut.",
+      "check": "Kan besøgende nå dine offentlige sider?",
+      "desktopTitle": "Denne computer viser ikke offentlige sider",
+      "desktopBody": "Adminium Desktop kører kun på denne computer, så ingen udefra kan besøge den, og intet tælles. Læg din app på en server for at tælle besøgende. Dine tavler og tal virker som sædvanligt.",
+      "desktopLink": "Sådan flytter du til en server"
+    },
+    "overview": {
+      "connection": "Forbindelse",
+      "automatic": "En automatisk tavle fra dine tabeller",
+      "savedNote": "Gemt som en tavle",
+      "firstEdit": "Din første ændring gemmer den som en tavle",
+      "edit": "Rediger tavle",
+      "saveFailed": "Tavlen kunne ikke gemmes. Prøv igen.",
+      "visitorsTitle": "Besøgende",
+      "visitorsWhere": "Dit websted og din butik",
+      "vsPrior": "mod perioden før",
+      "vsYear": "mod samme periode sidste år",
+      "allVisitors": "Alle besøgende",
+      "allTime": "Hele tiden (fast)",
+      "fixedMonths": "Seneste {n} måneder (fast)",
+      "fixedDays": "Seneste {n} dage (fast)",
+      "fixedOwn": "Sin egen periode (fast)",
+      "dayOne": {
+        "title": "Optællingen startede i dag.",
+        "body": "Besøg vises her, når folk åbner dit websted og din butik.",
+        "link": "Dine offentlige sider"
+      },
+      "reachable": "Besøgende kan nå denne server",
+      "off": {
+        "title": "Optællingen er slået fra.",
+        "ask": "Bed dem, der står for privatlivet, om at slå den til.",
+        "none": "Intet om besøgende tælles på denne server.",
+        "turnOn": "Slå til under Sporing"
+      },
+      "held": "Nogle tal er skjult, fordi du kun kan læse nogle rækker.",
+      "nothing": {
+        "title": "Ingen tal at vise endnu",
+        "body": "Når en database med tabeller, du kan læse, er forbundet, vises dens tal her."
+      },
+      "none": {
+        "title": "Intet at tælle her endnu",
+        "body": "Denne database har ingen tabel med datoer at tegne tal ud fra. Tavler, du laver, vises under fanen Tavler."
+      }
+    },
+    "boards": {
+      "figure": "1 tal",
+      "figures": "{n} tal",
+      "fromApp": "Fra appen {app}",
+      "savedFromOverview": "Gemt fra Overblik den {date}",
+      "edited": "Redigeret {when}",
+      "editedBy": "Redigeret {when} af {name}",
+      "more": "{name}: mere",
+      "open": "Åbn",
+      "edit": "Rediger i byggeren",
+      "toPages": "Flyt til Sider",
+      "toAnalytics": "Flyt til Analyse",
+      "history": "Historik",
+      "inAnalytics": "Analyse",
+      "inPages": "Sider",
+      "madeHere": "Lavet her",
+      "fromApps": "Fra apps",
+      "all": "Alle",
+      "show": "Vis",
+      "new": "Ny tavle",
+      "newNote": "Den åbner i byggeren og ligger under Analyse.",
+      "name": "Navn",
+      "newFailed": "Tavlen kunne ikke oprettes. Prøv igen.",
+      "make": "Opret tavle",
+      "none": "Ingen tavler endnu",
+      "noneBody": "En tavle er en side med tal, du vælger. Lav en i byggeren, eller rediger Overblik, så gemmes det som din første tavle.",
+      "countOne": "1 tavle, du kan åbne",
+      "count": "{n} tavler, du kan åbne",
+      "note": "En tavle er en dashboardside. Den vises ét sted i sidepanelet: under Analyse eller Sider.",
+      "moveFailed": "Tavlen kunne ikke flyttes. Prøv igen."
+    },
+    "board": {
+      "gone": "Denne tavle findes ikke",
+      "goneBody": "Den er fjernet, eller du må ikke åbne den.",
+      "back": "Alle tavler",
+      "breadcrumb": "Brødkrumme",
+      "edit": "Rediger",
+      "menu": "Tavlemenu",
+      "asPage": "Åbn som side"
+    },
+    "history": {
+      "title": "Historik · de seneste 10 versioner",
+      "made": "Oprettede tavlen",
+      "period": "Ændrede perioden",
+      "added": "Tilføjede “{title}”",
+      "removed": "Fjernede “{title}”",
+      "movedOne": "Flyttede “{title}”",
+      "moved": "Flyttede {n} tal",
+      "changedOne": "Ændrede “{title}”",
+      "changed": "Ændrede tavlen",
+      "someone": "En, der ikke længere er her",
+      "milo": "Milo, bedt af {name}",
+      "none": "Ingen versioner endnu. Hver ændring af tavlen gemmes her, de seneste 10.",
+      "restore": "Gendan",
+      "restored": "Sat tilbage",
+      "refused": "Det kan ikke sættes tilbage: tavlen er ændret siden.",
+      "note": "“Gendan” sætter tavlen tilbage, som den var før ændringen, som en ny version."
     }
   }
 }

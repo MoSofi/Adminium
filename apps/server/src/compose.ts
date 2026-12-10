@@ -151,6 +151,9 @@ import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
 import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
+import { analyticsBoardsRoutes } from './routes/analytics/boards.js';
+import { analyticsOverviewRoutes } from './routes/analytics/overview.js';
+import { analyticsPlaceRoutes } from './routes/analytics/place.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import type { NoteArrival } from './views/arrival.js';
@@ -3527,6 +3530,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // What is counted, read and changed with a typed sentence per lowering.
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsActivityRoutes({ meta }));
+      // The Analytics place's own facts: the business's zone, and for who may see visitors, reach and counting.
+      await api.register(
+        analyticsPlaceRoutes({ meta, reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY } }),
+      );
+      // The place's Overview: the automatic board per database, and saving it as a board of its own.
+      await api.register(analyticsOverviewRoutes({ meta, manager, onPageChanged: () => { columnBlocks.clear(); } }));
+      // Its Boards: every board the person may open, a new empty one, and where each shows.
+      await api.register(analyticsBoardsRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
       // The privacy-notice paragraph from the switches: awaiting the owner's legal read.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));

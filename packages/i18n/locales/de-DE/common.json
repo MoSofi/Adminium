@@ -172,7 +172,8 @@
     "otherDatabases": "Weitere Datenbanken",
     "recordKeeping": "Aufbewahrung",
     "texts": "SMS",
-    "legalTexts": "Rechtstexte"
+    "legalTexts": "Rechtstexte",
+    "analytics": "Analysen"
   },
   "apps": {
     "frame": {
@@ -2316,6 +2317,148 @@
       "noDatabase": "die Datenbank existiert nicht",
       "noPermission": "diese Anmeldung darf sie nicht lesen",
       "empty": "sie hat keine Tabellen"
+    }
+  },
+  "analytics": {
+    "title": "Analysen",
+    "subtitle": "Zahlen aus Ihren Tabellen und von Ihren Besuchern, an einem Ort.",
+    "tab": {
+      "overview": "Übersicht",
+      "boards": "Boards",
+      "visitors": "Besucher"
+    },
+    "period": {
+      "menu": "Zeitraum",
+      "today": "Heute",
+      "days7": "7 Tage",
+      "days30": "30 Tage",
+      "month": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "custom": "Eigener…",
+      "customShort": "Eigener",
+      "zoneNote": "„Dieser Monat“ wird in der Zeitzone des Unternehmens gezählt ({zone}).",
+      "applies": "Gilt für {n} von {m} Zahlen"
+    },
+    "compare": {
+      "label": "Vergleichen mit:",
+      "menu": "Vergleichen mit",
+      "prior": "Vorheriger Zeitraum",
+      "year": "Gleicher Zeitraum im Vorjahr",
+      "note": "Eine Zahl ohne Daten im Vergleichszeitraum zeigt keine Änderung statt +100 %."
+    },
+    "custom": {
+      "title": "Eigener Zeitraum",
+      "from": "Von",
+      "to": "Bis",
+      "note": "Bis zu {n} Tage.",
+      "apply": "Übernehmen",
+      "order": "Der erste Tag muss vor dem letzten liegen.",
+      "future": "Wählen Sie Tage bis heute.",
+      "long": "Wählen Sie höchstens {n} Tage."
+    },
+    "reach": {
+      "title": "Besucher erreichen diesen Server noch nicht",
+      "body": "Dieser Server hat keine öffentliche Adresse, die Besucher öffnen können, daher wird nichts gezählt. Sobald er eine hat, erscheinen Besuche hier innerhalb einer Minute.",
+      "check": "Erreichen Besucher Ihre öffentlichen Seiten?",
+      "desktopTitle": "Dieser Computer stellt keine öffentlichen Seiten bereit",
+      "desktopBody": "Adminium Desktop läuft nur auf diesem Computer, daher kann niemand von außen ihn besuchen und nichts wird gezählt. Bringen Sie Ihre App auf einen Server, um Besucher zu zählen. Ihre Boards und Zahlen funktionieren wie gewohnt.",
+      "desktopLink": "So ziehen Sie auf einen Server um"
+    },
+    "overview": {
+      "connection": "Verbindung",
+      "automatic": "Ein automatisches Board aus Ihren Tabellen",
+      "savedNote": "Als Board gespeichert",
+      "firstEdit": "Ihre erste Änderung speichert es als Board",
+      "edit": "Board bearbeiten",
+      "saveFailed": "Das Board konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "visitorsTitle": "Besucher",
+      "visitorsWhere": "Ihre Website und Ihr Shop",
+      "vsPrior": "ggü. dem vorherigen Zeitraum",
+      "vsYear": "ggü. dem gleichen Zeitraum im Vorjahr",
+      "allVisitors": "Alle Besucher",
+      "allTime": "Gesamter Zeitraum (fest)",
+      "fixedMonths": "Letzte {n} Monate (fest)",
+      "fixedDays": "Letzte {n} Tage (fest)",
+      "fixedOwn": "Eigener Zeitraum (fest)",
+      "dayOne": {
+        "title": "Die Zählung hat heute begonnen.",
+        "body": "Besuche erscheinen hier, sobald Menschen Ihre Website und Ihren Shop öffnen.",
+        "link": "Ihre öffentlichen Seiten"
+      },
+      "reachable": "Besucher erreichen diesen Server",
+      "off": {
+        "title": "Die Zählung ist aus.",
+        "ask": "Bitten Sie die Personen, die sich um den Datenschutz kümmern, sie einzuschalten.",
+        "none": "Auf diesem Server wird nichts über Besucher gezählt.",
+        "turnOn": "In Tracking einschalten"
+      },
+      "held": "Einige Zahlen sind ausgeblendet, weil Sie nur einige Zeilen lesen dürfen.",
+      "nothing": {
+        "title": "Noch keine Zahlen",
+        "body": "Sobald eine Datenbank mit Tabellen verbunden ist, die Sie lesen dürfen, erscheinen ihre Zahlen hier."
+      },
+      "none": {
+        "title": "Hier gibt es noch nichts zu zählen",
+        "body": "Diese Datenbank hat keine Tabelle mit Datumsangaben, aus der sich Zahlen zeichnen lassen. Boards, die Sie erstellen, erscheinen im Tab Boards."
+      }
+    },
+    "boards": {
+      "figure": "1 Zahl",
+      "figures": "{n} Zahlen",
+      "fromApp": "Aus der App {app}",
+      "savedFromOverview": "Aus der Übersicht gespeichert am {date}",
+      "edited": "Bearbeitet {when}",
+      "editedBy": "Bearbeitet {when} von {name}",
+      "more": "{name}: mehr",
+      "open": "Öffnen",
+      "edit": "Im Builder bearbeiten",
+      "toPages": "Nach Seiten verschieben",
+      "toAnalytics": "Nach Analysen verschieben",
+      "history": "Verlauf",
+      "inAnalytics": "Analysen",
+      "inPages": "Seiten",
+      "madeHere": "Hier erstellt",
+      "fromApps": "Aus Apps",
+      "all": "Alle",
+      "show": "Anzeigen",
+      "new": "Neues Board",
+      "newNote": "Es öffnet sich im Builder und liegt in Analysen.",
+      "name": "Name",
+      "newFailed": "Das Board konnte nicht erstellt werden. Versuchen Sie es erneut.",
+      "make": "Board erstellen",
+      "none": "Noch keine Boards",
+      "noneBody": "Ein Board ist eine Seite mit Zahlen Ihrer Wahl. Erstellen Sie eines im Builder, oder bearbeiten Sie die Übersicht – dann wird sie als Ihr erstes Board gespeichert.",
+      "countOne": "1 Board, das Sie öffnen dürfen",
+      "count": "{n} Boards, die Sie öffnen dürfen",
+      "note": "Ein Board ist eine Dashboard-Seite. Es erscheint an einer Stelle in der Seitenleiste: unter Analysen oder Seiten.",
+      "moveFailed": "Das Board konnte nicht verschoben werden. Versuchen Sie es erneut."
+    },
+    "board": {
+      "gone": "Dieses Board gibt es nicht",
+      "goneBody": "Es wurde entfernt, oder Sie dürfen es nicht öffnen.",
+      "back": "Alle Boards",
+      "breadcrumb": "Brotkrumen",
+      "edit": "Bearbeiten",
+      "menu": "Board-Menü",
+      "asPage": "Als Seite öffnen"
+    },
+    "history": {
+      "title": "Verlauf · letzte 10 Versionen",
+      "made": "Hat das Board erstellt",
+      "period": "Hat den Zeitraum geändert",
+      "added": "Hat „{title}“ hinzugefügt",
+      "removed": "Hat „{title}“ entfernt",
+      "movedOne": "Hat „{title}“ verschoben",
+      "moved": "Hat {n} Zahlen verschoben",
+      "changedOne": "Hat „{title}“ geändert",
+      "changed": "Hat das Board geändert",
+      "someone": "Jemand, der nicht mehr da ist",
+      "milo": "Milo, auf Bitte von {name}",
+      "none": "Noch keine Versionen. Jede Änderung am Board wird hier aufbewahrt, die letzten 10.",
+      "restore": "Wiederherstellen",
+      "restored": "Zurückgesetzt",
+      "refused": "Das lässt sich nicht zurücksetzen: Das Board wurde seitdem geändert.",
+      "note": "„Wiederherstellen“ setzt das Board auf den Stand vor dieser Änderung zurück, als neue Version."
     }
   }
 }

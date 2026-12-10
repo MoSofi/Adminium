@@ -9,7 +9,9 @@
  * the reader may not read stays out of every figure; the compiler refuses
  * the kind as it refuses the other non-table kinds.
  */
-import { manifestsRepo, viewDaysRepo, viewFacetsRepo } from '@adminium/meta';
+import { createHash } from 'node:crypto';
+
+import { addHash, emptySketch, manifestsRepo, viewDaysRepo, viewFacetsRepo, viewVisitorsRepo } from '@adminium/meta';
 import { queryDescriptorSchema } from '@adminium/engine/config';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -155,8 +157,35 @@ for (const engine of META_ENGINES) {
 
     it('answers the four tiles as one card, looks at rows only of a table the reader reads', async () => {
       const tiles = await ask('owner', { figure: 'tiles', param: 'period' }, 'record');
-      expect(tiles.result).toMatchObject({ shape: 'record', row: { views: 14, visitors: null, formsSent: 1, productViews: 3 } });
-      expect((tiles.result as { columns: { name: string }[] }).columns.map((column) => column.name)).toEqual(['views', 'visitors', 'formsSent', 'productViews']);
+      // No day estimated yet: no visitors figure, never a zero. Nothing compared. A look at rows left out is said.
+      expect(tiles.result).toMatchObject({ shape: 'record', row: { views: 14, visitors: null, formsSent: 1, productViews: 3, viewsBefore: null, visitorsBefore: null, leftOut: 1 } });
+      expect((tiles.result as { columns: { name: string }[] }).columns.map((column) => column.name)).toEqual([
+        'views',
+        'visitors',
+        'formsSent',
+        'productViews',
+        'viewsBefore',
+        'visitorsBefore',
+        'formsSentBefore',
+        'productViewsBefore',
+        'leftOut',
+      ]);
+    });
+
+    it('sums each day’s different visitors on the tiles, and holds the four against the period before', async () => {
+      const sketch = (from: number, to: number) => {
+        const one = emptySketch();
+        for (let i = from; i < to; i += 1) addHash(one, createHash('sha256').update(String(i)).digest());
+        return one;
+      };
+      const visitors = viewVisitorsRepo(handle.meta);
+      await visitors.merge({ installId, kind: 'page', door: 'pages', day: daysAgo(0) }, sketch(0, 3));
+      // The same two people on another day count again that day.
+      await visitors.merge({ installId, kind: 'page', door: 'pages', day: daysAgo(2) }, sketch(0, 2));
+      const tiles = await ask('owner', { figure: 'tiles', param: 'period', compareParam: 'compare' }, 'record');
+      expect(tiles.result).toMatchObject({
+        row: { views: 14, visitors: 5, formsSent: 1, productViews: 3, viewsBefore: 8, visitorsBefore: null, formsSentBefore: 0, productViewsBefore: 0 },
+      });
     });
 
     it('answers nobody without the grant, and refuses a period it cannot read', async () => {

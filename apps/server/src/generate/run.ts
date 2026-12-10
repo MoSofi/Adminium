@@ -208,26 +208,17 @@ export function toGeneratedPageInput(envelope: PageEnvelope): GeneratedPageInput
   };
 }
 
-export async function runGeneration(opts: RunGenerationOptions): Promise<GenerationRunResult> {
-  const { manager, meta, connectionId } = opts;
-  const startedAt = Date.now();
-  const snapshots = snapshotsRepo(meta);
-  const connection = await manager.mustFind(connectionId);
-  const intent = opts.intent ?? connection.settings.intent ?? 'full-admin';
-
-  let snapshot = await snapshots.latest(connectionId);
-  let introspected = false;
-  if (snapshot === null) {
-    const result = await runIntrospection({
-      manager,
-      meta,
-      connectionId,
-      createdBy: opts.createdBy ?? null,
-    });
-    snapshot = result.snapshot;
-    introspected = true;
-  }
-
+/**
+ * The model pages are generated from: the snapshot's classified model with the accepted relations and the
+ * operator's column tags folded in, restricted to the tables the wizard included, without an app's sample-data
+ * ledger, and with the tables' own labels. What generation reads, and what an automatic board is drawn from.
+ */
+export async function generationModel(
+  meta: MetaDb,
+  connectionId: string,
+  snapshot: { schema: unknown },
+  includedTables: readonly string[] | undefined,
+): Promise<{ model: DatabaseModel; warnings: string[] }> {
   const overrides = await overridesRepo(meta).listForConnection(connectionId, { status: 'active' });
   const overrideWarnings: string[] = [];
 
@@ -250,7 +241,7 @@ export async function runGeneration(opts: RunGenerationOptions): Promise<Generat
   // `parseDatabaseModel`.
   const included = filterModelToIncludedTables(
     applyCompositionOverrides(accepted.model, overrides),
-    connection.settings.includedTables,
+    includedTables,
   );
   // An app's sample-data ledger is Adminium's own bookkeeping in the
   // operator's database: never a page.
@@ -275,6 +266,31 @@ export async function runGeneration(opts: RunGenerationOptions): Promise<Generat
       if (label !== undefined) table.label = label;
     }
   }
+
+  return { model, warnings: overrideWarnings };
+}
+
+export async function runGeneration(opts: RunGenerationOptions): Promise<GenerationRunResult> {
+  const { manager, meta, connectionId } = opts;
+  const startedAt = Date.now();
+  const snapshots = snapshotsRepo(meta);
+  const connection = await manager.mustFind(connectionId);
+  const intent = opts.intent ?? connection.settings.intent ?? 'full-admin';
+
+  let snapshot = await snapshots.latest(connectionId);
+  let introspected = false;
+  if (snapshot === null) {
+    const result = await runIntrospection({
+      manager,
+      meta,
+      connectionId,
+      createdBy: opts.createdBy ?? null,
+    });
+    snapshot = result.snapshot;
+    introspected = true;
+  }
+
+  const { model, warnings: overrideWarnings } = await generationModel(meta, connectionId, snapshot, connection.settings.includedTables);
 
   // NOTE (nav groups): an accepted `group` suggestion is NOT fed in
   // here, so a generated page keeps its heuristic group and the apply's
