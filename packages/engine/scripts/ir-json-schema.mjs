@@ -24,7 +24,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = join(here, '..');
@@ -41,7 +41,7 @@ if (!existsSync(join(DIST, 'ir-json-schema.js'))) {
   process.exit(1);
 }
 
-const { irJsonSchemaDocument } = await import(join(DIST, 'ir-json-schema.js'));
+const { irJsonSchemaDocument } = await import(pathToFileURL(join(DIST, 'ir-json-schema.js')).href);
 const serialized = irJsonSchemaDocument();
 
 if (check) {
