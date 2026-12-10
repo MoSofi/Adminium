@@ -430,7 +430,7 @@ export {
 } from './table-names.js';
 
 export { TEMPLATE_ACCESS_KEYS, TEMPLATE_AUTOMATION_STEPS, TEMPLATE_MANIFEST_FIELDS, templateManifestIssues, type TemplateIssue, type TemplateIssueCode } from './template-manifest.js';
-export { CHAT_ENTRY_WORDS, CHAT_KEY, CHAT_KEY_FLOOR, chatKeyReserved, DOOR_KEYS, doorKeysOf, FORMS_ENTRY_WORDS, FORMS_KEY, SELF_UNLOCK_MIN_LENGTH, SITE_ENTRY_WORDS, SITE_KEY, SITE_KEY_FLOOR, SITE_PAGE_MOST, siteKeyReserved, unservedKeysOf } from './public-access.js';
+export { CHAT_ENTRY_WORDS, CHAT_KEY, CHAT_KEY_FLOOR, chatKeyReserved, COUNTED_FLOOR, COUNTED_LABEL_MAX, DOOR_KEYS, doorKeysOf, FORMS_ENTRY_WORDS, FORMS_KEY, SELF_UNLOCK_MIN_LENGTH, SITE_ENTRY_WORDS, SITE_KEY, SITE_KEY_FLOOR, SITE_PAGE_MOST, siteKeyReserved, unservedKeysOf } from './public-access.js';
 export {
   ANSWER_INVITATION_COLUMN,
   FORMS_ANSWERS_MONTHS_COLUMN,
