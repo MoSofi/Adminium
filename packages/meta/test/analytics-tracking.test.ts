@@ -7,12 +7,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  PERSON_MONTHS_MAX,
   PRESET_SIGNALS,
   SIGNAL_IDS,
   SIGNALS,
+  TRACKING_MONTHS,
   TRACKING_OFF,
   analyticsTrackingSchema,
+  clampPersonMonths,
   freshTracking,
+  monthsOffered,
   oldLevelOf,
   presetOf,
   seedSystemSettings,
@@ -29,7 +33,8 @@ const onOf = (tracking: AnalyticsTracking): string[] => SIGNAL_IDS.filter((id) =
 describe('the measures', () => {
   it('start asking as their class does, and only totals belong to no group', () => {
     expect(SIGNAL_IDS.filter((id) => SIGNALS[id].consent === 'none')).toEqual(['views', 'visitors', 'source', 'campaign', 'country', 'device', 'language']);
-    expect(SIGNALS.referrer).toMatchObject({ class: 'sensitive', consent: 'notice', months: 6, group: 'measure' });
+    // The full referring address asks first, as the rest of its banner group does.
+    expect(SIGNALS.referrer).toMatchObject({ class: 'sensitive', consent: 'yes', months: 6, group: 'measure' });
     expect(SIGNALS.perVisitor).toMatchObject({ class: 'device-id', consent: 'yes', months: 6, group: 'remember' });
     expect(SIGNALS.customer).toMatchObject({ class: 'known-person', consent: 'yes', group: 'link' });
     expect(SIGNAL_IDS.filter((id) => SIGNALS[id].group === null)).toEqual(SIGNAL_IDS.filter((id) => SIGNALS[id].class === 'totals'));
@@ -63,6 +68,30 @@ describe('an updated server', () => {
 
   it('keeps months the keeping table no longer offers at their measure\'s own', () => {
     expect(trackingFromOldLevel({ ...old, level: 'counts', viewCountsMonths: 7, visitsMonths: 9 }).signals.views.months).toBe(13);
+  });
+
+  it('holds a visitor\'s pages kept longer than 13 months to 13', () => {
+    const visitor = trackingFromOldLevel({ ...old, level: 'visitor', viewCountsMonths: 36, visitsMonths: 36 });
+    expect(visitor.signals.perVisitor.months).toBe(13);
+    expect(visitor.signals.views.months).toBe(36);
+  });
+});
+
+describe('a person-level measure\'s keeping', () => {
+  it('is offered up to 13 months, and clamped to it wherever a setting is written', () => {
+    expect(PERSON_MONTHS_MAX).toBe(13);
+    expect(monthsOffered('perVisitor')).toEqual([3, 6, 12, 13]);
+    expect(monthsOffered('customer')).toEqual([3, 6, 12, 13]);
+    expect(monthsOffered('views')).toEqual([...TRACKING_MONTHS]);
+    const long = trackingWith(['views', 'perVisitor', 'customer'], T0);
+    long.signals.perVisitor.months = 24;
+    long.signals.customer.months = 36;
+    long.signals.views.months = 36;
+    const held = clampPersonMonths(long);
+    expect([held.signals.perVisitor.months, held.signals.customer.months, held.signals.views.months]).toEqual([13, 13, 36]);
+    // The value given is not changed in place.
+    expect(long.signals.perVisitor.months).toBe(24);
+    expect(clampPersonMonths(held)).toEqual(held);
   });
 });
 

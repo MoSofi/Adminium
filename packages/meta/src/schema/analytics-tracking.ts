@@ -59,6 +59,18 @@ export type ConsentMode = (typeof CONSENT_MODES)[number];
 export const TRACKING_MONTHS = [3, 6, 12, 13, 24, 36] as const;
 export type TrackingMonths = (typeof TRACKING_MONTHS)[number];
 
+/**
+ * The longest a person-level measure (`perVisitor`, a browsing history tied to a cookie; `customer`, one tied to an
+ * account) may be kept: 13 months, the ceiling the French regulator sets for audience cookies. A longer value is
+ * clamped to it wherever a setting is written or carried over ({@link clampPersonMonths}).
+ */
+export const PERSON_MONTHS_MAX = 13;
+
+/** The months offered for a measure: every keeping, up to {@link PERSON_MONTHS_MAX} for a person-level one. */
+export function monthsOffered(id: SignalId): readonly TrackingMonths[] {
+  return SIGNALS[id].class === 'device-id' || SIGNALS[id].class === 'known-person' ? TRACKING_MONTHS.filter((months) => months <= PERSON_MONTHS_MAX) : TRACKING_MONTHS;
+}
+
 /** The group a visitor answers for a measure on the banner; totals belong to none (the footer's opt-out covers them). */
 export const CHOICE_GROUPS = ['measure', 'remember', 'link'] as const;
 export type ChoiceGroup = (typeof CHOICE_GROUPS)[number];
@@ -73,9 +85,14 @@ export interface SignalDef {
   group: ChoiceGroup | null;
 }
 
+/**
+ * The asking each class starts with. The full referring address (`sensitive`) asks first: it answers with the
+ * `measure` group, whose banner says nothing in it is on before a "yes", so it may not count before one in the strict
+ * regions. "Tells them and lets them say no" exists only as a lowering, outside them.
+ */
 const CLASS_CONSENT: Readonly<Record<SignalClass, ConsentMode>> = {
   totals: 'none',
-  sensitive: 'notice',
+  sensitive: 'yes',
   script: 'yes',
   'device-id': 'yes',
   'known-person': 'yes',
@@ -261,6 +278,17 @@ export function trackingWith(on: readonly SignalId[], at: number | null): Analyt
   return { v: 1, preset: presetOf(signals), signals, doors: {}, regions: [], leaveOut: { ...EMPTY_LEAVE_OUT } };
 }
 
+/** A setting with each person-level measure's months held to what is offered for it (see {@link PERSON_MONTHS_MAX}). */
+export function clampPersonMonths(tracking: AnalyticsTracking): AnalyticsTracking {
+  const out = structuredClone(tracking);
+  for (const id of SIGNAL_IDS) {
+    const offered = monthsOffered(id);
+    const months = out.signals[id].months;
+    if (!offered.includes(months)) out.signals[id] = { ...out.signals[id], months: offered[offered.length - 1]! };
+  }
+  return out;
+}
+
 /** Nothing counted: the setting's unset default. */
 export const TRACKING_OFF: AnalyticsTracking = trackingWith([], null);
 
@@ -287,7 +315,8 @@ export function trackingFromOldLevel(old: {
   const tracking = trackingWith(old.level === 'off' ? [] : old.level === 'counts' ? ['views'] : ['views', 'perVisitor'], null);
   tracking.signals.views = { ...tracking.signals.views, months: months(old.viewCountsMonths, 13), since: old.level === 'off' ? null : old.countingSince };
   tracking.signals.perVisitor = { ...tracking.signals.perVisitor, months: months(old.visitsMonths, 6), since: old.level === 'visitor' ? old.visitorSince : null };
-  return tracking;
+  // A visitor's pages kept longer than a person-level measure may be: held to its ceiling.
+  return clampPersonMonths(tracking);
 }
 
 /**
@@ -394,37 +423,55 @@ export function loweringsOf(tracking: AnalyticsTracking): Lowering[] {
   return out;
 }
 
-/** The plain words of each measure in a lowering's sentence (never "signal"). */
+/** The plain words of each measure in a lowering's sentence, as what is counted (never "signal"). */
 const MEASURE_WORDS: Readonly<Record<SignalId, string>> = {
   views: 'page views',
   visitors: 'daily visitors',
   source: 'where visitors came from',
   campaign: 'campaigns',
-  country: 'country',
-  device: 'device, browser and system',
-  language: 'language',
+  country: 'countries',
+  device: 'devices, browsers and systems',
+  language: 'languages',
   referrer: 'the full referring address',
   measure: 'screen size, time on page and scrolling',
   clicks: 'clicks',
   appScreens: 'app screens',
-  perVisitor: 'remembering a visitor',
+  perVisitor: 'the pages each visitor saw, remembered between visits',
   customer: 'a signed-in customer\'s activity',
 };
 
-const MODE_WORDS: Readonly<Record<ConsentMode, string>> = { none: 'just count', notice: 'tell visitors and let them say no', yes: 'ask first' };
+/** How a lowered measure is counted, in the sentence. */
+const MODE_WORDS: Readonly<Record<ConsentMode, string>> = { none: 'without asking first', notice: 'after telling visitors, who can say no', yes: 'after asking first' };
+
+/** Where every lowering stops: the strict regions, as the sentence names them. */
+const OUTSIDE = 'Outside the EU, the EEA, the UK and Switzerland';
+const DECIDES = 'I am the controller and this is my decision.';
 
 /**
- * The sentence an admin types to confirm one lowering (it says who decides, never that anyone accepts a
- * liability). English: the typed dialog's own words come with the comped Tracking screen.
+ * A place in plain words, as Tracking names it: "landing pages", "forms", "your site Marrow Lane", "the customer side
+ * of Shop". `name` is the app's own name for a site or a customer side; without one, its key alone (never `site:`).
  */
-export function loweringSentence(lowering: Lowering): string {
-  if (lowering.kind === 'gpc') return 'I stop reading Global Privacy Control and Do Not Track as a no. I am the controller.';
-  const where = lowering.door !== null ? ` at ${lowering.door}` : lowering.region !== null ? ` in ${lowering.region}` : '';
-  return `I ${MODE_WORDS[lowering.to]} for ${MEASURE_WORDS[lowering.signal]}${where}, for visitors outside the EU, the EEA, the UK and Switzerland. I am the controller.`;
+export function placeWords(door: DoorKey, name?: string | null): string {
+  if (door === 'pages') return 'landing pages';
+  if (door === 'forms') return 'forms';
+  const app = name !== undefined && name !== null && name.trim() !== '' ? name.replace(/\s+/g, ' ').trim() : door.slice(door.indexOf(':') + 1);
+  return door.startsWith('site:') ? `your site ${app}` : `the customer side of ${app}`;
 }
 
-/** Whether a typed sentence matches: case, spaces and a last full stop aside. */
-export function sentenceMatches(typed: string, lowering: Lowering): boolean {
-  const norm = (text: string): string => text.normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/\.$/, '');
-  return norm(typed) === norm(loweringSentence(lowering));
+/**
+ * The sentence an admin types to confirm one lowering, in the first person: where it applies, what is counted and
+ * how, and who decides (never that anyone accepts a liability). `nameOf` gives an app's own name for a site's or a
+ * customer side's place; the place is never named by its key's prefix.
+ */
+export function loweringSentence(lowering: Lowering, nameOf: (door: DoorKey) => string | null = () => null): string {
+  if (lowering.kind === 'gpc') return `${OUTSIDE}, stop reading Global Privacy Control and Do Not Track as a no. ${DECIDES}`;
+  const where = lowering.door !== null ? ` on ${placeWords(lowering.door, nameOf(lowering.door))}` : lowering.region !== null ? ` in the region "${lowering.region}"` : '';
+  return `${OUTSIDE}, count ${MEASURE_WORDS[lowering.signal]}${where} ${MODE_WORDS[lowering.to]}. ${DECIDES}`;
+}
+
+/** Whether a typed sentence matches: case, spaces, curly quotes and a last full stop aside. */
+export function sentenceMatches(typed: string, lowering: Lowering, nameOf?: (door: DoorKey) => string | null): boolean {
+  const norm = (text: string): string =>
+    text.normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”„]/g, '"').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  return norm(typed) === norm(loweringSentence(lowering, nameOf));
 }

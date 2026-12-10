@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LEDGER_GROUP_WIDTH, LEDGER_VERSION_WIDTH, loweringKey, loweringSentence, loweringsOf, sentenceMatches, trackingWith, viewLedgerRepo } from '../src/index.js';
+import { LEDGER_GROUP_WIDTH, LEDGER_VERSION_WIDTH, loweringKey, loweringSentence, loweringsOf, placeWords, sentenceMatches, trackingWith, viewLedgerRepo } from '../src/index.js';
 import { TEST_DIALECTS, migrateOnly, useMetaDb } from './helpers/db.js';
 
 const V1 = `g-${'1'.repeat(24)}`;
@@ -78,11 +78,29 @@ describe('a setting\'s lowerings', () => {
   it('words each one as the admin types it, matched whatever the case and spaces', () => {
     const one = { kind: 'consent' as const, signal: 'measure' as const, door: null, region: 'Americas', to: 'none' as const };
     const sentence = loweringSentence(one);
-    expect(sentence).toBe('I just count for screen size, time on page and scrolling in Americas, for visitors outside the EU, the EEA, the UK and Switzerland. I am the controller.');
+    expect(sentence).toBe('Outside the EU, the EEA, the UK and Switzerland, count screen size, time on page and scrolling in the region "Americas" without asking first. I am the controller and this is my decision.');
     expect(sentence).not.toMatch(/liab/i);
     expect(sentenceMatches(`  ${sentence.toUpperCase().replace(/\s/g, '  ')}`, one)).toBe(true);
     expect(sentenceMatches(sentence.replace(/\.$/, ''), one)).toBe(true);
+    expect(sentenceMatches(sentence.replace(/"Americas"/, '“Americas”'), one)).toBe(true);
     expect(sentenceMatches('I accept.', one)).toBe(false);
-    expect(loweringSentence({ kind: 'gpc' })).toMatch(/Global Privacy Control/);
+    expect(loweringSentence({ kind: 'gpc' })).toBe('Outside the EU, the EEA, the UK and Switzerland, stop reading Global Privacy Control and Do Not Track as a no. I am the controller and this is my decision.');
+  });
+
+  it('names a place in plain words, by its app\'s own name, never by its key', () => {
+    const at = (door: 'pages' | 'forms' | `site:${string}` | `app:${string}`, to: 'none' | 'notice' = 'notice') => ({ kind: 'consent' as const, signal: 'referrer' as const, door, region: null, to });
+    const names = (door: string): string | null => (door === 'site:marrow-lane' ? 'Marrow  Lane' : door === 'app:shop' ? 'Shop' : null);
+    expect(loweringSentence(at('site:marrow-lane'), names)).toBe(
+      'Outside the EU, the EEA, the UK and Switzerland, count the full referring address on your site Marrow Lane after telling visitors, who can say no. I am the controller and this is my decision.',
+    );
+    expect(loweringSentence(at('app:shop', 'none'), names)).toContain('count the full referring address on the customer side of Shop without asking first.');
+    expect(loweringSentence(at('pages'), names)).toContain(' on landing pages ');
+    expect(loweringSentence(at('forms'))).toContain(' on forms ');
+    expect(loweringSentence(at('site:bakery'))).toContain(' on your site bakery ');
+    expect(loweringSentence(at('site:bakery'))).not.toContain('site:');
+    expect(loweringSentence({ ...at('pages'), door: null })).toContain('count the full referring address after telling visitors');
+    expect(placeWords('app:shop', '  ')).toBe('the customer side of shop');
+    expect(sentenceMatches(loweringSentence(at('site:marrow-lane'), names), at('site:marrow-lane'), names)).toBe(true);
+    expect(sentenceMatches(loweringSentence(at('site:marrow-lane')), at('site:marrow-lane'), names)).toBe(false);
   });
 });
