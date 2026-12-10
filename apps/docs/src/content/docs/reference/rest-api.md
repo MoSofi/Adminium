@@ -107,7 +107,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 |---|---:|---|
 | `/api/v1/about/*` | 2 | Build version, edition, and the update check |
 | `/api/v1/add-ons/*` | 51 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
-| `/api/v1/analytics/*` | 7 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
+| `/api/v1/analytics/*` | 9 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
 | `/api/v1/apps/*` | 89 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
@@ -277,6 +277,8 @@ GET /api/v1/analytics/visitors
 GET /api/v1/analytics/tracking
 PUT /api/v1/analytics/tracking
 DELETE /api/v1/analytics/history
+POST /api/v1/analytics/tracking/check
+GET /api/v1/analytics/tracking/you
 GET /api/v1/analytics/activity
 GET /api/v1/analytics/notice
 POST /api/v1/analytics/notice/copied
