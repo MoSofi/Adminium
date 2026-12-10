@@ -425,7 +425,7 @@ function TopBar(props: TopBarProps): ReactNode {
     />
   );
   return (
-    <header className="relative z-[5] flex shrink-0 items-center gap-1.5 border-b border-border bg-surface px-3.5 py-3">
+    <header className="relative z-30 flex shrink-0 items-center gap-1.5 border-b border-border bg-surface px-3.5 py-3">
       <button type="button" onClick={props.onBack} aria-label={props.narrow ? t('designer:canvas.landing.back', 'Back to the landing pages') : undefined} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-border-strong bg-surface px-3 text-[12.5px] font-bold text-fg-muted">
         <ArrowLeft aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
         {props.narrow ? null : t('designer:canvas.landing.back', 'Back to the landing pages')}
