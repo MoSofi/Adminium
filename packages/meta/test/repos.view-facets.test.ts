@@ -45,7 +45,7 @@ for (const dialect of TEST_DIALECTS) {
       expect(await rows()).toEqual([{ ...ROW, views: 19 }]);
       await expect(facets.add([{ ...ROW, views: 0 }])).rejects.toThrow(/zero is never written/);
       await expect(facets.add([{ ...ROW, views: 1.5 }])).rejects.toThrow(/zero is never written/);
-      await expect(facets.add([{ ...ROW, dim: 'country' as never }])).rejects.toThrow(/dimension/);
+      await expect(facets.add([{ ...ROW, dim: 'city' as never }])).rejects.toThrow(/dimension/);
       await expect(facets.add([{ ...ROW, value: '' }])).rejects.toThrow(/value/);
       expect(await facets.add([])).toBe(0);
     });

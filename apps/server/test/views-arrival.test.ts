@@ -64,6 +64,7 @@ describe('folding where a visitor came from', () => {
     expect(arrivalOf(page({ url: '/menu?utm_source=News%20Letter&utm_campaign=Winter&x=1', referer: 'https://www.google.com/' }))).toEqual({
       source: 'google',
       utm: { source: 'news letter', medium: '(none)', campaign: 'winter' },
+      referrer: 'google',
     });
   });
 });
@@ -212,7 +213,7 @@ describe('the counter\'s facets', () => {
       counter.count({ installId: INSTALL, kind: 'page', thing: `p${String(i % 1000)}`, request: read({ ip: ipOf(i) }) });
     }
     expect(counter.pending().facets).toBe(FACETS_MAX);
-    expect(errors.filter((error) => String(error).includes('sources are full'))).toHaveLength(1);
+    expect(errors.filter((error) => String(error).includes('breakdowns are full'))).toHaveLength(1);
     await counter.flush();
     expect(written.flat()).toHaveLength(FACETS_MAX);
     expect(counter.pending().facets).toBe(0);

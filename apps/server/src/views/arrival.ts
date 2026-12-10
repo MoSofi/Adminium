@@ -9,7 +9,7 @@
  * takes it ({@link Arrivals.take}) and counts it as the view's facets.
  *
  * ─── WHAT IS HELD ──────────────────────────────────────────────────────────
- * - Nothing unless `decide('source' | 'campaign', door, …)` answers `count` at one of the page's places: the
+ * - Nothing unless `decide('source' | 'campaign' | 'referrer', door, …)` answers `count` at one of the page's places: the
  *   decision comes first, before the request is read. The counter decides again, per measure, at the count.
  * - Nothing for a HEAD, a prefetch or a known bot.
  * - The site: its host alone, lower case, `www.` dropped; a search engine or a social site by its one name
@@ -47,6 +47,8 @@ export interface Arrival {
   /** The folded site they came from. */
   source: string;
   utm: { source: string; medium: string; campaign: string };
+  /** The full referring address, scrubbed ({@link referrerOf}). */
+  referrer: string;
 }
 
 /** The part of a request an arrival reads. */
@@ -136,11 +138,52 @@ export function normaliseUtm(raw: string | undefined | null): string {
   return [...text].slice(0, UTM_MAX).join('').trimEnd();
 }
 
+/** Webmail: a referring address from one is its host alone (its path can name a person or a message). */
+const WEBMAIL = /^(mail\.google\.com|outlook\.(live|office|office365)\.com|mail\.yahoo\.[a-z.]+|mail\.proton\.me|app\.fastmail\.com|mail\.aol\.com|mail\.zoho\.[a-z.]+|(web)?mail\.[a-z0-9.-]+)$/;
+
+/** A path segment that may name a person or a record: an e-mail address, a long digit run, a UUID, a long token. */
+const PERSONAL = /@|%40|\d{5,}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|^[A-Za-z0-9_-]{24,}$/i;
+
+/** The longest referring address kept. */
+export const REFERRER_MAX = 255;
+
+/**
+ * The full referring address (S7, N12) of a page's `Referer`: the site's host and the first two path segments, lower
+ * case, its query and fragment dropped; a segment that looks like an e-mail address, a long digit run, a UUID or a
+ * long token is `*`. A search engine or a social site is its one name, webmail its host, never a path (their paths
+ * name a person, a message or a search). The page's own host, or none, is `(direct)`.
+ */
+export function referrerOf(referer: string, ownHost: string | undefined): string {
+  const source = foldSource(referer, ownHost);
+  if (source === DIRECT || source === OTHER) return source;
+  let url: URL;
+  try {
+    url = new URL(referer.trim());
+  } catch {
+    return OTHER;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return source;
+  const host = url.hostname.toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  // A search engine or a social site: its one name; webmail: its host. Never a path for either.
+  if (source !== host) return source;
+  if (WEBMAIL.test(host)) return host;
+  const segments = url.pathname
+    .split('/')
+    .filter((part) => part !== '')
+    .slice(0, 2)
+    // eslint-disable-next-line no-control-regex
+    .map((part) => part.normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').toLowerCase())
+    .map((part) => (PERSONAL.test(part) ? '*' : part.slice(0, 60)));
+  const text = segments.length === 0 ? host : `${host}/${segments.join('/')}`;
+  return text.length > REFERRER_MAX ? text.slice(0, REFERRER_MAX) : text;
+}
+
 /** What a page's request says the visitor arrived from. */
 export function arrivalOf(request: Pick<ArrivalRequest, 'url' | 'headers' | 'host'>): Arrival {
   const query = request.url.includes('?') ? new URLSearchParams(request.url.slice(request.url.indexOf('?') + 1)) : new URLSearchParams();
   return {
     source: foldSource(one(request.headers, 'referer'), request.host ?? one(request.headers, 'host')),
+    referrer: referrerOf(one(request.headers, 'referer'), request.host ?? one(request.headers, 'host')),
     utm: { source: normaliseUtm(query.get('utm_source')), medium: normaliseUtm(query.get('utm_medium')), campaign: normaliseUtm(query.get('utm_campaign')) },
   };
 }
@@ -172,7 +215,7 @@ export function createArrivals(deps: { snapshot: () => TrackingSnapshot; askOf?:
         const snap = deps.snapshot();
         // The visitor's own "no", Global Privacy Control, a region that asks: decided before anything is held (PL-11).
         const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(request) : { headers: request.headers, country: null, choice: {} };
-        if (!doors.some((door) => snap.decide('source', door, asked) === 'count' || snap.decide('campaign', door, asked) === 'count')) return;
+        if (!doors.some((door) => (['source', 'campaign', 'referrer'] as const).some((measure) => snap.decide(measure, door, asked) === 'count'))) return;
         if (isKnownBot(request.headers['user-agent']) || isPrefetch(request.headers)) return;
         const at = now();
         const label = labelOf(request);

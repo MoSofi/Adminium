@@ -73,6 +73,10 @@
  * {@link FACETS_MAX}; a view whose values would pass it is dropped whole, so a
  * dimension's values always sum to the views it was measured for. They are
  * written in the same flush ({@link ViewCounterDeps.addFacets}).
+ *
+ * The full referring address (S7) comes with the arrival too, where `referrer` counts. Every counted view (not only
+ * the first) adds its country (S1; `(unknown)` when it is not known), its device type, browser and system (S2) and its
+ * language (S3), each where its measure counts, from closed lists (`facets.ts`).
  */
 import { createHmac, randomBytes } from 'node:crypto';
 
@@ -81,6 +85,7 @@ import { trackingWith, type AnalyticsTracking, type DoorKey, type FacetDim, type
 import { ipv6Network, rateAddress } from '../public-api/limiter.js';
 import type { Arrival } from './arrival.js';
 import { isPrefetch, isKnownBot } from './bots.js';
+import { browserOf, deviceOf, languageOf, systemOf } from './facets.js';
 import { TRACKING_LEVELS, type TrackingLevel } from './level.js';
 import { trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
 import type { Newcomer, VisitorProof } from './visitor.js';
@@ -239,12 +244,16 @@ interface PendingFacet {
 }
 
 /** The dimensions of an arrival each measure writes. */
-function facetsOf(arrival: Arrival, source: boolean, campaign: boolean): [FacetDim, string][] {
+function facetsOf(arrival: Arrival, source: boolean, campaign: boolean, referrer: boolean): [FacetDim, string][] {
   const out: [FacetDim, string][] = [];
   if (source) out.push(['source', arrival.source]);
   if (campaign) out.push(['utm_source', arrival.utm.source], ['utm_medium', arrival.utm.medium], ['utm_campaign', arrival.utm.campaign]);
+  if (referrer) out.push(['referrer', arrival.referrer]);
   return out;
 }
+
+/** A visitor whose country is not known, as the country breakdown names them. */
+export const UNKNOWN_COUNTRY = '(unknown)';
 
 interface Pending {
   installId: string;
@@ -355,13 +364,25 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         report(new Error('The view counter is full until its next write: new counts this minute are dropped.'));
       }
     }
-    // Where the visitor came from: the first counted view of their browser takes what its page noted.
-    if (kept && kind !== 'form-sent' && deps.takeArrival !== undefined && deps.addFacets !== undefined) {
-      const source = snap.decide('source', door, asked) === 'count';
-      const campaign = snap.decide('campaign', door, asked) === 'count';
-      const arrival = source || campaign ? deps.takeArrival(input.request) : null;
-      if (arrival !== null) {
-        const ids = facetsOf(arrival, source, campaign).map(([dim, value]) => ({ id: JSON.stringify([installId, kind, door, dim, value, quarter]), dim, value }));
+    if (kept && kind !== 'form-sent' && deps.addFacets !== undefined) {
+      const dims: [FacetDim, string][] = [];
+      // Where the visitor came from: the first counted view of their browser takes what its page noted.
+      if (deps.takeArrival !== undefined) {
+        const source = snap.decide('source', door, asked) === 'count';
+        const campaign = snap.decide('campaign', door, asked) === 'count';
+        const referrer = snap.decide('referrer', door, asked) === 'count';
+        const arrival = source || campaign || referrer ? deps.takeArrival(input.request) : null;
+        if (arrival !== null) dims.push(...facetsOf(arrival, source, campaign, referrer));
+      }
+      // What every counted view says of its browser (S1, S2, S3): one value per dimension of each measure that counts.
+      if (snap.decide('country', door, asked) === 'count') dims.push(['country', asked.country ?? UNKNOWN_COUNTRY]);
+      if (snap.decide('device', door, asked) === 'count') {
+        const headers = input.request.headers;
+        dims.push(['device', deviceOf(headers)], ['browser', browserOf(headers)], ['os', systemOf(headers)]);
+      }
+      if (snap.decide('language', door, asked) === 'count') dims.push(['language', languageOf(input.request.headers)]);
+      if (dims.length > 0) {
+        const ids = dims.map(([dim, value]) => ({ id: JSON.stringify([installId, kind, door, dim, value, quarter]), dim, value }));
         const fresh = ids.filter((one) => !facets.has(one.id)).length;
         if (facets.size + fresh <= FACETS_MAX) {
           for (const one of ids) {
@@ -371,7 +392,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
           }
         } else if (!facetsFull) {
           facetsFull = true;
-          report(new Error('The view counter\'s sources are full until its next write: new ones this minute are dropped.'));
+          report(new Error('The view counter\'s breakdowns are full until its next write: new ones this minute are dropped.'));
         }
       }
     }

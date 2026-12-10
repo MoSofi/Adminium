@@ -244,7 +244,7 @@ export interface CountingSwept {
 
 /**
  * The daily sweep: view counts on days before `privacy.viewCountsMonths`,
- * where visitors came from before its measure's months (`source`, `campaign`),
+ * each breakdown before its measure's months (`source`, `campaign`, `country`, `device`, `language`, `referrer`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
  * were not seen since.
  */
@@ -252,7 +252,7 @@ export async function sweepCounting(meta: MetaDb, at: number): Promise<CountingS
   const { signals } = await settingsRepo(meta).get('analytics.tracking');
   const viewDays = await viewDaysRepo(meta).purgeBefore(monthsBefore(at, signals.views.months));
   let viewFacets = 0;
-  for (const measure of ['source', 'campaign'] as const) {
+  for (const measure of [...new Set(Object.values(FACET_MEASURE))]) {
     viewFacets += await viewFacetsRepo(meta).purgeBefore(FACET_DIMS.filter((dim) => FACET_MEASURE[dim] === measure), monthsBefore(at, signals[measure].months));
   }
   const cutoff = Date.parse(`${monthsBefore(at, signals.perVisitor.months)}T00:00:00Z`);
