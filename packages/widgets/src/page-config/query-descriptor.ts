@@ -233,7 +233,7 @@ export const leaveFiguresSchema = z
  * - 1 (or no `v`): everything before plan 89;
  * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
  *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`,
- *   `kind: 'cohort'`.
+ *   `kind: 'cohort'`, `kind: 'funnel'`.
  */
 export const DESCRIPTOR_VERSION = 2;
 
@@ -252,7 +252,7 @@ export const queryDescriptorSchema = z.object({
    * read without the word it does not know.
    */
   v: z.number().int().min(1).max(99).optional(),
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort', 'funnel']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -441,6 +441,23 @@ export const queryDescriptorSchema = z.object({
    * - `value`: `percent` (of the cohort, the default) or `count`.
    */
   cohort: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'funnel'` — how far rows get: one step after another, each the
+   * rows of `source` that reached it. Answered as `categorical` (an item a
+   * step, `total` the first step's). Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/funnels.ts`), not here: a browser only passes it on.
+   *
+   * - `stages: { column, steps? }` — a choice column's values in order (the
+   *   column's own order when `steps` is absent); a row at a later step counts
+   *   at every one before it; or
+   * - `dates` — 2–6 date columns in order; a row reached a step when that
+   *   column and every one before it are filled;
+   * - `period` (a period of the page grammar) or `param` (the page's period
+   *   control), read on the date column `on` (in dates mode the first step's
+   *   when absent).
+   */
+  funnel: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type QueryDescriptor = z.infer<typeof queryDescriptorSchema>;

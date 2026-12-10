@@ -59,6 +59,7 @@ import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../w
 import { capSqliteFigure, figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
 import { answerVisitorFigures } from '../../widget-data/visitor-figures.js';
 import { answerCohort } from '../../widget-data/cohorts.js';
+import { answerFunnel } from '../../widget-data/funnels.js';
 import { readsCountedTable } from '../analytics/visitors.js';
 import {
   linkFiltersBody,
@@ -408,6 +409,29 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
           limitMs: await figureLimit(request),
         });
         cache.set(key, shaped as unknown as ShapedPayload, connectionId, table.id, [...tables, ...(rowsCtx === null ? [] : [table.id, ...tables].flatMap((id) => rowTestTables(view.model, id)))]);
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
+      /*
+       * How far rows get: a choice column's stages or a run of date columns,
+       * over the rows this reader reaches (`widget-data/funnels.ts`).
+       */
+      if (descriptor.kind === 'funnel') {
+        const { db, dialect } = await manager.data(connectionId);
+        const tenant = await connectionTenantConfig(deps.meta, connectionId);
+        const shaped = await answerFunnel({
+          descriptor,
+          params: params ?? {},
+          view,
+          table,
+          db,
+          dialect,
+          timezone: tenant?.timezone ?? undefined,
+          now: deps.now?.() ?? new Date(),
+          reach: rowsCtx,
+          limitMs: await figureLimit(request),
+        });
+        cache.set(key, shaped as unknown as ShapedPayload, connectionId, table.id, rowsCtx === null ? [] : rowTestTables(view.model, table.id));
         return { result: shaped as unknown as ShapedPayload, cached: false };
       }
 

@@ -117435,7 +117435,8 @@
                           "calendar-connections",
                           "leave-figures",
                           "visitor-figures",
-                          "cohort"
+                          "cohort",
+                          "funnel"
                         ]
                       },
                       "connectionId": {
@@ -118271,6 +118272,13 @@
                           "type": "string"
                         },
                         "additionalProperties": {}
+                      },
+                      "funnel": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
                       }
                     },
                     "required": [
@@ -118498,7 +118506,8 @@
                                 "calendar-connections",
                                 "leave-figures",
                                 "visitor-figures",
-                                "cohort"
+                                "cohort",
+                                "funnel"
                               ]
                             },
                             "connectionId": {
@@ -119329,6 +119338,13 @@
                               "additionalProperties": {}
                             },
                             "cohort": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "funnel": {
                               "type": "object",
                               "propertyNames": {
                                 "type": "string"

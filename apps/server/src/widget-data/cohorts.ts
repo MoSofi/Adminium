@@ -71,7 +71,7 @@ export function cohortOf(descriptor: QueryDescriptor): CohortSpec {
   if ((descriptor.v ?? 1) < 2) reject('A `cohort` binding is saved by a newer version (`v: 2`).', { kind: descriptor.kind });
   if (descriptor.cohort === undefined) reject('A `cohort` binding says how its cohorts are read in `cohort`.', { kind: descriptor.kind });
   if (descriptor.shape !== 'matrix') reject('Cohorts are answered as a "matrix".', { shape: descriptor.shape });
-  for (const key of ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'team', 'visitors', 'leave', 'occupancy'] as const) {
+  for (const key of ['select', 'lookups', 'aggregations', 'groupBy', 'groupLabel', 'bucket', 'filters', 'window', 'orderBy', 'cursor', 'capacity', 'counts', 'team', 'visitors', 'leave', 'occupancy', 'funnel'] as const) {
     if (descriptor[key] !== undefined) reject(`\`${key}\` has no meaning on a \`cohort\` binding.`, { [key]: descriptor[key] });
   }
   const parsed = cohortSchema.safeParse(descriptor.cohort);

@@ -479,7 +479,7 @@ export interface WallSpan {
 }
 
 /** A span's instants on the venue's clock, and those of the span it is held against. */
-function wallBounds(span: WallSpan, compare: CompareWith, timezone: string): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
+export function wallBounds(span: WallSpan, compare: CompareWith, timezone: string): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
   const at = (wall: Date) => wallTimeToInstant(spellNaive(wall), timezone) ?? wall;
   const { priorStart, priorEnd } = priorWalls(span, compare);
   return { start: at(span.startWall), end: at(span.endWall), priorStart: at(priorStart), priorEnd: at(priorEnd) };
@@ -1322,6 +1322,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   }
   if (descriptor.kind === 'visitor-figures' || descriptor.visitors !== undefined) {
     reject('`visitors` belongs to a `visitor-figures` binding, answered from the visitor counts, not compiled into a query.', { kind: descriptor.kind });
+  }
+  if (descriptor.kind === 'funnel' || descriptor.funnel !== undefined) {
+    reject('`funnel` belongs to a `funnel` binding, read by its own statement (`widget-data/funnels.ts`).', { kind: descriptor.kind });
   }
   if (descriptor.kind === 'cohort' || descriptor.cohort !== undefined) {
     reject('`cohort` belongs to a `cohort` binding, read by its own two statements (`widget-data/cohorts.ts`).', { kind: descriptor.kind });
