@@ -731,6 +731,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/landing/:addOn/pictures/:file': rows('whole', 'A page\'s own picture, under the pages table\'s read grant, or refused to a role held to some of its pages; no row is read out.'),
   'GET /api/v1/landing/:addOn/status': rows('whole', 'A page\'s slug and state by its key, under the pages table\'s read grant, or refused to a role held to some of its pages; beside server settings any visitor of a page meets.'),
   'GET /api/v1/analytics/visitors': rows('whole', 'Counts of public pages, forms and site pages under the analytics grant; a kind whose things are rows of a table is shown only to a reader of that table whole, never to one held to some of its rows. No row is read out.'),
+  'GET /api/v1/analytics/tracking': noRows('What is counted about strangers: a server setting, read under the privacy or analytics grant.'),
+  'PUT /api/v1/analytics/tracking': noRows('What is counted about strangers: a server setting, changed under the privacy grant with a typed sentence per lowering.'),
   'GET /api/v1/views': rows('whole', 'Counts of every row of the counted table under its read grant, or refused to a reader held to some of them; no row is read out.'),
   'POST /api/v1/privacy/exports': rows('system', 'Queues the download of a person\'s data, under the privacy action; the job reads as the search does.'),
   'GET /api/v1/privacy/exports': noRows('The downloads the person asked for: meta rows of their own.'),
