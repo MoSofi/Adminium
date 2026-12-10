@@ -80,18 +80,18 @@ export function PageDashboardBinding({ page, adapters, canEditLayout, currency }
     },
     [adapters, router, staffAt],
   );
-  const { requests, invalid } = useMemo(() => extractBindings(page), [page]);
+  const { requests, invalid, tooNew } = useMemo(() => extractBindings(page), [page]);
 
   const states = useMemo(() => {
     if (dashboard === null) return undefined;
     const record: Record<string, WidgetDataState> = {};
-    const instanceIds = [...requests.map((request) => request.instanceId), ...invalid.keys()];
+    const instanceIds = [...requests.map((request) => request.instanceId), ...invalid.keys(), ...tooNew];
     for (const instanceId of instanceIds) {
       const state = dashboard.stateFor(instanceId);
       if (state !== null) record[instanceId] = state;
     }
     return record;
-  }, [dashboard, requests, invalid]);
+  }, [dashboard, requests, invalid, tooNew]);
 
   return (
     <DashboardBuilder

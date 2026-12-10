@@ -1653,6 +1653,10 @@ export default {
       "switchedOff": {
         "title": "Vypnuto",
         "body": "Přehled nepřítomnosti podle týmů je vypnutý. Zapnout ho lze v Nastavení."
+      },
+      "tooNew": {
+        "title": "Pro zobrazení tohoto údaje je potřeba aktualizace",
+        "body": "Tento údaj uložila novější verze Adminia. Načtěte stránku znovu; pokud zpráva zůstane, server potřebuje aktualizaci."
       }
     },
     "files": {

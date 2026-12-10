@@ -135,7 +135,7 @@ export const WIDGET_DATA_KEY_ROOT = 'widget-data';
 export function useDashboardData(page: PageEnvelope, params: WidgetDataParams = {}): DashboardData {
   const queryClient = useQueryClient();
   const reader = usePageReader();
-  const { requests, invalid } = useMemo(() => reader.extractBindings(page), [reader, page]);
+  const { requests, invalid, tooNew } = useMemo(() => reader.extractBindings(page), [reader, page]);
 
   // `refreshInterval` (seconds) has been in `widgetSharedConfigSchema` from the
   // start with no consumer anywhere — it rendered as a control in every widget's
@@ -161,6 +161,9 @@ export function useDashboardData(page: PageEnvelope, params: WidgetDataParams = 
 
   return useMemo<DashboardData>(() => {
     const stateFor = (instanceId: string): WidgetDataState | null => {
+      if (tooNew.has(instanceId)) {
+        return { status: 'error', error: new WidgetDataItemError('DESCRIPTOR_TOO_NEW', 'This figure was saved by a newer version.') };
+      }
       const invalidMessage = invalid.get(instanceId);
       if (invalidMessage !== undefined) {
         return { status: 'error', error: new WidgetDataItemError('INVALID_BINDING', invalidMessage) };
@@ -190,5 +193,5 @@ export function useDashboardData(page: PageEnvelope, params: WidgetDataParams = 
       };
     };
     return { stateFor, refetch };
-  }, [invalid, bound, refetch, query.isPending, query.isError, query.error, query.data, query.isRefetching]);
+  }, [invalid, tooNew, bound, refetch, query.isPending, query.isError, query.error, query.data, query.isRefetching]);
 }

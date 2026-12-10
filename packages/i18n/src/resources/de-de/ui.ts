@@ -1653,6 +1653,10 @@ export default {
       "switchedOff": {
         "title": "Ausgeschaltet",
         "body": "Der Bericht „Abwesenheit nach Team“ ist ausgeschaltet. Er kann in den Einstellungen eingeschaltet werden."
+      },
+      "tooNew": {
+        "title": "Aktualisieren, um diese Kennzahl zu sehen",
+        "body": "Diese Kennzahl wurde von einer neueren Version von Adminium gespeichert. Laden Sie die Seite neu; bleibt der Hinweis, braucht der Server ein Update."
       }
     },
     "files": {

@@ -109,6 +109,23 @@ describe('WidgetHost', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
+  it('a figure a newer version saved → "Update to see this figure", nothing to retry', () => {
+    const refetch = vi.fn();
+    render(
+      <WidgetHost
+        widgetId="test-stat-card"
+        instanceId="inst-too-new"
+        config={{ emptyState: { titleKey: 'No targets set' } }}
+        data={{ status: 'error', error: Object.assign(new Error('This figure was saved by a newer version.'), { code: 'DESCRIPTOR_TOO_NEW' }), refetch }}
+        registry={registry}
+      />,
+    );
+    expect(hostState()).toBe('empty');
+    expect(screen.getByText('Update to see this figure')).toBeDefined();
+    expect(screen.queryByText('No targets set')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('the figure by team while its switch is off → plain words saying where to switch it on, nothing to retry', () => {
     const refetch = vi.fn();
     render(

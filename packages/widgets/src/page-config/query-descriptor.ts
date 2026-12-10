@@ -225,7 +225,32 @@ export const leaveFiguresSchema = z
  * `categorical` (`connected`, `reconnect`, `connecting`, `partial`,
  * `not-connected`) or as a `single-metric` of those connected.
  */
+/**
+ * The newest descriptor this build reads. A descriptor that asks for more
+ * (`v` above it) is one a newer server wrote: the card says "Update to see
+ * this figure" instead of reading it wrongly.
+ *
+ * - 1 (or no `v`): everything before plan 89;
+ * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
+ *   `30d`, `month`, `last-month` and a custom range.
+ */
+export const DESCRIPTOR_VERSION = 2;
+
+/** Whether a stored binding was written for a newer build than this one. */
+export function descriptorTooNew(binding: unknown): boolean {
+  if (binding === null || typeof binding !== 'object') return false;
+  const v = (binding as { v?: unknown }).v;
+  return typeof v === 'number' && Number.isInteger(v) && v > DESCRIPTOR_VERSION;
+}
+
 export const queryDescriptorSchema = z.object({
+  /**
+   * The descriptor's version (`DESCRIPTOR_VERSION`): what a reader must know
+   * to read it right. Absent is 1. A writer that uses a newer word stamps it,
+   * so an older build shows "Update to see this figure" instead of a figure
+   * read without the word it does not know.
+   */
+  v: z.number().int().min(1).max(99).optional(),
   kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
@@ -294,6 +319,17 @@ export const queryDescriptorSchema = z.object({
       unit: bucketUnitSchema,
       compareToPrior: z.boolean().default(false), // fills MetricDelta.prior / Timeseries.compare
       /**
+       * What the figure is held against: `prior`, the span just before (what
+       * `compareToPrior` asks), or `year`, the same span a year back. Set, it
+       * wins over `compareToPrior`. A `year` needs the descriptor's `v: 2`.
+       */
+      compare: z.enum(['prior', 'year']).optional(),
+      /**
+       * Follow the page's "compare with" control: a param holding `prior`,
+       * `year` or `none` replaces `compare` (and `compareToPrior`). Needs `v: 2`.
+       */
+      compareParam: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.]{0,63}$/).optional(),
+      /**
        * Whole periods on the venue's clock instead of a span ending now:
        * `{ last: 1, unit: 'day', calendar: true }` is today from the venue's
        * midnight, and `offset: 1` moves it back one period — yesterday.
@@ -301,9 +337,13 @@ export const queryDescriptorSchema = z.object({
       calendar: z.boolean().optional(),
       offset: z.number().int().min(0).max(400).optional(),
       /**
-       * Follow the page's day control: a param holding `today`, `yesterday`,
-       * `week` or a `YYYY-MM-DD` day replaces `last`/`unit`/`offset` with that
-       * calendar window, and a `week` turns hour buckets into days.
+       * Follow the page's period control: a param holding a period replaces
+       * `last`/`unit`/`offset` with that calendar window on the venue's clock,
+       * and a period longer than a day turns hour buckets into days. The
+       * periods: `today`, `yesterday`, `week` (from Monday), a `YYYY-MM-DD`
+       * day, and, with `v: 2`, `7d` and `30d` (ending today), `month` (this
+       * month to today), `last-month` and `YYYY-MM-DD..YYYY-MM-DD` (both days
+       * in, at most 400). Never a day still to come.
        */
       param: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.]{0,63}$/).optional(),
       /**

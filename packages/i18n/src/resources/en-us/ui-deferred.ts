@@ -1515,6 +1515,10 @@ export default {
       "switchedOff": {
         "title": "Switched off",
         "body": "The absence by team report is switched off. It can be switched on in Settings."
+      },
+      "tooNew": {
+        "title": "Update to see this figure",
+        "body": "This figure was saved by a newer version of Adminium. Reload the page; if it stays, the server needs an update."
       }
     },
     "files": {

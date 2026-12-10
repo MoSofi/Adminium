@@ -288,6 +288,8 @@ export interface CompiledWidgetQuery {
   query: Qb;
   /** Prior-window twin (`window.compareToPrior`) — same shape, shifted back. */
   prior: Qb | null;
+  /** What `prior` reads: the span before, or the same span a year back; null with no `prior`. */
+  compareWith?: CompareWith | null;
   /** Output aliases of the requested aggregations, in order. */
   aggregationAliases: string[];
   /** Set when the query buckets by time (`timeseries`, `multi-timeseries`). */
@@ -344,6 +346,7 @@ export function windowBounds(
   last: number,
   unit: PeriodUnit,
   now: Date,
+  compare: CompareWith = 'prior',
 ): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
   const shift = (from: Date, steps: number): Date => {
     const d = new Date(from.getTime());
@@ -370,8 +373,29 @@ export function windowBounds(
   };
   const end = now;
   const start = shift(end, last);
+  if (compare === 'year') return { start, end, priorStart: yearBack(start), priorEnd: yearBack(end) };
   return { start, end, priorStart: shift(start, last), priorEnd: start };
 }
+
+/** What a figure is held against: the span just before, or the same span a year back. */
+export type CompareWith = 'prior' | 'year';
+
+/**
+ * Move a date by whole months on its UTC fields, a day past the end of a
+ * shorter month kept on that month's last day: 31 March a month back is 28
+ * (or 29) February, never 3 March. Times of day are kept.
+ */
+export function shiftMonthsClamped(date: Date, months: number): Date {
+  const y = date.getUTCFullYear();
+  const m = date.getUTCMonth() + months;
+  const first = new Date(Date.UTC(y, m, 1, date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getUTCMilliseconds()));
+  const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return first;
+}
+
+/** The same moment a year back: 29 February is 28 February the year before. */
+const yearBack = (date: Date): Date => shiftMonthsClamped(date, -12);
 
 /** A naive `YYYY-MM-DD HH:MM` wall clock, as a Date whose UTC fields hold it. */
 const naive = (day: string, minute: number) => new Date(Date.parse(`${day}T00:00:00Z`) + minute * 60_000);
@@ -416,6 +440,7 @@ export function calendarBounds(
   offset: number,
   now: Date,
   timezone: string,
+  compare: CompareWith = 'prior',
 ): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
   const clock = venueClock(now, timezone);
   const today = naive(clock.day, 0);
@@ -441,15 +466,38 @@ export function calendarBounds(
       current = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
       break;
   }
-  const at = (wall: Date) => wallTimeToInstant(spellNaive(wall), timezone) ?? wall;
   const endWall = shiftPeriods(current, unit, 1 - offset);
   const startWall = shiftPeriods(current, unit, -(offset + last - 1));
-  return {
-    start: at(startWall),
-    end: at(endWall),
-    priorStart: at(shiftPeriods(startWall, unit, -last)),
-    priorEnd: at(startWall),
-  };
+  return wallBounds({ startWall, endWall, step: { unit, n: last } }, compare, timezone);
+}
+
+/** A span of the venue's wall clock, and how far back "the span before" starts. */
+interface WallSpan {
+  startWall: Date;
+  endWall: Date;
+  step: { unit: PeriodUnit; n: number };
+}
+
+/** A span's instants on the venue's clock, and those of the span it is held against. */
+function wallBounds(span: WallSpan, compare: CompareWith, timezone: string): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
+  const at = (wall: Date) => wallTimeToInstant(spellNaive(wall), timezone) ?? wall;
+  const { startWall, endWall, step } = span;
+  const month = step.unit === 'month' || step.unit === 'quarter' || step.unit === 'year';
+  let priorStart: Date;
+  let priorEnd: Date;
+  if (!month) {
+    // A run of hours or days: as long again, ending where it starts, or a year back and as many days long.
+    priorStart = compare === 'year' ? shiftMonthsClamped(startWall, -12) : shiftPeriods(startWall, step.unit, -step.n);
+    priorEnd = compare === 'year' ? new Date(priorStart.getTime() + (endWall.getTime() - startWall.getTime())) : startWall;
+  } else {
+    const months = compare === 'year' ? 12 : step.unit === 'year' ? 12 * step.n : step.unit === 'quarter' ? 3 * step.n : step.n;
+    priorStart = shiftMonthsClamped(startWall, -months);
+    // A whole month ends on the 1st of the next; a month to date on the day after its last day, which is moved instead
+    // (30 March to date is held against the whole of February, not against 1–27 February).
+    const whole = endWall.getUTCDate() === 1 && endWall.getUTCHours() === 0 && endWall.getUTCMinutes() === 0;
+    priorEnd = whole ? shiftMonthsClamped(endWall, -months) : shiftPeriods(shiftMonthsClamped(shiftPeriods(endWall, 'day', -1), -months), 'day', 1);
+  }
+  return { start: at(startWall), end: at(endWall), priorStart: at(priorStart), priorEnd: at(priorEnd) };
 }
 
 /**
@@ -461,11 +509,82 @@ export function dayWindow(value: unknown, now: Date, timezone: string): { last: 
   if (value === 'today') return { last: 1, unit: 'day', offset: 0 };
   if (value === 'yesterday') return { last: 1, unit: 'day', offset: 1 };
   if (value === 'week') return { last: 1, unit: 'week', offset: 0 };
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const back = Math.round((Date.parse(`${venueClock(now, timezone).day}T00:00:00Z`) - Date.parse(`${value}T00:00:00Z`)) / 86_400_000);
-    if (Number.isFinite(back) && back >= 0 && back <= 400) return { last: 1, unit: 'day', offset: back };
+  if (typeof value === 'string' && DAY_RE.test(value)) {
+    const back = daysBack(value, now, timezone);
+    if (back !== null) return { last: 1, unit: 'day', offset: back };
   }
   return reject('The day asked for is not one this page can show.', { day: value });
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The longest custom range a page may ask for, in days. */
+export const PERIOD_MAX_DAYS = 400;
+
+/** Whole days from a `YYYY-MM-DD` back to today on the venue's calendar; null for a day to come, too far back, or no day. */
+function daysBack(value: string, now: Date, timezone: string): number | null {
+  const at = Date.parse(`${value}T00:00:00Z`);
+  // `Date.parse` rolls 2026-02-31 on to March: a day that does not exist is no day.
+  if (!Number.isFinite(at) || new Date(at).toISOString().slice(0, 10) !== value) return null;
+  const back = Math.round((Date.parse(`${venueClock(now, timezone).day}T00:00:00Z`) - at) / 86_400_000);
+  return back >= 0 && back <= PERIOD_MAX_DAYS ? back : null;
+}
+
+/** The periods only a `v: 2` descriptor may ask for (`DESCRIPTOR_VERSION`). */
+const V2_PERIODS = new Set(['7d', '30d', 'month', 'last-month']);
+
+/**
+ * The span a page's period control names, on the venue's calendar: `today`,
+ * `yesterday`, `week` (from Monday, the whole week), a `YYYY-MM-DD` day, and
+ * with `v: 2`: `7d` and `30d` (the days ending today), `month` (the 1st to
+ * today, held against the same days of the month before), `last-month`, and
+ * `YYYY-MM-DD..YYYY-MM-DD` (both days in, at most 400, none to come). The
+ * span before a run of days is as many days back; before a month, the month
+ * before. Anything else is refused, never read as a guess.
+ */
+export function periodSpan(value: unknown, now: Date, timezone: string, v2: boolean): WallSpan & { days: number } {
+  const today = naive(venueClock(now, timezone).day, 0);
+  const days = (startWall: Date, n: number): WallSpan & { days: number } => ({
+    startWall,
+    endWall: shiftPeriods(startWall, 'day', n),
+    step: { unit: 'day', n },
+    days: n,
+  });
+  if (typeof value === 'string' && !v2 && (V2_PERIODS.has(value) || value.includes('..'))) {
+    return reject('This period needs the figure saved by a newer version (`v: 2`).', { period: value });
+  }
+  if (value === 'today' || value === 'yesterday' || value === 'week' || (typeof value === 'string' && DAY_RE.test(value))) {
+    const { last, unit, offset } = dayWindow(value, now, timezone);
+    if (unit === 'week') return { ...days(shiftPeriods(today, 'day', -((today.getUTCDay() + 6) % 7)), 7) };
+    return days(shiftPeriods(today, 'day', -offset), last);
+  }
+  if (value === '7d') return days(shiftPeriods(today, 'day', -6), 7);
+  if (value === '30d') return days(shiftPeriods(today, 'day', -29), 30);
+  if (value === 'month' || value === 'last-month') {
+    const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+    if (value === 'month') {
+      const endWall = shiftPeriods(today, 'day', 1);
+      return { startWall: first, endWall, step: { unit: 'month', n: 1 }, days: Math.round((endWall.getTime() - first.getTime()) / 86_400_000) };
+    }
+    const startWall = shiftPeriods(first, 'month', -1);
+    return { startWall, endWall: first, step: { unit: 'month', n: 1 }, days: Math.round((first.getTime() - startWall.getTime()) / 86_400_000) };
+  }
+  if (typeof value === 'string') {
+    const range = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(value);
+    if (range !== null) {
+      const fromBack = daysBack(range[1]!, now, timezone);
+      const toBack = daysBack(range[2]!, now, timezone);
+      if (fromBack !== null && toBack !== null && fromBack >= toBack && fromBack - toBack < PERIOD_MAX_DAYS) {
+        return days(shiftPeriods(today, 'day', -fromBack), fromBack - toBack + 1);
+      }
+    }
+  }
+  return reject('The period asked for is not one this page can show.', { period: value });
+}
+
+/** What a page's "compare with" param asks: a span to hold the figure against, or none. */
+export function compareOf(value: unknown): CompareWith | 'none' {
+  if (value === 'prior' || value === 'year' || value === 'none') return value;
+  return reject('"Compare with" is the period before, the same period last year, or none.', { compare: value });
 }
 
 /** A window's instants; `end` is null for one that reaches forward with no end. */
@@ -511,6 +630,31 @@ function assertAheadWindow(window: NonNullable<QueryDescriptor['window']>): void
       { window: { ahead: true, [clash]: window[clash] } },
     );
   }
+}
+
+/**
+ * What a window's figure is held against, or null for nothing: the page's
+ * "compare with" param when the window follows one (`none` is nothing), else
+ * `compare`, else `compareToPrior`'s span before. `year` and the param are
+ * words of a `v: 2` descriptor: one that uses them without saying so was
+ * written by hand or by a writer that forgot, and is refused rather than read
+ * by an older build as a figure with no comparison.
+ */
+function compareWithOf(window: QueryDescriptor['window'], params: Record<string, unknown>, v2: boolean): CompareWith | null {
+  if (window === undefined) return null;
+  if (!v2 && (window.compare === 'year' || window.compareParam !== undefined)) {
+    reject(`\`${window.compareParam !== undefined ? 'compareParam' : 'compare: year'}\` is a word of version 2: the descriptor says \`v: 2\`.`, { window });
+  }
+  if (window.ahead === true && (window.compare !== undefined || window.compareParam !== undefined)) {
+    reject('A window that reaches ahead has no span before it to compare with.', { window });
+  }
+  const asked = window.compareParam === undefined ? undefined : params[window.compareParam];
+  if (asked !== undefined) {
+    const chosen = compareOf(asked);
+    return chosen === 'none' ? null : chosen;
+  }
+  if (window.compare !== undefined) return window.compare;
+  return window.compareToPrior ? 'prior' : null;
 }
 
 /** This process's own zone: what a zone-less timestamp column holds (`crud/write-values.ts`). */
@@ -1226,24 +1370,27 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
         ? windowPath.column
         : view.readableColumn(table, descriptor.window.column, canReadPii);
   const zone = opts.timezone ?? 'UTC';
-  // A window that follows the page's day control takes the day it names.
-  const followed = descriptor.window?.param === undefined ? undefined : params[descriptor.window.param];
-  const ownWindow = descriptor.window === undefined ? undefined : { ...descriptor.window, unit: descriptor.window.unit as PeriodUnit };
-  const span =
-    ownWindow === undefined || followed === undefined
-      ? ownWindow
-      : { ...ownWindow, ...dayWindow(followed, now(), zone), calendar: true };
+  const v2 = (descriptor.v ?? 1) >= 2;
   const ahead = descriptor.window?.ahead === true;
   if (ahead && descriptor.window !== undefined) assertAheadWindow(descriptor.window);
+  // What the figure is held against: the page's "compare with", else its own, else none.
+  const compare = compareWithOf(descriptor.window, params, v2);
+  // A window that follows the page's period control takes the span it names.
+  const followed = descriptor.window?.param === undefined ? undefined : params[descriptor.window.param];
+  const ownWindow = descriptor.window === undefined ? undefined : { ...descriptor.window, unit: descriptor.window.unit as PeriodUnit };
+  const period = ownWindow === undefined || followed === undefined ? null : periodSpan(followed, now(), zone, v2);
+  const span = period === null ? ownWindow : ownWindow === undefined ? undefined : { ...ownWindow, calendar: true };
   const calendar = span?.calendar === true || ahead;
   const bounds: WindowBounds | null =
     span === undefined
       ? null
-      : ahead
-        ? aheadBounds(span.unit, now(), zone)
-        : calendar
-          ? calendarBounds(span.last, span.unit, span.offset ?? 0, now(), zone)
-          : windowBounds(span.last, span.unit, now());
+      : period !== null
+        ? wallBounds(period, compare ?? 'prior', zone)
+        : ahead
+          ? aheadBounds(span.unit, now(), zone)
+          : calendar
+            ? calendarBounds(span.last, span.unit, span.offset ?? 0, now(), zone, compare ?? 'prior')
+            : windowBounds(span.last, span.unit, now(), compare ?? 'prior');
   /*
    * A window's bounds are spelled as the column keeps them: a zone-less
    * timestamp takes this server's wall clock — what every write to it stores
@@ -1402,7 +1549,7 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
       );
     }
     // A week asked for by the day control is drawn in days, not 168 hours.
-    const unit = descriptor.bucket.unit === 'hour' && span?.unit === 'week' && followed !== undefined ? 'day' : descriptor.bucket.unit;
+    const unit = descriptor.bucket.unit === 'hour' && period !== null && period.days > 1 ? 'day' : descriptor.bucket.unit;
     // The venue's hours and days, where the venue is not on UTC.
     // …and its weeks, months, quarters and years: cut on its clock too, and said as a day of the calendar.
     const venueZone = opts.timezone !== undefined && opts.timezone !== 'UTC' && bucketColumn.logicalType !== 'date' ? opts.timezone : null;
@@ -1559,10 +1706,7 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   };
 
   const query = build(bounds);
-  const wantsPrior =
-    shape === 'metric+delta' || shape === 'timeseries'
-      ? descriptor.window?.compareToPrior === true
-      : false;
+  const wantsPrior = (shape === 'metric+delta' || shape === 'timeseries') && compare !== null;
   const prior =
     wantsPrior && bounds !== null ? build({ start: bounds.priorStart, end: bounds.priorEnd }) : null;
   const count =
@@ -1579,6 +1723,7 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
     rowShape,
     query,
     prior,
+    compareWith: prior === null ? null : compare,
     count,
     aggregationAliases: scan
       ? aggregations.map(({ alias }) => alias)

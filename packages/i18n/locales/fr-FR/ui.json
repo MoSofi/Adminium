@@ -1643,6 +1643,10 @@
       "switchedOff": {
         "title": "Désactivé",
         "body": "Le rapport des absences par équipe est désactivé. Il peut être activé dans les Paramètres."
+      },
+      "tooNew": {
+        "title": "Mettez à jour pour voir ce chiffre",
+        "body": "Ce chiffre a été enregistré par une version plus récente d’Adminium. Rechargez la page ; si ce message reste, le serveur doit être mis à jour."
       }
     },
     "files": {

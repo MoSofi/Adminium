@@ -1653,6 +1653,10 @@ export default {
       "switchedOff": {
         "title": "Slået fra",
         "body": "Rapporten over fravær pr. team er slået fra. Den kan slås til under Indstillinger."
+      },
+      "tooNew": {
+        "title": "Opdatér for at se dette tal",
+        "body": "Dette tal blev gemt af en nyere version af Adminium. Genindlæs siden; hvis beskeden bliver, skal serveren opdateres."
       }
     },
     "files": {

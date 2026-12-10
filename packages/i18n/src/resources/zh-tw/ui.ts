@@ -1653,6 +1653,10 @@ export default {
       "switchedOff": {
         "title": "已關閉",
         "body": "依團隊統計缺勤的報告已關閉。可在「設定」中開啟。"
+      },
+      "tooNew": {
+        "title": "請更新以檢視此數據",
+        "body": "此數據由較新版本的 Adminium 儲存。請重新載入頁面；如果提示仍在，伺服器需要更新。"
       }
     },
     "files": {

@@ -24,6 +24,7 @@
 import {
   ConfigMigrationError,
   configMigrations,
+  descriptorTooNew,
   latestConfigVersion,
   pageEnvelopeSchema,
   pageLayoutSchema,
@@ -45,6 +46,8 @@ export interface ExtractedBindings {
   requests: WidgetDataRequest[];
   /** instanceId → validation message for items whose binding failed Zod. */
   invalid: Map<string, string>;
+  /** Items whose binding a newer build wrote (`descriptorTooNew`): "Update to see this figure", never read. */
+  tooNew: Set<string>;
 }
 
 /**
@@ -136,12 +139,18 @@ export function parsePageDocument(raw: unknown, options: ParsePageOptions = {}):
 export function extractBindings(page: PageEnvelope): ExtractedBindings {
   const requests: WidgetDataRequest[] = [];
   const invalid = new Map<string, string>();
-  if (page.kind !== 'dashboard') return { requests, invalid };
+  const tooNew = new Set<string>();
+  if (page.kind !== 'dashboard') return { requests, invalid, tooNew };
   const layout = pageLayoutSchema.safeParse(page.config['layout']);
-  if (!layout.success) return { requests, invalid };
+  if (!layout.success) return { requests, invalid, tooNew };
   for (const item of layout.data.items) {
     const binding = item.config['binding'];
     if (binding === undefined) continue;
+    // Written by a newer build: read here, it would be read without the words this build does not know.
+    if (descriptorTooNew(binding)) {
+      tooNew.add(item.i);
+      continue;
+    }
     const descriptor = queryDescriptorSchema.safeParse(binding);
     if (descriptor.success) {
       requests.push({ instanceId: item.i, descriptor: descriptor.data });
@@ -149,7 +158,7 @@ export function extractBindings(page: PageEnvelope): ExtractedBindings {
       invalid.set(item.i, descriptor.error.issues.map((issue) => issue.message).join('; '));
     }
   }
-  return { requests, invalid };
+  return { requests, invalid, tooNew };
 }
 
 /** Whether the page's layout carries the day control (`toolbar.day`). */

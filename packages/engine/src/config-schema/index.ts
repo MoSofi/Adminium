@@ -45,6 +45,8 @@ export {
   capacityCountsSchema,
   countsJoinSchema,
   dataShapeSchema,
+  DESCRIPTOR_VERSION,
+  descriptorTooNew,
   filterGroupSchema,
   filterNodeSchema,
   filterSchema,
