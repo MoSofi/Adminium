@@ -391,7 +391,12 @@ export default {
       "pickBoard": "Board auswählen",
       "card": "Zahl",
       "pick": "Zahl auswählen",
-      "none": "Dieses Board hat keine Einzelzahlen"
+      "none": "Dieses Board hat keine Einzelzahlen",
+      "direction": "Richtung",
+      "above": "über",
+      "below": "unter",
+      "change": "sich ändert um %",
+      "line": "Grenze"
     }
   },
   "logs": {

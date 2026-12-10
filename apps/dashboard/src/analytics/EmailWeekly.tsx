@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A board's Share › "Email this weekly": the day and time (Monday 08:00 in the business's zone unless changed), the
- * period it covers, and staff recipients. Each person's row says what they will get under their own access — all the
+ * period it covers (the 7 or 30 days before the send, or the month before: what each figure that follows the board's
+ * period is read over; a figure with a window of its own keeps it), and staff recipients. Each person's row says what they will get under their own access — all the
  * figures, some (and why the rest are left out), none, or that they cannot open the board — worked out by the server
  * before anything is saved; one row at a time is previewed as their email. Saved, it is listed in Scheduled reports.
  */
@@ -14,7 +15,7 @@ import { Button, FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader,
 import { ApiError } from '../app/api.js';
 import { bootstrapQuery } from '../app/bootstrap.js';
 import { getI18nInstance, t } from '../i18n/t.js';
-import { boardEmailPreviewQuery, peopleNamedQuery, startBoardEmail, type BoardEmailPreview } from './api.js';
+import { boardEmailPreviewQuery, peopleNamedQuery, startBoardEmail, type BoardEmailPeriod, type BoardEmailPreview } from './api.js';
 
 export interface EmailWeeklyProps {
   board: { pageId: string; title: string };
@@ -66,14 +67,16 @@ export default function EmailWeekly({ board, onClose, also = [] }: EmailWeeklyPr
   const me = { id: bootstrap.user.id, name: bootstrap.user.name ?? bootstrap.user.email };
   const [day, setDay] = useState(1);
   const [time, setTime] = useState('08:00');
+  const [period, setPeriod] = useState<BoardEmailPeriod>('7-days-before');
   const [people, setPeople] = useState<{ id: string; name: string }[]>(() => [me, ...also]);
   const [q, setQ] = useState('');
   const [previewed, setPreviewed] = useState<string | null>(null);
   const recipients = people.map((person) => person.id);
-  const preview = useQuery(boardEmailPreviewQuery(board.pageId, recipients));
+  // The rows stay while another period or person is read, rather than blinking out.
+  const preview = useQuery({ ...boardEmailPreviewQuery(board.pageId, recipients, period), placeholderData: (before) => before });
   const found = useQuery({ ...peopleNamedQuery(q.trim()), enabled: q.trim() !== '' });
   const save = useMutation({
-    mutationFn: () => startBoardEmail({ pageId: board.pageId, name: t('analytics.email.reportName', 'Board · {board}', { board: board.title }).slice(0, 120), recipients, dayOfWeek: day, time }),
+    mutationFn: () => startBoardEmail({ pageId: board.pageId, name: t('analytics.email.reportName', 'Board · {board}', { board: board.title }).slice(0, 120), recipients, dayOfWeek: day, time, period }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['scheduled-reports'] });
       onClose();
@@ -121,8 +124,10 @@ export default function EmailWeekly({ board, onClose, also = [] }: EmailWeeklyPr
             </div>
             <label className="flex flex-col gap-1 text-[12.5px] font-bold text-fg-muted">
               <span>{t('analytics.email.period', 'Period in the email')}</span>
-              <Select className={CONTROL} value="7" onChange={() => undefined}>
-                <option value="7">{t('analytics.email.sevenDays', 'The 7 days before')}</option>
+              <Select className={CONTROL} value={period} onChange={(event) => setPeriod(event.target.value as BoardEmailPeriod)}>
+                <option value="7-days-before">{t('analytics.email.sevenDays', 'The 7 days before')}</option>
+                <option value="30-days-before">{t('analytics.email.thirtyDays', 'The 30 days before')}</option>
+                <option value="month-before">{t('analytics.email.monthBefore', 'The month before')}</option>
               </Select>
             </label>
             <div className="flex flex-col gap-1.5">
@@ -243,11 +248,11 @@ export default function EmailWeekly({ board, onClose, also = [] }: EmailWeeklyPr
 function EmailPreview({ board, preview, row, name }: { board: string; preview: BoardEmailPreview; row: Row; name: string }): ReactNode {
   const lang = getI18nInstance()?.language ?? 'en-US';
   const titleOf = (id: string) => preview.figures.find((figure) => figure.id === id)?.title ?? id;
-  const end = new Date();
-  end.setDate(end.getDate() - 1);
-  const start = new Date(end);
-  start.setDate(start.getDate() - 6);
-  const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).formatRange(start, end);
+  // The days the server would read, were it sent now.
+  const range = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).formatRange(
+    new Date(`${preview.days.from}T00:00:00Z`),
+    new Date(`${preview.days.to}T00:00:00Z`),
+  );
   const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
   const pct = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
   const who = row.name ?? name;

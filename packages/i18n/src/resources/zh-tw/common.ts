@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "鍵欄位",
         "flagValue": "開／關欄位"
       },
-      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。"
+      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。",
+      "readKind": "讀取內容",
+      "kind": {
+        "query": "資料表的列",
+        "cohort": "誰會回來（同期群）",
+        "funnel": "列能走多遠（漏斗）"
+      },
+      "lossyPeriodBody": "其固定期間不在此顯示，儲存後將被捨棄。",
+      "sectionCohort": "誰會回來",
+      "cohort": {
+        "first": "首個日期",
+        "firstHelper": "每一列歸入該日期所在週或月的群組。",
+        "firstRequired": "選擇每一列開始的日期。",
+        "returns": "回來所在的資料表",
+        "returnsHelper": "一個含有指向這些列之欄位的資料表。",
+        "noReturns": "沒有資料表指向此表。",
+        "returnsRequired": "選擇列回來所在的資料表。",
+        "returnsPlaceholder": "選擇資料表…",
+        "link": "關聯欄位",
+        "linkRequired": "選擇指向此資料表的欄位。",
+        "returnsDate": "回來的日期",
+        "returnsDateRequired": "選擇列回來的日期。",
+        "unit": "分組方式",
+        "periods": "顯示的期數",
+        "periodsHelper": "2 到 12 期，含目前這一期。",
+        "value": "每個儲存格顯示",
+        "percent": "佔該群組的比例",
+        "count": "回來的數量"
+      },
+      "sectionFunnel": "列能走多遠",
+      "funnel": {
+        "by": "步驟",
+        "byStages": "選項欄位的階段",
+        "byDates": "日期欄位，依序",
+        "stageColumn": "選項欄位",
+        "noChoices": "此資料表沒有選項欄位。",
+        "stageColumnRequired": "選擇一個選項欄位。",
+        "steps": "步驟，依序",
+        "stepsHelper": "位於較後步驟的列也計入之前的每一步。",
+        "stepsRequired": "選擇 2 到 12 個步驟。",
+        "dates": "當某列的該日期及之前所有日期都已填寫時，即視為到達該步驟。",
+        "step": "第 {n} 步",
+        "removeStep": "移除第 {n} 步",
+        "addStep": "新增步驟",
+        "datesRequired": "選擇 2 到 6 個不同的日期欄位，且不留空步驟。",
+        "follows": "僅限看板期間內的列",
+        "on": "期間讀取依據",
+        "onFirst": "第一步的日期",
+        "onRequired": "選擇讀取期間所依據的日期。"
+      }
     }
   },
   "setup": {
@@ -2500,7 +2549,7 @@ export default {
       "ruleBelow": "每次越過界線時觸發一次，然後等待數字回到 {line} 以上。每天最多 10 次提醒。",
       "ruleChange": "每當數字相對上一期間變化 {line}% 或更多時觸發一次，然後等待其回到該範圍內。每天最多 10 次提醒。",
       "failed": "無法儲存提醒。請再試一次。",
-      "where": "以你的名義儲存：自動化 › 數字提醒",
+      "savedIn": "以你的名義儲存：分析 › 你的提醒",
       "save": "儲存提醒"
     },
     "email": {
@@ -2510,6 +2559,8 @@ export default {
       "at": "時間",
       "period": "郵件中的期間",
       "sevenDays": "之前 7 天",
+      "thirtyDays": "之前 30 天",
+      "monthBefore": "上個月",
       "recipients": "收件人 · 僅限有帳戶的員工",
       "add": "新增人員",
       "addPlaceholder": "新增人員…",
@@ -2543,6 +2594,29 @@ export default {
       "open": "開啟看板",
       "close": "完成",
       "failed": "無法新增該數字。請再試一次。"
+    },
+    "alerts": {
+      "title": "你的提醒",
+      "subtitle": "以你的名義儲存。每則提醒都依你的權限讀取它的數字。",
+      "above": "高於 {line}",
+      "below": "低於 {line}",
+      "change": "變化幅度達 {line}%",
+      "every15": "每 15 分鐘檢查一次",
+      "everyHour": "每小時檢查一次",
+      "everyDay": "每天 09:00 檢查",
+      "byBoth": "Adminium 內通知和電子郵件",
+      "byEmail": "電子郵件",
+      "byNotice": "Adminium 內通知",
+      "pausedLostRead": "已暫停：你已無法讀取這個數字",
+      "pausedFailures": "已暫停：連續 3 次無法讀取",
+      "paused": "已暫停",
+      "loadFailed": "無法載入你的提醒。請再試一次。",
+      "none": "還沒有提醒。要設定提醒，請在數字的 ⋯ 選單中選擇「提醒我」。",
+      "never": "尚未提醒過你",
+      "lastFired": "上次提醒：{when}",
+      "deleteLabel": "刪除提醒「{figure}」",
+      "delete": "刪除",
+      "deleteFailed": "無法刪除提醒。請再試一次。"
     }
   }
 } as const;

@@ -19,6 +19,7 @@ import { CalendarClock, ChevronDown, Filter, Globe, GlobeLock, Info, Minus, Moni
 import { Suspense, createContext, lazy, useContext, useId, useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Popover, PopoverContent, PopoverTrigger, Skeleton } from '@adminium/ui';
 
+import { useCommonWords } from '../../i18n/commonWords.js';
 import { t } from '../../i18n/t.js';
 import { useAddToBoard } from '../addToBoardMenu.js';
 import { boardFigureOf, pagesKind, type VisitorsAsk } from './boardFigures.js';
@@ -61,6 +62,8 @@ export interface VisitorsViewProps {
 const CARD = 'relative rounded-lg border border-border bg-surface shadow-card';
 
 export function VisitorsView({ state, locale, rtl, managesPrivacy, where, countedOpen }: VisitorsViewProps): ReactNode {
+  // Each card's "Add to a board" reads the place's own deferred words (a no-op inside the place, which waits first).
+  useCommonWords();
   return (
     <div className="@container [--visitors-s2:#b45309] [--visitors-s4:#b9b9c6] dark:[--visitors-s2:#f0a04b] dark:[--visitors-s4:#4d4d5a]" data-testid="analytics-visitors">
       <div className="flex flex-col gap-3.5 px-3.5 pb-6 pt-3.5 leading-[normal] text-fg @3xl:gap-4 @3xl:px-6 @3xl:pb-7 @3xl:pt-[18px]">

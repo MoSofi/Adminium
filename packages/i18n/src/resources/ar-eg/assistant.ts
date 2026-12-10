@@ -543,6 +543,17 @@ export default {
     "refused": "لا يمكن التراجع: تغيّرت اللوحة منذ ذلك الحين.",
     "openHistory": "افتح السجل",
     "failed": "لم يتم التراجع. حاول مرة أخرى.",
-    "added": "أضفت «{title}» إلى {board}."
+    "added": "أضفت «{title}» إلى {board}.",
+    "change": {
+      "made": "أنشأ اللوحة",
+      "restoredVersion": "أعاد إصدارًا سابقًا",
+      "period": "غيّر الفترة",
+      "added": "أضاف «{title}»",
+      "removed": "أزال «{title}»",
+      "movedOne": "نقل «{title}»",
+      "moved": "نقل {n} أرقام",
+      "changedOne": "غيّر «{title}»",
+      "changed": "غيّر اللوحة"
+    }
   }
 } as const;

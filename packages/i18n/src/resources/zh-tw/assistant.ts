@@ -543,6 +543,17 @@ export default {
     "refused": "無法復原：看板此後已變更。",
     "openHistory": "開啟歷史記錄",
     "failed": "復原未成功。請再試一次。",
-    "added": "我已將「{title}」新增到 {board}。"
+    "added": "我已將「{title}」新增到 {board}。",
+    "change": {
+      "made": "建立了看板",
+      "restoredVersion": "還原了較早的版本",
+      "period": "變更了期間",
+      "added": "新增了「{title}」",
+      "removed": "移除了「{title}」",
+      "movedOne": "移動了「{title}」",
+      "moved": "移動了 {n} 個數字",
+      "changedOne": "變更了「{title}」",
+      "changed": "變更了看板"
+    }
   }
 } as const;

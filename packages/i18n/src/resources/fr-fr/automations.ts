@@ -391,7 +391,12 @@ export default {
       "pickBoard": "Choisir un tableau",
       "card": "Chiffre",
       "pick": "Choisir un chiffre",
-      "none": "Ce tableau n’a aucun chiffre unique"
+      "none": "Ce tableau n’a aucun chiffre unique",
+      "direction": "Sens",
+      "above": "au-dessus de",
+      "below": "en dessous de",
+      "change": "varie de %",
+      "line": "Seuil"
     }
   },
   "logs": {

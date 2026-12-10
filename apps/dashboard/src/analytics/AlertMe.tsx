@@ -3,7 +3,7 @@
  * "Alert me" on a figure (its ⋯ menu), opened over the board: one sentence — tell me when <figure> is above / below /
  * changes by % <line> — how often it is checked, how the person is told (a notice in Adminium, an email to their own
  * address, or both), and the rule in words: once each time it crosses, then it waits until the figure is back, at
- * most 10 a day. It is saved as a figure rule in the person's own name (Automations › Figure alerts).
+ * most 10 a day. It is saved as a figure rule in the person's own name, listed in the Analytics place's "Your alerts".
  */
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Bell, BellPlus, Repeat } from 'lucide-react';
@@ -121,7 +121,7 @@ export default function AlertMe({ figure, onClose }: AlertMeProps): ReactNode {
             </p>
           ) : null}
         </FormDialogBody>
-        <FormDialogFooter footnote={t('analytics.alert.where', 'Saved in your name: Automations › Figure alerts')}>
+        <FormDialogFooter footnote={t('analytics.alert.savedIn', 'Saved in your name: Analytics › Your alerts')}>
           <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>
             {t('common.cancel', 'Cancel')}
           </Button>

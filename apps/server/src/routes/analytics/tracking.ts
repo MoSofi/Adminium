@@ -17,7 +17,9 @@
  * sent: every lowering the stored setting did not already hold needs its own sentence (`loweringSentence`), typed and
  * sent under the lowering's key; one missing or wrong refuses the whole change (422 `TRACKING_SENTENCE_NEEDED`, with
  * each sentence the change needs). A sentence names a place in plain words, by its app's own name ("your site Marrow
- * Lane"), never by its key. A known customer's activity is never lowered (O1 B): refused. The audit row holds the
+ * Lane"), never by its key. It is written in the admin's language (`locale`, one of the eight; English for any
+ * other): the screen reads it in that language, and the sentence typed is checked against the one in the language
+ * the change is sent in, which the audit row records with it. A known customer's activity is never lowered (O1 B): refused. The audit row holds the
  * lowerings before and after, every sentence typed, and whether the business is established in the EU, the EEA, the
  * UK or Switzerland (its country, `businessCountry`): there the GDPR applies to its visitors anywhere (Art. 3(1)), so
  * every lowering comes with a warning the server writes and the screen shows. A lowering applies only to visitors known
@@ -146,8 +148,8 @@ async function businessOf(meta: MetaDb, locale: Locale): Promise<{ country: stri
   return { country, inStrictRegion, warning: inStrictRegion ? visitLoweringWarning(locale) : null };
 }
 
-function viewOf(lowering: Lowering, nameOf: PlaceNames): z.infer<typeof loweringView> {
-  const base = { key: loweringKey(lowering), sentence: loweringSentence(lowering, nameOf) };
+function viewOf(lowering: Lowering, nameOf: PlaceNames, locale: Locale): z.infer<typeof loweringView> {
+  const base = { key: loweringKey(lowering), sentence: loweringSentence(lowering, nameOf, locale) };
   return lowering.kind === 'gpc' ? { ...base, signal: null, door: null, region: null, to: null } : { ...base, signal: lowering.signal, door: lowering.door, region: lowering.region, to: lowering.to };
 }
 
@@ -232,7 +234,7 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
       return {
         data: {
           tracking,
-          lowerings: loweringsOf(tracking).map((one) => ({ ...viewOf(one, nameOf), changed: log.byKey.get(loweringKey(one)) ?? null })),
+          lowerings: loweringsOf(tracking).map((one) => ({ ...viewOf(one, nameOf, locale), changed: log.byKey.get(loweringKey(one)) ?? null })),
           changed: log.changed,
           places: await placesOf(meta, surfaces, tracking),
           noticeReady: await privacyNoticeReady(meta),
@@ -273,9 +275,10 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
         const business = await businessOf(meta, locale);
         const needed = newLowerings(before, next);
         const typed = request.body.sentences ?? {};
-        const missing = needed.filter((one) => !sentenceMatches(typed[loweringKey(one)] ?? '', one, nameOf));
+        // Checked against the sentence in the language the change is sent in: the one the screen showed.
+        const missing = needed.filter((one) => !sentenceMatches(typed[loweringKey(one)] ?? '', one, nameOf, locale));
         if (missing.length > 0) {
-          throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map((one) => viewOf(one, nameOf)), warning: business.warning });
+          throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map((one) => viewOf(one, nameOf, locale)), warning: business.warning, locale });
         }
         // Anything beyond plain views needs the privacy notice.
         const was = trackingSnapshot(before);
@@ -300,7 +303,8 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
               preset: written.after.preset,
               on: on(written.after),
               lowerings: loweringsOf(written.after).map(loweringKey),
-              sentences: needed.map((one) => ({ key: loweringKey(one), sentence: typed[loweringKey(one)] })),
+              // Each sentence typed, and the language it was asked and typed in.
+              sentences: needed.map((one) => ({ key: loweringKey(one), sentence: typed[loweringKey(one)], locale })),
               // Where the business is, as the lowering was made: the GDPR follows a business established there.
               businessCountry: business.country,
               businessInStrictRegion: business.inStrictRegion,

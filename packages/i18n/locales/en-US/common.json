@@ -1007,7 +1007,56 @@
         "flagKey": "Key column",
         "flagValue": "On/off column"
       },
-      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order."
+      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order.",
+      "readKind": "What it reads",
+      "kind": {
+        "query": "Rows of the table",
+        "cohort": "Who comes back (a cohort)",
+        "funnel": "How far rows get (a funnel)"
+      },
+      "lossyPeriodBody": "Its fixed period isn’t shown here and will be dropped if you save.",
+      "sectionCohort": "Who comes back",
+      "cohort": {
+        "first": "First date",
+        "firstHelper": "Each row joins the group of the week or month of this date.",
+        "firstRequired": "Pick the date each row starts on.",
+        "returns": "Comes back in",
+        "returnsHelper": "A table with a column that links to these rows.",
+        "noReturns": "No table links to this one.",
+        "returnsRequired": "Pick the table rows come back in.",
+        "returnsPlaceholder": "Choose a table…",
+        "link": "Linked by",
+        "linkRequired": "Pick the column that links to this table.",
+        "returnsDate": "Date it came back",
+        "returnsDateRequired": "Pick the date a row came back on.",
+        "unit": "Group by",
+        "periods": "Periods shown",
+        "periodsHelper": "2 to 12, this one included.",
+        "value": "Each cell shows",
+        "percent": "The share of the group",
+        "count": "How many came back"
+      },
+      "sectionFunnel": "How far rows get",
+      "funnel": {
+        "by": "Steps",
+        "byStages": "A choice column’s stages",
+        "byDates": "Date columns, in order",
+        "stageColumn": "Choice column",
+        "noChoices": "This table has no choice column.",
+        "stageColumnRequired": "Pick a choice column.",
+        "steps": "Steps, in order",
+        "stepsHelper": "A row at a later step counts at every step before it.",
+        "stepsRequired": "Pick 2 to 12 steps.",
+        "dates": "A row reached a step when its date and every one before it are filled.",
+        "step": "Step {n}",
+        "removeStep": "Remove step {n}",
+        "addStep": "Add a step",
+        "datesRequired": "Pick 2 to 6 different date columns, with no step left empty.",
+        "follows": "Only rows in the board’s period",
+        "on": "Period read on",
+        "onFirst": "The first step’s date",
+        "onRequired": "Pick the date the period is read on."
+      }
     }
   },
   "setup": {
@@ -2490,7 +2539,7 @@
       "ruleBelow": "It fires once each time it crosses the line, then waits until the figure is back above {line}. At most 10 alerts a day.",
       "ruleChange": "It fires once each time the figure moves by {line} % or more against the period before, then waits until it is back within it. At most 10 alerts a day.",
       "failed": "The alert could not be saved. Try again.",
-      "where": "Saved in your name: Automations › Figure alerts",
+      "savedIn": "Saved in your name: Analytics › Your alerts",
       "save": "Save alert"
     },
     "email": {
@@ -2500,6 +2549,8 @@
       "at": "At",
       "period": "Period in the email",
       "sevenDays": "The 7 days before",
+      "thirtyDays": "The 30 days before",
+      "monthBefore": "The month before",
       "recipients": "Recipients · staff with an account only",
       "add": "Add a person",
       "addPlaceholder": "Add a person…",
@@ -2533,6 +2584,29 @@
       "open": "Open the board",
       "close": "Done",
       "failed": "The figure could not be added. Try again."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "subtitle": "Saved in your name. Each reads its figure with your access.",
+      "above": "Above {line}",
+      "below": "Below {line}",
+      "change": "Changes by {line} %",
+      "every15": "checked every 15 minutes",
+      "everyHour": "checked every hour",
+      "everyDay": "checked every day at 09:00",
+      "byBoth": "Notice in Adminium and email",
+      "byEmail": "Email",
+      "byNotice": "Notice in Adminium",
+      "pausedLostRead": "Paused: you can no longer read this figure",
+      "pausedFailures": "Paused: it could not be read 3 times in a row",
+      "paused": "Paused",
+      "loadFailed": "Your alerts could not be loaded. Try again.",
+      "none": "No alerts yet. To set one, choose Alert me in a figure’s ⋯ menu.",
+      "never": "Not told you yet",
+      "lastFired": "Last told you {when}",
+      "deleteLabel": "Delete the alert “{figure}”",
+      "delete": "Delete",
+      "deleteFailed": "The alert could not be deleted. Try again."
     }
   }
 }

@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "Sloupec s klíčem",
         "flagValue": "Sloupec zapnuto/vypnuto"
       },
-      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí."
+      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí.",
+      "readKind": "Co se čte",
+      "kind": {
+        "query": "Řádky tabulky",
+        "cohort": "Kdo se vrací (kohorta)",
+        "funnel": "Jak daleko se řádky dostanou (trychtýř)"
+      },
+      "lossyPeriodBody": "Jeho pevné období se zde nezobrazuje a uložením se ztratí.",
+      "sectionCohort": "Kdo se vrací",
+      "cohort": {
+        "first": "První datum",
+        "firstHelper": "Každý řádek patří do skupiny týdne nebo měsíce tohoto data.",
+        "firstRequired": "Vyberte datum, kterým každý řádek začíná.",
+        "returns": "Vrací se v",
+        "returnsHelper": "Tabulka se sloupcem, který odkazuje na tyto řádky.",
+        "noReturns": "Na tuto tabulku neodkazuje žádná tabulka.",
+        "returnsRequired": "Vyberte tabulku, ve které se řádky vracejí.",
+        "returnsPlaceholder": "Vyberte tabulku…",
+        "link": "Propojeno přes",
+        "linkRequired": "Vyberte sloupec, který odkazuje na tuto tabulku.",
+        "returnsDate": "Datum návratu",
+        "returnsDateRequired": "Vyberte datum, kdy se řádek vrátil.",
+        "unit": "Seskupit po",
+        "periods": "Zobrazená období",
+        "periodsHelper": "2 až 12, včetně aktuálního.",
+        "value": "Každá buňka ukazuje",
+        "percent": "Podíl skupiny",
+        "count": "Kolik se jich vrátilo"
+      },
+      "sectionFunnel": "Jak daleko se řádky dostanou",
+      "funnel": {
+        "by": "Kroky",
+        "byStages": "Fáze sloupce s volbami",
+        "byDates": "Sloupce s datem, v pořadí",
+        "stageColumn": "Sloupec s volbami",
+        "noChoices": "Tato tabulka nemá sloupec s volbami.",
+        "stageColumnRequired": "Vyberte sloupec s volbami.",
+        "steps": "Kroky, v pořadí",
+        "stepsHelper": "Řádek v pozdějším kroku se počítá i ve všech krocích před ním.",
+        "stepsRequired": "Vyberte 2 až 12 kroků.",
+        "dates": "Řádek dosáhl kroku, když je vyplněno jeho datum i všechna předchozí.",
+        "step": "Krok {n}",
+        "removeStep": "Odebrat krok {n}",
+        "addStep": "Přidat krok",
+        "datesRequired": "Vyberte 2 až 6 různých sloupců s datem, žádný krok nenechávejte prázdný.",
+        "follows": "Jen řádky v období nástěnky",
+        "on": "Období čtené na",
+        "onFirst": "Datum prvního kroku",
+        "onRequired": "Vyberte datum, na kterém se období čte."
+      }
     }
   },
   "setup": {
@@ -2500,7 +2549,7 @@ export default {
       "ruleBelow": "Spustí se jednou pokaždé, když překročí hranici, a pak čeká, až číslo stoupne zpět nad {line}. Nejvýše 10 upozornění denně.",
       "ruleChange": "Spustí se jednou pokaždé, když se číslo oproti předchozímu období změní o {line} % nebo více, a pak čeká, až se vrátí do tohoto rozmezí. Nejvýše 10 upozornění denně.",
       "failed": "Upozornění se nepodařilo uložit. Zkuste to znovu.",
-      "where": "Uloží se pod vaším jménem: Automatizace › Upozornění na čísla",
+      "savedIn": "Uloží se pod vaším jménem: Analytika › Vaše upozornění",
       "save": "Uložit upozornění"
     },
     "email": {
@@ -2510,6 +2559,8 @@ export default {
       "at": "V",
       "period": "Období v e-mailu",
       "sevenDays": "Předchozích 7 dní",
+      "thirtyDays": "Předchozích 30 dní",
+      "monthBefore": "Předchozí měsíc",
       "recipients": "Příjemci · pouze zaměstnanci s účtem",
       "add": "Přidat osobu",
       "addPlaceholder": "Přidat osobu…",
@@ -2543,6 +2594,29 @@ export default {
       "open": "Otevřít nástěnku",
       "close": "Hotovo",
       "failed": "Číslo se nepodařilo přidat. Zkuste to znovu."
+    },
+    "alerts": {
+      "title": "Vaše upozornění",
+      "subtitle": "Uložená pod vaším jménem. Každé čte své číslo s vašimi oprávněními.",
+      "above": "Nad {line}",
+      "below": "Pod {line}",
+      "change": "Změní se o {line} %",
+      "every15": "kontroluje se každých 15 minut",
+      "everyHour": "kontroluje se každou hodinu",
+      "everyDay": "kontroluje se každý den v 09:00",
+      "byBoth": "Oznámení v Adminiu a e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Oznámení v Adminiu",
+      "pausedLostRead": "Pozastaveno: toto číslo už číst nemůžete",
+      "pausedFailures": "Pozastaveno: třikrát po sobě se ho nepodařilo přečíst",
+      "paused": "Pozastaveno",
+      "loadFailed": "Vaše upozornění se nepodařilo načíst. Zkuste to znovu.",
+      "none": "Zatím žádná upozornění. Nastavíte ho volbou Upozornit mě v nabídce ⋯ u čísla.",
+      "never": "Zatím vás neupozornilo",
+      "lastFired": "Naposledy upozornilo {when}",
+      "deleteLabel": "Smazat upozornění „{figure}“",
+      "delete": "Smazat",
+      "deleteFailed": "Upozornění se nepodařilo smazat. Zkuste to znovu."
     }
   }
 } as const;

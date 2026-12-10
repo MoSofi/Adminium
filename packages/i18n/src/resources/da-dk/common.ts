@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "Nøglekolonne",
         "flagValue": "Til/fra-kolonne"
       },
-      "roleColumnsRequired": "Udfyld hver påkrævet kolonne, og lad ingen stå tomme før en, du har udfyldt — disse kolonner læses i rækkefølge."
+      "roleColumnsRequired": "Udfyld hver påkrævet kolonne, og lad ingen stå tomme før en, du har udfyldt — disse kolonner læses i rækkefølge.",
+      "readKind": "Hvad der læses",
+      "kind": {
+        "query": "Tabellens rækker",
+        "cohort": "Hvem der kommer tilbage (en kohorte)",
+        "funnel": "Hvor langt rækker når (en tragt)"
+      },
+      "lossyPeriodBody": "Dens faste periode vises ikke her og forsvinder, hvis du gemmer.",
+      "sectionCohort": "Hvem der kommer tilbage",
+      "cohort": {
+        "first": "Første dato",
+        "firstHelper": "Hver række hører til gruppen for ugen eller måneden for denne dato.",
+        "firstRequired": "Vælg den dato, hver række starter på.",
+        "returns": "Kommer tilbage i",
+        "returnsHelper": "En tabel med en kolonne, der peger på disse rækker.",
+        "noReturns": "Ingen tabel peger på denne.",
+        "returnsRequired": "Vælg den tabel, rækker kommer tilbage i.",
+        "returnsPlaceholder": "Vælg en tabel…",
+        "link": "Forbundet via",
+        "linkRequired": "Vælg den kolonne, der peger på denne tabel.",
+        "returnsDate": "Dato for tilbagekomst",
+        "returnsDateRequired": "Vælg den dato, en række kom tilbage på.",
+        "unit": "Gruppér efter",
+        "periods": "Viste perioder",
+        "periodsHelper": "2 til 12, denne medregnet.",
+        "value": "Hver celle viser",
+        "percent": "Gruppens andel",
+        "count": "Hvor mange der kom tilbage"
+      },
+      "sectionFunnel": "Hvor langt rækker når",
+      "funnel": {
+        "by": "Trin",
+        "byStages": "En valgkolonnes stadier",
+        "byDates": "Datokolonner, i rækkefølge",
+        "stageColumn": "Valgkolonne",
+        "noChoices": "Denne tabel har ingen valgkolonne.",
+        "stageColumnRequired": "Vælg en valgkolonne.",
+        "steps": "Trin, i rækkefølge",
+        "stepsHelper": "En række på et senere trin tæller med ved hvert trin før det.",
+        "stepsRequired": "Vælg 2 til 12 trin.",
+        "dates": "En række har nået et trin, når dens dato og alle før den er udfyldt.",
+        "step": "Trin {n}",
+        "removeStep": "Fjern trin {n}",
+        "addStep": "Tilføj et trin",
+        "datesRequired": "Vælg 2 til 6 forskellige datokolonner uden tomme trin.",
+        "follows": "Kun rækker i boardets periode",
+        "on": "Periode læst på",
+        "onFirst": "Det første trins dato",
+        "onRequired": "Vælg den dato, perioden læses på."
+      }
     }
   },
   "setup": {
@@ -2500,7 +2549,7 @@ export default {
       "ruleBelow": "Den udløses én gang, hver gang grænsen krydses, og venter så, til tallet er over {line} igen. Højst 10 beskeder om dagen.",
       "ruleChange": "Den udløses én gang, hver gang tallet ændrer sig med {line} % eller mere i forhold til perioden før, og venter så, til det er inden for igen. Højst 10 beskeder om dagen.",
       "failed": "Beskeden kunne ikke gemmes. Prøv igen.",
-      "where": "Gemmes i dit navn: Automatiseringer › Talbeskeder",
+      "savedIn": "Gemmes i dit navn: Analyse › Dine beskeder",
       "save": "Gem besked"
     },
     "email": {
@@ -2510,6 +2559,8 @@ export default {
       "at": "Kl.",
       "period": "Periode i e-mailen",
       "sevenDays": "De 7 dage før",
+      "thirtyDays": "De 30 dage før",
+      "monthBefore": "Måneden før",
       "recipients": "Modtagere · kun ansatte med en konto",
       "add": "Tilføj en person",
       "addPlaceholder": "Tilføj en person…",
@@ -2543,6 +2594,29 @@ export default {
       "open": "Åbn tavlen",
       "close": "Færdig",
       "failed": "Tallet kunne ikke tilføjes. Prøv igen."
+    },
+    "alerts": {
+      "title": "Dine beskeder",
+      "subtitle": "Gemt i dit navn. Hver læser sit tal med din adgang.",
+      "above": "Over {line}",
+      "below": "Under {line}",
+      "change": "Ændrer sig med {line} %",
+      "every15": "tjekkes hvert 15. minut",
+      "everyHour": "tjekkes hver time",
+      "everyDay": "tjekkes hver dag kl. 09:00",
+      "byBoth": "Besked i Adminium og e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Besked i Adminium",
+      "pausedLostRead": "Sat på pause: du kan ikke længere læse dette tal",
+      "pausedFailures": "Sat på pause: det kunne ikke læses 3 gange i træk",
+      "paused": "Sat på pause",
+      "loadFailed": "Dine beskeder kunne ikke indlæses. Prøv igen.",
+      "none": "Ingen beskeder endnu. Vælg Giv mig besked i et tals ⋯-menu for at oprette en.",
+      "never": "Har ikke givet dig besked endnu",
+      "lastFired": "Gav dig sidst besked {when}",
+      "deleteLabel": "Slet beskeden “{figure}”",
+      "delete": "Slet",
+      "deleteFailed": "Beskeden kunne ikke slettes. Prøv igen."
     }
   }
 } as const;

@@ -118,6 +118,9 @@ both.
 
 - **Your own alerts.** Anyone who may see the figure may set one. It is saved in your name and
   read with your access every time, so it never tells you more than you may see.
+- **Your alerts.** The **Your alerts** button at the top of Analytics lists the alerts you saved:
+  the figure, its rule and how often it is checked, how it tells you, when it last did, and
+  whether it paused. **Delete** removes one. The notice a paused alert sends opens this list.
 - **Once per crossing.** It tells you once when the figure crosses the line, then waits until the
   figure is back on the other side. "Changes by n %" tells you once when the figure moves by n %
   or more against the period before, then waits until it is back within it.
@@ -143,8 +146,12 @@ does.
   access. A figure they may not read is left out and named in one line. Someone who has lost
   access, or whose account is gone, is skipped, and you are told.
 - **What it carries.** The board's single numbers (number cards), each with its change, and an
-  **Open the board** button. Charts, lists and visitor figures are not mailed. Each figure covers
-  the period its card is set to.
+  **Open the board** button. Charts, lists and visitor figures are not mailed.
+- **Period in the email.** **The 7 days before** the send (the default), **The 30 days before**,
+  or **The month before** (the last whole calendar month), on the business's calendar. Each figure
+  that follows the board's period is read over it, held against the same length before, and the
+  email says the dates above the figures. A figure set to a period of its own (the last 90 days,
+  say) keeps it. The preview shows the dates the next send covers.
 - **Limits.** At most 50 people, and 200 figure reads a send (people × figures).
 
 Starting a board email needs the right to manage Scheduled reports. It is listed there as
@@ -168,8 +175,23 @@ a board you may change, or of a new board. It is kept in that board's History.
 
 ## Cohorts and funnels
 
-Two figures read your rows in a way a plain count cannot. The builder has no form for them yet:
-write the binding into a board's layout in a [page file](/projects/page-files/) (see
+Two figures read your rows in a way a plain count cannot. In the board builder, add a **Chart
+cohort matrix** or a **Chart funnel** card, open its **Data source**, and pick in **What it
+reads**:
+
+- **Who comes back (a cohort)**, on the cohort matrix: the table, its **First date**, the table
+  rows **Come back in** (only tables with a column that links to the first are offered), the
+  column it is **Linked by** and the **Date it came back**, **Group by** weekly or monthly,
+  **Periods shown** (2 to 12), and whether **Each cell shows** the share of the group or how many
+  came back.
+- **How far rows get (a funnel)**, on the funnel: the table, then its **Steps**: a choice
+  column's stages (untick the ones that are not steps; they stay in the column's order) or 2 to 6
+  date columns in order. **Only rows in the board's period** reads the period on a date column
+  you pick (by date columns, the first step's date when none is picked).
+
+Milo can add either when asked ("who comes back after their first order", "how far do deals
+get"), read as you first, as he does any figure. The bindings can also be written into a board's
+layout in a [page file](/projects/page-files/) (see
 [Cards for an overview page](/guides/pages/overview-widgets/) for where a layout is written).
 Both need `"v": 2`.
 

@@ -6,9 +6,12 @@
  * (`userId: null`: every table and row, a personal column still masked).
  *
  * Used by a figure alert (`automations/figure-alerts.ts`, as the person who
- * saved the rule) and the nightly Insights job (`jobs/insights.ts`, as the
- * person who saved the board). Under the figure time limit and, on
- * SQLite, the figure cap.
+ * saved the rule), the nightly Insights job (`jobs/insights.ts`, as the
+ * person who saved the board), the board email, and Milo's board tools (a
+ * figure is read once as the person asking before it goes on a board). A
+ * `table-query`, a `cohort` (whose return table is read-checked as the person
+ * too) or a `funnel`. Under the figure time limit and, on SQLite, the figure
+ * cap.
  */
 import { connectionTenantConfig, settingsRepo, type MetaDb } from '@adminium/meta';
 import type { QueryDescriptor } from '@adminium/engine/config';
@@ -20,7 +23,9 @@ import { rowLimitContextOf, rowTestOf } from '../crud/row-limit-context.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { AppError } from '../errors.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
+import { answerCohort } from './cohorts.js';
 import { compileWidgetQuery, resolveSource } from './compiler.js';
+import { answerFunnel } from './funnels.js';
 import { shapeRows, type ShapedPayload } from './shapers.js';
 import { capSqliteFigure, figureLimitOf, readFigure } from './time-limit.js';
 
@@ -36,9 +41,11 @@ export interface ReadAsInput {
   /** Whose grants; null for the instance's own read. */
   userId: string | null;
   connectionId: string;
-  /** A `table-query` descriptor; any other kind is refused by the compiler. */
+  /** A `table-query`, `cohort` or `funnel` descriptor; any other kind is refused by the compiler. */
   descriptor: QueryDescriptor;
   at: Date;
+  /** The page controls' values, as a board's own batch sends them (its period, its "compare with"). */
+  params?: Record<string, unknown> | undefined;
 }
 
 /** The figure's shaped answer, as `userId` would see it on its card. */
@@ -51,6 +58,13 @@ export async function readDescriptorAs(meta: MetaDb, manager: ConnectionManager,
   if (set !== null && !permissionSetAllows(set, `table:${connectionId}:${table.id}:read`)) throw new LostReadError(`The person this figure is read as can no longer read ${table.id}.`);
   const reach = set === null ? null : await rowLimitContextOf(meta, set, connectionId, view.model, at);
   const { db, dialect } = await manager.data(connectionId);
+  const timezone = (await connectionTenantConfig(meta, connectionId))?.timezone ?? undefined;
+  if (descriptor.kind === 'cohort' || descriptor.kind === 'funnel') {
+    const common = { descriptor, view, table, db, dialect, timezone, now: at, reach, limitMs: await figureLimitOf(settingsRepo(meta)) };
+    if (descriptor.kind === 'funnel') return (await answerFunnel({ ...common, params: input.params ?? {} })) as unknown as ShapedPayload;
+    const canReadTable = async (tableId: string): Promise<boolean> => set === null || permissionSetAllows(set, `table:${connectionId}:${tableId}:read`);
+    return (await answerCohort({ ...common, connectionId, canReadTable })).shaped as unknown as ShapedPayload;
+  }
   const compiled = compileWidgetQuery({
     db,
     view,
@@ -58,8 +72,9 @@ export async function readDescriptorAs(meta: MetaDb, manager: ConnectionManager,
     ...(reach === null ? {} : { rowTestFor: (tableId: string) => rowTestOf(reach, tableId, 'read') }),
     // Masked, as every read no request asked for: a figure over a personal column is refused.
     canReadPii: false,
+    ...(input.params === undefined ? {} : { params: input.params }),
     dialect,
-    timezone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? undefined,
+    timezone,
     now: () => at,
   });
   if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);

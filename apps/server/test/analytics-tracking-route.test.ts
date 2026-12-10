@@ -10,8 +10,9 @@
  *   for a lowering already held; never lowers a signed-in customer's activity; refuses a version it does not write;
  *   writes one audit row with the lowerings before and after, the sentences typed and whether the business is
  *   established in the strict regions; and puts the groups' words in the ledger (a version changed closes the old
- *   one). A sentence names a site by its app's own name; a business in the EU gets the warning the screen shows, in
- *   the language asked; a person-level measure is kept at most 13 months.
+ *   one). A sentence names a site by its app's own name, in the admin's language, and is taken only in the language
+ *   it was sent in (the audit row says which); a business in the EU gets the warning the screen shows, in the
+ *   language asked; a person-level measure is kept at most 13 months.
  * - `GET /x/choice` tells a page what its visitor is asked at a place, decided for them, and never an id; `POST
  *   /x/choice` from the page's own origin keeps the answers in the signed cookie and counts each in the ledger by its
  *   words' version, once per change of mind; another origin is refused; "Don't measure my visits" stops every measure
@@ -151,25 +152,40 @@ for (const engine of META_ENGINES) {
       expect(ledger.filter((one) => one.group === 'remember' && one.toAt === null)).toHaveLength(1);
     });
 
-    it('names a site by its app\'s own name, and warns a business established where the GDPR follows it', async () => {
+    it('names a site by its app\'s own name, in the admin\'s language, and warns a business established where the GDPR follows it', async () => {
       const next = structuredClone(await tracking());
       next.doors = { ...next.doors, 'site:counted': { clicks: { consent: 'none' } } };
+      const english = await put({ tracking: next });
+      expect(((english.json() as Doc).error.details.needed as { sentence: string }[])[0]!.sentence).toBe(
+        'Outside the EU, the EEA, the UK and Switzerland, count clicks on your site Counted without asking first. I am the controller and this is my decision.',
+      );
       const refused = await put({ tracking: next, locale: 'de-DE' });
       expect(said(refused)).toBe('422 TRACKING_SENTENCE_NEEDED');
+      expect((refused.json() as Doc).error.details.locale).toBe('de-DE');
       const [needed] = (refused.json() as Doc).error.details.needed as { key: string; sentence: string }[];
       expect(needed).toMatchObject({ key: 'clicks|door:site:counted|none' });
-      expect(needed!.sentence).toBe('Outside the EU, the EEA, the UK and Switzerland, count clicks on your site Counted without asking first. I am the controller and this is my decision.');
+      expect(needed!.sentence).toBe(
+        'Außerhalb der EU, des EWR, des Vereinigten Königreichs und der Schweiz Klicks auf Ihrer Website Counted ohne vorher zu fragen zählen. Ich bin der Verantwortliche und dies ist meine Entscheidung.',
+      );
+      // Read in a language, the lowerings held are said in it too.
+      const french = (await s.get('owner', '/api/v1/analytics/tracking?locale=fr-FR')).json() as Doc;
+      for (const held of french.data.lowerings as { sentence: string }[]) expect(held.sentence).toMatch(/^Hors de l’UE/);
       // A business in Ireland: the warning comes with every read, in the language asked, and with the audit row.
       await paymentSettingsRepo(s.meta).set(PAY_PAGE_DOC, payPageSchema, { shopName: 'Meridian', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry: 'IE', showLines: true });
       const read = (await s.get('owner', '/api/v1/analytics/tracking?locale=de-DE')).json() as Doc;
       expect(read.data).toMatchObject({ locale: 'de-DE', business: { country: 'IE', inStrictRegion: true, warning: visitLoweringWarning('de-DE') } });
       expect(((await put({ tracking: next, locale: 'fr-FR' })).json() as Doc).error.details.warning).toBe(visitLoweringWarning('fr-FR'));
-      const taken = await put({ tracking: next, sentences: { [needed!.key]: needed!.sentence } });
+      // The German sentence is taken in the language it was sent in, not in another.
+      expect(said(await put({ tracking: next, sentences: { [needed!.key]: needed!.sentence } }))).toBe('422 TRACKING_SENTENCE_NEEDED');
+      const taken = await put({ tracking: next, sentences: { [needed!.key]: needed!.sentence.toLowerCase() }, locale: 'de-DE' });
       expect(said(taken), taken.body).toBe('ok');
-      expect((taken.json() as Doc).data).toMatchObject({ locale: 'en-US', business: { warning: visitLoweringWarning('en-US') } });
+      expect((taken.json() as Doc).data).toMatchObject({ locale: 'de-DE', business: { warning: visitLoweringWarning('de-DE') } });
       const rows = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'analytics.tracking.update').execute();
       const changes = rows.map((row) => (typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) as Doc);
-      expect(changes.find((one) => (one.after.sentences as Doc[]).some((typed) => typed.key === needed!.key))!.after).toMatchObject({ businessCountry: 'IE', businessInStrictRegion: true });
+      const row = changes.find((one) => (one.after.sentences as Doc[]).some((typed) => typed.key === needed!.key))!;
+      expect(row.after).toMatchObject({ businessCountry: 'IE', businessInStrictRegion: true });
+      // The audit row keeps the sentence as typed and the language it was typed in.
+      expect((row.after.sentences as Doc[]).find((typed) => typed.key === needed!.key)).toEqual({ key: needed!.key, sentence: needed!.sentence.toLowerCase(), locale: 'de-DE' });
       // A business in the United States: no warning.
       await paymentSettingsRepo(s.meta).set(PAY_PAGE_DOC, payPageSchema, { shopName: 'Meridian', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry: 'US', showLines: true });
       expect(((await s.get('owner', '/api/v1/analytics/tracking')).json() as Doc).data.business).toEqual({ country: 'US', inStrictRegion: false, warning: null });
@@ -216,7 +232,8 @@ for (const engine of META_ENGINES) {
       expect(first.words).toBeUndefined();
       const worded = (await s.app.inject({ method: 'GET', url: '/x/choice?door=pages&language=de-DE', remoteAddress: '203.0.113.7', headers: { host: HOST } })).json() as Doc;
       if (VISIT_WORDING_AWAITS_LEGAL_READ) expect(worded.words).toBeUndefined();
-      else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: null });
+      // With them, the privacy notice's address the measures above were allowed by, for the banner's link.
+      else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: 'https://www.meridian.example/privacy' });
       expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'ask' });
       expect(JSON.stringify(first)).not.toMatch(/"id"/);
       const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>

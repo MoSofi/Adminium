@@ -1007,7 +1007,56 @@
         "flagKey": "Schlüsselspalte",
         "flagValue": "An/Aus-Spalte"
       },
-      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen."
+      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen.",
+      "readKind": "Was gelesen wird",
+      "kind": {
+        "query": "Zeilen der Tabelle",
+        "cohort": "Wer wiederkommt (eine Kohorte)",
+        "funnel": "Wie weit Zeilen kommen (ein Trichter)"
+      },
+      "lossyPeriodBody": "Der feste Zeitraum wird hier nicht angezeigt und geht beim Speichern verloren.",
+      "sectionCohort": "Wer wiederkommt",
+      "cohort": {
+        "first": "Erstes Datum",
+        "firstHelper": "Jede Zeile gehört zur Gruppe der Woche oder des Monats dieses Datums.",
+        "firstRequired": "Wählen Sie das Datum, an dem jede Zeile beginnt.",
+        "returns": "Kommt wieder in",
+        "returnsHelper": "Eine Tabelle mit einer Spalte, die auf diese Zeilen verweist.",
+        "noReturns": "Keine Tabelle verweist auf diese.",
+        "returnsRequired": "Wählen Sie die Tabelle, in der Zeilen wiederkommen.",
+        "returnsPlaceholder": "Tabelle wählen …",
+        "link": "Verknüpft über",
+        "linkRequired": "Wählen Sie die Spalte, die auf diese Tabelle verweist.",
+        "returnsDate": "Datum der Wiederkehr",
+        "returnsDateRequired": "Wählen Sie das Datum, an dem eine Zeile wiederkam.",
+        "unit": "Gruppieren nach",
+        "periods": "Angezeigte Zeiträume",
+        "periodsHelper": "2 bis 12, der aktuelle eingeschlossen.",
+        "value": "Jede Zelle zeigt",
+        "percent": "Den Anteil der Gruppe",
+        "count": "Wie viele wiederkamen"
+      },
+      "sectionFunnel": "Wie weit Zeilen kommen",
+      "funnel": {
+        "by": "Schritte",
+        "byStages": "Die Stufen einer Auswahlspalte",
+        "byDates": "Datumsspalten, der Reihe nach",
+        "stageColumn": "Auswahlspalte",
+        "noChoices": "Diese Tabelle hat keine Auswahlspalte.",
+        "stageColumnRequired": "Wählen Sie eine Auswahlspalte.",
+        "steps": "Schritte, der Reihe nach",
+        "stepsHelper": "Eine Zeile auf einem späteren Schritt zählt bei jedem Schritt davor mit.",
+        "stepsRequired": "Wählen Sie 2 bis 12 Schritte.",
+        "dates": "Eine Zeile hat einen Schritt erreicht, wenn ihr Datum und jedes davor ausgefüllt sind.",
+        "step": "Schritt {n}",
+        "removeStep": "Schritt {n} entfernen",
+        "addStep": "Schritt hinzufügen",
+        "datesRequired": "Wählen Sie 2 bis 6 verschiedene Datumsspalten, ohne leeren Schritt.",
+        "follows": "Nur Zeilen im Zeitraum des Boards",
+        "on": "Zeitraum gelesen auf",
+        "onFirst": "Das Datum des ersten Schritts",
+        "onRequired": "Wählen Sie das Datum, auf dem der Zeitraum gelesen wird."
+      }
     }
   },
   "setup": {
@@ -2490,7 +2539,7 @@
       "ruleBelow": "Sie löst bei jedem Überschreiten einmal aus und wartet dann, bis die Zahl wieder über {line} liegt. Höchstens 10 Benachrichtigungen am Tag.",
       "ruleChange": "Sie löst jedes Mal einmal aus, wenn sich die Zahl gegenüber dem Vorzeitraum um {line} % oder mehr ändert, und wartet dann, bis sie wieder darunter liegt. Höchstens 10 Benachrichtigungen am Tag.",
       "failed": "Die Benachrichtigung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
-      "where": "In Ihrem Namen gespeichert: Automatisierungen › Zahlen-Benachrichtigungen",
+      "savedIn": "In Ihrem Namen gespeichert: Analysen › Ihre Benachrichtigungen",
       "save": "Benachrichtigung speichern"
     },
     "email": {
@@ -2500,6 +2549,8 @@
       "at": "Um",
       "period": "Zeitraum in der E-Mail",
       "sevenDays": "Die 7 Tage davor",
+      "thirtyDays": "Die 30 Tage davor",
+      "monthBefore": "Der Monat davor",
       "recipients": "Empfänger · nur Mitarbeitende mit Konto",
       "add": "Person hinzufügen",
       "addPlaceholder": "Person hinzufügen…",
@@ -2533,6 +2584,29 @@
       "open": "Board öffnen",
       "close": "Fertig",
       "failed": "Die Zahl konnte nicht hinzugefügt werden. Versuchen Sie es erneut."
+    },
+    "alerts": {
+      "title": "Ihre Benachrichtigungen",
+      "subtitle": "In Ihrem Namen gespeichert. Jede liest ihre Zahl mit Ihren Rechten.",
+      "above": "Über {line}",
+      "below": "Unter {line}",
+      "change": "Ändert sich um {line} %",
+      "every15": "alle 15 Minuten geprüft",
+      "everyHour": "stündlich geprüft",
+      "everyDay": "täglich um 09:00 geprüft",
+      "byBoth": "Mitteilung in Adminium und E-Mail",
+      "byEmail": "E-Mail",
+      "byNotice": "Mitteilung in Adminium",
+      "pausedLostRead": "Pausiert: Sie können diese Zahl nicht mehr lesen",
+      "pausedFailures": "Pausiert: Sie konnte dreimal hintereinander nicht gelesen werden",
+      "paused": "Pausiert",
+      "loadFailed": "Ihre Benachrichtigungen konnten nicht geladen werden. Versuchen Sie es erneut.",
+      "none": "Noch keine Benachrichtigungen. Wählen Sie im ⋯-Menü einer Zahl „Benachrichtige mich“, um eine einzurichten.",
+      "never": "Hat Sie noch nicht benachrichtigt",
+      "lastFired": "Zuletzt benachrichtigt: {when}",
+      "deleteLabel": "Benachrichtigung „{figure}“ löschen",
+      "delete": "Löschen",
+      "deleteFailed": "Die Benachrichtigung konnte nicht gelöscht werden. Versuchen Sie es erneut."
     }
   }
 }

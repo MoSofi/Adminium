@@ -18,6 +18,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import { isOwnAlert } from '../../automations/figure-alerts.js';
 import { nextTickFor } from '../../automations/schedule.js';
 import { figureDescriptorOf } from '../../automations/trigger-table.js';
 import type { ConnectionManager } from '../../connections/manager.js';
@@ -64,6 +65,8 @@ const alertView = z.object({
   enabled: z.boolean(),
   /** Why it stopped, when it did (it can no longer read the figure, or failed three times running). */
   paused: z.string().nullable(),
+  /** When a crossing last told the person; null while it never has. */
+  lastFiredAt: z.number().nullable(),
   createdAt: z.number(),
 });
 type AlertView = z.infer<typeof alertView>;
@@ -76,10 +79,10 @@ function userIdOf(request: FastifyRequest): string {
 
 /** A rule is a person's alert when it watches a figure, they saved it, and it tells only them. */
 export function alertOf(rule: Automation, userId: string): AlertView | null {
-  if (rule.trigger.kind !== 'figure' || rule.createdBy !== userId) return null;
-  const steps = rule.graph.nodes.filter((node) => node.kind === 'action');
-  const step = steps.length === 1 && steps[0]?.kind === 'action' ? steps[0].action : null;
-  if (step === null || step.kind !== 'notification' || step.to === null || !('users' in step.to) || step.to.users.length !== 1 || step.to.users[0] !== userId) return null;
+  if (rule.trigger.kind !== 'figure' || !isOwnAlert(rule, userId)) return null;
+  const node = rule.graph.nodes.find((one) => one.kind === 'action');
+  const step = node?.kind === 'action' && node.action.kind === 'notification' ? node.action : null;
+  if (step === null) return null;
   const schedule = rule.trigger.schedule;
   const everyMinutes = schedule.kind === 'interval' ? Number(schedule.everyMinutes) : 1440;
   return {
@@ -94,6 +97,7 @@ export function alertOf(rule: Automation, userId: string): AlertView | null {
     widgetId: rule.trigger.widgetId ?? null,
     enabled: rule.enabled,
     paused: rule.figureState?.paused ?? null,
+    lastFiredAt: rule.figureState?.firedAt ?? null,
     createdAt: rule.createdAt,
   };
 }

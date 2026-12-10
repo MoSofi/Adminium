@@ -543,6 +543,17 @@ export default {
     "refused": "Impossible d’annuler : le tableau a changé depuis.",
     "openHistory": "Ouvrir l’historique",
     "failed": "L’annulation n’a pas abouti. Réessayez.",
-    "added": "J’ai ajouté « {title} » à {board}."
+    "added": "J’ai ajouté « {title} » à {board}.",
+    "change": {
+      "made": "A créé le tableau",
+      "restoredVersion": "A remis une version précédente",
+      "period": "A modifié la période",
+      "added": "A ajouté « {title} »",
+      "removed": "A retiré « {title} »",
+      "movedOne": "A déplacé « {title} »",
+      "moved": "A déplacé {n} chiffres",
+      "changedOne": "A modifié « {title} »",
+      "changed": "A modifié le tableau"
+    }
   }
 } as const;

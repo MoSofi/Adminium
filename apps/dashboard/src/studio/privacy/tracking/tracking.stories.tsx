@@ -96,9 +96,14 @@ function What({ state, readOnly = false }: { state: TrackingState; readOnly?: bo
 const EU_WARNING =
   'Your business is in the EU: the GDPR applies to your visitors anywhere. A rule that asks less outside the EU changes only the cookie and script rules for those visitors; you still need a reason under the GDPR.';
 
-function Sentence(): ReactNode {
-  const state = { ...sampleCustom(), business: { country: 'DE', inStrictRegion: true, warning: EU_WARNING } };
-  return <SentenceDialog saved={state.tracking} lowerings={state.lowerings} warning={EU_WARNING} state={state} busy={false} onCancel={() => undefined} onConfirm={() => undefined} />;
+/** The sentence the server writes for the sample's lowering, in Arabic: an admin whose Adminium speaks Arabic types it. */
+const ARABIC_SENTENCE = 'خارج الاتحاد الأوروبي والمنطقة الاقتصادية الأوروبية والمملكة المتحدة وسويسرا، احسب حجم الشاشة والوقت على الصفحة والتمرير بعد إخبار الزوار، الذين يمكنهم الرفض. أنا المتحكم في البيانات وهذا قراري.';
+
+function Sentence({ arabic = false }: { arabic?: boolean }): ReactNode {
+  const sample = sampleCustom();
+  const state = { ...sample, business: { country: 'DE', inStrictRegion: true, warning: EU_WARNING } };
+  const lowerings = arabic ? state.lowerings.map((one) => ({ ...one, sentence: ARABIC_SENTENCE })) : state.lowerings;
+  return <SentenceDialog saved={state.tracking} lowerings={lowerings} warning={EU_WARNING} state={state} busy={false} onCancel={() => undefined} onConfirm={() => undefined} />;
 }
 
 /** Leave out as the comp draws it: two ranges, staff, one place, two query parameters. */
@@ -131,3 +136,5 @@ export const NoticeParagraphNarrow = { tags: ['vrt'], render: () => <Frame width
 export const Keeping = { tags: ['vrt'], render: () => <Frame><Part state={sampleCustom()} render={(props) => <KeepingPart {...props} />} /></Frame> };
 export const KeepingNarrow = { tags: ['vrt'], render: () => <Frame width="narrow"><Part state={sampleCustom()} render={(props) => <KeepingPart {...props} />} /></Frame> };
 export const TypedSentence = { tags: ['vrt'], render: () => <Frame><Sentence /></Frame> };
+/** The server's sentence in Arabic, as an admin reading Adminium in Arabic types it (right to left). */
+export const TypedSentenceArabic = { tags: ['vrt'], globals: { dir: 'rtl' }, render: () => <Frame><Sentence arabic /></Frame> };

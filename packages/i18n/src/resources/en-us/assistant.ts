@@ -543,6 +543,17 @@ export default {
     "refused": "Undo isn’t possible: the board changed since.",
     "openHistory": "Open history",
     "failed": "Undo did not go through. Try again.",
-    "added": "I added “{title}” to {board}."
+    "added": "I added “{title}” to {board}.",
+    "change": {
+      "made": "Made the board",
+      "restoredVersion": "Put an earlier version back",
+      "period": "Changed the period",
+      "added": "Added “{title}”",
+      "removed": "Took off “{title}”",
+      "movedOne": "Moved “{title}”",
+      "moved": "Moved {n} figures",
+      "changedOne": "Changed “{title}”",
+      "changed": "Changed the board"
+    }
   }
 } as const;

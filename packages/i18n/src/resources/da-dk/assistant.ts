@@ -543,6 +543,17 @@ export default {
     "refused": "Fortryd er ikke muligt: tavlen er ændret siden.",
     "openHistory": "Åbn historik",
     "failed": "Fortryd gik ikke igennem. Prøv igen.",
-    "added": "Jeg tilføjede “{title}” til {board}."
+    "added": "Jeg tilføjede “{title}” til {board}.",
+    "change": {
+      "made": "Oprettede tavlen",
+      "restoredVersion": "Satte en tidligere version tilbage",
+      "period": "Ændrede perioden",
+      "added": "Tilføjede “{title}”",
+      "removed": "Fjernede “{title}”",
+      "movedOne": "Flyttede “{title}”",
+      "moved": "Flyttede {n} tal",
+      "changedOne": "Ændrede “{title}”",
+      "changed": "Ændrede tavlen"
+    }
   }
 } as const;

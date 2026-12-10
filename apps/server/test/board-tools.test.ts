@@ -324,5 +324,34 @@ for (const [dialect, available] of legs) {
       expect((await layoutOf()).items.map((item) => item.config.title)).toContain('Stays taken');
       expect((await history(editor.cookie)).changes[0]).toMatchObject({ tool: 'add_figure', undo: 'available', summary: { figures: [{ title: 'Stays taken' }] } });
     });
+
+    it('puts on a funnel and a cohort checked as their cards read them, and refuses one whose return table is not read', async () => {
+      const made = await run(await on(manager.id, null), 'make_board', { title: 'How far stays get', connectionId: s.connectionId });
+      const board = (made.result as { board: { id: string } }).board.id;
+      const setup = await on(manager.id, board);
+      const funnel = { kind: 'funnel', source: { name: 'lodge_stays' }, funnel: { stages: { column: 'status' }, on: 'arrive', period: '30d' } };
+      const added = await run(setup, 'add_figure', { title: 'How far stays get', connectionId: s.connectionId, descriptor: funnel });
+      expect(added.error, JSON.stringify(added.error)).toBeUndefined();
+      const items = async () => ((await pagesRepo(s.meta).findById(board))!.config as { config: { layout: { items: { widget: string; w: number; h: number; config: Record<string, unknown> }[] } } }).config.layout.items;
+      const [card] = await items();
+      // Its own card, saved as the version that reads it, as categorical steps.
+      expect(card).toMatchObject({ widget: 'chart-funnel', w: 4, h: 6, config: { title: 'How far stays get', binding: { v: 2, kind: 'funnel', shape: 'categorical', source: { name: 'lodge_stays' }, funnel: funnel.funnel } } });
+      const read = await run(setup, 'read_board');
+      expect((read.result as { figures: { title: string; kind: string; period: string | null }[] }).figures).toEqual([expect.objectContaining({ title: 'How far stays get', kind: 'funnel', period: '30d' })]);
+      // A step its column does not have, and a run of one date: refused in words, nothing put on.
+      const unknown = await run(setup, 'add_figure', { title: 'Lost', connectionId: s.connectionId, descriptor: { ...funnel, funnel: { stages: { column: 'status', steps: ['booked', 'lost'] } } } });
+      expect(unknown.error?.message).toContain('"lost"');
+      const oneDate = await run(setup, 'add_figure', { title: 'Arrived', connectionId: s.connectionId, descriptor: { kind: 'funnel', source: { name: 'lodge_stays' }, funnel: { dates: ['arrive'] } } });
+      expect(oneDate.error?.message).toContain('funnel');
+      // A cohort's parts are checked before anything is read: at most 12 periods.
+      const cohort = { kind: 'cohort', source: { name: 'lodge_stays' }, cohort: { first: 'arrive', returns: { table: 'lodge_rooms', link: 'id', date: 'arrive' }, periods: 13 } };
+      const tooLong = await run(setup, 'add_figure', { title: 'Back', connectionId: s.connectionId, descriptor: cohort });
+      expect(tooLong.error?.message).toContain('periods');
+      // Its return table is read-checked as the person asking: this one may read stays, not rooms.
+      const rooms = await run(setup, 'add_figure', { title: 'Back', connectionId: s.connectionId, descriptor: { ...cohort, cohort: { ...cohort.cohort, periods: 6 } } });
+      expect(rooms.error?.code).toBe('TABLE_FORBIDDEN');
+      expect(rooms.error?.message).toContain('lodge_rooms');
+      expect((await items()).map((item) => item.widget)).toEqual(['chart-funnel']);
+    });
   });
 }

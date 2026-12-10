@@ -424,55 +424,334 @@ export function loweringsOf(tracking: AnalyticsTracking): Lowering[] {
   return out;
 }
 
-/** The plain words of each measure in a lowering's sentence, as what is counted (never "signal"). */
-const MEASURE_WORDS: Readonly<Record<SignalId, string>> = {
-  views: 'page views',
-  visitors: 'daily visitors',
-  source: 'where visitors came from',
-  campaign: 'campaigns',
-  country: 'countries',
-  device: 'devices, browsers and systems',
-  language: 'languages',
-  referrer: 'the full referring address',
-  measure: 'screen size, time on page and scrolling',
-  clicks: 'clicks',
-  appScreens: 'app screens',
-  perVisitor: 'the pages each visitor saw, remembered between visits',
-  customer: 'a signed-in customer\'s activity',
+/** The languages a lowering's sentence is written in: the dashboard's eight. */
+export const SENTENCE_LOCALES = ['en-US', 'de-DE', 'fr-FR', 'da-DK', 'cs-CZ', 'ar-EG', 'zh-CN', 'zh-TW'] as const;
+export type SentenceLocale = (typeof SENTENCE_LOCALES)[number];
+
+/** A language tag as a sentence's language: the same tag, else the same language, else English. */
+export function sentenceLocaleOf(tag: string | null | undefined): SentenceLocale {
+  const asked = (tag ?? '').replace('_', '-').toLowerCase();
+  const exact = SENTENCE_LOCALES.find((one) => one.toLowerCase() === asked);
+  if (exact !== undefined) return exact;
+  if (asked === 'zh-hant' || asked === 'zh-hk' || asked === 'zh-mo') return 'zh-TW';
+  const language = asked.split('-')[0];
+  return SENTENCE_LOCALES.find((one) => one.split('-')[0]!.toLowerCase() === language) ?? 'en-US';
+}
+
+/**
+ * The words of the sentences in one language. `consent` and `gpc` are the whole sentence, with `{outside}` (where
+ * every lowering stops), `{measure}`, `{where}` (empty for the server's own value), `{mode}` and `{decides}` (who
+ * decides). A place is `{place}` in `onPlace`; a region's name is `{name}` in `inRegion`.
+ */
+interface SentenceWords {
+  consent: string;
+  gpc: string;
+  outside: string;
+  decides: string;
+  /** The plain words of each measure, as what is counted (never "signal"). */
+  measures: Readonly<Record<SignalId, string>>;
+  /** How a lowered measure is counted. */
+  modes: Readonly<Record<ConsentMode, string>>;
+  onPlace: string;
+  inRegion: string;
+  pages: string;
+  forms: string;
+  site: string;
+  app: string;
+}
+
+/**
+ * The sentence in each language: the legal review's English template, each translation saying the same — where it
+ * applies, what is counted and how, and that the admin is the controller and decides — and never that anyone accepts
+ * a liability.
+ */
+const SENTENCE_WORDS: Readonly<Record<SentenceLocale, SentenceWords>> = {
+  'en-US': {
+    consent: '{outside}, count {measure}{where} {mode}. {decides}',
+    gpc: '{outside}, stop reading Global Privacy Control and Do Not Track as a no. {decides}',
+    outside: 'Outside the EU, the EEA, the UK and Switzerland',
+    decides: 'I am the controller and this is my decision.',
+    measures: {
+      views: 'page views',
+      visitors: 'daily visitors',
+      source: 'where visitors came from',
+      campaign: 'campaigns',
+      country: 'countries',
+      device: 'devices, browsers and systems',
+      language: 'languages',
+      referrer: 'the full referring address',
+      measure: 'screen size, time on page and scrolling',
+      clicks: 'clicks',
+      appScreens: 'app screens',
+      perVisitor: 'the pages each visitor saw, remembered between visits',
+      customer: "a signed-in customer's activity",
+    },
+    modes: { none: 'without asking first', notice: 'after telling visitors, who can say no', yes: 'after asking first' },
+    onPlace: ' on {place}',
+    inRegion: ' in the region "{name}"',
+    pages: 'landing pages',
+    forms: 'forms',
+    site: 'your site {name}',
+    app: 'the customer side of {name}',
+  },
+  'de-DE': {
+    consent: '{outside} {measure}{where} {mode} zählen. {decides}',
+    gpc: '{outside} Global Privacy Control und Do Not Track nicht mehr als Nein lesen. {decides}',
+    outside: 'Außerhalb der EU, des EWR, des Vereinigten Königreichs und der Schweiz',
+    decides: 'Ich bin der Verantwortliche und dies ist meine Entscheidung.',
+    measures: {
+      views: 'Seitenaufrufe',
+      visitors: 'tägliche Besucher',
+      source: 'die Herkunft der Besucher',
+      campaign: 'Kampagnen',
+      country: 'Länder',
+      device: 'Geräte, Browser und Systeme',
+      language: 'Sprachen',
+      referrer: 'die vollständige verweisende Adresse',
+      measure: 'Bildschirmgröße, Zeit auf der Seite und Scrollen',
+      clicks: 'Klicks',
+      appScreens: 'App-Ansichten',
+      perVisitor: 'die Seiten, die jeder Besucher gesehen hat, über Besuche hinweg gemerkt,',
+      customer: 'die Aktivität eines angemeldeten Kunden',
+    },
+    modes: { none: 'ohne vorher zu fragen', notice: 'nach einem Hinweis an die Besucher, die Nein sagen können,', yes: 'nach vorheriger Frage' },
+    onPlace: ' auf {place}',
+    inRegion: ' in der Region „{name}“',
+    pages: 'Landingpages',
+    forms: 'Formularen',
+    site: 'Ihrer Website {name}',
+    app: 'der Kundenseite von {name}',
+  },
+  'fr-FR': {
+    consent: '{outside}, compter {measure}{where} {mode}. {decides}',
+    gpc: '{outside}, ne plus lire Global Privacy Control et Do Not Track comme un non. {decides}',
+    outside: 'Hors de l’UE, de l’EEE, du Royaume-Uni et de la Suisse',
+    decides: 'Je suis le responsable du traitement et c’est ma décision.',
+    measures: {
+      views: 'les pages vues',
+      visitors: 'les visiteurs par jour',
+      source: 'la provenance des visiteurs',
+      campaign: 'les campagnes',
+      country: 'les pays',
+      device: 'les appareils, navigateurs et systèmes',
+      language: 'les langues',
+      referrer: 'l’adresse de provenance complète',
+      measure: 'la taille d’écran, le temps passé sur la page et le défilement',
+      clicks: 'les clics',
+      appScreens: 'les écrans d’app',
+      perVisitor: 'les pages vues par chaque visiteur, gardées d’une visite à l’autre,',
+      customer: 'l’activité d’un client connecté',
+    },
+    modes: { none: 'sans demander d’abord', notice: 'après avoir informé les visiteurs, qui peuvent refuser', yes: 'après avoir demandé d’abord' },
+    onPlace: ' sur {place}',
+    inRegion: ' dans la région « {name} »',
+    pages: 'les pages d’atterrissage',
+    forms: 'les formulaires',
+    site: 'votre site {name}',
+    app: 'le côté client de {name}',
+  },
+  'da-DK': {
+    consent: '{outside}: tæl {measure}{where} {mode}. {decides}',
+    gpc: '{outside}: stop med at læse Global Privacy Control og Do Not Track som et nej. {decides}',
+    outside: 'Uden for EU, EØS, Storbritannien og Schweiz',
+    decides: 'Jeg er den dataansvarlige, og det er min beslutning.',
+    measures: {
+      views: 'sidevisninger',
+      visitors: 'daglige besøgende',
+      source: 'hvor besøgende kom fra',
+      campaign: 'kampagner',
+      country: 'lande',
+      device: 'enheder, browsere og systemer',
+      language: 'sprog',
+      referrer: 'den fulde henvisende adresse',
+      measure: 'skærmstørrelse, tid på siden og rulning',
+      clicks: 'klik',
+      appScreens: 'app-skærme',
+      perVisitor: 'de sider, hver besøgende så, husket mellem besøg,',
+      customer: 'en logget ind kundes aktivitet',
+    },
+    modes: { none: 'uden at spørge først', notice: 'efter at have fortalt besøgende det, så de kan sige nej', yes: 'efter at have spurgt først' },
+    onPlace: ' på {place}',
+    inRegion: ' i regionen „{name}“',
+    pages: 'landingssider',
+    forms: 'formularer',
+    site: 'dit websted {name}',
+    app: 'kundesiden for {name}',
+  },
+  'cs-CZ': {
+    consent: '{outside} počítat {measure}{where} {mode}. {decides}',
+    gpc: '{outside} přestat číst Global Privacy Control a Do Not Track jako ne. {decides}',
+    outside: 'Mimo EU, EHP, Spojené království a Švýcarsko',
+    decides: 'Jsem správce a je to moje rozhodnutí.',
+    measures: {
+      views: 'zobrazení stránek',
+      visitors: 'denní návštěvníky',
+      source: 'odkud návštěvníci přišli,',
+      campaign: 'kampaně',
+      country: 'země',
+      device: 'zařízení, prohlížeče a systémy',
+      language: 'jazyky',
+      referrer: 'celou odkazující adresu',
+      measure: 'velikost obrazovky, čas na stránce a posouvání',
+      clicks: 'kliknutí',
+      appScreens: 'obrazovky aplikací',
+      perVisitor: 'stránky, které každý návštěvník viděl, zapamatované mezi návštěvami,',
+      customer: 'aktivitu přihlášeného zákazníka',
+    },
+    modes: { none: 'bez předchozího dotazu', notice: 'po informování návštěvníků, kteří mohou odmítnout', yes: 'po předchozím dotazu' },
+    onPlace: ' na {place}',
+    inRegion: ' v regionu „{name}“',
+    pages: 'vstupních stránkách',
+    forms: 'formulářích',
+    site: 'vašem webu {name}',
+    app: 'zákaznické části aplikace {name}',
+  },
+  'ar-EG': {
+    consent: '{outside}، احسب {measure}{where} {mode}. {decides}',
+    gpc: '{outside}، توقف عن قراءة Global Privacy Control وDo Not Track على أنها رفض. {decides}',
+    outside: 'خارج الاتحاد الأوروبي والمنطقة الاقتصادية الأوروبية والمملكة المتحدة وسويسرا',
+    decides: 'أنا المتحكم في البيانات وهذا قراري.',
+    measures: {
+      views: 'مشاهدات الصفحات',
+      visitors: 'الزوار اليوميين',
+      source: 'من أين جاء الزوار',
+      campaign: 'الحملات',
+      country: 'البلدان',
+      device: 'الأجهزة والمتصفحات والأنظمة',
+      language: 'اللغات',
+      referrer: 'عنوان الإحالة الكامل',
+      measure: 'حجم الشاشة والوقت على الصفحة والتمرير',
+      clicks: 'النقرات',
+      appScreens: 'شاشات التطبيقات',
+      perVisitor: 'الصفحات التي رآها كل زائر، محفوظة بين الزيارات،',
+      customer: 'نشاط العميل المسجّل الدخول',
+    },
+    modes: { none: 'دون السؤال أولًا', notice: 'بعد إخبار الزوار، الذين يمكنهم الرفض', yes: 'بعد السؤال أولًا' },
+    onPlace: ' في {place}',
+    inRegion: ' في المنطقة «{name}»',
+    pages: 'الصفحات المقصودة',
+    forms: 'النماذج',
+    site: 'موقعك {name}',
+    app: 'جانب العملاء في {name}',
+  },
+  'zh-CN': {
+    consent: '{outside}，{mode}统计{where}{measure}。{decides}',
+    gpc: '{outside}，不再把 Global Privacy Control 和 Do Not Track 视为拒绝。{decides}',
+    outside: '在欧盟、欧洲经济区、英国和瑞士以外',
+    decides: '我是数据控制者，这是我的决定。',
+    measures: {
+      views: '页面浏览量',
+      visitors: '每日访客',
+      source: '访客来源',
+      campaign: '活动',
+      country: '国家/地区',
+      device: '设备、浏览器和系统',
+      language: '语言',
+      referrer: '完整来源地址',
+      measure: '屏幕尺寸、页面停留时长和滚动',
+      clicks: '点击',
+      appScreens: '应用界面',
+      perVisitor: '每位访客看过的页面（跨访问保留）',
+      customer: '已登录客户的活动',
+    },
+    modes: { none: '不先征求同意就', notice: '在告知访客（可拒绝）后', yes: '在先征求同意后' },
+    onPlace: '{place}上的',
+    inRegion: '区域“{name}”中的',
+    pages: '落地页',
+    forms: '表单',
+    site: '你的网站 {name}',
+    app: '{name} 的客户端',
+  },
+  'zh-TW': {
+    consent: '{outside}，{mode}統計{where}{measure}。{decides}',
+    gpc: '{outside}，不再把 Global Privacy Control 和 Do Not Track 視為拒絕。{decides}',
+    outside: '在歐盟、歐洲經濟區、英國和瑞士以外',
+    decides: '我是資料控制者，這是我的決定。',
+    measures: {
+      views: '頁面瀏覽量',
+      visitors: '每日訪客',
+      source: '訪客來源',
+      campaign: '活動',
+      country: '國家/地區',
+      device: '裝置、瀏覽器和系統',
+      language: '語言',
+      referrer: '完整來源地址',
+      measure: '螢幕尺寸、頁面停留時長和捲動',
+      clicks: '點擊',
+      appScreens: '應用程式畫面',
+      perVisitor: '每位訪客看過的頁面（跨造訪保留）',
+      customer: '已登入客戶的活動',
+    },
+    modes: { none: '不先徵求同意就', notice: '在告知訪客（可拒絕）後', yes: '在先徵求同意後' },
+    onPlace: '{place}上的',
+    inRegion: '區域「{name}」中的',
+    pages: '到達網頁',
+    forms: '表單',
+    site: '你的網站 {name}',
+    app: '{name} 的客戶端',
+  },
 };
 
-/** How a lowered measure is counted, in the sentence. */
-const MODE_WORDS: Readonly<Record<ConsentMode, string>> = { none: 'without asking first', notice: 'after telling visitors, who can say no', yes: 'after asking first' };
-
-/** Where every lowering stops: the strict regions, as the sentence names them. */
-const OUTSIDE = 'Outside the EU, the EEA, the UK and Switzerland';
-const DECIDES = 'I am the controller and this is my decision.';
+/** `{key}` filled from `values`. */
+function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+}
 
 /**
  * A place in plain words, as Tracking names it: "landing pages", "forms", "your site Marrow Lane", "the customer side
  * of Shop". `name` is the app's own name for a site or a customer side; without one, its key alone (never `site:`).
  */
-export function placeWords(door: DoorKey, name?: string | null): string {
-  if (door === 'pages') return 'landing pages';
-  if (door === 'forms') return 'forms';
+export function placeWords(door: DoorKey, name?: string | null, locale?: string | null): string {
+  const words = SENTENCE_WORDS[sentenceLocaleOf(locale ?? 'en-US')];
+  if (door === 'pages') return words.pages;
+  if (door === 'forms') return words.forms;
   const app = name !== undefined && name !== null && name.trim() !== '' ? name.replace(/\s+/g, ' ').trim() : door.slice(door.indexOf(':') + 1);
-  return door.startsWith('site:') ? `your site ${app}` : `the customer side of ${app}`;
+  return fill(door.startsWith('site:') ? words.site : words.app, { name: app }).trim();
 }
 
 /**
  * The sentence an admin types to confirm one lowering, in the first person: where it applies, what is counted and
- * how, and who decides (never that anyone accepts a liability). `nameOf` gives an app's own name for a site's or a
- * customer side's place; the place is never named by its key's prefix.
+ * how, and who decides (never that anyone accepts a liability), in one of the eight languages (`locale`, English
+ * when absent or unknown). `nameOf` gives an app's own name for a site's or a customer side's place; the place is
+ * never named by its key's prefix.
  */
-export function loweringSentence(lowering: Lowering, nameOf: (door: DoorKey) => string | null = () => null): string {
-  if (lowering.kind === 'gpc') return `${OUTSIDE}, stop reading Global Privacy Control and Do Not Track as a no. ${DECIDES}`;
-  const where = lowering.door !== null ? ` on ${placeWords(lowering.door, nameOf(lowering.door))}` : lowering.region !== null ? ` in the region "${lowering.region}"` : '';
-  return `${OUTSIDE}, count ${MEASURE_WORDS[lowering.signal]}${where} ${MODE_WORDS[lowering.to]}. ${DECIDES}`;
+export function loweringSentence(lowering: Lowering, nameOf: (door: DoorKey) => string | null = () => null, locale?: string | null): string {
+  const words = SENTENCE_WORDS[sentenceLocaleOf(locale ?? 'en-US')];
+  if (lowering.kind === 'gpc') return fill(words.gpc, { outside: words.outside, decides: words.decides });
+  const where =
+    lowering.door !== null
+      ? fill(words.onPlace, { place: placeWords(lowering.door, nameOf(lowering.door), locale) })
+      : lowering.region !== null
+        ? fill(words.inRegion, { name: lowering.region })
+        : '';
+  return (
+    fill(words.consent, { outside: words.outside, measure: words.measures[lowering.signal], where, mode: words.modes[lowering.to], decides: words.decides })
+      // A space between a Latin name and the Chinese after it, as Chinese is written beside Latin words.
+      .replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2')
+      .replace(/ {2,}/g, ' ')
+  );
 }
 
-/** Whether a typed sentence matches: case, spaces, curly quotes and a last full stop aside. */
-export function sentenceMatches(typed: string, lowering: Lowering, nameOf?: (door: DoorKey) => string | null): boolean {
-  const norm = (text: string): string =>
-    text.normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”„]/g, '"').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
-  return norm(typed) === norm(loweringSentence(lowering, nameOf));
+/**
+ * A sentence as it is compared: case, spaces (and any space beside a Chinese character or a quote), the kind of
+ * quote marks, the Arabic and Chinese comma and full stop, and a last full stop aside.
+ */
+export function sentenceForComparing(text: string): string {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[‘’‚‛`´]/g, "'")
+    .replace(/[“”„‟«»「」『』]/g, '"')
+    .replace(/[،，]/g, ',')
+    .replace(/。/g, '.')
+    .replace(/\s+/g, ' ')
+    .replace(/ ?" ?/g, '"')
+    .replace(/ ?([\u3000-\u9fff\uff00-\uffef]) ?/g, '$1')
+    .trim()
+    .replace(/\.$/, '');
+}
+
+/** Whether a typed sentence matches the one sent in `locale` (English when absent). */
+export function sentenceMatches(typed: string, lowering: Lowering, nameOf?: (door: DoorKey) => string | null, locale?: string | null): boolean {
+  return sentenceForComparing(typed) === sentenceForComparing(loweringSentence(lowering, nameOf, locale));
 }

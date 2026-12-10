@@ -132,7 +132,8 @@ export const SITE_KEY_FLOOR = '0.3.95';
 
 /**
  * The release that counts a stranger's look at one row of an entry (`counted`: the Visitors tab's
- * "Product views"). Plan 89's release round sets the real number; if it moves, this line and `WORD_FLOORS` move.
+ * "Product views"). A manifest that says `counted` needs this release or a later one as its `minAdminiumVersion`; if
+ * the first release to carry the word changes, this line and `WORD_FLOORS` change together.
  */
 export const COUNTED_FLOOR = '0.3.97';
 

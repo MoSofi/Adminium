@@ -1127,6 +1127,42 @@
     "status": "mt",
     "srcHash": "51567e0f22f7"
   },
+  "assistant.board.change.added": {
+    "status": "mt",
+    "srcHash": "d4728096af52"
+  },
+  "assistant.board.change.changed": {
+    "status": "mt",
+    "srcHash": "b4a1be9fd4d8"
+  },
+  "assistant.board.change.changedOne": {
+    "status": "mt",
+    "srcHash": "68b5961ad287"
+  },
+  "assistant.board.change.made": {
+    "status": "mt",
+    "srcHash": "ea5064a4afba"
+  },
+  "assistant.board.change.moved": {
+    "status": "mt",
+    "srcHash": "1ce35ccdd853"
+  },
+  "assistant.board.change.movedOne": {
+    "status": "mt",
+    "srcHash": "139cf247c62e"
+  },
+  "assistant.board.change.period": {
+    "status": "mt",
+    "srcHash": "b46507b5e528"
+  },
+  "assistant.board.change.removed": {
+    "status": "mt",
+    "srcHash": "d9bc3cd9afa9"
+  },
+  "assistant.board.change.restoredVersion": {
+    "status": "mt",
+    "srcHash": "bb09d883c4ac"
+  },
   "assistant.board.changed": {
     "status": "mt",
     "srcHash": "99240dd8cfc5"
@@ -3423,6 +3459,14 @@
     "status": "mt",
     "srcHash": "a16bc58219d6"
   },
+  "automations.modal.figure.above": {
+    "status": "mt",
+    "srcHash": "9fbb397449fa"
+  },
+  "automations.modal.figure.below": {
+    "status": "mt",
+    "srcHash": "489c7fc8339f"
+  },
   "automations.modal.figure.board": {
     "status": "mt",
     "srcHash": "e879b0be0190"
@@ -3430,6 +3474,18 @@
   "automations.modal.figure.card": {
     "status": "mt",
     "srcHash": "1f20e66b17a6"
+  },
+  "automations.modal.figure.change": {
+    "status": "mt",
+    "srcHash": "db8ac7a19dd4"
+  },
+  "automations.modal.figure.direction": {
+    "status": "mt",
+    "srcHash": "fd8e45bac7d3"
+  },
+  "automations.modal.figure.line": {
+    "status": "mt",
+    "srcHash": "ea9676003762"
   },
   "automations.modal.figure.none": {
     "status": "mt",
@@ -5027,6 +5083,10 @@
     "status": "mt",
     "srcHash": "5b1cf4050beb"
   },
+  "common.analytics.alert.savedIn": {
+    "status": "mt",
+    "srcHash": "043769f69fd6"
+  },
   "common.analytics.alert.title": {
     "status": "mt",
     "srcHash": "a5a888ee006b"
@@ -5035,9 +5095,89 @@
     "status": "mt",
     "srcHash": "5d15d0a47eae"
   },
-  "common.analytics.alert.where": {
+  "common.analytics.alerts.above": {
     "status": "mt",
-    "srcHash": "4bd1eb557c66"
+    "srcHash": "b975995ed166"
+  },
+  "common.analytics.alerts.below": {
+    "status": "mt",
+    "srcHash": "c5a326dc94ca"
+  },
+  "common.analytics.alerts.byBoth": {
+    "status": "mt",
+    "srcHash": "d8ca01482a1a"
+  },
+  "common.analytics.alerts.byEmail": {
+    "status": "mt",
+    "srcHash": "84add5b29527"
+  },
+  "common.analytics.alerts.byNotice": {
+    "status": "mt",
+    "srcHash": "88629ede9dd6"
+  },
+  "common.analytics.alerts.change": {
+    "status": "mt",
+    "srcHash": "0dff1b252bbc"
+  },
+  "common.analytics.alerts.delete": {
+    "status": "mt",
+    "srcHash": "f6fdbe48dc54"
+  },
+  "common.analytics.alerts.deleteFailed": {
+    "status": "mt",
+    "srcHash": "542e223b31a6"
+  },
+  "common.analytics.alerts.deleteLabel": {
+    "status": "mt",
+    "srcHash": "c457987a96d8"
+  },
+  "common.analytics.alerts.every15": {
+    "status": "mt",
+    "srcHash": "bed628ad14cb"
+  },
+  "common.analytics.alerts.everyDay": {
+    "status": "mt",
+    "srcHash": "b25ba591388e"
+  },
+  "common.analytics.alerts.everyHour": {
+    "status": "mt",
+    "srcHash": "d4ccf7f6b1fd"
+  },
+  "common.analytics.alerts.lastFired": {
+    "status": "mt",
+    "srcHash": "de322235f0cb"
+  },
+  "common.analytics.alerts.loadFailed": {
+    "status": "mt",
+    "srcHash": "c4f8749fc2d8"
+  },
+  "common.analytics.alerts.never": {
+    "status": "mt",
+    "srcHash": "57827ecbaf49"
+  },
+  "common.analytics.alerts.none": {
+    "status": "mt",
+    "srcHash": "c98ae3bbc10b"
+  },
+  "common.analytics.alerts.paused": {
+    "status": "mt",
+    "srcHash": "c7dfb6f1d9c5"
+  },
+  "common.analytics.alerts.pausedFailures": {
+    "status": "mt",
+    "srcHash": "3f00cf024c56"
+  },
+  "common.analytics.alerts.pausedLostRead": {
+    "status": "mt",
+    "srcHash": "7d646e6d06a3"
+  },
+  "common.analytics.alerts.subtitle": {
+    "status": "mt",
+    "srcHash": "9c256d5af76f"
+  },
+  "common.analytics.alerts.title": {
+    "status": "mt",
+    "srcHash": "113f5ddb1051"
   },
   "common.analytics.board.asPage": {
     "status": "mt",
@@ -5299,6 +5439,10 @@
     "status": "mt",
     "srcHash": "bd1a8fda0364"
   },
+  "common.analytics.email.monthBefore": {
+    "status": "mt",
+    "srcHash": "bb08a0b927e7"
+  },
   "common.analytics.email.noBoard": {
     "status": "mt",
     "srcHash": "ff198ace7538"
@@ -5358,6 +5502,10 @@
   "common.analytics.email.theirFigures": {
     "status": "mt",
     "srcHash": "399fc188d5a9"
+  },
+  "common.analytics.email.thirtyDays": {
+    "status": "mt",
+    "srcHash": "ff64c259246d"
   },
   "common.analytics.email.title": {
     "status": "mt",
@@ -6343,6 +6491,78 @@
     "status": "mt",
     "srcHash": "8c0939cf9bff"
   },
+  "common.builder.binding.cohort.count": {
+    "status": "mt",
+    "srcHash": "5e4ae224c93f"
+  },
+  "common.builder.binding.cohort.first": {
+    "status": "mt",
+    "srcHash": "bdfa2f971da8"
+  },
+  "common.builder.binding.cohort.firstHelper": {
+    "status": "mt",
+    "srcHash": "487e5f54ba9b"
+  },
+  "common.builder.binding.cohort.firstRequired": {
+    "status": "mt",
+    "srcHash": "8739fd0ee440"
+  },
+  "common.builder.binding.cohort.link": {
+    "status": "mt",
+    "srcHash": "655338922393"
+  },
+  "common.builder.binding.cohort.linkRequired": {
+    "status": "mt",
+    "srcHash": "3ab9d27ec21e"
+  },
+  "common.builder.binding.cohort.noReturns": {
+    "status": "mt",
+    "srcHash": "3117e2abd07a"
+  },
+  "common.builder.binding.cohort.percent": {
+    "status": "mt",
+    "srcHash": "165a159e12a8"
+  },
+  "common.builder.binding.cohort.periods": {
+    "status": "mt",
+    "srcHash": "6dbb6c9c06e1"
+  },
+  "common.builder.binding.cohort.periodsHelper": {
+    "status": "mt",
+    "srcHash": "a0cd6fa19481"
+  },
+  "common.builder.binding.cohort.returns": {
+    "status": "mt",
+    "srcHash": "d8659d3d7076"
+  },
+  "common.builder.binding.cohort.returnsDate": {
+    "status": "mt",
+    "srcHash": "832caebb7528"
+  },
+  "common.builder.binding.cohort.returnsDateRequired": {
+    "status": "mt",
+    "srcHash": "a4d2ffa9c940"
+  },
+  "common.builder.binding.cohort.returnsHelper": {
+    "status": "mt",
+    "srcHash": "fc509997606c"
+  },
+  "common.builder.binding.cohort.returnsPlaceholder": {
+    "status": "mt",
+    "srcHash": "9cd9ec452dd6"
+  },
+  "common.builder.binding.cohort.returnsRequired": {
+    "status": "mt",
+    "srcHash": "9f740163485f"
+  },
+  "common.builder.binding.cohort.unit": {
+    "status": "mt",
+    "srcHash": "8f0d8d8348ec"
+  },
+  "common.builder.binding.cohort.value": {
+    "status": "mt",
+    "srcHash": "a91e12244f54"
+  },
   "common.builder.binding.columnNone": {
     "status": "mt",
     "srcHash": "6eef6648406c"
@@ -6423,6 +6643,78 @@
     "status": "mt",
     "srcHash": "fc9ce14b28c6"
   },
+  "common.builder.binding.funnel.addStep": {
+    "status": "mt",
+    "srcHash": "90d24ab49426"
+  },
+  "common.builder.binding.funnel.by": {
+    "status": "mt",
+    "srcHash": "cdde4f20ba31"
+  },
+  "common.builder.binding.funnel.byDates": {
+    "status": "mt",
+    "srcHash": "0666d0489a92"
+  },
+  "common.builder.binding.funnel.byStages": {
+    "status": "mt",
+    "srcHash": "30a374465349"
+  },
+  "common.builder.binding.funnel.dates": {
+    "status": "mt",
+    "srcHash": "31a3e05f773d"
+  },
+  "common.builder.binding.funnel.datesRequired": {
+    "status": "mt",
+    "srcHash": "5d5d565b32e1"
+  },
+  "common.builder.binding.funnel.follows": {
+    "status": "mt",
+    "srcHash": "cae908cdf3e7"
+  },
+  "common.builder.binding.funnel.noChoices": {
+    "status": "mt",
+    "srcHash": "32306381ecde"
+  },
+  "common.builder.binding.funnel.on": {
+    "status": "mt",
+    "srcHash": "1400f6883296"
+  },
+  "common.builder.binding.funnel.onFirst": {
+    "status": "mt",
+    "srcHash": "22cbb471d7f4"
+  },
+  "common.builder.binding.funnel.onRequired": {
+    "status": "mt",
+    "srcHash": "8591650c02c6"
+  },
+  "common.builder.binding.funnel.removeStep": {
+    "status": "mt",
+    "srcHash": "70ce5abbfabc"
+  },
+  "common.builder.binding.funnel.stageColumn": {
+    "status": "mt",
+    "srcHash": "e9b5cdf1dd77"
+  },
+  "common.builder.binding.funnel.stageColumnRequired": {
+    "status": "mt",
+    "srcHash": "84f09c24a02d"
+  },
+  "common.builder.binding.funnel.step": {
+    "status": "mt",
+    "srcHash": "6706d4ba55e5"
+  },
+  "common.builder.binding.funnel.steps": {
+    "status": "mt",
+    "srcHash": "3060aeae5ac5"
+  },
+  "common.builder.binding.funnel.stepsHelper": {
+    "status": "mt",
+    "srcHash": "2dd474cd6627"
+  },
+  "common.builder.binding.funnel.stepsRequired": {
+    "status": "mt",
+    "srcHash": "e39af32a20c5"
+  },
   "common.builder.binding.groupBy": {
     "status": "mt",
     "srcHash": "8f0d8d8348ec"
@@ -6447,6 +6739,18 @@
     "status": "mt",
     "srcHash": "ec6bbfecf7a2"
   },
+  "common.builder.binding.kind.cohort": {
+    "status": "mt",
+    "srcHash": "e8b5e4fe74cb"
+  },
+  "common.builder.binding.kind.funnel": {
+    "status": "mt",
+    "srcHash": "2f40fed2eef4"
+  },
+  "common.builder.binding.kind.query": {
+    "status": "mt",
+    "srcHash": "fa04a6e22ec9"
+  },
   "common.builder.binding.limit": {
     "status": "mt",
     "srcHash": "800c570a0fbb"
@@ -6458,6 +6762,10 @@
   "common.builder.binding.lossyBody": {
     "status": "mt",
     "srcHash": "e8bf09fb97e9"
+  },
+  "common.builder.binding.lossyPeriodBody": {
+    "status": "mt",
+    "srcHash": "bb0f6a041a74"
   },
   "common.builder.binding.lossyTitle": {
     "status": "mt",
@@ -6547,6 +6855,10 @@
     "status": "mt",
     "srcHash": "43aa47a2fe14"
   },
+  "common.builder.binding.readKind": {
+    "status": "mt",
+    "srcHash": "1d584fed8b79"
+  },
   "common.builder.binding.remove": {
     "status": "mt",
     "srcHash": "3ca35c402319"
@@ -6575,6 +6887,10 @@
     "status": "mt",
     "srcHash": "fd91b3cc1b4b"
   },
+  "common.builder.binding.sectionCohort": {
+    "status": "mt",
+    "srcHash": "6fdd248895e4"
+  },
   "common.builder.binding.sectionColumns": {
     "status": "mt",
     "srcHash": "cf723c59b62a"
@@ -6582,6 +6898,10 @@
   "common.builder.binding.sectionFilters": {
     "status": "mt",
     "srcHash": "96e578211aa2"
+  },
+  "common.builder.binding.sectionFunnel": {
+    "status": "mt",
+    "srcHash": "81fa42373c04"
   },
   "common.builder.binding.sectionMeasure": {
     "status": "mt",

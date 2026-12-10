@@ -75,14 +75,22 @@ export function askingBefore(tracking: AnalyticsTracking, lowering: LoweringView
   return server;
 }
 
-/** As the server compares: case, spaces, curly quotes and a last full stop aside. */
+/**
+ * As the server compares, in any of the eight languages: case, spaces (and any space beside a Chinese character or a
+ * quote), the kind of quote marks, the Arabic and Chinese comma and full stop, and a last full stop aside.
+ */
 export function sentenceMatches(typed: string, sentence: string): boolean {
   const norm = (text: string): string =>
     text
       .normalize('NFKC')
       .toLowerCase()
-      .replace(/[‘’]/g, "'")
+      .replace(/[‘’‚‛`´]/g, "'")
+      .replace(/[“”„‟«»「」『』]/g, '"')
+      .replace(/[،，]/g, ',')
+      .replace(/。/g, '.')
       .replace(/\s+/g, ' ')
+      .replace(/ ?" ?/g, '"')
+      .replace(/ ?([\u3000-\u9fff\uff00-\uffef]) ?/g, '$1')
       .trim()
       .replace(/\.$/, '');
   return norm(typed) === norm(sentence);

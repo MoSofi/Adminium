@@ -12,13 +12,16 @@
  * so a link shows the same figures. Boards lists boards and has no period of its own to set, so the control is not
  * drawn there. A figure with a window of its own keeps it; the note "Applies to n of m figures" says how many follow.
  *
+ * The header's "Your alerts" opens the person's own alerts (Alert me) over the place, at `?alerts=1`.
+ *
  * The Visitors tab is drawn only where visitors can come: with no public address, or on Adminium Desktop, it says so
  * instead (and the check is offered to who looks after privacy).
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Suspense, lazy, useMemo, useState, type ReactNode } from 'react';
-import { Spinner, cn } from '@adminium/ui';
+import { Bell } from 'lucide-react';
+import { Button, Spinner, cn } from '@adminium/ui';
 
 import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
 import { useCommonWords } from '../i18n/commonWords.js';
@@ -37,6 +40,7 @@ const VisitorsTabLazy = lazy(() => import('./visitors/VisitorsTab.js'));
 const OverviewLazy = lazy(() => import('./Overview.js'));
 const BoardsLazy = lazy(() => import('./Boards.js'));
 const BoardViewLazy = lazy(() => import('./BoardView.js'));
+const YourAlertsLazy = lazy(() => import('./YourAlerts.js'));
 
 /** The comp's tab: 13.5/700 links, 14 above and 12 below, a 2px accent rule under the one on show. */
 const TAB =
@@ -80,7 +84,12 @@ export function AnalyticsPlace(): ReactNode {
 
   return (
     <>
-      <PageActions title={t('analytics.title', 'Analytics')} subtitle={t('analytics.subtitle', 'Figures from your tables and from your visitors, in one place.')} />
+      <PageActions title={t('analytics.title', 'Analytics')} subtitle={t('analytics.subtitle', 'Figures from your tables and from your visitors, in one place.')}>
+        <Button variant="secondary" className="gap-[7px]" onClick={() => go({ alerts: '1' })} data-testid="your-alerts-open">
+          <Bell aria-hidden="true" className="size-4" />
+          {t('analytics.alerts.title', 'Your alerts')}
+        </Button>
+      </PageActions>
       <PageSurface padding="none" className="leading-[normal]" testId="analytics-place">
         <PlaceFiguresContext.Provider value={figures}>
           <PlacePeriodContext.Provider value={placePeriod}>
@@ -156,6 +165,11 @@ export function AnalyticsPlace(): ReactNode {
             </div>
           </PlacePeriodContext.Provider>
         </PlaceFiguresContext.Provider>
+        {search.alerts === '1' ? (
+          <Suspense fallback={null}>
+            <YourAlertsLazy onClose={() => go({ alerts: undefined })} />
+          </Suspense>
+        ) : null}
       </PageSurface>
     </>
   );

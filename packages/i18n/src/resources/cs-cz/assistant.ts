@@ -543,6 +543,17 @@ export default {
     "refused": "Zpět není možné: nástěnka se mezitím změnila.",
     "openHistory": "Otevřít historii",
     "failed": "Zpět se nepodařilo. Zkuste to znovu.",
-    "added": "Přidal jsem „{title}“ na nástěnku {board}."
+    "added": "Přidal jsem „{title}“ na nástěnku {board}.",
+    "change": {
+      "made": "Vytvořil(a) nástěnku",
+      "restoredVersion": "Vrátil dřívější verzi",
+      "period": "Změnil(a) období",
+      "added": "Přidal(a) „{title}“",
+      "removed": "Odebral(a) „{title}“",
+      "movedOne": "Přesunul(a) „{title}“",
+      "moved": "Přesunul(a) {n} čísel",
+      "changedOne": "Změnil(a) „{title}“",
+      "changed": "Změnil(a) nástěnku"
+    }
   }
 } as const;

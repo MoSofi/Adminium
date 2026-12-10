@@ -1007,7 +1007,56 @@
         "flagKey": "Colonne de clé",
         "flagValue": "Colonne activé/désactivé"
       },
-      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre."
+      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre.",
+      "readKind": "Ce qui est lu",
+      "kind": {
+        "query": "Les lignes de la table",
+        "cohort": "Qui revient (une cohorte)",
+        "funnel": "Jusqu’où vont les lignes (un entonnoir)"
+      },
+      "lossyPeriodBody": "Sa période fixe n’est pas affichée ici et sera perdue si vous enregistrez.",
+      "sectionCohort": "Qui revient",
+      "cohort": {
+        "first": "Première date",
+        "firstHelper": "Chaque ligne rejoint le groupe de la semaine ou du mois de cette date.",
+        "firstRequired": "Choisissez la date à laquelle chaque ligne commence.",
+        "returns": "Revient dans",
+        "returnsHelper": "Une table avec une colonne qui renvoie à ces lignes.",
+        "noReturns": "Aucune table ne renvoie à celle-ci.",
+        "returnsRequired": "Choisissez la table dans laquelle les lignes reviennent.",
+        "returnsPlaceholder": "Choisissez une table…",
+        "link": "Liée par",
+        "linkRequired": "Choisissez la colonne qui renvoie à cette table.",
+        "returnsDate": "Date du retour",
+        "returnsDateRequired": "Choisissez la date à laquelle une ligne est revenue.",
+        "unit": "Grouper par",
+        "periods": "Périodes affichées",
+        "periodsHelper": "De 2 à 12, celle-ci comprise.",
+        "value": "Chaque case affiche",
+        "percent": "La part du groupe",
+        "count": "Combien sont revenus"
+      },
+      "sectionFunnel": "Jusqu’où vont les lignes",
+      "funnel": {
+        "by": "Étapes",
+        "byStages": "Les étapes d’une colonne à choix",
+        "byDates": "Des colonnes de date, dans l’ordre",
+        "stageColumn": "Colonne à choix",
+        "noChoices": "Cette table n’a pas de colonne à choix.",
+        "stageColumnRequired": "Choisissez une colonne à choix.",
+        "steps": "Étapes, dans l’ordre",
+        "stepsHelper": "Une ligne à une étape plus loin compte à chaque étape avant elle.",
+        "stepsRequired": "Choisissez de 2 à 12 étapes.",
+        "dates": "Une ligne a atteint une étape quand sa date et chacune des précédentes sont remplies.",
+        "step": "Étape {n}",
+        "removeStep": "Retirer l’étape {n}",
+        "addStep": "Ajouter une étape",
+        "datesRequired": "Choisissez de 2 à 6 colonnes de date différentes, sans étape vide.",
+        "follows": "Seulement les lignes de la période du tableau",
+        "on": "Période lue sur",
+        "onFirst": "La date de la première étape",
+        "onRequired": "Choisissez la date sur laquelle la période est lue."
+      }
     }
   },
   "setup": {
@@ -2490,7 +2539,7 @@
       "ruleBelow": "Elle se déclenche une fois à chaque franchissement, puis attend que le chiffre repasse au-dessus de {line}. 10 alertes par jour au maximum.",
       "ruleChange": "Elle se déclenche une fois chaque fois que le chiffre varie de {line} % ou plus par rapport à la période précédente, puis attend qu’il revienne en deçà. 10 alertes par jour au maximum.",
       "failed": "L’alerte n’a pas pu être enregistrée. Réessayez.",
-      "where": "Enregistrée à votre nom : Automatisations › Alertes sur les chiffres",
+      "savedIn": "Enregistrée à votre nom : Analyses › Vos alertes",
       "save": "Enregistrer l’alerte"
     },
     "email": {
@@ -2500,6 +2549,8 @@
       "at": "À",
       "period": "Période dans l’e-mail",
       "sevenDays": "Les 7 jours précédents",
+      "thirtyDays": "Les 30 jours précédents",
+      "monthBefore": "Le mois précédent",
       "recipients": "Destinataires · personnel avec un compte uniquement",
       "add": "Ajouter une personne",
       "addPlaceholder": "Ajouter une personne…",
@@ -2533,6 +2584,29 @@
       "open": "Ouvrir le tableau",
       "close": "Terminé",
       "failed": "Le chiffre n’a pas pu être ajouté. Réessayez."
+    },
+    "alerts": {
+      "title": "Vos alertes",
+      "subtitle": "Enregistrées à votre nom. Chacune lit son chiffre avec vos accès.",
+      "above": "Au-dessus de {line}",
+      "below": "En dessous de {line}",
+      "change": "Varie de {line} %",
+      "every15": "vérifiée toutes les 15 minutes",
+      "everyHour": "vérifiée toutes les heures",
+      "everyDay": "vérifiée chaque jour à 09:00",
+      "byBoth": "Notification dans Adminium et e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Notification dans Adminium",
+      "pausedLostRead": "En pause : vous ne pouvez plus lire ce chiffre",
+      "pausedFailures": "En pause : il n’a pas pu être lu 3 fois de suite",
+      "paused": "En pause",
+      "loadFailed": "Vos alertes n’ont pas pu être chargées. Réessayez.",
+      "none": "Aucune alerte pour l’instant. Pour en créer une, choisissez M’alerter dans le menu ⋯ d’un chiffre.",
+      "never": "Ne vous a pas encore prévenu",
+      "lastFired": "Dernière alerte : {when}",
+      "deleteLabel": "Supprimer l’alerte « {figure} »",
+      "delete": "Supprimer",
+      "deleteFailed": "L’alerte n’a pas pu être supprimée. Réessayez."
     }
   }
 }

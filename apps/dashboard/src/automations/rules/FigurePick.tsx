@@ -87,15 +87,15 @@ export function FigurePick({ pageId, onPage, figure, onFigure, crosses, onCrosse
       {figure === null ? null : (
         <div className="flex gap-2">
           <label className="block flex-1">
-            <span className="mb-1.5 block text-xs font-semibold">{t('analytics.alert.direction', 'Direction')}</span>
+            <span className="mb-1.5 block text-xs font-semibold">{t('automations:modal.figure.direction', 'Direction')}</span>
             <Select value={crosses} onChange={(event) => onCrosses(event.target.value as 'above' | 'below' | 'change')}>
-              <option value="above">{t('analytics.alert.above', 'above')}</option>
-              <option value="below">{t('analytics.alert.below', 'below')}</option>
-              {figure.compares ? <option value="change">{t('analytics.alert.change', 'changes by %')}</option> : null}
+              <option value="above">{t('automations:modal.figure.above', 'above')}</option>
+              <option value="below">{t('automations:modal.figure.below', 'below')}</option>
+              {figure.compares ? <option value="change">{t('automations:modal.figure.change', 'changes by %')}</option> : null}
             </Select>
           </label>
           <label className="block w-[120px]">
-            <span className="mb-1.5 block text-xs font-semibold">{t('analytics.alert.line', 'Line')}</span>
+            <span className="mb-1.5 block text-xs font-semibold">{t('automations:modal.figure.line', 'Line')}</span>
             <Input inputMode="decimal" value={line} onChange={(event) => onLine(event.target.value)} />
           </label>
         </div>

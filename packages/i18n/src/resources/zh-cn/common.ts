@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "键列",
         "flagValue": "开/关列"
       },
-      "roleColumnsRequired": "请填写每个必填列，并且在已填写的列之前不能留空，因为这些列是按顺序读取的。"
+      "roleColumnsRequired": "请填写每个必填列，并且在已填写的列之前不能留空，因为这些列是按顺序读取的。",
+      "readKind": "读取内容",
+      "kind": {
+        "query": "数据表的行",
+        "cohort": "谁会回来（同期群）",
+        "funnel": "行能走多远（漏斗）"
+      },
+      "lossyPeriodBody": "其固定时间段不在此显示，保存后将被丢弃。",
+      "sectionCohort": "谁会回来",
+      "cohort": {
+        "first": "首个日期",
+        "firstHelper": "每一行归入该日期所在周或月的组。",
+        "firstRequired": "选择每一行开始的日期。",
+        "returns": "回来所在的数据表",
+        "returnsHelper": "一个含有指向这些行的列的数据表。",
+        "noReturns": "没有数据表指向此表。",
+        "returnsRequired": "选择行回来所在的数据表。",
+        "returnsPlaceholder": "选择数据表…",
+        "link": "关联列",
+        "linkRequired": "选择指向此数据表的列。",
+        "returnsDate": "回来的日期",
+        "returnsDateRequired": "选择行回来的日期。",
+        "unit": "分组方式",
+        "periods": "显示的周期数",
+        "periodsHelper": "2 到 12 个，含当前周期。",
+        "value": "每个单元格显示",
+        "percent": "占该组的比例",
+        "count": "回来的数量"
+      },
+      "sectionFunnel": "行能走多远",
+      "funnel": {
+        "by": "步骤",
+        "byStages": "选项列的阶段",
+        "byDates": "日期列，按顺序",
+        "stageColumn": "选项列",
+        "noChoices": "此数据表没有选项列。",
+        "stageColumnRequired": "选择一个选项列。",
+        "steps": "步骤，按顺序",
+        "stepsHelper": "处于较后步骤的行也计入之前的每一步。",
+        "stepsRequired": "选择 2 到 12 个步骤。",
+        "dates": "当某行的该日期及之前所有日期都已填写时，即视为到达该步骤。",
+        "step": "第 {n} 步",
+        "removeStep": "移除第 {n} 步",
+        "addStep": "添加步骤",
+        "datesRequired": "选择 2 到 6 个不同的日期列，且不留空步骤。",
+        "follows": "仅限看板时间段内的行",
+        "on": "时间段读取依据",
+        "onFirst": "第一步的日期",
+        "onRequired": "选择读取时间段所依据的日期。"
+      }
     }
   },
   "setup": {
@@ -2500,7 +2549,7 @@ export default {
       "ruleBelow": "每次越过界线时触发一次，然后等待数字回到 {line} 以上。每天最多 10 次提醒。",
       "ruleChange": "每当数字相对上一期间变化 {line}% 或更多时触发一次，然后等待其回到该范围内。每天最多 10 次提醒。",
       "failed": "无法保存提醒。请重试。",
-      "where": "以你的名义保存：自动化 › 数字提醒",
+      "savedIn": "以你的名义保存：分析 › 你的提醒",
       "save": "保存提醒"
     },
     "email": {
@@ -2510,6 +2559,8 @@ export default {
       "at": "时间",
       "period": "邮件中的期间",
       "sevenDays": "之前 7 天",
+      "thirtyDays": "之前 30 天",
+      "monthBefore": "上个月",
       "recipients": "收件人 · 仅限有账户的员工",
       "add": "添加人员",
       "addPlaceholder": "添加人员…",
@@ -2543,6 +2594,29 @@ export default {
       "open": "打开看板",
       "close": "完成",
       "failed": "无法添加该数字。请重试。"
+    },
+    "alerts": {
+      "title": "你的提醒",
+      "subtitle": "以你的名义保存。每条提醒都按你的权限读取它的数字。",
+      "above": "高于 {line}",
+      "below": "低于 {line}",
+      "change": "变化幅度达 {line}%",
+      "every15": "每 15 分钟检查一次",
+      "everyHour": "每小时检查一次",
+      "everyDay": "每天 09:00 检查",
+      "byBoth": "Adminium 内通知和电子邮件",
+      "byEmail": "电子邮件",
+      "byNotice": "Adminium 内通知",
+      "pausedLostRead": "已暂停：你已无法读取这个数字",
+      "pausedFailures": "已暂停：连续 3 次无法读取",
+      "paused": "已暂停",
+      "loadFailed": "无法加载你的提醒。请重试。",
+      "none": "还没有提醒。要设置提醒，请在数字的 ⋯ 菜单中选择“提醒我”。",
+      "never": "尚未提醒过你",
+      "lastFired": "上次提醒：{when}",
+      "deleteLabel": "删除提醒“{figure}”",
+      "delete": "删除",
+      "deleteFailed": "无法删除提醒。请重试。"
     }
   }
 } as const;

@@ -12,7 +12,7 @@ import { Button, Spinner } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { BOARDS_QUERY_KEY, undoBoardChange } from '../../analytics/api.js';
-import { changeText } from '../../analytics/boardWords.js';
+import { boardChangeOf } from '../../analytics/boardChange.js';
 import { t } from '../../i18n/t.js';
 import type { AssistantBoardChange } from '../api.js';
 
@@ -20,6 +20,31 @@ export interface BoardChangeCardProps {
   change: AssistantBoardChange;
   /** The newest answer: its board is read again so it shows the change. */
   fresh: boolean;
+}
+
+/** What the change did, in the assistant's own words (the panel is not behind the Analytics place's lazy load). */
+function changeText(change: AssistantBoardChange): string {
+  const { kind, title, n } = boardChangeOf(change);
+  switch (kind) {
+    case 'made':
+      return t('assistant:board.change.made', 'Made the board');
+    case 'restoredVersion':
+      return t('assistant:board.change.restoredVersion', 'Put an earlier version back');
+    case 'period':
+      return t('assistant:board.change.period', 'Changed the period');
+    case 'added':
+      return t('assistant:board.change.added', 'Added “{title}”', { title });
+    case 'removed':
+      return t('assistant:board.change.removed', 'Took off “{title}”', { title });
+    case 'movedOne':
+      return t('assistant:board.change.movedOne', 'Moved “{title}”', { title });
+    case 'moved':
+      return t('assistant:board.change.moved', 'Moved {n} figures', { n: String(n) });
+    case 'changedOne':
+      return t('assistant:board.change.changedOne', 'Changed “{title}”', { title });
+    default:
+      return t('assistant:board.change.changed', 'Changed the board');
+  }
 }
 
 /** One line on what else the change did, beside the sentence. */

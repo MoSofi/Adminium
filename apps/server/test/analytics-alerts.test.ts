@@ -67,7 +67,7 @@ for (const engine of META_ENGINES) {
       const made = await s.send('manager', 'POST', '/api/v1/analytics/alerts', alert());
       expect(said(made), made.body).toBe('ok');
       const view = (made.json() as Doc).data;
-      expect(view).toMatchObject({ title: 'Orders today', crosses: 'below', line: 5, everyMinutes: 15, by: { notice: true, email: true }, pageId: 'page_board', widgetId: 'k1', enabled: true, paused: null });
+      expect(view).toMatchObject({ title: 'Orders today', crosses: 'below', line: 5, everyMinutes: 15, by: { notice: true, email: true }, pageId: 'page_board', widgetId: 'k1', enabled: true, paused: null, lastFiredAt: null });
 
       const rule = (await automationsRepo(s.meta).findById(view.id))!;
       expect(rule.nextRunAt).not.toBeNull();
@@ -80,6 +80,10 @@ for (const engine of META_ENGINES) {
 
       const listed = ((await s.get('manager', '/api/v1/analytics/alerts?pageId=page_board')).json() as Doc).data as Doc[];
       expect(listed.map((one) => one['id'])).toEqual([view.id]);
+      // When a crossing last told them, and why it stopped, are listed with it.
+      const firedAt = Date.UTC(2026, 11, 9, 14, 0);
+      await automationsRepo(s.meta).recordFigure(view.id, { state: { value: 3, at: firedAt, durationMs: 4, failures: 0, error: null, day: '2026-12-09', fired: 1, firedAt, paused: null } });
+      expect((((await s.get('manager', '/api/v1/analytics/alerts')).json() as Doc).data as Doc[])[0]).toMatchObject({ id: view.id, lastFiredAt: firedAt, paused: null });
       // Another person's alerts are not theirs to list or remove.
       expect(((await s.get('owner', '/api/v1/analytics/alerts')).json() as Doc).data).toEqual([]);
       expect((await s.send('owner', 'DELETE', `/api/v1/analytics/alerts/${String(view.id)}`)).statusCode).toBe(404);

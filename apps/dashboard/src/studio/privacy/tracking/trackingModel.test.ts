@@ -51,6 +51,12 @@ describe('a lowering', () => {
     const sentence = 'Count it in the region “Everyone else”. I am the controller’s.';
     expect(sentenceMatches('count it in the region “everyone else”. i am the   controller\'s', sentence)).toBe(true);
     expect(sentenceMatches('Count it.', sentence)).toBe(false);
+    // In the other languages, as people type them.
+    expect(sentenceMatches('Compter dans la région "Amériques"', 'Compter dans la région « Amériques ».')).toBe(true);
+    expect(sentenceMatches('Zählen in der Region "Amerika"', 'Zählen in der Region „Amerika“.')).toBe(true);
+    expect(sentenceMatches('خارج سويسرا, احسب النقرات.', 'خارج سويسرا، احسب النقرات.')).toBe(true);
+    expect(sentenceMatches('在瑞士以外,统计你的网站Marrow Lane上的点击.', '在瑞士以外，统计你的网站 Marrow Lane 上的点击。')).toBe(true);
+    expect(sentenceMatches('在瑞士以外，统计点击。', '在瑞士以外，统计你的网站 Marrow Lane 上的点击。')).toBe(false);
   });
 });
 

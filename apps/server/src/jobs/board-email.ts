@@ -18,12 +18,21 @@
  * Which cards: the board's `table-query` cards that say one number (`single-
  * metric`, `metric+delta`), or the ones `board_options.figures` names, in the
  * board's order.
+ *
+ * WHICH PERIOD. A card that follows the board's period control is read over
+ * the email's own span (`board_options.period`: the 7 or 30 days before the
+ * day it is sent, or the month before; the 7 days when unset), on its
+ * database's clock, and held against the span before it, as the board holds
+ * it. A card with a window of its own keeps it, as it does on the board.
  */
 import {
+  BOARD_EMAIL_PERIOD_DEFAULT,
   BOARD_EMAIL_RECIPIENTS_MAX,
+  connectionTenantConfig,
   pagesRepo,
   settingsRepo,
   usersRepo,
+  type BoardEmailPeriod,
   type MetaDb,
   type Page,
   type ReportBoardOptions,
@@ -34,6 +43,7 @@ import { queryDescriptorSchema, type QueryDescriptor } from '@adminium/engine/co
 
 import type { ConnectionManager } from '../connections/manager.js';
 import { BOARD_EMAIL_TEMPLATE_KEY, enqueueEmail, type EmailLogger } from '../email/send.js';
+import { venueClock } from '../crud/venue-time.js';
 import { AppError } from '../errors.js';
 import { recipientLocale, translatorFor } from '../i18n/server-i18n.js';
 import { businessZone } from '../notifications/notify.js';
@@ -92,6 +102,39 @@ export function assertBoardEmailSize(recipients: number, figures: number): void 
   if (recipients > BOARD_EMAIL_RECIPIENTS_MAX || recipients * figures > BOARD_EMAIL_READS_MAX) throw new BoardEmailTooBigError(recipients, figures);
 }
 
+/** The first and last day an email's period covers (`YYYY-MM-DD`, both in) on a clock, sent at `at`. */
+export function emailPeriodDays(period: BoardEmailPeriod, at: Date, zone: string): { from: string; to: string } {
+  const today = Date.parse(`${venueClock(at, zone).day}T00:00:00Z`);
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  if (period === 'month-before') {
+    const first = new Date(today);
+    const start = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1);
+    const end = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1) - 86_400_000;
+    return { from: day(start), to: day(end) };
+  }
+  const n = period === '30-days-before' ? 30 : 7;
+  return { from: day(today - n * 86_400_000), to: day(today - 86_400_000) };
+}
+
+/**
+ * A card as the email reads it: one that follows the board's period control
+ * (`window.param`) is given the email's span as that control's value, its
+ * "compare with" left to the card (the span before, unless it says other); the
+ * descriptor says `v: 2`, the version the span's words need. A card with a
+ * window of its own is read as it is.
+ */
+export function figureOverPeriod(descriptor: QueryDescriptor, days: { from: string; to: string }): { descriptor: QueryDescriptor; params: Record<string, unknown> | undefined; follows: boolean } {
+  const param = descriptor.window?.param;
+  if (param === undefined) return { descriptor, params: undefined, follows: false };
+  // A figure that follows the board's "compare with" is held against the same span before, as the mail says.
+  const compare = descriptor.window?.compareParam;
+  return {
+    descriptor: { ...descriptor, v: Math.max(descriptor.v ?? 1, 2) } as QueryDescriptor,
+    params: { [param]: `${days.from}..${days.to}`, ...(compare === undefined ? {} : { [compare]: 'prior' }) },
+    follows: true,
+  };
+}
+
 /** One card as one recipient reads it. */
 export interface RecipientFigure {
   id: string;
@@ -99,6 +142,8 @@ export interface RecipientFigure {
   value: number | null;
   /** With a figure it is compared with: how far it moved; null otherwise. */
   deltaPct: number | null;
+  /** It was read over the email's period (it follows the board's), not a window of its own. */
+  follows: boolean;
 }
 
 /** What one recipient's email carries, or why they get none. */
@@ -111,29 +156,57 @@ export interface RecipientBoard {
   figures: RecipientFigure[];
   /** The cards they may not read (or that could not be read): named in one line. */
   leftOut: { id: string; title: string }[];
+  /** The days the cards that follow the board's period were read over, when any was; null otherwise. */
+  period: { from: string; to: string } | null;
 }
 
 /** The board as one recipient may read it now. */
-export async function boardForRecipient(meta: MetaDb, manager: ConnectionManager, page: Page, figures: readonly BoardEmailFigure[], userId: string, at: Date): Promise<RecipientBoard> {
+export async function boardForRecipient(
+  meta: MetaDb,
+  manager: ConnectionManager,
+  page: Page,
+  figures: readonly BoardEmailFigure[],
+  userId: string,
+  at: Date,
+  period: BoardEmailPeriod = BOARD_EMAIL_PERIOD_DEFAULT,
+): Promise<RecipientBoard> {
   const user = await usersRepo(meta).findById(userId);
-  if (user === null || user.status === 'suspended' || user.status === 'sample') return { userId, name: user?.name ?? null, email: user?.email ?? null, skipped: 'gone', figures: [], leftOut: [] };
+  if (user === null || user.status === 'suspended' || user.status === 'sample') return { userId, name: user?.name ?? null, email: user?.email ?? null, skipped: 'gone', figures: [], leftOut: [], period: null };
   const set = await resolvePermissionSet(meta, { kind: 'user', id: user.id, label: user.name });
   const mayOpen = permissionSetAllows(set, `page:${page.id}:view`) || permissionSetAllows(set, 'system:pages:manage');
-  if (!mayOpen) return { userId, name: user.name, email: user.email, skipped: 'board', figures: [], leftOut: [] };
+  if (!mayOpen) return { userId, name: user.name, email: user.email, skipped: 'board', figures: [], leftOut: [], period: null };
   const shown: RecipientFigure[] = [];
   const leftOut: { id: string; title: string }[] = [];
+  // The email's days on each database's own clock, as the board reads its figures.
+  const daysOn = new Map<string, { from: string; to: string }>();
+  let read: { from: string; to: string } | null = null;
   for (const figure of figures) {
+    const connectionId = figure.descriptor.connectionId;
+    let days = daysOn.get(connectionId);
+    if (days === undefined) {
+      days = emailPeriodDays(period, at, (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC');
+      daysOn.set(connectionId, days);
+    }
+    const over = figureOverPeriod(figure.descriptor, days);
     try {
-      const shaped = (await readDescriptorAs(meta, manager, { userId: user.id, connectionId: figure.descriptor.connectionId, descriptor: figure.descriptor, at })) as { value?: unknown; deltaPct?: unknown };
+      const shaped = (await readDescriptorAs(meta, manager, { userId: user.id, connectionId, descriptor: over.descriptor, at, params: over.params })) as { value?: unknown; deltaPct?: unknown };
       const value = typeof shaped.value === 'number' && Number.isFinite(shaped.value) ? shaped.value : null;
       const deltaPct = typeof shaped.deltaPct === 'number' && Number.isFinite(shaped.deltaPct) ? shaped.deltaPct : null;
-      shown.push({ id: figure.id, title: figure.title, value, deltaPct });
+      shown.push({ id: figure.id, title: figure.title, value, deltaPct, follows: over.follows });
+      if (over.follows) read ??= days;
     } catch {
       // Not theirs to read, or not readable now: named, never shown.
       leftOut.push({ id: figure.id, title: figure.title });
     }
   }
-  return { userId, name: user.name, email: user.email, skipped: null, figures: shown, leftOut };
+  return { userId, name: user.name, email: user.email, skipped: null, figures: shown, leftOut, period: read };
+}
+
+/** The email's days as one line, in the recipient's way of writing dates ("1–7 Dec 2026"). */
+export function periodLine(days: { from: string; to: string }, locale: string): string {
+  const tag = locale.replace('_', '-');
+  const format = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return format.formatRange(new Date(`${days.from}T00:00:00Z`), new Date(`${days.to}T00:00:00Z`));
 }
 
 /** One card's line, in the recipient's way of writing numbers. */
@@ -175,7 +248,7 @@ export async function sendBoardEmail(deps: BoardEmailDeps, report: ScheduledRepo
   const link = await boardLink(deps.meta, page);
   const run: BoardEmailRun = { sent: 0, skipped: [], unsent: 0 };
   for (const userId of [...new Set(report.recipients)]) {
-    const board = await boardForRecipient(deps.meta, deps.manager, page, figures, userId, at);
+    const board = await boardForRecipient(deps.meta, deps.manager, page, figures, userId, at, report.boardOptions?.period ?? BOARD_EMAIL_PERIOD_DEFAULT);
     if (board.skipped !== null || board.email === null) {
       run.skipped.push({ userId, name: board.name, why: board.skipped ?? 'gone' });
       continue;
@@ -195,7 +268,8 @@ export async function sendBoardEmail(deps: BoardEmailDeps, report: ScheduledRepo
           name: board.name ?? '',
           board: page.title,
           sender: sender?.name ?? appName,
-          figures: [emptyLine, ...board.figures.map((figure) => figureLine(figure, locale))].filter((line) => line !== '').join('\n'),
+          // The days the figures that follow the board's period cover head the list.
+          figures: [board.period === null ? '' : periodLine(board.period, locale), emptyLine, ...board.figures.map((figure) => figureLine(figure, locale))].filter((line) => line !== '').join('\n'),
           leftOutLine,
           boardUrl: link,
         },

@@ -391,7 +391,12 @@ export default {
       "pickBoard": "Vælg en tavle",
       "card": "Tal",
       "pick": "Vælg et tal",
-      "none": "Denne tavle har ingen enkelttal"
+      "none": "Denne tavle har ingen enkelttal",
+      "direction": "Retning",
+      "above": "over",
+      "below": "under",
+      "change": "ændrer sig med %",
+      "line": "Grænse"
     }
   },
   "logs": {

@@ -88,6 +88,20 @@ export const FIGURE_JITTER_MAX_MS = 10 * 60_000;
 /** The notification a paused rule's saver is sent (a stable key, as `report.failed`). */
 export const FIGURE_PAUSED_KIND = 'automation.paused';
 
+/** Where a person's own alerts are listed (the Analytics place's "Your alerts"). */
+export const OWN_ALERTS_URL = '/analytics?alerts=1';
+
+/**
+ * A rule is a person's own alert ("Alert me" on a figure) when it watches a figure, that person saved it, and its one
+ * step is a notice to them alone. Anyone may hold such a rule without managing automations.
+ */
+export function isOwnAlert(rule: Automation, userId: string): boolean {
+  if (rule.trigger.kind !== 'figure' || rule.createdBy !== userId) return false;
+  const steps = rule.graph.nodes.filter((node) => node.kind === 'action');
+  const step = steps.length === 1 && steps[0]?.kind === 'action' ? steps[0].action : null;
+  return step !== null && step.kind === 'notification' && step.to !== null && 'users' in step.to && step.to.users.length === 1 && step.to.users[0] === userId;
+}
+
 export const figureCheckPayloadSchema = z.object({
   automationId: z.string().min(1),
   connectionId: z.string().min(1),
@@ -201,9 +215,10 @@ async function checkFigure(payload: FigureCheckPayload, ctx: JobHandlerContext, 
   const zone = (await connectionTenantConfig(deps.meta, trigger.connectionId))?.timezone ?? 'UTC';
   const day = venueClock(new Date(now), zone).day;
   const firedToday = before?.day === day ? before.fired : 0;
+  const firedAt = before?.firedAt ?? null;
 
   const pause = async (reason: NonNullable<AutomationFigureState['paused']>, error: string, failures: number): Promise<Record<string, unknown>> => {
-    const state: AutomationFigureState = { value: before?.value ?? null, at: now, durationMs: before?.durationMs ?? 0, failures, error: error.slice(0, 500), day, fired: firedToday, paused: reason };
+    const state: AutomationFigureState = { value: before?.value ?? null, at: now, durationMs: before?.durationMs ?? 0, failures, error: error.slice(0, 500), day, fired: firedToday, firedAt, paused: reason };
     await rules.recordFigure(rule.id, { state, lastRunAt: now, pause: true });
     ctx.log('figure-check: paused', { automationId: rule.id, reason, error });
     if (rule.createdBy !== null) {
@@ -216,7 +231,8 @@ async function checkFigure(payload: FigureCheckPayload, ctx: JobHandlerContext, 
             title: `Rule paused: ${rule.name}`,
             body: error,
             entity: { automationId: rule.id, reason },
-            actionUrl: '/automations',
+            // A person's own alert is listed with their alerts; a rule made in Automations is opened there.
+            actionUrl: isOwnAlert(rule, rule.createdBy) ? OWN_ALERTS_URL : '/automations',
           },
           { hub: deps.hub, at: now },
         );
@@ -240,7 +256,7 @@ async function checkFigure(payload: FigureCheckPayload, ctx: JobHandlerContext, 
     if (error instanceof LostReadError || error instanceof ForbiddenError) return pause('lost-read', message, (before?.failures ?? 0) + 1);
     const failures = (before?.failures ?? 0) + 1;
     if (failures >= FIGURE_FAILURES_TO_PAUSE) return pause('failures', message, failures);
-    const state: AutomationFigureState = { value: before?.value ?? null, at: now, durationMs: Date.now() - started, failures, error: message.slice(0, 500), day, fired: firedToday, paused: null };
+    const state: AutomationFigureState = { value: before?.value ?? null, at: now, durationMs: Date.now() - started, failures, error: message.slice(0, 500), day, fired: firedToday, firedAt, paused: null };
     await rules.recordFigure(rule.id, { state, lastRunAt: now });
     ctx.log('figure-check: read failed', { automationId: rule.id, failures, error: error instanceof Error ? error.message : String(error) });
     return { automationId: rule.id, checked: false, failures };
@@ -251,7 +267,7 @@ async function checkFigure(payload: FigureCheckPayload, ctx: JobHandlerContext, 
   const side = sideOf(value, trigger.line, watched, rule.figureSide);
   const crossed = side === watched && rule.figureSide !== watched;
   const runs = crossed && firedToday < FIGURE_RUNS_A_DAY;
-  const state: AutomationFigureState = { value, at: now, durationMs, failures: 0, error: null, day, fired: firedToday + (runs ? 1 : 0), paused: null };
+  const state: AutomationFigureState = { value, at: now, durationMs, failures: 0, error: null, day, fired: firedToday + (runs ? 1 : 0), firedAt: runs ? now : firedAt, paused: null };
   if (side === rule.figureSide) {
     await rules.recordFigure(rule.id, { state, lastRunAt: now });
     return { automationId: rule.id, checked: true, value, side, ran: false };
