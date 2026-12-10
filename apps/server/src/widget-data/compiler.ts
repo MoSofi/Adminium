@@ -472,7 +472,7 @@ export function calendarBounds(
 }
 
 /** A span of the venue's wall clock, and how far back "the span before" starts. */
-interface WallSpan {
+export interface WallSpan {
   startWall: Date;
   endWall: Date;
   step: { unit: PeriodUnit; n: number };
@@ -481,6 +481,12 @@ interface WallSpan {
 /** A span's instants on the venue's clock, and those of the span it is held against. */
 function wallBounds(span: WallSpan, compare: CompareWith, timezone: string): { start: Date; end: Date; priorStart: Date; priorEnd: Date } {
   const at = (wall: Date) => wallTimeToInstant(spellNaive(wall), timezone) ?? wall;
+  const { priorStart, priorEnd } = priorWalls(span, compare);
+  return { start: at(span.startWall), end: at(span.endWall), priorStart: at(priorStart), priorEnd: at(priorEnd) };
+}
+
+/** The wall span a span is held against: the one before it, or the same a year back (visitor figures read it as days). */
+export function priorWalls(span: WallSpan, compare: CompareWith): { priorStart: Date; priorEnd: Date } {
   const { startWall, endWall, step } = span;
   const month = step.unit === 'month' || step.unit === 'quarter' || step.unit === 'year';
   let priorStart: Date;
@@ -497,7 +503,7 @@ function wallBounds(span: WallSpan, compare: CompareWith, timezone: string): { s
     const whole = endWall.getUTCDate() === 1 && endWall.getUTCHours() === 0 && endWall.getUTCMinutes() === 0;
     priorEnd = whole ? shiftMonthsClamped(endWall, -months) : shiftPeriods(shiftMonthsClamped(shiftPeriods(endWall, 'day', -1), -months), 'day', 1);
   }
-  return { start: at(startWall), end: at(endWall), priorStart: at(priorStart), priorEnd: at(priorEnd) };
+  return { priorStart, priorEnd };
 }
 
 /**
@@ -1289,6 +1295,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   }
   if (descriptor.kind === 'leave-figures' || descriptor.leave !== undefined) {
     reject('`leave` belongs to a `leave-figures` binding, answered from the table\'s leave rows.', { kind: descriptor.kind });
+  }
+  if (descriptor.kind === 'visitor-figures' || descriptor.visitors !== undefined) {
+    reject('`visitors` belongs to a `visitor-figures` binding, answered from the visitor counts, not compiled into a query.', { kind: descriptor.kind });
   }
   if (descriptor.counts !== undefined && descriptor.shape !== 'record-list') {
     reject('`counts` sits beside the rows of a "record-list".', { shape: descriptor.shape });

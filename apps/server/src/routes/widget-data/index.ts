@@ -57,6 +57,8 @@ import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
 import { figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
+import { answerVisitorFigures } from '../../widget-data/visitor-figures.js';
+import { readsCountedTable } from '../analytics/visitors.js';
 import {
   linkFiltersBody,
   linkFiltersReply,
@@ -182,12 +184,25 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
+    // Whether a reader sees a kind of visitor counts whose things are rows: V0's own rule.
+    const tableKindCheck = readsCountedTable(meta, app);
     async function runDescriptor(
       request: FastifyRequest,
       descriptor: QueryDescriptor,
       params: Record<string, unknown> | undefined,
     ): Promise<QueryOutcome> {
       const connectionId = descriptor.connectionId;
+      /*
+       * What strangers saw: answered from the visitor counts, never from a
+       * source (`widget-data/visitor-figures.ts`). The connection, when the
+       * board names one, is only whose clock the period is read on.
+       */
+      if (descriptor.kind === 'visitor-figures') {
+        if (connectionId !== '') await manager.mustFind(connectionId);
+        const timezone = connectionId === '' ? 'UTC' : ((await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC');
+        const shaped = await answerVisitorFigures({ descriptor, params: params ?? {}, request, meta, tableKindCheck, timezone, now: deps.now?.() ?? new Date() });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
       await manager.mustFind(connectionId);
       const locale = await readerLocale(request);
       // As this person reads it: a column their role does not show is refused by name, and never a card's.

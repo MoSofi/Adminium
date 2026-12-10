@@ -232,7 +232,7 @@ export const leaveFiguresSchema = z
  *
  * - 1 (or no `v`): everything before plan 89;
  * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
- *   `30d`, `month`, `last-month` and a custom range.
+ *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`.
  */
 export const DESCRIPTOR_VERSION = 2;
 
@@ -251,7 +251,7 @@ export const queryDescriptorSchema = z.object({
    * read without the word it does not know.
    */
   v: z.number().int().min(1).max(99).optional(),
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -403,6 +403,26 @@ export const queryDescriptorSchema = z.object({
    * its key, `target` and `cover`, with the team's own line under `totals`).
    */
   team: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'visitor-figures'` — what strangers saw, as a card: views, views a
+   * day, the most seen things of one kind, where visitors came from, or the
+   * four visitor tiles as one card. Answered from the visitor counts to a
+   * holder of `system:analytics:view`, never compiled against a source:
+   * `connectionId` names whose venue clock the period is read on, and
+   * `source` is not read. Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/visitor-figures.ts`), not here: a browser only passes it on.
+   *
+   * - `figure`: `views` (`single-metric` or `metric+delta`), `series`
+   *   (`timeseries`), `tops` (`categorical`, of one kind), `breakdown`
+   *   (`categorical`, of one `dim`), `tiles` (`record`: `views`, `visitors`,
+   *   `formsSent`, `productViews`);
+   * - `kinds`, `installId`, `thing`, `place`: which counts (pages and site
+   *   pages when no kind is named);
+   * - `period` (a period of the page grammar; `30d` when absent) or `param`
+   *   (the page's period control); `compare` or `compareParam`.
+   */
+  visitors: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type QueryDescriptor = z.infer<typeof queryDescriptorSchema>;

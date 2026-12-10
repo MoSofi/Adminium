@@ -164,25 +164,7 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
         }
         const top = request.query.top ?? ANALYTICS_TOP_DEFAULT;
 
-        // Every install and kind with counts in the range, each decided on for this reader.
-        const asked = (await days.kindsIn({ from, to })).filter(
-          (one): one is ViewInstallKind & { kind: ViewKind } =>
-            KINDS.has(one.kind) && (request.query.installId === undefined || one.installId === request.query.installId) && (request.query.kind === undefined || one.kind === request.query.kind),
-        );
-        const allowed: (ViewInstallKind & { kind: ViewKind })[] = [];
-        const left: AnalyticsVisitorsReply['data']['left'] = [];
-        for (const one of asked) {
-          if (kindRule(one.kind) === 'grant') {
-            allowed.push(one);
-            continue;
-          }
-          // A kind whose things are rows: decided table by table (its places).
-          for (const place of await days.placesIn({ from, to, installId: one.installId, kind: one.kind })) {
-            const reason = await tableKindCheck(request, { installId: one.installId, kind: one.kind, place });
-            if (reason === null) allowed.push({ ...one, place });
-            else left.push({ installId: one.installId, kind: one.kind, place, reason });
-          }
-        }
+        const { allowed, left, whole: facetsOf } = await visibleCounts(meta, request, tableKindCheck, { from, to, installId: request.query.installId, kind: request.query.kind });
 
         const series = (await days.series({ from, to, of: allowed })).filter((point): point is typeof point & { kind: ViewKind } => KINDS.has(point.kind));
         const totals = new Map<ViewKind, number>();
@@ -193,10 +175,6 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
         }
 
         // Where visitors came from: over the installs and kinds read whole (a kind of rows with a table left out gives none).
-        const whole = new Map<string, { installId: string; kind: ViewKind }>();
-        for (const one of allowed) whole.set(JSON.stringify([one.installId, one.kind]), { installId: one.installId, kind: one.kind });
-        for (const one of left) whole.delete(JSON.stringify([one.installId, one.kind]));
-        const facetsOf = [...whole.values()];
         const facets = viewFacetsRepo(meta);
         const breakdowns: AnalyticsVisitorsReply['data']['breakdowns'] = [];
         for (const { dim, views } of (await facets.totals({ from, to, of: facetsOf })).sort((a, b) => FACET_DIMS.indexOf(a.dim) - FACET_DIMS.indexOf(b.dim))) {
@@ -233,6 +211,43 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
       },
     );
   };
+}
+
+/**
+ * The installs and kinds with counts from `from` to `to` that a reader may
+ * see, each decided on (a kind of rows table by table, its places), the ones
+ * left out and why, and those read `whole` (no place of the kind left out):
+ * what the Visitors tab and a visitor figure on a board (`widget-data/visitor-figures.ts`) both read.
+ */
+export async function visibleCounts(
+  meta: MetaDb,
+  request: FastifyRequest,
+  tableKindCheck: TableKindCheck,
+  opts: { from: string; to: string; installId?: string | undefined; kind?: ViewKind | undefined },
+): Promise<{ allowed: (ViewInstallKind & { kind: ViewKind })[]; left: AnalyticsVisitorsReply['data']['left']; whole: { installId: string; kind: ViewKind }[] }> {
+  const days = viewDaysRepo(meta);
+  const { from, to } = opts;
+  const asked = (await days.kindsIn({ from, to })).filter(
+    (one): one is ViewInstallKind & { kind: ViewKind } => KINDS.has(one.kind) && (opts.installId === undefined || one.installId === opts.installId) && (opts.kind === undefined || one.kind === opts.kind),
+  );
+  const allowed: (ViewInstallKind & { kind: ViewKind })[] = [];
+  const left: AnalyticsVisitorsReply['data']['left'] = [];
+  for (const one of asked) {
+    if (kindRule(one.kind) === 'grant') {
+      allowed.push(one);
+      continue;
+    }
+    // A kind whose things are rows: decided table by table (its places).
+    for (const place of await days.placesIn({ from, to, installId: one.installId, kind: one.kind })) {
+      const reason = await tableKindCheck(request, { installId: one.installId, kind: one.kind, place });
+      if (reason === null) allowed.push({ ...one, place });
+      else left.push({ installId: one.installId, kind: one.kind, place, reason });
+    }
+  }
+  const whole = new Map<string, { installId: string; kind: ViewKind }>();
+  for (const one of allowed) whole.set(JSON.stringify([one.installId, one.kind]), { installId: one.installId, kind: one.kind });
+  for (const one of left) whole.delete(JSON.stringify([one.installId, one.kind]));
+  return { allowed, left, whole: [...whole.values()] };
 }
 
 /**

@@ -117433,7 +117433,8 @@
                           "team-figures",
                           "booking-occupancy",
                           "calendar-connections",
-                          "leave-figures"
+                          "leave-figures",
+                          "visitor-figures"
                         ]
                       },
                       "connectionId": {
@@ -118255,6 +118256,13 @@
                           "type": "string"
                         },
                         "additionalProperties": {}
+                      },
+                      "visitors": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
                       }
                     },
                     "required": [
@@ -118480,7 +118488,8 @@
                                 "team-figures",
                                 "booking-occupancy",
                                 "calendar-connections",
-                                "leave-figures"
+                                "leave-figures",
+                                "visitor-figures"
                               ]
                             },
                             "connectionId": {
@@ -119297,6 +119306,13 @@
                               "additionalProperties": false
                             },
                             "team": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "visitors": {
                               "type": "object",
                               "propertyNames": {
                                 "type": "string"
