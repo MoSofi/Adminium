@@ -9,7 +9,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { emailSendGate, isHostedPlanSurface, llmAffordances } from './capabilities.js';
+import { isHostedPlanSurface } from './capabilities.js';
+import { emailSendGate, llmAffordances } from './capabilityGates.js';
 import { trialState } from '../trial/TrialStrips.js';
 
 describe('emailSendGate — email row', () => {

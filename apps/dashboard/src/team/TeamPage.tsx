@@ -55,7 +55,7 @@ import {
 import { tagForLocale, type LocaleId } from '@adminium/i18n';
 
 import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
-import { emailSendGate, useCapabilities } from '../app/capabilities.js';
+import { emailSendGate, useCapabilities } from '../app/capabilityGates.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { PageSurface } from '../shell/PageSurface.js';
 import { t } from '../i18n/t.js';

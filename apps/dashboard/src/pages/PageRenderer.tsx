@@ -44,7 +44,7 @@ import { hrefForPage, hrefForRecord } from '../app/links.js';
 import { requestIdForError, stateIdForError } from '../app/query.js';
 import { t } from '../i18n/t.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
-import { rememberedListView } from './listView.js';
+import { rememberedListView } from './listViewMemory.js';
 import {
   PageSurface,
   resolvePagePadding,

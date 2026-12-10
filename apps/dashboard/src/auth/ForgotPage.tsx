@@ -23,10 +23,10 @@ import { useState } from 'react';
 import { ForgotPasswordForm, ForgotSentState } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
-import { emailSendGate, useCapabilities, type FeatureGate } from '../app/capabilities.js';
+import { emailSendGate, useCapabilities, type FeatureGate } from '../app/capabilityGates.js';
 import { t } from '../i18n/t.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
-import { forgotPassword } from './authApi.js';
+import { forgotPassword } from './authFlows.js';
 import { useSignInNames } from './signInOptions.js';
 
 /** No answer from `/system/info` ⇒ no claim about SMTP; behave as we always did. */

@@ -25,6 +25,14 @@
   },
   "history": [
     {
+      "when": "2026-12-10",
+      "by": "drawing the toasts from their own chunk, fetched when the browser is first idle and drawn from the first toast on (the queue stays in the entry), and taking out of the entry what only later screens read: the Analytics place's address check, the menu's choice-list and submenu parts, the list's filters, the step-up and password-reset requests, the capability gates and the logo upload",
+      "from": 261005,
+      "measured": "259,240 bytes (253.2 KiB gz), down from 262,704 measured on the same tree before the moves: 3,464 bytes gz out of the entry. The ratchet is NOT lowered (it stays 261,005): the margin is 1,765 bytes, under the 2,000 the ratchet is lowered by.",
+      "why": "The Analytics place, its Visitors tab and their menus had put the entry 1,699 bytes over the ratchet (the deferred-key gate, failing first, had hidden it). Attributed through the entry's source map before (`5e2b57c4d`, 259,743) and after: the route's `search.ts` -> `period.ts` +3,457 raw (a bundler keeps a module whole, so the period's grammar came with the check); `DropdownMenu.js` +1,158 raw (the choice-list item and the submenu, now `DropdownMenuMore.tsx`); `Toast.js` 2,608 raw, drawn only once something is toasted (`toastDurations.ts` keeps the queue's defaults apart). Then, by the same whole-module rule, eager modules whose other exports only later screens import: `linkFilters.ts` and `listView.ts` (the renderer reads only `listViewMemory.ts`), `authApi.ts` (`authFlows.ts`), `capabilities.ts` (`capabilityGates.ts`), `branding.ts` (`brandingLogo.ts`). Left in: radix's submenu code (+670 raw, the widgets' Download menu draws it) and 16 namespace loaders in `lazy.js` (+1,040 raw).",
+      "cost": "One chunk more on the first idle moment (the toasts' view); a toast queued before it lands waits in the queue with its time held, and is drawn and announced when it does. The \"Notifications\" region now appears with the first toast."
+    },
+    {
       "when": "2026-12-09",
       "by": "loading the `projectAction` and `views` groups of `common` (a page's project actions and saved views, read only by the page screens) with those screens, in `en-us/common-deferred`",
       "from": 261005,

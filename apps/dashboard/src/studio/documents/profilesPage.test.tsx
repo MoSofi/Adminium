@@ -45,8 +45,8 @@ vi.mock('../../automations/api.js', () => ({ automationsApi: { sources: () => so
 
 /* Step 6 asks the deployment whether it can send anything at all. */
 const capabilities = vi.hoisted(() => ({ smtpConfigured: true }));
-vi.mock('../../app/capabilities.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../app/capabilities.js')>()),
+vi.mock('../../app/capabilityGates.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../app/capabilityGates.js')>()),
   useCapabilities: () => ({
     flags: { smtpConfigured: capabilities.smtpConfigured, networkFeaturesAllowed: true },
     resolved: true,

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageActionsProvider, usePageAssistant } from '../shell/PageActionsProvider.js';
 import { PageAssistantButton } from '../shell/PageAssistantButton.js';
 import { makeBootstrap, makeCrudEnvelope } from '../test/fixtures.js';
-import { rememberListView } from './listView.js';
+import { rememberListView } from './listViewMemory.js';
 import { TemplateMount } from './PageRenderer.js';
 import { AppToastProvider } from './toasts.js';
 

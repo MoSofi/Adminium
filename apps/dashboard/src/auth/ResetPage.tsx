@@ -12,7 +12,7 @@ import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
 import { setupStateQuery } from '../setup/setupState.js';
-import { resetPassword } from './authApi.js';
+import { resetPassword } from './authFlows.js';
 
 /** `auth.passwordMinLength`'s registry floor: what a page that has not heard the policy yet asks for. */
 const POLICY_FLOOR = 8;

@@ -14,7 +14,7 @@ import { t } from '../i18n/t.js';
 import { useBranding } from '../shell/BrandMark.js';
 import { addressSurface } from './addressSurface.js';
 import { AuthScreenLayout } from './AuthScreenLayout.js';
-import { clearChallenge, readChallenge, verify2fa } from './authApi.js';
+import { clearChallenge, readChallenge, verify2fa } from './authFlows.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
 import { screensOnlyLanding } from './screensLanding.js';
 import { StaffHandover } from './StaffHandover.js';

@@ -36,7 +36,8 @@ import {
   type Tone,
 } from '@adminium/ui';
 
-import { llmAffordances, systemInfoQuery } from '../../app/capabilities.js';
+import { systemInfoQuery } from '../../app/capabilities.js';
+import { llmAffordances } from '../../app/capabilityGates.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { connectionsQuery } from '../hub/connectionsQuery.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
