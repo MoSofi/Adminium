@@ -429,11 +429,13 @@ describe.each(LEGS)('customer surfaces over the public API — %s', (dialect, av
       const res = await config(host);
       expect(res.statusCode, res.body).toBe(200);
       const { now: _now, ...data } = (res.json() as { data: Record<string, unknown> & { refs: Record<string, unknown> } }).data;
-      const { now: _openNow, refs: openRefs, ...openRest } = open.data;
+      // Where the customer side is counted (`door`) belongs to an open surface only: nothing is counted behind a closed one.
+      const { now: _openNow, refs: openRefs, door: _door, ...openRest } = open.data;
       const kept = Object.fromEntries(Object.entries(openRefs).filter(([, entry]) => (entry as { everySurface?: boolean }).everySurface === true));
       // The legal pages and the cancellation: the zone, the currency, and nothing of the catalogue or the way in.
       expect(Object.keys(kept).sort()).toEqual([ref('notices'), ref('withdrawals')].sort());
       expect(data).toEqual({ ...openRest, claim: null, documents: { create: false }, refs: kept });
+      expect(open.data['door']).toBeDefined();
     }
     // A gated surface answers its whole config, as it did: its page draws the sign-in from it.
     expect(((await config('members.example')).json() as { data: { claim: unknown } }).data.claim).not.toBeNull();
