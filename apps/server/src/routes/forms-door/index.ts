@@ -122,6 +122,7 @@ import { directionOf, type XHead } from '../x-door/head.js';
 import { xPages, type XPageWords } from '../x-door/page.js';
 import type { ViewCounter } from '../../views/counter.js';
 import type { VisitorDoor } from '../../views/visitor.js';
+import type { Choices } from '../../views/choice.js';
 import type { LandingCatalog } from '../../landing/catalog.js';
 import { mayPreview } from '../x-door/preview-reader.js';
 
@@ -149,6 +150,8 @@ export interface FormsDoorDeps {
   views?: Pick<ViewCounter, 'count'> | undefined;
   /** "Per visitor": the banner's words, the visitor's cookie and the join; absent, nothing of it. */
   visitors?: VisitorDoor | undefined;
+  /** What a visitor said and what they are asked here (plan 89 C3): sent with the form's read as `choice`. */
+  choices?: Pick<Choices, 'block'> | undefined;
   /** The landing pages a form block's `?on=` names (`landing/catalog.ts`); absent, `on` names no place. */
   landing?: Pick<LandingCatalog, 'formBlockOn'> | undefined;
   now?: () => number;
@@ -377,10 +380,13 @@ export function formsDoorRoutes(deps: FormsDoorDeps): FastifyPluginAsyncZod {
       deps.views?.count({ installId: live.installId, kind: place === null ? 'form-page' : 'form-opened', thing: live.id, place: place ?? '', request, framed: frame });
       // The banner on a form's own page only: never in a frame (the block says nothing there), never for a form block a landing page draws.
       const visitor = deps.visitors === undefined || request.query.on !== undefined ? {} : await deps.visitors.block(request, { language, framed: frame });
+      // What this visitor is asked here, decided for them (never cached: an `/x/` answer is `no-store`); not in a frame or a block.
+      const choice = deps.choices === undefined || frame || request.query.on !== undefined ? {} : { choice: deps.choices.block(request, 'forms') };
       return {
         state: 'live',
         ...shared,
         ...visitor,
+        ...choice,
         // With the app's own boxes for texts, unticked, under the questions: only where the form fills the number they are about.
         form: { ...(await withEnding(request, strangerForm(live.form, language), live.connectionId)), ...(await textBoxesOf(live, language)) },
         today: await businessToday(meta, live.connectionId, now()),

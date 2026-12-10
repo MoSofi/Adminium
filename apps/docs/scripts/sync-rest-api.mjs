@@ -44,6 +44,11 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  analytics:
+    'What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came ' +
+    'from, about how many different visitors each day had and the months kept forever; what is counted about them ' +
+    '(read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one ' +
+    'place’s history; and what one signed-in customer looked at, under the privacy people grant',
   leave:
     'One door to leave data on an app’s leave table: a request’s card for whoever has a part in it, deciding '+
     'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+

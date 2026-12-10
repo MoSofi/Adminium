@@ -28,12 +28,19 @@
  * them once more at its next flush (`counter.ts`).
  */
 import {
+  CHOICE_GROUPS,
   SIGNAL_IDS,
+  groupSnapshot,
   oldLevelOf,
   presetOf,
   settingsRepo,
   viewDaysRepo,
   viewFacetsRepo,
+  viewLedgerRepo,
+  customerActivityRepo,
+  viewMonthsRepo,
+  viewSaltsRepo,
+  viewVisitorsRepo,
   FACET_DIMS,
   FACET_MEASURE,
   visitorsRepo,
@@ -46,10 +53,13 @@ import {
   type VisitorsGone,
 } from '@adminium/meta';
 
+import { visitWordingDigest } from '@adminium/legal-kit';
+
 import { privacyNoticeReady } from '../privacy/business.js';
-import { kindsOfDoor } from './counter.js';
+import { dayIn, kindsOfDoor } from './counter.js';
 import type { TrackingLevel } from './level.js';
 import { trackingSnapshot } from './signals.js';
+import { wordingVersion } from './wording.js';
 
 /** "Per visitor" asked for while the privacy notice is not set. */
 export class PerVisitorNeedsNotice extends Error {
@@ -176,7 +186,18 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
   if ((await settings.get('privacy.viewCountsMonths')) !== after.signals.views.months) await settings.set('privacy.viewCountsMonths', after.signals.views.months, write);
   if ((await settings.get('privacy.visitsMonths')) !== after.signals.perVisitor.months) await settings.set('privacy.visitsMonths', after.signals.perVisitor.months, write);
   const deleted = await signalChanged(meta, before, after);
+  await showGroupWords(meta, after, opts.at);
   return { before, after, deleted, countingSince };
+}
+
+/**
+ * The words each banner group shows under a setting, in the ledger (N8): a version never seen opens from `at`, and the
+ * group's older version closes. Every writer of the setting calls it, and so does every start.
+ */
+export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, at: number): Promise<void> {
+  const ledger = viewLedgerRepo(meta);
+  // Each version kept with the version of the words it showed (C4).
+  for (const group of CHOICE_GROUPS) await ledger.show(group, wordingVersion(tracking, group), { ...groupSnapshot(tracking, group), wording: visitWordingDigest(group) }, at);
 }
 
 /**
@@ -187,6 +208,8 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
 export async function signalChanged(meta: MetaDb, before: AnalyticsTracking, after: AnalyticsTracking): Promise<VisitorsGone | null> {
   const was = trackingSnapshot(before);
   const now = trackingSnapshot(after);
+  // A signed-in customer's activity turned off everywhere: what it kept goes with it (C6).
+  if (was.onAnywhere('customer') && !now.onAnywhere('customer')) await customerActivityRepo(meta).deleteAll();
   if (was.onAnywhere('perVisitor') && !now.onAnywhere('perVisitor')) return visitorsRepo(meta).deleteAll();
   if (now.onAnywhere('perVisitor')) {
     for (const door of ['pages', 'forms'] as const satisfies readonly DoorKey[]) {
@@ -226,22 +249,43 @@ export interface CountingSwept {
   viewFacets: number;
   visits: number;
   visitors: number;
+  /** Days of different visitors (V4) before the `visitors` measure's months. */
+  visitorDays: number;
+  /** Salts of days already ended in their install's zone (V4: the flush lets go of a counted install's at once). */
+  salts: number;
+  /** Monthly totals of installs removed since (V6's orphan sweep). */
+  monthsOrphaned: number;
+  /** A signed-in customer's looks past the `customer` measure's months (S6). */
+  activity: number;
 }
 
 /**
  * The daily sweep: view counts on days before `privacy.viewCountsMonths`,
- * where visitors came from before its measure's months (`source`, `campaign`),
+ * each breakdown before its measure's months (`source`, `campaign`, `country`, `device`, `language`, `referrer`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
- * were not seen since.
+ * were not seen since; a day's different visitors before the `visitors` months, and every salt of a day that has
+ * ended in its install's zone (V4); the months of an install removed since (V6); a customer's looks past the
+ * `customer` months (S6).
  */
-export async function sweepCounting(meta: MetaDb, at: number): Promise<CountingSwept> {
+export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId: string) => Promise<string> = async () => 'UTC'): Promise<CountingSwept> {
   const { signals } = await settingsRepo(meta).get('analytics.tracking');
   const viewDays = await viewDaysRepo(meta).purgeBefore(monthsBefore(at, signals.views.months));
+  const visitorDays = await viewVisitorsRepo(meta).purgeBefore(monthsBefore(at, signals.visitors.months));
+  // Every salt of a day that has ended where its install is, so nobody can make that day's hashes again.
+  const saltRepo = viewSaltsRepo(meta);
+  let salts = 0;
+  for (const installId of new Set((await saltRepo.held()).map((one) => one.installId))) {
+    salts += await saltRepo.forget(installId, dayIn(await zoneOf(installId).catch(() => 'UTC'), at));
+  }
   let viewFacets = 0;
-  for (const measure of ['source', 'campaign'] as const) {
+  for (const measure of [...new Set(Object.values(FACET_MEASURE))]) {
     viewFacets += await viewFacetsRepo(meta).purgeBefore(FACET_DIMS.filter((dim) => FACET_MEASURE[dim] === measure), monthsBefore(at, signals[measure].months));
   }
   const cutoff = Date.parse(`${monthsBefore(at, signals.perVisitor.months)}T00:00:00Z`);
   const gone = await visitorsRepo(meta).sweep(cutoff);
-  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors };
+  // Months are kept forever, but not those of an install removed since.
+  const alive = (await meta.db.selectFrom('adminium_manifests').select('id').execute()).map((row) => row.id);
+  const monthsOrphaned = await viewMonthsRepo(meta).deleteInstallsBut(alive);
+  const activity = await customerActivityRepo(meta).purgeBefore(Date.parse(`${monthsBefore(at, signals.customer.months)}T00:00:00Z`));
+  return { viewDays, viewFacets, visits: gone.visits, visitors: gone.visitors, visitorDays, salts, monthsOrphaned, activity };
 }

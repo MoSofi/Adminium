@@ -4,7 +4,9 @@
  * Super Admin reads every install's series, totals and top things; nobody without the grant reads anything; a
  * range is at most 400 days; one install and one kind narrow it; a removed install's counts still show, with no key.
  */
-import { manifestsRepo, viewDaysRepo, viewFacetsRepo } from '@adminium/meta';
+import { createHash } from 'node:crypto';
+
+import { addHash, emptySketch, manifestsRepo, viewDaysRepo, viewFacetsRepo, viewVisitorsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ANALYTICS_DAYS_MAX, ANALYTICS_VIEW_PERMISSION, kindRule, type AnalyticsVisitorsReply } from '../src/routes/analytics/visitors.js';
@@ -158,12 +160,53 @@ for (const engine of META_ENGINES) {
       expect((await read(s, 'owner', `from=2026-11-01&to=2026-11-03&top=1`)).breakdowns[0]!.values).toEqual([{ value: 'google', views: 6 }]);
     });
 
+    it('says about how many different visitors each day had, over the kinds read whole (V4)', async () => {
+      const sketch = (from: number, to: number) => {
+        const one = emptySketch();
+        for (let i = from; i < to; i += 1) addHash(one, createHash('sha256').update(String(i)).digest());
+        return one;
+      };
+      const visitors = viewVisitorsRepo(handle.meta);
+      await visitors.merge({ installId, kind: 'page', door: 'pages', day: '2026-11-01' }, sketch(0, 40));
+      await visitors.merge({ installId, kind: 'form-opened', door: 'pages', day: '2026-11-01' }, sketch(30, 50));
+      await visitors.merge({ installId, kind: 'page', door: 'pages', day: '2026-11-02' }, sketch(0, 3));
+      await visitors.merge({ installId, kind: 'row-view', door: 'app:visited', day: '2026-11-02' }, sketch(100, 200));
+      const data = await read(s, 'owner', 'from=2026-11-01&to=2026-11-03&kind=page');
+      // An estimate: about 3 % off.
+      expect(data.visitors.map((one) => one.day)).toEqual(['2026-11-01', '2026-11-02']);
+      expect(Math.abs(data.visitors[0]!.about - 40)).toBeLessThanOrEqual(2);
+      expect(data.visitors[1]!.about).toBe(3);
+      // Both kinds read: a day's page and form visitors united, one who saw both counted once.
+      const all = await read(s, 'owner', 'from=2026-11-01&to=2026-11-03');
+      expect(all.visitors[0]!.day).toBe('2026-11-01');
+      expect(Math.abs(all.visitors[0]!.about - 50)).toBeLessThanOrEqual(2);
+    });
+
+    it('shows the months kept forever, for a period older than the days (V6)', async () => {
+      await handle.meta.db
+        .insertInto('adminium_view_months')
+        .values([
+          { installId, kind: 'page', thing: 'home', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 30, visitorDays: 0 },
+          { installId, kind: 'page', thing: 'about', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 5, visitorDays: 0 },
+          { installId, kind: 'page', thing: '', place: '', door: 'pages', month: '2024-03', dim: '', value: '', views: 0, visitorDays: 21 },
+          { installId, kind: 'page', thing: '', place: '', door: 'pages', month: '2024-03', dim: 'source', value: 'google', views: 12, visitorDays: 0 },
+          { installId, kind: 'page', thing: 'home', place: '', door: 'pages', month: '2024-05', dim: '', value: '', views: 1, visitorDays: 0 },
+        ])
+        .execute();
+      const data = await read(s, 'owner', 'from=2024-03-10&to=2024-04-30');
+      expect(data.series).toEqual([]);
+      expect(data.history).toEqual([{ month: '2024-03', kind: 'page', views: 35, visitorDays: 21 }]);
+      expect((await read(s, 'owner', 'from=2024-03-01&to=2024-05-31&kind=form-opened')).history).toEqual([]);
+    });
+
     it('answers nothing for a range with no counts', async () => {
       const none = await read(s, 'owner', 'from=2025-01-01&to=2025-01-31');
       expect(none.series).toEqual([]);
       expect(none.tops).toEqual([]);
       expect(none.totals).toEqual([]);
       expect(none.breakdowns).toEqual([]);
+      expect(none.visitors).toEqual([]);
+      expect(none.history).toEqual([]);
     });
 
     it('refuses whoever does not hold the grant, and a stranger', async () => {

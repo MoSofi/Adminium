@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { TRACKING_OFF, settingsRepo, viewDaysRepo, visitorsRepo } from '@adminium/meta';
+import { TRACKING_OFF, addHash, emptySketch, settingsRepo, viewDaysRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo } from '@adminium/meta';
 
 import { changeCounting, changeKeeping, monthsBefore, PerVisitorNeedsNotice, startCounting, sweepCounting } from '../src/views/tracking.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -74,11 +74,35 @@ for (const engine of META_ENGINES) {
         { visitorId: 'b'.repeat(64), installId: 'mf', kind: 'page', thing: '7', at: Date.UTC(2026, 4, 17) },
         { visitorId: 'b'.repeat(64), installId: 'mf', kind: 'page', thing: '7', at: Date.UTC(2026, 4, 19) },
       ]);
-      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 1, viewFacets: 0, visits: 2, visitors: 1 });
+      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 1, viewFacets: 0, visits: 2, visitors: 1, visitorDays: 0, salts: 0, monthsOrphaned: 0, activity: 0 });
       expect(await visitors.find('b'.repeat(64))).not.toBeNull();
       // Kept for longer: nothing more goes.
       await changeKeeping(handle.meta, { views: 36 }, { by: null, at: NOW });
-      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, viewFacets: 0, visits: 0, visitors: 0 });
+      expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, viewFacets: 0, visits: 0, visitors: 0, visitorDays: 0, salts: 0, monthsOrphaned: 0, activity: 0 });
+    });
+
+    it('sweeps a day\'s visitors past their months, and every salt of a day ended in its install\'s zone (V4)', async () => {
+      const sketches = viewVisitorsRepo(handle.meta);
+      const one = emptySketch();
+      addHash(one, new Uint8Array(8).fill(7));
+      await sketches.merge({ installId: 'mf', kind: 'page', door: 'pages', day: '2025-10-17' }, one);
+      await sketches.merge({ installId: 'mf', kind: 'page', door: 'pages', day: '2025-10-18' }, one);
+      const salts = viewSaltsRepo(handle.meta);
+      const today = new Date(NOW).toISOString().slice(0, 10);
+      const yesterday = new Date(NOW - 86_400_000).toISOString().slice(0, 10);
+      for (const installId of ['mf', 'east', 'west']) {
+        await salts.saltOf(installId, yesterday);
+        await salts.saltOf(installId, today);
+      }
+      // At noon UTC: far east (UTC+14) the next day has begun, so today's salt goes too; at UTC−11 it is already today.
+      const zoneOf = async (installId: string) => (installId === 'east' ? 'Pacific/Kiritimati' : installId === 'west' ? 'Pacific/Pago_Pago' : 'UTC');
+      expect(await sweepCounting(handle.meta, NOW, zoneOf)).toMatchObject({ visitorDays: 1, salts: 4 });
+      expect(await salts.held()).toEqual([
+        { installId: 'mf', day: today },
+        { installId: 'west', day: today },
+      ]);
+      const left = await sketches.days({ from: '2025-01-01', to: '2026-12-31', of: [{ installId: 'mf', kind: 'page' }] });
+      expect(left).toEqual([{ day: '2025-10-18', about: 1 }]);
     });
   });
 }

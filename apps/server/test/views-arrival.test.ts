@@ -64,6 +64,7 @@ describe('folding where a visitor came from', () => {
     expect(arrivalOf(page({ url: '/menu?utm_source=News%20Letter&utm_campaign=Winter&x=1', referer: 'https://www.google.com/' }))).toEqual({
       source: 'google',
       utm: { source: 'news letter', medium: '(none)', campaign: 'winter' },
+      referrer: 'google',
     });
   });
 });
@@ -176,7 +177,7 @@ describe('the counter\'s facets', () => {
     counter.count({ installId: INSTALL, kind: 'site-page', thing: 'home', door: 'site:bakery', request: read() });
     // The next view of the same browser finds nothing held: counted, with no facets.
     counter.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: read() });
-    expect(counter.pending()).toEqual({ counts: 2, visits: 0, facets: 4 });
+    expect(counter.pending()).toEqual({ counts: 2, visits: 0, facets: 4, visitors: 0, activity: 0 });
     await counter.flush();
     // 22:50 UTC on 10 December is 11 December in Auckland.
     const base = { installId: INSTALL, kind: 'site-page', door: 'site:bakery', day: '2026-12-11', views: 1 };
@@ -212,7 +213,7 @@ describe('the counter\'s facets', () => {
       counter.count({ installId: INSTALL, kind: 'page', thing: `p${String(i % 1000)}`, request: read({ ip: ipOf(i) }) });
     }
     expect(counter.pending().facets).toBe(FACETS_MAX);
-    expect(errors.filter((error) => String(error).includes('sources are full'))).toHaveLength(1);
+    expect(errors.filter((error) => String(error).includes('breakdowns are full'))).toHaveLength(1);
     await counter.flush();
     expect(written.flat()).toHaveLength(FACETS_MAX);
     expect(counter.pending().facets).toBe(0);

@@ -6,9 +6,11 @@
  * the row's table as its place; the Analytics read shows it to the Super Admin. A row not found, a list, an entry not
  * marked, a read from another site or from a host no surface answers, and Tracking with views off count nothing.
  */
-import { rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
+import { publicSessionsRepo, rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { customerActivitySources, eraseCustomerActivity, findCustomerActivity } from '../src/privacy/customer-activity.js';
+import { generatePublicSessionToken } from '../src/public-api/keys.js';
 import { VIEW_COUNTS_FLUSH_NAME } from '../src/views/wiring.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -22,16 +24,18 @@ function shopManifest(): Record<string, unknown> {
     ...invoicingManifest([
       { ref: 'products', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+      { ref: 'customers', columns: [id, { ref: 'name', type: 'text', maxLength: 120 }, { ref: 'email', type: 'text', maxLength: 254, unique: true }] },
     ]),
     compatibility: { minAdminiumVersion: '0.3.97' },
     pages: [{ ref: 'studio-products', template: 'page-crud', title: { key: 't', fallback: 'Products' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'products' } }],
     publicAccess: [
       { table: 'products', methods: ['GET'], select: ['id', 'title'], counted: 'Products' },
       { table: 'notices', methods: ['GET'], select: ['id', 'title'] },
+      { table: 'customers', methods: ['GET'], select: ['name'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
     ],
     frontends: [
       { side: 'staff', kind: 'spa', entry: 'index.html' },
-      { side: 'customer', kind: 'spa', entry: 'index.html' },
+      { side: 'customer', kind: 'spa', entry: 'index.html', routes: { book: '/', visits: '/visits' } },
     ],
   };
 }
@@ -67,6 +71,9 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     await h.rows(`insert into ${h.real('notices')} (title) values ('Legal notice')`);
     const settings = settingsRepo(h.meta);
     await settings.set('analytics.tracking', trackingWith(['views', 'source', 'campaign'], Date.now()));
+    // Every measure beyond plain views waits for the privacy notice (plan 89 PL-8).
+    await settings.set('privacy.businessName', 'Studio Shop Ltd');
+    await settings.set('privacy.noticeUrl', 'https://shop.example/privacy');
     await settings.set('surfaces.domains', {
       'shop.example': { appKey: 'studio', side: 'customer' },
       // A host whose surface was taken away by hand: it serves nothing.
@@ -159,6 +166,144 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
       { dim: 'utm_campaign', views: 1, values: [] },
     ]);
     await h.meta.db.deleteFrom('adminium_view_facets').execute();
+  });
+
+  it.skipIf(!available)('keeps what a signed-in customer looked at only where they said yes, and shows it under the privacy grant (S6)', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'customer'], Date.now()));
+    await flush();
+    await h.rows(`insert into ${h.real('customers')} (name, email) values ('Ana', 'ana@shop.example')`);
+    const customerId = String((await h.rows(`select id from ${h.real('customers')} where email = 'ana@shop.example'`))[0]!['id']);
+    const minted = generatePublicSessionToken();
+    await publicSessionsRepo(h.meta).create({
+      keyId: (h.reply['publicAccess'] as { keyId: string }).keyId,
+      tokenHash: minted.tokenHash,
+      grants: JSON.stringify({ ref: `${h.real('customers')}_claimed`, column: 'id', value: Number(customerId) }),
+      expiresAt: Date.now() + 30 * 60_000,
+      level: 'verified',
+      kind: 'link',
+    });
+    // Their "yes" to linking what they look at to them, from the app's own page.
+    const said = await served.composed.app.inject({
+      method: 'POST',
+      url: '/x/choice',
+      remoteAddress: '10.11.0.1',
+      headers: { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME, 'content-type': 'application/json' },
+      payload: { door: 'app:studio', groups: { link: 'yes' } },
+    });
+    expect(said.statusCode, said.body).toBe(200);
+    const choice = ([] as string[]).concat(said.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    const look = (path: string, opts: { session?: string; choice?: string; address: string }) =>
+      served.composed.app.inject({
+        method: 'GET',
+        url: `/api/v1/public/records/${path}`,
+        remoteAddress: opts.address,
+        headers: served.headers(opts.session, { 'user-agent': CHROME, host: 'shop.example', 'sec-fetch-site': 'same-origin', ...(opts.choice === undefined ? {} : { cookie: opts.choice }) }),
+      });
+    expect((await look(`${h.real('products')}/1`, { session: minted.token, choice, address: '10.11.0.2' })).statusCode).toBe(200);
+    // No "yes" (asked, never answered), or no session: the view counts, the look is not kept.
+    expect((await look(`${h.real('products')}/2`, { session: minted.token, address: '10.11.0.3' })).statusCode).toBe(200);
+    expect((await look(`${h.real('products')}/2`, { choice, address: '10.11.0.4' })).statusCode).toBe(200);
+    await flush();
+    const rows = await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute();
+    expect(rows.map((row) => [row.entry, row.thing, row.claimedRow])).toEqual([[h.real('products'), '1', customerId]]);
+    expect((await counted()).reduce((sum, row) => sum + row.views, 0)).toBe(3);
+    // "Recently looked at": under the privacy grant (the Super Admin holds it); keyed by the customer's row.
+    const table = rows[0]!.claimedTable;
+    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { data: { thing: string; entry: string }[] }).data.map((one) => [one.entry, one.thing])).toEqual([[h.real('products'), '1']]);
+    const clerk = await usersRepo(h.meta).create({ email: 'clerk@studio.dev', name: 'Clerk', passwordHash: await adminPasswordHash() });
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'clerk@studio.dev', password: ADMIN_PASSWORD } });
+    expect(login.statusCode, login.body).toBe(200);
+    const refused = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie: sessionCookie(login.headers['set-cookie']) } });
+    expect(refused.statusCode).toBe(403);
+    expect(clerk.id).toEqual(expect.any(String));
+    // Their data (C6): found and erased by their row, in the database of the install the look was kept for.
+    const theirs = [{ connectionId: h.connectionId, table, key: customerId }];
+    expect((await findCustomerActivity(h.meta, theirs)).map((one) => one.thing)).toEqual(['1']);
+    expect(customerActivitySources(await findCustomerActivity(h.meta, theirs))[0]).toMatchObject({ kind: 'page-visits', count: 1, rows: [{ kind: 'row-view', page: '1' }] });
+    expect(await findCustomerActivity(h.meta, [{ ...theirs[0]!, connectionId: 'cn_other' }])).toEqual([]);
+    expect(await eraseCustomerActivity(h.meta, theirs)).toBe(1);
+    // Kept again, then their yes taken back: the next look they make signed in deletes what was kept of them.
+    expect((await look(`${h.real('products')}/2`, { session: minted.token, choice, address: '10.11.0.5' })).statusCode).toBe(200);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_customer_activity').select('thing').execute()).toEqual([{ thing: '2' }]);
+    const no = await served.composed.app.inject({
+      method: 'POST',
+      url: '/x/choice',
+      remoteAddress: '10.11.0.1',
+      headers: { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME, 'content-type': 'application/json', cookie: choice },
+      payload: { door: 'app:studio', groups: { link: 'no' } },
+    });
+    expect(no.statusCode, no.body).toBe(200);
+    const withdrawn = ([] as string[]).concat(no.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    expect((await look(`${h.real('products')}/1`, { session: minted.token, choice: withdrawn, address: '10.11.0.6' })).statusCode).toBe(200);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute()).toEqual([]);
+  });
+
+  it.skipIf(!available)('counts the screens a page says it showed and what it measured, only after a yes (S4, S8)', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    await h.meta.db.deleteFrom('adminium_view_facets').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'appScreens', 'measure'], Date.now()));
+    await flush();
+    // The page learns its door from its config, on its customer surface.
+    const config = await served.composed.app.inject({ method: 'GET', url: '/api/v1/public/config', headers: served.headers(undefined, { host: 'shop.example', 'user-agent': CHROME }) });
+    expect((config.json() as { data: { door?: string } }).data.door).toBe('app:studio');
+    const page = { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME };
+    const send = (payload: unknown, opts: { cookie?: string; address: string; headers?: Record<string, string> }) =>
+      served.composed.app.inject({
+        method: 'POST',
+        url: '/x/m',
+        remoteAddress: opts.address,
+        headers: { ...page, 'content-type': typeof payload === 'string' ? 'text/plain' : 'application/json', ...(opts.cookie === undefined ? {} : { cookie: opts.cookie }), ...opts.headers },
+        payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
+      });
+    const answer = async (measure: 'yes' | 'no') => {
+      const said = await served.composed.app.inject({ method: 'POST', url: '/x/choice', remoteAddress: '10.12.0.1', headers: { ...page, 'content-type': 'application/json' }, payload: { door: 'app:studio', groups: { measure } } });
+      expect(said.statusCode, said.body).toBe(200);
+      return ([] as string[]).concat(said.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    };
+    const screen = { door: 'app:studio', screen: 'book' };
+    // Without a yes, or from another site: refused.
+    expect((await send(screen, { address: '10.12.0.2' })).statusCode).toBe(403);
+    const yes = await answer('yes');
+    expect((await send(screen, { cookie: await answer('no'), address: '10.12.0.2' })).statusCode).toBe(403);
+    expect((await send(screen, { cookie: yes, address: '10.12.0.2', headers: { origin: 'http://elsewhere.example', 'sec-fetch-site': 'cross-site' } })).statusCode).toBe(403);
+    // Counted: a screen, a screen with what the page measured, a screen sent as text (`sendBeacon`).
+    expect((await send(screen, { cookie: yes, address: '10.12.0.3' })).statusCode).toBe(204);
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 1300, time: 45_000, scroll: 80 }, { cookie: yes, address: '10.12.0.3' })).statusCode).toBe(204);
+    expect((await send(JSON.stringify(screen), { cookie: yes, address: '10.12.0.4' })).statusCode).toBe(204);
+    // Unknown things: answered 204, nothing written.
+    for (const unknown of [{ door: 'app:studio', screen: 'admin' }, { door: 'app:elsewhere', screen: 'book' }, { door: 'pages', screen: 'book' }, { door: 'not a door' }, 'not json']) {
+      expect((await send(unknown, { cookie: yes, address: '10.12.0.5' })).statusCode).toBe(204);
+    }
+    // At most 2 KiB.
+    expect((await send({ ...screen, padding: 'x'.repeat(2100) }, { cookie: yes, address: '10.12.0.6' })).statusCode).toBe(413);
+    await flush();
+    const days = await h.meta.db.selectFrom('adminium_view_days').selectAll().execute();
+    expect(days.map((row) => [row.kind, row.thing, Number(row.views)]).sort()).toEqual([
+      ['app-screen', 'book', 2],
+      ['app-screen', 'visits', 1],
+    ]);
+    const facets = await h.meta.db.selectFrom('adminium_view_facets').selectAll().execute();
+    expect(facets.map((row) => [row.kind, row.door, row.dim, row.value, Number(row.views)]).sort()).toEqual([
+      ['app-screen', 'app:studio', 'scroll', '75-99', 1],
+      ['app-screen', 'app:studio', 'time', '30s-1m', 1],
+      ['app-screen', 'app:studio', 'width', '1024-1439', 1],
+    ]);
+    // Screens counted, the measures not, where only app screens are on.
+    await h.meta.db.deleteFrom('adminium_view_facets').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'appScreens'], Date.now()));
+    await flush();
+    // What is asked changed, so the yes given to the old words no longer holds: asked again.
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 300 }, { cookie: yes, address: '10.12.0.7' })).statusCode).toBe(403);
+    expect((await send({ door: 'app:studio', screen: 'visits', width: 300 }, { cookie: await answer('yes'), address: '10.12.0.7' })).statusCode).toBe(204);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_view_facets').selectAll().execute()).toEqual([]);
+    expect((await h.meta.db.selectFrom('adminium_view_days').select(['thing', 'views']).where('thing', '=', 'visits').execute()).map((row) => Number(row.views))).toEqual([2]);
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
   });
 
   it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {

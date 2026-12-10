@@ -2984,6 +2984,60 @@ export interface AdminiumViewDaysTable {
   views: number;
 }
 
+/** Wave 0169 — one door's different visitors of one day, as a HyperLogLog sketch (base64; `view-sketch.ts`). */
+export interface AdminiumViewVisitorsTable {
+  installId: string;
+  kind: string;
+  door: string;
+  day: string;
+  sketch: string;
+}
+
+/** Wave 0171 — one counted look of a signed-in customer at a row (plan 89 S6). */
+export interface AdminiumCustomerActivityTable {
+  id: string;
+  installId: string;
+  /** The entry's ref. */
+  entry: string;
+  /** The customer's own row: its table and key. */
+  claimedTable: string;
+  claimedRow: string;
+  /** The row looked at, its key as text. */
+  thing: string;
+  at: number;
+}
+
+/** Wave 0170 — monthly totals kept forever (plan 89 V6): a thing's views, a door's visitor-days, or one value of where visitors came from. */
+export interface AdminiumViewMonthsTable {
+  installId: string;
+  kind: string;
+  /** `''` on a door's and a dimension's rows. */
+  thing: string;
+  place: string;
+  /** `''` for a thing of an install removed since. */
+  door: string;
+  /** `YYYY-MM`. */
+  month: string;
+  /** `''` on a thing's and a door's rows. */
+  dim: string;
+  value: string;
+  views: number;
+  visitorDays: number;
+}
+
+/** Wave 0170 — the last day rolled into the months. */
+export interface AdminiumViewRollupTable {
+  name: string;
+  rolledThrough: string;
+}
+
+/** Wave 0169 — one install's random salt of one day: deleted as soon as the day has ended in the business's zone. */
+export interface AdminiumViewSaltsTable {
+  installId: string;
+  day: string;
+  salt: string;
+}
+
 /**
  * Wave 0164 — a board's Insights lines (plan 89 D4): one row per board and figure, the board's own row with figure `''`.
  */
@@ -3030,6 +3084,25 @@ export interface AdminiumViewFacetsTable {
   dim: string;
   value: string;
   views: number;
+}
+
+/** Wave 0168 — one version of a visitor banner group's words (plan 89 N8): when it was shown, and what it covered. */
+export interface AdminiumViewLedgerTable {
+  choiceGroup: string;
+  version: string;
+  fromAt: number;
+  toAt: number | null;
+  /** JSON as text: the setting's part the version covered. */
+  snapshot: string;
+}
+
+/** Wave 0168 — how many said yes and no to one version of a group's words, on one day (UTC). */
+export interface AdminiumViewLedgerDaysTable {
+  choiceGroup: string;
+  version: string;
+  day: string;
+  yesCount: number;
+  noCount: number;
 }
 
 /** Wave 0097 — a visitor who said yes to "Per visitor": a keyed hash of their cookie's random id, never the id. */
@@ -3378,6 +3451,13 @@ export interface MetaDB {
   adminium_view_facets: AdminiumViewFacetsTable;
   adminium_insights: AdminiumInsightsTable;
   adminium_board_changes: AdminiumBoardChangesTable;
+  adminium_view_ledger: AdminiumViewLedgerTable;
+  adminium_view_ledger_days: AdminiumViewLedgerDaysTable;
+  adminium_view_salts: AdminiumViewSaltsTable;
+  adminium_view_visitors: AdminiumViewVisitorsTable;
+  adminium_view_months: AdminiumViewMonthsTable;
+  adminium_view_rollup: AdminiumViewRollupTable;
+  adminium_customer_activity: AdminiumCustomerActivityTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3532,6 +3612,13 @@ export const META_TABLE_NAMES = [
   'adminium_view_facets',
   'adminium_insights',
   'adminium_board_changes',
+  'adminium_view_ledger',
+  'adminium_view_ledger_days',
+  'adminium_view_salts',
+  'adminium_view_visitors',
+  'adminium_view_months',
+  'adminium_view_rollup',
+  'adminium_customer_activity',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

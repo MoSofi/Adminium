@@ -377,7 +377,7 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
     expect(await enquiries()).toEqual([]);
   });
 
-  it.skipIf(!available)('asks the origin check of every send', async () => {
+  it.skipIf(!available)('asks the origin check of every send, and of every page seen', async () => {
     await installed();
     const configs: unknown[] = [];
     const views = createPublicViews(h.meta);
@@ -406,7 +406,11 @@ describe.each(LEGS)('a site\'s form — %s', (dialect, available) => {
       }),
     );
     await door.ready();
-    expect(configs).toEqual([expect.objectContaining({ csrf: 'origin', rateLimitBucket: 'sites-door' })]);
+    // Every POST the door takes asks the origin check: a form's send, and a page's `seen` (its own bucket).
+    expect(configs).toHaveLength(2);
+    expect(configs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ csrf: 'origin', rateLimitBucket: 'sites-door' }), expect.objectContaining({ csrf: 'origin', rateLimitBucket: 'sites-seen' })]),
+    );
   });
 });
 

@@ -522,4 +522,28 @@ describe.each(LEGS)('visitor counting at the forms door — %s', (dialect, avail
     expect(refused.statusCode, refused.body).toBe(404);
     expect((refused.json() as Doc).state).toBe('unavailable');
   });
+
+  it.skipIf(!available)('leaves out an address range, a query parameter and signed-in staff, whose session the door lets go of (C5)', async () => {
+    const settings = settingsRepo(h.meta);
+    const before = await settings.get('analytics.tracking');
+    await settings.set('analytics.tracking', { ...before, leaveOut: { ...before.leaveOut, ranges: ['203.0.113.0/24', '2001:db8::/32'], staff: true, queryParams: ['internal'] } });
+    // The counter reads the setting again at its flush.
+    await flush();
+    const at = await total('form-page', '41');
+    await read('/x/forms/api/showroom-visit', { ip: '203.0.113.7' });
+    await read('/x/forms/api/showroom-visit', { ip: '2001:db8::5' });
+    await read('/x/forms/api/showroom-visit?internal=1');
+    await read('/x/forms/api/showroom-visit', { headers: { referer: `${ORIGIN}/x/forms/showroom-visit?Internal` } });
+    // Signed in on the same host: the door runs as a stranger, but staff are left out.
+    const staff = await read('/x/forms/api/showroom-visit', { cookie: owner });
+    expect(staff.statusCode).toBe(200);
+    await flush();
+    expect(await total('form-page', '41')).toBe(at);
+    // Anyone else still counts.
+    await read('/x/forms/api/showroom-visit', { ip: '192.0.2.44' });
+    await flush();
+    expect(await total('form-page', '41')).toBe(at + 1);
+    await settings.set('analytics.tracking', before);
+    await flush();
+  });
 });

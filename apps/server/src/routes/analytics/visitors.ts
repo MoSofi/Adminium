@@ -25,6 +25,13 @@
  *    words may name a person): it stays in the total alone. A kind whose
  *    things are rows gives its breakdowns only where none of its tables was
  *    left out for this reader.
+ *  - `visitors`: about how many different visitors each day had (V4, N13),
+ *    over the same installs and kinds as `breakdowns`: an estimate from a
+ *    sketch (about 3 % off), and per day only (a day's salt hashes one person
+ *    apart on two days, so no range figure is given).
+ *  - `history`: the months the range touches, kept forever (V6), per month
+ *    and kind: views and visitor-days, decided on for this reader as the
+ *    days are. A period older than the days' keeping shows here alone.
  *
  * `/api/v1/views` (an add-on's own funnel read, one install's things by key)
  * is a different door and stays as it is (WD-6).
@@ -37,7 +44,7 @@
  * also asks for that table's read, whole, as `/api/v1/views` does: a reader
  * held to some rows is not told the keys of the others ({@link kindRule}).
  */
-import { FACET_DIMS, SIGNAL_IDS, manifestsRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, type MetaDb, type SignalId, type ViewInstallKind } from '@adminium/meta';
+import { FACET_DIMS, SIGNAL_IDS, manifestsRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewMonthsRepo, viewVisitorsRepo, type MetaDb, type SignalId, type ViewInstallKind } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -94,6 +101,13 @@ export const analyticsVisitorsReply = z.object({
     installs: z.array(z.object({ installId: z.string(), key: z.string().nullable(), kind: z.enum(['app', 'add-on']).nullable() })),
     left: z.array(z.object({ installId: z.string(), kind: z.enum(VIEW_KINDS), place: z.string(), reason: z.enum(LEFT_REASONS) })),
     breakdowns: z.array(z.object({ dim: z.enum(FACET_DIMS), views: z.number(), values: z.array(z.object({ value: z.string(), views: z.number() })) })),
+    /** About how many different visitors each day had (V4: an estimate, about 3 % off; none for a range: N13). */
+    visitors: z.array(z.object({ day: z.string(), about: z.number() })),
+    /**
+     * The months the range touches, kept forever (V6): per month and kind, the views and the visitor-days (each day's
+     * "about", summed: never people). A month shows once its days are rolled, three days after each day.
+     */
+    history: z.array(z.object({ month: z.string(), kind: z.enum(VIEW_KINDS), views: z.number(), visitorDays: z.number() })),
   }),
 });
 export type AnalyticsVisitorsReply = z.infer<typeof analyticsVisitorsReply>;
@@ -110,6 +124,7 @@ export function kindRule(kind: ViewKind): 'grant' | 'table' {
     case 'form-opened':
     case 'form-sent':
     case 'site-page':
+    case 'app-screen':
       return 'grant';
     case 'row-view':
       return 'table';
@@ -133,6 +148,11 @@ const KINDS: ReadonlySet<string> = new Set(VIEW_KINDS);
 
 function dayNumber(day: string): number {
   return Date.parse(`${day}T00:00:00Z`);
+}
+
+/** Each install, kind and place once (a grant kind is read whole, with no place). */
+function dedupe<T extends { installId: string; kind: string; place?: string }>(list: readonly T[]): T[] {
+  return [...new Map(list.map((one) => [JSON.stringify([one.installId, one.kind, one.place ?? null]), one])).values()];
 }
 
 const NO_SECRETS = {
@@ -181,6 +201,30 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
           breakdowns.push({ dim, views, values: (await facets.tops({ from, to, dim, of: facetsOf, limit: top, least: FACET_FEW })).map((row) => ({ value: row.value, views: row.views })) });
         }
 
+        // A day's different visitors: over the same installs and kinds, each day's doors united (an estimate: "about").
+        const visitors = await viewVisitorsRepo(meta).days({ from, to, of: facetsOf });
+
+        // The months kept forever: their own installs and kinds, each decided on for this reader as the days are.
+        const months = viewMonthsRepo(meta);
+        const monthRange = { fromMonth: from.slice(0, 7), toMonth: to.slice(0, 7) };
+        const monthsOf: { installId: string; kind: ViewKind; place?: string }[] = [];
+        for (const one of await months.kindsIn(monthRange)) {
+          if (!KINDS.has(one.kind) || (request.query.installId !== undefined && one.installId !== request.query.installId) || (request.query.kind !== undefined && one.kind !== request.query.kind)) continue;
+          const kind = one.kind as ViewKind;
+          if (kindRule(kind) === 'grant') monthsOf.push({ installId: one.installId, kind });
+          else if ((await tableKindCheck(request, { installId: one.installId, kind, place: one.place })) === null) monthsOf.push({ installId: one.installId, kind, place: one.place });
+        }
+        const history = new Map<string, AnalyticsVisitorsReply['data']['history'][number]>();
+        for (const point of await months.series({ ...monthRange, of: dedupe(monthsOf) })) {
+          if (!KINDS.has(point.kind)) continue;
+          const id = `${point.month}|${point.kind}`;
+          const held = history.get(id);
+          if (held !== undefined) {
+            held.views += point.views;
+            held.visitorDays += point.visitorDays;
+          } else history.set(id, { month: point.month, kind: point.kind as ViewKind, views: point.views, visitorDays: point.visitorDays });
+        }
+
         const manifests = manifestsRepo(meta, NO_SECRETS);
         const installs: AnalyticsVisitorsReply['data']['installs'] = [];
         for (const installId of new Set(tops.map((one) => one.installId))) {
@@ -206,6 +250,8 @@ export function analyticsVisitorsRoutes(deps: AnalyticsVisitorsDeps): FastifyPlu
             installs,
             left,
             breakdowns,
+            visitors,
+            history: [...history.values()],
           },
         };
       },

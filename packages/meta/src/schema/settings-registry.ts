@@ -1133,6 +1133,14 @@ export const SETTINGS_REGISTRY = {
   // only; SQLite has no way to stop a statement and refuses the heavy figures instead. Instance state: what one
   // server's databases bear says nothing of another's.
   'analytics.queryMs': def<number>(z.number().int().min(2_000).max(60_000), 10_000, 'How long one figure may run on its source, in ms (2–60 s)'),
+  // The privacy-notice paragraph for counting visits the admin last copied (plan 89 C4): its version, when, by whom.
+  // Tracking says "Your notice paragraph is out of date" while the paragraph built now has another version. Instance
+  // state, not portable: another server's switches make another paragraph.
+  'analytics.noticeCopied': def<{ version: string; at: number; by: string | null } | null>(
+    z.object({ version: z.string().regex(/^n-[0-9a-f]{16}$/), at: z.number().int().nonnegative(), by: z.string().max(64).nullable() }).strict().nullable(),
+    null,
+    'The privacy-notice paragraph for counting visits last copied: its version, when and by whom',
+  ),
   // When counting last started: set the first time counting is on (on boot,
   // when unset) and each time it goes up from Off. What "Counting started on"
   // reads, since a day with no views has no row. Instance state: not portable.

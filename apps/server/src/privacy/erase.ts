@@ -92,6 +92,7 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import { eraseChatRows, findChatRows, type TheirRow } from './chat-transcripts.js';
 import { eraseFoundPeopleRows, findFoundPeopleRows, type FoundPersonRows } from './found-people.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { eraseCustomerActivity, findCustomerActivity } from './customer-activity.js';
 import { erasePageVisits, findPageVisits } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
 import type { AnswerFilesRemover } from '../forms/answers.js';
@@ -491,7 +492,8 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (ticks > 0) goes.push({ kind: 'consent-confirmations', count: ticks });
   const textRecords = (texts?.inboundEvents ?? 0) + (texts?.deliveries ?? 0) + (texts?.marketing ?? 0) + (texts?.conversations ?? 0);
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
-  const visits = byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0;
+  // "Pages they saw": by the address, and what they looked at signed in, by their rows (S6).
+  const visits = (byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0) + (await findCustomerActivity(deps.meta, theirRows(rows))).length;
   if (visits > 0) goes.push({ kind: 'page-visits', count: visits });
   // Their invitations to customer surfaces, by the address alone.
   const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
@@ -692,6 +694,9 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     const gone = await erasePageVisits(meta, deps.secret, address);
     if (gone.visits > 0 || gone.visitors > 0) Object.assign(counts, { 'page-visits': gone.visits, visitors: gone.visitors });
   }
+  // What they looked at signed in as a customer, kept under their rows (S6): with the rows.
+  const looks = await eraseCustomerActivity(meta, theirRows(rows));
+  if (looks > 0) counts['customer-activity'] = looks;
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
   if (deps.calendars !== undefined) {
     const told = await deps.calendars

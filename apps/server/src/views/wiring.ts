@@ -6,13 +6,16 @@
  * to the doors (`counter`, `visitors`), the pages' HTML (`arrivals`), the privacy routes (`counter`) and the
  * scheduler ({@link registerCountingSchedules}).
  */
-import { connectionTenantConfig, settingsRepo, viewDaysRepo, viewFacetsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, customerActivityRepo, settingsRepo, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../consent/keys.js';
+import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
+import { createChoices, type Choices } from './choice.js';
 import { createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
-import { startCounting, sweepCounting } from './tracking.js';
-import { createVisitorDoor, type VisitorDoor } from './visitor.js';
+import { rollMonths } from './months.js';
+import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
+import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
 
 /** Every minute: the counts and visits held in memory, written. */
 export const VIEW_COUNTS_FLUSH_NAME = 'view-counts-flush';
@@ -20,6 +23,10 @@ export const VIEW_COUNTS_FLUSH_CRON = '* * * * *';
 /** Daily: view counts and visits past their months (`privacy.viewCountsMonths`, `privacy.visitsMonths`). */
 export const VIEW_COUNTS_SWEEP_NAME = 'view-counts-sweep';
 export const VIEW_COUNTS_SWEEP_CRON = '55 3 * * *';
+
+/** Daily, before the sweep: each day three days behind rolled into its month, kept forever (V6). */
+export const VIEW_MONTHS_ROLL_NAME = 'view-months-roll';
+export const VIEW_MONTHS_ROLL_CRON = '35 3 * * *';
 
 /** How long an install's time zone is kept between reads. */
 const ZONE_KEEP_MS = 5 * 60_000;
@@ -43,6 +50,8 @@ export interface Counting {
   visitors: VisitorDoor;
   /** Where visitors came from, noted at a public page's HTML and taken at its first counted read. */
   arrivals: Arrivals;
+  /** What a visitor said (`adm_choice`), where they are, and what a page tells them about asking (C3). */
+  choices: Choices;
 }
 
 export interface CountingLogger {
@@ -51,20 +60,33 @@ export interface CountingLogger {
 }
 
 /** The counter and the visitor door, with the level read and when counting started set (see the header). */
-export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; now?: () => number }): Promise<Counting> {
+export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; trustProxy?: boolean; now?: () => number }): Promise<Counting> {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(meta);
   const views = viewDaysRepo(meta);
   const facets = viewFacetsRepo(meta);
   const kept = visitorsRepo(meta);
+  const salts = viewSaltsRepo(meta);
+  const sketches = viewVisitorsRepo(meta);
+  const activity = customerActivityRepo(meta);
   const ring = addressKeyRing(meta, deps.secret);
   let visitors: VisitorDoor | null = null;
   let arrivals: Arrivals | null = null;
+  let choices: Choices | null = null;
   const counter = createViewCounter({
     add: (count) => views.add(count),
     addFacets: (counts) => facets.add(counts),
     takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
+    // A signed-in customer's looks, where they said yes (S6).
+    addActivity: (rows) => activity.add(rows),
+    forgetActivity: (key) => activity.deleteClaimed(key),
+    // A day's different visitors (V4): the day's salt, the door's sketch, and yesterday's salt let go of.
+    visitors: {
+      saltOf: (installId, day) => salts.saltOf(installId, day),
+      merge: (key, sketch) => sketches.merge(key, sketch),
+      forget: (installId, today) => salts.forget(installId, today),
+    },
     // The rows of the "yes"es whose first counted view this is, then the visits (a visit of nobody kept is dropped).
     addVisits: async (list, newcomers) => {
       if (visitors !== null) await visitors.admit(newcomers);
@@ -75,11 +97,14 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     dropDoorVisits: (door) => kept.deleteVisitsOfKinds(kindsOfDoor(door)),
     zoneOf: zoneOfInstall(meta, now),
     readTracking: () => settings.get('analytics.tracking'),
+    readNoticeReady: () => privacyNoticeReady(meta),
+    askOf: (request, proof) => (choices === null ? { headers: request.headers, country: null, choice: {} } : choices.askOf(request, proof)),
     visitorOf: (request) => (visitors === null || request.protocol === undefined ? null : visitors.proofOf({ headers: request.headers as never, protocol: request.protocol })),
     now,
     onError: (error) => deps.log.warn({ err: error }, 'view counts could not be written; this minute is dropped'),
   });
-  arrivals = createArrivals({ snapshot: () => counter.snapshot(), now });
+  choices = createChoices({ key: visitorKey(deps.secret), snapshot: () => counter.snapshot(), trustProxy: deps.trustProxy === true });
+  arrivals = createArrivals({ snapshot: () => counter.snapshot(), askOf: (request) => choices!.askOf(request), now });
   visitors = createVisitorDoor({
     meta,
     secret: deps.secret,
@@ -91,7 +116,9 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
   });
   await startCounting(meta, now()).catch((error: unknown) => deps.log.warn({ err: error }, 'when counting started could not be written'));
   await counter.refresh().catch(() => counter.level());
-  return { counter, visitors, arrivals };
+  // The words each banner group shows now, in the ledger (a version never seen opens; the group's older one closes).
+  await showGroupWords(meta, counter.snapshot().tracking, now()).catch((error: unknown) => deps.log.warn({ err: error }, 'the banner groups\' words could not be written to the ledger'));
+  return { counter, visitors, arrivals, choices };
 }
 
 /** What `registerCountingSchedules` registers on. */
@@ -99,11 +126,20 @@ export interface CountingScheduler {
   registerSchedule: (name: string, cron: string, run: () => Promise<void>, opts?: { jitterMs?: number }) => void;
 }
 
-/** The minute flush and the daily sweep. */
+/** The minute flush, the daily roll into the months and the daily sweep. */
 export function registerCountingSchedules(scheduler: CountingScheduler, deps: { meta: MetaDb; counting: Counting; log: CountingLogger }): void {
   scheduler.registerSchedule(VIEW_COUNTS_FLUSH_NAME, VIEW_COUNTS_FLUSH_CRON, () => deps.counting.counter.flush(), { jitterMs: 2_000 });
+  scheduler.registerSchedule(
+    VIEW_MONTHS_ROLL_NAME,
+    VIEW_MONTHS_ROLL_CRON,
+    async () => {
+      const rolled = await rollMonths(deps.meta, Date.now());
+      if (rolled.days > 0) deps.log.info({ ...rolled }, 'view counts rolled into their months');
+    },
+    { jitterMs: 30_000 },
+  );
   scheduler.registerSchedule(VIEW_COUNTS_SWEEP_NAME, VIEW_COUNTS_SWEEP_CRON, async () => {
-    const swept = await sweepCounting(deps.meta, Date.now());
-    if (swept.viewDays > 0 || swept.viewFacets > 0 || swept.visits > 0 || swept.visitors > 0) deps.log.info({ ...swept }, 'view counts sweep');
+    const swept = await sweepCounting(deps.meta, Date.now(), zoneOfInstall(deps.meta));
+    if (Object.values(swept).some((n) => n > 0)) deps.log.info({ ...swept }, 'view counts sweep');
   });
 }

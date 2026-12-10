@@ -89,6 +89,7 @@ import { tagRoutes } from '../../security/route-audience.js';
 import { sitesEnabled } from '../../sites/document.js';
 import type { ViewCounter } from '../../views/counter.js';
 import type { VisitorDoor } from '../../views/visitor.js';
+import type { Choices } from '../../views/choice.js';
 import { jsonOf } from '../../forms/catalog.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { mayPreview } from '../x-door/preview-reader.js';
@@ -109,6 +110,8 @@ export interface PagesDoorDeps {
   views?: Pick<ViewCounter, 'count'> | undefined;
   /** "Per visitor": the banner's words and the visitor's cookie (`views/visitor.ts`); absent, nothing of it. */
   visitors?: Pick<VisitorDoor, 'block'> | undefined;
+  /** What a visitor said and what they are asked here (plan 89 C3): sent with the page's read as `choice`. */
+  choices?: Pick<Choices, 'block'> | undefined;
   networkFeatures: boolean;
   desktop: boolean;
   trustProxy: boolean;
@@ -350,7 +353,9 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
       deps.views?.count({ installId: live.installId, kind: 'page', thing: live.key, request });
       // The banner, at "Per visitor": a landing page is always the install's own page, never in a frame.
       const visitor = deps.visitors === undefined ? {} : await deps.visitors.block(request, { language: live.language, framed: false });
-      return { ...(await strangerBusiness(meta)), ...visitor, ...data };
+      // What this visitor is asked here, decided for them (never cached: an `/x/` answer is `no-store`).
+      const choice = deps.choices === undefined ? {} : { choice: deps.choices.block(request, 'pages') };
+      return { ...(await strangerBusiness(meta)), ...visitor, ...choice, ...data };
     });
 
     app.get('/x/pages/api/:slug/pictures/:file', { config: door, schema: { hide: true, params: pictureParams, querystring: pageQuery } }, async (request, reply) => {

@@ -10,7 +10,7 @@ import { join, relative } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { TRACKING_OFF, settingsRepo, trackingWith, visitorsRepo, type AnalyticsTracking } from '@adminium/meta';
+import { TRACKING_OFF, customerActivityRepo, settingsRepo, trackingWith, visitorsRepo, type AnalyticsTracking } from '@adminium/meta';
 
 import { createViewCounter, kindsOfDoor } from '../src/views/counter.js';
 import { signalChanged, startCounting, withLevel, writeTracking } from '../src/views/tracking.js';
@@ -117,6 +117,17 @@ for (const engine of META_ENGINES) {
       const everywhere = await writeTracking(handle.meta, withLevel(pagesOff, 'counts'), { by: null, at: T0 + 2 });
       expect(everywhere.deleted).toEqual({ visitors: 1, visits: 1 });
       expect(await signalChanged(handle.meta, pagesOff, pagesOff)).toBeNull();
+    });
+
+    it('deletes every customer\'s looks when their activity goes off everywhere (C6)', async () => {
+      const activity = customerActivityRepo(handle.meta);
+      const on = trackingWith(['views', 'customer'], T0);
+      await writeTracking(handle.meta, on, { by: null, at: T0 });
+      await activity.add([{ installId: INSTALL, entry: 'products', claimedTable: 't_customers', claimedRow: '7', thing: '1', at: T0 }]);
+      await writeTracking(handle.meta, trackingWith(['views', 'customer', 'source'], T0), { by: null, at: T0 + 1 });
+      expect(await activity.list({ claimedTable: 't_customers', claimedRow: '7' })).toHaveLength(1);
+      await writeTracking(handle.meta, trackingWith(['views'], T0), { by: null, at: T0 + 2 });
+      expect(await activity.list({ claimedTable: 't_customers', claimedRow: '7' })).toEqual([]);
     });
 
     it('counts what the setting says, and each process deletes a place\'s visits once more at its next flush', async () => {

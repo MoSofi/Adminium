@@ -26,20 +26,53 @@ import { affected } from './util.js';
 
 export { FACET_DIM_WIDTH, FACET_DOOR_WIDTH, FACET_VALUE_WIDTH };
 
-/** The dimensions, by the measure that writes them. */
-export const FACET_DIMS = ['source', 'utm_source', 'utm_medium', 'utm_campaign'] as const;
+/**
+ * The dimensions, by the measure that writes them: where visitors came from and their campaign (V3), the country
+ * (S1), the device type, browser and system (S2), the language (S3), the full referring address (S7), and what a
+ * page's script measured: its screen's width, the time on the page and how far it was scrolled, each a bucket (S4).
+ */
+export const FACET_DIMS = ['source', 'utm_source', 'utm_medium', 'utm_campaign', 'country', 'device', 'browser', 'os', 'language', 'referrer', 'width', 'time', 'scroll'] as const;
 export type FacetDim = (typeof FACET_DIMS)[number];
 
+/** The measures of `analytics.tracking` that write a dimension. */
+export type FacetMeasure = 'source' | 'campaign' | 'country' | 'device' | 'language' | 'referrer' | 'measure';
+
 /** Which measure of `analytics.tracking` writes and keeps each dimension. */
-export const FACET_MEASURE: Readonly<Record<FacetDim, 'source' | 'campaign'>> = {
+export const FACET_MEASURE: Readonly<Record<FacetDim, FacetMeasure>> = {
   source: 'source',
   utm_source: 'campaign',
   utm_medium: 'campaign',
   utm_campaign: 'campaign',
+  country: 'country',
+  device: 'device',
+  browser: 'device',
+  os: 'device',
+  language: 'language',
+  referrer: 'referrer',
+  width: 'measure',
+  time: 'measure',
+  scroll: 'measure',
 };
 
-/** The most values one install, kind, door, day and dimension keeps; the rest are `(other)`. */
-export const FACET_VALUES_MAX: Readonly<Record<FacetDim, number>> = { source: 500, utm_source: 200, utm_medium: 200, utm_campaign: 200 };
+/**
+ * The most values one install, kind, door, day and dimension keeps; the rest are `(other)`. Free text (a host, a
+ * campaign's words, a referring address) has a cap that matters; a closed list's cap is above its length.
+ */
+export const FACET_VALUES_MAX: Readonly<Record<FacetDim, number>> = {
+  source: 500,
+  utm_source: 200,
+  utm_medium: 200,
+  utm_campaign: 200,
+  country: 300,
+  device: 10,
+  browser: 10,
+  os: 10,
+  language: 200,
+  referrer: 500,
+  width: 10,
+  time: 10,
+  scroll: 10,
+};
 
 /** What a value past its cap is added to. */
 export const FACET_OTHER = '(other)';

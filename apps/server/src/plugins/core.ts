@@ -440,6 +440,10 @@ export const RATE_BUCKETS = {
   // minute leaves room for an office behind one address and stops a script
   // making visitors.
   'x-consent': { max: 30, timeWindowMs: 60_000, keyBy: 'ip' },
+  // What a page said it showed, and what its script measured (`POST /x/m`, plan 89 S4, S8), by network address: a
+  // screen change each, and one measure per page left. 120 a minute leaves room for an office clicking through an
+  // app; the signed "yes" is the real gate.
+  'x-measure': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
   // The Object page (`/m/o/`): a found person's link, by network address. Its own budget, so a campaign's burst of
   // unsubscribes never spends it; the signed link is the gate, and a press twice changes nothing.
   'object-page': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },

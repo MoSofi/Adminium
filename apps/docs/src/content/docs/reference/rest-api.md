@@ -107,6 +107,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 |---|---:|---|
 | `/api/v1/about/*` | 2 | Build version, edition, and the update check |
 | `/api/v1/add-ons/*` | 51 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
+| `/api/v1/analytics/*` | 7 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
 | `/api/v1/apps/*` | 89 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
@@ -153,7 +154,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
-| `/api/v1/pages/*` | 15 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
+| `/api/v1/pages/*` | 17 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
 | `/api/v1/payments/*` | 57 | Studio → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
@@ -168,7 +169,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/readyz` | 1 | Readiness — per-dependency verdicts, 503 when a dependency is down |
 | `/api/v1/report-documents/*` | 9 | Report templates and reports — the block documents behind the report builder, the starters, duplicates, and building a report from a template |
 | `/api/v1/roles/*` | 9 | RBAC roles, their permission sets, and which rows each reaches |
-| `/api/v1/scheduled-reports/*` | 4 | Recurring exports delivered on a schedule |
+| `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
 | `/api/v1/settings/*` | 15 | Instance settings — defaults, branding, email, security, telemetry |
@@ -267,6 +268,18 @@ POST /api/v1/add-ons/{key}/sample-data
 POST /api/v1/add-ons/{key}/sample-data/remove-plan
 POST /api/v1/add-ons/{key}/sample-data/remove
 GET /api/v1/add-ons/{key}/uninstall-plan
+```
+
+### `/analytics`
+
+```http
+GET /api/v1/analytics/visitors
+GET /api/v1/analytics/tracking
+PUT /api/v1/analytics/tracking
+DELETE /api/v1/analytics/history
+GET /api/v1/analytics/activity
+GET /api/v1/analytics/notice
+POST /api/v1/analytics/notice/copied
 ```
 
 ### `/api-docs`
@@ -974,6 +987,8 @@ DELETE /api/v1/option-lists/{key}
 ### `/pages`
 
 ```http
+GET /api/v1/pages/{pageId}/board-changes
+POST /api/v1/pages/{pageId}/board-changes/{changeId}/undo
 GET /api/v1/pages/{pageId}
 PATCH /api/v1/pages/{pageId}
 DELETE /api/v1/pages/{pageId}
@@ -1264,6 +1279,7 @@ GET /api/v1/scheduled-reports
 POST /api/v1/scheduled-reports
 PATCH /api/v1/scheduled-reports/{id}
 DELETE /api/v1/scheduled-reports/{id}
+POST /api/v1/scheduled-reports/board-preview
 ```
 
 ### `/schema-import`

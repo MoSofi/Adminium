@@ -12,6 +12,7 @@
  */
 
 export * from './ids.js';
+export * from './view-sketch.js';
 export * from './prefix.js';
 export * from './columns.js';
 export * from './connect.js';
