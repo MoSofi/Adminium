@@ -188,6 +188,12 @@ export default defineConfig({
               ],
             },
             {
+              label: 'Analytics',
+              items: [
+                { label: 'The Analytics place', link: '/guides/analytics/' },
+              ],
+            },
+            {
               label: 'Privacy',
               items: [
                 { label: "A person's data", link: '/guides/email/privacy/' },
