@@ -115,7 +115,7 @@ function stubFetch(): void {
         const next = replies.shift() ?? { status: 200, body: { state: 'sent' } };
         return json(next.body, next.status);
       }
-      if (url === '/x/sites/api/bakery/site') return json({ state: 'live', document: SITE, settings: { shop_hours: 'Mon–Fri 7:00–18:00\nSat 8:00–13:00', shop_address: '1 Mill Lane\nBrookfield', shop_phone: '+44 20 7946 0000' }, currency: 'GBP' });
+      if (url.split('?')[0] === '/x/sites/api/bakery/site') return json({ state: 'live', document: SITE, settings: { shop_hours: 'Mon–Fri 7:00–18:00\nSat 8:00–13:00', shop_address: '1 Mill Lane\nBrookfield', shop_phone: '+44 20 7946 0000' }, currency: 'GBP' });
       // Grouped, its groups in the app's order and each by the part's own order.
       if (url === '/x/sites/api/bakery/groups/products?by=category&order=name.desc') return json({ state: 'live', by: 'category', groups: [{ value: 'cake', rows: [ROWS[1]] }, { value: 'bread', rows: [ROWS[0]] }] });
       if (url === '/x/sites/api/bakery/rows/products') return json({ state: 'live', rows: ROWS, next: null });

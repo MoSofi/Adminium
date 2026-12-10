@@ -47,12 +47,16 @@ const SITE = {
 } as unknown as SiteDocument;
 
 let reply: { status: number; body: unknown } = { status: 200, body: { state: 'live', document: SITE } };
+/** The addresses each read named as the page it shows (`?at=`), in order. */
+let asked: (string | null)[] = [];
 
 function stubFetch(): void {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
-      if (String(input) !== '/x/sites/api/bakery/site') return new Response('{}', { status: 500 });
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname !== '/x/sites/api/bakery/site') return new Response('{}', { status: 500 });
+      asked.push(url.searchParams.get('at'));
       return new Response(JSON.stringify(reply.body), { status: reply.status });
     }),
   );
@@ -91,6 +95,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.head.replaceChildren();
   reply = { status: 200, body: { state: 'live', document: SITE } };
+  asked = [];
+});
+
+describe('a site\'s page counted', () => {
+  it('names the address it shows in its one read, and tells the door of a page shown again from the back-forward cache', async () => {
+    const beacons: [string, unknown][] = [];
+    vi.stubGlobal('navigator', { ...navigator, sendBeacon: (url: string, body: unknown) => beacons.push([url, body]) > 0 });
+    await show('/shop/our-menu');
+    expect(asked).toEqual(['our-menu']);
+    // A page shown again from the cache reads nothing: one beacon, with the page's id.
+    await act(async () => {
+      const again = new Event('pageshow') as PageTransitionEvent;
+      Object.defineProperty(again, 'persisted', { value: true });
+      window.dispatchEvent(again);
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+    });
+    expect(beacons).toEqual([['/x/sites/api/bakery/seen', JSON.stringify({ page: 'menu' })]]);
+  });
 });
 
 describe('a site\'s route', () => {

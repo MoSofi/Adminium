@@ -13,11 +13,17 @@ import { XApiError, type XBusiness } from '../api.js';
 /** A live site: its document, the app's settings it reads (as text), and the currency the install's money is in. */
 export type XSite = { state: 'live'; document: SiteDocument; settings?: Record<string, string>; currency?: string | null } | { state: 'unavailable'; business: XBusiness; accent: string };
 
-export async function fetchSite(app: string): Promise<XSite> {
-  const response = await fetch(`/x/sites/api/${encodeURIComponent(app)}/site`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+/** The site's published copy; `at` is the address after the site's base, which the door counts as the page it shows. */
+export async function fetchSite(app: string, at?: string): Promise<XSite> {
+  const response = await fetch(`/x/sites/api/${encodeURIComponent(app)}/site${at === undefined ? '' : `?at=${encodeURIComponent(at)}`}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
   if (!response.ok && response.status !== 404) throw new XApiError(response.status);
   const body = (await response.json()) as XSite;
   return response.status === 404 ? { state: 'unavailable', business: (body as { business: XBusiness }).business, accent: (body as { accent: string }).accent } : body;
+}
+
+/** A page shown again from the browser's back-forward cache, which reads nothing: told to the door, by the page's id. */
+export function sendSeen(app: string, page: string): void {
+  navigator.sendBeacon?.(`/x/sites/api/${encodeURIComponent(app)}/seen`, JSON.stringify({ page }));
 }
 
 /** A row as the door sends it: the columns its entry selects. */

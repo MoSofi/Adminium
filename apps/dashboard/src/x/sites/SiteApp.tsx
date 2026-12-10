@@ -44,7 +44,7 @@ import type { XBusiness } from '../api.js';
 import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
-import { fetchSite, type XSite } from './api.js';
+import { fetchSite, sendSeen, type XSite } from './api.js';
 import { addressOf, pagePath, placeAt, rowPath, siteHeadOf, type SiteHead } from './address.js';
 import { needsOf, priceListKey, readNeeds, type SiteData } from './data.js';
 import { siteIcon, siteMoney } from './icons.js';
@@ -112,7 +112,7 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
     if (place === null) return;
     setFailed(false);
     try {
-      const next = await fetchSite(place.head.app);
+      const next = await fetchSite(place.head.app, place.address);
       if (next.state === 'live') {
         const shown = siteShown(next.document, place.address, wanted(route));
         const page = shown === null ? null : pageToDraw(next.document, shown.page);
@@ -141,6 +141,15 @@ export function SiteApp({ route }: { route: Extract<XRoute, { kind: 'site' }> })
   const live = data?.state === 'live' ? data : null;
   const site = live === null ? null : live.document;
   const shown = site === null || place === null ? null : siteShown(site, place.address, wanted(route));
+  const shownPage = shown?.page;
+  // A page the browser shows again from its back-forward cache reads nothing: the door is told it was seen.
+  useEffect(() => {
+    if (place === null || shownPage === undefined) return;
+    const again = (event: PageTransitionEvent) => event.persisted && sendSeen(place.head.app, shownPage);
+    window.addEventListener('pageshow', again);
+    return () => window.removeEventListener('pageshow', again);
+  }, [shownPage]);
+
   if (live !== null && site !== null && place !== null && shown !== null) {
     const settings = live.settings ?? {};
     return (
