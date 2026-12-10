@@ -143,7 +143,9 @@ import { VisitBanner, VisitCountingLink } from '@adminiumjs/skin-kit/visits';
   history**, and **Change each choice**. Without a `VisitCountingLink`, the banner draws it under
   the page itself, so an answer can always be taken back.
 - **A yes counts at once.** After a yes to "Measure the site", `pageSeen` counts the next screen;
-  after a yes to "Link to my account", a signed-in customer's looks are kept on their row.
+  after a yes to "Remember me between visits", where the owner remembers visitors, the screens and
+  counted rows they see are kept on them (the visitor cookie is made on the customer side's own
+  host); after a yes to "Link to my account", a signed-in customer's looks are kept on their row.
 - **Nothing is drawn** off a customer surface, on a server before 0.3.97, while the server holds
   its words back, or when nothing asks or tells this visitor here. The parts that draw load as
   their own small chunk, with their look, only then.

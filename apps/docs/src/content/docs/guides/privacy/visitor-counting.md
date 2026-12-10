@@ -34,7 +34,7 @@ Tracking groups them by what they mean for a visitor.
 | Needs a small script | Screen, time and scroll | Screen width, time on a page and how far down they read, in ranges | Off |
 | | Clicks and outside links | Buttons and links you marked "Count clicks", and the sites they lead to | Off |
 | | App screens | Screens of your apps' customer sides, by name | Off |
-| Remembers a visitor | Per visitor, across visits | The pages one visitor saw, joined to them if they send a form; a cookie after a yes | Off |
+| Remembers a visitor | Per visitor, across visits | The pages, form pages and app screens and rows one visitor saw, joined to them if they send a form; a cookie after a yes | Off |
 | Linked to a customer | What a signed-in customer looked at | Kept on the customer's own record | Off |
 
 Everything is kept as totals per day, except the last two groups, which are about one person.
