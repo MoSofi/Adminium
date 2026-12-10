@@ -18,6 +18,7 @@
  * an older version counts nothing until the admin chooses again.
  */
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 
 import { z } from 'zod';
 
@@ -133,6 +134,20 @@ export type DoorKey = 'pages' | 'forms' | `site:${string}` | `app:${string}`;
 export const DOOR_KEY_RE = /^(?:pages|forms|(?:site|app):[a-z][a-z0-9-]{1,79})$/;
 
 /** The caps on the setting, so one value can never grow without bound. */
+/** A query parameter's name as Leave out takes it. */
+export const QUERY_PARAM_RE = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
+
+/** An IPv4 or IPv6 address, or a CIDR range of one (`203.0.113.0/24`, `2001:db8::/32`). */
+export function isRangeText(text: string): boolean {
+  const slash = text.indexOf('/');
+  const address = slash === -1 ? text : text.slice(0, slash);
+  const version = isIP(address);
+  if (version === 0) return false;
+  if (slash === -1) return true;
+  const prefix = text.slice(slash + 1);
+  return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128);
+}
+
 export const TRACKING_CAPS = { doors: 200, regions: 8, regionName: 60, countries: 60, ranges: 50, queryParams: 20 } as const;
 
 export interface SignalSetting {
@@ -204,10 +219,10 @@ const trackingV1Schema = z
       .max(TRACKING_CAPS.regions),
     leaveOut: z
       .object({
-        ranges: z.array(z.string().min(1).max(64)).max(TRACKING_CAPS.ranges),
+        ranges: z.array(z.string().min(1).max(64).refine(isRangeText, 'An address or a range, as 203.0.113.0/24 or 2001:db8::/32.')).max(TRACKING_CAPS.ranges),
         staff: z.boolean(),
         doors: z.array(doorKeySchema).max(TRACKING_CAPS.doors),
-        queryParams: z.array(z.string().min(1).max(64)).max(TRACKING_CAPS.queryParams),
+        queryParams: z.array(z.string().min(1).max(64).regex(QUERY_PARAM_RE, 'A query parameter\'s name: letters, digits, _ . - [ ].')).max(TRACKING_CAPS.queryParams),
         honourGpc: z.boolean(),
       })
       .strict(),

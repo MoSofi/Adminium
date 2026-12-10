@@ -26,6 +26,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { DoorKey } from '@adminium/meta';
 
 import { rateAddress } from '../public-api/limiter.js';
+import { isStaffRequest } from './leave-out.js';
 import { isKnownBot, isPrefetch } from './bots.js';
 import type { DecideRequest, TrackingSnapshot } from './signals.js';
 
@@ -213,6 +214,8 @@ export function createArrivals(deps: { snapshot: () => TrackingSnapshot; askOf?:
         if ((request.method ?? 'GET') !== 'GET' || doors.length === 0) return;
         // The decision first: nothing is read where no place of the page measures where visitors come from.
         const snap = deps.snapshot();
+        // Left out (C5): an address range is checked before any lookup; staff and query parameters with it.
+        if (snap.leaveOut.leaves(request) || (snap.leaveOut.staff && isStaffRequest(request))) return;
         // The visitor's own "no", Global Privacy Control, a region that asks: decided before anything is held (PL-11).
         const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(request) : { headers: request.headers, country: null, choice: {} };
         if (!doors.some((door) => (['source', 'campaign', 'referrer'] as const).some((measure) => snap.decide(measure, door, asked) === 'count'))) return;

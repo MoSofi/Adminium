@@ -96,6 +96,7 @@ import { ipv6Network, rateAddress } from '../public-api/limiter.js';
 import type { Arrival } from './arrival.js';
 import { isPrefetch, isKnownBot } from './bots.js';
 import { browserOf, deviceOf, languageOf, systemOf } from './facets.js';
+import { isStaffRequest } from './leave-out.js';
 import { TRACKING_LEVELS, type TrackingLevel } from './level.js';
 import { trackingSnapshot, type DecideRequest, type TrackingSnapshot } from './signals.js';
 import type { Newcomer, VisitorProof } from './visitor.js';
@@ -166,6 +167,8 @@ export interface CountedRequest {
   protocol?: 'http' | 'https' | undefined;
   /** The host it came on: a visitor's row keeps it. */
   host?: string | undefined;
+  /** The address asked for, path and query: a query parameter left out (C5) is read from it. */
+  url?: string | undefined;
 }
 
 /** One count, as a door asks for it. */
@@ -380,6 +383,8 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     if (!KINDS.has(kind) || thing === '' || thing.length > THING_MAX || place.length > THING_MAX) return;
     const door = doorOfKind(kind) ?? input.door;
     if (door === undefined) return;
+    // Left out (C5), before any lookup: an address range, a query parameter, signed-in staff.
+    if (snap.leaveOut.leaves(input.request) || (snap.leaveOut.staff && isStaffRequest(input.request))) return;
     // The visitor's cookie is their "yes" to being remembered, read only where remembering is on and never in a frame.
     // Only a page's and a form's views keep a visit: a site's and an app's visitors are asked nothing until the banner
     // is on their doors (C3).

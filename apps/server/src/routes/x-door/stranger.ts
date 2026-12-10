@@ -25,6 +25,8 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { markStaff } from '../../views/leave-out.js';
+
 /** Whether a request is a staff preview's read: the only one that keeps the session. */
 export function asksPreviewRead(request: Pick<FastifyRequest, 'method' | 'query'>): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
@@ -44,6 +46,8 @@ export function letGo(request: FastifyRequest): void {
 export function strangerDoor(app: FastifyInstance): void {
   app.addHook('onRequest', async (request) => {
     if (asksPreviewRead(request)) return;
+    // Signed-in staff are left out of counting where Tracking says so (C5): noted before the session goes (FP-12).
+    if (request.user != null && request.session != null) markStaff(request);
     letGo(request);
   });
 }

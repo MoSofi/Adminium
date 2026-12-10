@@ -177,7 +177,7 @@ describe('the counter\'s facets', () => {
     counter.count({ installId: INSTALL, kind: 'site-page', thing: 'home', door: 'site:bakery', request: read() });
     // The next view of the same browser finds nothing held: counted, with no facets.
     counter.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: read() });
-    expect(counter.pending()).toEqual({ counts: 2, visits: 0, facets: 4 });
+    expect(counter.pending()).toEqual({ counts: 2, visits: 0, facets: 4, visitors: 0 });
     await counter.flush();
     // 22:50 UTC on 10 December is 11 December in Auckland.
     const base = { installId: INSTALL, kind: 'site-page', door: 'site:bakery', day: '2026-12-11', views: 1 };

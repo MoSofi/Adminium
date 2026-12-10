@@ -36,6 +36,7 @@ import {
   type SignalId,
 } from '@adminium/meta';
 
+import { leaveOutOf, type LeaveOut } from './leave-out.js';
 import type { TrackingLevel } from './level.js';
 
 export type Decision = 'count' | 'ask' | 'skip';
@@ -70,6 +71,8 @@ export interface TrackingSnapshot {
   offered(signal: SignalId, door: DoorKey): boolean;
   /** Whether a measure is on anywhere: at the server or at any place. */
   onAnywhere(signal: SignalId): boolean;
+  /** What is left out whatever is on (C5): address ranges, query parameters, signed-in staff. */
+  readonly leaveOut: LeaveOut;
 }
 
 const STRICT: ReadonlySet<string> = new Set(STRICT_COUNTRIES);
@@ -141,7 +144,7 @@ export function trackingSnapshot(tracking: AnalyticsTracking, opts: { noticeRead
 
   const onAnywhere = (signal: SignalId): boolean => held.signals[signal].on || Object.values(held.doors).some((door) => door?.[signal]?.on === true);
 
-  return { tracking: held, level: oldLevelOf(held), decide, askingOf, groupOf: (signal) => SIGNALS[signal].group, offered, onAnywhere };
+  return { tracking: held, level: oldLevelOf(held), decide, askingOf, groupOf: (signal) => SIGNALS[signal].group, offered, onAnywhere, leaveOut: leaveOutOf(held) };
 }
 
 /** Every measure that is on somewhere: what the counter's second pass compares. */
