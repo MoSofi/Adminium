@@ -3064,6 +3064,19 @@
                                             true
                                           ]
                                         },
+                                        "board": {
+                                          "type": "boolean",
+                                          "enum": [
+                                            true
+                                          ]
+                                        },
+                                        "place": {
+                                          "type": "string",
+                                          "enum": [
+                                            "analytics",
+                                            "overview"
+                                          ]
+                                        },
                                         "link": {
                                           "type": "object",
                                           "properties": {
@@ -3443,6 +3456,19 @@
                                   true
                                 ]
                               },
+                              "board": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "place": {
+                                "type": "string",
+                                "enum": [
+                                  "analytics",
+                                  "overview"
+                                ]
+                              },
                               "link": {
                                 "type": "object",
                                 "properties": {
@@ -3572,6 +3598,19 @@
                                 "type": "boolean",
                                 "enum": [
                                   true
+                                ]
+                              },
+                              "board": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "place": {
+                                "type": "string",
+                                "enum": [
+                                  "analytics",
+                                  "overview"
                                 ]
                               },
                               "link": {
@@ -3777,6 +3816,19 @@
                                             "type": "boolean",
                                             "enum": [
                                               true
+                                            ]
+                                          },
+                                          "board": {
+                                            "type": "boolean",
+                                            "enum": [
+                                              true
+                                            ]
+                                          },
+                                          "place": {
+                                            "type": "string",
+                                            "enum": [
+                                              "analytics",
+                                              "overview"
                                             ]
                                           },
                                           "link": {
@@ -4055,6 +4107,19 @@
                                   true
                                 ]
                               },
+                              "board": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "place": {
+                                "type": "string",
+                                "enum": [
+                                  "analytics",
+                                  "overview"
+                                ]
+                              },
                               "link": {
                                 "type": "object",
                                 "properties": {
@@ -4184,6 +4249,19 @@
                                 "type": "boolean",
                                 "enum": [
                                   true
+                                ]
+                              },
+                              "board": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "place": {
+                                "type": "string",
+                                "enum": [
+                                  "analytics",
+                                  "overview"
                                 ]
                               },
                               "link": {
@@ -4326,6 +4404,19 @@
                                 "type": "boolean",
                                 "enum": [
                                   true
+                                ]
+                              },
+                              "board": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "place": {
+                                "type": "string",
+                                "enum": [
+                                  "analytics",
+                                  "overview"
                                 ]
                               },
                               "link": {
@@ -33495,6 +33586,120 @@
         }
       }
     },
+    "/api/v1/pages/{pageId}/board-changes/{changeId}/version": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "changeId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "layout": {}
+                      },
+                      "required": [
+                        "layout"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pages/{pageId}/board-changes/{changeId}/restore": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "changeId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revision": {
+                          "type": "number"
+                        },
+                        "changeId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "revision",
+                        "changeId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pages/{pageId}/board-changes/{changeId}/undo": {
       "post": {
         "parameters": [
@@ -34269,7 +34474,8 @@
                                     "type": "string",
                                     "enum": [
                                       "above",
-                                      "below"
+                                      "below",
+                                      "change"
                                     ]
                                   },
                                   "line": {
@@ -34786,6 +34992,22 @@
                                                     },
                                                     "urgent": {
                                                       "type": "boolean"
+                                                    },
+                                                    "by": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "notice": {
+                                                          "type": "boolean"
+                                                        },
+                                                        "email": {
+                                                          "type": "boolean"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "notice",
+                                                        "email"
+                                                      ],
+                                                      "additionalProperties": false
                                                     }
                                                   },
                                                   "required": [
@@ -36766,6 +36988,22 @@
                                                                           },
                                                                           "urgent": {
                                                                             "type": "boolean"
+                                                                          },
+                                                                          "by": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "notice": {
+                                                                                "type": "boolean"
+                                                                              },
+                                                                              "email": {
+                                                                                "type": "boolean"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "notice",
+                                                                              "email"
+                                                                            ],
+                                                                            "additionalProperties": false
                                                                           }
                                                                         },
                                                                         "required": [
@@ -38561,6 +38799,22 @@
                                                                           },
                                                                           "urgent": {
                                                                             "type": "boolean"
+                                                                          },
+                                                                          "by": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "notice": {
+                                                                                "type": "boolean"
+                                                                              },
+                                                                              "email": {
+                                                                                "type": "boolean"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "notice",
+                                                                              "email"
+                                                                            ],
+                                                                            "additionalProperties": false
                                                                           }
                                                                         },
                                                                         "required": [
@@ -40880,7 +41134,8 @@
                             "type": "string",
                             "enum": [
                               "above",
-                              "below"
+                              "below",
+                              "change"
                             ]
                           },
                           "line": {
@@ -41378,6 +41633,21 @@
                                             },
                                             "urgent": {
                                               "type": "boolean"
+                                            },
+                                            "by": {
+                                              "type": "object",
+                                              "properties": {
+                                                "notice": {
+                                                  "type": "boolean"
+                                                },
+                                                "email": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "notice",
+                                                "email"
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -43261,6 +43531,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -44967,6 +45252,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -47108,7 +47408,8 @@
                               "type": "string",
                               "enum": [
                                 "above",
-                                "below"
+                                "below",
+                                "change"
                               ]
                             },
                             "line": {
@@ -47625,6 +47926,22 @@
                                               },
                                               "urgent": {
                                                 "type": "boolean"
+                                              },
+                                              "by": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "notice": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "email": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "notice",
+                                                  "email"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -49605,6 +49922,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -51400,6 +51733,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -54540,7 +54889,8 @@
                               "type": "string",
                               "enum": [
                                 "above",
-                                "below"
+                                "below",
+                                "change"
                               ]
                             },
                             "line": {
@@ -55057,6 +55407,22 @@
                                               },
                                               "urgent": {
                                                 "type": "boolean"
+                                              },
+                                              "by": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "notice": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "email": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "notice",
+                                                  "email"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -57037,6 +57403,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -58832,6 +59214,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -61138,7 +61536,8 @@
                             "type": "string",
                             "enum": [
                               "above",
-                              "below"
+                              "below",
+                              "change"
                             ]
                           },
                           "line": {
@@ -61636,6 +62035,21 @@
                                             },
                                             "urgent": {
                                               "type": "boolean"
+                                            },
+                                            "by": {
+                                              "type": "object",
+                                              "properties": {
+                                                "notice": {
+                                                  "type": "boolean"
+                                                },
+                                                "email": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "notice",
+                                                "email"
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -63519,6 +63933,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -65225,6 +65654,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -67371,7 +67815,8 @@
                               "type": "string",
                               "enum": [
                                 "above",
-                                "below"
+                                "below",
+                                "change"
                               ]
                             },
                             "line": {
@@ -67888,6 +68333,22 @@
                                               },
                                               "urgent": {
                                                 "type": "boolean"
+                                              },
+                                              "by": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "notice": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "email": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "notice",
+                                                  "email"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -69868,6 +70329,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -71663,6 +72140,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -74064,7 +74557,8 @@
                               "type": "string",
                               "enum": [
                                 "above",
-                                "below"
+                                "below",
+                                "change"
                               ]
                             },
                             "line": {
@@ -74581,6 +75075,22 @@
                                               },
                                               "urgent": {
                                                 "type": "boolean"
+                                              },
+                                              "by": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "notice": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "email": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "notice",
+                                                  "email"
+                                                ],
+                                                "additionalProperties": false
                                               }
                                             },
                                             "required": [
@@ -76561,6 +77071,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -78356,6 +78882,22 @@
                                                                     },
                                                                     "urgent": {
                                                                       "type": "boolean"
+                                                                    },
+                                                                    "by": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "notice": {
+                                                                          "type": "boolean"
+                                                                        },
+                                                                        "email": {
+                                                                          "type": "boolean"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "notice",
+                                                                        "email"
+                                                                      ],
+                                                                      "additionalProperties": false
                                                                     }
                                                                   },
                                                                   "required": [
@@ -80659,7 +81201,8 @@
                             "type": "string",
                             "enum": [
                               "above",
-                              "below"
+                              "below",
+                              "change"
                             ]
                           },
                           "line": {
@@ -81157,6 +81700,21 @@
                                             },
                                             "urgent": {
                                               "type": "boolean"
+                                            },
+                                            "by": {
+                                              "type": "object",
+                                              "properties": {
+                                                "notice": {
+                                                  "type": "boolean"
+                                                },
+                                                "email": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "notice",
+                                                "email"
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -83040,6 +83598,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -84746,6 +85319,21 @@
                                                                   },
                                                                   "urgent": {
                                                                     "type": "boolean"
+                                                                  },
+                                                                  "by": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "notice": {
+                                                                        "type": "boolean"
+                                                                      },
+                                                                      "email": {
+                                                                        "type": "boolean"
+                                                                      }
+                                                                    },
+                                                                    "required": [
+                                                                      "notice",
+                                                                      "email"
+                                                                    ]
                                                                   }
                                                                 },
                                                                 "required": [
@@ -161717,6 +162305,1168 @@
                         ],
                         "additionalProperties": false
                       }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/place": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "zone": {
+                          "type": "string"
+                        },
+                        "reach": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "operator-off",
+                                "network-off",
+                                "desktop",
+                                "not-set",
+                                "this-computer",
+                                "private-network",
+                                "dot-local",
+                                "not-https",
+                                "proxy-hidden",
+                                "reachable"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "counting": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "on": {
+                                  "type": "boolean"
+                                },
+                                "since": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "on",
+                                "since"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "zone",
+                        "reach",
+                        "counting"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/overview": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "connections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "engine": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "engine"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "connectionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "saved": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "pageId": {
+                                  "type": "string"
+                                },
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "pageId",
+                                "slug",
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "board": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "heldToRows": {
+                          "type": "boolean"
+                        },
+                        "canSave": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "connections",
+                        "connectionId",
+                        "saved",
+                        "board",
+                        "heldToRows",
+                        "canSave"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "layout": {}
+                },
+                "required": [
+                  "connectionId",
+                  "title",
+                  "layout"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "boards": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "pageId": {
+                                "type": "string"
+                              },
+                              "slug": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "connectionId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "figures": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "createdAt": {
+                                "type": "number"
+                              },
+                              "updatedAt": {
+                                "type": "number"
+                              },
+                              "editedBy": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "place": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "analytics",
+                                      "overview"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "appKey": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "canEdit": {
+                                "type": "boolean"
+                              },
+                              "canMove": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "pageId",
+                              "slug",
+                              "title",
+                              "connectionId",
+                              "figures",
+                              "createdAt",
+                              "updatedAt",
+                              "editedBy",
+                              "place",
+                              "appKey",
+                              "canEdit",
+                              "canMove"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "canCreate": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "boards",
+                        "canCreate"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "connectionId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards/{pageId}/figures": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "widget": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "w": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "h": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 24
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "widget",
+                  "w",
+                  "h",
+                  "title",
+                  "config"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "instanceId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "slug",
+                        "instanceId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards/{pageId}/duplicate": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "slug"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/figures/xlsx": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "columns": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "header": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "numeric": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "header",
+                        "numeric"
+                      ]
+                    }
+                  },
+                  "rows": {
+                    "maxItems": 10000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "columns",
+                  "rows"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/boards/{pageId}/place": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "analytics"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "place"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "place": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "analytics",
+                                "overview"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "place"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/alerts": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "pageId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "type": "string"
+                          },
+                          "crosses": {
+                            "type": "string",
+                            "enum": [
+                              "above",
+                              "below",
+                              "change"
+                            ]
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "everyMinutes": {
+                            "type": "number"
+                          },
+                          "by": {
+                            "type": "object",
+                            "properties": {
+                              "notice": {
+                                "type": "boolean"
+                              },
+                              "email": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "notice",
+                              "email"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "pageId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "widgetId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "paused": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "connectionId",
+                          "crosses",
+                          "line",
+                          "everyMinutes",
+                          "by",
+                          "pageId",
+                          "widgetId",
+                          "enabled",
+                          "paused",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "descriptor": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "crosses": {
+                    "type": "string",
+                    "enum": [
+                      "above",
+                      "below",
+                      "change"
+                    ]
+                  },
+                  "line": {
+                    "type": "number"
+                  },
+                  "everyMinutes": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          15
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          60
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          1440
+                        ]
+                      }
+                    ]
+                  },
+                  "by": {
+                    "type": "object",
+                    "properties": {
+                      "notice": {
+                        "type": "boolean"
+                      },
+                      "email": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "notice",
+                      "email"
+                    ]
+                  },
+                  "pageId": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "widgetId": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "title",
+                  "connectionId",
+                  "descriptor",
+                  "crosses",
+                  "line",
+                  "everyMinutes",
+                  "by"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "connectionId": {
+                          "type": "string"
+                        },
+                        "crosses": {
+                          "type": "string",
+                          "enum": [
+                            "above",
+                            "below",
+                            "change"
+                          ]
+                        },
+                        "line": {
+                          "type": "number"
+                        },
+                        "everyMinutes": {
+                          "type": "number"
+                        },
+                        "by": {
+                          "type": "object",
+                          "properties": {
+                            "notice": {
+                              "type": "boolean"
+                            },
+                            "email": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "notice",
+                            "email"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "pageId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "widgetId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "paused": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "connectionId",
+                        "crosses",
+                        "line",
+                        "everyMinutes",
+                        "by",
+                        "pageId",
+                        "widgetId",
+                        "enabled",
+                        "paused",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/alerts/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DropdownMenuItem } from '@adminium/ui';
-import { ImageDown } from 'lucide-react';
+import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@adminium/ui';
+import { Download, FileSpreadsheet, FileText, Image, ImageDown } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useMaybeI18n, useMaybeT } from '../lib/i18n.js';
 
-import type { ChartTableOptions } from '../lib/chart-table.js';
+import type { ChartTable, ChartTableOptions } from '../lib/chart-table.js';
 import { formatChartMoney, formatMetricValue, formatOptionsOf, type MetricFormat } from '../lib/format.js';
 import type { WidgetSharedConfig } from '../registry/shared-config.js';
 import { pickLocalized, type Localized } from '../lib/localized.js';
@@ -38,6 +38,12 @@ export interface WidgetDataState<T = unknown> {
   isRefetching?: boolean | undefined;
 }
 
+/** A figure's answer as a table, to be written as a file: what the card's title says, and its rows. */
+export interface FigureFile {
+  title: string;
+  table: ChartTable;
+}
+
 export interface WidgetHostProps {
   /** Registry id from the stored page config (`layout.items[].widget`). */
   widgetId: string;
@@ -54,6 +60,14 @@ export interface WidgetHostProps {
    * definition's capabilities (currently "Export PNG").
    */
   menu?: ReactNode | undefined;
+  /** A host's note at the end of the header (see `WidgetFrame`'s `chip`). */
+  chip?: ReactNode | undefined;
+  /**
+   * The host writes a figure's Excel file (the server writes workbooks): with it, the menu ends in one "Download" item
+   * that opens PNG (when the card can be drawn as a picture), CSV and Excel, each made from the answer the card shows
+   * ({@link FigureFile}). The PNG and the CSV are made here.
+   */
+  onExcel?: ((file: FigureFile) => void) | undefined;
   /**
    * Info popover content override (defaults to the definition's descriptionKey).
    * Explicit `null` SUPPRESSES the popover: a frameless page-placement widget
@@ -134,6 +148,8 @@ export function WidgetHost({
   onEvent,
   dragGrip,
   menu,
+  chip,
+  onExcel,
   info,
   registry,
   frameless: framelessProp,
@@ -309,8 +325,67 @@ export function WidgetHost({
   // existing shared download label (AttachmentList, UploadProgressList), so the
   // item is translated in all 8 locales the day it ships rather than falling
   // back to English behind a key the `ui` bundle does not carry yet.
+  // A table to download, made when asked (the module is the "Show data" table's, never in the first paint).
+  const loadedData = state === 'loaded' ? data.data : undefined;
+  const download = useCallback(
+    (format: 'csv' | 'xlsx') => {
+      if (onExcel === undefined || loadedData === undefined) return;
+      const words = {
+        period: t('ui:frame.data.period', 'Period'),
+        value: t('ui:frame.data.value', 'Value'),
+        prior: t('ui:frame.data.prior', 'Period before'),
+        category: t('ui:frame.data.category', 'Category'),
+        share: t('ui:frame.data.share', 'Share'),
+        row: t('ui:frame.data.row', 'Row'),
+        from: t('ui:frame.data.from', 'From'),
+        to: t('ui:frame.data.to', 'To'),
+        min: t('ui:frame.data.min', 'Lowest'),
+        q1: t('ui:frame.data.q1', 'Lower quarter'),
+        median: t('ui:frame.data.median', 'Middle'),
+        q3: t('ui:frame.data.q3', 'Upper quarter'),
+        max: t('ui:frame.data.max', 'Highest'),
+        open: t('ui:frame.data.open', 'Open'),
+        high: t('ui:frame.data.high', 'High'),
+        low: t('ui:frame.data.low', 'Low'),
+        close: t('ui:frame.data.close', 'Close'),
+        place: t('ui:frame.data.place', 'Place'),
+      };
+      void Promise.all([import('../lib/figure-file.js'), import('../lib/export.js')]).then(([{ figureTableOf }, { rowsToCsv, downloadFile, exportFilename }]) => {
+        const table = figureTableOf(loadedData, exportTitle, words);
+        if (table === null) return;
+        if (format === 'xlsx') {
+          onExcel({ title: exportTitle, table });
+          return;
+        }
+        const rows = table.rows.map((row) => Object.fromEntries(table.headers.map((header, n) => [header, table.numeric[n] === true && row[n] !== '' ? Number(row[n]) : row[n]])));
+        downloadFile(new Blob([rowsToCsv(table.headers, rows)], { type: 'text/csv;charset=utf-8' }), exportFilename(exportTitle, 'csv'));
+      });
+    },
+    [onExcel, loadedData, exportTitle, t],
+  );
+
   const menuItems =
-    definition.capabilities?.exportPng !== true ? (
+    onExcel !== undefined ? (
+      <>
+        {menu}
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger icon={<Download />}>{t('ui:widgets.media.download', 'Download')}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            {definition.capabilities?.exportPng === true ? (
+              <DropdownMenuItem icon={<Image />} onSelect={exportPng}>
+                {t('ui:widgets.download.png', 'PNG')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem icon={<FileText />} disabled={loadedData === undefined} onSelect={() => download('csv')}>
+              {t('ui:widgets.download.csv', 'CSV')}
+            </DropdownMenuItem>
+            <DropdownMenuItem icon={<FileSpreadsheet />} disabled={loadedData === undefined} onSelect={() => download('xlsx')}>
+              {t('ui:widgets.download.excel', 'Excel')}
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </>
+    ) : definition.capabilities?.exportPng !== true ? (
       menu
     ) : (
       <>
@@ -334,6 +409,7 @@ export function WidgetHost({
       dataTable={dataTable}
       info={resolvedInfo ?? undefined}
       menu={menuItems}
+      chip={chip}
       dragGrip={dragGrip}
       skeleton={definition.skeleton}
       // titleKey/bodyKey are i18n keys — the dashboard resolves them via

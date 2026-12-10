@@ -341,6 +341,7 @@ describe('what stands under an answer', () => {
       followups: ['Who comes next?'],
       suggest: [{ key: 'offers', name: 'Offers', line: 'Codes.', mayInstall: true }],
       proposal: null,
+      boards: [],
     });
   });
 

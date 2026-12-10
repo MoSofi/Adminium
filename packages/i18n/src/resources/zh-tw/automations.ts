@@ -179,7 +179,8 @@ export default {
       "daily": "每天 {time}",
       "weekly": "每週{day} {time}",
       "monthly": "每月 {day} 日 {time}",
-      "sub": "觸發器 · {event}"
+      "sub": "觸發器 · {event}",
+      "figure": "當 {figure} 越過界線時"
     },
     "document": {
       "summary": "產生文件"
@@ -379,11 +380,19 @@ export default {
       "recordCreated": "建立了一筆記錄",
       "recordUpdated": "更新了一筆記錄",
       "recordDeleted": "刪除了一筆記錄",
-      "schedule": "依排程"
+      "schedule": "依排程",
+      "figure": "數字越過界線"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "搜尋表格…",
-    "tableEmpty": "沒有相符的表格"
+    "tableEmpty": "沒有相符的表格",
+    "figure": {
+      "board": "看板",
+      "pickBoard": "選擇看板",
+      "card": "數字",
+      "pick": "選擇數字",
+      "none": "此看板沒有單一數字"
+    }
   },
   "logs": {
     "title": "工作流程紀錄",

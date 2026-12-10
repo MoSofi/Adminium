@@ -315,9 +315,11 @@ export const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'] as const;
  * the languages and translations screens, each lazy (`settings.manage` in the
  * router, the rail and the Studio is a permission's name, not a key). And
  * `projectAction` and `views`: a page's project actions and its saved views,
- * read only by the page screens, which load after the first paint.
+ * read only by the page screens, which load after the first paint. And
+ * `analytics`: the Analytics place's words, read by that lazy screen alone
+ * (the rail's row is `nav.analytics`, eager with the rest of the rail).
  */
-export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views'] as const;
+export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
 export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS } as const;

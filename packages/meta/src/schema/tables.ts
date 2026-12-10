@@ -571,6 +571,8 @@ export interface AdminiumPagesTable {
   createdBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
+  /** Where a board shows: NULL (its menu group), `analytics` or `overview` (0172). */
+  place: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** saved filters/layouts. NULL user_id = shared workspace view. */

@@ -123,7 +123,7 @@ function triggerLines(trigger: unknown): string[] {
     const changed = typeof value.changedColumn === 'string' && value.changedColumn !== '' ? ` (${value.changedColumn} changed)` : '';
     return [`trigger: record ${String(value.event)} in ${String(value.table)}${changed}`, ...held(value, ['kind', 'event', 'table', 'changedColumn'])];
   }
-  if (value.kind === 'figure') return [`trigger: figure crosses ${String(value.crosses)} ${String(value.line)}`, ...held(value, ['kind', 'crosses', 'line'])];
+  if (value.kind === 'figure') return [value.crosses === 'change' ? `trigger: figure changes by ${String(value.line)} %` : `trigger: figure crosses ${String(value.crosses)} ${String(value.line)}`, ...held(value, ['kind', 'crosses', 'line'])];
   return ['trigger: schedule', ...held(value, ['kind'])];
 }
 

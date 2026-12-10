@@ -11,6 +11,7 @@ import {
   Archive,
   Bell,
   CalendarClock,
+  ChartColumn,
   Download,
   ExternalLink,
   FileChartColumn,
@@ -35,6 +36,7 @@ import {
   addOnNavOf,
   addOnPageAddress,
   appSectionsOf,
+  hasBoard,
   holdsSystemAction,
   hostedAppsOf,
   type AddOnNavPage,
@@ -114,6 +116,8 @@ export interface PlatformNavLink {
    * Server settings to find them in; the privacy action's holders open Legal texts from Server settings.
    */
   legal?: true;
+  /** Offered to whoever may open a board or holds `analytics.view`: the Analytics place. */
+  analytics?: true;
 }
 
 export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly PlatformNavLink[] }> = [
@@ -152,6 +156,8 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
        * is Scheduled Reports in the `account` group below.
        */
       { to: '/report-builder', labelKey: 'nav.reportBuilder', fallback: 'Report builder', icon: FileChartColumn, adminOnly: true },
+      // The Analytics place: every board this person may open, and visitors for who may see them.
+      { to: '/analytics', labelKey: 'nav.analytics', fallback: 'Analytics', icon: ChartColumn, analytics: true },
       /*
        * The comp's two adjacent Library rows (Automation Rules 370, Workflow
        * Logs 176). `adminOnly` gates DISCOVERY; the routes themselves are
@@ -592,7 +598,9 @@ export function useRailRows(bootstrap: BootstrapData) {
   const admin = hasStudioAccess(bootstrap.roles);
   const platformLinksFor = (group: NavGroupKey): readonly PlatformNavLink[] =>
     (PLATFORM_NAV.find((entry) => entry.group === group)?.links ?? []).filter((link) =>
-      link.legal === true
+      link.analytics === true
+        ? holdsSystemAction(bootstrap, 'analytics.view') || hasBoard(bootstrap)
+        : link.legal === true
         ? !holdsSystemAction(bootstrap, 'privacy.manage') && (bootstrap.legalApps?.length ?? 0) > 0
         : link.texts === true
         ? holdsSystemAction(bootstrap, 'texts.read') || holdsSystemAction(bootstrap, 'texts.reply') || (bootstrap.textApps?.length ?? 0) > 0

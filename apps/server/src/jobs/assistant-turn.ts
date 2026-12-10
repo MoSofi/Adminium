@@ -61,6 +61,8 @@ export interface AssistantTurnDeps {
   addOns?: (() => Promise<AssistantAddOn[]>) | undefined;
   /** What is installed where: the steps add-ons give to a rule the assistant drafts. */
   installs?: (() => Promise<AddOnInstalls>) | undefined;
+  /** A tool changed a board: open screens are told. */
+  onBoardChanged?: ((connectionId: string | null) => void) | undefined;
   /** The output budget one provider reply may use. */
   maxTokens?: number | undefined;
   now?: (() => number) | undefined;
@@ -182,6 +184,7 @@ export async function executeAssistantTurn(
       host: turn.host ?? session.host,
       userId: userId ?? null,
       can: (permission) => deps.can(userId ?? null, permission),
+      ...(deps.onBoardChanged === undefined ? {} : { onBoardChanged: deps.onBoardChanged }),
       ...(deps.addOns === undefined ? {} : { addOns: deps.addOns }),
       ...(deps.installs === undefined ? {} : { installs: deps.installs }),
     });
@@ -281,6 +284,8 @@ export async function executeAssistantTurn(
   const answer: Record<string, unknown> = {
     sources: [...outcome.sources],
     reads: outcome.reads.map((read) => ({ ...read })),
+    // Boards the tools changed: a card each under the answer, with its Undo.
+    ...(outcome.boards.length === 0 ? {} : { boards: outcome.boards.map((board) => ({ ...board })) }),
     // A read that came back short of what there is: the answer is about a part of the rows.
     truncated: outcome.reads.some((read) => typeof read.total === 'number' && typeof read.returned === 'number' && read.returned < read.total),
     ...(after.left ? {} : { budget: { limit: after.limit, used: after.used, resetsAt: after.resetsAt } }),

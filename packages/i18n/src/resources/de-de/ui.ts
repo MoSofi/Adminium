@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "Keine Fußzeile",
         "emptyBody": "Rechtstexte, Adresse und Abmeldelink gehören hierher."
+      },
+      "visitorTiles": {
+        "description": "Was Besucher im Zeitraum der Seite getan haben, auf einer Karte: Aufrufe, Besucher, gesendete Formulare und Produktaufrufe.",
+        "views": "Aufrufe",
+        "visitors": "Besucher",
+        "formsSent": "Gesendete Formulare",
+        "productViews": "Produktaufrufe",
+        "about": "Etwa",
+        "estimateLabel": "Warum eine Schätzung",
+        "estimateTitle": "Eine Schätzung",
+        "estimateBody": "Verschiedene Besucher werden einmal am Tag gezählt, ohne Cookie, daher ist diese Zahl nah dran, aber nicht genau. Wer an einem anderen Tag wiederkommt, zählt an diesem Tag erneut.",
+        "none": "Noch keine Besuche",
+        "leftOut": "Produktaufrufe von Zeilen, von denen Sie nur einige lesen dürfen, sind ausgelassen."
       }
     },
     "media": {
@@ -1693,6 +1706,11 @@ export default {
         "refused": "Das Foto wurde nicht übernommen: {reason}",
         "removed": "Foto {n} entfernt."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

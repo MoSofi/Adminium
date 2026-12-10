@@ -168,6 +168,10 @@ describe('the board email', () => {
     expect(data).toMatchObject({ kind: 'board', boardOptions: null, recipients: [t.users.admin.id, t.users.viewer.id, t.users.editor.id] });
     expect(data['schedule']).toEqual({ frequency: 'weekly', dayOfWeek: 1, time: '08:00', timezone: await businessZone(t.meta) });
     expect(typeof data['nextRunAt']).toBe('number');
+    // Another day and time, picked without a zone, keep the business's zone.
+    const friday = await save({ pageId: board.id, name: 'Friday sales', kind: 'board', recipients: [t.users.admin.id], schedule: { frequency: 'weekly', dayOfWeek: 5, time: '17:30', timezone: '' } });
+    expect(friday.statusCode, friday.body).toBe(201);
+    expect((friday.json().data as Record<string, unknown>)['schedule']).toEqual({ frequency: 'weekly', dayOfWeek: 5, time: '17:30', timezone: await businessZone(t.meta) });
 
     expect((await save({ pageId: crud.id, name: 'x', kind: 'board', recipients: [t.users.admin.id] })).statusCode).toBe(422);
     expect((await save({ pageId: board.id, name: 'x', kind: 'board', recipients: ['usr_nobody'] })).statusCode).toBe(422);

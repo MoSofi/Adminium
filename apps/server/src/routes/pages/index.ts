@@ -51,9 +51,11 @@ import {
   type PagePaddingConfig,
   type PageWidthConfig,
 } from '@adminium/engine/config';
+import { layoutChangeOf } from '../../pages/board-edits.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 import {
+  boardChangesRepo,
   newId,
   overridesRepo,
   pagesRepo,
@@ -805,6 +807,20 @@ export function pagesRoutes(deps: PagesRoutesDeps): FastifyPluginAsyncZod {
           action: 'page.layout.update',
           changes: { after: { pageId, items: request.body.items.length } },
         });
+        // A board keeps its versions: this save is one, beside Milo's changes, so its History shows it and can put
+        // back the one before.
+        if (page.type === 'page-dashboard' && request.user !== null && request.user !== undefined && stored.success) {
+          const before = (page.config as { config?: Record<string, unknown> } | null)?.config ?? {};
+          await boardChangesRepo(deps.meta).record({
+            pageId,
+            userId: request.user.id,
+            tool: 'layout',
+            summary: layoutChangeOf(stored.data.items, layout.items),
+            configBefore: before,
+            revisionAfter: updated.revision,
+            at: app.rbac.now(),
+          });
+        }
 
         // The shared default is what every viewer sees, so an open tab holding
         // the previous layout is stale. Historically this route published

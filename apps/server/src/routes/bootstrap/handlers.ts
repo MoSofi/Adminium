@@ -271,6 +271,9 @@ export function buildNavTree(
       addOnKey: row.appKey != null && addOnKeys.has(row.appKey) ? row.appKey : null,
       // Kept off the sidebar by its app: listed with the section, drawn by nothing in the rail.
       ...(row.appOffRail === true ? { offRail: true as const } : {}),
+      ...(row.board === true ? { board: true as const } : {}),
+      // Kept in the Analytics place (its Boards, or its Overview) rather than in the rail.
+      ...(row.place == null ? {} : { place: row.place }),
     };
     // A switched-off app's pages are off too, whatever their connection.
     if (row.appKey != null && disabledApps.has(row.appKey)) {
@@ -293,7 +296,8 @@ export function buildNavTree(
     const group = (NAV_GROUP_KEYS as readonly string[]).includes(row.navGroup ?? '')
       ? (row.navGroup as NavGroupKey)
       : null;
-    if (group === null) {
+    // A board kept in the Analytics place is opened from there, whatever group its row was filed in.
+    if (group === null || row.place != null) {
       hidden.push(item);
       continue;
     }

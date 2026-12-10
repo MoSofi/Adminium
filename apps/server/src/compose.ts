@@ -152,6 +152,10 @@ import { startCountryTable } from './views/geo.js';
 import { analyticsActivityRoutes } from './routes/analytics/activity.js';
 import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
 import { analyticsTrackingCheckRoutes } from './routes/analytics/tracking-check.js';
+import { analyticsAlertsRoutes } from './routes/analytics/alerts.js';
+import { analyticsBoardsRoutes } from './routes/analytics/boards.js';
+import { analyticsOverviewRoutes } from './routes/analytics/overview.js';
+import { analyticsPlaceRoutes } from './routes/analytics/place.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
 import { thingNameSources } from './views/thing-names.js';
@@ -2080,6 +2084,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       : {
           assistant: {
             manager,
+            // A board Milo changed: open screens refetch it, as after a person's own edit.
+            onBoardChanged: (connectionId: string | null) => {
+              columnBlocks.clear();
+              if (!app.hasDecorator('realtime')) return;
+              void pagesRepo(meta)
+                .configVersion()
+                .then((configVersion) => app.realtime.publish('config-changed', 'config-changed', { connectionId, configVersion }))
+                .catch(() => undefined);
+            },
             // The saved connection, else the model the environment selects; the address is checked at the dial.
             // The same connection as a runner, for Anthropic's own tool calls (the job decides when).
             resolveRunner: async () => {
@@ -3538,6 +3551,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsTrackingCheckRoutes({ meta, trustProxy: env.ADMINIUM_TRUST_PROXY }));
       await api.register(analyticsActivityRoutes({ meta }));
+      // The Analytics place's own facts: the business's zone, and for who may see visitors, reach and counting.
+      await api.register(
+        analyticsPlaceRoutes({ meta, reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY } }),
+      );
+      // The place's Overview: the automatic board per database, and saving it as a board of its own.
+      await api.register(analyticsOverviewRoutes({ meta, manager, onPageChanged: () => { columnBlocks.clear(); } }));
+      // Its Boards: every board the person may open, a new empty one, and where each shows.
+      await api.register(analyticsBoardsRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
+      // A person's own figure alerts ("Alert me"), apart from managing automations.
+      await api.register(analyticsAlertsRoutes({ meta, manager, onRulesChanged: () => automations.matcher.onRulesChanged() }));
       // The privacy-notice paragraph from the switches, in the reviewed words.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));

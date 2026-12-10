@@ -23,11 +23,11 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { freeSlug, overPeriod } from '../src/assistant/tools/boards.js';
-import type { TurnSetup } from '../src/assistant/turn-setup.js';
+import { setUpTurn, type TurnSetup } from '../src/assistant/turn-setup.js';
 import { executeAssistantTurn } from '../src/jobs/assistant-turn.js';
 import { boardOf, saveBoardChange, type Board } from '../src/pages/board-edits.js';
 import { permissionSetAllows, resolvePermissionSet } from '../src/rbac/resolver.js';
-import { legs, person, stack, turnAs, type Stack } from './assistant-lodge.helpers.js';
+import { legs, person, stack, turnAs, turnInput, type Stack } from './assistant-lodge.helpers.js';
 import { makeScriptedClient } from './llm-fixtures.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -168,6 +168,8 @@ for (const [dialect, available] of legs) {
       const result = made.result as { board: { id: string; path: string }; change: { id: string; tool: string } };
       expect(result.board.path).toBe('/p/lodge-figures');
       expect(result.change.tool).toBe('make_board');
+      // The answer's card: which board, and the change its Undo puts back.
+      expect(made.boardChange).toEqual({ pageId: result.board.id, slug: 'lodge-figures', title: 'Lodge figures', changeId: result.change.id, tool: 'make_board', summary: { figures: [], fields: ['board'] } });
       boardId = result.board.id;
       const page = (await pagesRepo(s.meta).findById(boardId))!;
       expect(page).toMatchObject({ type: 'page-dashboard', origin: 'user', createdBy: manager.id, connectionId: s.connectionId });
@@ -185,9 +187,13 @@ for (const [dialect, available] of legs) {
     });
 
     it('puts on a figure read as the person asking, and refuses in words one they may not read', async () => {
-      const setup = await on(editor.id, boardId);
+      // Open screens are told the board changed, as after a person's own edit.
+      const told: (string | null)[] = [];
+      const setup = await setUpTurn({ ...(await turnInput(s, editor.id, 'data', { pageId: boardId })), onBoardChanged: (connectionId) => told.push(connectionId) });
       const added = await run(setup, 'add_figure', { title: 'Takings', connectionId: s.connectionId, descriptor: total });
       expect(added.error, JSON.stringify(added.error)).toBeUndefined();
+      expect(told).toEqual([s.connectionId]);
+      expect(added.boardChange).toMatchObject({ pageId: boardId, tool: 'add_figure', summary: { figures: [{ title: 'Takings' }] } });
       const second = await run(setup, 'add_figure', { title: 'Arrivals', connectionId: s.connectionId, descriptor: recent, x: 3, y: 0 });
       expect(second.error, JSON.stringify(second.error)).toBeUndefined();
       const { items, page } = await layoutOf();

@@ -92,6 +92,10 @@ export const bootstrapNavItem = z.object({
    * that read the section still find it. Only the sidebar leaves it out.
    */
   offRail: z.literal(true).optional(),
+  /** A page of figures (`page-dashboard`): a board, listed in the Analytics place. */
+  board: z.literal(true).optional(),
+  /** Kept in the Analytics place (its Boards, or a database's Overview): opened from there, not the rail. */
+  place: z.enum(['analytics', 'overview']).optional(),
   /**
    * Set on an entry of an app's section that is not a page (`navLinks`):
    * where it opens. `pageId` is then `link:<ref>` and `slug` is empty. The

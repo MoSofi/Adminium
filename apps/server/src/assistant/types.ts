@@ -56,6 +56,8 @@ export interface AssistantToolDeps {
    * names one is told its add-on is not installed.
    */
   installs?: (() => Promise<AddOnInstalls>) | undefined;
+  /** A tool changed a board: open screens are told, as they are after a person's own edit. */
+  onBoardChanged?: ((connectionId: string | null) => void) | undefined;
 }
 
 /** One add-on as the assistant is told of it. */
@@ -88,6 +90,18 @@ export interface AssistantToolOutcome {
    * the server, never from what the model says it read.
    */
   read?: AssistantRead;
+  /** A board this call changed: shown under the answer as a card with its Undo. */
+  boardChange?: AssistantBoardChange;
+}
+
+/** One change a tool made to a board, as the answer's card shows it. */
+export interface AssistantBoardChange {
+  pageId: string;
+  slug: string;
+  title: string;
+  changeId: string;
+  tool: string;
+  summary: { figures: { id: string; title: string }[]; fields: string[] };
 }
 
 /** One read of rows, as it happened. */

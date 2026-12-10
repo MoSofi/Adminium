@@ -68,6 +68,16 @@ export interface Page {
   createdBy: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Where a board shows: null (its menu group), `analytics` or `overview`. */
+  place: PagePlace | null;
+}
+
+/** Where a board shows besides its menu group: kept in the Analytics place, or the Overview of its connection. */
+export const PAGE_PLACES = ['analytics', 'overview'] as const;
+export type PagePlace = (typeof PAGE_PLACES)[number];
+
+function placeOf(value: string | null | undefined): PagePlace | null {
+  return (PAGE_PLACES as readonly string[]).includes(value ?? '') ? (value as PagePlace) : null;
 }
 
 /** The projection the bootstrap nav tree builds from. */
@@ -103,6 +113,10 @@ export interface PageNavRow {
   appModule?: string | null;
   /** An app's page its manifest keeps off the sidebar (the envelope's `offRail`). */
   appOffRail?: boolean;
+  /** A page of figures (`page-dashboard`): a board the Analytics place lists. */
+  board?: boolean;
+  /** A board kept in the Analytics place (or saved as a connection's Overview): out of the rail. */
+  place?: PagePlace;
 }
 
 /** Whether a stored page is one its app keeps off the sidebar: an app's page whose envelope says `offRail`. */
@@ -220,6 +234,8 @@ export interface PageMetaPatch {
   navGroup?: string | null | undefined;
   navOrder?: number | undefined;
   isEnabled?: boolean | undefined;
+  /** Where a board shows: null puts it back in its menu group. */
+  place?: PagePlace | null | undefined;
   /** Page-template id. Changing it requires a matching `envelope`. */
   type?: string | undefined;
   /** Owning connection. Changing it requires a matching `envelope`. */
@@ -435,6 +451,7 @@ function decode(row: Selectable<AdminiumPagesTable>): Page {
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    place: placeOf(row.place),
   };
 }
 
@@ -654,6 +671,8 @@ export function pagesRepo(meta: MetaDb) {
       createdBy?: string | null;
       /** The installed app a `manifest` page belongs to. */
       manifestId?: string | null;
+      /** Where a board shows (null: its menu group). */
+      place?: PagePlace | null;
     }, at: number = Date.now()): Promise<Page> {
       const origin = input.origin ?? 'user';
       if (!PAGE_ORIGINS.includes(origin)) {
@@ -680,6 +699,7 @@ export function pagesRepo(meta: MetaDb) {
         createdBy: input.createdBy ?? null,
         createdAt: at,
         updatedAt: at,
+        place: input.place ?? null,
       };
       await db.insertInto('adminium_pages').values(row).execute();
       return decode(row as never);
@@ -832,6 +852,7 @@ export function pagesRepo(meta: MetaDb) {
           ...next,
           ...(patch.type === undefined ? {} : { type: patch.type }),
           ...(patch.connectionId === undefined ? {} : { connectionId: patch.connectionId }),
+          ...(patch.place === undefined ? {} : { place: patch.place }),
           isEnabled: writeBool(meta, next.isEnabled),
           config: packJson(mergeEnvelopeMeta(base, next)),
           revision: page.revision + 1,
@@ -1112,10 +1133,12 @@ export function pagesRepo(meta: MetaDb) {
       // function, and the parse tolerates anything (null on failure).
       const rows = await db
         .selectFrom('adminium_pages')
-        .select(['id', 'connectionId', 'slug', 'title', 'icon', 'navGroup', 'navOrder', 'isEnabled', 'updatedAt', 'config'])
+        .select(['id', 'connectionId', 'slug', 'title', 'icon', 'navGroup', 'navOrder', 'isEnabled', 'updatedAt', 'config', 'type', 'place'])
         .execute();
-      return rows.map(({ config, ...row }) => ({
+      return rows.map(({ config, type, place, ...row }) => ({
         ...row,
+        ...(type === 'page-dashboard' ? { board: true } : {}),
+        ...(placeOf(place) === null ? {} : { place: placeOf(place)! }),
         sourceTable: sourceTableOf(config),
         manifestTitle: manifestTitleOf(config),
         appKey: appKeyOf(config),

@@ -35,3 +35,4 @@ export {
   TrustBadgesWidget,
 } from './OpsTrust.js';
 export { OnboardingChecklistWidget, StarterTemplatePickerWidget } from './OpsOnboarding.js';
+export { VisitorTilesWidget } from './VisitorTiles.js';

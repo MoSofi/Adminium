@@ -529,5 +529,20 @@ export default {
   "leftOut": {
     "title": "我省略了什麼，以及原因",
     "nothing": "沒有。"
+  },
+  "board": {
+    "region": "Milo 所做的變更",
+    "changed": "看板已變更",
+    "made": "我建立了看板「{board}」。",
+    "did": "{change}，在 {board}。",
+    "madeDetail": "復原會再次移除該看板。",
+    "addedDetail": "新增了 1 個數字。其他內容未移動。",
+    "undo": "復原",
+    "lasts": "復原可在 24 小時內使用",
+    "undone": "已復原",
+    "refused": "無法復原：看板此後已變更。",
+    "openHistory": "開啟歷史記錄",
+    "failed": "復原未成功。請再試一次。",
+    "added": "我已將「{title}」新增到 {board}。"
   }
 } as const;

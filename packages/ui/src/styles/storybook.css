@@ -35,7 +35,7 @@
 @source "../../../../apps/dashboard/src/studio/apps/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/studio/templates/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/shown-in/**/*.{ts,tsx}";
-@source "../../../../apps/dashboard/src/analytics/visitors/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/analytics/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/tracking/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/studio/privacy/tracking/**/*.{ts,tsx}";
 

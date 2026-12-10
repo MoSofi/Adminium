@@ -179,7 +179,8 @@ export default {
       "daily": "Dagligt kl. {time}",
       "weekly": "Ugentligt om {day} kl. {time}",
       "monthly": "Månedligt den {day}. kl. {time}",
-      "sub": "Udløser · {event}"
+      "sub": "Udløser · {event}",
+      "figure": "Når {figure} krydser en grænse"
     },
     "document": {
       "summary": "Opretter et dokument"
@@ -379,11 +380,19 @@ export default {
       "recordCreated": "En post oprettes",
       "recordUpdated": "En post opdateres",
       "recordDeleted": "En post slettes",
-      "schedule": "Efter en tidsplan"
+      "schedule": "Efter en tidsplan",
+      "figure": "Et tal krydser en grænse"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "Søg i tabeller…",
-    "tableEmpty": "Ingen matchende tabel"
+    "tableEmpty": "Ingen matchende tabel",
+    "figure": {
+      "board": "Tavle",
+      "pickBoard": "Vælg en tavle",
+      "card": "Tal",
+      "pick": "Vælg et tal",
+      "none": "Denne tavle har ingen enkelttal"
+    }
   },
   "logs": {
     "title": "Arbejdsgangslog",

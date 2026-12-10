@@ -20,7 +20,7 @@ import { useMaybeI18n, useMaybeT } from '../../lib/i18n.js';
 import { ArrowRight, CalendarDays, ClipboardCheck, ClipboardList, ExternalLink, Gift, PackagePlus, Plus } from 'lucide-react';
 import { Button, cn, Input, Popover, PopoverContent, PopoverTrigger, SegmentedControl } from '@adminium/ui';
 
-import { WidgetHost } from '../../frame/WidgetHost.js';
+import { WidgetHost, type WidgetHostProps } from '../../frame/WidgetHost.js';
 import { pickLocalized } from '../../lib/localized.js';
 import { DashboardGrid } from '../../grid/DashboardGrid.js';
 import { pageLayoutSchema, type PageLayout } from '../../page-config/index.js';
@@ -64,6 +64,11 @@ export interface PageDashboardProps {
    * other one is drawn.
    */
   linkAvailable?: ((href: string) => boolean) | undefined;
+  /**
+   * What the host adds to one figure's card: a note at the end of its header (`chip`) and items for its menu
+   * (`menu`). The Analytics place marks a figure that keeps its own window this way. Absent: the cards as stored.
+   */
+  decorate?: ((item: PageLayout['items'][number]) => { chip?: ReactNode; menu?: ReactNode; onExcel?: WidgetHostProps['onExcel'] } | undefined) | undefined;
   className?: string | undefined;
 }
 
@@ -179,7 +184,7 @@ function DayControls({ day, onDay, end }: { day: DashboardDay; onDay: (day: Dash
   );
 }
 
-export function PageDashboard({ layout, adapter, params, onEvent, states, day: hostDay, onDay: onHostDay, currency, linkAvailable, className }: PageDashboardProps) {
+export function PageDashboard({ layout, adapter, params, onEvent, states, day: hostDay, onDay: onHostDay, currency, linkAvailable, decorate, className }: PageDashboardProps) {
   const t = useMaybeT();
   const locale = useMaybeI18n()?.locale;
   const parsed = useMemo(() => {
@@ -230,15 +235,21 @@ export function PageDashboard({ layout, adapter, params, onEvent, states, day: h
       layout={parsed.layout}
       className={className}
       testId="page-dashboard"
-      renderItem={(item) => (
-        <WidgetHost
-          widgetId={item.widget}
-          instanceId={item.i}
-          config={withCurrency(item.config, currency)}
-          data={states?.[item.i] ?? dataStates[item.i] ?? { status: 'loading' }}
-          onEvent={onEvent === undefined ? undefined : (event) => onEvent(item.i, event)}
-        />
-      )}
+      renderItem={(item) => {
+        const extra = decorate?.(item);
+        return (
+          <WidgetHost
+            widgetId={item.widget}
+            instanceId={item.i}
+            config={withCurrency(item.config, currency)}
+            data={states?.[item.i] ?? dataStates[item.i] ?? { status: 'loading' }}
+            onEvent={onEvent === undefined ? undefined : (event) => onEvent(item.i, event)}
+            {...(extra?.chip === undefined ? {} : { chip: extra.chip })}
+            {...(extra?.menu === undefined ? {} : { menu: extra.menu })}
+            {...(extra?.onExcel === undefined ? {} : { onExcel: extra.onExcel })}
+          />
+        );
+      }}
     />
   );
   if (!withDay && linkButton === null) return grid;

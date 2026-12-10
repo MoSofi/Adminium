@@ -37,6 +37,7 @@ import {
 } from '../src/email/builtins.js';
 import { renderEmail } from '../src/email/render.js';
 import {
+  BOARD_EMAIL_TEMPLATE_KEY,
   DOCUMENT_READY_TEMPLATE_KEY,
   BOOKING_CONFIRMATION_TEMPLATE_KEY,
   EMAIL_CHANGED_TEMPLATE_KEY,
@@ -467,6 +468,7 @@ describe('built-in coverage', () => {
         TEXT_MARKETING_CONFIRM_TEMPLATE_KEY,
         PERSON_LINK_CONFIRM_TEMPLATE_KEY,
         SURFACE_INVITE_TEMPLATE_KEY,
+        BOARD_EMAIL_TEMPLATE_KEY,
       ].sort(),
     );
     expect(builtins().map((tpl) => tpl.key).sort()).toEqual([...BUILTIN_EMAIL_TEMPLATE_KEYS].sort());

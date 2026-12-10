@@ -36,6 +36,7 @@ import {
   type RecordTabFact,
   type StateActionFact,
 } from '../api/pages.js';
+import { COMPARE_PARAM, PERIOD_PARAM, usePlacePeriod } from './placePeriod.js';
 import { usePageReader } from '../api/pageReader.js';
 import { useDashboardData } from '../api/widgetData.js';
 import { bootstrapQuery, findPageBySlug, isDisabledAppPage, slugForTable } from '../app/bootstrap.js';
@@ -93,6 +94,17 @@ export function PageRenderer() {
   // Unknown slug → branded 404 with NO pages round trip.
   if (item === null) return <NotFoundPage />;
   return <PageDocument key={item.pageId} pageId={item.pageId} slug={slug} recordId={recordId} />;
+}
+
+/**
+ * A page drawn inside another screen by its slug (a board opened in the Analytics place): the page as its own address
+ * draws it, without the address. Null when there is no such page for this person.
+ */
+export function PageBySlug({ slug }: { slug: string }) {
+  const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
+  const item = findPageBySlug(bootstrap, slug);
+  if (item === null) return null;
+  return <PageDocument key={item.pageId} pageId={item.pageId} slug={slug} />;
 }
 
 function PageDocument({ pageId, slug, recordId }: { pageId: string; slug: string; recordId?: string | undefined }) {
@@ -432,7 +444,14 @@ function usePageAdapters(page: PageEnvelope, slug: string, stamp: { id: string; 
   const reader = usePageReader();
   const withDay = useMemo(() => reader.layoutHasDay(page), [reader, page]);
   const [day, setDay] = useState('today');
-  const dayParams = useMemo(() => (withDay ? { day } : NO_PARAMS), [withDay, day]);
+  // Inside a place that owns the period (the Analytics place), its period and "Compare with" are page params too.
+  const placePeriod = usePlacePeriod();
+  const period = placePeriod?.period;
+  const compare = placePeriod?.compare;
+  const dayParams = useMemo(
+    () => (!withDay && period === undefined ? NO_PARAMS : { ...(withDay ? { day } : {}), ...(period === undefined ? {} : { [PERIOD_PARAM]: period, [COMPARE_PARAM]: compare }) }),
+    [withDay, day, period, compare],
+  );
   const dashboard = useDashboardData(page, dayParams);
   const hasLayout = page.kind === 'dashboard';
 

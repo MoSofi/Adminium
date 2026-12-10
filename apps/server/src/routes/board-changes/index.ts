@@ -17,7 +17,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { AppError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../errors.js';
-import { boardHistory, undoBoardChange } from '../../pages/board-edits.js';
+import { boardHistory, boardVersion, restoreBoardVersion, undoBoardChange } from '../../pages/board-edits.js';
+import { tagRoutes } from '../../security/route-audience.js';
 
 export interface BoardChangesRoutesDeps {
   meta: MetaDb;
@@ -69,6 +70,7 @@ export function boardChangesRoutes(deps: BoardChangesRoutesDeps): FastifyPluginA
   }
 
   return async (app) => {
+    tagRoutes(app, 'staff');
     app.get('/pages/:pageId/board-changes', { schema: { params, response: { 200: historyReply } } }, async (request) => {
       const page = await boardPage(request, request.params.pageId);
       const rows = await boardHistory(meta, page, now());
@@ -94,6 +96,39 @@ export function boardChangesRoutes(deps: BoardChangesRoutesDeps): FastifyPluginA
       };
     });
 
+    // A version as it was right after one change: shown read-only from History.
+    app.get('/pages/:pageId/board-changes/:changeId/version', { schema: { params: undoParams, response: { 200: z.object({ data: z.object({ layout: z.unknown() }) }) } } }, async (request) => {
+      const page = await boardPage(request, request.params.pageId);
+      const version = await boardVersion(meta, page, request.params.changeId);
+      if (version === null) throw new NotFoundError('This board has no such version.');
+      return { data: { layout: version.body['layout'] ?? { version: 1, items: [] } } };
+    });
+
+    // "Restore": a version put back as a new change, any of the last 10.
+    app.post('/pages/:pageId/board-changes/:changeId/restore', { schema: { params: undoParams, response: { 200: z.object({ data: z.object({ revision: z.number(), changeId: z.string() }) }) } } }, async (request) => {
+      const userId = requireUserId(request);
+      const page = await boardPage(request, request.params.pageId);
+      if (!((await request.can(`page:${page.id}:edit`)) || (await request.can(MANAGE)))) {
+        throw new ForbiddenError('You do not have permission to edit this page.', 'PAGE_FORBIDDEN', { pageId: page.id });
+      }
+      const outcome = await restoreBoardVersion(meta, { page, changeId: request.params.changeId, userId, at: now() });
+      if (!outcome.ok) {
+        if (outcome.code === 'not-found') throw new NotFoundError(outcome.message);
+        throw new AppError(409, 'BOARD_RESTORE_REFUSED', outcome.message, { state: outcome.code });
+      }
+      await app.rbac.audit(request, {
+        category: 'data',
+        action: 'page.layout.update',
+        ...(page.connectionId === null ? {} : { connectionId: page.connectionId }),
+        changes: { after: { pageId: page.id, restored: request.params.changeId, changeId: outcome.change.id } },
+      });
+      deps.onPageChanged?.(page.connectionId);
+      if (app.hasDecorator('realtime')) {
+        app.realtime.publish('config-changed', 'config-changed', { connectionId: page.connectionId, configVersion: await pages.configVersion() });
+      }
+      return { data: { revision: outcome.page.revision, changeId: outcome.change.id } };
+    });
+
     app.post('/pages/:pageId/board-changes/:changeId/undo', { schema: { params: undoParams, response: { 200: undoReply } } }, async (request) => {
       const userId = requireUserId(request);
       const page = await boardPage(request, request.params.pageId);
@@ -105,11 +140,17 @@ export function boardChangesRoutes(deps: BoardChangesRoutesDeps): FastifyPluginA
       if (target?.change.configBefore === null && !(await request.can(MANAGE))) {
         throw new ForbiddenError('Undoing this removes the board, which needs page management.', 'FORBIDDEN', { permission: MANAGE });
       }
-      const outcome = await undoBoardChange(meta, { page, changeId: request.params.changeId, userId, at: now() });
+      const outcome = await undoBoardChange(meta, { page, changeId: request.params.changeId, userId, at: now(), audit: false });
       if (!outcome.ok) {
         if (outcome.state === 'not-found') throw new NotFoundError(outcome.message);
         throw new AppError(409, 'BOARD_UNDO_REFUSED', outcome.message, { state: outcome.state });
       }
+      await app.rbac.audit(request, {
+        category: outcome.removed ? 'settings' : 'data',
+        action: outcome.removed ? 'page.delete' : 'page.layout.update',
+        ...(page.connectionId === null ? {} : { connectionId: page.connectionId }),
+        changes: { after: { pageId: page.id, undid: outcome.change.id } },
+      });
       deps.onPageChanged?.(page.connectionId);
       if (app.hasDecorator('realtime')) {
         app.realtime.publish('config-changed', 'config-changed', { connectionId: page.connectionId, configVersion: await pages.configVersion() });

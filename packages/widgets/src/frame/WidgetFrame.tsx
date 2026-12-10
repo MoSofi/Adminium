@@ -66,6 +66,11 @@ export interface WidgetFrameProps {
   /** Kebab DropdownMenu items (Refresh · Edit · Duplicate · Export · Remove). */
   menu?: ReactNode | undefined;
   /**
+   * A short note the HOST pins at the end of the header, before the menu: a figure that keeps its own window
+   * ("Last 12 months (fixed)") when the page around it sets one period for the rest.
+   */
+  chip?: ReactNode | undefined;
+  /**
    * Ref to the frame's root `<section>`. WidgetHost uses it to reach the
    * rendered chart for the PNG export (`capabilities.exportPng`); nothing may
    * read a widget's DOM without going through the frame that owns it.
@@ -145,6 +150,7 @@ export function WidgetFrame({
   headerValue,
   info,
   menu,
+  chip,
   containerRef,
   dragGrip,
   skeleton = 'card',
@@ -172,6 +178,7 @@ export function WidgetFrame({
     headerValue !== undefined ||
     info !== undefined ||
     menu !== undefined ||
+    (chip !== undefined && chip !== null) ||
     grip !== undefined ||
     dataTable !== undefined;
 
@@ -260,6 +267,11 @@ export function WidgetFrame({
             </span>
           )}
           {refetching && <Spinner size="sm" label={t('ui:frame.refreshing', 'Refreshing')} className="text-fg-muted" />}
+          {chip === undefined || chip === null ? null : (
+            <span className="shrink-0 self-center" data-part="frame-chip">
+              {chip}
+            </span>
+          )}
           {offered ? (
             <button
               type="button"

@@ -529,5 +529,20 @@ export default {
   "leftOut": {
     "title": "What I left out, and why",
     "nothing": "Nothing."
+  },
+  "board": {
+    "region": "Change made by Milo",
+    "changed": "Board changed",
+    "made": "I made the board “{board}”.",
+    "did": "{change} on {board}.",
+    "madeDetail": "Undo removes the board again.",
+    "addedDetail": "Added 1 figure. Nothing else moved.",
+    "undo": "Undo",
+    "lasts": "Undo lasts 24 hours",
+    "undone": "Undone",
+    "refused": "Undo isn’t possible: the board changed since.",
+    "openHistory": "Open history",
+    "failed": "Undo did not go through. Try again.",
+    "added": "I added “{title}” to {board}."
   }
 } as const;

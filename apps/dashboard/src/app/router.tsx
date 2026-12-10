@@ -40,6 +40,7 @@ import {
   validateWorkflowLogsSearch,
 } from '../automations/search.js';
 import { reportsRoutes } from '../reports/routes.js';
+import { analyticsRoutes } from '../analytics/routes.js';
 import { setupStateQuery } from '../setup/setupState.js';
 import { HomePage } from '../pages/HomePage.js';
 import { PageRenderer } from '../pages/PageRenderer.js';
@@ -1193,6 +1194,8 @@ const routeTree = rootRoute.addChildren([
     // only wires them. Server-side grants are the security boundary.
     ...dataIoRoutes(appRoute),
     ...reportsRoutes(appRoute),
+    // The Analytics place: Overview, Boards and Visitors, one period for all three.
+    ...analyticsRoutes(appRoute),
   ]),
 ]);
 

@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "Ingen sidefod",
         "emptyBody": "Juridisk tekst, adresse og afmelding hører til her."
+      },
+      "visitorTiles": {
+        "description": "Hvad besøgende gjorde i sidens periode, samlet på ét kort: visninger, besøgende, sendte formularer og produktvisninger.",
+        "views": "Visninger",
+        "visitors": "Besøgende",
+        "formsSent": "Sendte formularer",
+        "productViews": "Produktvisninger",
+        "about": "Cirka",
+        "estimateLabel": "Hvorfor et skøn",
+        "estimateTitle": "Et skøn",
+        "estimateBody": "Forskellige besøgende tælles én gang om dagen, uden en cookie, så tallet er tæt på, men ikke præcist. En person, der kommer igen en anden dag, tælles igen den dag.",
+        "none": "Ingen besøg endnu",
+        "leftOut": "Produktvisninger af rækker, du kun kan læse nogle af, er udeladt."
       }
     },
     "media": {
@@ -1693,6 +1706,11 @@ export default {
         "refused": "Billedet blev ikke gemt: {reason}",
         "removed": "Billede {n} er fjernet."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

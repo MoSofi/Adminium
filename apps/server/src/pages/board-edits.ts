@@ -49,7 +49,7 @@ export type SaveBoardOutcome = { ok: true; page: Page; change: BoardChange } | {
  */
 export async function saveBoardChange(
   meta: MetaDb,
-  input: { board: Board; layout: PageLayout; userId: string; tool: string; summary: BoardChangeSummary; at: number },
+  input: { board: Board; layout: PageLayout; userId: string; tool: string; summary: BoardChangeSummary; at: number; /** False when the route writes the audit row itself (a person's own change). */ audit?: boolean },
 ): Promise<SaveBoardOutcome> {
   const { board } = input;
   const next = { ...board.body, layout: input.layout };
@@ -67,7 +67,7 @@ export async function saveBoardChange(
     revisionAfter: written.revision,
     at: input.at,
   });
-  await auditBoard(meta, input.userId, 'page.layout.update', { pageId: board.page.id, tool: input.tool, changeId: change.id, by: 'assistant' }, board.page.connectionId, input.at);
+  if (input.audit !== false) await auditBoard(meta, input.userId, 'page.layout.update', { pageId: board.page.id, tool: input.tool, changeId: change.id, by: 'assistant' }, board.page.connectionId, input.at);
   return { ok: true, page: written, change };
 }
 
@@ -130,7 +130,7 @@ export type UndoOutcome =
  * Put one change back. `available` only (see `undoStateOf`); the write is
  * itself rev-checked, so a save racing the undo makes it a refusal.
  */
-export async function undoBoardChange(meta: MetaDb, input: { page: Page; changeId: string; userId: string; at: number }): Promise<UndoOutcome> {
+export async function undoBoardChange(meta: MetaDb, input: { page: Page; changeId: string; userId: string; at: number; /** False when the route writes the audit row itself. */ audit?: boolean }): Promise<UndoOutcome> {
   const { page } = input;
   const changes = boardChangesRepo(meta);
   const history = await changes.list(page.id);
@@ -142,13 +142,77 @@ export async function undoBoardChange(meta: MetaDb, input: { page: Page; changeI
   if (change.configBefore === null) {
     // A board Milo made: undone, it goes. Its history goes with it.
     await pagesRepo(meta).delete(page.id);
-    await auditBoard(meta, input.userId, 'page.delete', { pageId: page.id, slug: page.slug, undid: change.id, by: 'assistant' }, page.connectionId, input.at);
+    if (input.audit !== false) await auditBoard(meta, input.userId, 'page.delete', { pageId: page.id, slug: page.slug, undid: change.id, by: 'assistant' }, page.connectionId, input.at);
     return { ok: true, removed: true, page: null, change };
   }
   const written = await pagesRepo(meta).setTemplateConfig(page.id, change.configBefore, { expectedRevision: page.revision, at: input.at });
   if (written === 'not-found') return { ok: false, state: 'not-found', message: 'The board is gone.' };
   if (written === 'conflict') return { ok: false, state: 'changed', message: UNDO_REFUSALS.changed };
   await changes.markUndone(change.id, written.revision, input.at);
-  await auditBoard(meta, input.userId, 'page.layout.update', { pageId: page.id, undid: change.id, by: 'assistant' }, page.connectionId, input.at);
+  if (input.audit !== false) await auditBoard(meta, input.userId, 'page.layout.update', { pageId: page.id, undid: change.id, by: 'assistant' }, page.connectionId, input.at);
   return { ok: true, removed: false, page: written, change: { ...change, undoneAt: input.at, undoneRevision: written.revision } };
+}
+
+/**
+ * What a person's save of a board's layout changed, for its History: the figures it added, took off and moved or
+ * resized (`added`, `removed`, `moved`), by their titles.
+ */
+export function layoutChangeOf(before: readonly PageLayout['items'][number][], after: readonly PageLayout['items'][number][]): BoardChangeSummary {
+  const titleOf = (item: PageLayout['items'][number]): string => {
+    const title = (item.config as { title?: unknown } | undefined)?.title;
+    return typeof title === 'string' && title !== '' ? title : item.widget;
+  };
+  const was = new Map(before.map((item) => [item.i, item]));
+  const now = new Set(after.map((item) => item.i));
+  const figures: { id: string; title: string }[] = [];
+  const fields = new Set<string>();
+  for (const item of after) {
+    const old = was.get(item.i);
+    if (old === undefined) fields.add('added');
+    else if (old.x !== item.x || old.y !== item.y || old.w !== item.w || old.h !== item.h) fields.add('moved');
+    else if (JSON.stringify(old.config ?? {}) !== JSON.stringify(item.config ?? {})) fields.add('figure');
+    else continue;
+    figures.push({ id: item.i, title: titleOf(item) });
+  }
+  for (const item of before) {
+    if (now.has(item.i)) continue;
+    fields.add('removed');
+    figures.push({ id: item.i, title: titleOf(item) });
+  }
+  return { figures: figures.slice(0, 60), fields: [...fields] };
+}
+
+/**
+ * The board as it was right after one of its last changes: the stored "before" of the change that followed it, or
+ * the board as it stands for the newest. Null when the change is not among them.
+ */
+export async function boardVersion(meta: MetaDb, page: Page, changeId: string): Promise<{ body: Record<string, unknown>; newest: boolean } | null> {
+  const history = await boardChangesRepo(meta).list(page.id);
+  const at = history.findIndex((row) => row.id === changeId);
+  if (at === -1) return null;
+  if (at === 0) {
+    const board = boardOf(page);
+    return 'refused' in board ? null : { body: board.body, newest: true };
+  }
+  const after = history[at - 1]?.configBefore ?? null;
+  return after === null ? null : { body: after, newest: false };
+}
+
+export type RestoreOutcome = { ok: true; page: Page; change: BoardChange } | { ok: false; code: 'not-found' | 'current' | 'changed'; message: string };
+
+/**
+ * Put a version back as a NEW change ("Restore"): any of the board's last versions, at any time; the version it
+ * replaced is kept as that change's "before", so a restore is itself in the history and can be restored over.
+ */
+export async function restoreBoardVersion(meta: MetaDb, input: { page: Page; changeId: string; userId: string; at: number }): Promise<RestoreOutcome> {
+  const version = await boardVersion(meta, input.page, input.changeId);
+  if (version === null) return { ok: false, code: 'not-found', message: 'This board has no such version: it is older than the board\'s last 10.' };
+  if (version.newest) return { ok: false, code: 'current', message: 'This is the board as it is now.' };
+  const board = boardOf(input.page);
+  if ('refused' in board) return { ok: false, code: 'not-found', message: board.refused };
+  const written = await pagesRepo(meta).setTemplateConfig(input.page.id, version.body, { expectedRevision: input.page.revision, at: input.at });
+  if (written === 'not-found') return { ok: false, code: 'not-found', message: 'The board is gone.' };
+  if (written === 'conflict') return { ok: false, code: 'changed', message: 'Someone changed the board just now. Open History again.' };
+  const change = await boardChangesRepo(meta).record({ pageId: input.page.id, userId: input.userId, tool: 'restore', summary: { figures: [], fields: ['restore'] }, configBefore: board.body, revisionAfter: written.revision, at: input.at });
+  return { ok: true, page: written, change };
 }

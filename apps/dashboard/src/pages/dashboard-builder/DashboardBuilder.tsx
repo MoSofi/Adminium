@@ -42,6 +42,7 @@ import {
 } from '@adminium/ui';
 import {
   PageDashboard,
+  type PageDashboardProps,
   getWidget,
   type DashboardDataStates,
   type WidgetDefinition,
@@ -96,9 +97,13 @@ export interface DashboardBuilderProps {
   currency?: string | undefined;
   /** Whether the host can open a link's address (`@staff`); see `PageDashboard`. */
   linkAvailable?: ((href: string) => boolean) | undefined;
+  /** Open in edit mode: a link that says "change this board" (the Analytics place's "Edit board"). */
+  startEditing?: boolean | undefined;
+  /** A card's extras in view mode (its ⋯ menu's own items, its Excel file); see `PageDashboard`. */
+  decorate?: PageDashboardProps['decorate'];
 }
 
-export function DashboardBuilder({ page, canEditLayout = false, states, onEvent, registry, day, currency, linkAvailable }: DashboardBuilderProps) {
+export function DashboardBuilder({ page, canEditLayout = false, states, onEvent, registry, day, currency, linkAvailable, startEditing = false, decorate }: DashboardBuilderProps) {
   // The builder's words load with it, not with the first paint.
   useCommonWords();
   const pageId = page.id;
@@ -136,7 +141,7 @@ export function DashboardBuilder({ page, canEditLayout = false, states, onEvent,
   const { save: sharedSave, flush: sharedFlush, isSaving: sharedSaving } = shared;
   const { save: personalSave, flush: personalFlush, cancel: personalCancel, isSaving: personalSaving } = personal;
 
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
+  const [mode, setMode] = useState<'view' | 'edit'>(startEditing ? 'edit' : 'view');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -400,6 +405,7 @@ export function DashboardBuilder({ page, canEditLayout = false, states, onEvent,
           {...(day === null || day === undefined ? {} : { day: day.day, onDay: day.onDay })}
           {...(currency === undefined ? {} : { currency })}
           {...(linkAvailable === undefined ? {} : { linkAvailable })}
+          {...(decorate === undefined ? {} : { decorate })}
         />
       )}
 
