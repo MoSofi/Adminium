@@ -37,15 +37,23 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
   Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 2800 });
   scrollTo(0);
-  document.body.innerHTML = '';
+  document.body.replaceChildren();
 });
 
 afterEach(() => {
   stopMeasuringForTests();
   vi.unstubAllGlobals();
   window.localStorage.clear();
-  document.body.innerHTML = '';
+  document.body.replaceChildren();
 });
+
+/** An element built through the DOM, never from a string of markup. */
+function el(tag: string, attrs: Record<string, string>, ...children: (Node | string)[]): HTMLElement {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
 
 describe('the measuring script', () => {
   it('sends the width, the time and the deepest scroll once, by beacon, when the page is left', () => {
@@ -89,7 +97,12 @@ describe('the measuring script', () => {
   });
 
   it('sends a marked button or link clicked by its name, the first with the measures, each other in its own send', () => {
-    document.body.innerHTML = '<a href="#a" data-measure="book"><span id="inside">Book a table</span></a><span class="site-measure" data-measure="menu"><button id="menu">Menu</button></span><button id="plain">Plain</button><a id="long" data-measure="' + 'x'.repeat(41) + '">Long</a>';
+    document.body.replaceChildren(
+      el('a', { href: '#a', 'data-measure': 'book' }, el('span', { id: 'inside' }, 'Book a table')),
+      el('span', { class: 'site-measure', 'data-measure': 'menu' }, el('button', { id: 'menu' }, 'Menu')),
+      el('button', { id: 'plain' }, 'Plain'),
+      el('a', { id: 'long', 'data-measure': 'x'.repeat(41) }, 'Long'),
+    );
     startMeasuring('site:marrow-lane', { sizes: true, clicks: true }, () => clock);
     document.getElementById('inside')!.click();
     document.getElementById('menu')!.click();
@@ -104,7 +117,7 @@ describe('the measuring script', () => {
   });
 
   it('with clicks alone: nothing is sent without a click, a click alone with no measures; at most twenty a page', () => {
-    document.body.innerHTML = '<button data-measure="call" id="call">Call us</button>';
+    document.body.replaceChildren(el('button', { 'data-measure': 'call', id: 'call' }, 'Call us'));
     startMeasuring('site:marrow-lane', { sizes: false, clicks: true }, () => clock);
     scrollTo(2000);
     leave();
