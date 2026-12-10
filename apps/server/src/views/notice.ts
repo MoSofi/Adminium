@@ -3,9 +3,9 @@
  * THE PRIVACY-NOTICE PARAGRAPH FROM THE SWITCHES: the facts
  * `@adminium/legal-kit` builds it from, read from this server's settings.
  *
- * AWAITING THE OWNER'S LEGAL READ: the words are a draft (`visit-notice.ts`
- * in legal-kit); every reply that carries them says so
- * (`awaitingLegalRead`), and nothing shows them before that read.
+ * The words are legal-kit's (`visit-notice.ts`), reviewed; every reply that
+ * carries them says whether they still await a read (`awaitingLegalRead`,
+ * false now), and nothing would show them while one did.
  *
  * - The controller: the privacy notice's business name (without it there is
  *   no paragraph), the sender's postal address, and the privacy contact

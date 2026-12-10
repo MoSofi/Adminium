@@ -7,9 +7,8 @@
  *                                           words and each group's wording version
  *   POST /api/v1/analytics/notice/copied    { version }: the admin copied that paragraph (refused once it changed)
  *
- * AWAITING THE OWNER'S LEGAL READ: every reply says `awaitingLegalRead: true`, and nothing shows these words to an
- * admin or a visitor before that read (the screen that shows them, "Your notice paragraph is out of date" + Copy, is
- * comped and waits too).
+ * Every reply says whether the words still await a read (`awaitingLegalRead`): false since the wording review the owner
+ * accepted; while it is true, nothing shows these words to an admin or a visitor.
  *
  * Read by whoever may see what is counted (the Tracking screen's own rule); a copy is recorded by whoever may change
  * it (`system:privacy:manage`), one audit row each.
@@ -36,7 +35,7 @@ const groupWords = z.object({ name: z.string(), text: z.string() });
 
 const noticeReply = z.object({
   data: z.object({
-    /** The words are a draft until the owner's legal read: nothing shows them while this is true. */
+    /** Whether the words still await a read: nothing shows them while this is true. */
     awaitingLegalRead: z.boolean(),
     locale: z.enum(LOCALES),
     /** False while the privacy notice names no business: there is no paragraph. */

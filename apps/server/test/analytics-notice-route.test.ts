@@ -3,7 +3,7 @@
  * The privacy-notice paragraph from the switches, on the whole server over each meta engine:
  *
  * - `GET /api/v1/analytics/notice` answers the privacy grant's holder and the analytics grant's, nobody else; says the
- *   words await the owner's legal read; has no paragraph while the privacy notice names no business; then builds it
+ *   words no longer await a read; has no paragraph while the privacy notice names no business; then builds it
  *   from the switches, the controller's settings and Leave out, in the language asked for.
  * - `POST /api/v1/analytics/notice/copied` records the paragraph built now (one audit row), refuses an older one, and
  *   the paragraph is out of date again once a switch changes it.
@@ -64,9 +64,9 @@ for (const engine of META_ENGINES) {
       await handle?.destroy();
     });
 
-    it('is read by the privacy and analytics grants only, awaits the legal read, and has no paragraph without a business', async () => {
+    it('is read by the privacy and analytics grants only, awaits no read, and has no paragraph without a business', async () => {
       const first = await notice('owner');
-      expect(first).toMatchObject({ awaitingLegalRead: true, locale: 'en-US', ready: false, paragraph: null, version: null, copied: null, outOfDate: false });
+      expect(first).toMatchObject({ awaitingLegalRead: false, locale: 'en-US', ready: false, paragraph: null, version: null, copied: null, outOfDate: false });
       expect(first.banner.groups.measure.name).toBe('Measure the site');
       expect(said(await s.get('clerk', '/api/v1/analytics/notice'))).toBe('403 FORBIDDEN');
       const marketer = await rolesRepo(s.meta).create({ slug: 'marketer', name: 'Marketer' });

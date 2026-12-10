@@ -2,7 +2,7 @@
 /**
  * The paragraph from the switches and the banner's words per group: every language whole, what the paragraph says for what is on, the
  * legal basis by the asking, and the versions: per group, and the
- * paragraph's own. The words await the owner's legal read.
+ * paragraph's own. The words follow the reviewed wording, no longer awaiting a read.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +16,7 @@ import {
   VISIT_MEASURES,
   VISIT_MONTH_FEW,
   VISIT_NOTICE_WORDS,
+  VISIT_WORDING_AWAITS_LEGAL_READ,
   visitBannerWords,
   visitGroupWords,
   visitLoweringWarning,
@@ -56,6 +57,7 @@ describe('the words', () => {
     expect(Object.keys(VISIT_MEASURE_GROUP)).toEqual([...VISIT_MEASURES]);
     expect(visitBannerWords('de-DE').acceptAll).toBe('Alle annehmen');
     expect(visitBannerWords('xx').acceptAll).toBe('Accept all');
+    expect(VISIT_WORDING_AWAITS_LEGAL_READ).toBe(false);
     expect(Object.keys(VISIT_LOWERING_WARNING).sort()).toEqual([...LOCALES].sort());
     expect(visitLoweringWarning('de-DE')).toContain('DSGVO');
     expect(visitLoweringWarning('xx')).toBe('Your business is in the EU, the EEA, the UK or Switzerland. The GDPR, and possibly your own country\'s cookie rules, still apply to visitors elsewhere. Lowering this is your decision as the controller.');

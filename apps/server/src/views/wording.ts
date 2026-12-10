@@ -7,7 +7,7 @@
  * again, and only that group's. The ledger keeps each version with the words'
  * own (`showGroupWords`).
  *
- * The words await the owner's legal read (see `legal-kit/src/visit-notice.ts`).
+ * The words are the reviewed ones (see `legal-kit/src/visit-notice.ts`).
  */
 import { visitWordingDigest } from '@adminium/legal-kit';
 import { groupVersion, type AnalyticsTracking, type ChoiceGroup } from '@adminium/meta';

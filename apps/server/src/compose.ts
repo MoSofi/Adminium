@@ -3527,7 +3527,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // What is counted, read and changed with a typed sentence per lowering.
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsActivityRoutes({ meta }));
-      // The privacy-notice paragraph from the switches: awaiting the owner's legal read.
+      // The privacy-notice paragraph from the switches, in the reviewed words.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));

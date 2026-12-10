@@ -5,9 +5,10 @@
  * on, in every language; and the visitor banner's words per group.
  *
  * ┌──────────────────────────────────────────────────────────────────────┐
- * │ AWAITING THE OWNER'S LEGAL READ. These words are a draft: nothing    │
- * │ shows them to a visitor or an admin before that read. A change after │
- * │ it raises {@link VISIT_WORDING_REVISION}.                            │
+ * │ REVIEWED. These words follow a product review of the wording against │
+ * │ what the code does, which the owner accepted on 2026-12-10. It is    │
+ * │ not a lawyer's opinion: the points it left open for one stay open. A │
+ * │ change to a group's words raises {@link VISIT_WORDING_REVISION}.     │
  * └──────────────────────────────────────────────────────────────────────┘
  *
  * What the paragraph says: who the controller is (name, address,
@@ -45,11 +46,11 @@
 import { localeOf, LOCALES, type InEvery, type Locale } from './locales.js';
 
 /**
- * True until the owner's legal read of these words: while it
- * is, nothing shows them to an admin or a visitor. Set false in the commit
- * that takes the read's changes.
+ * Whether these words still wait for a review before anything shows them to
+ * an admin or a visitor. False: they follow the review the owner accepted on
+ * 2026-12-10 (see the header).
  */
-export const VISIT_WORDING_AWAITS_LEGAL_READ: boolean = true;
+export const VISIT_WORDING_AWAITS_LEGAL_READ: boolean = false;
 
 /** Every measure, as Adminium's tracking setting names them, in its order. */
 export const VISIT_MEASURES = ['views', 'visitors', 'source', 'campaign', 'country', 'device', 'language', 'referrer', 'measure', 'clicks', 'appScreens', 'perVisitor', 'customer'] as const;
@@ -805,8 +806,7 @@ function measuresOn(facts: VisitNoticeFacts): VisitNoticeMeasure[] {
 
 /**
  * The paragraph, in the small Markdown of the legal texts (`markdown.ts`): a
- * heading, paragraphs and lists. AWAITING THE OWNER'S LEGAL READ (see the
- * header): never shown to anyone before it.
+ * heading, paragraphs and lists, in the reviewed words (see the header).
  */
 export function visitNotice(facts: VisitNoticeFacts, tag: Locale | string): string {
   const locale = localeOf(tag);
