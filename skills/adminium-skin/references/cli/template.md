@@ -11,9 +11,9 @@ pages, its site, made-up sample rows and pictures), which a remix copies into
 a new app of someone's own. Nothing in a template runs. A template folder
 holds the template's `manifest.json` (an add-on in the `template` category,
 MIT) beside `app/`, `site/`, `seeds/` and `assets/pictures/`. A name in
-place of a folder is one under the project's `templates/`. Sites are still
-being built: this command is left out of `adminium --help`, and `template
-preview` runs only with `ADMINIUM_EXPERIMENTAL_SITES=on`.
+place of a folder is one under the project's `templates/`. `template
+preview` refuses where sites are switched off
+(`ADMINIUM_EXPERIMENTAL_SITES=off`).
 
 ### `template new`
 

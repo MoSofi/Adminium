@@ -231,8 +231,8 @@ describe('the CLI', () => {
     const down = await fetchTemplatesFrom(cliTemplateCatalog({ ADMINIUM_EXPERIMENTAL_SITES: 'on' }, { bundled, fetchImpl: (async () => Promise.reject(new TypeError('fetch failed'))) as typeof globalThis.fetch }))();
     expect(down.templates.map((one) => one.key)).toEqual([TEMPLATE_KEY]);
     expect(down.unread).toMatch(/adminium\.dev did not answer/);
-    // None without sites.
-    expect(await fetchTemplatesFrom(cliTemplateCatalog({ ADMINIUM_NETWORK_FEATURES: 'off' }, { bundled }))()).toEqual({ open: false, templates: [] });
+    // None with sites switched off.
+    expect(await fetchTemplatesFrom(cliTemplateCatalog({ ADMINIUM_EXPERIMENTAL_SITES: 'off', ADMINIUM_NETWORK_FEATURES: 'off' }, { bundled }))()).toEqual({ open: false, templates: [] });
   });
 });
 

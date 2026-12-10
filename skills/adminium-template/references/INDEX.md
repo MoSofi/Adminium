@@ -9,7 +9,7 @@ file. Every file is 8 KB or less.
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/guides/site-templates--overview.md` | Site templates | 953 |
+| `references/guides/site-templates--overview.md` | Site templates | 943 |
 | `references/guides/site-templates--the-loop.md` | The loop | 1712 |
 | `references/guides/site-templates--the-folder.md` | The folder | 952 |
 | `references/guides/site-templates--the-site-document.md` | The site document | 1611 |
@@ -47,7 +47,7 @@ file. Every file is 8 KB or less.
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
 | `references/cli/project-files.md` | Project files | 1899 |
-| `references/cli/new.md` | `new` | 3070 |
+| `references/cli/new.md` | `new` | 3295 |
 | `references/cli/dev.md` | `dev` | 3010 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |
@@ -59,7 +59,7 @@ file. Every file is 8 KB or less.
 | `references/cli/check.md` | `check` | 1558 |
 | `references/cli/app.md` | `app` | 7528 |
 | `references/cli/skin.md` | `skin` | 5673 |
-| `references/cli/template.md` | `template` | 3882 |
+| `references/cli/template.md` | `template` | 3827 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |

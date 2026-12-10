@@ -230,7 +230,6 @@ export const newCommand: Command = {
       type: 'string',
       placeholder: '<template>',
       describe: 'Start from a site template: one the templates list publishes (key@version), or a template file (.tgz). Never a folder',
-      hidden: true,
     },
   },
 

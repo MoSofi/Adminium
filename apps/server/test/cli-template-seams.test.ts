@@ -54,12 +54,14 @@ describe('the template seams', () => {
       calls.push(site.calls);
       return fetchTemplatesFrom(cliTemplateCatalog(env, { fetchImpl: site.fetch }))();
     };
-    expect(await ask({})).toEqual({ open: false, templates: [] });
+    expect(await ask({ ADMINIUM_EXPERIMENTAL_SITES: 'off' })).toEqual({ open: false, templates: [] });
     expect(await ask({ ...SITES, ADMINIUM_NETWORK_FEATURES: 'off' })).toEqual({ open: false, templates: [] });
     expect(await ask({ ...SITES, ADMINIUM_NETWORK_FEATURES: 'maybe' })).toEqual({ open: false, templates: [] });
     expect(calls.flat()).toEqual([]);
+    // Sites are on by default: an environment that says nothing of them reads the list.
+    expect(await ask({})).toEqual({ open: true, templates: [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: 'Pizzeria', author: 'Halden Studio' }] });
     expect(await ask(SITES)).toEqual({ open: true, templates: [{ key: TEMPLATE_KEY, version: TEMPLATE_VERSION, name: 'Pizzeria', author: 'Halden Studio' }] });
-    expect(calls.flat()).toEqual(['adminium.dev/api/v1/marketplace/templates']);
+    expect(calls.flat()).toEqual(['adminium.dev/api/v1/marketplace/templates', 'adminium.dev/api/v1/marketplace/templates']);
   });
 
   it('list none withdrawn, and say plainly when adminium.dev does not answer', async () => {

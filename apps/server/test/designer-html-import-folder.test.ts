@@ -254,7 +254,7 @@ describe('adminium new --from-html', () => {
     expect(out).not.toContain('HTML site');
     expect(await readHtmlSiteNote(join(root, 'my-app'))).toBeNull();
   });
-  it('still takes --site-template, its old name, and leaves it out of the help', async () => {
+  it('still takes --site-template, its old name, and leaves it out of the help, which names --from for a template', async () => {
     const root = join(dir, 'harbor-bakery');
     put(join(root, 'index.html'), PAGE);
     const { code, out } = await make(root, [], '--site-template');
@@ -265,7 +265,7 @@ describe('adminium new --from-html', () => {
     expect(await runCli(['new', '--help'], { io: help, deps: fakeDeps({ cwd: dir, env: {} }) })).toBe(0);
     expect(help.stdout()).toContain('--from-html <folder>');
     expect(help.stdout()).not.toContain('--site-template');
-    expect(help.stdout()).not.toMatch(/--from </);
+    expect(help.stdout()).toMatch(/--from <template>/);
   });
 
   it('refuses a folder given to --from, and names --from-html', async () => {
@@ -275,7 +275,7 @@ describe('adminium new --from-html', () => {
       const io = fakeIo({ interactive: false });
       const code = await runCli(['new', 'my-app', '--yes', '--no-install', '--no-git', '--from', given], { io, deps: fakeDeps({ cwd: dir, env: {} }) });
       expect(code).not.toBe(0);
-      expect(io.stderr()).toContain(`--from takes a template's name, not a folder. For a folder that holds an HTML site, use --from-html ${given}`);
+      expect(io.stderr()).toContain(`--from takes a template, not a folder. For a folder that holds an HTML site, use --from-html ${given}`);
     }
     expect(existsSync(join(dir, 'my-app'))).toBe(false);
     expect(readdirSync(root)).toEqual(['index.html']);

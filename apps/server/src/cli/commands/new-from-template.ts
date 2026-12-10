@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * `adminium new --from <template>`: the new project starts as a remix of a site
- * template (`templates/remix.ts`), on a machine whose sites are on.
+ * template (`templates/remix.ts`), on a machine whose sites are on (the default).
  *
  * `<template>` is a template the templates list publishes, as `key@version`, or
  * a template package file (`.tgz`) on this computer. Either way the package is
@@ -17,6 +17,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 
+import { envSchema } from '../../config/env.js';
 import { TEMPLATE_MAX_BYTES } from '../../templates/review.js';
 import { readRemix, RemixRefused, writeRemix, type PreparedRemix, type RemixDeps, type ResolveCatalogTemplate } from '../../templates/remix.js';
 import { CliError, CliUsageError } from '../exit.js';
@@ -29,9 +30,13 @@ const KEY = /^[a-z][a-z0-9-]{1,79}$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const PACKAGE_FILE = /\.(tgz|tar\.gz)$/i;
 
-/** Whether the sites switch is on in this environment (`ADMINIUM_EXPERIMENTAL_SITES`). */
-export function sitesOnIn(env: Record<string, string | undefined>): boolean {
-  return ['on', 'true', '1'].includes((env['ADMINIUM_EXPERIMENTAL_SITES'] ?? '').trim().toLowerCase());
+/**
+ * Whether sites are on in this environment, as the server reads `ADMINIUM_EXPERIMENTAL_SITES`: on unless it says
+ * off (`off`, `false` or `0`). A value the server would refuse counts as unset here.
+ */
+export function sitesOnIn(env: Readonly<Record<string, string | undefined>>): boolean {
+  const parsed = envSchema.shape.ADMINIUM_EXPERIMENTAL_SITES.safeParse(env['ADMINIUM_EXPERIMENTAL_SITES']?.trim().toLowerCase());
+  return parsed.success ? parsed.data : true;
 }
 
 /** Read `--from`: a package file, a key with its version, or a usage error that says which it should be. */

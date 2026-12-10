@@ -61,7 +61,7 @@ async function run(argv: string[], deps: Partial<CliDeps> = {}, cwd = root) {
 const manifestOf = (folder: string) => JSON.parse(readFileSync(join(root, folder, 'manifest.json'), 'utf8')) as Record<string, unknown>;
 
 describe('adminium template', () => {
-  it('lists its commands, gives each its help, and stays out of the root help while sites are being built', async () => {
+  it('lists its commands, gives each its help, and is listed in the root help', async () => {
     const bare = await run([]);
     expect(bare.code).toBe(0);
     for (const name of ['list', 'new', 'check', 'preview', 'pack']) expect(bare.out).toContain(`  ${name}`);
@@ -72,7 +72,7 @@ describe('adminium template', () => {
     expect(unknown.err).toContain('Unknown template command "frobnicate"');
     const io = fakeIo({ interactive: false });
     await runCli(['--help'], { io, deps: fakeDeps({ cwd: root, env: {} }) });
-    expect(io.stdout()).not.toMatch(/^\s+template\s/m);
+    expect(io.stdout()).toMatch(/^\s+template\s/m);
   });
 });
 
@@ -377,13 +377,13 @@ describe('adminium template preview', () => {
   it('runs only with sites on, and only for a template that passes its review', async () => {
     siteApp();
     await run(['new', 'pizza-place']);
-    const off = await run(['preview', 'pizza-place']);
+    const off = await run(['preview', 'pizza-place'], { env: { ADMINIUM_EXPERIMENTAL_SITES: 'off' } });
     expect(off.code).toBe(1);
-    expect(off.err).toContain('Sites are not turned on here');
-    expect(off.err).toContain('ADMINIUM_EXPERIMENTAL_SITES=on');
+    expect(off.err).toContain('Sites are switched off here');
+    expect(off.err).toContain('ADMINIUM_EXPERIMENTAL_SITES=off');
 
     write({ 'templates/pizza-place/app/roles.json': '[]' });
-    const on = { env: { ADMINIUM_EXPERIMENTAL_SITES: 'on' } };
+    const on = { env: {} };
     const refused = await run(['preview', 'pizza-place'], on);
     expect(refused.code).toBe(2);
     expect(refused.err).toContain('Not shown');

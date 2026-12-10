@@ -97,9 +97,9 @@ describe('adminium new --from a template', () => {
       expect(await runCli(['new', 'my-site', '--yes', ...FLAGS, '--from', given], { io, deps: fakeDeps({ cwd: dir, env: SITES }) })).not.toBe(0);
       expect(io.stderr(), given).toContain(words);
     }
-    // Where sites are off there are no templates.
+    // Where sites are switched off there are no templates.
     const off = fakeIo({ interactive: false });
-    expect(await runCli(['new', 'my-site', '--yes', ...FLAGS, '--from', AT], { io: off, deps: fakeDeps({ cwd: dir, env: {} }) })).not.toBe(0);
+    expect(await runCli(['new', 'my-site', '--yes', ...FLAGS, '--from', AT], { io: off, deps: fakeDeps({ cwd: dir, env: { ADMINIUM_EXPERIMENTAL_SITES: 'off' } }) })).not.toBe(0);
     expect(off.stderr()).toContain(`There is no template named ${AT}.`);
     expect(existsSync(join(dir, 'my-site'))).toBe(false);
   });

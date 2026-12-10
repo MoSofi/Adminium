@@ -61,7 +61,7 @@
 | `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
 | `references/manifest/a-self-made-app--provenance.md` | A self-made app — `provenance` | 1338 |
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
-| `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1083 |
+| `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
 | `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 | `references/manifest/a-self-made-app--columns-under-their-own-names.md` | A self-made app — Columns under their own names | 932 |

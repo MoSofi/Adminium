@@ -4,8 +4,7 @@
  * a site app, checked, previewed and packed.
  *
  * One entry in the command list that hands its arguments to a sub-command,
- * as `adminium skin` does. Left out of the root help while sites are being
- * built (`ADMINIUM_EXPERIMENTAL_SITES`).
+ * as `adminium skin` does.
  */
 
 import { parseFlags } from '../args.js';
@@ -42,7 +41,6 @@ export const templateCommand: Command = {
   usage: 'adminium template <command> [folder] [options]',
   describe: listing().split('\n').slice(2).join('\n'),
   flags: {},
-  hidden: true,
   subcommands: TEMPLATE_COMMANDS,
 
   async run(ctx) {

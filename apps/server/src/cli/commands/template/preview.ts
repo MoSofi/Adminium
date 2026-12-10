@@ -3,9 +3,9 @@
  * `adminium template preview [folder]`: the template's site, published and
  * with its sample rows, on a throwaway Adminium on the loopback.
  *
- * Sites are still being built, so it runs only where the host turned them on
- * (`ADMINIUM_EXPERIMENTAL_SITES`), and the template must pass its review
- * first: nothing a template may not hold is ever installed.
+ * It refuses where the host switched sites off (`ADMINIUM_EXPERIMENTAL_SITES`),
+ * and the template must pass its review first: nothing a template may not
+ * hold is ever installed.
  */
 
 import { resolve } from 'node:path';
@@ -17,17 +17,13 @@ import { reviewTemplate } from '../../../templates/review.js';
 import { parseFlags, type FlagSpecs } from '../../args.js';
 import type { Command } from '../../command.js';
 import { CliError, CliUsageError, EXIT_OK, EXIT_VALIDATION_FAILED } from '../../exit.js';
+import { sitesOnIn } from '../new-from-template.js';
 import { printReview, shown, templateFolder } from './shared.js';
 
 const flags: FlagSpecs = {
   port: { type: 'string', placeholder: '<n>', describe: 'The loopback port', defaultDescription: 'a free one' },
   'add-ons': { type: 'string', placeholder: '<dir>', describe: 'A folder of add-on packages the template needs (<key>-<version>.tgz with .tgz.integrity)' },
 };
-
-/** The host's switch, as the server reads it: on, true or 1. */
-export function sitesSwitchOn(env: Readonly<Record<string, string | undefined>>): boolean {
-  return ['on', 'true', '1'].includes((env['ADMINIUM_EXPERIMENTAL_SITES'] ?? '').trim().toLowerCase());
-}
 
 /** Until Ctrl-C, or the command's signal. */
 function untilStopped(signal: AbortSignal | undefined): Promise<void> {
@@ -53,14 +49,14 @@ export const templatePreviewCommand: Command = {
     'Reviews the folder, then starts a throwaway Adminium on 127.0.0.1 with an\n' +
     "empty SQLite database and sites on, installs the template's app with its\n" +
     'site published, and loads its sample rows. Nothing of yours is changed;\n' +
-    'Ctrl-C ends it. Run it again to see a change. Sites are still being built:\n' +
-    'it runs only with ADMINIUM_EXPERIMENTAL_SITES=on.',
+    'Ctrl-C ends it. Run it again to see a change. It refuses with\n' +
+    'ADMINIUM_EXPERIMENTAL_SITES=off.',
   flags,
 
   async run(ctx) {
     const { io, deps, argv } = ctx;
     const { values, positionals } = parseFlags(argv, flags, 'template preview');
-    if (!sitesSwitchOn(deps.env)) throw new CliError('Sites are not turned on here, so a template has nothing to show.', { hint: 'They are still being built: run it with ADMINIUM_EXPERIMENTAL_SITES=on to try them.' });
+    if (!sitesOnIn(deps.env)) throw new CliError('Sites are switched off here, so a template has nothing to show.', { hint: 'Run it without ADMINIUM_EXPERIMENTAL_SITES=off.' });
     const port = typeof values['port'] === 'string' ? Number(values['port']) : 0;
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new CliUsageError('--port is a port number.', 'template preview');
     const folder = templateFolder(ctx, positionals[0], 'template preview');

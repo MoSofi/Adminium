@@ -131,7 +131,7 @@ export function fetchTemplatesFrom(catalog: Pick<TemplateCatalog, 'isEnabled' | 
 
 /**
  * The templates list as a command reads it: no meta store and no kept copy, so it is on wherever the environment has
- * sites (`ADMINIUM_EXPERIMENTAL_SITES`) and network features (`ADMINIUM_NETWORK_FEATURES`, on unless said off).
+ * sites (`ADMINIUM_EXPERIMENTAL_SITES`) and network features (`ADMINIUM_NETWORK_FEATURES`), both on unless said off.
  */
 export function cliTemplateCatalog(env: Record<string, string | undefined>, over: { fetchImpl?: typeof globalThis.fetch; bundled?: BundledTemplates } = {}): TemplateCatalog {
   const network = envSchema.shape.ADMINIUM_NETWORK_FEATURES.safeParse(env['ADMINIUM_NETWORK_FEATURES']);

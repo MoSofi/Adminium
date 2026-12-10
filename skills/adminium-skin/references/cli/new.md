@@ -41,6 +41,7 @@ instance. Its pages and schema customizations are written to `pages/` and
 | `--no-git` | | Do not start a git repository |
 | `--package-manager <name>` | the one running `new` | `npm`, `pnpm`, `yarn` or `bun` |
 | `--import <folder>` | | Copy the instance in this data folder into the project first |
+| `--from <template>` | | Start as a remix of a site template: `key@x.y.z` from the templates list, or a template file (`.tgz`). It shows what the site will do and asks first. Refused with `ADMINIUM_EXPERIMENTAL_SITES=off` |
 | `--adminium <spec>` | this version | Adminium to install: a version, or a tarball path |
 
 `--database` and `--sample` are refused for an existing instance, which brings

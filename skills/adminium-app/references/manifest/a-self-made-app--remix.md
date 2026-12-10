@@ -5,8 +5,8 @@
 ### `remix`
 
 An app made as a remix of a site template carries the template's credit. Adminium writes it when
-the remix is made; you do not write it by hand. Sites and templates are an experiment, off unless
-the server starts with `ADMINIUM_EXPERIMENTAL_SITES=true`.
+the remix is made; you do not write it by hand. Sites and templates are on from Adminium 0.3.96,
+unless the server starts with `ADMINIUM_EXPERIMENTAL_SITES=off`.
 
 ```json
 "remix": {
