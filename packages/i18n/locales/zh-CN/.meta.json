@@ -28343,6 +28343,10 @@
     "status": "mt",
     "srcHash": "0ffd21b5b828"
   },
+  "roles.permission.analyticsView": {
+    "status": "mt",
+    "srcHash": "2c93659520e4"
+  },
   "roles.permission.apiKeysManage": {
     "status": "mt",
     "srcHash": "85a7ad27ceab"

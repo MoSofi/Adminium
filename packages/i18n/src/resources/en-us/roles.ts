@@ -97,7 +97,8 @@ export default {
     "shippingManage": "Set up shipping",
     "privacyManage": "Find, download and manage a person’s data",
     "privacyPeople": "Find, download and erase a person’s data",
-    "privacyRecords": "See what is kept and who opened what, and place holds"
+    "privacyRecords": "See what is kept and who opened what, and place holds",
+    "analyticsView": "See visitors and what is counted"
   },
   "rename": {
     "failed": "Could not rename the role",

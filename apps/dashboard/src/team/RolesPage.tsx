@@ -192,6 +192,8 @@ function permissionLabel(entry: GrantableCatalogEntry): string {
       return t('roles:permission.privacyPeople', 'Find, download and erase a person’s data');
     case 'system:privacy:records':
       return t('roles:permission.privacyRecords', 'See what is kept and who opened what, and place holds');
+    case 'system:analytics:view':
+      return t('roles:permission.analyticsView', 'See visitors and what is counted');
     default:
       return entry.label;
   }

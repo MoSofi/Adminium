@@ -87,7 +87,8 @@
     "shippingManage": "Nastavit dopravu",
     "privacyManage": "Najít, stáhnout a spravovat údaje osoby",
     "privacyPeople": "Najít, stáhnout a vymazat údaje osoby",
-    "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání"
+    "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání",
+    "analyticsView": "Zobrazit návštěvníky a to, co se počítá"
   },
   "rename": {
     "failed": "Roli se nepodařilo přejmenovat",

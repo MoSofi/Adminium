@@ -127,6 +127,9 @@ export const PERMISSIONS = {
   privacyPeople: 'system:privacy:people',
   // Record keeping: what is kept, who opened what, and holds. Never from an app's manifest.
   privacyRecords: 'system:privacy:records',
+  // Analytics: who visited and from where (the Visitors tab, visitor figures on boards) and a read-only view of what
+  // is counted. Reads no table; changing what is counted stays `privacy.manage`.
+  analyticsView: 'system:analytics:view',
 } as const;
 
 /**

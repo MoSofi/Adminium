@@ -97,7 +97,8 @@ export default {
     "shippingManage": "Konfigurere forsendelse",
     "privacyManage": "Finde, downloade og administrere en persons data",
     "privacyPeople": "Find, hent og slet en persons data",
-    "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer"
+    "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer",
+    "analyticsView": "Se besøgende, og hvad der tælles"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",

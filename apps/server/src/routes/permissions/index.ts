@@ -125,6 +125,8 @@ const SYSTEM_PERMISSION_META: Record<
   'privacy.manage': { label: "Find, download and manage a person's data", category: 'workspace' },
   'privacy.people': { label: "Find, download and erase a person's data", category: 'workspace' },
   'privacy.records': { label: 'See what is kept and who opened what, and place holds', category: 'workspace' },
+  // `data` beside reports: figures about the public pages' visits, read only.
+  'analytics.view': { label: 'See visitors and what is counted', category: 'data' },
 };
 
 /** `users.manage` → `system:users:manage` (spells the dot as a colon). */

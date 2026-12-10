@@ -97,7 +97,8 @@ export default {
     "shippingManage": "Versand einrichten",
     "privacyManage": "Daten einer Person finden, herunterladen und verwalten",
     "privacyPeople": "Daten einer Person finden, herunterladen und löschen",
-    "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen"
+    "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen",
+    "analyticsView": "Besucher sehen und was gezählt wird"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

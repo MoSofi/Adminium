@@ -97,7 +97,8 @@ export default {
     "shippingManage": "Configurer la livraison",
     "privacyManage": "Trouver, télécharger et gérer les données d’une personne",
     "privacyPeople": "Trouver, télécharger et effacer les données d’une personne",
-    "privacyRecords": "Voir ce qui est conservé et qui a ouvert quoi, et placer des gels de suppression"
+    "privacyRecords": "Voir ce qui est conservé et qui a ouvert quoi, et placer des gels de suppression",
+    "analyticsView": "Voir les visiteurs et ce qui est compté"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",

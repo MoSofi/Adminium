@@ -334,6 +334,9 @@ export const SYSTEM_ACTION_KEYS = [
   'privacy.people',
   // Record keeping: open the page, read who opened what, place and lift holds.
   'privacy.records',
+  // Analytics: the Analytics place's Visitors tab, visitor figures on boards, and a read-only view of what is
+  // counted. Visitor counts read no table, so a key of their own; only the Super Admin holds it unless granted.
+  'analytics.view',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
