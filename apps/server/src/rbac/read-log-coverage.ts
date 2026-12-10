@@ -154,6 +154,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/payments/payables': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
   'PATCH /api/v1/payments/payables/:id': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
   'GET /api/v1/privacy/embeds': refused('A logged table gives the snippet maker no choices to offer.'),
+  'GET /api/v1/analytics/overview': readsNone('Builds the automatic board\'s cards from the schema only: no row of a source table is read here; each card is read later through the widget-data door, which logs it.'),
   'GET /api/v1/analytics/activity': readsNone('Reads the looks kept in the meta store under a customer\'s row key: no source row, no value of a logged row.'),
   'POST /api/v1/privacy/find': logs('Writes one read-log row per logged row it found, before it answers.'),
   'POST /api/v1/privacy/what-stays': readsNone('Runs the same search and answers kinds and counts: no value of a logged row.'),
