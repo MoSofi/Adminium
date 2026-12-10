@@ -229,6 +229,29 @@ export function viewFacetsRepo(meta: MetaDb) {
       return rows.map((row) => ({ dim: opts.dim, value: row.value, views: Number(row.views) }));
     },
 
+    /**
+     * Some values of one dimension of one install and kind, day by day from `from` to `to` (each door of the kind
+     * summed): a value's days with views, in day and value order. A landing pages add-on's funnel reads its clicks so.
+     */
+    async days(opts: { installId: string; kind: string; dim: FacetDim; values: readonly string[]; from: string; to: string }): Promise<{ day: string; value: string; views: number }[]> {
+      if (opts.values.length === 0) return [];
+      const rows = await db
+        .selectFrom(table)
+        .select((eb) => ['day', 'value', eb.fn.sum<number | string>('views').as('views')])
+        .where('installId', '=', opts.installId)
+        .where('kind', '=', opts.kind)
+        .where('dim', '=', opts.dim)
+        .where('value', 'in', [...opts.values])
+        .where('day', '>=', opts.from)
+        .where('day', '<=', opts.to)
+        .groupBy(['day', 'value'])
+        .orderBy('day')
+        .orderBy('value')
+        .execute();
+      // A sum comes back as text on Postgres and MySQL.
+      return rows.map((row) => ({ day: row.day, value: row.value, views: Number(row.views) }));
+    },
+
     /** The daily sweep: these dimensions' days before `day` (`YYYY-MM-DD`). Answers how many rows went. */
     async purgeBefore(dims: readonly FacetDim[], day: string): Promise<number> {
       if (!DAY_RE.test(day)) throw new Error('A view facet\'s day is written YYYY-MM-DD.');
