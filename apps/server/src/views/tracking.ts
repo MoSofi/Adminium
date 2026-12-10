@@ -31,7 +31,6 @@ import {
   CHOICE_GROUPS,
   SIGNAL_IDS,
   groupSnapshot,
-  groupVersion,
   oldLevelOf,
   presetOf,
   settingsRepo,
@@ -54,10 +53,13 @@ import {
   type VisitorsGone,
 } from '@adminium/meta';
 
+import { visitWordingDigest } from '@adminium/legal-kit';
+
 import { privacyNoticeReady } from '../privacy/business.js';
 import { dayIn, kindsOfDoor } from './counter.js';
 import type { TrackingLevel } from './level.js';
 import { trackingSnapshot } from './signals.js';
+import { wordingVersion } from './wording.js';
 
 /** "Per visitor" asked for while the privacy notice is not set. */
 export class PerVisitorNeedsNotice extends Error {
@@ -194,7 +196,8 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
  */
 export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, at: number): Promise<void> {
   const ledger = viewLedgerRepo(meta);
-  for (const group of CHOICE_GROUPS) await ledger.show(group, groupVersion(tracking, group), groupSnapshot(tracking, group), at);
+  // Each version kept with the version of the words it showed (C4).
+  for (const group of CHOICE_GROUPS) await ledger.show(group, wordingVersion(tracking, group), { ...groupSnapshot(tracking, group), wording: visitWordingDigest(group) }, at);
 }
 
 /**

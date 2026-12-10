@@ -27,13 +27,14 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { CHOICE_GROUPS, SIGNAL_IDS, groupVersion, type AnalyticsTracking, type ChoiceGroup, type DoorKey, type SignalId } from '@adminium/meta';
+import { CHOICE_GROUPS, SIGNAL_IDS, type AnalyticsTracking, type ChoiceGroup, type DoorKey, type SignalId } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { countryOf } from './geo.js';
 import { sendsGpc, type Decision, type DecideRequest, type TrackingSnapshot, type VisitorChoice } from './signals.js';
 import { appendCookie, visitorProofOf, type VisitorProof } from './visitor.js';
+import { wordingVersion } from './wording.js';
 
 /** The cookie's name on an https address, and on a plain-http one. */
 export const CHOICE_COOKIE = '__Host-adm_choice';
@@ -149,7 +150,7 @@ export { appendCookie };
 
 /** Each group's words as they are now. */
 export function groupVersions(tracking: AnalyticsTracking): Record<ChoiceGroup, string> {
-  return Object.fromEntries(CHOICE_GROUPS.map((group) => [group, groupVersion(tracking, group)])) as Record<ChoiceGroup, string>;
+  return Object.fromEntries(CHOICE_GROUPS.map((group) => [group, wordingVersion(tracking, group)])) as Record<ChoiceGroup, string>;
 }
 
 const versionsHeld = new WeakMap<object, Record<ChoiceGroup, string>>();

@@ -159962,6 +159962,495 @@
         }
       }
     },
+    "/api/v1/analytics/notice": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "in": "query",
+            "name": "locale",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "awaitingLegalRead": {
+                          "type": "boolean"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "enum": [
+                            "en-US",
+                            "de-DE",
+                            "fr-FR",
+                            "da-DK",
+                            "cs-CZ",
+                            "ar-EG",
+                            "zh-CN",
+                            "zh-TW"
+                          ]
+                        },
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "paragraph": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "copied": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "version",
+                                "at",
+                                "by"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outOfDate": {
+                          "type": "boolean"
+                        },
+                        "banner": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "acceptAll": {
+                              "type": "string"
+                            },
+                            "rejectAll": {
+                              "type": "string"
+                            },
+                            "choose": {
+                              "type": "string"
+                            },
+                            "save": {
+                              "type": "string"
+                            },
+                            "groups": {
+                              "type": "object",
+                              "properties": {
+                                "measure": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "remember": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "link": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "measure",
+                                "remember",
+                                "link"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "footerLink": {
+                              "type": "string"
+                            },
+                            "optOut": {
+                              "type": "string"
+                            },
+                            "deleteHistory": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "text",
+                            "acceptAll",
+                            "rejectAll",
+                            "choose",
+                            "save",
+                            "groups",
+                            "footerLink",
+                            "optOut",
+                            "deleteHistory"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "wordingVersions": {
+                          "type": "object",
+                          "properties": {
+                            "measure": {
+                              "type": "string"
+                            },
+                            "remember": {
+                              "type": "string"
+                            },
+                            "link": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "measure",
+                            "remember",
+                            "link"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "awaitingLegalRead",
+                        "locale",
+                        "ready",
+                        "paragraph",
+                        "version",
+                        "copied",
+                        "outOfDate",
+                        "banner",
+                        "wordingVersions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/notice/copied": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^n-[0-9a-f]{16}$"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "awaitingLegalRead": {
+                          "type": "boolean"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "enum": [
+                            "en-US",
+                            "de-DE",
+                            "fr-FR",
+                            "da-DK",
+                            "cs-CZ",
+                            "ar-EG",
+                            "zh-CN",
+                            "zh-TW"
+                          ]
+                        },
+                        "ready": {
+                          "type": "boolean"
+                        },
+                        "paragraph": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "copied": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "version": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "version",
+                                "at",
+                                "by"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outOfDate": {
+                          "type": "boolean"
+                        },
+                        "banner": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "acceptAll": {
+                              "type": "string"
+                            },
+                            "rejectAll": {
+                              "type": "string"
+                            },
+                            "choose": {
+                              "type": "string"
+                            },
+                            "save": {
+                              "type": "string"
+                            },
+                            "groups": {
+                              "type": "object",
+                              "properties": {
+                                "measure": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "remember": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "link": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "measure",
+                                "remember",
+                                "link"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "footerLink": {
+                              "type": "string"
+                            },
+                            "optOut": {
+                              "type": "string"
+                            },
+                            "deleteHistory": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "text",
+                            "acceptAll",
+                            "rejectAll",
+                            "choose",
+                            "save",
+                            "groups",
+                            "footerLink",
+                            "optOut",
+                            "deleteHistory"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "wordingVersions": {
+                          "type": "object",
+                          "properties": {
+                            "measure": {
+                              "type": "string"
+                            },
+                            "remember": {
+                              "type": "string"
+                            },
+                            "link": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "measure",
+                            "remember",
+                            "link"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "awaitingLegalRead",
+                        "locale",
+                        "ready",
+                        "paragraph",
+                        "version",
+                        "copied",
+                        "outOfDate",
+                        "banner",
+                        "wordingVersions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/views/{pageId}/layout": {
       "put": {
         "requestBody": {

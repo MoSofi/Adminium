@@ -93,7 +93,7 @@ describe('what a visitor said, as decisions read it', () => {
     // Turning on another measure of the group asks it again; changing a keeping time does not.
     const more = setting(['views', 'referrer', 'measure', 'clicks', 'perVisitor']);
     expect(groupVersion(more, 'measure')).not.toBe(versions.measure);
-    expect(groupVersion(more, 'remember')).toBe(versions.remember);
+    expect(groupVersions(more).remember).toBe(versions.remember);
     const kept = setting(['views', 'referrer', 'measure', 'perVisitor'], (one) => (one.signals.measure.months = 3));
     expect(groupVersions(kept)).toEqual(versions);
   });

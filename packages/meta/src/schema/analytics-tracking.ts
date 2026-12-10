@@ -332,9 +332,10 @@ function onAnywhere(tracking: AnalyticsTracking, id: SignalId): boolean {
  * (the engine's revision) and which of its measures are on anywhere: turning one of them on asks the group again;
  * changing a keeping time, an asking, or another group asks nobody again.
  */
-export function groupVersion(tracking: AnalyticsTracking, group: ChoiceGroup): string {
+export function groupVersion(tracking: AnalyticsTracking, group: ChoiceGroup, wording = ''): string {
   const on = groupSignals(group).filter((id) => onAnywhere(tracking, id));
-  return `g-${createHash('sha256').update(JSON.stringify([group, GROUP_WORDING_REVISION[group], on])).digest('hex').slice(0, 24)}`;
+  // `wording`: the version of the group's words as shown (`@adminium/legal-kit` `visitWordingDigest`, C4).
+  return `g-${createHash('sha256').update(JSON.stringify([group, GROUP_WORDING_REVISION[group], on, wording])).digest('hex').slice(0, 24)}`;
 }
 
 /** What the ledger keeps with a group's version: the setting's part it covered. */

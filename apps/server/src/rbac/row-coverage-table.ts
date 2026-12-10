@@ -734,6 +734,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/analytics/tracking': noRows('What is counted about strangers: a server setting, read under the privacy or analytics grant.'),
   'GET /api/v1/analytics/activity': rows('system', 'What one signed-in customer looked at, under the privacy people grant as far as it reaches (read past table and row limits, as a person\'s data is); keyed by the customer\'s row, no source row is read.'),
   'DELETE /api/v1/analytics/history': noRows('Deletes what was counted at one public door: counts of the business\'s things, under the privacy grant; no source row is read.'),
+  'GET /api/v1/analytics/notice': noRows('The privacy-notice paragraph built from what is counted and the server\'s privacy settings, under the privacy or analytics grant; no source row.'),
+  'POST /api/v1/analytics/notice/copied': noRows('Records that the paragraph was copied: one server setting, under the privacy grant; no source row.'),
   'PUT /api/v1/analytics/tracking': noRows('What is counted about strangers: a server setting, changed under the privacy grant with a typed sentence per lowering.'),
   'GET /api/v1/views': rows('whole', 'Counts of every row of the counted table under its read grant, or refused to a reader held to some of them; no row is read out.'),
   'POST /api/v1/privacy/exports': rows('system', 'Queues the download of a person\'s data, under the privacy action; the job reads as the search does.'),
