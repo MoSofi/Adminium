@@ -9,8 +9,8 @@
  *   the paragraph is out of date again once a switch changes it.
  * - The group versions visitors answer are the ledger's, and carry the version of each group's words.
  */
-import { VISIT_GROUPS, VISIT_MEASURE_GROUP, VISIT_MEASURES, visitWordingDigest } from '@adminium/legal-kit';
-import { CHOICE_GROUPS, groupVersion, rolesRepo, settingsRepo, SIGNAL_IDS, SIGNALS, trackingWith, viewLedgerRepo } from '@adminium/meta';
+import { VISIT_GROUPS, VISIT_MEASURE_GROUP, VISIT_MEASURES, VISIT_MONTH_FEW, visitWordingDigest } from '@adminium/legal-kit';
+import { CHOICE_GROUPS, groupVersion, rolesRepo, settingsRepo, SIGNAL_IDS, SIGNALS, trackingWith, viewLedgerRepo, MONTH_FEW } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { writeTracking } from '../src/views/tracking.js';
@@ -92,9 +92,12 @@ for (const engine of META_ENGINES) {
       expect(paragraph).toContain('- Countries:');
       expect(paragraph).toContain('- Remembering your visits:');
       expect(paragraph).toContain('Legal basis: your consent');
-      expect(paragraph).toContain('- __Host-adm_choice: what you chose about visit counting; 180 days.');
-      expect(paragraph).toContain('- __Host-adm_v: remembers your visits');
-      expect(paragraph).toContain('Global Privacy Control or Do Not Track, we read it as a no');
+      expect(paragraph).toContain('- __Host-adm_choice: remembers your answers about visit counting, set only when you answer; 180 days.');
+      expect(paragraph).toContain('- __Host-adm_v: remembers your visits, only after you said yes; 180 days.');
+      expect(paragraph).toContain('Global Privacy Control or Do Not Track, we treat it as your objection');
+      // What the monthly totals keep for good, and the fold the paragraph names, as the totals do it.
+      expect(paragraph).toContain('Monthly totals are kept for good: views per page.');
+      expect(VISIT_MONTH_FEW).toBe(MONTH_FEW);
       expect(paragraph).not.toContain('Referring pages');
       // In another language, the same version.
       const german = await notice('owner', 'de-DE');

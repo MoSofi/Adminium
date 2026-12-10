@@ -13,8 +13,10 @@ import {
   VISIT_GROUPS,
   VISIT_MEASURE_GROUP,
   VISIT_MEASURES,
+  VISIT_MONTH_FEW,
   VISIT_NOTICE_WORDS,
   visitBannerWords,
+  visitGroupWords,
   visitNotice,
   visitNoticeVersion,
   visitWordingDigest,
@@ -59,33 +61,76 @@ describe('the paragraph', () => {
   it('names the controller, each measure on with its basis and keeping, the moment the address is used, the cookies and the rights', () => {
     const text = visitNotice(FACTS, 'en-US');
     expect(text).toContain('Marrow Lane Bakery is responsible for counting visits to this site (the controller). Address: 4 Marrow Lane, Dublin. Contact: hello@marrow.example. Data protection officer: dpo@marrow.example.');
-    expect(text).toContain('no other recipients');
+    expect(text).toContain('runs on a server we control. What it counts is not sent to any other company; if a hosting company runs that server for us, it acts only on our instructions. We do not sell or share what we count');
     // In the setting's order, whatever order the facts came in.
     const items = text.split('\n').filter((line) => line.startsWith('- '));
     expect(items.map((line) => line.slice(2, line.indexOf(':')))).toEqual(['Page views', 'Countries', 'Referring pages', 'Remembering your visits', 'What you looked at, signed in', '__Host-adm_choice', '__Host-adm_v']);
     expect(items[0]).toContain('Art. 6(1)(f) GDPR); you may object. Kept for 13 months.');
     expect(items[2]).toContain('we tell you on the page, and you may say no. Kept for 6 months. Outside the EU');
     expect(items[3]).toContain('Legal basis: your consent (Art. 6(1)(a) GDPR');
-    expect(items[5]).toBe('- __Host-adm_choice: what you chose about visit counting; 180 days.');
-    expect(text).toContain('It is never stored.');
-    expect(text).toContain('Monthly totals');
-    expect(text).toContain('Global Privacy Control or Do Not Track, we read it as a no');
+    expect(items[5]).toBe('- __Host-adm_choice: remembers your answers about visit counting, set only when you answer; 180 days.');
+    expect(text).toContain('Your network address is never stored.');
+    expect(text).toContain('kept in memory for at most 30 minutes.');
+    expect(text).toContain('Monthly totals are kept for good: views per page. They hold nothing about any visitor.');
+    expect(text).toContain('we treat it as your objection, as if you had chosen "Don\'t measure my visits"');
+    expect(text).toContain('beyond plain page views');
     expect(text).toContain('As a signed-in customer');
+    expect(text).toContain('Delete my history');
+    expect(text).toContain('Your other rights, such as access and erasure');
     expect(text).toContain('right to complain');
     // The legal texts' own Markdown reads it: a heading, then paragraphs and lists.
     expect(parse(text)[0]).toEqual({ kind: 'heading', level: 2, text: 'Counting visits' });
     expect(parse(text).filter((block) => block.kind === 'list')).toHaveLength(2);
   });
 
-  it('leaves out what is off: no totals line, no visitor cookie, no customer rights, no lowering line where nothing is asked', () => {
+  it('leaves out what is off: no visitor cookie, no cookie-only line, no customer rights, no lowering line where nothing is asked', () => {
     const text = visitNotice(PLAIN, 'en-US');
-    expect(text).not.toContain('Monthly totals');
+    expect(text).toContain('Monthly totals are kept for good: the day\'s estimates of different visitors, added up per month.');
+    expect(text).not.toContain('"other"');
     expect(text).not.toContain('adm_v');
+    expect(text).not.toContain('Delete my history');
     expect(text).not.toContain('signed-in customer');
-    expect(text).not.toContain('Outside the EU');
+    expect(text).not.toContain(VISIT_NOTICE_WORDS['en-US'].lowered);
     expect(text).not.toContain('Address:');
-    expect(text).toContain('We do not read Global Privacy Control');
-    expect(visitNotice({ ...PLAIN, measures: [] }, 'en-US')).not.toContain('What we count');
+    expect(text).toContain('Outside the EU, the EEA, the United Kingdom and Switzerland we do not read Global Privacy Control or Do Not Track; use "Visit counting" instead. Inside them we always treat it as your objection.');
+    expect(text).toContain('We do not sell or share what we count');
+    const none = visitNotice({ ...PLAIN, measures: [] }, 'en-US');
+    expect(none).not.toContain('What we count');
+    expect(none).not.toContain('Monthly totals');
+  });
+
+  it('names each part kept for good that is on, and the fold of a rare site or campaign only with them', () => {
+    const facts: VisitNoticeFacts = { ...PLAIN, measures: (['campaign', 'views', 'source', 'visitors', 'country'] as const).map((id) => ({ id, asking: 'none', months: 13 })) };
+    expect(visitNotice(facts, 'en-US')).toContain(
+      `Monthly totals are kept for good: views per page, the day's estimates of different visitors, added up per month, the sites visits came from, and the campaigns named in their links. They hold nothing about any visitor. A site or campaign seen fewer than ${String(VISIT_MONTH_FEW)} times in a month is kept only as "other".`,
+    );
+    const de = visitNotice({ ...facts, measures: facts.measures.filter((one) => one.id === 'views' || one.id === 'source') }, 'de-DE');
+    expect(de).toContain('Monatssummen werden dauerhaft aufbewahrt: Aufrufe pro Seite und die Websites, von denen Besuche kamen.');
+    expect(de).toContain('seltener als 5-mal');
+  });
+
+  it('says "kept for" in the form each language takes for the number, and each cookie\'s own days', () => {
+    const months = (n: number): VisitNoticeFacts => ({ ...PLAIN, measures: [{ id: 'views', asking: 'none', months: n }] });
+    expect(visitNotice(months(3), 'ar-EG')).toContain('يُحفظ لمدة 3 أشهر.');
+    expect(visitNotice(months(6), 'ar-EG')).toContain('يُحفظ لمدة 6 أشهر.');
+    expect(visitNotice(months(13), 'ar-EG')).toContain('يُحفظ لمدة 13 شهرًا.');
+    expect(visitNotice(months(3), 'cs-CZ')).toContain('Uchovává se 3 měsíce.');
+    expect(visitNotice(months(6), 'cs-CZ')).toContain('Uchovává se 6 měsíců.');
+    expect(visitNotice(months(6), 'de-DE')).toContain('Gespeichert für 6 Monate.');
+    const apart = visitNotice({ ...FACTS, cookies: { ...FACTS.cookies, visitorDays: 90 } }, 'en-US');
+    expect(apart).toContain('__Host-adm_choice: remembers your answers about visit counting, set only when you answer; 180 days.');
+    expect(apart).toContain('__Host-adm_v: remembers your visits, only after you said yes; 90 days.');
+  });
+
+  it('names the footer link and "Don\'t measure my visits" as the banner says them, in every language', () => {
+    for (const locale of LOCALES) {
+      const notice = VISIT_NOTICE_WORDS[locale];
+      const banner = VISIT_BANNER_WORDS[locale];
+      for (const line of [notice.object, notice.gpcOff, notice.cookieOnly]) expect(line, locale).toContain(banner.footerLink);
+      for (const line of [notice.object, notice.gpcOn]) expect(line, locale).toContain(banner.optOut);
+      expect(notice.cookieOnly, locale).toContain(banner.deleteHistory);
+      expect(notice.basisConsent, locale).toContain('PECR');
+    }
   });
 
   it('is written in every language, and in English for one it does not know', () => {
@@ -105,6 +150,17 @@ describe('the versions', () => {
     expect(new Set(versions).size).toBe(3);
     for (const one of versions) expect(one).toMatch(/^w1-[0-9a-f]{16}$/);
     expect(VISIT_GROUPS.map(visitWordingDigest)).toEqual(versions);
+  });
+
+  it('gives every word a group\'s version covers, in every language, for the ledger to keep', () => {
+    const remember = visitGroupWords('remember');
+    expect(Object.keys(remember)).toEqual([...LOCALES]);
+    expect(remember['en-US'].group).toEqual(VISIT_BANNER_WORDS['en-US'].groups.remember);
+    expect(Object.keys(remember['en-US'].measures)).toEqual(['perVisitor']);
+    expect(Object.keys(visitGroupWords('measure')['fr-FR'].measures)).toEqual(['referrer', 'measure', 'clicks', 'appScreens']);
+    expect(remember['ar-EG'].title).toBe('هل تسمح لنا بقياس زيارتك؟');
+    expect(remember['de-DE'].shared.object).toBe(VISIT_NOTICE_WORDS['de-DE'].object);
+    expect(remember['de-DE'].shared).not.toHaveProperty('measures');
   });
 
   it('moves the paragraph\'s with a switch, a keeping, the controller or GPC, never with the order or the language', () => {

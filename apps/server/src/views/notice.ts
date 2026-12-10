@@ -16,7 +16,7 @@
  *   stricter one set for the server), "lowered" where any place or region asks
  *   less, kept for the server's months.
  * - Global Privacy Control as Leave out says; the cookies by their https names
- *   (what a visitor sees), 180 days.
+ *   (what a visitor sees), each with its own days.
  */
 import type { VisitNoticeFacts } from '@adminium/legal-kit';
 import { SIGNAL_IDS, SIGNALS, loweringsOf, settingsRepo, stricter, type AnalyticsTracking, type MetaDb } from '@adminium/meta';
@@ -43,6 +43,6 @@ export async function noticeFactsOf(meta: MetaDb, tracking: AnalyticsTracking): 
       months: tracking.signals[id].months,
     })),
     honoursGpc: tracking.leaveOut.honourGpc,
-    cookies: { choice: CHOICE_COOKIE, visitor: VISITOR_COOKIE, days: Math.round(Math.max(CHOICE_MAX_AGE_S, VISITOR_COOKIE_MAX_AGE_S) / 86_400) },
+    cookies: { choice: CHOICE_COOKIE, visitor: VISITOR_COOKIE, days: Math.round(CHOICE_MAX_AGE_S / 86_400), visitorDays: Math.round(VISITOR_COOKIE_MAX_AGE_S / 86_400) },
   };
 }
