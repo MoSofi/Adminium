@@ -213,11 +213,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   // The repeat check's hashes are keyed by bytes made at start: no address is kept, even in memory.
   const dedupeKey = randomBytes(32);
   let held: TrackingSnapshot = trackingSnapshot(trackingOfLevel('counts'));
-  const readSetting = async (): Promise<AnalyticsTracking> => {
-    if (deps.readTracking !== undefined) return deps.readTracking();
-    if (deps.readLevel !== undefined) return trackingOfLevel(await deps.readLevel());
-    throw new Error('A view counter needs readTracking or readLevel.');
-  };
+  if (deps.readTracking === undefined && deps.readLevel === undefined) throw new Error('A view counter needs readTracking or readLevel.');
   /** When the level was last read from the settings, and the read under way. */
   let readAt = Number.NEGATIVE_INFINITY;
   let reading: Promise<TrackingLevel> | null = null;
@@ -305,7 +301,8 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   }
 
   async function refresh(): Promise<TrackingLevel> {
-    const tracking = await readSetting();
+    // One await either way, so a view that asked is answered as soon as before.
+    const tracking = deps.readTracking !== undefined ? await deps.readTracking() : trackingOfLevel(await deps.readLevel!());
     readAt = now();
     return take(tracking);
   }
