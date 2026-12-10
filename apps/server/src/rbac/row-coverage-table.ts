@@ -601,6 +601,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'DELETE /api/v1/pages/:pageId': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
   'GET /api/v1/pages/:pageId': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
   'PATCH /api/v1/pages/:pageId': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
+  'GET /api/v1/pages/:pageId/board-changes': noRows('A board\'s versions: who changed its cards and when, and the layout before; no source row.'),
+  'POST /api/v1/pages/:pageId/board-changes/:changeId/undo': noRows('Puts a board\'s layout back as it was before a change; cards and their configuration, no source row.'),
   'PATCH /api/v1/pages/:pageId/config': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
   'POST /api/v1/pages/:pageId/duplicate': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
   'PATCH /api/v1/pages/:pageId/layout': noRows('Pages, their configuration and saved views: filters and layouts, no row.'),
@@ -836,6 +838,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/scheduled-reports': rows(['list', 'own'], 'Runs as its creator; delivered to the creator only where the creator is limited on the table; a private table is refused at save.'),
   'DELETE /api/v1/scheduled-reports/:id': rows(['list', 'own'], 'Runs as its creator; delivered to the creator only where the creator is limited on the table; a private table is refused at save.'),
   'PATCH /api/v1/scheduled-reports/:id': rows(['list', 'own'], 'Runs as its creator; delivered to the creator only where the creator is limited on the table; a private table is refused at save.'),
+  'POST /api/v1/scheduled-reports/board-preview': rows(['sub', 'whole'], 'Each card read as each recipient under their own grants and row limits (the widget-data read-as path); the figures themselves are answered only in the asker\'s own row.'),
   // --- /schema-import
   'POST /api/v1/schema-import/parse': noRows('A schema read from a file a person pastes.'),
   // --- /search
@@ -961,6 +964,8 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'introspect': noRows('Reads a database\'s schema, never its rows.'),
   'digest.send': rows(['list', 'own'], 'One person\'s summary, read as that person when it is sent: their rows (a team section: also those of the people they lead then), among those they reach, with the columns their roles show; every sum, line and target through the same test.'),
   'automation.run': rows('system', 'A rule runs as the system: its author decided who is told what; a private table is no rule\'s to read.'),
+  'automation.figure-check': rows(['sub', 'whole'], 'Reads one figure as the person who saved the rule, under their grants and row test as a report run resolves them; a lost read pauses the rule. Only which side of its line the figure is on is kept.'),
+  'insights.nightly': rows(['sub', 'system'], 'Reads a board\'s figures as the person who saved it under their row test, or as the instance for a board nobody saved; nothing read is shown: the card reads each chosen figure again as the person looking.'),
   'app-outbox-send': rows('system', 'Sends the mail an app\'s outbox row asks for, as the system.'),
   'app-outbox-effect': rows('system', 'Writes what a sent or failed mail does to its row, as the system.'),
   'sms.send': rows('system', 'Sends one queued text, after asking its outbox row whether it is still wanted, and writes how it ended to that row, as the system.'),

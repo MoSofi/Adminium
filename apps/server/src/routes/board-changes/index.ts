@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { AppError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../errors.js';
 import { boardHistory, undoBoardChange } from '../../pages/board-edits.js';
+import { tagRoutes } from '../../security/route-audience.js';
 
 export interface BoardChangesRoutesDeps {
   meta: MetaDb;
@@ -69,6 +70,7 @@ export function boardChangesRoutes(deps: BoardChangesRoutesDeps): FastifyPluginA
   }
 
   return async (app) => {
+    tagRoutes(app, 'staff');
     app.get('/pages/:pageId/board-changes', { schema: { params, response: { 200: historyReply } } }, async (request) => {
       const page = await boardPage(request, request.params.pageId);
       const rows = await boardHistory(meta, page, now());

@@ -55,7 +55,7 @@ describe('a visitor figure’s binding', () => {
     refused({ figure: 'views', thing: 'home' }, {}, 'one install');
     refused({ figure: 'tops' }, { shape: 'categorical' }, 'of one kind');
     refused({ figure: 'breakdown' }, { shape: 'categorical' }, 'names its dimension');
-    refused({ figure: 'breakdown', dim: 'device' }, { shape: 'categorical' }, 'not a breakdown');
+    refused({ figure: 'breakdown', dim: 'planet' }, { shape: 'categorical' }, 'not a breakdown');
     refused({ figure: 'series' }, {}, 'answered as timeseries');
     refused({ figure: 'views', extra: 1 }, {}, 'not readable');
     refused({ figure: 'views' }, { filters: [{ column: 'x', op: 'eq', value: 1 }] }, 'not in `filters`');
