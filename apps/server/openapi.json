@@ -32537,6 +32537,14 @@
                                       "minLength": 1,
                                       "maxLength": 64
                                     }
+                                  },
+                                  "period": {
+                                    "type": "string",
+                                    "enum": [
+                                      "7-days-before",
+                                      "30-days-before",
+                                      "month-before"
+                                    ]
                                   }
                                 },
                                 "additionalProperties": false
@@ -32708,6 +32716,14 @@
                               "minLength": 1,
                               "maxLength": 64
                             }
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "7-days-before",
+                              "30-days-before",
+                              "month-before"
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -32845,6 +32861,14 @@
                                     "minLength": 1,
                                     "maxLength": 64
                                   }
+                                },
+                                "period": {
+                                  "type": "string",
+                                  "enum": [
+                                    "7-days-before",
+                                    "30-days-before",
+                                    "month-before"
+                                  ]
                                 }
                               },
                               "additionalProperties": false
@@ -33007,6 +33031,14 @@
                               "minLength": 1,
                               "maxLength": 64
                             }
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "7-days-before",
+                              "30-days-before",
+                              "month-before"
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -33150,6 +33182,14 @@
                                     "minLength": 1,
                                     "maxLength": 64
                                   }
+                                },
+                                "period": {
+                                  "type": "string",
+                                  "enum": [
+                                    "7-days-before",
+                                    "30-days-before",
+                                    "month-before"
+                                  ]
                                 }
                               },
                               "additionalProperties": false
@@ -33298,6 +33338,14 @@
                               "minLength": 1,
                               "maxLength": 64
                             }
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "7-days-before",
+                              "30-days-before",
+                              "month-before"
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -33348,6 +33396,22 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "days": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ],
+                          "additionalProperties": false
                         },
                         "recipients": {
                           "type": "array",
@@ -33428,6 +33492,7 @@
                       "required": [
                         "pageId",
                         "figures",
+                        "days",
                         "recipients"
                       ],
                       "additionalProperties": false

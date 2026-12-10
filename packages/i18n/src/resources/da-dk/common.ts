@@ -2510,6 +2510,8 @@ export default {
       "at": "Kl.",
       "period": "Periode i e-mailen",
       "sevenDays": "De 7 dage før",
+      "thirtyDays": "De 30 dage før",
+      "monthBefore": "Måneden før",
       "recipients": "Modtagere · kun ansatte med en konto",
       "add": "Tilføj en person",
       "addPlaceholder": "Tilføj en person…",

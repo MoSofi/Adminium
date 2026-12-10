@@ -581,6 +581,8 @@ export default {
       "at": "At",
       "period": "Period in the email",
       "sevenDays": "The 7 days before",
+      "thirtyDays": "The 30 days before",
+      "monthBefore": "The month before",
       "recipients": "Recipients · staff with an account only",
       "add": "Add a person",
       "addPlaceholder": "Add a person…",

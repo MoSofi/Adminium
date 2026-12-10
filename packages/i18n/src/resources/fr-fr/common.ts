@@ -2510,6 +2510,8 @@ export default {
       "at": "À",
       "period": "Période dans l’e-mail",
       "sevenDays": "Les 7 jours précédents",
+      "thirtyDays": "Les 30 jours précédents",
+      "monthBefore": "Le mois précédent",
       "recipients": "Destinataires · personnel avec un compte uniquement",
       "add": "Ajouter une personne",
       "addPlaceholder": "Ajouter une personne…",

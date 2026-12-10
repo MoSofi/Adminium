@@ -189,10 +189,15 @@ export async function duplicateBoard(pageId: string, title: string): Promise<{ p
   return (await api.post<{ data: { pageId: string; slug: string } }>(`/api/v1/analytics/boards/${encodeURIComponent(pageId)}/duplicate`, { title })).data;
 }
 
+/** The span a board email's figures cover when they follow the board's period. */
+export type BoardEmailPeriod = '7-days-before' | '30-days-before' | 'month-before';
+
 /** What a board email carries to each person, read under their own access, before anything is saved. */
 export interface BoardEmailPreview {
   pageId: string;
   figures: { id: string; title: string }[];
+  /** The days those figures would cover were it sent now (`YYYY-MM-DD`, both in). */
+  days: { from: string; to: string };
   recipients: {
     userId: string;
     name: string | null;
@@ -204,12 +209,13 @@ export interface BoardEmailPreview {
   }[];
 }
 
-export function boardEmailPreviewQuery(pageId: string, recipients: readonly string[]) {
+export function boardEmailPreviewQuery(pageId: string, recipients: readonly string[], period: BoardEmailPeriod = '7-days-before') {
   return queryOptions({
-    queryKey: ['analytics', 'board-email-preview', pageId, recipients.join(',')] as const,
+    queryKey: ['analytics', 'board-email-preview', pageId, recipients.join(','), period] as const,
     enabled: recipients.length > 0,
     retry: false,
-    queryFn: async () => (await api.post<{ data: BoardEmailPreview }>('/api/v1/scheduled-reports/board-preview', { pageId, recipients: [...recipients] })).data,
+    queryFn: async () =>
+      (await api.post<{ data: BoardEmailPreview }>('/api/v1/scheduled-reports/board-preview', { pageId, recipients: [...recipients], boardOptions: { period } })).data,
   });
 }
 
@@ -223,12 +229,13 @@ export function peopleNamedQuery(q: string) {
 }
 
 /** Starts the board email: weekly, to staff; listed in Scheduled reports. An empty zone is the business's. */
-export async function startBoardEmail(input: { pageId: string; name: string; recipients: string[]; dayOfWeek: number; time: string }): Promise<void> {
+export async function startBoardEmail(input: { pageId: string; name: string; recipients: string[]; dayOfWeek: number; time: string; period: BoardEmailPeriod }): Promise<void> {
   await api.post('/api/v1/scheduled-reports', {
     pageId: input.pageId,
     name: input.name,
     kind: 'board',
     recipients: input.recipients,
+    boardOptions: { period: input.period },
     schedule: { frequency: 'weekly', dayOfWeek: input.dayOfWeek, time: input.time, timezone: '' },
   });
 }

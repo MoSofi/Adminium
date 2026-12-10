@@ -146,8 +146,12 @@ does.
   access. A figure they may not read is left out and named in one line. Someone who has lost
   access, or whose account is gone, is skipped, and you are told.
 - **What it carries.** The board's single numbers (number cards), each with its change, and an
-  **Open the board** button. Charts, lists and visitor figures are not mailed. Each figure covers
-  the period its card is set to.
+  **Open the board** button. Charts, lists and visitor figures are not mailed.
+- **Period in the email.** **The 7 days before** the send (the default), **The 30 days before**,
+  or **The month before** (the last whole calendar month), on the business's calendar. Each figure
+  that follows the board's period is read over it, held against the same length before, and the
+  email says the dates above the figures. A figure set to a period of its own (the last 90 days,
+  say) keeps it. The preview shows the dates the next send covers.
 - **Limits.** At most 50 people, and 200 figure reads a send (people × figures).
 
 Starting a board email needs the right to manage Scheduled reports. It is listed there as

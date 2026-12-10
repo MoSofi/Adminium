@@ -35,6 +35,7 @@ export const AlertMeDialog = { tags: ['vrt'], render: (): ReactNode => <Dialog /
 const ME = makeBootstrap().user.id;
 const PREVIEW = {
   pageId: 'page_w',
+  days: { from: '2026-11-30', to: '2026-12-06' },
   figures: [
     { id: 'w1', title: 'Orders' },
     { id: 'w2', title: 'Revenue' },
@@ -52,8 +53,8 @@ function Email(): ReactNode {
     const seeded = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     const bootstrap = makeBootstrap();
     seeded.setQueryData(['bootstrap'], { ...bootstrap, user: { ...bootstrap.user, name: 'Owen Reyes' } });
-    seeded.setQueryData(['analytics', 'board-email-preview', 'page_w', ME], { ...PREVIEW, recipients: PREVIEW.recipients.slice(0, 1) });
-    seeded.setQueryData(['analytics', 'board-email-preview', 'page_w', `${ME},usr_sam`], PREVIEW);
+    seeded.setQueryData(['analytics', 'board-email-preview', 'page_w', ME, '7-days-before'], { ...PREVIEW, recipients: PREVIEW.recipients.slice(0, 1) });
+    seeded.setQueryData(['analytics', 'board-email-preview', 'page_w', `${ME},usr_sam`, '7-days-before'], PREVIEW);
     return seeded;
   });
   return (

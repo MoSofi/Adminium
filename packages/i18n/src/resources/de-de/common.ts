@@ -2510,6 +2510,8 @@ export default {
       "at": "Um",
       "period": "Zeitraum in der E-Mail",
       "sevenDays": "Die 7 Tage davor",
+      "thirtyDays": "Die 30 Tage davor",
+      "monthBefore": "Der Monat davor",
       "recipients": "Empfänger · nur Mitarbeitende mit Konto",
       "add": "Person hinzufügen",
       "addPlaceholder": "Person hinzufügen…",

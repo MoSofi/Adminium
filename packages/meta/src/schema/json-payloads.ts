@@ -2962,12 +2962,25 @@ export const reportKindSchema = z.enum(['table', 'board']);
 /** The most people one board email goes to. */
 export const BOARD_EMAIL_RECIPIENTS_MAX = 50;
 /**
+ * The span a board email's figures cover, when they follow the board's
+ * period: the 7 or the 30 days before the day it is sent, or the calendar
+ * month before. A figure with a window of its own keeps it, as on the board.
+ */
+export const BOARD_EMAIL_PERIODS = ['7-days-before', '30-days-before', 'month-before'] as const;
+export const boardEmailPeriodSchema = z.enum(BOARD_EMAIL_PERIODS);
+export type BoardEmailPeriod = z.infer<typeof boardEmailPeriodSchema>;
+/** The span a board email covers when it says none. */
+export const BOARD_EMAIL_PERIOD_DEFAULT: BoardEmailPeriod = '7-days-before';
+/**
  * What a board email carries. `figures`: the board's cards it mails (their
  * layout ids), in the board's order; absent, every number card of the board.
+ * `period`: the span the figures that follow the board's period cover;
+ * absent, {@link BOARD_EMAIL_PERIOD_DEFAULT}.
  */
 export const reportBoardOptionsSchema = z
   .object({
     figures: z.array(z.string().min(1).max(64)).min(1).max(40).optional(),
+    period: boardEmailPeriodSchema.optional(),
   })
   .strict();
 export type ReportBoardOptions = z.infer<typeof reportBoardOptionsSchema>;

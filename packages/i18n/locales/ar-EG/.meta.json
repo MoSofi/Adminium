@@ -5383,6 +5383,10 @@
     "status": "mt",
     "srcHash": "bd1a8fda0364"
   },
+  "common.analytics.email.monthBefore": {
+    "status": "mt",
+    "srcHash": "bb08a0b927e7"
+  },
   "common.analytics.email.noBoard": {
     "status": "mt",
     "srcHash": "ff198ace7538"
@@ -5442,6 +5446,10 @@
   "common.analytics.email.theirFigures": {
     "status": "mt",
     "srcHash": "399fc188d5a9"
+  },
+  "common.analytics.email.thirtyDays": {
+    "status": "mt",
+    "srcHash": "ff64c259246d"
   },
   "common.analytics.email.title": {
     "status": "mt",

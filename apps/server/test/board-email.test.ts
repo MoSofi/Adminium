@@ -10,12 +10,16 @@
  * the sender of) one who may not open the board, and fails with the existing
  * notice when nobody can be sent it; the preview says per person what they
  * will see, the figures only in the asker's own row; an app save leaves it out.
+ * The email's period: on every source engine, a card that follows the
+ * board's period is read over the 7 or 30 days before the send (against the
+ * span before), a card with its own window keeps it.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -24,15 +28,26 @@ import {
   permissionsRepo,
   scheduledReportsRepo,
   settingsRepo,
+  snapshotsRepo,
   userPrefsRepo,
   type Page,
 } from '@adminium/meta';
+import { parseDatabaseModel } from '@adminium/engine';
 
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { emailSecretKey } from '../src/email/config.js';
 import { emailEnvelopeKey } from '../src/email/send.js';
-import { BOARD_EMAIL_READS_MAX, assertBoardEmailSize, boardEmailFigures, figureLine } from '../src/jobs/board-email.js';
+import {
+  BOARD_EMAIL_READS_MAX,
+  assertBoardEmailSize,
+  boardEmailFigures,
+  boardForRecipient,
+  emailPeriodDays,
+  figureLine,
+  figureOverPeriod,
+  periodLine,
+} from '../src/jobs/board-email.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
 import { REPORT_FAILED_KIND, REPORT_READY_KIND, REPORT_RUN_KIND, registerReportRunHandler } from '../src/jobs/report-run.js';
 import { businessZone } from '../src/notifications/notify.js';
@@ -40,6 +55,7 @@ import { scheduledReportsRoutes } from '../src/routes/scheduled-reports/index.js
 import { asUser, buildDataTestApp, createConnectionViaApi, introspectViaApi, type DataTestContext } from './connections-helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { freshSourceDatabase, SOURCE_LEGS } from './source-databases.js';
 
 const DAY = 86_400_000;
 
@@ -60,6 +76,8 @@ for (const engine of META_ENGINES) {
       expect(table).toMatchObject({ kind: 'table', boardOptions: null });
       const board = await reports.create({ pageId: pageB.id, name: 'Weekly', schedule, recipients: ['usr_a'], format: 'pdf', kind: 'board', boardOptions: { figures: ['w1', 'w2'] }, nextRunAt: 1 });
       expect(await reports.findById(board.id)).toMatchObject({ kind: 'board', boardOptions: { figures: ['w1', 'w2'] }, recipients: ['usr_a'] });
+      expect(await reports.update(board.id, { boardOptions: { period: '30-days-before' } })).toMatchObject({ boardOptions: { period: '30-days-before' } });
+      expect((await reports.findById(board.id))?.boardOptions).toEqual({ period: '30-days-before' });
       expect(await reports.update(board.id, { boardOptions: null })).toMatchObject({ boardOptions: null });
       expect((await reports.findById(table.id))?.kind).toBe('table');
     });
@@ -157,8 +175,29 @@ describe('the board email', () => {
     expect(() => assertBoardEmailSize(50, 4)).not.toThrow();
     expect(() => assertBoardEmailSize(51, 1)).toThrow();
     expect(() => assertBoardEmailSize(20, 11)).toThrow(`at most ${String(BOARD_EMAIL_READS_MAX)}`);
-    expect(figureLine({ id: 'a', title: 'Revenue', value: 1500.5, deltaPct: -0.25 }, 'de_DE')).toBe('Revenue: 1.500,5 (−25%)');
-    expect(figureLine({ id: 'a', title: 'Revenue', value: null, deltaPct: null }, 'en_US')).toBe('Revenue: –');
+    expect(figureLine({ id: 'a', title: 'Revenue', value: 1500.5, deltaPct: -0.25, follows: false }, 'de_DE')).toBe('Revenue: 1.500,5 (−25%)');
+    expect(figureLine({ id: 'a', title: 'Revenue', value: null, deltaPct: null, follows: false }, 'en_US')).toBe('Revenue: –');
+  });
+
+  it('reads the email’s days on the database’s clock, and gives them only to a card that follows the board’s period', () => {
+    // Monday 7 December 2026, 08:00 in Berlin.
+    const at = new Date(Date.UTC(2026, 11, 7, 7));
+    expect(emailPeriodDays('7-days-before', at, 'Europe/Berlin')).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+    expect(emailPeriodDays('30-days-before', at, 'Europe/Berlin')).toEqual({ from: '2026-11-07', to: '2026-12-06' });
+    expect(emailPeriodDays('month-before', at, 'Europe/Berlin')).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    // 23:30 UTC on 6 December is already the 7th in Auckland.
+    expect(emailPeriodDays('7-days-before', new Date(Date.UTC(2026, 11, 6, 23, 30)), 'Pacific/Auckland')).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+    expect(emailPeriodDays('month-before', new Date(Date.UTC(2027, 0, 4, 9)), 'UTC')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    const days = { from: '2026-11-30', to: '2026-12-06' };
+    const follows = { connectionId: 'c', source: { name: 'orders' }, shape: 'metric+delta', aggregations: [{ fn: 'count', alias: 'n' }], window: { column: 'placed_on', last: 30, unit: 'day', param: 'period', compareParam: 'compare' } } as never;
+    // Held against the span before, as the board's "compare with" holds it.
+    expect(figureOverPeriod(follows, days)).toMatchObject({ follows: true, params: { period: '2026-11-30..2026-12-06', compare: 'prior' }, descriptor: { v: 2 } });
+    const own = { connectionId: 'c', source: { name: 'orders' }, shape: 'metric+delta', aggregations: [{ fn: 'count', alias: 'n' }], window: { column: 'placed_on', last: 12, unit: 'month' } } as never;
+    expect(figureOverPeriod(own, days)).toEqual({ descriptor: own, params: undefined, follows: false });
+    // Spaces aside (each runtime's Intl picks its own around the dash).
+    const plain = (text: string): string => text.replace(/\s+/gu, ' ');
+    expect(plain(periodLine(days, 'en_US'))).toBe('Nov 30 – Dec 6, 2026');
+    expect(plain(periodLine(days, 'de_DE'))).toBe('30. Nov. – 6. Dez. 2026');
   });
 
   it('is saved for 08:00 on Mondays in the business’s zone, and refused for what it cannot carry', async () => {
@@ -220,8 +259,11 @@ describe('the board email', () => {
       payload: { pageId: board.id, recipients: [t.users.admin.id, t.users.viewer.id, t.users.editor.id] },
     });
     expect(res.statusCode, res.body).toBe(200);
-    const data = res.json().data as { figures: unknown[]; recipients: Record<string, unknown>[] };
+    const data = res.json().data as { figures: unknown[]; days: unknown; recipients: Record<string, unknown>[] };
     expect(data.figures).toEqual([{ id: 'w_revenue', title: 'Revenue' }, { id: 'w_visits', title: 'visits' }]);
+    // The 7 days before today, unless the email says other.
+    const today = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    expect(data.days).toEqual({ from: new Date(today - 7 * DAY).toISOString().slice(0, 10), to: new Date(today - DAY).toISOString().slice(0, 10) });
     expect(data.recipients).toEqual([
       { userId: t.users.admin.id, name: t.users.admin.name, state: 'all', shown: ['w_revenue', 'w_visits'], leftOut: [], values: { w_revenue: { value: 1500, deltaPct: null }, w_visits: { value: 4, deltaPct: 3 } } },
       { userId: t.users.viewer.id, name: t.users.viewer.name, state: 'some', shown: ['w_revenue'], leftOut: ['w_visits'] },
@@ -232,3 +274,106 @@ describe('the board email', () => {
     expect(viewer.statusCode).toBe(403);
   });
 });
+
+/** The day `back` days before today (UTC), as a date column keeps it. */
+const dayBack = (back: number): string => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
+
+for (const [dialect, available] of SOURCE_LEGS) {
+  describe.skipIf(!available)(`a board email's period on ${dialect}`, () => {
+    let t: DataTestContext;
+    let dir: string;
+    let drop: () => Promise<void> = async () => undefined;
+    let connectionId: string;
+    let board: Page;
+
+    beforeAll(async () => {
+      dir = await mkdtemp(join(tmpdir(), 'board-email-period-'));
+      const fresh = await freshSourceDatabase(dialect, dir, 'adminium_board_email');
+      drop = fresh.drop;
+      t = await buildDataTestApp();
+      connectionId = await createConnectionViaApi(t, fresh.dsn, 'shop', dialect);
+      const { db } = await t.manager.data(connectionId);
+      await sql.raw('create table orders (id integer primary key, amount integer not null, placed_on date not null)').execute(db);
+      // Today's order is in no period before today; 1–7 days back is the week before, 8–14 its span before; 31–60 days
+      // back is the span before the 30 days.
+      const orders: [number, number][] = [
+        [0, 1],
+        [1, 10],
+        [3, 20],
+        [6, 40],
+        [10, 100],
+        [20, 200],
+        [40, 400],
+      ];
+      let id = 0;
+      for (const [back, amount] of orders) {
+        id += 1;
+        await sql`insert into orders (id, amount, placed_on) values (${id}, ${amount}, ${dayBack(back)})`.execute(db);
+      }
+      await introspectViaApi(t, connectionId);
+      const snapshot = (await snapshotsRepo(t.meta).latest(connectionId))!;
+      for (const table of parseDatabaseModel(snapshot.schema).tables) await t.grantTable(t.roles.admin, connectionId, table.id, { read: true });
+      const sum = { fn: 'sum', column: 'amount', alias: 'revenue' };
+      board = await pagesRepo(t.meta).create({
+        connectionId,
+        slug: 'sales',
+        type: 'page-dashboard',
+        title: 'Sales',
+        createdBy: t.users.admin.id,
+        config: {
+          v: 1,
+          kind: 'dashboard',
+          id: 'page_sales',
+          template: 'page-dashboard',
+          title: { key: 'x', fallback: 'Sales' },
+          source: { connectionId, table: null },
+          nav: { visible: true },
+          access: { minRole: 'viewer', permissions: [] },
+          config: {
+            layout: {
+              version: 1,
+              items: [
+                // Follows the board's period control (30 days on the board itself).
+                { i: 'w_follows', widget: 'kpi-card', x: 0, y: 0, w: 6, h: 4, config: { title: 'Revenue', binding: { v: 2, connectionId, source: { name: 'orders' }, shape: 'metric+delta', aggregations: [sum], window: { column: 'placed_on', last: 30, unit: 'day', param: 'period', compareParam: 'compare' } } } },
+                // A window of its own: the last 90 days, whatever the board's period.
+                { i: 'w_own', widget: 'kpi-card', x: 6, y: 0, w: 6, h: 4, config: { title: 'Revenue, 90 days', binding: { v: 2, connectionId, source: { name: 'orders' }, shape: 'single-metric', aggregations: [sum], window: { column: 'placed_on', last: 90, unit: 'day' } } } },
+              ],
+            },
+          },
+        },
+      });
+      await permissionsRepo(t.meta).grant(t.roles.admin.id, 'page', board.id, { view: true, edit: false } as never);
+    }, 120_000);
+
+    afterAll(async () => {
+      await t?.app.close();
+      await drop();
+      await rm(dir, { recursive: true, force: true });
+    });
+
+    const read = (period: '7-days-before' | '30-days-before') => boardForRecipient(t.meta, t.manager, board, boardEmailFigures(board.config, null), t.users.admin.id, new Date(), period);
+
+    it('reads a card that follows the board over the 7 days before, against the 7 before those', async () => {
+      const mine = await read('7-days-before');
+      expect(mine.leftOut).toEqual([]);
+      expect(mine.period).toEqual({ from: dayBack(7), to: dayBack(1) });
+      const follows = mine.figures.find((one) => one.id === 'w_follows');
+      expect(follows).toMatchObject({ value: 70, follows: true });
+      expect(follows?.deltaPct).toBeCloseTo(-0.3, 6);
+      // Its own 90 days: every order but today's at least (a rolling window's end on a date column is where the
+      // engines part ways, which is not this test's), whatever the email's period.
+      const own = mine.figures.find((one) => one.id === 'w_own');
+      expect(own).toMatchObject({ follows: false });
+      expect([770, 771]).toContain(own?.value);
+    });
+
+    it('reads it over the 30 days before when the email says so', async () => {
+      const mine = await read('30-days-before');
+      expect(mine.period).toEqual({ from: dayBack(30), to: dayBack(1) });
+      const follows = mine.figures.find((one) => one.id === 'w_follows');
+      expect(follows).toMatchObject({ value: 370, follows: true });
+      expect(follows?.deltaPct).toBeCloseTo(-0.075, 6);
+      expect([770, 771]).toContain(mine.figures.find((one) => one.id === 'w_own')?.value);
+    });
+  });
+}

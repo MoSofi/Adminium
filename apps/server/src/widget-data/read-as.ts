@@ -6,9 +6,9 @@
  * (`userId: null`: every table and row, a personal column still masked).
  *
  * Used by a figure alert (`automations/figure-alerts.ts`, as the person who
- * saved the rule) and the nightly Insights job (`jobs/insights.ts`, as the
- * person who saved the board). Under the figure time limit and, on
- * SQLite, the figure cap.
+ * saved the rule), the nightly Insights job (`jobs/insights.ts`, as the
+ * person who saved the board) and the board email. Under the figure time
+ * limit and, on SQLite, the figure cap.
  */
 import { connectionTenantConfig, settingsRepo, type MetaDb } from '@adminium/meta';
 import type { QueryDescriptor } from '@adminium/engine/config';
@@ -39,6 +39,8 @@ export interface ReadAsInput {
   /** A `table-query` descriptor; any other kind is refused by the compiler. */
   descriptor: QueryDescriptor;
   at: Date;
+  /** The page controls' values, as a board's own batch sends them (its period, its "compare with"). */
+  params?: Record<string, unknown> | undefined;
 }
 
 /** The figure's shaped answer, as `userId` would see it on its card. */
@@ -51,6 +53,7 @@ export async function readDescriptorAs(meta: MetaDb, manager: ConnectionManager,
   if (set !== null && !permissionSetAllows(set, `table:${connectionId}:${table.id}:read`)) throw new LostReadError(`The person this figure is read as can no longer read ${table.id}.`);
   const reach = set === null ? null : await rowLimitContextOf(meta, set, connectionId, view.model, at);
   const { db, dialect } = await manager.data(connectionId);
+  const timezone = (await connectionTenantConfig(meta, connectionId))?.timezone ?? undefined;
   const compiled = compileWidgetQuery({
     db,
     view,
@@ -58,8 +61,9 @@ export async function readDescriptorAs(meta: MetaDb, manager: ConnectionManager,
     ...(reach === null ? {} : { rowTestFor: (tableId: string) => rowTestOf(reach, tableId, 'read') }),
     // Masked, as every read no request asked for: a figure over a personal column is refused.
     canReadPii: false,
+    ...(input.params === undefined ? {} : { params: input.params }),
     dialect,
-    timezone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? undefined,
+    timezone,
     now: () => at,
   });
   if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);

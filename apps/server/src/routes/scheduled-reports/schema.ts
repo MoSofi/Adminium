@@ -78,6 +78,8 @@ export const boardEmailPreviewReply = z.object({
     pageId: z.string(),
     /** The cards the email carries, in the board's order. */
     figures: z.array(previewFigure),
+    /** The days the cards that follow the board's period cover, were it sent now, in the business's zone. */
+    days: z.object({ from: z.string(), to: z.string() }),
     recipients: z.array(
       z.object({
         userId: z.string(),

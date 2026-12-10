@@ -2510,6 +2510,8 @@ export default {
       "at": "V",
       "period": "Období v e-mailu",
       "sevenDays": "Předchozích 7 dní",
+      "thirtyDays": "Předchozích 30 dní",
+      "monthBefore": "Předchozí měsíc",
       "recipients": "Příjemci · pouze zaměstnanci s účtem",
       "add": "Přidat osobu",
       "addPlaceholder": "Přidat osobu…",

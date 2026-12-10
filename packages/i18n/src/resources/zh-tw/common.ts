@@ -2510,6 +2510,8 @@ export default {
       "at": "時間",
       "period": "郵件中的期間",
       "sevenDays": "之前 7 天",
+      "thirtyDays": "之前 30 天",
+      "monthBefore": "上個月",
       "recipients": "收件人 · 僅限有帳戶的員工",
       "add": "新增人員",
       "addPlaceholder": "新增人員…",

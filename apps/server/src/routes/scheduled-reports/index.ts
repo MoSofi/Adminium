@@ -22,6 +22,7 @@ import { assertNotPrivate } from '../../crud/row-limit.js';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  BOARD_EMAIL_PERIOD_DEFAULT,
   pagesRepo,
   scheduledReportsRepo,
   usersRepo,
@@ -48,7 +49,8 @@ import {
   type ScheduledReportView,
 } from './schema.js';
 import type { ConnectionManager } from '../../connections/manager.js';
-import { assertBoardEmailSize, boardEmailFigures, boardForRecipient, defaultBoardSchedule } from '../../jobs/board-email.js';
+import { assertBoardEmailSize, boardEmailFigures, boardForRecipient, defaultBoardSchedule, emailPeriodDays } from '../../jobs/board-email.js';
+import { businessZone } from '../../notifications/notify.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
 /**
@@ -333,7 +335,7 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
         const at = new Date(now());
         const recipients = [];
         for (const userId of [...new Set(request.body.recipients)]) {
-          const board = await boardForRecipient(meta, deps.manager, page, figures, userId, at);
+          const board = await boardForRecipient(meta, deps.manager, page, figures, userId, at, request.body.boardOptions?.period ?? undefined);
           const state = board.skipped === 'gone' ? 'gone' : board.skipped === 'board' ? 'no-board' : board.leftOut.length === 0 ? 'all' : board.figures.length === 0 ? 'none' : 'some';
           recipients.push({
             userId,
@@ -344,7 +346,8 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
             ...(userId === asker ? { values: Object.fromEntries(board.figures.map((figure) => [figure.id, { value: figure.value, deltaPct: figure.deltaPct }])) } : {}),
           });
         }
-        return { data: { pageId: page.id, figures: figures.map((figure) => ({ id: figure.id, title: figure.title })), recipients } };
+        const days = emailPeriodDays(request.body.boardOptions?.period ?? BOARD_EMAIL_PERIOD_DEFAULT, at, await businessZone(meta));
+        return { data: { pageId: page.id, figures: figures.map((figure) => ({ id: figure.id, title: figure.title })), days, recipients } };
       },
     );
 

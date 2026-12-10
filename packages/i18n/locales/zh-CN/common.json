@@ -2500,6 +2500,8 @@
       "at": "时间",
       "period": "邮件中的期间",
       "sevenDays": "之前 7 天",
+      "thirtyDays": "之前 30 天",
+      "monthBefore": "上个月",
       "recipients": "收件人 · 仅限有账户的员工",
       "add": "添加人员",
       "addPlaceholder": "添加人员…",
