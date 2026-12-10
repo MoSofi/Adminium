@@ -6,6 +6,7 @@
  * Pure.
  */
 import type { SiteDocument, SiteElement, SiteLink, SiteNode, SitePicture, SiteSection } from './document.js';
+import { isClickName } from './links.js';
 import { PART_SPECS } from './parts.js';
 
 /** Where a node sits: in a page's sections, or in the site's header or footer. */
@@ -85,6 +86,33 @@ export function linksOf(document: SiteDocument): { node: string; link: SiteLink 
   const out: { node: string; link: SiteLink }[] = [];
   for (const { node } of nodesOf(document)) if (node.kind === 'button' || node.kind === 'link') out.push({ node: node.id, link: node.link });
   return out;
+}
+
+/**
+ * The buttons and links a document counts the clicks of, by the name each
+ * carries, with the host an outside link leads to (null for one that stays on
+ * the site). A name given twice is one name: its clicks add up, and its host
+ * is the first one's. What a click may be counted under, and nothing else.
+ */
+export function clicksOf(document: SiteDocument): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const { node } of nodesOf(document)) {
+    if ((node.kind !== 'button' && node.kind !== 'link') || !isClickName(node.measure) || out.has(node.measure)) continue;
+    out.set(node.measure, outsideHost(node.link));
+  }
+  return out;
+}
+
+/** The host an outside link leads to, lower case and without `www.`; null for any other link. */
+export function outsideHost(link: SiteLink): string | null {
+  if (link.kind !== 'url') return null;
+  try {
+    const url = new URL(link.href);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.hostname.toLowerCase().replace(/^www\./, '') || null;
+  } catch {
+    return null;
+  }
 }
 
 /**

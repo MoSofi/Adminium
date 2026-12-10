@@ -2012,7 +2012,10 @@ export default {
       "reset": "Reset to Desktop",
       "swapPicture": "Swap the picture",
       "playing": "Playing the motion once.",
-      "play": "Play"
+      "play": "Play",
+      "countClicks": "Count clicks",
+      "countedAs": "Counted as",
+      "countClicksHint": "Counted under this name once the page is published, only for visitors who said yes to measuring. See them in Analytics › Visitors."
     },
     "theme": {
       "system": "The visitor’s own",

@@ -154,6 +154,8 @@ import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
 import { analyticsTrackingCheckRoutes } from './routes/analytics/tracking-check.js';
 import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
 import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
+import { thingNameSources } from './views/thing-names.js';
+import { siteClicks } from './views/site-clicks.js';
 import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
@@ -3524,7 +3526,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));
       // Every install's counts at once, for the Analytics place.
-      await api.register(analyticsVisitorsRoutes({ meta }));
+      await api.register(
+        analyticsVisitorsRoutes({
+          meta,
+          // Each thing listed by its own name, and whether strangers can reach this server at all.
+          names: thingNameSources({ landing: landingCatalog, forms: formsCatalog, surfaces: () => installedApps.current(), data: (connectionId) => manager.data(connectionId) }),
+          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+        }),
+      );
       // What is counted, read and changed with a typed sentence per lowering.
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsTrackingCheckRoutes({ meta, trustProxy: env.ADMINIUM_TRUST_PROXY }));
@@ -4831,6 +4840,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
+      // A click is counted only under a name the app's published site gives the button or link.
+      clicks: siteClicks(() => installedApps.current()),
     }),
   );
 

@@ -13,7 +13,7 @@
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Image as ImageIcon, Info, Link as LinkIcon, Play, Monitor, Smartphone, Square, Tablet } from 'lucide-react';
-import { PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
+import { CLICK_NAME_MAX, PROFILE_RULES, SITE_SPACES, wordText, type SiteColorToken, type SiteFrame, type SiteLink, type SiteNode, type SiteOp, type SiteProfile, type SiteStyle, type SiteStyleKey } from '@adminium/site';
 
 import { t } from '../../../i18n/t.js';
 import { frameName, nodeChip } from '../names.js';
@@ -513,6 +513,7 @@ export function StylePanel(props: StylePanelProps): ReactNode {
             </div>
           </Prop>
         )}
+        {node.kind === 'button' || node.kind === 'link' ? <CountClicks node={node} document={document} language={props.language} disabled={dis} onChange={(name) => nodeSet('measure', name, `measure-${node.id}`)} /> : null}
       </div>
       {sectionsFor(document, node).map((section) => {
         const body = sections[section]();
@@ -530,6 +531,55 @@ export function StylePanel(props: StylePanelProps): ReactNode {
           </Section>
         );
       })}
+    </div>
+  );
+}
+
+/** A name a click may be counted under: one line, its ends trimmed, at most {@link CLICK_NAME_MAX} characters. */
+export function clickNameOf(text: string): string {
+  // Control characters and direction overrides become spaces.
+  const odd = (code: number): boolean => code < 0x20 || (code >= 0x7f && code <= 0x9f) || (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+  const plain = Array.from(text, (char) => (odd(char.codePointAt(0) ?? 0) ? ' ' : char)).join('');
+  return plain.trim().slice(0, CLICK_NAME_MAX).trim();
+}
+
+/**
+ * "Count clicks" on a button or a link: on, its clicks are counted under the
+ * name written here (its words to start with), and show in Analytics ›
+ * Visitors. The name is the page's own: a click is never counted under one a
+ * browser sends.
+ */
+function CountClicks({ node, document, language, disabled, onChange }: { node: Extract<SiteNode, { kind: 'button' | 'link' }>; document: CanvasDoc['document']; language: string; disabled: boolean; onChange: (name: string | undefined) => void }): ReactNode {
+  const [draft, setDraft] = useState<string | null>(null);
+  const on = node.measure !== undefined;
+  const label = t('designer:canvas.style.countClicks', 'Count clicks');
+  const fallback = (): string => clickNameOf(wordText(document, node.label, language)) || clickNameOf(node.name ?? '') || node.id;
+  return (
+    <div className="flex flex-col gap-2">
+      <Switch label={label} disabled={disabled} on={on} onChange={(next) => onChange(next ? fallback() : undefined)} />
+      {on ? (
+        <>
+          <Prop label={t('designer:canvas.style.countedAs', 'Counted as')}>
+            <input
+              aria-label={t('designer:canvas.style.countedAs', 'Counted as')}
+              className={FIELD}
+              readOnly={disabled}
+              maxLength={CLICK_NAME_MAX}
+              value={draft ?? node.measure ?? ''}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                const name = clickNameOf(event.target.value);
+                if (name !== '') onChange(name);
+              }}
+              onBlur={() => setDraft(null)}
+            />
+          </Prop>
+          <p className="m-0 flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-muted">
+            <Info aria-hidden="true" className="mt-px size-[13px] shrink-0" />
+            {t('designer:canvas.style.countClicksHint', 'Counted under this name once the page is published, only for visitors who said yes to measuring. See them in Analytics › Visitors.')}
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }

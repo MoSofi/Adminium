@@ -18,6 +18,7 @@
  * Pure.
  */
 import {
+  CLICK_NAME_MAX,
   SITE_BUTTON_LOOKS,
   SITE_CAPS,
   SITE_ELEMENT_KINDS,
@@ -49,6 +50,7 @@ import {
   SETTING_RE,
   SPOT_RE,
   WORD_KEY_RE,
+  isClickName,
   isSiteAddress,
   isSiteHref,
 } from './links.js';
@@ -115,8 +117,8 @@ const KIND_KEYS: Record<string, readonly string[]> = {
   disclosure: ['summary', 'children'],
   text: ['as', 'level', 'text', 'items', 'ordered'],
   picture: ['picture'],
-  button: ['label', 'link', 'look', 'icon'],
-  link: ['label', 'link'],
+  button: ['label', 'link', 'look', 'icon', 'measure'],
+  link: ['label', 'link', 'measure'],
   icon: ['icon', 'label'],
   divider: [],
   spacer: ['size'],
@@ -171,6 +173,17 @@ function plainName(w: Walk, path: Path, value: unknown): void {
   if (value === undefined) return;
   if (typeof value !== 'string' || value.length === 0 || value.length > NAME_MAX || CONTROL_RE.test(value) || LINE_BREAK_RE.test(value) || !/\S/.test(value))
     problem(w, path, 'name', `name is one line of 1 to ${String(NAME_MAX)} characters`);
+}
+
+/**
+ * A counted button's or link's name. Strict on write; on a read an odd one is
+ * listed and kept, and counts nothing (the renderer and the counter both ask
+ * {@link isClickName}).
+ */
+function clickName(w: Walk, path: Path, value: unknown): void {
+  if (value === undefined || isClickName(value)) return;
+  if (w.lenient) w.unknown.push(join(path));
+  else problem(w, path, 'measure', `measure is one line of 1 to ${String(CLICK_NAME_MAX)} characters, no spaces at its ends`);
 }
 
 function oneOf(w: Walk, path: Path, value: unknown, allowed: readonly unknown[], what: string, optional = false): void {
@@ -387,10 +400,12 @@ function node(w: Walk, path: Path, n: unknown, depth: number, inData: boolean, t
       link(w, at('link'), n['link'], inData);
       oneOf(w, at('look'), n['look'], SITE_BUTTON_LOOKS, 'look', true);
       oneOf(w, at('icon'), n['icon'], SITE_ICONS, 'icon', true);
+      clickName(w, at('measure'), n['measure']);
       return;
     case 'link':
       word(w, at('label'), n['label'], 'label');
       link(w, at('link'), n['link'], inData);
+      clickName(w, at('measure'), n['measure']);
       return;
     case 'icon':
       oneOf(w, at('icon'), n['icon'], SITE_ICONS, 'icon');

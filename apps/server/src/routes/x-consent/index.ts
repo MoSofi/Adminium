@@ -67,7 +67,7 @@ import type { TrackingSnapshot } from '../../views/signals.js';
 import { bannerLocaleOf, bannerWords, clearVisitorCookie, newVisitor, ownPagesHost, pendingYes, setVisitorCookie, setVisitorCookieValue, visitorProofOf, visitorSince } from '../../views/visitor.js';
 import type { ViewCounter } from '../../views/counter.js';
 import { xDoorHeaders } from '../x-door/headers.js';
-import { createMeasure, MEASURE_BODY_MAX } from './measure.js';
+import { createMeasure, MEASURE_BODY_MAX, type MeasureDeps } from './measure.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
 export interface XConsentDeps extends FormsReachFacts {
@@ -83,6 +83,8 @@ export interface XConsentDeps extends FormsReachFacts {
   /** The counter a page's screens and measures go to (`POST /x/m`); without it `/x/m` is not served. */
   counter?: Pick<ViewCounter, 'count' | 'measure'> | undefined;
   now?: () => number;
+  /** The buttons and links an app's published site counts the clicks of (`POST /x/m`'s `click`). */
+  clicks?: MeasureDeps['clicks'];
 }
 
 /** "Yes" and "Cookie choice" one network address (an IPv4 address, an IPv6 /64) may send in a minute: the bucket's. */
@@ -259,7 +261,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
 
       // ── /x/m: what a page showed and measured, after a "yes" ──
       if (deps.counter !== undefined) {
-        const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now });
+        const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now, clicks: deps.clicks });
         const measureConfig = { ...config, rateLimitBucket: 'x-measure' as const, audit: auditExempt('a stranger\'s page saying what it showed: counted, never a record of anyone') };
         app.post('/x/m', { config: measureConfig, bodyLimit: MEASURE_BODY_MAX, schema: { hide: true } }, async (request, reply) => {
           if (!sameOriginOf(request)) return reply.status(403).send({ state: 'refused' });

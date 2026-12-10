@@ -222,8 +222,10 @@ export interface MeasureInput {
   kind: ViewKind;
   door: DoorKey;
   request: CountedRequest;
-  /** One value per dimension, each already a bucket of a closed list. */
+  /** One value per dimension, each already a bucket of a closed list, or a name the page's own document gives. */
   values: readonly (readonly [FacetDim, string])[];
+  /** The measure that must count for these to be kept: what a page's script measured, unless they are clicks. */
+  measure?: 'measure' | 'clicks' | undefined;
 }
 
 export interface ViewCounter {
@@ -612,7 +614,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     if (snap.leaveOut.leaves(input.request) || (snap.leaveOut.staff && isStaffRequest(input.request))) return false;
     if (isKnownBot(input.request.headers['user-agent']) || isPrefetch(input.request.headers)) return false;
     const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(input.request, null) : { headers: input.request.headers, country: null, choice: {} };
-    if (snap.decide('views', input.door, asked) !== 'count' || snap.decide('measure', input.door, asked) !== 'count') return false;
+    if (snap.decide('views', input.door, asked) !== 'count' || snap.decide(input.measure ?? 'measure', input.door, asked) !== 'count') return false;
     const quarter = Math.floor(now() / QUARTER_MS) * QUARTER_MS;
     const ids = input.values.map(([dim, value]) => ({ id: JSON.stringify([input.installId, input.kind, input.door, dim, value, quarter]), dim, value }));
     const fresh = ids.filter((one) => !facets.has(one.id)).length;

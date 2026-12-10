@@ -2012,7 +2012,10 @@ export default {
       "reset": "Rétablir comme sur Ordinateur",
       "swapPicture": "Remplacer l’image",
       "playing": "Le mouvement est joué une fois.",
-      "play": "Lire"
+      "play": "Lire",
+      "countClicks": "Compter les clics",
+      "countedAs": "Compté sous le nom",
+      "countClicksHint": "Compté sous ce nom une fois la page publiée, seulement pour les visiteurs qui ont accepté la mesure. À voir dans Analytics › Visiteurs."
     },
     "theme": {
       "system": "Celle du visiteur",

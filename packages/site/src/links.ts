@@ -7,7 +7,7 @@
  *
  * Pure.
  */
-import { SITE_TEXT_MAX } from './document.js';
+import { CLICK_NAME_MAX, SITE_TEXT_MAX } from './document.js';
 
 // C0 and C1 controls and DEL; a line break is let into a paragraph by its own rule.
 // eslint-disable-next-line no-control-regex
@@ -124,4 +124,9 @@ export function isMailAddress(text: unknown): text is string {
 /** Whether a number taken from a setting may become a `tel:`: digits, spaces, `+`, `-`, `(`, `)`, `.`. */
 export function isPhoneNumber(text: unknown): text is string {
   return typeof text === 'string' && text.length <= 40 && /^\+?[0-9 ().-]{3,39}$/.test(text) && /[0-9]{3}/.test(text.replace(/[^0-9]/g, ''));
+}
+
+/** Whether a counted button's or link's name is one it may carry: one line of 1 to {@link CLICK_NAME_MAX}. */
+export function isClickName(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= CLICK_NAME_MAX && !CONTROL_RE.test(value) && !LINE_BREAK_RE.test(value) && !BIDI_RE.test(value) && /\S/.test(value) && value.trim() === value;
 }

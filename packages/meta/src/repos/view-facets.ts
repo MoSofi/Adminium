@@ -31,11 +31,13 @@ export { FACET_DIM_WIDTH, FACET_DOOR_WIDTH, FACET_VALUE_WIDTH };
  *, the device type, browser and system, the language, the full referring address, and what a
  * page's script measured: its screen's width, the time on the page and how far it was scrolled, each a bucket.
  */
-export const FACET_DIMS = ['source', 'utm_source', 'utm_medium', 'utm_campaign', 'country', 'device', 'browser', 'os', 'language', 'referrer', 'width', 'time', 'scroll'] as const;
+export const FACET_DIMS = ['source', 'utm_source', 'utm_medium', 'utm_campaign', 'country', 'device', 'browser', 'os', 'language', 'referrer', 'width', 'time', 'scroll', 'click', 'outlink'] as const;
 export type FacetDim = (typeof FACET_DIMS)[number];
+// `click` and `outlink` are what was clicked: the name a page's own document gives a button or link it counts, and
+// the host an outside link leads to. Never what the browser sent: only what the document says.
 
 /** The measures of `analytics.tracking` that write a dimension. */
-export type FacetMeasure = 'source' | 'campaign' | 'country' | 'device' | 'language' | 'referrer' | 'measure';
+export type FacetMeasure = 'source' | 'campaign' | 'country' | 'device' | 'language' | 'referrer' | 'measure' | 'clicks';
 
 /** Which measure of `analytics.tracking` writes and keeps each dimension. */
 export const FACET_MEASURE: Readonly<Record<FacetDim, FacetMeasure>> = {
@@ -52,6 +54,8 @@ export const FACET_MEASURE: Readonly<Record<FacetDim, FacetMeasure>> = {
   width: 'measure',
   time: 'measure',
   scroll: 'measure',
+  click: 'clicks',
+  outlink: 'clicks',
 };
 
 /**
@@ -72,6 +76,8 @@ export const FACET_VALUES_MAX: Readonly<Record<FacetDim, number>> = {
   width: 10,
   time: 10,
   scroll: 10,
+  click: 200,
+  outlink: 200,
 };
 
 /** What a value past its cap is added to. */

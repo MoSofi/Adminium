@@ -2012,7 +2012,10 @@ export default {
       "reset": "Nulstil til Computer",
       "swapPicture": "Skift billedet",
       "playing": "Afspiller bevægelsen én gang.",
-      "play": "Afspil"
+      "play": "Afspil",
+      "countClicks": "Tæl klik",
+      "countedAs": "Talt som",
+      "countClicksHint": "Tælles under dette navn, når siden er udgivet, kun for besøgende, der sagde ja til måling. Se dem under Analyse › Besøgende."
     },
     "theme": {
       "system": "Den besøgendes egen",

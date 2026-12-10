@@ -35,6 +35,8 @@ const config: StorybookConfig = {
     '../../../apps/dashboard/src/studio/templates/**/*.stories.tsx',
     // "Shown in": where an email template or a layout is listed, by workspace.
     '../../../apps/dashboard/src/shown-in/**/*.stories.tsx',
+    // Analytics › Visitors: a view fed by props, in the states its comp draws.
+    '../../../apps/dashboard/src/analytics/visitors/**/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
   async viteFinal(viteConfig) {

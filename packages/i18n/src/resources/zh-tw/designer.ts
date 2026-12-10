@@ -2012,7 +2012,10 @@ export default {
       "reset": "重設為桌面",
       "swapPicture": "替換圖片",
       "playing": "動效播放一次。",
-      "play": "播放"
+      "play": "播放",
+      "countClicks": "統計點擊",
+      "countedAs": "統計名稱",
+      "countClicksHint": "頁面發布後以此名稱統計，僅限同意測量的訪客。在「分析 › 訪客」中查看。"
     },
     "theme": {
       "system": "訪客自己的字型",
