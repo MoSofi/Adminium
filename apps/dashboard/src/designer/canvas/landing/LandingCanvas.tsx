@@ -35,6 +35,7 @@ import { useCanvasView } from '../useCanvasView.js';
 import { draftOps, openLanding, publishProblems, sealProblem, type PublishProblem } from './landingDoc.js';
 import { LayersTree } from '../panels/LayersTree.js';
 import { useLandingSave } from './useLandingSave.js';
+import { PageActions } from '../../../shell/PageActionsProvider.js';
 import type { PageFormatNotes } from '../../../studio/add-ons/PageFormatNote.js';
 import '../../../x/pages/site-look.css';
 
@@ -414,7 +415,7 @@ function TopBar(props: TopBarProps): ReactNode {
   const saveChip = (
     <span role="status" className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-surface-2 px-[11px] text-[11.5px] font-bold ${props.save === 'failed' ? 'text-danger' : 'text-fg-muted'}`}>
       {props.save === 'saving' ? <LoaderCircle aria-hidden="true" className="size-[13px] animate-spin" /> : props.save === 'failed' ? <CircleAlert aria-hidden="true" className="size-[13px]" /> : <Check aria-hidden="true" className="size-[13px] text-pos" />}
-      {props.save === 'saving' ? t('designer:canvas.landing.saving', 'Saving') : props.save === 'failed' ? t('designer:canvas.landing.saveFailed', 'Not saved') : t('designer:canvas.landing.saved', 'All changes saved')}
+      <span className={props.narrow ? undefined : '@max-[1040px]:sr-only'}>{props.save === 'saving' ? t('designer:canvas.landing.saving', 'Saving') : props.save === 'failed' ? t('designer:canvas.landing.saveFailed', 'Not saved') : t('designer:canvas.landing.saved', 'All changes saved')}</span>
     </span>
   );
   const nameField = (
@@ -426,84 +427,90 @@ function TopBar(props: TopBarProps): ReactNode {
         const next = event.target.value.trim();
         if (next !== '' && next !== row.name) props.onRename(next);
       }}
-      className="w-[146px] shrink-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-base font-extrabold tracking-[-0.02em] text-fg hover:border-border-strong"
+      className="w-[146px] min-w-[72px] shrink rounded-md border border-transparent bg-transparent px-1.5 py-1 text-base font-extrabold tracking-[-0.02em] text-fg hover:border-border-strong"
     />
   );
   return (
-    <header className="relative z-30 flex shrink-0 items-center gap-1.5 border-b border-border bg-surface px-3.5 py-3">
-      <button type="button" onClick={props.onBack} aria-label={props.narrow ? t('designer:canvas.landing.back', 'Back to the landing pages') : undefined} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-border-strong bg-surface px-3 text-[12.5px] font-bold text-fg-muted">
-        <ArrowLeft aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
-        {props.narrow ? null : t('designer:canvas.landing.back', 'Back to the landing pages')}
-      </button>
-      {nameField}
-      <span className={`inline-flex h-[22px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2 text-[11.5px] font-bold ${PILL[row.state]}`}>
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        {stateName(row.state)}
-      </span>
-      {props.narrow ? null : (
-        <span title={t('designer:canvas.landing.langTitle', 'One language per page')} className="inline-flex h-[34px] shrink-0 items-center gap-[7px] whitespace-nowrap rounded-[10px] border border-border-strong bg-surface px-2.5 text-[12.5px] font-bold text-fg">
-          <Languages aria-hidden="true" className="size-[15px] text-fg-muted" />
-          <bdi>{languageName(row.language)}</bdi>
+    <>
+      {/* The shell's top bar names the page, not "Home" or the add-on's list; whatever the add-on publishes shows again once the canvas goes. */}
+      {row.name.trim() === '' ? null : <PageActions title={row.name} documentTitle={row.name} />}
+      {/* Sized by its own width (`@container`), not the window's: beside the dashboard's menu it gets less. As it narrows, the
+          language goes, then the save chip's words, then the labels of Back, Draft with Milo and Preview; Publish never shrinks. */}
+      <header className="@container relative z-30 flex shrink-0 items-center gap-1.5 border-b border-border bg-surface px-3.5 py-3">
+        <button type="button" onClick={props.onBack} aria-label={props.narrow ? t('designer:canvas.landing.back', 'Back to the landing pages') : undefined} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-border-strong bg-surface px-3 text-[12.5px] font-bold text-fg-muted">
+          <ArrowLeft aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
+          {props.narrow ? null : <span className="@max-[960px]:sr-only">{t('designer:canvas.landing.back', 'Back to the landing pages')}</span>}
+        </button>
+        {nameField}
+        <span className={`inline-flex h-[22px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full px-2 text-[11.5px] font-bold ${PILL[row.state]}`}>
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+          {stateName(row.state)}
         </span>
-      )}
-      {props.narrow ? null : saveChip}
-      <div className="relative ms-auto flex items-center gap-1.5">
-        {props.readOnly || props.narrow ? null : (
-          <div className="flex gap-0.5 rounded-[10px] border border-border bg-surface-2 p-[3px]">
-            <button type="button" aria-label={t('designer:canvas.undo', 'Undo')} title={t('designer:canvas.undo', 'Undo')} disabled={!props.canUndo} onClick={props.onUndo} className={IB}>
-              <Undo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
-            </button>
-            <button type="button" aria-label={t('designer:canvas.redo', 'Redo')} title={t('designer:canvas.redo', 'Redo')} disabled={!props.canRedo} onClick={props.onRedo} className={IB}>
-              <Redo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
-            </button>
-          </div>
-        )}
-        {props.readOnly || props.narrow || !props.canDraft ? null : (
-          <button type="button" onClick={props.onMilo} className={`${BTN} h-9 bg-accent-soft text-accent`}>
-            <Sparkles aria-hidden="true" className="size-[15px]" />
-            {t('designer:canvas.landing.draftMilo', 'Draft with Milo')}
-          </button>
-        )}
         {props.narrow ? null : (
-          <button type="button" aria-pressed={props.preview} onClick={props.onPreview} className={`${BTN_SEC} h-9`}>
-            <Eye aria-hidden="true" className="size-[15px]" />
-            {t('designer:canvas.landing.preview', 'Preview')}
-          </button>
+          <span title={t('designer:canvas.landing.langTitle', 'One language per page')} className="inline-flex h-[34px] shrink-0 @max-[1180px]:hidden items-center gap-[7px] whitespace-nowrap rounded-[10px] border border-border-strong bg-surface px-2.5 text-[12.5px] font-bold text-fg">
+            <Languages aria-hidden="true" className="size-[15px] text-fg-muted" />
+            <bdi>{languageName(row.language)}</bdi>
+          </span>
         )}
-        {props.readOnly || props.narrow ? null : (
-          <button type="button" aria-haspopup="dialog" aria-expanded={props.pop !== null} onClick={props.onPublish} className={`${BTN_PRI} h-9 px-[15px]`}>
-            <Globe aria-hidden="true" className="size-[15px]" />
-            {live ? t('designer:canvas.landing.update', 'Update') : t('designer:canvas.publish.publish', 'Publish')}
-          </button>
-        )}
-        {props.narrow ? (
-          <>
-            <button type="button" aria-haspopup="menu" aria-expanded={more} aria-label={t('designer:canvas.landing.more', 'More')} onClick={() => setMore((open) => !open)} className="flex size-9 items-center justify-center rounded-[10px] border border-border-strong bg-surface text-fg">
-              <Ellipsis aria-hidden="true" className="size-[17px]" />
+        {props.narrow ? null : saveChip}
+        <div className="relative ms-auto flex shrink-0 items-center gap-1.5">
+          {props.readOnly || props.narrow ? null : (
+            <div className="flex gap-0.5 rounded-[10px] border border-border bg-surface-2 p-[3px]">
+              <button type="button" aria-label={t('designer:canvas.undo', 'Undo')} title={t('designer:canvas.undo', 'Undo')} disabled={!props.canUndo} onClick={props.onUndo} className={IB}>
+                <Undo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
+              </button>
+              <button type="button" aria-label={t('designer:canvas.redo', 'Redo')} title={t('designer:canvas.redo', 'Redo')} disabled={!props.canRedo} onClick={props.onRedo} className={IB}>
+                <Redo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />
+              </button>
+            </div>
+          )}
+          {props.readOnly || props.narrow || !props.canDraft ? null : (
+            <button type="button" onClick={props.onMilo} title={t('designer:canvas.landing.draftMilo', 'Draft with Milo')} className={`${BTN} h-9 bg-accent-soft text-accent`}>
+              <Sparkles aria-hidden="true" className="size-[15px]" />
+              <span className="@max-[960px]:sr-only">{t('designer:canvas.landing.draftMilo', 'Draft with Milo')}</span>
             </button>
-            {more ? (
-              <div
-                role="menu"
-                aria-label={t('designer:canvas.landing.more', 'More')}
-                onKeyDown={(event) => event.key === 'Escape' && setMore(false)}
-                className="absolute end-0 top-[calc(100%+6px)] z-50 w-[230px] rounded-xl border border-border bg-surface p-[5px] shadow-[0_16px_40px_rgba(10,10,20,.18)]"
-              >
-                <div className="px-2.5 py-1.5">{saveChip}</div>
-                {props.readOnly ? null : (
-                  <>
-                    <MenuItem icon={<Undo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />} label={t('designer:canvas.undo', 'Undo')} disabled={!props.canUndo} onClick={props.onUndo} />
-                    <MenuItem icon={<Redo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />} label={t('designer:canvas.redo', 'Redo')} disabled={!props.canRedo} onClick={props.onRedo} />
-                    {props.canDraft ? <MenuItem icon={<Sparkles aria-hidden="true" className="size-[15px]" />} label={t('designer:canvas.landing.draftMilo', 'Draft with Milo')} onClick={props.onMilo} /> : null}
-                  </>
-                )}
-                <MenuItem icon={<Eye aria-hidden="true" className="size-[15px]" />} label={t('designer:canvas.landing.preview', 'Preview')} onClick={props.onPreview} />
-              </div>
-            ) : null}
-          </>
-        ) : null}
-        {props.popover}
-      </div>
-    </header>
+          )}
+          {props.narrow ? null : (
+            <button type="button" aria-pressed={props.preview} onClick={props.onPreview} title={t('designer:canvas.landing.preview', 'Preview')} className={`${BTN_SEC} h-9`}>
+              <Eye aria-hidden="true" className="size-[15px]" />
+              <span className="@max-[960px]:sr-only">{t('designer:canvas.landing.preview', 'Preview')}</span>
+            </button>
+          )}
+          {props.readOnly || props.narrow ? null : (
+            <button type="button" aria-haspopup="dialog" aria-expanded={props.pop !== null} onClick={props.onPublish} className={`${BTN_PRI} h-9 shrink-0 whitespace-nowrap px-[15px]`}>
+              <Globe aria-hidden="true" className="size-[15px]" />
+              {live ? t('designer:canvas.landing.update', 'Update') : t('designer:canvas.publish.publish', 'Publish')}
+            </button>
+          )}
+          {props.narrow ? (
+            <>
+              <button type="button" aria-haspopup="menu" aria-expanded={more} aria-label={t('designer:canvas.landing.more', 'More')} onClick={() => setMore((open) => !open)} className="flex size-9 items-center justify-center rounded-[10px] border border-border-strong bg-surface text-fg">
+                <Ellipsis aria-hidden="true" className="size-[17px]" />
+              </button>
+              {more ? (
+                <div
+                  role="menu"
+                  aria-label={t('designer:canvas.landing.more', 'More')}
+                  onKeyDown={(event) => event.key === 'Escape' && setMore(false)}
+                  className="absolute end-0 top-[calc(100%+6px)] z-50 w-[230px] rounded-xl border border-border bg-surface p-[5px] shadow-[0_16px_40px_rgba(10,10,20,.18)]"
+                >
+                  <div className="px-2.5 py-1.5">{saveChip}</div>
+                  {props.readOnly ? null : (
+                    <>
+                      <MenuItem icon={<Undo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />} label={t('designer:canvas.undo', 'Undo')} disabled={!props.canUndo} onClick={props.onUndo} />
+                      <MenuItem icon={<Redo2 aria-hidden="true" className="size-[15px] rtl:-scale-x-100" />} label={t('designer:canvas.redo', 'Redo')} disabled={!props.canRedo} onClick={props.onRedo} />
+                      {props.canDraft ? <MenuItem icon={<Sparkles aria-hidden="true" className="size-[15px]" />} label={t('designer:canvas.landing.draftMilo', 'Draft with Milo')} onClick={props.onMilo} /> : null}
+                    </>
+                  )}
+                  <MenuItem icon={<Eye aria-hidden="true" className="size-[15px]" />} label={t('designer:canvas.landing.preview', 'Preview')} onClick={props.onPreview} />
+                </div>
+              ) : null}
+            </>
+          ) : null}
+          {props.popover}
+        </div>
+      </header>
+    </>
   );
 }
 

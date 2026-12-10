@@ -23,6 +23,7 @@ import { installTestI18n } from '../../../i18n/testing.js';
 import { SAMPLE_V1, sampleLanding } from '../canvas.fixture.js';
 import { draftOps, openLanding, publishProblems } from './landingDoc.js';
 import { LandingCanvas } from './LandingCanvas.js';
+import { PageActions, PageActionsProvider, usePageTitle } from '../../../shell/PageActionsProvider.js';
 
 const posted: { path: string; body: unknown }[] = [];
 let draftReply: unknown = null;
@@ -75,6 +76,26 @@ function setup(over: Partial<AddOnLandingCanvasProps> = {}, page = row()) {
   const view = render(<LandingCanvas {...props} />);
   return { props, write, written, view };
 }
+
+describe('the shell around it', () => {
+  it('names the page in the top bar while it is open, and gives the add-on its title back when it goes', async () => {
+    function Title() {
+      return <output data-testid="title">{usePageTitle() ?? 'Home'}</output>;
+    }
+    const props: AddOnLandingCanvasProps = { addOn: 'pages', page: row(), canEdit: true, canDraft: false, write: vi.fn(), reload: vi.fn(), onBack: vi.fn(), addressOf: (slug) => `/x/pages/${slug}` };
+    const tree = (open: boolean) => (
+      <PageActionsProvider>
+        <Title />
+        <PageActions title="Landing pages" />
+        {open ? <LandingCanvas {...props} /> : null}
+      </PageActionsProvider>
+    );
+    const view = render(tree(true));
+    await waitFor(() => expect(screen.getByTestId('title').textContent).toBe('Spring open day'));
+    view.rerender(tree(false));
+    await waitFor(() => expect(screen.getByTestId('title').textContent).toBe('Landing pages'));
+  });
+});
 
 describe('opening a row', () => {
   it('converts a version 1 page and keeps a version 2 one', () => {
