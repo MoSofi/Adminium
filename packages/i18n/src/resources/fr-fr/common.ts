@@ -1186,6 +1186,10 @@ export default {
       "title": "Mettre en ligne",
       "body": "Faites tourner cette installation à sa propre adresse publique.",
       "cta": "Mettre en ligne…"
+    },
+    "countryCredit": {
+      "before": "Pays des visiteurs :",
+      "after": "({licence}), données de {month}."
     }
   },
   "changelog": {

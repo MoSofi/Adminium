@@ -1186,6 +1186,10 @@ export default {
       "title": "Zveřejnit na internetu",
       "body": "Provozujte tuto instalaci na vlastní veřejné adrese.",
       "cta": "Zveřejnit na internetu…"
+    },
+    "countryCredit": {
+      "before": "Země návštěvníků:",
+      "after": "({licence}), data z {month}."
     }
   },
   "changelog": {

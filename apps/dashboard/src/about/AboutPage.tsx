@@ -210,6 +210,17 @@ export function AboutPage(): ReactNode {
           </CardBody>
         </Card>
       ) : null}
+
+      {/* The credit DB-IP's licence (CC BY 4.0) asks for where its data is used: visitors' countries (plan 89 S1). */}
+      {about.countryTable ? (
+        <p className="text-caption text-fg-muted" data-testid="about-country-credit">
+          {t('about.countryCredit.before', 'Visitors’ countries:')}{' '}
+          <a href={about.countryTable.credit.href} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
+            {about.countryTable.credit.text}
+          </a>{' '}
+          {t('about.countryCredit.after', '({licence}), data from {month}.', { licence: about.countryTable.credit.licence, month: about.countryTable.month })}
+        </p>
+      ) : null}
     </PageSurface>
   );
 }

@@ -148,6 +148,7 @@ import { framingWebsites } from './trial/operator-hosts.js';
 import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
 import { viewCountsRoutes } from './routes/view-counts/index.js';
+import { startCountryTable } from './views/geo.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
 import { chatDoorRoutes } from './routes/chat-door/index.js';
@@ -2968,6 +2969,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
   const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log });
+  // The country table, read and checked whole once (plan 89 S1): a missing or damaged one is said here, once.
+  startCountryTable(app.log);
   const publicGate = createPublicApiGate({
     read: async () => {
       await watchPublicRevision();

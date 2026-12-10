@@ -1186,6 +1186,10 @@ export default {
       "title": "Læg det online",
       "body": "Kør denne installation på sin egen offentlige adresse.",
       "cta": "Læg det online…"
+    },
+    "countryCredit": {
+      "before": "Besøgendes lande:",
+      "after": "({licence}), data fra {month}."
     }
   },
   "changelog": {

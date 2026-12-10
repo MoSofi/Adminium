@@ -1186,6 +1186,10 @@ export default {
       "title": "Online stellen",
       "body": "Diese Installation unter einer eigenen öffentlichen Adresse betreiben.",
       "cta": "Online stellen…"
+    },
+    "countryCredit": {
+      "before": "Länder der Besucher:",
+      "after": "({licence}), Daten vom {month}."
     }
   },
   "changelog": {

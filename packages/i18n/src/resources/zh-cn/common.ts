@@ -1186,6 +1186,10 @@ export default {
       "title": "将其上线",
       "body": "让此安装在它自己的公开地址上运行。",
       "cta": "将其上线…"
+    },
+    "countryCredit": {
+      "before": "访客所在国家：",
+      "after": "（{licence}），数据来自 {month}。"
     }
   },
   "changelog": {

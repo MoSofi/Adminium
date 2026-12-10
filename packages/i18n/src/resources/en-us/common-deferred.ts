@@ -478,6 +478,10 @@ export default {
       "title": "Put this online",
       "body": "Run this installation at its own public address.",
       "cta": "Put this online…"
+    },
+    "countryCredit": {
+      "before": "Visitors’ countries:",
+      "after": "({licence}), data from {month}."
     }
   },
   "team": {

@@ -3723,6 +3723,14 @@
     "status": "mt",
     "srcHash": "f6b935ab3371"
   },
+  "common.about.countryCredit.after": {
+    "status": "mt",
+    "srcHash": "6cf5b07bab74"
+  },
+  "common.about.countryCredit.before": {
+    "status": "mt",
+    "srcHash": "a3b9cc96199e"
+  },
   "common.about.desktop.appVersion": {
     "srcHash": "0e25be38a5f9",
     "status": "mt"
@@ -61250,6 +61258,14 @@
   "ui.widgets.system.switchedOff.title": {
     "status": "mt",
     "srcHash": "a18609ea6505"
+  },
+  "ui.widgets.system.tooNew.body": {
+    "status": "mt",
+    "srcHash": "277b0b7db196"
+  },
+  "ui.widgets.system.tooNew.title": {
+    "status": "mt",
+    "srcHash": "f5bbf4ff4370"
   },
   "ui.widgets.system.wholeOnly.body": {
     "status": "mt",

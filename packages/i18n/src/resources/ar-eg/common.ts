@@ -1186,6 +1186,10 @@ export default {
       "title": "انشر هذا على الإنترنت",
       "body": "شغّل هذا التثبيت على عنوان عام خاص به.",
       "cta": "انشر هذا على الإنترنت…"
+    },
+    "countryCredit": {
+      "before": "بلدان الزوار:",
+      "after": "({licence})، بيانات {month}."
     }
   },
   "changelog": {

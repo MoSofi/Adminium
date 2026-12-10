@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createUpdateCheckService } from '../src/telemetry/update-check.js';
 import { aboutRoutes } from '../src/routes/about/index.js';
 import { APP_VERSION } from '../src/version.js';
+import { setCountryTableForTests } from '../src/views/geo.js';
+import { decodeCountryTable, encodeCountryTable } from '../src/views/geo-table.js';
 import { buildAuthApp, login, type AuthTestApp } from './auth-helpers.js';
 
 describe('GET /api/v1/about', () => {
@@ -68,6 +70,21 @@ describe('GET /api/v1/about', () => {
     };
     expect(data.telemetry.enabled).toBe(true);
     expect(data.updates.checkEnabled).toBe(true);
+  });
+
+  it('names the country table and the credit its data asks for, and nothing with no table', async () => {
+    const read = decodeCountryTable(encodeCountryTable([{ first: '81.2.69.0', last: '81.2.69.255', country: 'GB' }], '2026-11'));
+    if (!('table' in read)) throw new Error(read.fault);
+    try {
+      setCountryTableForTests({ state: 'ready', table: read.table, path: 'test' });
+      const withTable = (await getAbout()).json() as { data: { countryTable: unknown } };
+      expect(withTable.data.countryTable).toEqual({ month: '2026-11', credit: { text: 'IP Geolocation by DB-IP', href: 'https://db-ip.com', licence: 'CC BY 4.0' } });
+      setCountryTableForTests({ state: 'unreadable', path: 'test', fault: 'damaged' });
+      const without = (await getAbout()).json() as { data: { countryTable: unknown } };
+      expect(without.data.countryTable).toBeNull();
+    } finally {
+      setCountryTableForTests(null);
+    }
   });
 
   it('requires a session — an anonymous visitor cannot fingerprint the build', async () => {

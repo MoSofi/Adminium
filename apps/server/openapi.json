@@ -5001,6 +5001,46 @@
                             "checkEnabled"
                           ],
                           "additionalProperties": false
+                        },
+                        "countryTable": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "month": {
+                                  "type": "string"
+                                },
+                                "credit": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "href": {
+                                      "type": "string"
+                                    },
+                                    "licence": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "href",
+                                    "licence"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "month",
+                                "credit"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -117379,6 +117419,11 @@
                   "descriptor": {
                     "type": "object",
                     "properties": {
+                      "v": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99
+                      },
                       "kind": {
                         "default": "table-query",
                         "type": "string",
@@ -117945,6 +117990,17 @@
                             "default": false,
                             "type": "boolean"
                           },
+                          "compare": {
+                            "type": "string",
+                            "enum": [
+                              "prior",
+                              "year"
+                            ]
+                          },
+                          "compareParam": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_.]{0,63}$"
+                          },
                           "calendar": {
                             "type": "boolean"
                           },
@@ -118410,6 +118466,11 @@
                         "descriptor": {
                           "type": "object",
                           "properties": {
+                            "v": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 99
+                            },
                             "kind": {
                               "default": "table-query",
                               "type": "string",
@@ -118975,6 +119036,17 @@
                                 "compareToPrior": {
                                   "default": false,
                                   "type": "boolean"
+                                },
+                                "compare": {
+                                  "type": "string",
+                                  "enum": [
+                                    "prior",
+                                    "year"
+                                  ]
+                                },
+                                "compareParam": {
+                                  "type": "string",
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_.]{0,63}$"
                                 },
                                 "calendar": {
                                   "type": "boolean"

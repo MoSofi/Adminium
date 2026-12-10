@@ -24,6 +24,8 @@ export interface AboutData {
   node: string;
   telemetry: { enabled: boolean };
   updates: { checkEnabled: boolean };
+  /** The country table visitors are placed with, and the credit its data asks for; null or absent with none. */
+  countryTable?: { month: string; credit: { text: string; href: string; licence: string } } | null;
 }
 
 export type UpdateCheck =

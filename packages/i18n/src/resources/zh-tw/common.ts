@@ -1186,6 +1186,10 @@ export default {
       "title": "將其上線",
       "body": "讓此安裝在它自己的公開位址上執行。",
       "cta": "將其上線…"
+    },
+    "countryCredit": {
+      "before": "訪客所在國家：",
+      "after": "（{licence}），資料來自 {month}。"
     }
   },
   "changelog": {
