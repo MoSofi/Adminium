@@ -72,12 +72,8 @@ import { MapsSettingsPage } from './MapsSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
 import { isLocked } from '../../settings/SetByOperator.js';
 import { DoNotEmailPage } from '../marketing/DoNotEmailPage.js';
-import {
-  BRANDING_QUERY_KEY,
-  deleteBrandingLogo,
-  uploadBrandingLogo,
-  type BrandingData,
-} from '../../app/branding.js';
+import { BRANDING_QUERY_KEY, type BrandingData } from '../../app/branding.js';
+import { deleteBrandingLogo, uploadBrandingLogo } from '../../app/brandingLogo.js';
 import { t } from '../../i18n/t.js';
 import { OnboardingEntry } from '../../onboarding/OnboardingEntry.js';
 import { projectOverviewQuery } from '../project/projectOverviewApi.js';

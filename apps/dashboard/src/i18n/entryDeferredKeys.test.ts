@@ -3,7 +3,8 @@
  * The entry gate (`scripts/check-entry-budget.mjs`) refuses an entry chunk
  * that names a key of a deferred group of `common`: every such group, as
  * `COMMON_DEFERRED_GROUPS` lists it, bar the two whose names are also
- * permission names the first paint carries (`reports.manage`, `audit.read`).
+ * permission names the first paint carries (`reports.manage`, `audit.read`),
+ * and one permission's own name in a group that stays guarded (`analytics.view`).
  */
 import { COMMON_DEFERRED_GROUPS } from '@adminium/i18n/resources';
 import { describe, expect, it } from 'vitest';
@@ -23,5 +24,13 @@ describe('the entry gate’s deferred groups of common', () => {
   it('lets the permission names through', () => {
     expect(pattern.test(`can('reports.manage')`)).toBe(false);
     expect(pattern.test(`"audit.read"`)).toBe(false);
+  });
+
+  it('lets `analytics.view` through, and still catches the place’s words', () => {
+    expect(pattern.test(`holdsSystemAction(bootstrap, 'analytics.view')`)).toBe(false);
+    expect(pattern.test('`analytics.view`')).toBe(false);
+    expect(pattern.test(`"common:analytics.view"`)).toBe(false);
+    expect(pattern.test(`t('analytics.title', 'Analytics')`)).toBe(true);
+    expect(pattern.test(`t('analytics.viewers')`)).toBe(true);
   });
 });

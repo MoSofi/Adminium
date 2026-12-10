@@ -3,6 +3,9 @@
  * Auth flow helpers against `/api/v1/auth/*` (apps/server/src/routes/auth).
  * The ui auth screens are controlled compositions — these functions own the
  * requests; pages own error/loading state.
+ *
+ * The sign-in and sign-out half, in the first paint; the step-up code and the
+ * password reset, which load with their own screens, are `authFlows.ts`.
  */
 import { api } from '../app/api.js';
 import type { SessionUser } from '../app/bootstrap.js';
@@ -36,31 +39,15 @@ export async function login(email: string, password: string, remember: boolean):
   return { kind: 'session', user: data.user as SessionUser };
 }
 
-export async function verify2fa(challengeToken: string, code: string): Promise<SessionUser> {
-  const { data } = await api.post<{ data: { user: SessionUser } }>('/api/v1/auth/2fa/verify', {
-    challengeToken,
-    code,
-  });
-  return data.user;
-}
-
 export async function logout(): Promise<void> {
   await api.post('/api/v1/auth/logout');
-}
-
-export async function forgotPassword(email: string): Promise<void> {
-  await api.post('/api/v1/auth/password/forgot', { email });
-}
-
-export async function resetPassword(token: string, newPassword: string): Promise<void> {
-  await api.post('/api/v1/auth/password/reset', { token, newPassword });
 }
 
 /**
  * The 202 challenge token survives an /otp reload via sessionStorage (it is
  * single-use and expires server-side in 5 minutes — low-sensitivity).
  */
-const CHALLENGE_KEY = 'adminium-2fa-challenge';
+export const CHALLENGE_KEY = 'adminium-2fa-challenge';
 
 export function storeChallenge(
   challengeToken: string,
@@ -75,38 +62,5 @@ export function storeChallenge(
     );
   } catch {
     // Private mode: /otp will bounce back to /login.
-  }
-}
-
-export function readChallenge(): {
-  challengeToken: string;
-  returnTo: string | null;
-  next: string | null;
-} | null {
-  try {
-    const raw = sessionStorage.getItem(CHALLENGE_KEY);
-    if (raw === null) return null;
-    const parsed = JSON.parse(raw) as { challengeToken?: unknown; returnTo?: unknown; next?: unknown };
-    if (typeof parsed.challengeToken !== 'string') return null;
-    return {
-      challengeToken: parsed.challengeToken,
-      returnTo: typeof parsed.returnTo === 'string' ? parsed.returnTo : null,
-      // Re-guarded on read: sessionStorage is same-origin-writable, and the
-      // document navigation below it must stay path-only whatever is stored.
-      next:
-        typeof parsed.next === 'string' && parsed.next.startsWith('/') && !parsed.next.startsWith('//')
-          ? parsed.next
-          : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function clearChallenge(): void {
-  try {
-    sessionStorage.removeItem(CHALLENGE_KEY);
-  } catch {
-    // ignore
   }
 }

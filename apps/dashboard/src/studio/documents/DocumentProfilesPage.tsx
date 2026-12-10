@@ -31,7 +31,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { automationsApi } from '../../automations/api.js';
-import { emailSendGate, useCapabilities } from '../../app/capabilities.js';
+import { emailSendGate, useCapabilities } from '../../app/capabilityGates.js';
 import { RenderForRow } from './RenderForRow.js';
 import { getI18nInstance, t as studioT } from '../../i18n/t.js';
 import {

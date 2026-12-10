@@ -23,7 +23,7 @@ import { Alert, Button, Checkbox, Label, RadioCard, RadioGroup, Spinner, Switch 
 
 import { ApiError } from '../../../app/api.js';
 import { bootstrapQuery } from '../../../app/bootstrap.js';
-import { llmAffordances, useCapabilities } from '../../../app/capabilities.js';
+import { llmAffordances, useCapabilities } from '../../../app/capabilityGates.js';
 import { t } from '../../../i18n/t.js';
 import { ProviderConfigForm, aiConfigQuery } from '../../ai/ProviderConfigForm.js';
 import { aiApi, type LlmPromptChunk } from '../../ai/api.js';

@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { LIST_VIEW_MAX_SELECTED, listViewOf, rememberListView, rememberedListView } from './listView.js';
+import { LIST_VIEW_MAX_SELECTED, listViewOf } from './listView.js';
+import { rememberListView, rememberedListView } from './listViewMemory.js';
 
 const none = { search: '', sort: null, filters: [], linkWhere: null, selectedIds: [] };
 
