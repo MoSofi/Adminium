@@ -97,17 +97,10 @@ export function PageRenderer() {
 }
 
 /**
- * A page drawn inside another screen by its slug (a board opened in the Analytics place): the page as its own address
- * draws it, without the address. Null when there is no such page for this person.
+ * One page by its id, as its own address draws it. Also drawn inside another screen without the address (a board
+ * opened in the Analytics place, `analytics/BoardView.tsx`), so that screen's code stays in its own chunk.
  */
-export function PageBySlug({ slug }: { slug: string }) {
-  const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
-  const item = findPageBySlug(bootstrap, slug);
-  if (item === null) return null;
-  return <PageDocument key={item.pageId} pageId={item.pageId} slug={slug} />;
-}
-
-function PageDocument({ pageId, slug, recordId }: { pageId: string; slug: string; recordId?: string | undefined }) {
+export function PageDocument({ pageId, slug, recordId }: { pageId: string; slug: string; recordId?: string | undefined }) {
   const page = useQuery(pageQuery(pageId));
 
   // No envelope yet, so no template and no width to match — `page` is what this

@@ -13,10 +13,10 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMe
 import { bootstrapQuery, findPageBySlug } from '../app/bootstrap.js';
 import { hrefForPage } from '../app/links.js';
 import { t } from '../i18n/t.js';
+import { PageDocument } from '../pages/PageRenderer.js';
 import { BOARDS_QUERY_KEY, boardsQuery, duplicateBoard, moveBoard } from './api.js';
 import { PlaceEmpty } from './PlaceEmpty.js';
 
-const PageBySlugLazy = lazy(async () => ({ default: (await import('../pages/PageRenderer.js')).PageBySlug }));
 const BoardHistoryLazy = lazy(() => import('./BoardHistory.js'));
 const EmailWeeklyLazy = lazy(() => import('./EmailWeekly.js'));
 
@@ -160,7 +160,7 @@ export default function BoardView({ slug, period, openHistory = false }: BoardVi
             </div>
           }
         >
-          <PageBySlugLazy slug={slug} />
+          <PageDocument key={item.pageId} pageId={item.pageId} slug={slug} />
         </Suspense>
       </div>
       {history && board !== undefined ? (

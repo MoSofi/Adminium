@@ -7,7 +7,7 @@
  * The dates the menu prints beside each choice are worked out here, in the business's time zone, only to be read:
  * what a figure counts is always the server's.
  *
- * Pure: no React, no i18n. The search half is in the entry chunk (the route validates its address).
+ * Pure: no React, no i18n. Read only by the place's lazy chunks: the route leaves the address to the place.
  */
 
 /** The periods the menu names; a custom range is the sixth choice. */
