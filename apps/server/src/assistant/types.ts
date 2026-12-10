@@ -233,6 +233,8 @@ export interface AssistantContextAdapter {
   pageLabel: string;
   /** Which tools this page offers, in catalogue order. Row tools are filtered out elsewhere. */
   toolNames: readonly string[];
+  /** Tools offered on top for this person and page only (the board tools: `tools/boards.ts`). */
+  moreToolNames?: (deps: AssistantToolDeps) => Promise<readonly string[]>;
   /** What is true of the page right now. */
   pageFacts: (deps: AssistantToolDeps) => Promise<AssistantPageFacts>;
   /** What the page drafts. Absent on a page that drafts nothing. */

@@ -230,6 +230,8 @@ export const ID_PREFIXES = {
   lgv: 'adminium_legal_versions',
   // wave 0162 — a landing page's version 1 copy, kept when its install's pages move to the site format.
   lv1: 'adminium_landing_v1',
+  // wave 0167 — one change Milo made on a board, so it can be undone.
+  bch: 'adminium_board_changes',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

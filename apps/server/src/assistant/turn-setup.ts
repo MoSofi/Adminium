@@ -124,7 +124,8 @@ export async function setUpTurn(input: TurnSetupInput): Promise<TurnSetup> {
   const deps = await toolDepsFor(input);
   const { rowData, locale } = deps;
 
-  const tools = toolsFor(adapter.toolNames, rowData);
+  const more = adapter.moreToolNames === undefined ? [] : await adapter.moreToolNames(deps);
+  const tools = toolsFor([...adapter.toolNames, ...more], rowData);
   const specs: AssistantToolSpec[] = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,

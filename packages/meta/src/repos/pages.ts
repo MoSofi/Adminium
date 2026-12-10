@@ -976,6 +976,9 @@ export function pagesRepo(meta: MetaDb) {
         .deleteFrom('adminium_pages')
         .where('id', '=', pageId)
         .executeTakeFirst();
+      // A board's history and Insights lines are kept by its id, with no key to cascade: they go with it.
+      await db.deleteFrom('adminium_board_changes').where('pageId', '=', pageId).execute();
+      await db.deleteFrom('adminium_insights').where('boardId', '=', pageId).execute();
       return affected(result.numDeletedRows) > 0;
     },
 

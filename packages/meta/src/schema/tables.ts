@@ -2998,6 +2998,25 @@ export interface AdminiumInsightsTable {
 }
 
 /**
+ * Wave 0167 — what Milo changed on a board, so it can be undone (plan 89 M1): the board's history, the newest 10 per
+ * board. `configBefore` is the page config before the change (NULL for a board Milo made).
+ */
+export interface AdminiumBoardChangesTable {
+  id: string;
+  pageId: string;
+  userId: string;
+  /** The tool that made it: `make_board`, `add_figure`, … */
+  tool: string;
+  /** What changed, as ids and titles a screen words (`BoardChangeSummary`). */
+  summary: JsonColumn | null;
+  configBefore: JsonColumn | null;
+  revisionAfter: number;
+  createdAt: number;
+  undoneAt: ColumnType<number, number | undefined, number>;
+  undoneRevision: ColumnType<number, number | undefined, number>;
+}
+
+/**
  * Wave 0165 — what one door's counted views were, per day, by one dimension (plan 89 N6): `source` (the site a visitor
  * came from, folded), `utm_source`, `utm_medium`, `utm_campaign`; each view measured writes one value per dimension.
  */
@@ -3358,6 +3377,7 @@ export interface MetaDB {
   adminium_view_days: AdminiumViewDaysTable;
   adminium_view_facets: AdminiumViewFacetsTable;
   adminium_insights: AdminiumInsightsTable;
+  adminium_board_changes: AdminiumBoardChangesTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3511,6 +3531,7 @@ export const META_TABLE_NAMES = [
   'adminium_view_days',
   'adminium_view_facets',
   'adminium_insights',
+  'adminium_board_changes',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

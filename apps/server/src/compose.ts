@@ -452,6 +452,7 @@ import { teamsRoutes } from './routes/teams/index.js';
 import { workspacesRoutes } from './routes/workspaces/index.js';
 import { rowReachRoutes } from './routes/teams/reach.js';
 import { scheduledReportsRoutes } from './routes/scheduled-reports/index.js';
+import { boardChangesRoutes } from './routes/board-changes/index.js';
 import { schemaDdlRoutes } from './routes/schema-ddl/index.js';
 import { installCustomerKey } from './public-api/customer-key.js';
 import { ledgerRoutes } from './routes/ledgers/index.js';
@@ -3137,6 +3138,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));
       await api.register(scheduledReportsRoutes({ meta, manager }));
+      // Milo's changes to a board, and their Undo (plan 89 M1).
+      await api.register(boardChangesRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
       // `onRulesChanged` is what keeps the matcher's in-memory index honest:
       // a rule saved through this route is matched by the next write.
       await api.register(
