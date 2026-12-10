@@ -762,6 +762,8 @@ export interface PublicConfig {
   pictures?: string;
   /** Where this key's product assets are asked for (`assetUrls` builds their addresses); absent when it serves none. Needs Adminium 0.3.43. */
   assets?: string;
+  /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface, and from servers before 0.3.97. */
+  door?: string;
   claim: {
     /**
      * `email-link`: the person asks for a link by address (`requestLink`), and
@@ -1233,6 +1235,21 @@ export interface PublicClient {
   /** The scope, fetched once and cached. */
   config: () => Promise<PublicConfig>;
   /**
+   * Says this page now shows one of its screens, by the name the app's
+   * manifest gives it (a key of its customer side's `routes`), for the
+   * owner's "App screens". Does nothing — sends nothing — unless the page's
+   * own `GET /x/choice` says app screens are counted here and this browser
+   * said yes to measuring; never waits, never throws. Asked again at most
+   * once a minute. From Adminium 0.3.97.
+   */
+  pageSeen: (name: string) => void;
+  /**
+   * "Delete my history": forgets this browser's remembered visits and its
+   * visitor cookie (`DELETE /x/consent/visit`), for a visitor known only by
+   * that cookie. Answers whether the server took it. From Adminium 0.3.97.
+   */
+  deleteMyHistory: () => Promise<boolean>;
+  /**
    * The install's legal texts: the newest published version, or, with
    * `version`, that one (`PUBLIC_REF_NOT_FOUND` when the install never
    * published it). Open on every customer surface, a closed one too. Never
@@ -1561,6 +1578,9 @@ function asListResult<T>(body: unknown, headers: Headers): ListResult<T> {
  *
  * The `null` is the demo-mode branch and it is deliberate — see the header.
  */
+/** How long what `/x/choice` said of app screens is trusted: a minute. */
+const SEEN_FRESH_MS = 60_000;
+
 export function createPublicClient(
   options: Partial<PublicClientOptions> | undefined,
 ): PublicClient | null {
@@ -1762,7 +1782,52 @@ export function createPublicClient(
     return s === '' ? '' : `?${s}`;
   };
 
+  /** The page's own origin: where its `/x/` doors and its choice cookie are. Null outside a browser. */
+  const pageOrigin = (): string | null => {
+    const where = (globalThis as { location?: { origin?: unknown } }).location;
+    return typeof where?.origin === 'string' && where.origin !== 'null' ? where.origin : null;
+  };
+  /** The door screens are counted at, while this browser lets them be; asked again after {@link SEEN_FRESH_MS}. */
+  let seenDoor: { at: number; door: Promise<string | null> } | null = null;
+  const seenDoorNow = (origin: string): Promise<string | null> => {
+    if (seenDoor !== null && Date.now() - seenDoor.at < SEEN_FRESH_MS) return seenDoor.door;
+    const door = (async () => {
+      const told = (await client.config()).door;
+      if (typeof told !== 'string' || told === '') return null;
+      const res = await doFetch(`${origin}/x/choice?door=${encodeURIComponent(told)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { decisions?: Record<string, unknown>; said?: Record<string, unknown> };
+      return body.decisions?.['appScreens'] === 'count' && body.said?.['measure'] === 'yes' ? told : null;
+    })().catch(() => null);
+    seenDoor = { at: Date.now(), door };
+    return door;
+  };
+
   const client: PublicClient = {
+    pageSeen(name) {
+      const origin = pageOrigin();
+      if (origin === null || typeof name !== 'string' || name === '' || name.length > 64) return;
+      void seenDoorNow(origin)
+        .then(async (door) => {
+          if (door === null) return;
+          await doFetch(`${origin}/x/m`, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ door, screen: name }) });
+        })
+        .catch(() => undefined);
+    },
+
+    async deleteMyHistory() {
+      const origin = pageOrigin();
+      if (origin === null) return false;
+      try {
+        const res = await doFetch(`${origin}/x/consent/visit`, { method: 'DELETE', credentials: 'same-origin' });
+        // Asked again: what was allowed went with the history.
+        seenDoor = null;
+        return res.ok;
+      } catch {
+        return false;
+      }
+    },
+
     config() {
       // One fetch per client, shared by every concurrent caller — a boot that
       // renders six components must not make six identical requests.
