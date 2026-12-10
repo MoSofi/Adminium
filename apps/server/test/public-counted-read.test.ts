@@ -9,6 +9,7 @@
 import { publicSessionsRepo, rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { customerActivitySources, eraseCustomerActivity, findCustomerActivity } from '../src/privacy/customer-activity.js';
 import { generatePublicSessionToken } from '../src/public-api/keys.js';
 import { VIEW_COUNTS_FLUSH_NAME } from '../src/views/wiring.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
@@ -218,7 +219,28 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     const refused = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie: sessionCookie(login.headers['set-cookie']) } });
     expect(refused.statusCode).toBe(403);
     expect(clerk.id).toEqual(expect.any(String));
-    await h.meta.db.deleteFrom('adminium_customer_activity').execute();
+    // Their data (C6): found and erased by their row, in the database of the install the look was kept for.
+    const theirs = [{ connectionId: h.connectionId, table, key: customerId }];
+    expect((await findCustomerActivity(h.meta, theirs)).map((one) => one.thing)).toEqual(['1']);
+    expect(customerActivitySources(await findCustomerActivity(h.meta, theirs))[0]).toMatchObject({ kind: 'page-visits', count: 1, rows: [{ kind: 'row-view', page: '1' }] });
+    expect(await findCustomerActivity(h.meta, [{ ...theirs[0]!, connectionId: 'cn_other' }])).toEqual([]);
+    expect(await eraseCustomerActivity(h.meta, theirs)).toBe(1);
+    // Kept again, then their yes taken back: the next look they make signed in deletes what was kept of them.
+    expect((await look(`${h.real('products')}/2`, { session: minted.token, choice, address: '10.11.0.5' })).statusCode).toBe(200);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_customer_activity').select('thing').execute()).toEqual([{ thing: '2' }]);
+    const no = await served.composed.app.inject({
+      method: 'POST',
+      url: '/x/choice',
+      remoteAddress: '10.11.0.1',
+      headers: { host: 'shop.example', origin: 'http://shop.example', 'sec-fetch-site': 'same-origin', 'user-agent': CHROME, 'content-type': 'application/json', cookie: choice },
+      payload: { door: 'app:studio', groups: { link: 'no' } },
+    });
+    expect(no.statusCode, no.body).toBe(200);
+    const withdrawn = ([] as string[]).concat(no.headers['set-cookie'] as string | string[]).find((one) => one.startsWith('adm_choice='))!.split(';')[0]!;
+    expect((await look(`${h.real('products')}/1`, { session: minted.token, choice: withdrawn, address: '10.11.0.6' })).statusCode).toBe(200);
+    await flush();
+    expect(await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute()).toEqual([]);
   });
 
   it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {

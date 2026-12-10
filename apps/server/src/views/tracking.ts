@@ -205,6 +205,8 @@ export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, 
 export async function signalChanged(meta: MetaDb, before: AnalyticsTracking, after: AnalyticsTracking): Promise<VisitorsGone | null> {
   const was = trackingSnapshot(before);
   const now = trackingSnapshot(after);
+  // A signed-in customer's activity turned off everywhere: what it kept goes with it (C6).
+  if (was.onAnywhere('customer') && !now.onAnywhere('customer')) await customerActivityRepo(meta).deleteAll();
   if (was.onAnywhere('perVisitor') && !now.onAnywhere('perVisitor')) return visitorsRepo(meta).deleteAll();
   if (now.onAnywhere('perVisitor')) {
     for (const door of ['pages', 'forms'] as const satisfies readonly DoorKey[]) {

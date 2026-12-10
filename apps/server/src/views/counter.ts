@@ -255,6 +255,8 @@ export interface ViewCounterDeps {
     | undefined;
   /** Adds a signed-in customer's looks (`customerActivityRepo.add`, S6). */
   addActivity?: ((rows: readonly CustomerActivityInput[]) => Promise<unknown>) | undefined;
+  /** Deletes one customer's looks at an install: they said no to `link` (C6, withdrawing deletes what it kept). */
+  forgetActivity?: ((key: { installId: string; claimedTable: string; claimedRow: string }) => Promise<unknown>) | undefined;
   /** The arrival noted at this request's browser's page, taken once (`arrival.ts`). */
   takeArrival?: ((request: CountedRequest) => Arrival | null) | undefined;
   /** The business's time zone for an install's things: its database's zone, else UTC. */
@@ -278,6 +280,8 @@ export interface ViewCounterDeps {
 
 /** A signed-in customer's look, until the flush finds their row (S6). */
 interface PendingActivity {
+  /** A look to keep, or (withdrawn) the customer's looks at the install to delete. */
+  forget?: true;
   installId: string;
   entry: string;
   thing: string;
@@ -483,6 +487,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     // A signed-in customer's look (S6): only a kept look at a row, only where they said yes (never below a yes, O1 B).
     if (kept && kind === 'row-view' && input.customer !== undefined && deps.addActivity !== undefined && activity.length < ACTIVITY_PENDING_MAX && snap.decide('customer', door, asked) === 'count') {
       activity.push({ installId, entry: input.customer.entry, thing, at, claimed: input.customer.claimed });
+    } else if (input.customer !== undefined && deps.forgetActivity !== undefined && asked.choice?.groups?.link === 'no' && activity.length < ACTIVITY_PENDING_MAX) {
+      // They said no to linking (or took their yes back): what was kept of them at this install goes at the flush.
+      activity.push({ forget: true, installId, entry: input.customer.entry, thing, at, claimed: input.customer.claimed });
     }
     // A visitor's visit: a view (never a send, which the answer's own join records), only at "Per visitor",
     // only on the install's own pages, only with their cookie.
@@ -660,9 +667,15 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         if (activityBatch.length > 0 && deps.addActivity !== undefined) {
           try {
             const rows: CustomerActivityInput[] = [];
+            const forgotten = new Set<string>();
             for (const one of activityBatch) {
               const claimed = await one.claimed().catch(() => null);
-              if (claimed !== null) rows.push({ installId: one.installId, entry: one.entry, claimedTable: claimed.table, claimedRow: claimed.row, thing: one.thing, at: one.at });
+              if (claimed === null) continue;
+              if (one.forget === true) {
+                const id = JSON.stringify([one.installId, claimed.table, claimed.row]);
+                if (!forgotten.has(id)) await deps.forgetActivity?.({ installId: one.installId, claimedTable: claimed.table, claimedRow: claimed.row });
+                forgotten.add(id);
+              } else rows.push({ installId: one.installId, entry: one.entry, claimedTable: claimed.table, claimedRow: claimed.row, thing: one.thing, at: one.at });
             }
             if (rows.length > 0) await deps.addActivity(rows);
           } catch (error) {

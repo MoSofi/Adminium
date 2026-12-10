@@ -74,6 +74,7 @@ import { reviewSources } from './reviews.js';
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import { findFoundPeopleRows, foundPeopleSources } from './found-people.js';
 import { findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
+import { customerActivitySources, findCustomerActivity } from './customer-activity.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
 import { inScope, type AppScope } from './scope.js';
@@ -526,6 +527,8 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
 
   // ── "Pages they saw": the visitors joined to their address, and the pages each saw ──
   if (whole && deps.secret !== undefined) sources.push(...pageVisitSources(await findPageVisits(meta, deps.secret, address, ROWS_MAX)));
+  // ── what they looked at while signed in as a customer: kept under their own rows (S6) ──
+  sources.push(...customerActivitySources(await findCustomerActivity(meta, theirs, ROWS_MAX)));
   // ── the people a source found: by the rows of theirs, and by the address their tell mails went to ──
   if (whole) sources.push(...foundPeopleSources(await findFoundPeopleRows(deps, address, theirs, ROWS_MAX)));
 

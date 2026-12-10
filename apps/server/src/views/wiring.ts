@@ -80,6 +80,7 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
     // A signed-in customer's looks, where they said yes (S6).
     addActivity: (rows) => activity.add(rows),
+    forgetActivity: (key) => activity.deleteClaimed(key),
     // A day's different visitors (V4): the day's salt, the door's sketch, and yesterday's salt let go of.
     visitors: {
       saltOf: (installId, day) => salts.saltOf(installId, day),

@@ -110,6 +110,11 @@ export function customerActivityRepo(meta: MetaDb) {
       return affected((await q.executeTakeFirst()).numDeletedRows);
     },
 
+    /** Every look: a signed-in customer's activity turned off everywhere. */
+    async deleteAll(): Promise<number> {
+      return affected((await db.deleteFrom(table).executeTakeFirst()).numDeletedRows);
+    },
+
     /** The sweep: every look before `at` (epoch ms). */
     async purgeBefore(at: number): Promise<number> {
       return affected((await db.deleteFrom(table).where('at', '<', at).executeTakeFirst()).numDeletedRows);
