@@ -34,6 +34,8 @@
   - **A page drawn inside a page that already has its main region adds no second one,** so a screen reader finds one main landmark.
   - **The chat's language button is named by the language code it shows,** so a screen reader reads what is on it.
   - **One new table in the Adminium database,** `adminium_landing_v1`, where moved Landing pages keep their version 1 copies.
+  - **A Landing page moved to the site format looks as it did.** At `/x/pages/` it keeps version 1's column, typeface, feature icons, quote and questions, and in a shop skin kit 0.3.96 keeps kit 1.2's tinted hero panel and its questions as a list of cards.
+  - **The canvas's top bar fits beside the dashboard's menu down to a tablet's width.** Its labels give way to icons, so Publish stays in view, and the dashboard's header names the page being edited, not "Home".
 - Updated dependencies [2ba2300]
 - Updated dependencies [2ba2300]
   - @adminium/site@0.3.96

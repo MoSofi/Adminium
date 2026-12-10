@@ -88,6 +88,8 @@ const RAW: unknown = [
       { tag: 'New', text: 'Adminium’s launch site templates come inside the Docker image and the desktop app, so they can be listed and remixed while adminium.dev can’t be reached, and `adminium template preview` shows a template’s forms.' },
       { tag: 'New', text: 'Landing pages move to the site format when their add-on updates to a version that asks for it; a version 1 copy of each is kept, and `adminium pages restore-v1` puts them back.' },
       { tag: 'Improved', text: '`adminium skin check` reads a skin’s CSS in the browsers you have installed by default, and says which one to install when `--browsers` asks for one you don’t have.' },
+      { tag: 'Fixed', text: 'A Landing page moved to the site format looks as it did, at /x/pages/ and in a shop.' },
+      { tag: 'Fixed', text: 'The canvas’s top bar keeps Publish in view beside the dashboard’s menu, and the dashboard’s header names the page being edited, not “Home”.' },
       { tag: 'Fixed', text: 'The chat’s language button is named by the language code it shows, and a page drawn inside another adds no second main region.' },
     ],
   },
