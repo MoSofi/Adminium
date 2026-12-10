@@ -2946,6 +2946,20 @@ export const reportScheduleSchema = z.object({
 
 export const reportRecipientsSchema = z.array(z.string());
 export const reportFormatSchema = z.enum(['pdf', 'png']);
+/** A scheduled report's kind: a data snapshot of the page's table, or the board email (plan 89 R3). */
+export const reportKindSchema = z.enum(['table', 'board']);
+/** The most people one board email goes to. */
+export const BOARD_EMAIL_RECIPIENTS_MAX = 50;
+/**
+ * What a board email carries. `figures`: the board's cards it mails (their
+ * layout ids), in the board's order; absent, every number card of the board.
+ */
+export const reportBoardOptionsSchema = z
+  .object({
+    figures: z.array(z.string().min(1).max(64)).min(1).max(40).optional(),
+  })
+  .strict();
+export type ReportBoardOptions = z.infer<typeof reportBoardOptionsSchema>;
 
 // --- exports / imports ------------------------------------------------------
 

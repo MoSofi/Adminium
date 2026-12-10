@@ -1200,5 +1200,15 @@
   },
   "leaveFeed": {
     "away": "不在"
+  },
+  "boardEmail": {
+    "name": "看板邮件",
+    "subject": "{board}：数据",
+    "preheader": "{appName} 中 {board} 的数据（按您的权限显示）",
+    "intro": "{name}，您好，以下是 {board} 的数据。",
+    "button": "打开看板",
+    "footer": "您收到此邮件，是因为 {sender} 设置了 {appName} 向您发送此看板。如需停止，请联系对方。",
+    "leftOut": "未向您显示：{names}。",
+    "none": "此看板的数据均无法向您显示。"
   }
 }

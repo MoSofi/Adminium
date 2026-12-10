@@ -796,6 +796,10 @@ export interface AdminiumScheduledReportsTable {
   recipients: JsonColumn;
   /** pdf | png */
   format: string;
+  /** `table` (a data snapshot) | `board` (the board email, 0166). */
+  kind: ColumnType<string, string | undefined, string>;
+  /** What a board email carries (`ReportBoardOptions`); NULL on a table report (0166). */
+  boardOptions: JsonColumn | null;
   enabled: BoolColumn;
   lastRunAt: Ts | null;
   nextRunAt: Ts | null;

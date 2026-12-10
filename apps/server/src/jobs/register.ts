@@ -284,7 +284,7 @@ export async function registerJobsAndRealtime(
     // through this registry (jobs/report-run.ts), so it is only meaningful
     // where the data-io pipeline is wired.
     if (!registry.has(REPORT_RUN_KIND)) {
-      registerReportRunHandler(registry, { meta, registry, hub });
+      registerReportRunHandler(registry, { meta, registry, hub, manager });
     }
     // `files.migrate` is INTERNAL: only `POST /storage/migrate`
     // enqueues it, never the generic `POST /jobs`. Its payload names a source

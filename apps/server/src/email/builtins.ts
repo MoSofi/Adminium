@@ -177,6 +177,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    * that asks them to reply, because a provider reads YES as an opt-in.
    */
   'text-marketing-confirm',
+  /* A board's figures, to each staff recipient as they may read them (plan 89 R3). */
+  'board-email',
 ] as const;
 
 export type BuiltinEmailTemplateKey = (typeof BUILTIN_EMAIL_TEMPLATE_KEYS)[number];
@@ -243,6 +245,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'chat-reply': ['business', 'reply', 'postal'],
   'connect-link': ['business', 'name', 'link', 'days'],
   'account-connected': ['business', 'name', 'provider', 'account'],
+  'board-email': ['appName', 'name', 'board', 'sender', 'figures', 'leftOutLine', 'boardUrl'],
   /*
    * `greeting` is a whole sentence (`signUpConfirmLines`' greeting); `phone`
    * is the number masked to its last digits (`+49 ••• 34`), never whole.
@@ -317,6 +320,11 @@ const VAR = {
   purposeLine: '{{purposeLine}}',
   postal: '{{postal}}',
   reply: '{{reply}}',
+  board: '{{board}}',
+  sender: '{{sender}}',
+  figures: '{{figures}}',
+  leftOutLine: '{{leftOutLine}}',
+  boardUrl: '{{boardUrl}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -1110,6 +1118,34 @@ function textMarketingConfirmTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /** Told at the address on file, so a connection made by someone else does not go unnoticed. */
+/**
+ * A board's figures, for one staff member: one line a figure as THEY may read
+ * it (`figures`, written per send in their way of writing numbers), and one
+ * line naming the ones they may not (`leftOutLine`, empty when none). The
+ * sender set it up; the footer says who, so the reader knows whom to ask.
+ */
+function boardEmailTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'board-email',
+    name: t('email:boardEmail.name', { defaultValue: 'Board email' }),
+    subject: t('email:boardEmail.subject', { board: VAR.board, defaultValue: '{board}: the figures' }),
+    preheader: t('email:boardEmail.preheader', { board: VAR.board, appName: VAR.appName, defaultValue: 'The figures of {board} in {appName}, as you may see them' }),
+    category: 'transactional',
+    blocks: [
+      heading(VAR.board),
+      paragraph('intro', t('email:boardEmail.intro', { name: VAR.name, board: VAR.board, defaultValue: 'Hi {name}, here are the figures of {board}.' })),
+      paragraph('figures', VAR.figures),
+      paragraph('leftOut', VAR.leftOutLine),
+      button(t('email:boardEmail.button', { defaultValue: 'Open the board' }), VAR.boardUrl),
+    ],
+    footer: t('email:boardEmail.footer', {
+      sender: VAR.sender,
+      appName: VAR.appName,
+      defaultValue: 'You are receiving this because {sender} set {appName} to email you this board. Ask them to stop it.',
+    }),
+  };
+}
+
 function accountConnectedTemplate(t: Translate): BuiltinEmailTemplate {
   return {
     key: 'account-connected',
@@ -1145,6 +1181,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     chatReplyTemplate(t),
     connectLinkTemplate(t),
     accountConnectedTemplate(t),
+    boardEmailTemplate(t),
     textMarketingConfirmTemplate(t),
   ];
 }

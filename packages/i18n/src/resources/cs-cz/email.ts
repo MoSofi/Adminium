@@ -1210,5 +1210,15 @@ export default {
   },
   "leaveFeed": {
     "away": "Nepřítomnost"
+  },
+  "boardEmail": {
+    "name": "Nástěnka e-mailem",
+    "subject": "{board}: čísla",
+    "preheader": "Čísla z {board} v {appName}, jak je smíte vidět",
+    "intro": "Dobrý den, {name}, zde jsou čísla z {board}.",
+    "button": "Otevřít nástěnku",
+    "footer": "Tento e-mail dostáváte, protože {sender} nastavil(a) {appName}, aby vám tuto nástěnku posílal. Požádejte o zrušení.",
+    "leftOut": "Pro vás nezobrazeno: {names}.",
+    "none": "Žádné z čísel této nástěnky vám nelze zobrazit."
   }
 } as const;

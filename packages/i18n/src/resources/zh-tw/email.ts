@@ -1210,5 +1210,15 @@ export default {
   },
   "leaveFeed": {
     "away": "不在"
+  },
+  "boardEmail": {
+    "name": "看板郵件",
+    "subject": "{board}：數據",
+    "preheader": "{appName} 中 {board} 的數據（依您的權限顯示）",
+    "intro": "{name}，您好，以下是 {board} 的數據。",
+    "button": "開啟看板",
+    "footer": "您收到此郵件，是因為 {sender} 設定了 {appName} 寄送此看板給您。如需停止，請聯絡對方。",
+    "leftOut": "未向您顯示：{names}。",
+    "none": "此看板的數據皆無法向您顯示。"
   }
 } as const;

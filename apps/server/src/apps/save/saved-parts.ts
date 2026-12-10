@@ -187,6 +187,11 @@ export const convertSavedParts: ConvertPart = async (ctx) => {
       if (ours !== undefined) ctx.check.add({ group: 'info', code: 'SCHEDULE_LEFT_OUT', kind: 'schedule', item: name, message: 'The page it reports on is not saved, so it is not saved either.' });
       continue;
     }
+    // A board email goes to people of this server by their ids: an app carries no people.
+    if (row.kind === 'board') {
+      ctx.check.add({ group: 'info', code: 'SCHEDULE_LEFT_OUT', kind: 'schedule', item: name, message: 'It emails a board to people of this server, which an app cannot carry, so it is not saved.' });
+      continue;
+    }
     const { frequency, time } = row.schedule;
     scheduledReports.push({
       key: scheduleKey(name, 'schedule'),

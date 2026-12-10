@@ -1200,5 +1200,15 @@
   },
   "leaveFeed": {
     "away": "Fraværende"
+  },
+  "boardEmail": {
+    "name": "Tavle på e-mail",
+    "subject": "{board}: tallene",
+    "preheader": "Tallene fra {board} i {appName}, sådan som du må se dem",
+    "intro": "Hej {name}, her er tallene fra {board}.",
+    "button": "Åbn tavlen",
+    "footer": "Du modtager denne e-mail, fordi {sender} har sat {appName} til at sende dig denne tavle. Bed dem om at stoppe den.",
+    "leftOut": "Ikke vist for dig: {names}.",
+    "none": "Ingen af tavlens tal kan vises for dig."
   }
 }

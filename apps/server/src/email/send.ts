@@ -228,6 +228,8 @@ export const CHAT_REPLY_TEMPLATE_KEY = 'chat-reply';
 export const CONNECT_LINK_TEMPLATE_KEY = 'connect-link';
 /** Tells a person, at the address on file, which outside account was connected for them. */
 export const ACCOUNT_CONNECTED_TEMPLATE_KEY = 'account-connected';
+/** A board's figures, mailed to each recipient as they may read them (`jobs/board-email.ts`, plan 89 R3). */
+export const BOARD_EMAIL_TEMPLATE_KEY = 'board-email';
 
 /**
  * The templates of the server's own mail to its staff: getting in and keeping

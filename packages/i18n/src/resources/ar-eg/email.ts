@@ -1210,5 +1210,15 @@ export default {
   },
   "leaveFeed": {
     "away": "غياب"
+  },
+  "boardEmail": {
+    "name": "اللوحة بالبريد",
+    "subject": "{board}: الأرقام",
+    "preheader": "أرقام {board} في {appName} كما يُسمح لك برؤيتها",
+    "intro": "مرحبًا {name}، إليك أرقام {board}.",
+    "button": "افتح اللوحة",
+    "footer": "تتلقى هذه الرسالة لأن {sender} ضبط {appName} ليرسل إليك هذه اللوحة. اطلب منه إيقافها.",
+    "leftOut": "لا تُعرض لك: {names}.",
+    "none": "لا يمكن عرض أي من أرقام هذه اللوحة لك."
   }
 } as const;

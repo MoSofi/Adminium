@@ -21023,6 +21023,38 @@
     "status": "mt",
     "srcHash": "f2c6b564bd81"
   },
+  "email.boardEmail.button": {
+    "status": "mt",
+    "srcHash": "347255110fe8"
+  },
+  "email.boardEmail.footer": {
+    "status": "mt",
+    "srcHash": "bfce8afa2cdf"
+  },
+  "email.boardEmail.intro": {
+    "status": "mt",
+    "srcHash": "61c763db7451"
+  },
+  "email.boardEmail.leftOut": {
+    "status": "mt",
+    "srcHash": "09d1742ccc6b"
+  },
+  "email.boardEmail.name": {
+    "status": "mt",
+    "srcHash": "e10a3cd5d2c4"
+  },
+  "email.boardEmail.none": {
+    "status": "mt",
+    "srcHash": "7594b2d8232c"
+  },
+  "email.boardEmail.preheader": {
+    "status": "mt",
+    "srcHash": "d90c40994643"
+  },
+  "email.boardEmail.subject": {
+    "status": "mt",
+    "srcHash": "4156dfba7055"
+  },
   "email.bookingConfirmation.action": {
     "status": "mt",
     "srcHash": "b2522e80434b"

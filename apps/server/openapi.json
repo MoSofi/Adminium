@@ -32425,6 +32425,36 @@
                               "png"
                             ]
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "table",
+                              "board"
+                            ]
+                          },
+                          "boardOptions": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "figures": {
+                                    "minItems": 1,
+                                    "maxItems": 40,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    }
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "enabled": {
                             "type": "boolean"
                           },
@@ -32462,6 +32492,8 @@
                           "schedule",
                           "recipients",
                           "format",
+                          "kind",
+                          "boardOptions",
                           "enabled",
                           "lastRunAt",
                           "nextRunAt",
@@ -32563,6 +32595,37 @@
                       "png"
                     ]
                   },
+                  "kind": {
+                    "default": "table",
+                    "type": "string",
+                    "enum": [
+                      "table",
+                      "board"
+                    ]
+                  },
+                  "boardOptions": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "figures": {
+                            "minItems": 1,
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "enabled": {
                     "default": true,
                     "type": "boolean"
@@ -32570,8 +32633,7 @@
                 },
                 "required": [
                   "pageId",
-                  "name",
-                  "schedule"
+                  "name"
                 ]
               }
             }
@@ -32671,6 +32733,36 @@
                             "png"
                           ]
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "table",
+                            "board"
+                          ]
+                        },
+                        "boardOptions": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "figures": {
+                                  "minItems": 1,
+                                  "maxItems": 40,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "enabled": {
                           "type": "boolean"
                         },
@@ -32708,6 +32800,8 @@
                         "schedule",
                         "recipients",
                         "format",
+                        "kind",
+                        "boardOptions",
                         "enabled",
                         "lastRunAt",
                         "nextRunAt",
@@ -32808,6 +32902,29 @@
                       "png"
                     ]
                   },
+                  "boardOptions": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "figures": {
+                            "minItems": 1,
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "enabled": {
                     "type": "boolean"
                   }
@@ -32921,6 +33038,36 @@
                             "png"
                           ]
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "table",
+                            "board"
+                          ]
+                        },
+                        "boardOptions": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "figures": {
+                                  "minItems": 1,
+                                  "maxItems": 40,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "enabled": {
                           "type": "boolean"
                         },
@@ -32958,6 +33105,8 @@
                         "schedule",
                         "recipients",
                         "format",
+                        "kind",
+                        "boardOptions",
                         "enabled",
                         "lastRunAt",
                         "nextRunAt",
@@ -33007,6 +33156,188 @@
                       },
                       "required": [
                         "deleted"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/scheduled-reports/board-preview": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pageId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "recipients": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "boardOptions": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "figures": {
+                            "minItems": 1,
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "pageId",
+                  "recipients"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "pageId": {
+                          "type": "string"
+                        },
+                        "figures": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "recipients": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "all",
+                                  "some",
+                                  "none",
+                                  "no-board",
+                                  "gone"
+                                ]
+                              },
+                              "shown": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "leftOut": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "deltaPct": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "deltaPct"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "userId",
+                              "name",
+                              "state",
+                              "shown",
+                              "leftOut"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "pageId",
+                        "figures",
+                        "recipients"
                       ],
                       "additionalProperties": false
                     }

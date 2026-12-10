@@ -34,6 +34,8 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { nextRunAtOf } from '../schedule/next-run.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
+import type { ConnectionManager } from '../connections/manager.js';
+import { sendBoardEmail, type BoardEmailRun } from './board-email.js';
 import { EXPORT_RUN_KIND, exportRunPayloadSchema } from './export-run.js';
 import type { JobHandlerContext, JobRegistry } from './registry.js';
 
@@ -65,6 +67,15 @@ export interface ReportRunDeps {
   /** `app.realtime` — notifications fan out on `notifications:<userId>`. */
   hub?: NotificationPublisher | undefined;
   now?: (() => number) | undefined;
+  /** For a board email: reads each recipient's figures from its source. */
+  manager?: ConnectionManager | undefined;
+  /** The master secret the email layer seals with; the process's own when absent. */
+  secret?: string | undefined;
+}
+
+/** Who a run skipped, and why, for the sender. */
+function skippedWords(run: BoardEmailRun): string {
+  return run.skipped.map((one) => `${one.name ?? one.userId} (${one.why === 'board' ? 'may not open the board' : 'no longer here'})`).join(', ');
 }
 
 /** The page-envelope slice a report needs. */
@@ -143,6 +154,40 @@ async function executeReportRun(
     await finishRun();
     return { reportId: report.id, exportId: null };
   }
+  // The board email: each recipient's own figures, mailed (`jobs/board-email.ts`).
+  if (report.kind === 'board') {
+    if (deps.manager === undefined) throw new Error('report-run: a board email needs the connection manager');
+    let run: BoardEmailRun;
+    try {
+      run = await sendBoardEmail({ meta: deps.meta, manager: deps.manager, ...(deps.secret === undefined ? {} : { secret: deps.secret }) }, report, page, report.nextRunAt ?? now(), new Date(now()));
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : String(error));
+    }
+    if (run.sent === 0 && run.unsent > 0) return fail('Email is not set up on this server, so the board email was not sent.');
+    if (run.sent === 0) return fail(`Nobody could be sent this board email: ${skippedWords(run)}.`);
+    await finishRun();
+    if (report.createdBy !== null) {
+      try {
+        await notify(
+          deps.meta,
+          {
+            userId: report.createdBy,
+            kind: REPORT_READY_KIND,
+            title: `Board email sent: ${report.name}`,
+            body: run.skipped.length === 0 ? `Sent to ${String(run.sent)}.` : `Sent to ${String(run.sent)}. Skipped: ${skippedWords(run)}.`,
+            entity: { reportId: report.id, reportName: report.name, pageId: report.pageId, pageSlug: page.slug, pageTitle: page.title, sent: run.sent, skipped: run.skipped, delivered: 'board-email' },
+            actionUrl: '/reports',
+          },
+          { hub: deps.hub, at: now() },
+        );
+      } catch (error) {
+        ctx.log('report-run: ready-notification delivery failed', { reportId: report.id, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    ctx.log('report-run: board email sent', { reportId: report.id, sent: run.sent, skipped: run.skipped.length });
+    return { reportId: report.id, exportId: null };
+  }
+
   const parsed = envelopeSourceSchema.safeParse(page.config);
   const source = parsed.success ? parsed.data.source : null;
   if (source === null || source.connectionId === null || source.table === null) {

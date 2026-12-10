@@ -1210,5 +1210,15 @@ export default {
   },
   "leaveFeed": {
     "away": "Abwesend"
+  },
+  "boardEmail": {
+    "name": "Board per E-Mail",
+    "subject": "{board}: die Zahlen",
+    "preheader": "Die Zahlen von {board} in {appName}, so wie Sie sie sehen dürfen",
+    "intro": "Hallo {name}, hier sind die Zahlen von {board}.",
+    "button": "Board öffnen",
+    "footer": "Sie erhalten diese E-Mail, weil {sender} {appName} so eingerichtet hat, dass Ihnen dieses Board gesendet wird. Bitten Sie {sender}, es zu beenden.",
+    "leftOut": "Für Sie nicht sichtbar: {names}.",
+    "none": "Keine der Zahlen dieses Boards kann Ihnen gezeigt werden."
   }
 } as const;

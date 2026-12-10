@@ -1210,5 +1210,15 @@ export default {
   },
   "leaveFeed": {
     "away": "Absence"
+  },
+  "boardEmail": {
+    "name": "Tableau par e-mail",
+    "subject": "{board} : les chiffres",
+    "preheader": "Les chiffres de {board} dans {appName}, tels que vous pouvez les voir",
+    "intro": "Bonjour {name}, voici les chiffres de {board}.",
+    "button": "Ouvrir le tableau",
+    "footer": "Vous recevez cet e-mail parce que {sender} a demandé à {appName} de vous envoyer ce tableau. Demandez-lui d’arrêter.",
+    "leftOut": "Non affichés pour vous : {names}.",
+    "none": "Aucun chiffre de ce tableau ne peut vous être montré."
   }
 } as const;

@@ -3136,7 +3136,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(importsRoutes({ meta, manager, storage, enqueue: enqueueDataIo, writes: recordWrites }));
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));
-      await api.register(scheduledReportsRoutes({ meta }));
+      await api.register(scheduledReportsRoutes({ meta, manager }));
       // `onRulesChanged` is what keeps the matcher's in-memory index honest:
       // a rule saved through this route is matched by the next write.
       await api.register(
