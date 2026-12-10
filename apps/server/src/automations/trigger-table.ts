@@ -2,7 +2,7 @@
 /**
  * The table a rule's trigger runs its steps on: a record rule's table, a
  * schedule's `forEach` table, and none for a bare tick or a figure crossing
- * its line (plan 89 R1: a figure is a number, not a record — its own table is
+ * its line (a figure is a number, not a record — its own table is
  * read for the number only, `figureSourceName`).
  */
 import { queryDescriptorSchema, type QueryDescriptor } from '@adminium/engine/config';

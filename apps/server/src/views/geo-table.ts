@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The country table's file (plan 89 S1, N3): address ranges to countries,
+ * The country table's file: address ranges to countries,
  * built from DB-IP's "IP to Country Lite" (CC BY 4.0) by
  * `scripts/geo/build-country-table.mjs`, read by `geo.ts`.
  *
@@ -9,7 +9,7 @@
  * short, long, of another format or version, or whose CRC is wrong, is no
  * table at all: `decodeCountryTable` returns why, never a table that would
  * place visitors by what is left of it. No table means every visitor's
- * country is unknown, and unknown is decided as the strictest region (N3).
+ * country is unknown, and unknown is decided as the strictest region.
  *
  * Layout, big-endian:
  *

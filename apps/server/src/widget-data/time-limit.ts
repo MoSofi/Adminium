@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A time limit per figure (plan 89 D3).
+ * A time limit per figure.
  *
  * A figure's statements run on the source's pooled connections, so a limit
  * set the plain way (`SET SESSION …` on whatever connection the pool hands
@@ -18,8 +18,8 @@
  *   is killed, so the pool drops it rather than hand it on with a limit.
  * - **SQLite:** no limit. `better-sqlite3` has no interrupt; the heavy figures
  *   (cohorts, funnels, a percentile read by the scan) are refused before they
- *   run over more than {@link SQLITE_FIGURE_ROWS_MAX} rows instead (N5,
- *   {@link capSqliteFigure}), and the rest keep the caps they had (the group
+ *   run over more than {@link SQLITE_FIGURE_ROWS_MAX} rows instead
+ *   ({@link capSqliteFigure}), and the rest keep the caps they had (the group
  *   cap, the percentile scan's cap).
  *
  * A statement stopped by its limit is "This figure took too long"
@@ -170,10 +170,10 @@ export async function figureLimitOf(settings: { get(key: 'analytics.queryMs'): P
   return settings.get('analytics.queryMs').catch(() => FIGURE_LIMIT_DEFAULT_MS);
 }
 
-/** The most rows a heavy figure reads on a SQLite source (N5): above it, "This figure needs a bigger database". */
+/** The most rows a heavy figure reads on a SQLite source: above it, "This figure needs a bigger database". */
 export const SQLITE_FIGURE_ROWS_MAX = 200_000;
 
-/** A heavy figure refused on a SQLite source: it would hold the whole server while it ran (N5). */
+/** A heavy figure refused on a SQLite source: it would hold the whole server while it ran. */
 export class FigureNeedsBiggerDatabaseError extends AppError {
   override readonly name = 'FigureNeedsBiggerDatabaseError';
   constructor(rowsMax: number) {

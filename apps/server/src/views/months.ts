@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * MONTHLY TOTALS KEPT FOREVER (plan 89 V6, Q6 B; WD-5, FP-10, PL-5).
+ * MONTHLY TOTALS KEPT FOREVER.
  *
  * {@link rollMonths} rolls each day not rolled yet into its month
  * (`viewMonthsRepo.rollDay`, one transaction a day with the mark), oldest
@@ -81,7 +81,7 @@ export interface DoorHistoryDeleted {
 }
 
 /**
- * Deletes everything counted at one door (WD-5): its months, and its days (through its kinds, or for a site's or an
+ * Deletes everything counted at one door: its months, and its days (through its kinds, or for a site's or an
  * app's door, its install's), breakdowns and visitors still held.
  */
 export async function deleteDoorHistory(meta: MetaDb, door: string): Promise<DoorHistoryDeleted> {

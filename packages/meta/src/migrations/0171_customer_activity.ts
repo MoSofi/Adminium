@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0171 — a signed-in customer's activity (plan 89 S6, WD-1).
+ * Wave 0171 — a signed-in customer's activity.
  *
  * `adminium_customer_activity`: one row per counted look of a customer signed
  * in on an app's customer side (a public session) at a row of an entry marked
@@ -8,8 +8,8 @@
  * the customer's own row (`claimed_table`, `claimed_row`: the row their
  * session was claimed on, its key as text). Written only where the customer
  * said yes to it (the `link` group; never below a yes, O1 B); at most 500 per
- * customer row (FP-20); swept after the `customer` measure's months; deleted
- * with the person (C6). Every key column `NOT NULL`.
+ * customer row; swept after the `customer` measure's months; deleted
+ * with the person. Every key column `NOT NULL`.
  */
 import type { Kysely } from 'kysely';
 

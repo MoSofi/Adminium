@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a visitor said (plan 89 C3, `views/choice.ts`), with no store: the signed `adm_choice` cookie round-trips and
+ * What a visitor said (`views/choice.ts`), with no store: the signed `adm_choice` cookie round-trips and
  * a value this server did not make (changed by a byte, signed under another key, too long, of another shape) says
  * nothing; a "yes" to words since changed is no answer while a "no" stays; the visitor cookie is a "yes" to being
  * remembered unless the visitor said "no" to it; the country is read only with a trusted proxy and is never a header;
  * the block a page is told lists the groups to ask, the sheet's groups, the footer and its notice line, and each
- * measure's decision; decisions follow the order of N9 (the visitor's own answer, then GPC/DNT, then the asking) and
+ * measure's decision; decisions follow this order (the visitor's own answer, then GPC/DNT, then the asking) and
  * O1 B's floor (a lowering only outside the strict countries, unknown counts as inside, a customer never below
- * "yes"); and every measure but plain views is held off while the privacy notice is not set (PL-8).
+ * "yes"); and every measure but plain views is held off while the privacy notice is not set.
  */
 import { createHmac } from 'node:crypto';
 
@@ -142,7 +142,7 @@ describe('the block a page is told, and the decisions in it', () => {
     expect(choiceBlockOf(trackingSnapshot(setting(['views'])), 'pages', ask)).toMatchObject({ ask: [], groups: [], footer: false, notice: false, decisions: { views: 'count' } });
   });
 
-  it('follows the visitor first, then GPC, then the asking (N9)', () => {
+  it('follows the visitor first, then GPC, then the asking', () => {
     const snap = trackingSnapshot(setting(['views', 'visitors', 'referrer', 'measure']));
     const gpc = { 'sec-gpc': '1' };
     // GPC: a no for every measure that asks or tells; a totals measure is counted.
@@ -177,7 +177,7 @@ describe('the block a page is told, and the decisions in it', () => {
     expect(ruled.decide('visitors', 'pages', { headers: {}, country: null, choice: {} })).toBe('ask');
   });
 
-  it('holds every measure but plain views off while the privacy notice is not set (PL-8)', () => {
+  it('holds every measure but plain views off while the privacy notice is not set', () => {
     const tracking = setting(['views', 'visitors', 'source', 'perVisitor']);
     const unready = trackingSnapshot(tracking, { noticeReady: false });
     expect(unready.offered('views', 'pages')).toBe(true);

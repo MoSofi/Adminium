@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The privacy-notice paragraph from the switches (plan 89 C4), on the whole server over each meta engine:
+ * The privacy-notice paragraph from the switches, on the whole server over each meta engine:
  *
  * - `GET /api/v1/analytics/notice` answers the privacy grant's holder and the analytics grant's, nobody else; says the
  *   words await the owner's legal read; has no paragraph while the privacy notice names no business; then builds it

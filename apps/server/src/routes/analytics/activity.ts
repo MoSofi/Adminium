@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * `GET /api/v1/analytics/activity?table=&row=[&installId=]` — what one
- * signed-in customer looked at (plan 89 S6, "Recently looked at"): the looks
+ * signed-in customer looked at ("Recently looked at"): the looks
  * kept for their own row, newest first, at most 500.
  *
  * A person's data: behind the privacy people grant (`system:privacy:people`,

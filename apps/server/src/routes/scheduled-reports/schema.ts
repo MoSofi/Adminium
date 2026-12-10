@@ -64,7 +64,7 @@ export const scheduledReportsListReply = z.object({ data: z.array(scheduledRepor
 export const scheduledReportsItemReply = z.object({ data: scheduledReportView });
 export const scheduledReportsDeleteReply = z.object({ data: z.object({ deleted: z.boolean() }) });
 
-/** What a board email would carry to each of these people, before it is saved (UX-14). */
+/** What a board email would carry to each of these people, before it is saved. */
 export const boardEmailPreviewBody = z.object({
   pageId: z.string().min(1),
   recipients: z.array(z.string().min(1)).min(1).max(BOARD_EMAIL_RECIPIENTS_MAX),

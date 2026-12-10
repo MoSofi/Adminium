@@ -7,7 +7,7 @@
  * render through `scheduled-jobs-list` (the consistency choice).
  *
  * Excel (`xlsx`) is a workbook of one sheet the server streams as it writes
- * it (plan 89 R2); "Excel" is a name, like "CSV", and needs no translation.
+ * it; "Excel" is a name, like "CSV", and needs no translation.
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';

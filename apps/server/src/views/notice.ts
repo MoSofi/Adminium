@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE PRIVACY-NOTICE PARAGRAPH FROM THE SWITCHES (plan 89 C4, PL-8): the facts
+ * THE PRIVACY-NOTICE PARAGRAPH FROM THE SWITCHES: the facts
  * `@adminium/legal-kit` builds it from, read from this server's settings.
  *
  * AWAITING THE OWNER'S LEGAL READ: the words are a draft (`visit-notice.ts`

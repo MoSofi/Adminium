@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `POST /x/m` (plan 89 S4, S8): what a page said it showed, and what its
+ * `POST /x/m`: what a page said it showed, and what its
  * script measured of the visit.
  *
- *   { door: 'app:<key>', screen: '<name>' }       a screen of an app's customer side (S8, `pageSeen`)
+ *   { door: 'app:<key>', screen: '<name>' }       a screen of an app's customer side (`pageSeen`)
  *   { door, screen?, width?, time?, scroll? }     the screen's width (px), the time on the page (ms) and how far it
- *                                                 was scrolled (%), sent once when the page is left (S4)
+ *                                                 was scrolled (%), sent once when the page is left
  *
  * The rules:
  * - Only a browser's own page on this host (the origin check `/x/choice` makes), at most 2 KiB, its own bucket.

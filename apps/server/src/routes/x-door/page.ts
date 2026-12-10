@@ -95,7 +95,7 @@ export function xPages(app: FastifyInstance, meta: MetaDb, words: XPageWords) {
     }
     const swapped = noscript === null ? html : html.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`);
     const body = head === undefined ? swapped : withHead(swapped, head);
-    // Where the visitor came from, for the page's first counted read (plan 89 V3): a landing page's or a form's.
+    // Where the visitor came from, for the page's first counted read: a landing page's or a form's.
     if (state === 'live') noteArrivalOn(app, request, ['pages', 'forms']);
     return reply
       .status(state === 'unavailable' ? 404 : 200)

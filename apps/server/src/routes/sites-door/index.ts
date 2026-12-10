@@ -45,7 +45,7 @@
  * (`siteFormPhone`), and nothing here mails or texts either. A site form
  * draws no agreement box, so nothing is written to the consent log.
  *
- * A SITE'S PAGE IS COUNTED (plan 89 V1, kind `site-page`, at the site's own
+ * A SITE'S PAGE IS COUNTED (kind `site-page`, at the site's own
  * door `site:<app>`) at the live document's read, the one call a page load
  * makes: `?at=` names the address after the site's base, and only an address
  * one of the published pages answers (its own, the home page's root, a row's
@@ -151,7 +151,7 @@ export interface SitesDoorDeps {
   writes: RecordWriteService;
   /** A site's pages are counted (`views/counter.ts`); absent, nothing is counted. */
   views?: ViewCounter | undefined;
-  /** What a visitor said and what they are asked at the site (plan 89 C3): sent with the document's read as `choice`. */
+  /** What a visitor said and what they are asked at the site: sent with the document's read as `choice`. */
   choices?: Pick<Choices, 'block'> | undefined;
 }
 
@@ -330,7 +330,7 @@ export function sitesDoorRoutes(deps: SitesDoorDeps): FastifyPluginAsyncZod {
         const shown = await shownWith(request.params.app, document);
         // The page this load shows is counted: a GET answered with the live document, at an address a page has.
         if (request.method === 'GET' && request.query.at !== undefined) await countPage(request, request.params.app, sitePageAt(document, request.query.at));
-        // What this visitor is asked at the site, decided for them: the answer is `no-store` (FP-19).
+        // What this visitor is asked at the site, decided for them: the answer is `no-store`.
         const choice = deps.choices === undefined ? {} : { choice: deps.choices.block(request, siteDoor(request.params.app)) };
         return reply.header('cache-control', 'no-store').send({ state: 'live', document, ...shown, ...choice });
       },

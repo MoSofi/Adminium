@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * viewMonthsRepo — adminium_view_months + adminium_view_rollup (0170): what
- * strangers saw, by month, kept forever (plan 89 V6, Q6 B; WD-5, FP-10, PL-5).
+ * strangers saw, by month, kept forever.
  *
  * {@link ViewMonthsRepo.rollDay} rolls ONE day into its month, in one
  * transaction that first moves the mark (`rolled_through`) from the day
@@ -14,7 +14,7 @@
  *  - where visitors came from (`source`, `utm_*` of `adminium_view_facets`).
  * Rolling the month's last day closes it: each of its free-text values seen
  * fewer than {@link MONTH_FEW} times is folded into `(other)` (a campaign's
- * words may name a person; N12). Other breakdowns are not kept by month:
+ * words may name a person). Other breakdowns are not kept by month:
  * their day rows follow their measure's months.
  *
  * The daily rows are never read again for a month once rolled; they go with

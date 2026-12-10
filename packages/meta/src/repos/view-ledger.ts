@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * viewLedgerRepo — adminium_view_ledger and adminium_view_ledger_days (0168):
- * the wording ledger of the visitor banner's groups (plan 89 N8).
+ * the wording ledger of the visitor banner's groups.
  *
  * {@link ViewLedgerRepo.show} records that a group's words are now at a
  * version: a version never seen gets its row (from now), and the group's

@@ -1008,7 +1008,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   /** The customer surface each request on an app's key is on, as the gate found it. */
   const requestSurfaces = new WeakMap<FastifyRequest, RequestSurface>();
   /**
-   * A look at one row of an entry marked `counted` (plan 89 V2, kind `row-view`), once the row was found: only from
+   * A look at one row of an entry marked `counted` (kind `row-view`), once the row was found: only from
    * the app's own customer side (`Sec-Fetch-Site: same-origin`) on a host one of its surfaces answers, at the app's
    * door, with the row's table as its place and the row's key as the thing (one past 64 characters is not counted).
    * The counter decides the rest: what Tracking counts at the app, bots, prefetches, a repeat within 30 minutes.
@@ -1019,7 +1019,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     const onSurface = requestSurfaces.get(request);
     if (onSurface === undefined || onSurface.surface === null || onSurface.installId === null) return;
     const appKey = onSurface.address.split('~')[0] ?? onSurface.address;
-    // A customer signed in (S6): their own row is found at the flush, and only where the counter keeps the look.
+    // A customer signed in: their own row is found at the flush, and only where the counter keeps the look.
     const customer = ok?.session == null ? undefined : { entry: resource.ref, claimed: () => claimedKeyOf(ok) };
     deps.counter.count({ installId: onSurface.installId, kind: 'row-view', thing: id, place: tableId, door: appDoor(appKey), request, customer });
   };
@@ -2366,7 +2366,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // What this key's own install takes of the legal texts: a build serving several installs sends a version only where this says so.
         const kept = await servedLegal(meta, await legalInstallOfKey(ok.key));
         const legal = kept === null ? {} : { legal: legalForRefs(kept, [...ok.key.scope.byRef.values()].filter((resource) => config.refs[resource.ref] !== undefined)) };
-        // Where the app's customer side is counted (S8): only on one of its customer surfaces.
+        // Where the app's customer side is counted: only on one of its customer surfaces.
         const onSurface = requestSurfaces.get(request);
         const door = onSurface === undefined || onSurface.surface === null || onSurface.installId === null ? {} : { door: appDoor(onSurface.address.split('~')[0] ?? onSurface.address) };
         void reply.header('cache-control', 'no-store');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A day's different visitors (wave 0169, plan 89 V4, N13). With no store: the sketch estimates within its error,
+ * A day's different visitors (wave 0169). With no store: the sketch estimates within its error,
  * merges two halves into their union (a visitor in both is one), reads back only a sketch it wrote, and holds no
  * visitor. On every available dialect: a merge into a door's day from two processes at once lands both; a merge that
  * adds nothing writes nothing; the read unites a day's doors and kinds into one figure per day; a day's salt is one

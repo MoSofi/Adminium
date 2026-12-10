@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * Wave 0165 — what strangers' counted views were, per door and day, by one
- * dimension at a time (plan 89 N6, V3): where they came from (`source`) and
+ * dimension at a time: where they came from (`source`) and
  * the campaign their link named (`utm_source`, `utm_medium`, `utm_campaign`).
  *
  * One row per install, kind, door, day, dimension and value:

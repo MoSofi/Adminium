@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * customerActivityRepo — adminium_customer_activity (0171): what a signed-in
- * customer looked at (plan 89 S6, WD-1).
+ * customer looked at.
  *
  * Written only by the server's counter, where the customer said yes
  * (`link`); each write keeps at most {@link ACTIVITY_PER_CUSTOMER} rows per
- * customer row, the newest (FP-20). Read per customer row, newest first;
+ * customer row, the newest. Read per customer row, newest first;
  * deleted per customer row (the person erased, their yes withdrawn) and
  * swept by age.
  */
@@ -17,7 +17,7 @@ import { affected } from './util.js';
 
 export { ACTIVITY_ENTRY_WIDTH, ACTIVITY_ROW_WIDTH, ACTIVITY_TABLE_WIDTH };
 
-/** The most rows kept per customer row: the newest (FP-20). */
+/** The most rows kept per customer row: the newest. */
 export const ACTIVITY_PER_CUSTOMER = 500;
 
 /** One look. */

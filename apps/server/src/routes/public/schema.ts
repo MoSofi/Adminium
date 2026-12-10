@@ -182,7 +182,7 @@ export const publicConfigReply = z.object({
     pictures: z.string().optional(),
     /** Where this key's product assets are asked for (`<base>/<ref>/<rowId>/<column>/<fileId>`); absent when it serves none. */
     assets: z.string().optional(),
-    /** Where this app's customer side is counted (`app:<key>`, plan 89 S8): what `pageSeen` names. Absent off a customer surface. */
+    /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface. */
     door: z.string().optional(),
     /**
      * The legal texts this key's install keeps with Adminium: whose (`scope`,

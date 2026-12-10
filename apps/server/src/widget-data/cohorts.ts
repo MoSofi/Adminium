@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * COHORTS OVER ROWS (`kind: 'cohort'`, plan 89 D1): who comes back.
+ * COHORTS OVER ROWS (`kind: 'cohort'`): who comes back.
  *
  * The rows of the binding's source (customers, say) are grouped by the week
  * or month of a date column of theirs (`first`); in each period after, the
@@ -26,7 +26,7 @@
  * not show them, and a reader some rows are held from reads the figure over
  * the rows they reach of BOTH tables (each table's own row test, on its own
  * alias). On a SQLite source the figure is refused above 200,000 rows
- * (`capSqliteFigure`, N5); elsewhere it runs under the figure's time limit.
+ * (`capSqliteFigure`); elsewhere it runs under the figure's time limit.
  */
 import type { Dialect } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';

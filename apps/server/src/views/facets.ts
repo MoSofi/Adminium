@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHAT A COUNTED VIEW SAYS ABOUT ITS BROWSER (plan 89 S2, S3, N12): closed lists for the device type, the browser,
+ * WHAT A COUNTED VIEW SAYS ABOUT ITS BROWSER: closed lists for the device type, the browser,
  * the system and the language, read from headers every browser sends anyway.
  *
- * - **Device, browser, system (S2)** from the `User-Agent` and the client hints a browser sends by default
+ * - **Device, browser, system** from the `User-Agent` and the client hints a browser sends by default
  *   (`Sec-CH-UA-Mobile`, `Sec-CH-UA-Platform`, `Sec-CH-UA`): never a hint asked for, never a version. Each is one of
  *   its closed list ({@link DEVICES}, {@link BROWSERS}, {@link SYSTEMS}); anything else is `other`.
- * - **Language (S3)** from `Accept-Language`: the first tag's base language (`de-CH` → `de`), one of ISO 639-1's
+ * - **Language** from `Accept-Language`: the first tag's base language (`de-CH` → `de`), one of ISO 639-1's
  *   two-letter codes ({@link LANGUAGES}); none or anything else is `(none)`.
- * - The full referring address (S7) is the arrival's (`arrival.ts` `referrerOf`): it is read at the page's HTML.
+ * - The full referring address is the arrival's (`arrival.ts` `referrerOf`): it is read at the page's HTML.
  *
  * Nothing here keeps anything: each answers a value for one view, and the counter adds it up.
  */

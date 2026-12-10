@@ -33,7 +33,7 @@ by CI or a release: this file is committed.
 ## The country table
 
 `country-table.bin` places a visitor's address in a country, for the region
-rules of Studio › Privacy › Tracking and the Country measure (plan 89, N3). The
+rules of Studio › Privacy › Tracking and the Country measure. The
 address is read, turned into a country and dropped: it is never kept. Read by
 `apps/server/src/views/geo.ts`; its format is described in
 `apps/server/src/views/geo-table.ts`.

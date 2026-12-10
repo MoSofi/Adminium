@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A LOOK AT ONE ROW COUNTED (plan 89 V2, `publicAccess.counted`), over the wire, on every source engine this run can
+ * A LOOK AT ONE ROW COUNTED (`publicAccess.counted`), over the wire, on every source engine this run can
  * reach: a read of one row of a counted entry, from the app's own customer side (`Sec-Fetch-Site: same-origin`) on a
  * host its surface answers, is counted once per network in thirty minutes as kind `row-view`, at the app's door, with
  * the row's table as its place; the Analytics read shows it to the Super Admin. A row not found, a list, an entry not
@@ -71,7 +71,7 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     await h.rows(`insert into ${h.real('notices')} (title) values ('Legal notice')`);
     const settings = settingsRepo(h.meta);
     await settings.set('analytics.tracking', trackingWith(['views', 'source', 'campaign'], Date.now()));
-    // Every measure beyond plain views waits for the privacy notice (plan 89 PL-8).
+    // Every measure beyond plain views waits for the privacy notice.
     await settings.set('privacy.businessName', 'Studio Shop Ltd');
     await settings.set('privacy.noticeUrl', 'https://shop.example/privacy');
     await settings.set('surfaces.domains', {
@@ -132,7 +132,7 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     expect(await counted()).toEqual([]);
   });
 
-  it.skipIf(!available)('takes where a customer came from, noted at the app\'s page, at their first counted look (V3)', async () => {
+  it.skipIf(!available)('takes where a customer came from, noted at the app\'s page, at their first counted look', async () => {
     await h.meta.db.deleteFrom('adminium_view_days').execute();
     const address = '10.9.0.1';
     const html = await served.composed.app.inject({
@@ -168,7 +168,7 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     await h.meta.db.deleteFrom('adminium_view_facets').execute();
   });
 
-  it.skipIf(!available)('keeps what a signed-in customer looked at only where they said yes, and shows it under the privacy grant (S6)', async () => {
+  it.skipIf(!available)('keeps what a signed-in customer looked at only where they said yes, and shows it under the privacy grant', async () => {
     await h.meta.db.deleteFrom('adminium_view_days').execute();
     await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'customer'], Date.now()));
     await flush();
@@ -219,7 +219,7 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     const refused = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/activity?table=${encodeURIComponent(table)}&row=${customerId}`, headers: { cookie: sessionCookie(login.headers['set-cookie']) } });
     expect(refused.statusCode).toBe(403);
     expect(clerk.id).toEqual(expect.any(String));
-    // Their data (C6): found and erased by their row, in the database of the install the look was kept for.
+    // Their data: found and erased by their row, in the database of the install the look was kept for.
     const theirs = [{ connectionId: h.connectionId, table, key: customerId }];
     expect((await findCustomerActivity(h.meta, theirs)).map((one) => one.thing)).toEqual(['1']);
     expect(customerActivitySources(await findCustomerActivity(h.meta, theirs))[0]).toMatchObject({ kind: 'page-visits', count: 1, rows: [{ kind: 'row-view', page: '1' }] });
@@ -243,7 +243,7 @@ describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
     expect(await h.meta.db.selectFrom('adminium_customer_activity').selectAll().execute()).toEqual([]);
   });
 
-  it.skipIf(!available)('counts the screens a page says it showed and what it measured, only after a yes (S4, S8)', async () => {
+  it.skipIf(!available)('counts the screens a page says it showed and what it measured, only after a yes', async () => {
     await h.meta.db.deleteFrom('adminium_view_days').execute();
     await h.meta.db.deleteFrom('adminium_view_facets').execute();
     await settingsRepo(h.meta).set('analytics.tracking', trackingWith(['views', 'appScreens', 'measure'], Date.now()));

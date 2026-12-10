@@ -11,7 +11,7 @@
  *   closed (.dependency-cruiser.cjs).
  * - `page-crud`'s bulk Export, whose format vocabulary is `csv`/`json` ONLY:
  * `xlsx` is not written here: the server writes Excel (`POST /exports`,
- *   streamed by its job, plan 89 R2), and a card's "Download › Excel" goes
+ *   streamed by its job), and a card's "Download › Excel" goes
  *   there, not through this file, which serializes in the browser. The selection bar itself
  *   ships one button and hands `csv` (`PageCrud.BULK_EXPORT_FORMAT`); `json`
  *   stays reachable through `CrudApi.export` and the Data exports page.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * boardChangesRepo — adminium_board_changes (0167): what Milo changed on a
- * board, so it can be undone (plan 89 M1).
+ * board, so it can be undone.
  *
- * The pages store keeps no history, so this is a board's history (CD111): a
+ * The pages store keeps no history, so this is a board's history: a
  * change is written with the page config as it was before it, and the newest
  * {@link BOARD_HISTORY_MAX} rows of a board are kept. Whether a change can
  * still be undone is {@link undoStateOf}'s: one undo goes back one change,

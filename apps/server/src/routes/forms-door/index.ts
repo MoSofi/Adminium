@@ -150,7 +150,7 @@ export interface FormsDoorDeps {
   views?: Pick<ViewCounter, 'count'> | undefined;
   /** "Per visitor": the banner's words, the visitor's cookie and the join; absent, nothing of it. */
   visitors?: VisitorDoor | undefined;
-  /** What a visitor said and what they are asked here (plan 89 C3): sent with the form's read as `choice`. */
+  /** What a visitor said and what they are asked here: sent with the form's read as `choice`. */
   choices?: Pick<Choices, 'block'> | undefined;
   /** The landing pages a form block's `?on=` names (`landing/catalog.ts`); absent, `on` names no place. */
   landing?: Pick<LandingCatalog, 'formBlockOn'> | undefined;

@@ -162,7 +162,7 @@ export function extractBindings(page: PageEnvelope): ExtractedBindings {
 }
 
 /**
- * An Insights card bound to nothing reads its own board's lines (plan 89 D4):
+ * An Insights card bound to nothing reads its own board's lines:
  * which figures moved most, the server's nightly choice, each read as the
  * person looking. A card with a binding of its own keeps it.
  */

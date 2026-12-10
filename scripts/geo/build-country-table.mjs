@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Builds the country table the server ships (plan 89 S1):
+ * Builds the country table the server ships:
  * `apps/server/assets/geo/country-table.bin` and its part of the README beside it.
  *
  *   node scripts/geo/build-country-table.mjs <scratch directory> [YYYY-MM] [--offline]
@@ -110,7 +110,7 @@ const countries = new Set(list.map((range) => range.country)).size;
 const section = `## The country table
 
 \`country-table.bin\` places a visitor's address in a country, for the region
-rules of Studio › Privacy › Tracking and the Country measure (plan 89, N3). The
+rules of Studio › Privacy › Tracking and the Country measure. The
 address is read, turned into a country and dropped: it is never kept. Read by
 \`apps/server/src/views/geo.ts\`; its format is described in
 \`apps/server/src/views/geo-table.ts\`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0166 — the board email (plan 89 R3, Q10 B): a scheduled report that
+ * Wave 0166 — the board email: a scheduled report that
  * mails a board's figures to staff.
  *
  *  - `kind`: `table` (a report as before: a data snapshot of the page's

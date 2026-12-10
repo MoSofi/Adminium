@@ -38,7 +38,7 @@ afterEach(() => {
 describe('format vocabulary', () => {
   /**
    * The browser writes CSV and JSON lines only. Excel is the server's
-   * (`POST /exports`, plan 89 R2): a workbook is not serialized in the page,
+   * (`POST /exports`): a workbook is not serialized in the page,
    * so it is never added to this vocabulary.
    */
   it('offers csv and json only — never xlsx', () => {

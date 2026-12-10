@@ -3,7 +3,7 @@
  * The closed tool catalogue.
  *
  * Every tool the assistant will ever call is in this list, and every one of
- * them READS but the board tools (`boards.ts`, plan 89 M1). There is no send
+ * them READS but the board tools (`boards.ts`). There is no send
  * or delete of a row here and no mechanism for adding a tool at runtime: on
  * every other page the model's terminal move is a drafted document, and the
  * writing happens later, when a person clicks Save and the page's own code

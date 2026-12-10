@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0168 — the proof of what visitors were asked (plan 89 N8, PL-4): the
+ * Wave 0168 — the proof of what visitors were asked: the
  * wording ledger of the visitor banner's groups.
  *
  * A visitor's answer lives in their own browser (the signed `adm_choice`

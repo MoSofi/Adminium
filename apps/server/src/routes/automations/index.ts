@@ -378,7 +378,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     });
   }
 
-  /** A schedule rule's first tick, and a figure rule's first check (plan 89 R1); record rules park at null. */
+  /** A schedule rule's first tick, and a figure rule's first check; record rules park at null. */
   function firstTick(trigger: Automation['trigger'], at: number): number | null {
     return trigger.kind === 'schedule' || trigger.kind === 'figure' ? nextTickFor(trigger.schedule, at) : null;
   }

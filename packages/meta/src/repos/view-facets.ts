@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * viewFacetsRepo — adminium_view_facets (0165): what strangers' counted views
- * were, per door and day, by one dimension at a time (plan 89 N6): where they
+ * were, per door and day, by one dimension at a time: where they
  * came from (`source`) and what their link's campaign said (`utm_source`,
  * `utm_medium`, `utm_campaign`).
  *
@@ -27,9 +27,9 @@ import { affected } from './util.js';
 export { FACET_DIM_WIDTH, FACET_DOOR_WIDTH, FACET_VALUE_WIDTH };
 
 /**
- * The dimensions, by the measure that writes them: where visitors came from and their campaign (V3), the country
- * (S1), the device type, browser and system (S2), the language (S3), the full referring address (S7), and what a
- * page's script measured: its screen's width, the time on the page and how far it was scrolled, each a bucket (S4).
+ * The dimensions, by the measure that writes them: where visitors came from and their campaign, the country
+ *, the device type, browser and system, the language, the full referring address, and what a
+ * page's script measured: its screen's width, the time on the page and how far it was scrolled, each a bucket.
  */
 export const FACET_DIMS = ['source', 'utm_source', 'utm_medium', 'utm_campaign', 'country', 'device', 'browser', 'os', 'language', 'referrer', 'width', 'time', 'scroll'] as const;
 export type FacetDim = (typeof FACET_DIMS)[number];

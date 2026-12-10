@@ -10,11 +10,11 @@
  *    any measure but views while views are off here: `skip`.
  * 2. **The asking that applies.** The place's asking, else the server's; then the first region rule whose countries
  *    hold the visitor's country. A visitor whose country is unknown gets the strictest asking of every rule and the
- *    place's own (N3).
+ *    place's own.
  * 3. **The floor (O1 B).** An asking below its class's (a lowering, made with the typed sentence) applies only to a
  *    visitor known to be outside the EU, the EEA, the UK and Switzerland; inside, or unknown, the class's asking holds.
  *    A known customer's activity is never counted without a "yes".
- * 4. **The visitor (N9).** Their own choice first: "Don't measure my visits" stops every measure but plain views; a
+ * 4. **The visitor.** Their own choice first: "Don't measure my visits" stops every measure but plain views; a
  *    "yes" or "no" for the measure's group is kept. Then Global Privacy Control or Do Not Track, a "no" for every
  *    measure that asks at all (while the setting honours them). Then the asking: `none` counts; `notice` counts unless
  *    the visitor said no; `yes` counts only after a "yes", and asks while there is no answer.
@@ -71,7 +71,7 @@ export interface TrackingSnapshot {
   offered(signal: SignalId, door: DoorKey): boolean;
   /** Whether a measure is on anywhere: at the server or at any place. */
   onAnywhere(signal: SignalId): boolean;
-  /** What is left out whatever is on (C5): address ranges, query parameters, signed-in staff. */
+  /** What is left out whatever is on: address ranges, query parameters, signed-in staff. */
   readonly leaveOut: LeaveOut;
 }
 
@@ -96,7 +96,7 @@ export function sendsGpc(headers: DecideRequest['headers']): boolean {
 
 /**
  * The snapshot of one setting (see the header). `noticeReady` false (the privacy notice not set) holds every measure
- * but plain views off (PL-8): a visitor must be able to read what is counted before anything about them is.
+ * but plain views off: a visitor must be able to read what is counted before anything about them is.
  */
 export function trackingSnapshot(tracking: AnalyticsTracking, opts: { noticeReady?: boolean } = {}): TrackingSnapshot {
   const held = deepFreeze(structuredClone(tracking));

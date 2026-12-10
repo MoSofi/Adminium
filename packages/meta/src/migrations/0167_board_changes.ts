@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0167 — what Milo changed on a board, so it can be undone (plan 89 M1).
+ * Wave 0167 — what Milo changed on a board, so it can be undone.
  *
  * One row per change Milo made at someone's asking: which board, who asked,
  * which tool (`make_board`, `add_figure`, …), what it changed in words a
@@ -10,7 +10,7 @@
  * (`revision_after`), and when it was undone with the revision that undo
  * wrote (`undone_at`, `undone_revision`, 0 while it stands).
  *
- * The pages store keeps no history, so this is the board's history (CD111):
+ * The pages store keeps no history, so this is the board's history:
  * the newest 10 rows per board are kept, and a change older than a day can no
  * longer be undone.
  *

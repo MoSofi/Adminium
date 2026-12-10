@@ -874,7 +874,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const headed = await inSitePageHead(request, surface);
       // The Designer's framed skin preview: its helper first, before the shop's own code (`designer/skin/frame-script.ts`).
       const frame = surface.side === 'customer' ? skinFrameOf(request) : null;
-      // Where a customer came from, for the app's first counted read (plan 89 V3); never a Designer's framed preview.
+      // Where a customer came from, for the app's first counted read; never a Designer's framed preview.
       if (surface.side === 'customer' && frame === null) noteArrivalOn(app, request, [appDoor(surface.appKey)]);
       if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, headed);
       return sendSurfaceIndex(request, reply, surface, opts.assistant, (html) => withSkinFrameScript(headed?.(html) ?? html, frame.parentOrigin));

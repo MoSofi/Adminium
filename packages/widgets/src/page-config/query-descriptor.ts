@@ -230,7 +230,7 @@ export const leaveFiguresSchema = z
  * (`v` above it) is one a newer server wrote: the card says "Update to see
  * this figure" instead of reading it wrongly.
  *
- * - 1 (or no `v`): everything before plan 89;
+ * - 1 (or no `v`): everything before the Visitors figures;
  * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
  *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`,
  *   `kind: 'cohort'`, `kind: 'funnel'`, `kind: 'insights'`.

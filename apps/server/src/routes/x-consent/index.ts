@@ -6,10 +6,10 @@
  *   POST   /x/consent/visit    "Yes": a signed cookie carrying the yes (its visitor row comes with the first counted view)
  *   DELETE /x/consent/visit    withdraw ("Cookie choice", then "No"): the row and its visits go, the cookie is cleared
  *   GET    /x/choice?door=…     what this browser said and what it is asked at a place (`public-client`, the banner)
- *   POST   /x/choice            the banner's answers per group, and "Don't measure my visits" (plan 89 C3)
+ *   POST   /x/choice            the banner's answers per group, and "Don't measure my visits"
  *
  * `/x/choice` keeps the answers in the signed `adm_choice` cookie (`views/choice.ts`) and counts each answer in the
- * wording ledger by the version of the group's words it was given to (N8): never a row per visitor. A "yes" to
+ * wording ledger by the version of the group's words it was given to: never a row per visitor. A "yes" to
  * being remembered also makes the visitor cookie, under the same rules as `POST /x/consent/visit`; a "no" to it
  * deletes the visitor and their visits and clears that cookie, as withdrawing does.
  *
@@ -77,7 +77,7 @@ export interface XConsentDeps extends FormsReachFacts {
   snapshot?: (() => TrackingSnapshot) | undefined;
   /** What a visitor said and where they are (`views/choice.ts`). */
   choices?: Choices | undefined;
-  /** The counter a page's screens and measures go to (`POST /x/m`, S4, S8); without it `/x/m` is not served. */
+  /** The counter a page's screens and measures go to (`POST /x/m`); without it `/x/m` is not served. */
   counter?: Pick<ViewCounter, 'count' | 'measure'> | undefined;
   now?: () => number;
 }
@@ -185,7 +185,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
       return { state: 'yes' };
     });
 
-    // ── /x/choice (plan 89 C3) ─────────────────────────────────────────────
+    // ── /x/choice ─────────────────────────────────────────────
     const choices = deps.choices;
     const snapshot = deps.snapshot;
     if (choices !== undefined && snapshot !== undefined) {
@@ -240,7 +240,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
         return { state: 'ok', ...choiceBlockOf(snap, door, { ...asked, choice: visitorChoiceOf(next, versions, null) }) };
       });
 
-      // ── /x/m (plan 89 S4, S8): what a page showed and measured, after a "yes" ──
+      // ── /x/m: what a page showed and measured, after a "yes" ──
       if (deps.counter !== undefined) {
         const measure = createMeasure({ meta, counter: deps.counter, choices, snapshot, now });
         const measureConfig = { ...config, rateLimitBucket: 'x-measure' as const, audit: auditExempt('a stranger\'s page saying what it showed: counted, never a record of anyone') };

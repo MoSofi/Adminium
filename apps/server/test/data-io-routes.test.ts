@@ -4,7 +4,7 @@
  * as crud-e2e.test.ts): upload → validate → import-run job → rows in the
  * source db → export-run job → downloadable CSV artifact — plus the RBAC
  * guards (per-table export/import grants), PII masking captured at request
- * time, an Excel workbook (plan 89 R2), and the stats invariant.
+ * time, an Excel workbook, and the stats invariant.
  */
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -463,7 +463,7 @@ describe('data-io routes + jobs (fake adapter)', () => {
 
   // --- exports -----------------------------------------------------------------
 
-  it('writes an Excel workbook the job streams, with the rows as a spreadsheet reads them (plan 89 R2)', async () => {
+  it('writes an Excel workbook the job streams, with the rows as a spreadsheet reads them', async () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/v1/exports',

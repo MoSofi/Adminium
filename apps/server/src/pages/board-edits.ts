@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A board changed by Milo, and undone (plan 89 M1).
+ * A board changed by Milo, and undone.
  *
  * Every change Milo makes to a board goes through {@link saveBoardChange}:
  * the board's page config is written back only if the page is still at the

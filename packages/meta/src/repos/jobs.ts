@@ -125,7 +125,7 @@ export function jobsRepo(meta: MetaDb) {
       return mapJob(row as Selectable<AdminiumJobsTable>);
     },
 
-    /** The jobs of a kind still to run or running: how many checks are under way (plan 89 R1's per-source bound). */
+    /** The jobs of a kind still to run or running: how many checks are under way (the per-source bound). */
     async activeOfKind(kind: string): Promise<Job[]> {
       const rows = await db.selectFrom('adminium_jobs').selectAll().where('kind', '=', kind).where('status', 'in', ['pending', 'running']).execute();
       return rows.map(mapJob);

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A FIGURE CROSSES A LINE (plan 89 R1): a rule whose trigger is a card's
+ * A FIGURE CROSSES A LINE: a rule whose trigger is a card's
  * figure, read on a schedule, and run when it goes above (or below) a line.
  *
  * --- Its own scanner, its own jobs --------------------------------------------
  *
  * Not `scanDueSchedules`: that one runs every due rule in one loop, and two
  * hundred alerts "daily at 09:00" each spending up to the figure's time limit
- * would hold the record rules' ticks for half an hour (FP-8). Here a tick only
+ * would hold the record rules' ticks for half an hour. Here a tick only
  * CLAIMS due checks — the rule's next check moved on with a compare-and-set
  * on the one seen due, so of several processes one wins — and each claimed
  * check is a job (`automation.figure-check`) on the ordinary worker. At most
@@ -26,7 +26,7 @@
  * the figure comes onto the side it watches (`crosses`); its first read on
  * that side counts as coming onto it. It runs again only after the figure has
  * been back on the other side, and at most {@link FIGURE_RUNS_A_DAY} times a
- * venue day (CD112): a crossing past that moves the side and runs nothing.
+ * venue day: a crossing past that moves the side and runs nothing.
  *
  * --- As the person who saved it -----------------------------------------------
  *
@@ -34,8 +34,8 @@
  * `report-run` resolves them: their read of the table (lost, the rule is
  * paused at once), their roles' column limits, the rows a role holds them to,
  * personal columns masked (a figure that sums one is refused, and pauses the
- * rule). Under the figure's time limit (D3); on SQLite a figure read by the
- * percentile scan is refused above 200,000 rows (N5). Three failed reads in a
+ * rule). Under the figure's time limit; on SQLite a figure read by the
+ * percentile scan is refused above 200,000 rows. Three failed reads in a
  * row pause the rule; the saver is told, as a failed report tells its maker.
  * Only a `table-query` figure of one number (`single-metric`, or the number
  * of a `metric+delta`) is watched.
@@ -78,7 +78,7 @@ export const FIGURE_SCAN_JITTER_MS = 15_000;
 /** Checks of one database under way at once, and in all. */
 export const FIGURE_CHECKS_PER_SOURCE = 2;
 export const FIGURE_CHECKS_AT_ONCE = 4;
-/** Runs a rule may start in one venue day (CD112). */
+/** Runs a rule may start in one venue day. */
 export const FIGURE_RUNS_A_DAY = 10;
 /** Failed reads in a row that pause a rule. */
 export const FIGURE_FAILURES_TO_PAUSE = 3;

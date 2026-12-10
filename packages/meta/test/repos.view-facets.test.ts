@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Where strangers came from, per door and day (wave 0165, plan 89 V3), on every available dialect: a store from
+ * Where strangers came from, per door and day (wave 0165), on every available dialect: a store from
  * before the wave upgrades with nothing in it, and a run stopped between its steps is finished by the next; an add
  * adds (two flushes and many callers at once sum into one row), writes more than one chunk, never writes a zero, and
  * keeps each install, kind, door, day, dimension and value apart; a dimension keeps at most its cap of values per

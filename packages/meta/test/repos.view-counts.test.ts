@@ -208,7 +208,7 @@ for (const dialect of TEST_DIALECTS) {
       await expect(settings.set('privacy.banner', { 'xx-XX': { yes: 'Ja' } } as never)).rejects.toThrow(/privacy.banner/);
       await expect(settings.set('privacy.banner', { 'en-US': { yes: 'y'.repeat(31) } })).rejects.toThrow(/privacy.banner/);
       await expect(settings.set('privacy.banner', { 'en-US': { maybe: 'y' } } as never)).rejects.toThrow(/privacy.banner/);
-      // The words are the owner's configuration; what is counted is this instance's (`analytics.tracking`, plan 89), and the
+      // The words are the owner's configuration; what is counted is this instance's (`analytics.tracking`), and the
       // level and the months are its mirror, so an import never writes them; nor when counting started.
       expect(['privacy.tracking', 'privacy.viewCountsMonths', 'privacy.visitsMonths', 'privacy.banner', 'privacy.countingSince', 'analytics.tracking'].map((key) => SETTINGS_REGISTRY[key as 'privacy.banner'].portable === true)).toEqual([false, false, false, true, false, false]);
     });

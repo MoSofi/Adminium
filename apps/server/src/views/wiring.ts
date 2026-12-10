@@ -24,7 +24,7 @@ export const VIEW_COUNTS_FLUSH_CRON = '* * * * *';
 export const VIEW_COUNTS_SWEEP_NAME = 'view-counts-sweep';
 export const VIEW_COUNTS_SWEEP_CRON = '55 3 * * *';
 
-/** Daily, before the sweep: each day three days behind rolled into its month, kept forever (V6). */
+/** Daily, before the sweep: each day three days behind rolled into its month, kept forever. */
 export const VIEW_MONTHS_ROLL_NAME = 'view-months-roll';
 export const VIEW_MONTHS_ROLL_CRON = '35 3 * * *';
 
@@ -50,7 +50,7 @@ export interface Counting {
   visitors: VisitorDoor;
   /** Where visitors came from, noted at a public page's HTML and taken at its first counted read. */
   arrivals: Arrivals;
-  /** What a visitor said (`adm_choice`), where they are, and what a page tells them about asking (C3). */
+  /** What a visitor said (`adm_choice`), where they are, and what a page tells them about asking. */
   choices: Choices;
 }
 
@@ -78,10 +78,10 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     add: (count) => views.add(count),
     addFacets: (counts) => facets.add(counts),
     takeArrival: (request) => (arrivals === null ? null : arrivals.take(request)),
-    // A signed-in customer's looks, where they said yes (S6).
+    // A signed-in customer's looks, where they said yes.
     addActivity: (rows) => activity.add(rows),
     forgetActivity: (key) => activity.deleteClaimed(key),
-    // A day's different visitors (V4): the day's salt, the door's sketch, and yesterday's salt let go of.
+    // A day's different visitors: the day's salt, the door's sketch, and yesterday's salt let go of.
     visitors: {
       saltOf: (installId, day) => salts.saltOf(installId, day),
       merge: (key, sketch) => sketches.merge(key, sketch),

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0169 — a day's different visitors, as a sketch (plan 89 V4, N13).
+ * Wave 0169 — a day's different visitors, as a sketch.
  *
  *  - `adminium_view_visitors`: per install, kind, door and day, a
  *    HyperLogLog of the day's different visitors (`view-sketch.ts`: 1,024
  *    registers, base64, 1,368 characters). Per door and day, as the
- *    breakdowns are (N6), not per thing: every figure shows the union over
+ *    breakdowns are, not per thing: every figure shows the union over
  *    a door's things, and a sketch per thing would cost 1.4 KB a thing a day.
  *    Sketches merge by the larger of each register, so processes, a restart
  *    and a page and the next add up to the union of their visitors, never a

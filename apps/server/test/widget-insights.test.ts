@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Insights card fed (plan 89 D4): `adminium_insights` on every meta
+ * The Insights card fed: `adminium_insights` on every meta
  * engine; the nightly job reads only boards shown in 14 days whose sources
  * changed, as the board's saver, stops at its deadline, and removes a board
  * with no card; the card reads each chosen figure again as the person

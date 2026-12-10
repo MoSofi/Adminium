@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `POST /x/m`'s readers (plan 89 S4, S8): each measure a bucket of a closed
+ * `POST /x/m`'s readers: each measure a bucket of a closed
  * list, a send read as JSON or as JSON text, fields it does not know left,
  * and an app's screens the names of its customer sides' routes. The route
  * itself is proven in `public-counted-read.test.ts`.

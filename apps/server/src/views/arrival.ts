@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHERE A STRANGER CAME FROM (plan 89 V3, N6 and N12): noted at the page, taken at the first counted read.
+ * WHERE A STRANGER CAME FROM: noted at the page, taken at the first counted read.
  *
  * A public page's HTML is what a visitor's browser opens from a link: its `Referer` names the site they came from,
  * and its address the campaign their link named (`utm_source`, `utm_medium`, `utm_campaign`). The count happens later,
@@ -149,7 +149,7 @@ const PERSONAL = /@|%40|\d{5,}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4
 export const REFERRER_MAX = 255;
 
 /**
- * The full referring address (S7, N12) of a page's `Referer`: the site's host and the first two path segments, lower
+ * The full referring address of a page's `Referer`: the site's host and the first two path segments, lower
  * case, its query and fragment dropped; a segment that looks like an e-mail address, a long digit run, a UUID or a
  * long token is `*`. A search engine or a social site is its one name, webmail its host, never a path (their paths
  * name a person, a message or a search). The page's own host, or none, is `(direct)`.
@@ -214,9 +214,9 @@ export function createArrivals(deps: { snapshot: () => TrackingSnapshot; askOf?:
         if ((request.method ?? 'GET') !== 'GET' || doors.length === 0) return;
         // The decision first: nothing is read where no place of the page measures where visitors come from.
         const snap = deps.snapshot();
-        // Left out (C5): an address range is checked before any lookup; staff and query parameters with it.
+        // Left out: an address range is checked before any lookup; staff and query parameters with it.
         if (snap.leaveOut.leaves(request) || (snap.leaveOut.staff && isStaffRequest(request))) return;
-        // The visitor's own "no", Global Privacy Control, a region that asks: decided before anything is held (PL-11).
+        // The visitor's own "no", Global Privacy Control, a region that asks: decided before anything is held.
         const asked: DecideRequest = deps.askOf !== undefined ? deps.askOf(request) : { headers: request.headers, country: null, choice: {} };
         if (!doors.some((door) => (['source', 'campaign', 'referrer'] as const).some((measure) => snap.decide(measure, door, asked) === 'count'))) return;
         if (isKnownBot(request.headers['user-agent']) || isPrefetch(request.headers)) return;

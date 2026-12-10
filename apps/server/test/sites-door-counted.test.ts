@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A SITE'S PAGES COUNTED (plan 89 V1, `routes/sites-door/index.ts`): the live document's read counts the page its
+ * A SITE'S PAGES COUNTED (`routes/sites-door/index.ts`): the live document's read counts the page its
  * `?at=` address shows, as kind `site-page` at the site's own door; a preview, a HEAD, an address no page has and a
  * closed site count nothing. `POST …/seen` counts a page by its id from the site's own page alone, answers an id the
  * published document has not with 204 and nothing counted, weighs at most 2 KiB, and is never kept.

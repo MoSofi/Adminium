@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The board email (plan 89 R3, Q10 B): a scheduled report of `kind: 'board'`
+ * The board email: a scheduled report of `kind: 'board'`
  * mails a board's number cards to staff.
  *
  * EACH RECIPIENT, AS THEY MAY READ IT. Recipients are staff user ids, looked
@@ -44,7 +44,7 @@ import { readDescriptorAs } from '../widget-data/read-as.js';
 export { BOARD_EMAIL_RECIPIENTS_MAX };
 /** The most card reads one run makes: recipients × cards. */
 export const BOARD_EMAIL_READS_MAX = 200;
-/** The send time a board email takes when none is given (CD112): 08:00 on Mondays, in the business's zone. */
+/** The send time a board email takes when none is given: 08:00 on Mondays, in the business's zone. */
 export const BOARD_EMAIL_TIME = '08:00';
 
 /** One number card of a board. */

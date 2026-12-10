@@ -402,7 +402,7 @@ export const RATE_BUCKETS = {
   // its own so a site's traffic never spends a landing page's or a form's. Each site is also held to a
   // ceiling of its own across every address (`routes/sites-door/`).
   'sites-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
-  // A site page's "seen" (`/x/sites/api/<app>/seen`, plan 89 V1): one small write a page shown again, by network,
+  // A site page's "seen" (`/x/sites/api/<app>/seen`): one small write a page shown again, by network,
   // in a bucket of its own so counting never spends what a site's reads need.
   'sites-seen': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
   // A mail service's notices: a few addresses, bursts after a send. The service's own proof is the gate.
@@ -440,7 +440,7 @@ export const RATE_BUCKETS = {
   // minute leaves room for an office behind one address and stops a script
   // making visitors.
   'x-consent': { max: 30, timeWindowMs: 60_000, keyBy: 'ip' },
-  // What a page said it showed, and what its script measured (`POST /x/m`, plan 89 S4, S8), by network address: a
+  // What a page said it showed, and what its script measured (`POST /x/m`), by network address: a
   // screen change each, and one measure per page left. 120 a minute leaves room for an office clicking through an
   // app; the signed "yes" is the real gate.
   'x-measure': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },

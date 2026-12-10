@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What is counted (plan 89 §4.3, §4.4, C3): the setting `analytics.tracking`, read and changed.
+ * What is counted: the setting `analytics.tracking`, read and changed.
  *
  *   GET /api/v1/analytics/tracking   the setting, its lowerings with their sentences, whether the notice is set
  *   PUT /api/v1/analytics/tracking   the whole setting, with one typed sentence per new lowering
@@ -9,7 +9,7 @@
  * Changing it: `system:privacy:manage`. Reading it: that grant, or `system:analytics:view` (the marketer's read-only
  * "What is counted"); the answer says which (`editable`). Staff only.
  *
- * ─── A LOWERING IS CONFIRMED HERE, NOT IN THE BROWSER (PL-10) ──────────────
+ * ─── A LOWERING IS CONFIRMED HERE, NOT IN THE BROWSER ──────────────
  * An asking set below where its measure's class starts it (at the server, at a place, or by a region rule), or Global
  * Privacy Control no longer honoured, is a lowering. The server works out the whole set itself, from the setting
  * sent: every lowering the stored setting did not already hold needs its own sentence (`loweringSentence`), typed and
@@ -18,7 +18,7 @@
  * the lowerings before and after and every sentence typed. A lowering applies only to visitors known to be outside
  * the EU, the EEA, the UK and Switzerland (`signals.ts`).
  *
- * ─── THE NOTICE (PL-8) ─────────────────────────────────────────────────────
+ * ─── THE NOTICE ─────────────────────────────────────────────────────
  * A measure other than plain views turned on while the privacy notice is not set is refused (409
  * `TRACKING_NEEDS_NOTICE`); the counter also holds them off while it is not set.
  *
@@ -150,7 +150,7 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
         if (missing.length > 0) {
           throw new AppError(422, 'TRACKING_SENTENCE_NEEDED', 'Type the sentence for each lowered asking.', { needed: missing.map(viewOf) });
         }
-        // Anything beyond plain views needs the privacy notice (PL-8).
+        // Anything beyond plain views needs the privacy notice.
         const was = trackingSnapshot(before);
         const will = trackingSnapshot(next);
         const turnedOn = SIGNAL_IDS.filter((id) => id !== 'views' && will.onAnywhere(id) && !was.onAnywhere(id));
@@ -182,7 +182,7 @@ export function analyticsTrackingRoutes(deps: AnalyticsTrackingDeps): FastifyPlu
       },
     );
 
-    // "Delete this door's history" (V6, WD-5): its months kept forever, and its days, breakdowns and visitors.
+    // "Delete this door's history": its months kept forever, and its days, breakdowns and visitors.
     app.delete(
       '/analytics/history',
       {

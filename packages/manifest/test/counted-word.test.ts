@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `publicAccess[].counted` (plan 89 V2): a look at one row of an entry anyone reads is counted for the Visitors tab,
+ * `publicAccess[].counted`: a look at one row of an entry anyone reads is counted for the Visitors tab,
  * under the entry's own name for its rows. The word asks its floor ({@link COUNTED_FLOOR}, pinned to `WORD_FLOORS`),
  * is said only on an entry of records that only reads and that anyone reads, and its name is short, plain text. Each
  * refusal is one broken thing of a fixture that validates.

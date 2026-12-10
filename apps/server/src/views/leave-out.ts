@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * LEAVE OUT (plan 89 C5): views never counted, whatever Tracking says.
+ * LEAVE OUT: views never counted, whatever Tracking says.
  *
  *  - **Address ranges** (`leaveOut.ranges`, at most 50): an IPv4 or IPv6
  *    address or CIDR range. Checked FIRST, before any lookup: a view from one
@@ -8,7 +8,7 @@
  *  - **Signed-in staff** (`leaveOut.staff`): a request that arrived with a
  *    live staff session. A stranger's door lets go of the session in its own
  *    `onRequest` hook (`strangerDoor`), so that hook first marks the request
- *    here ({@link markStaff}, FP-12); a door that keeps the session is read
+ *    here ({@link markStaff}); a door that keeps the session is read
  *    from `request.user` itself.
  *  - **Places** (`leaveOut.doors`): decided by the snapshot (`offered`).
  *  - **Query parameters** (`leaveOut.queryParams`, at most 20): a view whose
@@ -115,7 +115,7 @@ export function leaveOutOf(tracking: Readonly<AnalyticsTracking>): LeaveOut {
   };
 }
 
-/** The requests a stranger's door saw arrive with a live staff session, before it let go of it (FP-12). */
+/** The requests a stranger's door saw arrive with a live staff session, before it let go of it. */
 const staffRequests = new WeakSet<object>();
 
 /** Marks a request whose staff session is about to be let go of. */

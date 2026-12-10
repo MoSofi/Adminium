@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Milo's board tools (plan 89 M1), as the people who use them, with the
+ * Milo's board tools, as the people who use them, with the
  * scripted model only (no live AI).
  *
  * - The history (`boardChangesRepo`) on the three meta engines: kept to 10 a

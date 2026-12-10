@@ -211,7 +211,7 @@ export function AboutPage(): ReactNode {
         </Card>
       ) : null}
 
-      {/* The credit DB-IP's licence (CC BY 4.0) asks for where its data is used: visitors' countries (plan 89 S1). */}
+      {/* The credit DB-IP's licence (CC BY 4.0) asks for where its data is used: visitors' countries. */}
       {about.countryTable ? (
         <p className="text-caption text-fg-muted" data-testid="about-country-credit">
           {t('about.countryCredit.before', 'Visitors’ countries:')}{' '}

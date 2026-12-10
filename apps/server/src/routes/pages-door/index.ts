@@ -110,7 +110,7 @@ export interface PagesDoorDeps {
   views?: Pick<ViewCounter, 'count'> | undefined;
   /** "Per visitor": the banner's words and the visitor's cookie (`views/visitor.ts`); absent, nothing of it. */
   visitors?: Pick<VisitorDoor, 'block'> | undefined;
-  /** What a visitor said and what they are asked here (plan 89 C3): sent with the page's read as `choice`. */
+  /** What a visitor said and what they are asked here: sent with the page's read as `choice`. */
   choices?: Pick<Choices, 'block'> | undefined;
   networkFeatures: boolean;
   desktop: boolean;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * insightsRepo — adminium_insights (0164): a board's Insights lines (plan 89 D4).
+ * insightsRepo — adminium_insights (0164): a board's Insights lines.
  *
  * The board's own row (figure `''`) says when its card was last shown and when
  * the nightly job last read it; one row per figure says how far that figure

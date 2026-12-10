@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Insights card (plan 89 D4): a board's figures that moved most.
+ * The Insights card: a board's figures that moved most.
  *
  * WHICH figures is the nightly job's choice (`jobs/insights.ts`, stored in
  * `adminium_insights`, never in the page layout). WHAT each line says is read

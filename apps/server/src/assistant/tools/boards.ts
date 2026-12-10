@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Milo's board tools (plan 89 M1): the only tools that WRITE.
+ * Milo's board tools: the only tools that WRITE.
  *
  * `make_board`, `read_board`, `add_figure`, `set_figure`, `move_figure`,
  * `remove_figure` and `set_board_period` change a board the person asking may

@@ -7,8 +7,8 @@
  *
  * Used by a figure alert (`automations/figure-alerts.ts`, as the person who
  * saved the rule) and the nightly Insights job (`jobs/insights.ts`, as the
- * person who saved the board). Under the figure time limit (D3) and, on
- * SQLite, the figure cap (N5).
+ * person who saved the board). Under the figure time limit and, on
+ * SQLite, the figure cap.
  */
 import { connectionTenantConfig, settingsRepo, type MetaDb } from '@adminium/meta';
 import type { QueryDescriptor } from '@adminium/engine/config';

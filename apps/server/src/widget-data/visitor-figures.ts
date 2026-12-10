@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * VISITOR FIGURES ON A BOARD (`kind: 'visitor-figures'`, plan 89 VF): what
+ * VISITOR FIGURES ON A BOARD (`kind: 'visitor-figures'`): what
  * strangers saw, as a card. Answered from the meta store's visitor counts
- * (V0's reader: `viewDaysRepo`, `viewFacetsRepo`), never compiled against a
+ * (the readers `viewDaysRepo`, `viewFacetsRepo`), never compiled against a
  * source, so the compiler refuses the kind as it refuses the other four that
  * are not table reads.
  *
  * WHO: whoever holds `system:analytics:view`, as the Visitors tab. A kind
  * whose things are rows of a source table (`row-view`) is read only where the
- * reader reads that table whole ({@link visibleCounts}, V0's rule); anything
+ * reader reads that table whole ({@link visibleCounts}); anything
  * else left out of the figure, never counted in under another heading.
  *
  * WHAT (`descriptor.visitors`, checked here; a browser only passes it on):
@@ -19,9 +19,9 @@
  * - `figure: 'tops'` — one kind's most seen things: `categorical`;
  * - `figure: 'breakdown'` — one dimension's most seen values (where visitors
  *   came from): `categorical`, values seen fewer than three times unnamed;
- * - `figure: 'tiles'` — the Overview's four tiles as one card (CD109):
+ * - `figure: 'tiles'` — the Overview's four tiles as one card:
  *   `record` with `views` (pages and site pages), `visitors` (null until the
- *   day's estimate is counted, V4), `formsSent` and `productViews`.
+ *   day's estimate is counted), `formsSent` and `productViews`.
  *
  * `kinds` narrows to some kinds (pages and site pages when absent, the views
  * a person means), `installId` to one install, `thing` (with one install and
@@ -213,7 +213,7 @@ export async function answerVisitorFigures(input: AnswerVisitorFiguresInput): Pr
       const column = (name: string, nullable = false): ColumnMeta => ({ name, logicalType: 'integer', nullable, isPrimaryKey: false });
       return {
         shape: 'record',
-        // `visitors` waits for the day's estimate (V4): null, never a zero that reads as "nobody".
+        // `visitors` waits for the day's estimate: null, never a zero that reads as "nobody".
         row: { views: of(PAGE_KINDS), visitors: null, formsSent: of(['form-sent']), productViews: of(['row-view']) },
         columns: [column('views'), column('visitors', true), column('formsSent'), column('productViews')],
       };

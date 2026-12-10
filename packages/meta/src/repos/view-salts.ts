@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * viewSaltsRepo — adminium_view_salts (0169): one random salt per install and
- * day, so every process hashes a visitor alike that day (plan 89 V4, N13).
+ * day, so every process hashes a visitor alike that day.
  *
  * {@link ViewSaltsRepo.saltOf} answers the day's salt, making it when there is
  * none: two processes making it at once both read the one that was kept.

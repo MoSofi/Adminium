@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHERE A STRANGER CAME FROM (plan 89 V3, `views/arrival.ts` and the counter's facets): a referring site folded to its
+ * WHERE A STRANGER CAME FROM (`views/arrival.ts` and the counter's facets): a referring site folded to its
  * host or its one name, the page's own host and none read as `(direct)`, a campaign's words normalised and cut; an
  * arrival held only where `decide` counts source or campaign at one of the page's places, never for a HEAD, a prefetch
  * or a bot, under the network, host and browser, for thirty minutes, at most 50,000; taken once by the first counted

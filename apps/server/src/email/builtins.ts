@@ -177,7 +177,7 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    * that asks them to reply, because a provider reads YES as an opt-in.
    */
   'text-marketing-confirm',
-  /* A board's figures, to each staff recipient as they may read them (plan 89 R3). */
+  /* A board's figures, to each staff recipient as they may read them. */
   'board-email',
 ] as const;
 

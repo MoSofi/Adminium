@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Leave out (plan 89 C5), with no store: an address or CIDR range of either family is read as typed and an IPv4
+ * Leave out, with no store: an address or CIDR range of either family is read as typed and an IPv4
  * address mapped into IPv6 as itself; a query parameter is matched by name in the address asked for or in the page's
  * (the Referer), case aside; a request a stranger's door marked before letting go of its session reads as staff, and
  * so does one still holding it; the setting refuses a range or a name it cannot read; and the counter and the

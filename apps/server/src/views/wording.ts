@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A banner group's wording version as visitors answer it (plan 89 C3, C4): the
+ * A banner group's wording version as visitors answer it: the
  * measures of the group on anywhere and the engine's revision (`groupVersion`),
  * with the version of the group's words as `@adminium/legal-kit` writes them
  * (`visitWordingDigest`): a change to those words asks that group's visitors

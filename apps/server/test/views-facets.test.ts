@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What a counted view says about its browser (plan 89 S1, S2, S3, S7, N12), with no store: the device type, browser
+ * What a counted view says about its browser, with no store: the device type, browser
  * and system from the user agent and the default client hints, each from its closed list; the language's base tag
  * from a closed list; the full referring address with its host and first two segments, a personal-looking segment
  * blanked, search, social and webmail kept as host alone; and the counter writing one value per dimension of each
@@ -26,7 +26,7 @@ const CHROMEBOOK = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 
 
 const of = (ua: string, more: Record<string, string> = {}) => ({ 'user-agent': ua, ...more });
 
-describe('device, browser and system (S2)', () => {
+describe('device, browser and system', () => {
   it('reads each from its closed list', () => {
     expect([deviceOf(of(CHROME_WIN)), browserOf(of(CHROME_WIN)), systemOf(of(CHROME_WIN))]).toEqual(['desktop', 'chrome', 'windows']);
     expect([deviceOf(of(SAFARI_IPHONE)), browserOf(of(SAFARI_IPHONE)), systemOf(of(SAFARI_IPHONE))]).toEqual(['mobile', 'safari', 'ios']);
@@ -54,7 +54,7 @@ describe('device, browser and system (S2)', () => {
   });
 });
 
-describe('language (S3)', () => {
+describe('language', () => {
   it('keeps the first tag\'s base language from the closed list', () => {
     expect(languageOf({ 'accept-language': 'de-CH,de;q=0.9,en;q=0.8' })).toBe('de');
     expect(languageOf({ 'accept-language': 'ZH-tw' })).toBe('zh');
@@ -66,7 +66,7 @@ describe('language (S3)', () => {
   });
 });
 
-describe('the full referring address (S7)', () => {
+describe('the full referring address', () => {
   it('keeps the host and the first two segments, blanks what may name a person, and drops query and fragment', () => {
     expect(referrerOf('https://www.Blog.example/posts/2026/winter-mugs?ref=x#top', 'shop.example')).toBe('blog.example/posts/2026');
     expect(referrerOf('https://blog.example/', 'shop.example')).toBe('blog.example');

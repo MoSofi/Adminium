@@ -64,7 +64,7 @@ export function sitePages(app: FastifyInstance) {
     const metas = `<meta name="${SITE_META.app}" content="${escapeHtml(surface.appKey)}"><meta name="${SITE_META.base}" content="${escapeHtml(siteBaseOf(path, surface))}">`;
     const page = html.replace(/<\/head>/i, () => `${metas}</head>`);
     const live = (await publishedSite(dirname(surface.root))) !== null;
-    // Where the visitor came from, for the site's first counted read (plan 89 V3).
+    // Where the visitor came from, for the site's first counted read.
     if (live) noteArrivalOn(app, request, [siteDoor(surface.appKey)]);
     return reply
       .status(live ? 200 : 404)

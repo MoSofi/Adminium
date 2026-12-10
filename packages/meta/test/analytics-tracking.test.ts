@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `analytics.tracking` (plan 89 C1): the measures and presets, the setting's schema and caps, a newer server's value
+ * `analytics.tracking`: the measures and presets, the setting's schema and caps, a newer server's value
  * read as Off, and the one write at boot on every engine: a fresh install starts on Counts, an updated one counts
  * exactly what it counted before, and nothing is written twice.
  */
@@ -47,7 +47,7 @@ describe('the measures', () => {
 describe('an updated server', () => {
   const old = { viewCountsMonths: 24, visitsMonths: 3, countingSince: T0 - 1_000, visitorSince: T0 - 500 };
 
-  it('counts exactly what it counted before (N10)', () => {
+  it('counts exactly what it counted before', () => {
     expect(onOf(trackingFromOldLevel({ ...old, level: 'off' }))).toEqual([]);
     const counts = trackingFromOldLevel({ ...old, level: 'counts' });
     expect(onOf(counts)).toEqual(['views']);

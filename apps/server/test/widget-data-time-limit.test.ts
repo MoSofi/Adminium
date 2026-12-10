@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A time limit per figure (plan 89 D3): a statement past `analytics.queryMs`
+ * A time limit per figure: a statement past `analytics.queryMs`
  * is stopped on PostgreSQL (`SET LOCAL statement_timeout` in a read-only
  * transaction) and on MySQL (a held connection's session limit, put back
  * before it returns to the pool), and the card reads "This figure took too

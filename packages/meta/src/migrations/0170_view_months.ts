@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0170 — monthly totals kept forever (plan 89 V6, Q6 B).
+ * Wave 0170 — monthly totals kept forever.
  *
  *  - `adminium_view_months`: per install, kind, thing, place, door, month
  *    (`YYYY-MM`), dimension and value, the views and the visitor-days. Three

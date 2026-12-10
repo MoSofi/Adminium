@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `GET /api/v1/analytics/visitors` (plan 89 V0), on every meta engine, with keys as wide as their columns: the
+ * `GET /api/v1/analytics/visitors`, on every meta engine, with keys as wide as their columns: the
  * Super Admin reads every install's series, totals and top things; nobody without the grant reads anything; a
  * range is at most 400 days; one install and one kind narrow it; a removed install's counts still show, with no key.
  */
@@ -160,7 +160,7 @@ for (const engine of META_ENGINES) {
       expect((await read(s, 'owner', `from=2026-11-01&to=2026-11-03&top=1`)).breakdowns[0]!.values).toEqual([{ value: 'google', views: 6 }]);
     });
 
-    it('says about how many different visitors each day had, over the kinds read whole (V4)', async () => {
+    it('says about how many different visitors each day had, over the kinds read whole', async () => {
       const sketch = (from: number, to: number) => {
         const one = emptySketch();
         for (let i = from; i < to; i += 1) addHash(one, createHash('sha256').update(String(i)).digest());
@@ -182,7 +182,7 @@ for (const engine of META_ENGINES) {
       expect(Math.abs(all.visitors[0]!.about - 50)).toBeLessThanOrEqual(2);
     });
 
-    it('shows the months kept forever, for a period older than the days (V6)', async () => {
+    it('shows the months kept forever, for a period older than the days', async () => {
       await handle.meta.db
         .insertInto('adminium_view_months')
         .values([

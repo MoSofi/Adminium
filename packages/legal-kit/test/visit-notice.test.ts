@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The paragraph from the switches and the banner's words per group (plan 89
- * C4): every language whole, what the paragraph says for what is on, the
+ * The paragraph from the switches and the banner's words per group: every language whole, what the paragraph says for what is on, the
  * legal basis by the asking, and the versions: per group, and the
  * paragraph's own. The words await the owner's legal read.
  */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0163 — a figure crosses a line (plan 89 R1): what a figure rule last
+ * Wave 0163 — a figure crosses a line: what a figure rule last
  * read, beside the rule.
  *
  *  - `figure_side`: `above` or `below` its line, `''` before its first read

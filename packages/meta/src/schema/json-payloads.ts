@@ -2281,7 +2281,7 @@ export type AutomationSchedule = z.infer<typeof automationScheduleSchema>;
  * sign-up example becomes "a record is created in users", and `watch`
  * is what makes that true for rows the customer's own app wrote.
  */
-/** How often a figure is checked: a schedule, never more often than every 15 minutes (plan 89 R1). */
+/** How often a figure is checked: a schedule, never more often than every 15 minutes. */
 export const automationFigureScheduleSchema = automationScheduleSchema.refine((schedule) => schedule.kind !== 'interval' || Number(schedule.everyMinutes) >= 15, {
   message: 'a figure is checked at most every 15 minutes',
   path: ['everyMinutes'],
@@ -2911,7 +2911,7 @@ export const automationWatchCursorSchema = z.object({
 export type AutomationWatchCursor = z.infer<typeof automationWatchCursorSchema>;
 
 /**
- * What a figure rule (plan 89 R1) last read, kept beside it
+ * What a figure rule last read, kept beside it
  * (`figure_state`, 0163). Its side is a column of its own (`figure_side`),
  * so the flip is a compare-and-set.
  */
@@ -2946,7 +2946,7 @@ export const reportScheduleSchema = z.object({
 
 export const reportRecipientsSchema = z.array(z.string());
 export const reportFormatSchema = z.enum(['pdf', 'png']);
-/** A scheduled report's kind: a data snapshot of the page's table, or the board email (plan 89 R3). */
+/** A scheduled report's kind: a data snapshot of the page's table, or the board email. */
 export const reportKindSchema = z.enum(['table', 'board']);
 /** The most people one board email goes to. */
 export const BOARD_EMAIL_RECIPIENTS_MAX = 50;

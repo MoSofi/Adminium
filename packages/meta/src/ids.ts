@@ -198,7 +198,7 @@ export const ID_PREFIXES = {
   cai: 'adminium_chat_ai_addresses',
   // wave 0097 — one counted view of a visitor who said yes to "Per visitor".
   vst: 'adminium_visits',
-  // wave 0171 — one look of a signed-in customer at a counted row (plan 89 S6).
+  // wave 0171 — one look of a signed-in customer at a counted row.
   cact: 'adminium_customer_activity',
   /** One order slot's live quote (wave 0107). */
   shq: 'adminium_shipping_quotes',

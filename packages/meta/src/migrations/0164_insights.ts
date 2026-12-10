@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Wave 0164 — the lines of a board's Insights card (plan 89 D4).
+ * Wave 0164 — the lines of a board's Insights card.
  *
  * One row per board and figure: which of the board's figures moved most, as
  * the nightly job read it (`line`, json: its score, its change and the two

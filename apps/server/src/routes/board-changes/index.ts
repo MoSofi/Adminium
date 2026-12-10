@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A board's history of Milo's changes, and their Undo (plan 89 M1).
+ * A board's history of Milo's changes, and their Undo.
  *
  * - `GET /pages/:pageId/board-changes`: the board's last 10 changes, newest
  *   first, each with who asked for it and whether it can be undone now

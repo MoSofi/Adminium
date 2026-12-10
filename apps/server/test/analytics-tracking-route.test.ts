@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * What is counted, read and changed (plan 89 C3), and what a visitor said (`/x/choice`), on the whole server over each
+ * What is counted, read and changed, and what a visitor said (`/x/choice`), on the whole server over each
  * meta engine:
  *
  * - `GET /api/v1/analytics/tracking` answers the privacy grant's holder as editable and a holder of the analytics
  *   grant alone read-only; nobody else.
- * - `PUT` refuses a measure beyond plain views while the privacy notice is not set (PL-8); refuses a new lowering
+ * - `PUT` refuses a measure beyond plain views while the privacy notice is not set; refuses a new lowering
  *   without its typed sentence, naming each sentence it needs; takes it with the sentence, and does not ask again
  *   for a lowering already held; never lowers a signed-in customer's activity; refuses a version it does not write;
  *   writes one audit row with the lowerings before and after and the sentences typed; and puts the groups' words in
@@ -173,7 +173,7 @@ for (const engine of META_ENGINES) {
       expect((await s.app.inject({ method: 'GET', url: '/x/choice?door=nowhere', headers: { host: HOST } })).statusCode).toBe(422);
     });
 
-    it('deletes a door\'s history under the privacy grant alone, with an audit row (V6)', async () => {
+    it('deletes a door\'s history under the privacy grant alone, with an audit row', async () => {
       await s.meta.db
         .insertInto('adminium_view_months')
         .values([

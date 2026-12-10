@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 /**
- * WORDS FROM THE SWITCHES (plan 89 C4): the paragraph a business adds to its
+ * WORDS FROM THE SWITCHES: the paragraph a business adds to its
  * privacy notice for how Adminium counts visits, built from what is switched
  * on, in every language; and the visitor banner's words per group.
  *
  * ┌──────────────────────────────────────────────────────────────────────┐
- * │ AWAITING THE OWNER'S LEGAL READ (plan 89 §9, SZ-6). These words are a │
- * │ draft: nothing shows them to a visitor or an admin before that read.  │
- * │ A change after it raises {@link VISIT_WORDING_REVISION}.               │
+ * │ AWAITING THE OWNER'S LEGAL READ. These words are a draft: nothing    │
+ * │ shows them to a visitor or an admin before that read. A change after │
+ * │ it raises {@link VISIT_WORDING_REVISION}.                            │
  * └──────────────────────────────────────────────────────────────────────┘
  *
- * What the paragraph says (PL-8): who the controller is (name, address,
+ * What the paragraph says: who the controller is (name, address,
  * contact, data protection officer where set); each measure that is on, in
  * plain words, with its purpose, its legal basis and how long it is kept;
  * that the network address is used only for a moment (the country, the
@@ -29,7 +29,7 @@
  *
  * The words are versioned per banner group (`visitWordingDigest`): a change
  * to a group's banner words, to its measures' words, or to the lines every
- * group shares asks that group's visitors again (C3's ledger keeps each
+ * group shares asks that group's visitors again (the wording ledger keeps each
  * version). The facts and every word make the paragraph's own version
  * (`visitNoticeVersion`), which tells the admin their copy is out of date.
  *
@@ -39,7 +39,7 @@
 import { localeOf, LOCALES, type InEvery, type Locale } from './locales.js';
 
 /**
- * True until the owner's legal read of these words (plan 89 SZ-6): while it
+ * True until the owner's legal read of these words: while it
  * is, nothing shows them to an admin or a visitor. Set false in the commit
  * that takes the read's changes.
  */

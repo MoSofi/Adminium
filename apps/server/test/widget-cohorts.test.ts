@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Cohorts over rows (plan 89 D1, `widget-data/cohorts.ts`) on every engine:
+ * Cohorts over rows (`widget-data/cohorts.ts`) on every engine:
  * customers by the month (or week) they joined, and the share of each seen
  * back in orders in each month after: the same matrix on SQLite, PostgreSQL
  * and MySQL, from a timestamp column and a date column, with periods that
  * have not come yet left empty, an order before its customer's month not
  * counted, and a customer outside the window left out. Refused where the
  * link is no link, the return table is not the reader's, or the binding is
- * an older version's; on SQLite refused above the heavy figures' rows (N5).
+ * an older version's; on SQLite refused above the heavy figures' rows.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

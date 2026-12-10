@@ -523,7 +523,7 @@ describe.each(LEGS)('visitor counting at the forms door — %s', (dialect, avail
     expect((refused.json() as Doc).state).toBe('unavailable');
   });
 
-  it.skipIf(!available)('leaves out an address range, a query parameter and signed-in staff, whose session the door lets go of (C5)', async () => {
+  it.skipIf(!available)('leaves out an address range, a query parameter and signed-in staff, whose session the door lets go of', async () => {
     const settings = settingsRepo(h.meta);
     const before = await settings.get('analytics.tracking');
     await settings.set('analytics.tracking', { ...before, leaveOut: { ...before.leaveOut, ranges: ['203.0.113.0/24', '2001:db8::/32'], staff: true, queryParams: ['internal'] } });

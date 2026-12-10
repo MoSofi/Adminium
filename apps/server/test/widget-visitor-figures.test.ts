@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Visitor figures on a board (plan 89 VF, `kind: 'visitor-figures'`), through
+ * Visitor figures on a board (`kind: 'visitor-figures'`), through
  * the widget-data batch a board loads with, on every meta engine: views over
  * the page's period held against the one before, views a day with the days
  * nobody came at 0, the most seen pages, where visitors came from (a value

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The Excel writer (plan 89 R2, `export/xlsx.ts`): a workbook of one sheet,
+ * The Excel writer (`export/xlsx.ts`): a workbook of one sheet,
  * zipped as it is written. Read back here with a reader of its own (fflate's
  * unzip and the sheet's XML taken apart cell by cell): every part a workbook
  * needs, inline strings only (a text that looks like a formula stays text),

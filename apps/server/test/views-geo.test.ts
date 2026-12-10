@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A visitor's country (plan 89 S1, N3): the table's file read whole or not at
+ * A visitor's country: the table's file read whole or not at
  * all, a lookup at every range's edge, unknown for every address no country
  * owns and behind a proxy this server does not trust, no country header ever
  * read, and the address never written anywhere a count goes.

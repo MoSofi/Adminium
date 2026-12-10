@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Funnels over rows (plan 89 D2, `widget-data/funnels.ts`) on every engine:
+ * Funnels over rows (`widget-data/funnels.ts`) on every engine:
  * deals by stage (a row at a later stage counts at every one before it, a
  * value outside the steps at none) and sign-ups by the dates they reached
  * (every step before filled too), as the funnel chart's `categorical`, the

@@ -308,7 +308,7 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
     );
 
     /*
-     * What a board email would carry to each person (UX-14): which cards
+     * What a board email would carry to each person: which cards
      * each will see and which are left out, read under THEIR grants, before
      * anything is saved. The figures themselves only in the asker's own row:
      * another person's figures are theirs to read, not the asker's.

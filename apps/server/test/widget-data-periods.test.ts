@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The period grammar (plan 89 PC): the spans a page's period control names
+ * The period grammar: the spans a page's period control names
  * ("7 days", "30 days", "this month" to today, "last month", a custom range)
  * and what a figure is held against ("the period before", "the same period
  * last year"), on the venue's calendar, on every engine. And `v: 2`: the

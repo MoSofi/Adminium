@@ -17,7 +17,7 @@
  *   when counting started). On boot it is set when it was never set and
  *   counting is on ({@link startCounting}).
  *
- * ─── ONE SOURCE, ONE WRITER (plan 89 N11) ──────────────────────────────────
+ * ─── ONE SOURCE, ONE WRITER ──────────────────────────────────
  * What is counted is `analytics.tracking`; {@link writeTracking} is the only
  * code that writes it, and the only code that writes its mirror: the old
  * level `privacy.tracking` (only when the level it reads as changes, since
@@ -191,12 +191,12 @@ export async function writeTracking(meta: MetaDb, next: AnalyticsTracking, opts:
 }
 
 /**
- * The words each banner group shows under a setting, in the ledger (N8): a version never seen opens from `at`, and the
+ * The words each banner group shows under a setting, in the ledger: a version never seen opens from `at`, and the
  * group's older version closes. Every writer of the setting calls it, and so does every start.
  */
 export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, at: number): Promise<void> {
   const ledger = viewLedgerRepo(meta);
-  // Each version kept with the version of the words it showed (C4).
+  // Each version kept with the version of the words it showed.
   for (const group of CHOICE_GROUPS) await ledger.show(group, wordingVersion(tracking, group), { ...groupSnapshot(tracking, group), wording: visitWordingDigest(group) }, at);
 }
 
@@ -208,7 +208,7 @@ export async function showGroupWords(meta: MetaDb, tracking: AnalyticsTracking, 
 export async function signalChanged(meta: MetaDb, before: AnalyticsTracking, after: AnalyticsTracking): Promise<VisitorsGone | null> {
   const was = trackingSnapshot(before);
   const now = trackingSnapshot(after);
-  // A signed-in customer's activity turned off everywhere: what it kept goes with it (C6).
+  // A signed-in customer's activity turned off everywhere: what it kept goes with it.
   if (was.onAnywhere('customer') && !now.onAnywhere('customer')) await customerActivityRepo(meta).deleteAll();
   if (was.onAnywhere('perVisitor') && !now.onAnywhere('perVisitor')) return visitorsRepo(meta).deleteAll();
   if (now.onAnywhere('perVisitor')) {
@@ -249,13 +249,13 @@ export interface CountingSwept {
   viewFacets: number;
   visits: number;
   visitors: number;
-  /** Days of different visitors (V4) before the `visitors` measure's months. */
+  /** Days of different visitors before the `visitors` measure's months. */
   visitorDays: number;
-  /** Salts of days already ended in their install's zone (V4: the flush lets go of a counted install's at once). */
+  /** Salts of days already ended in their install's zone (the flush lets go of a counted install's at once). */
   salts: number;
-  /** Monthly totals of installs removed since (V6's orphan sweep). */
+  /** Monthly totals of installs removed since (the orphan sweep). */
   monthsOrphaned: number;
-  /** A signed-in customer's looks past the `customer` measure's months (S6). */
+  /** A signed-in customer's looks past the `customer` measure's months. */
   activity: number;
 }
 
@@ -264,8 +264,8 @@ export interface CountingSwept {
  * each breakdown before its measure's months (`source`, `campaign`, `country`, `device`, `language`, `referrer`),
  * visits before `privacy.visitsMonths`, then visitors with no visit left who
  * were not seen since; a day's different visitors before the `visitors` months, and every salt of a day that has
- * ended in its install's zone (V4); the months of an install removed since (V6); a customer's looks past the
- * `customer` months (S6).
+ * ended in its install's zone; the months of an install removed since; a customer's looks past the
+ * `customer` months.
  */
 export async function sweepCounting(meta: MetaDb, at: number, zoneOf: (installId: string) => Promise<string> = async () => 'UTC'): Promise<CountingSwept> {
   const { signals } = await settingsRepo(meta).get('analytics.tracking');

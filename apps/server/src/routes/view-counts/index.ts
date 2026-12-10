@@ -36,8 +36,8 @@ import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../erro
 import { INSTALL_HEADER } from '../../installs/resolve.js';
 
 /**
- * The kinds an add-on's funnel reads here, closed: the counter's own list grows with plan 89 (a site's page), and
- * this door's contract with the Pages add-on and sales-crm does not (WD-6). Analytics reads the rest.
+ * The kinds an add-on's funnel reads here, closed: the counter's own list grows with a site's page, and
+ * this door's contract with the Pages add-on and sales-crm does not. Analytics reads the rest.
  */
 export const FUNNEL_KINDS = ['page', 'form-page', 'form-opened', 'form-sent'] as const;
 export type FunnelKind = (typeof FUNNEL_KINDS)[number];

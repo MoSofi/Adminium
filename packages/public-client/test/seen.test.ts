@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `pageSeen` and `deleteMyHistory` (plan 89 S8, C6): a screen is said only
+ * `pageSeen` and `deleteMyHistory`: a screen is said only
  * where the page's own `/x/choice` counts app screens and the browser said
  * yes to measuring; nothing is sent otherwise, nothing throws, and the
  * answer is asked again at most once a minute.

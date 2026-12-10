@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHAT A VISITOR SAID (plan 89 C3, N8, N9): the signed `adm_choice` cookie,
+ * WHAT A VISITOR SAID: the signed `adm_choice` cookie,
  * the groups a visitor is asked at a place, and the part of a request every
  * decision reads (`decide()` in `signals.ts`).
  *

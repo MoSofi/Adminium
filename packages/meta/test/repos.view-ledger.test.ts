@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The wording ledger (wave 0168, plan 89 N8) on every available dialect: showing a group's words opens a version once
+ * The wording ledger (wave 0168) on every available dialect: showing a group's words opens a version once
  * and closes the group's other open one; showing an older version again opens it again; an answer adds to its
- * version's day, from many callers at once; the widths are held. And, with no store, a setting's lowerings (Q13 B,
- * PL-10): the server's, each place's and each region's asking below its class, and GPC no longer honoured, each with
+ * version's day, from many callers at once; the widths are held. And, with no store, a setting's lowerings: the server's, each place's and each region's asking below its class, and GPC no longer honoured, each with
  * its own key and sentence, matched whatever the case and spaces.
  */
 import { describe, expect, it } from 'vitest';

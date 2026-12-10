@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * WHAT A SIGNED-IN CUSTOMER LOOKED AT (plan 89 S6, C6), as part of their data
+ * WHAT A SIGNED-IN CUSTOMER LOOKED AT, as part of their data
  * (`sources.ts` finds, `export.ts` downloads, `erase.ts` erases).
  *
  * A look is kept under the customer's own row (the row their session was

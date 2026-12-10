@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * One source, one writer (plan 89 N11): `writeTracking` is the only code that sets `analytics.tracking` and its
+ * One source, one writer: `writeTracking` is the only code that sets `analytics.tracking` and its
  * mirror, the mirror's level row moves only when the level it reads as moves, a measure turned on is dated, and turning
  * remembering visitors off deletes their rows (everywhere, or one place's visits) at once and once more at each
  * process's next flush. On every engine.
@@ -119,7 +119,7 @@ for (const engine of META_ENGINES) {
       expect(await signalChanged(handle.meta, pagesOff, pagesOff)).toBeNull();
     });
 
-    it('deletes every customer\'s looks when their activity goes off everywhere (C6)', async () => {
+    it('deletes every customer\'s looks when their activity goes off everywhere', async () => {
       const activity = customerActivityRepo(handle.meta);
       const on = trackingWith(['views', 'customer'], T0);
       await writeTracking(handle.meta, on, { by: null, at: T0 });

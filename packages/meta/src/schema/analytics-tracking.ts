@@ -83,7 +83,7 @@ const CLASS_CONSENT: Readonly<Record<SignalClass, ConsentMode>> = {
 
 const def = (id: SignalId, cls: SignalClass, months: TrackingMonths, group: ChoiceGroup | null): SignalDef => ({ id, class: cls, consent: CLASS_CONSENT[cls], months, group });
 
-/** The measures (plan 89 §4.1). */
+/** The measures. */
 export const SIGNALS: Readonly<Record<SignalId, SignalDef>> = {
   views: def('views', 'totals', 13, null),
   visitors: def('visitors', 'totals', 13, null),
@@ -264,7 +264,7 @@ export function trackingWith(on: readonly SignalId[], at: number | null): Analyt
 /** Nothing counted: the setting's unset default. */
 export const TRACKING_OFF: AnalyticsTracking = trackingWith([], null);
 
-/** What a fresh install starts with: the full Counts preset (Q4 B, Q5 B). */
+/** What a fresh install starts with: the full Counts preset. */
 export function freshTracking(at: number): AnalyticsTracking {
   return trackingWith(PRESET_SIGNALS.counts, at);
 }
@@ -273,7 +273,7 @@ export function freshTracking(at: number): AnalyticsTracking {
 export type OldTrackingLevel = 'off' | 'counts' | 'visitor';
 
 /**
- * What an updated server starts with (N10): what it counted before and nothing more. The old keeping months carry
+ * What an updated server starts with: what it counted before and nothing more. The old keeping months carry
  * over; "since" is when counting last started, and for "Per visitor" when that level was last chosen.
  */
 export function trackingFromOldLevel(old: {
@@ -309,11 +309,11 @@ export function oldLevelOf(tracking: AnalyticsTracking): OldTrackingLevel {
   return SIGNAL_IDS.some(anywhere) ? 'counts' : 'off';
 }
 
-// ─── the banner's groups and their words (C3, N8) ─────────────────────────
+// ─── the banner's groups and their words ─────────────────────────
 
 /**
  * The engine's own revision of each group's words: raised when the words the engine shows for a group change, so
- * every visitor is asked that group again (and only that group). The privacy-notice words (C4) join it there.
+ * every visitor is asked that group again (and only that group). The privacy-notice words join it there.
  */
 export const GROUP_WORDING_REVISION: Readonly<Record<ChoiceGroup, number>> = { measure: 1, remember: 1, link: 1 };
 
@@ -328,13 +328,13 @@ function onAnywhere(tracking: AnalyticsTracking, id: SignalId): boolean {
 }
 
 /**
- * A group's wording version: what a visitor's answer to the group is kept with (PL-4). It covers the group's words
+ * A group's wording version: what a visitor's answer to the group is kept with. It covers the group's words
  * (the engine's revision) and which of its measures are on anywhere: turning one of them on asks the group again;
  * changing a keeping time, an asking, or another group asks nobody again.
  */
 export function groupVersion(tracking: AnalyticsTracking, group: ChoiceGroup, wording = ''): string {
   const on = groupSignals(group).filter((id) => onAnywhere(tracking, id));
-  // `wording`: the version of the group's words as shown (`@adminium/legal-kit` `visitWordingDigest`, C4).
+  // `wording`: the version of the group's words as shown (`@adminium/legal-kit` `visitWordingDigest`).
   return `g-${createHash('sha256').update(JSON.stringify([group, GROUP_WORDING_REVISION[group], on, wording])).digest('hex').slice(0, 24)}`;
 }
 
@@ -356,7 +356,7 @@ export function groupSnapshot(tracking: AnalyticsTracking, group: ChoiceGroup): 
   };
 }
 
-// ─── lowering an asking (Q13 B, PL-10) ────────────────────────────────────
+// ─── lowering an asking ────────────────────────────────────
 
 /**
  * One asking set below where its measure's class starts it, or Global Privacy Control no longer honoured: what the
@@ -414,7 +414,7 @@ const MEASURE_WORDS: Readonly<Record<SignalId, string>> = {
 const MODE_WORDS: Readonly<Record<ConsentMode, string>> = { none: 'just count', notice: 'tell visitors and let them say no', yes: 'ask first' };
 
 /**
- * The sentence an admin types to confirm one lowering (PL-16: it says who decides, never that anyone accepts a
+ * The sentence an admin types to confirm one lowering (it says who decides, never that anyone accepts a
  * liability). English: the typed dialog's own words come with the comped Tracking screen.
  */
 export function loweringSentence(lowering: Lowering): string {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * viewVisitorsRepo — adminium_view_visitors (0169): a door's different
- * visitors of one day, as a HyperLogLog sketch (plan 89 V4, N13).
+ * visitors of one day, as a HyperLogLog sketch.
  *
  * {@link ViewVisitorsRepo.merge} merges a sketch into the day's row by the
  * larger of each register, with a compare-and-set on the stored text (read,

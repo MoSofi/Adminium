@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The board email (plan 89 R3): a scheduled report of `kind: 'board'`.
+ * The board email: a scheduled report of `kind: 'board'`.
  *
  * The two columns on every meta engine; saved through the reports route with
  * 08:00 on Mondays in the business's zone when no schedule is given, refused

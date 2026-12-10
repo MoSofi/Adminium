@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * FUNNELS OVER ROWS (`kind: 'funnel'`, plan 89 D2): how far rows get.
+ * FUNNELS OVER ROWS (`kind: 'funnel'`): how far rows get.
  *
  * Two ways a binding names its steps, both over the rows of its source:
  *
@@ -17,7 +17,7 @@
  * the same on every engine (a sum of cases), over the rows this reader
  * reaches (the source's own row test), optionally of a period of the page's
  * grammar on a date column (`on`: in dates mode the first step's when left
- * out). On a SQLite source refused above 200,000 rows (N5); elsewhere under
+ * out). On a SQLite source refused above 200,000 rows; elsewhere under
  * the figure's time limit.
  */
 import type { Dialect } from '@adminium/engine';

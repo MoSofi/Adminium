@@ -56,7 +56,7 @@
  * one place alone deletes that place's visits the same way, twice
  * ({@link ViewCounterDeps.dropDoorVisits}).
  *
- * ─── WHAT IS COUNTED (plan 89) ─────────────────────────────────────────────
+ * ─── WHAT IS COUNTED ───────────────────────────────────────────────────────
  * The setting is `analytics.tracking`, held as one frozen snapshot per read
  * (`signals.ts`); "the level" is what it reads as (Off, Counts only, Per
  * visitor) for what still asks a level. Every count asks `decide('views', …)`
@@ -64,7 +64,7 @@
  * own page or in a frame, and a sent form: `forms`), and every visit
  * `decide('perVisitor', …)` with the visitor's cookie as their "yes".
  *
- * ─── WHERE VISITORS CAME FROM (V3) ─────────────────────────────────────────
+ * ─── WHERE VISITORS CAME FROM ──────────────────────────────────────────────
  * A counted view (never a send) where `decide('source' | 'campaign', …)`
  * answers `count` takes its browser's arrival, noted at the page's HTML
  * (`arrival.ts`), and adds one value per dimension of each measure that
@@ -74,11 +74,11 @@
  * dimension's values always sum to the views it was measured for. They are
  * written in the same flush ({@link ViewCounterDeps.addFacets}).
  *
- * The full referring address (S7) comes with the arrival too, where `referrer` counts. Every counted view (not only
- * the first) adds its country (S1; `(unknown)` when it is not known), its device type, browser and system (S2) and its
- * language (S3), each where its measure counts, from closed lists (`facets.ts`).
+ * The full referring address comes with the arrival too, where `referrer` counts. Every counted view (not only
+ * the first) adds its country (`(unknown)` when it is not known), its device type, browser and system and its
+ * language, each where its measure counts, from closed lists (`facets.ts`).
  *
- * ─── A DAY'S DIFFERENT VISITORS (V4, N13) ──────────────────────────────────
+ * ─── A DAY'S DIFFERENT VISITORS ────────────────────────────────────────────
  * Where `decide('visitors', …)` counts, a counted view (never a send) waits
  * with its browser's network and user agent until the next flush (at most
  * {@link VISITOR_MARKS_MAX}, in memory only). The flush hashes each under its
@@ -88,7 +88,7 @@
  * one. Nothing of the visitor outlives the flush: neither address, agent nor
  * hash, only the registers.
  *
- * ─── A SIGNED-IN CUSTOMER'S ACTIVITY (S6, WD-1) ────────────────────────────
+ * ─── A SIGNED-IN CUSTOMER'S ACTIVITY ───────────────────────────────────────
  * A kept look at a row (`row-view`) by a customer signed in on the app's
  * customer side, where `decide('customer', …)` counts (their "yes" to the
  * `link` group; never below it), waits with its entry and a way to find the
@@ -110,9 +110,9 @@ import type { Newcomer, VisitorProof } from './visitor.js';
 
 /**
  * What is counted: a landing page, a form on its own page or in a frame, a form block opened on a page, a form sent,
- * a site's page (plan 89 V1: at the site's door, `site:<app>`, which the sites door names), and a look at one row of
- * an app's entry marked `counted` (V2, `row-view`: at the app's door, `app:<app>`, with the row's table as its place),
- * and a screen of an app's customer side its page said it showed (S8, `app-screen`, by the screen's name, at the app's door).
+ * a site's page (at the site's door, `site:<app>`, which the sites door names), and a look at one row of
+ * an app's entry marked `counted` (`row-view`: at the app's door, `app:<app>`, with the row's table as its place),
+ * and a screen of an app's customer side its page said it showed (`app-screen`, by the screen's name, at the app's door).
  */
 export const VIEW_KINDS = ['page', 'form-page', 'form-opened', 'form-sent', 'site-page', 'row-view', 'app-screen'] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
@@ -127,9 +127,9 @@ export const PENDING_MAX = 20_000;
 export const VISITS_MAX = 20_000;
 /** The most facet values that wait for one flush; a view whose values would pass it is dropped whole. */
 export const FACETS_MAX = 40_000;
-/** The most views whose visitor waits for one flush (V4); past it a view is still counted, its visitor not. */
+/** The most views whose visitor waits for one flush; past it a view is still counted, its visitor not. */
 export const VISITOR_MARKS_MAX = 20_000;
-/** The most signed-in customers' looks that wait for one flush (S6). */
+/** The most signed-in customers' looks that wait for one flush. */
 export const ACTIVITY_PENDING_MAX = 5_000;
 /** How long the level held in memory is trusted before a view asks the settings again. */
 export const LEVEL_FRESH_MS = 5_000;
@@ -138,7 +138,7 @@ const THING_MAX = 64;
 const INSTALL_MAX = 64;
 
 /**
- * The public place a kind is counted at (plan 89's doors): a form block opened on a landing page is the page's. A
+ * The public place a kind is counted at (the doors): a form block opened on a landing page is the page's. A
  * site's page is at its site's own door, which only the count names (`site:<app>`): null here.
  */
 export function doorOfKind(kind: ViewKind): DoorKey | null {
@@ -177,7 +177,7 @@ export interface CountedRequest {
   protocol?: 'http' | 'https' | undefined;
   /** The host it came on: a visitor's row keeps it. */
   host?: string | undefined;
-  /** The address asked for, path and query: a query parameter left out (C5) is read from it. */
+  /** The address asked for, path and query: a query parameter left out is read from it. */
   url?: string | undefined;
 }
 
@@ -200,13 +200,13 @@ export interface CountInput {
    */
   door?: DoorKey | undefined;
   /**
-   * A customer signed in on the app's customer side (S6): the entry read, and their own row, found only when the
+   * A customer signed in on the app's customer side: the entry read, and their own row, found only when the
    * look is kept (at the flush, never before the decision).
    */
   customer?: { entry: string; claimed: () => Promise<{ table: string; row: string } | null> } | undefined;
 }
 
-/** What a page's script measured of one visit (S4): each value a bucket, at the thing's kind and door. */
+/** What a page's script measured of one visit: each value a bucket, at the thing's kind and door. */
 export interface MeasureInput {
   installId: string;
   kind: ViewKind;
@@ -220,7 +220,7 @@ export interface ViewCounter {
   /** Count one view (see the header). Never throws, never waits. */
   count(input: CountInput): void;
   /**
-   * Keep what a page's script measured (S4, `POST /x/m`), where the `measure` measure counts: added to the
+   * Keep what a page's script measured (`POST /x/m`), where the `measure` measure counts: added to the
    * breakdowns, never to a view. Answers whether it was kept. Never throws, never waits.
    */
   measure(input: MeasureInput): boolean;
@@ -255,10 +255,10 @@ export interface ViewCounterDeps {
   dropVisitors?: (() => Promise<unknown>) | undefined;
   /** Deletes one place's visits: the second pass after remembering visitors was turned off there alone. */
   dropDoorVisits?: ((door: DoorKey) => Promise<unknown>) | undefined;
-  /** Adds views by dimension (`viewFacetsRepo.add`): where visitors came from (V3). */
+  /** Adds views by dimension (`viewFacetsRepo.add`): where visitors came from. */
   addFacets?: ((counts: readonly ViewFacetCount[]) => Promise<unknown>) | undefined;
   /**
-   * A day's different visitors (V4): the install's salt of a day, made when there is none (`viewSaltsRepo.saltOf`);
+   * A day's different visitors: the install's salt of a day, made when there is none (`viewSaltsRepo.saltOf`);
    * a door's sketch of a day merged into the stored one (`viewVisitorsRepo.merge`); and an install's salts of the
    * days before one deleted (`viewSaltsRepo.forget`), asked once a day per install, when its day has turned.
    */
@@ -269,9 +269,9 @@ export interface ViewCounterDeps {
         forget: (installId: string, today: string) => Promise<unknown>;
       }
     | undefined;
-  /** Adds a signed-in customer's looks (`customerActivityRepo.add`, S6). */
+  /** Adds a signed-in customer's looks (`customerActivityRepo.add`). */
   addActivity?: ((rows: readonly CustomerActivityInput[]) => Promise<unknown>) | undefined;
-  /** Deletes one customer's looks at an install: they said no to `link` (C6, withdrawing deletes what it kept). */
+  /** Deletes one customer's looks at an install: they said no to `link` (withdrawing deletes what it kept). */
   forgetActivity?: ((key: { installId: string; claimedTable: string; claimedRow: string }) => Promise<unknown>) | undefined;
   /** The arrival noted at this request's browser's page, taken once (`arrival.ts`). */
   takeArrival?: ((request: CountedRequest) => Arrival | null) | undefined;
@@ -286,7 +286,7 @@ export interface ViewCounterDeps {
    * they said, with the visitor cookie's proof (null where it is not read). Without it: no country, no choice.
    */
   askOf?: ((request: CountedRequest, proof: VisitorProof | null) => DecideRequest) | undefined;
-  /** Whether the privacy notice is set: without it every measure but plain views is held off (PL-8). Absent: set. */
+  /** Whether the privacy notice is set: without it every measure but plain views is held off. Absent: set. */
   readNoticeReady?: (() => Promise<boolean>) | undefined;
   /** What the request's visitor cookie proves, or null. Read only at "Per visitor", never in a frame. */
   visitorOf?: ((request: CountedRequest) => VisitorProof | null) | undefined;
@@ -294,7 +294,7 @@ export interface ViewCounterDeps {
   onError?: (error: unknown) => void;
 }
 
-/** A signed-in customer's look, until the flush finds their row (S6). */
+/** A signed-in customer's look, until the flush finds their row. */
 interface PendingActivity {
   /** A look to keep, or (withdrawn) the customer's looks at the install to delete. */
   forget?: true;
@@ -429,14 +429,14 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     if (!KINDS.has(kind) || thing === '' || thing.length > THING_MAX || place.length > THING_MAX) return;
     const door = doorOfKind(kind) ?? input.door;
     if (door === undefined) return;
-    // Left out (C5), before any lookup: an address range, a query parameter, signed-in staff.
+    // Left out, before any lookup: an address range, a query parameter, signed-in staff.
     if (snap.leaveOut.leaves(input.request) || (snap.leaveOut.staff && isStaffRequest(input.request))) return;
     // The visitor's cookie is their "yes" to being remembered, read only where remembering is on and never in a frame.
     // Only a page's and a form's views keep a visit: a site's and an app's visitors are asked nothing until the banner
-    // is on their doors (C3).
+    // is on their doors.
     const remembers = kind !== 'form-sent' && doorOfKind(kind) !== null && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
     const proof = remembers ? deps.visitorOf!(input.request) : null;
-    // What the visitor said and where they are (C3): the signed choice, their country, the visitor cookie as a "yes".
+    // What the visitor said and where they are: the signed choice, their country, the visitor cookie as a "yes".
     const asked: DecideRequest =
       deps.askOf !== undefined ? deps.askOf(input.request, proof) : { headers: input.request.headers, country: null, choice: proof === null ? {} : { groups: { remember: 'yes' } } };
     if (snap.decide('views', door, asked) !== 'count') return;
@@ -468,7 +468,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         const arrival = source || campaign || referrer ? deps.takeArrival(input.request) : null;
         if (arrival !== null) dims.push(...facetsOf(arrival, source, campaign, referrer));
       }
-      // What every counted view says of its browser (S1, S2, S3): one value per dimension of each measure that counts.
+      // What every counted view says of its browser: one value per dimension of each measure that counts.
       if (snap.decide('country', door, asked) === 'count') dims.push(['country', asked.country ?? UNKNOWN_COUNTRY]);
       if (snap.decide('device', door, asked) === 'count') {
         const headers = input.request.headers;
@@ -490,7 +490,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         }
       }
     }
-    // A day's different visitors (V4): the browser's network and agent wait for the flush's salt, then go.
+    // A day's different visitors: the browser's network and agent wait for the flush's salt, then go.
     if (kept && kind !== 'form-sent' && deps.visitors !== undefined && snap.decide('visitors', door, asked) === 'count') {
       if (marks.length < VISITOR_MARKS_MAX) {
         const agent = input.request.headers['user-agent'];
@@ -500,7 +500,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
         report(new Error('The view counter\'s visitors are full until its next write: new visitors this minute are not counted.'));
       }
     }
-    // A signed-in customer's look (S6): only a kept look at a row, only where they said yes (never below a yes, O1 B).
+    // A signed-in customer's look: only a kept look at a row, only where they said yes (never below a yes, O1 B).
     if (kept && kind === 'row-view' && input.customer !== undefined && deps.addActivity !== undefined && activity.length < ACTIVITY_PENDING_MAX && snap.decide('customer', door, asked) === 'count') {
       activity.push({ installId, entry: input.customer.entry, thing, at, claimed: input.customer.claimed });
     } else if (input.customer !== undefined && deps.forgetActivity !== undefined && asked.choice?.groups?.link === 'no' && activity.length < ACTIVITY_PENDING_MAX) {
@@ -519,7 +519,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     }
   }
 
-  /** Hashes each mark under its install's salt of the day, into one sketch per door and day, and merges those (V4). */
+  /** Hashes each mark under its install's salt of the day, into one sketch per door and day, and merges those. */
   async function flushVisitors(batch: readonly VisitorMark[], zones: Map<string, string>): Promise<void> {
     const visitors = deps.visitors!;
     const zoneFor = async (installId: string): Promise<string> => {

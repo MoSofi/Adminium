@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * `GET /api/v1/analytics/visitors` — what strangers saw, for the Analytics
- * place's Visitors tab (plan 89 V0): every install's counts at once.
+ * place's Visitors tab: every install's counts at once.
  *
  *   ?from=YYYY-MM-DD&to=YYYY-MM-DD   (both included, at most 400 days, daily)
  *   [&installId=<adminium_manifests id>]  (one install only)
@@ -18,23 +18,23 @@
  *  - `measures`: per measure, whether it is on anywhere and since when, so
  *    each section can say "counting since …" or "not counted";
  *  - `left`: the installs and kinds left out for this reader, and why;
- *  - `breakdowns`: where visitors came from (V3), per dimension (`source`,
+ *  - `breakdowns`: where visitors came from, per dimension (`source`,
  *    `utm_source`, `utm_medium`, `utm_campaign`): the views it was measured
  *    for and its most seen values, most first. A value seen fewer than
  *    {@link FACET_FEW} times over the range is never named (a campaign's
  *    words may name a person): it stays in the total alone. A kind whose
  *    things are rows gives its breakdowns only where none of its tables was
  *    left out for this reader.
- *  - `visitors`: about how many different visitors each day had (V4, N13),
+ *  - `visitors`: about how many different visitors each day had,
  *    over the same installs and kinds as `breakdowns`: an estimate from a
  *    sketch (about 3 % off), and per day only (a day's salt hashes one person
  *    apart on two days, so no range figure is given).
- *  - `history`: the months the range touches, kept forever (V6), per month
+ *  - `history`: the months the range touches, kept forever, per month
  *    and kind: views and visitor-days, decided on for this reader as the
  *    days are. A period older than the days' keeping shows here alone.
  *
  * `/api/v1/views` (an add-on's own funnel read, one install's things by key)
- * is a different door and stays as it is (WD-6).
+ * is a different door and stays as it is.
  *
  * ─── Who may ───────────────────────────────────────────────────────────────
  * Whoever holds `system:analytics:view`; staff only (a session or a staff
@@ -60,7 +60,7 @@ import { trackingSnapshot } from '../../views/signals.js';
 
 /**
  * The Analytics grant. Its catalog row, its role key (`analytics.view`) and
- * `PERMISSIONS.analyticsView` are G1's (plan 89); this route names it by its
+ * `PERMISSIONS.analyticsView` are G1's; this route names it by its
  * spelling, which G1 fixes.
  */
 export const ANALYTICS_VIEW_PERMISSION = 'system:analytics:view';
@@ -101,10 +101,10 @@ export const analyticsVisitorsReply = z.object({
     installs: z.array(z.object({ installId: z.string(), key: z.string().nullable(), kind: z.enum(['app', 'add-on']).nullable() })),
     left: z.array(z.object({ installId: z.string(), kind: z.enum(VIEW_KINDS), place: z.string(), reason: z.enum(LEFT_REASONS) })),
     breakdowns: z.array(z.object({ dim: z.enum(FACET_DIMS), views: z.number(), values: z.array(z.object({ value: z.string(), views: z.number() })) })),
-    /** About how many different visitors each day had (V4: an estimate, about 3 % off; none for a range: N13). */
+    /** About how many different visitors each day had (an estimate, about 3 % off; none for a range). */
     visitors: z.array(z.object({ day: z.string(), about: z.number() })),
     /**
-     * The months the range touches, kept forever (V6): per month and kind, the views and the visitor-days (each day's
+     * The months the range touches, kept forever: per month and kind, the views and the visitor-days (each day's
      * "about", summed: never people). A month shows once its days are rolled, three days after each day.
      */
     history: z.array(z.object({ month: z.string(), kind: z.enum(VIEW_KINDS), views: z.number(), visitorDays: z.number() })),

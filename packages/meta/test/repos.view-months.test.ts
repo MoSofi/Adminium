@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Monthly totals kept forever (wave 0170, plan 89 V6) on every available dialect: a day rolls into its month with the
+ * Monthly totals kept forever (wave 0170) on every available dialect: a day rolls into its month with the
  * mark moved from the day before in the same transaction, so two processes rolling at once roll it once and a day out
  * of turn rolls nothing; a thing's views keep their door, a door's visitor-days sum each day's "about", where visitors
  * came from is kept by month; the month's last day closes it, folding each value seen fewer than five times into

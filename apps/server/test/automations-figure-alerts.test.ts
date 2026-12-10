@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A figure crosses a line (plan 89 R1, `automations/figure-alerts.ts`).
+ * A figure crosses a line (`automations/figure-alerts.ts`).
  *
  * The trigger: every 15 minutes at most, a card's one number, never in an
  * app's manifest; a stored rule of a kind this build does not know is left

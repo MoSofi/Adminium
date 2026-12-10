@@ -1122,18 +1122,18 @@ export const SETTINGS_REGISTRY = {
   // all: portable, configuration the owner chose. "Per visitor" is refused
   // while the privacy notice is not set (the routes say so).
   'privacy.tracking': def<'off' | 'counts' | 'visitor'>(z.enum(['off', 'counts', 'visitor']), 'counts', 'How visitors are counted: off, counts only, or per visitor (a mirror of analytics.tracking)'),
-  // What is counted, measure by measure, place by place and region by region (plan 89, `views/signals.ts`): the one
+  // What is counted, measure by measure, place by place and region by region (`views/signals.ts`): the one
   // setting the counter reads. `privacy.tracking` and the two keeping months above and below are its mirror, written
   // only by `writeTracking` (`apps/server/src/views/tracking.ts`). Unset it is Off; a fresh install and an updated one
   // are given theirs once at boot (`seedSystemSettings`). Instance state, not portable: an import never changes what a
   // server counts.
   'analytics.tracking': def<AnalyticsTracking>(analyticsTrackingSchema, TRACKING_OFF, 'What visitors are counted, per measure, place and region'),
   // How long one figure on a board may run on its source before it is stopped and reads "This figure took too long"
-  // (plan 89 D3, `apps/server/src/widget-data/time-limit.ts`), in milliseconds: 2 to 60 seconds. PostgreSQL and MySQL
+  // (`apps/server/src/widget-data/time-limit.ts`), in milliseconds: 2 to 60 seconds. PostgreSQL and MySQL
   // only; SQLite has no way to stop a statement and refuses the heavy figures instead. Instance state: what one
   // server's databases bear says nothing of another's.
   'analytics.queryMs': def<number>(z.number().int().min(2_000).max(60_000), 10_000, 'How long one figure may run on its source, in ms (2–60 s)'),
-  // The privacy-notice paragraph for counting visits the admin last copied (plan 89 C4): its version, when, by whom.
+  // The privacy-notice paragraph for counting visits the admin last copied: its version, when, by whom.
   // Tracking says "Your notice paragraph is out of date" while the paragraph built now has another version. Instance
   // state, not portable: another server's switches make another paragraph.
   'analytics.noticeCopied': def<{ version: string; at: number; by: string | null } | null>(

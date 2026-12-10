@@ -58,7 +58,7 @@ export interface Automation {
   contentHash: string | null;
   /** The part of its app a shipped rule belongs to: not run while that part is off. */
   module: string | null;
-  /** A figure rule's side of its line (`''` before its first read, and for every other rule); plan 89 R1. */
+  /** A figure rule's side of its line (`''` before its first read, and for every other rule). */
   figureSide: string;
   /** What a figure rule last read; null for every other rule. */
   figureState: AutomationFigureState | null;
@@ -108,7 +108,7 @@ const toldUnreadable = new Set<string>();
 
 /**
  * A stored rule, or null for one this build cannot read: a trigger of a kind
- * a newer build wrote (plan 89 R1's `figure`, read by an older process in a
+ * a newer build wrote (the `figure`, read by an older process in a
  * rolling deploy or after a rollback). Such a rule is left out of every list
  * and tick, with a warning, rather than taking the whole list down.
  */
@@ -315,7 +315,7 @@ export function automationsRepo(meta: MetaDb) {
       return decodeAll(rows).filter((rule) => rule.trigger.kind === 'schedule');
     },
 
-    /** Enabled figure rules (plan 89 R1) whose check is due: the figure scanner's worklist, oldest due first. */
+    /** Enabled figure rules whose check is due: the figure scanner's worklist, oldest due first. */
     async listDueFigures(at: number = Date.now()): Promise<Automation[]> {
       const rows = await db
         .selectFrom('adminium_automations')

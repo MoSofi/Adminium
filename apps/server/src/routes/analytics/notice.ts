@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The privacy-notice paragraph for counting visits (plan 89 C4, PL-8):
+ * The privacy-notice paragraph for counting visits:
  *
  *   GET  /api/v1/analytics/notice?locale=   the paragraph built from the switches now, in a language; its version;
  *                                           the copy last recorded and whether it is out of date; the banner's

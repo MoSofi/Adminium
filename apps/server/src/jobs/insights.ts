@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The nightly Insights job (plan 89 D4, FP-9): which of a board's figures
+ * The nightly Insights job: which of a board's figures
  * moved most, for its Insights card.
  *
  * BOUNDED. Only candidate boards are read: a board whose card was shown in

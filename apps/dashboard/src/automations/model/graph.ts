@@ -258,7 +258,7 @@ export type Trigger =
       forEach?: { table: string; where: Condition[]; once: boolean | 'per-spell' } | undefined;
     }
   | {
-      /** Plan 89 R1: a card's figure, read on a schedule as its saver reads it; the rule runs when it crosses `line`. */
+      /** A card's figure, read on a schedule as its saver reads it; the rule runs when it crosses `line`. */
       kind: 'figure';
       connectionId: string;
       descriptor: Record<string, unknown>;

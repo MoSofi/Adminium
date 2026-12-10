@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * `decide()` (plan 89 C1) over every part that can change its answer: a measure off, a place's own value, a place left
+ * `decide()` over every part that can change its answer: a measure off, a place's own value, a place left
  * out, views off, the class's asking, a place's and a region's asking, an unknown country, the O1 floor, a known
  * customer, the visitor's own choice, "Don't measure my visits", and GPC/DNT honoured or not.
  */

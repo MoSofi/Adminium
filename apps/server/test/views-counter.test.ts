@@ -394,7 +394,7 @@ for (const engine of META_ENGINES) {
       expect(rows.every((row) => Number(row.views) > 0)).toBe(true);
     });
 
-    it('counts a day\'s different visitors under the day\'s salt, keeps none of them, and lets an ended day\'s salt go (V4)', async () => {
+    it('counts a day\'s different visitors under the day\'s salt, keeps none of them, and lets an ended day\'s salt go', async () => {
       let at = T0;
       const salts = viewSaltsRepo(handle.meta);
       const sketches = viewVisitorsRepo(handle.meta);

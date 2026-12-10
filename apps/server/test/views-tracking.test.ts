@@ -81,7 +81,7 @@ for (const engine of META_ENGINES) {
       expect(await sweepCounting(handle.meta, NOW)).toEqual({ viewDays: 0, viewFacets: 0, visits: 0, visitors: 0, visitorDays: 0, salts: 0, monthsOrphaned: 0, activity: 0 });
     });
 
-    it('sweeps a day\'s visitors past their months, and every salt of a day ended in its install\'s zone (V4)', async () => {
+    it('sweeps a day\'s visitors past their months, and every salt of a day ended in its install\'s zone', async () => {
       const sketches = viewVisitorsRepo(handle.meta);
       const one = emptySketch();
       addHash(one, new Uint8Array(8).fill(7));

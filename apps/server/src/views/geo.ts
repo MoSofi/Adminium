@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A visitor's country (plan 89 S1, N3): the one place an address becomes a
+ * A visitor's country: the one place an address becomes a
  * country, for region rules (`decide()`) and the `country` measure.
  *
  * COUNTRY ONLY, DECIDED STRICTLY. `countryOf` answers a two-letter code, or

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A DAY'S DIFFERENT VISITORS AS A SKETCH (plan 89 V4, N13): a HyperLogLog of {@link SKETCH_REGISTERS} registers.
+ * A DAY'S DIFFERENT VISITORS AS A SKETCH: a HyperLogLog of {@link SKETCH_REGISTERS} registers.
  *
  * A visitor is never stored, nor their hash: each counted view adds a hash of their network and browser under the
  * install's salt of the day (`adminium_view_salts`, deleted when the day ends) to a register, and a register keeps only

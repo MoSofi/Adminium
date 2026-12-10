@@ -2993,7 +2993,7 @@ export interface AdminiumViewVisitorsTable {
   sketch: string;
 }
 
-/** Wave 0171 — one counted look of a signed-in customer at a row (plan 89 S6). */
+/** Wave 0171 — one counted look of a signed-in customer at a row. */
 export interface AdminiumCustomerActivityTable {
   id: string;
   installId: string;
@@ -3007,7 +3007,7 @@ export interface AdminiumCustomerActivityTable {
   at: number;
 }
 
-/** Wave 0170 — monthly totals kept forever (plan 89 V6): a thing's views, a door's visitor-days, or one value of where visitors came from. */
+/** Wave 0170 — monthly totals kept forever: a thing's views, a door's visitor-days, or one value of where visitors came from. */
 export interface AdminiumViewMonthsTable {
   installId: string;
   kind: string;
@@ -3039,7 +3039,7 @@ export interface AdminiumViewSaltsTable {
 }
 
 /**
- * Wave 0164 — a board's Insights lines (plan 89 D4): one row per board and figure, the board's own row with figure `''`.
+ * Wave 0164 — a board's Insights lines: one row per board and figure, the board's own row with figure `''`.
  */
 export interface AdminiumInsightsTable {
   boardId: string;
@@ -3052,7 +3052,7 @@ export interface AdminiumInsightsTable {
 }
 
 /**
- * Wave 0167 — what Milo changed on a board, so it can be undone (plan 89 M1): the board's history, the newest 10 per
+ * Wave 0167 — what Milo changed on a board, so it can be undone: the board's history, the newest 10 per
  * board. `configBefore` is the page config before the change (NULL for a board Milo made).
  */
 export interface AdminiumBoardChangesTable {
@@ -3071,7 +3071,7 @@ export interface AdminiumBoardChangesTable {
 }
 
 /**
- * Wave 0165 — what one door's counted views were, per day, by one dimension (plan 89 N6): `source` (the site a visitor
+ * Wave 0165 — what one door's counted views were, per day, by one dimension: `source` (the site a visitor
  * came from, folded), `utm_source`, `utm_medium`, `utm_campaign`; each view measured writes one value per dimension.
  */
 export interface AdminiumViewFacetsTable {
@@ -3086,7 +3086,7 @@ export interface AdminiumViewFacetsTable {
   views: number;
 }
 
-/** Wave 0168 — one version of a visitor banner group's words (plan 89 N8): when it was shown, and what it covered. */
+/** Wave 0168 — one version of a visitor banner group's words: when it was shown, and what it covered. */
 export interface AdminiumViewLedgerTable {
   choiceGroup: string;
   version: string;

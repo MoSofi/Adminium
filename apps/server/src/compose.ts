@@ -2777,7 +2777,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { jitterMs: AUTOMATION_SCHEDULE_JITTER_MS },
   );
 
-  // A figure crossing its line (plan 89 R1): due checks claimed every minute, each one a job of its own.
+  // A figure crossing its line: due checks claimed every minute, each one a job of its own.
   registerFigureCheckHandler(jobs.registry, { meta, manager, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input), hub: app.realtime });
   jobs.scheduler.registerSchedule(
     FIGURE_SCAN_NAME,
@@ -2993,7 +2993,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
   const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
-  // The country table, read and checked whole once (plan 89 S1): a missing or damaged one is said here, once.
+  // The country table, read and checked whole once: a missing or damaged one is said here, once.
   startCountryTable(app.log);
   // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
   if (!app.hasDecorator('noteArrival')) app.decorate('noteArrival', ((request, doors) => counting.arrivals.note(request, doors)) satisfies NoteArrival);
@@ -3141,7 +3141,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));
       await api.register(scheduledReportsRoutes({ meta, manager }));
-      // Milo's changes to a board, and their Undo (plan 89 M1).
+      // Milo's changes to a board, and their Undo.
       await api.register(boardChangesRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
       // `onRulesChanged` is what keeps the matcher's in-memory index honest:
       // a rule saved through this route is matched by the next write.
@@ -3522,12 +3522,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(viewsRoutes({ meta }));
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));
-      // Every install's counts at once, for the Analytics place (plan 89 V0).
+      // Every install's counts at once, for the Analytics place.
       await api.register(analyticsVisitorsRoutes({ meta }));
-      // What is counted, read and changed with a typed sentence per lowering (plan 89 C3).
+      // What is counted, read and changed with a typed sentence per lowering.
       await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
       await api.register(analyticsActivityRoutes({ meta }));
-      // The privacy-notice paragraph from the switches (plan 89 C4): awaiting the owner's legal read.
+      // The privacy-notice paragraph from the switches: awaiting the owner's legal read.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));
@@ -4821,10 +4821,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       key: counting.visitors.key,
       // Read again within the last few seconds: another process's change reaches this one's "yes" at once.
       levelNow: () => counting.counter.levelNow(),
-      // What is counted and what each visitor said: `/x/choice` (plan 89 C3).
+      // What is counted and what each visitor said: `/x/choice`.
       snapshot: () => counting.counter.snapshot(),
       choices: counting.choices,
-      // What a page showed and measured (`POST /x/m`, S4, S8).
+      // What a page showed and measured (`POST /x/m`).
       counter: counting.counter,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',

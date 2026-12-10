@@ -131,7 +131,7 @@ export const SITE_PAGE_MOST = 50;
 export const SITE_KEY_FLOOR = '0.3.95';
 
 /**
- * The release that counts a stranger's look at one row of an entry (`counted`, plan 89 V2: the Visitors tab's
+ * The release that counts a stranger's look at one row of an entry (`counted`: the Visitors tab's
  * "Product views"). Plan 89's release round sets the real number; if it moves, this line and `WORD_FLOORS` move.
  */
 export const COUNTED_FLOOR = '0.3.97';

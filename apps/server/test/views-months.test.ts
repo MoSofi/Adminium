@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Monthly totals kept forever, as the server runs them (plan 89 V6), on every meta engine: the daily roll takes each
+ * Monthly totals kept forever, as the server runs them, on every meta engine: the daily roll takes each
  * day once it is three days behind, oldest first, from the first day held, and two processes rolling at once roll
  * each day once; a thing keeps its door; "Delete this door's history" takes the door's months, days, breakdowns and
  * visitors and nothing of another door; the sweep deletes the months of an install removed since.

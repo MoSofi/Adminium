@@ -498,7 +498,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         ...(rowsCtx === null ? {} : { rowTestFor }),
       });
 
-      // A percentile read by the scan on SQLite: refused above the heavy figures' rows (N5), as it cannot be stopped.
+      // A percentile read by the scan on SQLite: refused above the heavy figures' rows, as it cannot be stopped.
       if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);
       const startedAt = Date.now();
       // The figure's own statements under its time limit (`widget-data/time-limit.ts`): stopped, it is "took too long", and nothing is kept.

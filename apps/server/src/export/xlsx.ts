@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * An Excel workbook (`.xlsx`), written as the rows come (plan 89 R2, N4, FP-15).
+ * An Excel workbook (`.xlsx`), written as the rows come.
  *
  * One sheet. The workbook is a zip of XML parts; the sheet's part is the one
  * that grows, and it is deflated through fflate's streaming `Zip` (already a
