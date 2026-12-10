@@ -1007,7 +1007,56 @@
         "flagKey": "Sloupec s klíčem",
         "flagValue": "Sloupec zapnuto/vypnuto"
       },
-      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí."
+      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí.",
+      "readKind": "Co se čte",
+      "kind": {
+        "query": "Řádky tabulky",
+        "cohort": "Kdo se vrací (kohorta)",
+        "funnel": "Jak daleko se řádky dostanou (trychtýř)"
+      },
+      "lossyPeriodBody": "Jeho pevné období se zde nezobrazuje a uložením se ztratí.",
+      "sectionCohort": "Kdo se vrací",
+      "cohort": {
+        "first": "První datum",
+        "firstHelper": "Každý řádek patří do skupiny týdne nebo měsíce tohoto data.",
+        "firstRequired": "Vyberte datum, kterým každý řádek začíná.",
+        "returns": "Vrací se v",
+        "returnsHelper": "Tabulka se sloupcem, který odkazuje na tyto řádky.",
+        "noReturns": "Na tuto tabulku neodkazuje žádná tabulka.",
+        "returnsRequired": "Vyberte tabulku, ve které se řádky vracejí.",
+        "returnsPlaceholder": "Vyberte tabulku…",
+        "link": "Propojeno přes",
+        "linkRequired": "Vyberte sloupec, který odkazuje na tuto tabulku.",
+        "returnsDate": "Datum návratu",
+        "returnsDateRequired": "Vyberte datum, kdy se řádek vrátil.",
+        "unit": "Seskupit po",
+        "periods": "Zobrazená období",
+        "periodsHelper": "2 až 12, včetně aktuálního.",
+        "value": "Každá buňka ukazuje",
+        "percent": "Podíl skupiny",
+        "count": "Kolik se jich vrátilo"
+      },
+      "sectionFunnel": "Jak daleko se řádky dostanou",
+      "funnel": {
+        "by": "Kroky",
+        "byStages": "Fáze sloupce s volbami",
+        "byDates": "Sloupce s datem, v pořadí",
+        "stageColumn": "Sloupec s volbami",
+        "noChoices": "Tato tabulka nemá sloupec s volbami.",
+        "stageColumnRequired": "Vyberte sloupec s volbami.",
+        "steps": "Kroky, v pořadí",
+        "stepsHelper": "Řádek v pozdějším kroku se počítá i ve všech krocích před ním.",
+        "stepsRequired": "Vyberte 2 až 12 kroků.",
+        "dates": "Řádek dosáhl kroku, když je vyplněno jeho datum i všechna předchozí.",
+        "step": "Krok {n}",
+        "removeStep": "Odebrat krok {n}",
+        "addStep": "Přidat krok",
+        "datesRequired": "Vyberte 2 až 6 různých sloupců s datem, žádný krok nenechávejte prázdný.",
+        "follows": "Jen řádky v období nástěnky",
+        "on": "Období čtené na",
+        "onFirst": "Datum prvního kroku",
+        "onRequired": "Vyberte datum, na kterém se období čte."
+      }
     }
   },
   "setup": {

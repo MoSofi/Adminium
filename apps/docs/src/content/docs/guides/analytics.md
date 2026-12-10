@@ -175,8 +175,23 @@ a board you may change, or of a new board. It is kept in that board's History.
 
 ## Cohorts and funnels
 
-Two figures read your rows in a way a plain count cannot. The builder has no form for them yet:
-write the binding into a board's layout in a [page file](/projects/page-files/) (see
+Two figures read your rows in a way a plain count cannot. In the board builder, add a **Chart
+cohort matrix** or a **Chart funnel** card, open its **Data source**, and pick in **What it
+reads**:
+
+- **Who comes back (a cohort)**, on the cohort matrix: the table, its **First date**, the table
+  rows **Come back in** (only tables with a column that links to the first are offered), the
+  column it is **Linked by** and the **Date it came back**, **Group by** weekly or monthly,
+  **Periods shown** (2 to 12), and whether **Each cell shows** the share of the group or how many
+  came back.
+- **How far rows get (a funnel)**, on the funnel: the table, then its **Steps**: a choice
+  column's stages (untick the ones that are not steps; they stay in the column's order) or 2 to 6
+  date columns in order. **Only rows in the board's period** reads the period on a date column
+  you pick (by date columns, the first step's date when none is picked).
+
+Milo can add either when asked ("who comes back after their first order", "how far do deals
+get"), read as you first, as he does any figure. The bindings can also be written into a board's
+layout in a [page file](/projects/page-files/) (see
 [Cards for an overview page](/guides/pages/overview-widgets/) for where a layout is written).
 Both need `"v": 2`.
 

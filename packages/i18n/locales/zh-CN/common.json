@@ -1007,7 +1007,56 @@
         "flagKey": "键列",
         "flagValue": "开/关列"
       },
-      "roleColumnsRequired": "请填写每个必填列，并且在已填写的列之前不能留空，因为这些列是按顺序读取的。"
+      "roleColumnsRequired": "请填写每个必填列，并且在已填写的列之前不能留空，因为这些列是按顺序读取的。",
+      "readKind": "读取内容",
+      "kind": {
+        "query": "数据表的行",
+        "cohort": "谁会回来（同期群）",
+        "funnel": "行能走多远（漏斗）"
+      },
+      "lossyPeriodBody": "其固定时间段不在此显示，保存后将被丢弃。",
+      "sectionCohort": "谁会回来",
+      "cohort": {
+        "first": "首个日期",
+        "firstHelper": "每一行归入该日期所在周或月的组。",
+        "firstRequired": "选择每一行开始的日期。",
+        "returns": "回来所在的数据表",
+        "returnsHelper": "一个含有指向这些行的列的数据表。",
+        "noReturns": "没有数据表指向此表。",
+        "returnsRequired": "选择行回来所在的数据表。",
+        "returnsPlaceholder": "选择数据表…",
+        "link": "关联列",
+        "linkRequired": "选择指向此数据表的列。",
+        "returnsDate": "回来的日期",
+        "returnsDateRequired": "选择行回来的日期。",
+        "unit": "分组方式",
+        "periods": "显示的周期数",
+        "periodsHelper": "2 到 12 个，含当前周期。",
+        "value": "每个单元格显示",
+        "percent": "占该组的比例",
+        "count": "回来的数量"
+      },
+      "sectionFunnel": "行能走多远",
+      "funnel": {
+        "by": "步骤",
+        "byStages": "选项列的阶段",
+        "byDates": "日期列，按顺序",
+        "stageColumn": "选项列",
+        "noChoices": "此数据表没有选项列。",
+        "stageColumnRequired": "选择一个选项列。",
+        "steps": "步骤，按顺序",
+        "stepsHelper": "处于较后步骤的行也计入之前的每一步。",
+        "stepsRequired": "选择 2 到 12 个步骤。",
+        "dates": "当某行的该日期及之前所有日期都已填写时，即视为到达该步骤。",
+        "step": "第 {n} 步",
+        "removeStep": "移除第 {n} 步",
+        "addStep": "添加步骤",
+        "datesRequired": "选择 2 到 6 个不同的日期列，且不留空步骤。",
+        "follows": "仅限看板时间段内的行",
+        "on": "时间段读取依据",
+        "onFirst": "第一步的日期",
+        "onRequired": "选择读取时间段所依据的日期。"
+      }
     }
   },
   "setup": {

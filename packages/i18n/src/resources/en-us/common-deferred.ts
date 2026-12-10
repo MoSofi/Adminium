@@ -221,7 +221,56 @@ export default {
         "flagKey": "Key column",
         "flagValue": "On/off column"
       },
-      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order."
+      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order.",
+      "readKind": "What it reads",
+      "kind": {
+        "query": "Rows of the table",
+        "cohort": "Who comes back (a cohort)",
+        "funnel": "How far rows get (a funnel)"
+      },
+      "lossyPeriodBody": "Its fixed period isn’t shown here and will be dropped if you save.",
+      "sectionCohort": "Who comes back",
+      "cohort": {
+        "first": "First date",
+        "firstHelper": "Each row joins the group of the week or month of this date.",
+        "firstRequired": "Pick the date each row starts on.",
+        "returns": "Comes back in",
+        "returnsHelper": "A table with a column that links to these rows.",
+        "noReturns": "No table links to this one.",
+        "returnsRequired": "Pick the table rows come back in.",
+        "returnsPlaceholder": "Choose a table…",
+        "link": "Linked by",
+        "linkRequired": "Pick the column that links to this table.",
+        "returnsDate": "Date it came back",
+        "returnsDateRequired": "Pick the date a row came back on.",
+        "unit": "Group by",
+        "periods": "Periods shown",
+        "periodsHelper": "2 to 12, this one included.",
+        "value": "Each cell shows",
+        "percent": "The share of the group",
+        "count": "How many came back"
+      },
+      "sectionFunnel": "How far rows get",
+      "funnel": {
+        "by": "Steps",
+        "byStages": "A choice column’s stages",
+        "byDates": "Date columns, in order",
+        "stageColumn": "Choice column",
+        "noChoices": "This table has no choice column.",
+        "stageColumnRequired": "Pick a choice column.",
+        "steps": "Steps, in order",
+        "stepsHelper": "A row at a later step counts at every step before it.",
+        "stepsRequired": "Pick 2 to 12 steps.",
+        "dates": "A row reached a step when its date and every one before it are filled.",
+        "step": "Step {n}",
+        "removeStep": "Remove step {n}",
+        "addStep": "Add a step",
+        "datesRequired": "Pick 2 to 6 different date columns, with no step left empty.",
+        "follows": "Only rows in the board’s period",
+        "on": "Period read on",
+        "onFirst": "The first step’s date",
+        "onRequired": "Pick the date the period is read on."
+      }
     }
   },
   "kb": {

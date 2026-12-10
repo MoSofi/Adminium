@@ -1007,7 +1007,56 @@
         "flagKey": "Schlüsselspalte",
         "flagValue": "An/Aus-Spalte"
       },
-      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen."
+      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen.",
+      "readKind": "Was gelesen wird",
+      "kind": {
+        "query": "Zeilen der Tabelle",
+        "cohort": "Wer wiederkommt (eine Kohorte)",
+        "funnel": "Wie weit Zeilen kommen (ein Trichter)"
+      },
+      "lossyPeriodBody": "Der feste Zeitraum wird hier nicht angezeigt und geht beim Speichern verloren.",
+      "sectionCohort": "Wer wiederkommt",
+      "cohort": {
+        "first": "Erstes Datum",
+        "firstHelper": "Jede Zeile gehört zur Gruppe der Woche oder des Monats dieses Datums.",
+        "firstRequired": "Wählen Sie das Datum, an dem jede Zeile beginnt.",
+        "returns": "Kommt wieder in",
+        "returnsHelper": "Eine Tabelle mit einer Spalte, die auf diese Zeilen verweist.",
+        "noReturns": "Keine Tabelle verweist auf diese.",
+        "returnsRequired": "Wählen Sie die Tabelle, in der Zeilen wiederkommen.",
+        "returnsPlaceholder": "Tabelle wählen …",
+        "link": "Verknüpft über",
+        "linkRequired": "Wählen Sie die Spalte, die auf diese Tabelle verweist.",
+        "returnsDate": "Datum der Wiederkehr",
+        "returnsDateRequired": "Wählen Sie das Datum, an dem eine Zeile wiederkam.",
+        "unit": "Gruppieren nach",
+        "periods": "Angezeigte Zeiträume",
+        "periodsHelper": "2 bis 12, der aktuelle eingeschlossen.",
+        "value": "Jede Zelle zeigt",
+        "percent": "Den Anteil der Gruppe",
+        "count": "Wie viele wiederkamen"
+      },
+      "sectionFunnel": "Wie weit Zeilen kommen",
+      "funnel": {
+        "by": "Schritte",
+        "byStages": "Die Stufen einer Auswahlspalte",
+        "byDates": "Datumsspalten, der Reihe nach",
+        "stageColumn": "Auswahlspalte",
+        "noChoices": "Diese Tabelle hat keine Auswahlspalte.",
+        "stageColumnRequired": "Wählen Sie eine Auswahlspalte.",
+        "steps": "Schritte, der Reihe nach",
+        "stepsHelper": "Eine Zeile auf einem späteren Schritt zählt bei jedem Schritt davor mit.",
+        "stepsRequired": "Wählen Sie 2 bis 12 Schritte.",
+        "dates": "Eine Zeile hat einen Schritt erreicht, wenn ihr Datum und jedes davor ausgefüllt sind.",
+        "step": "Schritt {n}",
+        "removeStep": "Schritt {n} entfernen",
+        "addStep": "Schritt hinzufügen",
+        "datesRequired": "Wählen Sie 2 bis 6 verschiedene Datumsspalten, ohne leeren Schritt.",
+        "follows": "Nur Zeilen im Zeitraum des Boards",
+        "on": "Zeitraum gelesen auf",
+        "onFirst": "Das Datum des ersten Schritts",
+        "onRequired": "Wählen Sie das Datum, auf dem der Zeitraum gelesen wird."
+      }
     }
   },
   "setup": {

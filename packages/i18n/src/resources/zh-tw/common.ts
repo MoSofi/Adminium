@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "鍵欄位",
         "flagValue": "開／關欄位"
       },
-      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。"
+      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。",
+      "readKind": "讀取內容",
+      "kind": {
+        "query": "資料表的列",
+        "cohort": "誰會回來（同期群）",
+        "funnel": "列能走多遠（漏斗）"
+      },
+      "lossyPeriodBody": "其固定期間不在此顯示，儲存後將被捨棄。",
+      "sectionCohort": "誰會回來",
+      "cohort": {
+        "first": "首個日期",
+        "firstHelper": "每一列歸入該日期所在週或月的群組。",
+        "firstRequired": "選擇每一列開始的日期。",
+        "returns": "回來所在的資料表",
+        "returnsHelper": "一個含有指向這些列之欄位的資料表。",
+        "noReturns": "沒有資料表指向此表。",
+        "returnsRequired": "選擇列回來所在的資料表。",
+        "returnsPlaceholder": "選擇資料表…",
+        "link": "關聯欄位",
+        "linkRequired": "選擇指向此資料表的欄位。",
+        "returnsDate": "回來的日期",
+        "returnsDateRequired": "選擇列回來的日期。",
+        "unit": "分組方式",
+        "periods": "顯示的期數",
+        "periodsHelper": "2 到 12 期，含目前這一期。",
+        "value": "每個儲存格顯示",
+        "percent": "佔該群組的比例",
+        "count": "回來的數量"
+      },
+      "sectionFunnel": "列能走多遠",
+      "funnel": {
+        "by": "步驟",
+        "byStages": "選項欄位的階段",
+        "byDates": "日期欄位，依序",
+        "stageColumn": "選項欄位",
+        "noChoices": "此資料表沒有選項欄位。",
+        "stageColumnRequired": "選擇一個選項欄位。",
+        "steps": "步驟，依序",
+        "stepsHelper": "位於較後步驟的列也計入之前的每一步。",
+        "stepsRequired": "選擇 2 到 12 個步驟。",
+        "dates": "當某列的該日期及之前所有日期都已填寫時，即視為到達該步驟。",
+        "step": "第 {n} 步",
+        "removeStep": "移除第 {n} 步",
+        "addStep": "新增步驟",
+        "datesRequired": "選擇 2 到 6 個不同的日期欄位，且不留空步驟。",
+        "follows": "僅限看板期間內的列",
+        "on": "期間讀取依據",
+        "onFirst": "第一步的日期",
+        "onRequired": "選擇讀取期間所依據的日期。"
+      }
     }
   },
   "setup": {

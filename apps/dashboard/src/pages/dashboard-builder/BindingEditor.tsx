@@ -16,6 +16,11 @@
  * is the presentation over it. A hand-authored binding and a generated one are
  * the same object and reach the compiler through the same path.
  *
+ * WHO COMES BACK, HOW FAR ROWS GET. A widget that draws a grid of rows by
+ * columns may read a cohort instead of a query, and one that draws a value per
+ * category a funnel: "What it reads" switches the form to
+ * `./CohortFunnelForms.tsx`, whose rules are `./cohortFunnelDraft.ts`.
+ *
  * IDENTIFIERS COME FROM THE SNAPSHOT, NEVER FROM TYPING. The server compiles
  * against the connection's active schema snapshot and rejects anything else with
  * a 422 `UNKNOWN_IDENTIFIER` (apps/server/src/widget-data/compiler.ts). A
@@ -48,6 +53,23 @@ import type { CompilableDataShape, QueryDescriptor } from '@adminium/engine/conf
 
 import { t } from '../../i18n/t.js';
 import { studioApi, type SchemaColumn, type SchemaTable } from '../../studio/api.js';
+import { ColumnPicker, Section } from './bindingControls.js';
+import { CohortForm, FunnelForm, choicesOf } from './CohortFunnelForms.js';
+import {
+  cohortFromDescriptor,
+  descriptorFromCohort,
+  descriptorFromFunnel,
+  emptyCohort,
+  emptyFunnel,
+  funnelFromDescriptor,
+  readKindOf,
+  readKindsFor,
+  specialIsLossy,
+  type CohortDraft,
+  type FunnelDraft,
+  type ReadKind,
+  type SpecialIssue,
+} from './cohortFunnelDraft.js';
 import {
   BUCKET_UNITS,
   FILTER_OPS,
@@ -166,6 +188,13 @@ const WINDOW_UNIT_LABEL: Record<(typeof BUCKET_UNITS)[number], () => string> = {
  * literal key per slot so the i18n sweep can find them; a slot with no entry
  * here would render its raw key, which the exhaustive `Record` prevents.
  */
+/** What a binding reads, in the picker. */
+const READ_KIND_LABEL: Record<ReadKind, () => string> = {
+  'table-query': () => t('builder.binding.kind.query', 'Rows of the table'),
+  cohort: () => t('builder.binding.kind.cohort', 'Who comes back (a cohort)'),
+  funnel: () => t('builder.binding.kind.funnel', 'How far rows get (a funnel)'),
+};
+
 const SELECT_ROLE_LABEL: Record<SelectRoleKey, () => string> = {
   date: () => t('builder.binding.event.date', 'Start date column'),
   title: () => t('builder.binding.event.title', 'Title column'),
@@ -219,61 +248,6 @@ function tableKeyOf(table: { schema: string; name: string }): string {
 
 /* -------------------------------------------------------------- controls */
 
-interface ColumnPickerProps {
-  label: ReactNode;
-  columns: readonly SchemaColumn[];
-  value: string;
-  onChange: (next: string) => void;
-  /** Renders a leading blank row; the label for it (already translated). */
-  blankLabel?: string | undefined;
-  helper?: ReactNode | undefined;
-  error?: ReactNode | undefined;
-  disabled?: boolean | undefined;
-}
-
-/** One column `<select>` over the snapshot's columns for the chosen table. */
-function ColumnPicker({
-  label,
-  columns,
-  value,
-  onChange,
-  blankLabel,
-  helper,
-  error,
-  disabled,
-}: ColumnPickerProps) {
-  return (
-    <FormField
-      label={label}
-      {...(helper !== undefined ? { helper } : {})}
-      {...(error !== undefined ? { error } : {})}
-    >
-      <Select
-        mono
-        disabled={disabled === true || columns.length === 0}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {blankLabel === undefined ? null : <option value="">{blankLabel}</option>}
-        {columns.map((column) => (
-          <option key={column.name} value={column.name}>
-            {column.name}
-          </option>
-        ))}
-      </Select>
-    </FormField>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h3 className="text-caption font-bold uppercase tracking-wide text-fg-subtle">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
 /* ---------------------------------------------------------------- editor */
 
 export function BindingEditor({
@@ -293,6 +267,13 @@ export function BindingEditor({
     if (binding !== undefined) return draftFromDescriptor(binding);
     return emptyDraft(connectionId ?? '', shapes[0] ?? 'single-metric');
   });
+  const kinds = useMemo(() => readKindsFor(shapes), [shapes]);
+  const [kind, setKind] = useState<ReadKind>(() => {
+    const stored = readKindOf(binding);
+    return kinds.includes(stored) ? stored : 'table-query';
+  });
+  const [cohort, setCohort] = useState<CohortDraft>(() => (binding?.kind === 'cohort' ? cohortFromDescriptor(binding) : emptyCohort()));
+  const [funnel, setFunnel] = useState<FunnelDraft>(() => (binding?.kind === 'funnel' ? funnelFromDescriptor(binding) : emptyFunnel()));
   // Issues stay silent until the user asks to save: an editor that opens
   // covered in red errors reads as broken rather than as unfinished.
   const [attempted, setAttempted] = useState(false);
@@ -338,14 +319,21 @@ export function BindingEditor({
   );
 
   const controls = controlsFor(draft.shape);
-  const built = useMemo(() => descriptorFromDraft(draft), [draft]);
-  const issues: readonly BindingIssue[] = built.ok ? [] : built.issues;
+  const enums = useMemo(() => schemaQuery.data?.model.enums ?? [], [schemaQuery.data]);
+  const built = useMemo(() => {
+    if (kind === 'table-query') return descriptorFromDraft(draft);
+    const source = { connectionId: draft.connectionId, schema: draft.schema, table: draft.table, sourceType: draft.sourceType };
+    if (kind === 'cohort') return descriptorFromCohort(source, cohort);
+    const choices = choicesOf(currentTable?.columns.find((column) => column.name === funnel.stageColumn), enums) ?? [];
+    return descriptorFromFunnel(source, funnel, choices);
+  }, [kind, draft, cohort, funnel, currentTable, enums]);
+  const issues: readonly (BindingIssue | SpecialIssue)[] = built.ok ? [] : built.issues;
   const showIssue = useCallback(
-    (issue: BindingIssue): boolean => attempted && issues.includes(issue),
+    (issue: BindingIssue | SpecialIssue): boolean => attempted && issues.includes(issue),
     [attempted, issues],
   );
 
-  const lossy = binding !== undefined && draftIsLossy(binding);
+  const lossy = binding !== undefined && (readKindOf(binding) === 'table-query' ? draftIsLossy(binding) : specialIsLossy(binding));
 
   /**
    * Changing the table invalidates every column the form is holding — the
@@ -371,6 +359,9 @@ export function BindingEditor({
         filters: [],
       };
     });
+    // A cohort's first date and link, and a funnel's columns, are this table's: picked again.
+    setCohort((current) => ({ ...current, first: '', returnsTable: '', link: '', returnsDate: '' }));
+    setFunnel((current) => ({ ...emptyFunnel(), by: current.by, follows: current.follows }));
   }, []);
 
   const patch = useCallback((next: Partial<BindingDraft>): void => {
@@ -413,14 +404,13 @@ export function BindingEditor({
   }, []);
 
   const handleSave = useCallback((): void => {
-    const result = descriptorFromDraft(draft);
-    if (!result.ok) {
+    if (!built.ok) {
       setAttempted(true);
       return;
     }
-    onSave(result.descriptor);
+    onSave(built.descriptor);
     onClose();
-  }, [draft, onSave, onClose]);
+  }, [built, onSave, onClose]);
 
   const title = t('builder.binding.title', 'Data source');
 
@@ -491,14 +481,35 @@ export function BindingEditor({
               <Alert
                 tone="warn"
                 title={t('builder.binding.lossyTitle', 'This query is more advanced than the editor')}
-                body={t(
-                  'builder.binding.lossyBody',
-                  'Parts of it — extra measures, sorts or page-filter links — aren’t shown here and will be dropped if you save.',
-                )}
+                body={
+                  readKindOf(binding) === 'table-query'
+                    ? t(
+                        'builder.binding.lossyBody',
+                        'Parts of it — extra measures, sorts or page-filter links — aren’t shown here and will be dropped if you save.',
+                      )
+                    : t('builder.binding.lossyPeriodBody', 'Its fixed period isn’t shown here and will be dropped if you save.')
+                }
               />
             ) : null}
 
             <Section title={t('builder.binding.sectionSource', 'Source')}>
+              {kinds.length > 1 ? (
+                <FormField label={t('builder.binding.readKind', 'What it reads')}>
+                  <Select
+                    value={kind}
+                    onChange={(event) => {
+                      setKind(event.target.value as ReadKind);
+                      setAttempted(false);
+                    }}
+                  >
+                    {kinds.map((one) => (
+                      <option key={one} value={one}>
+                        {READ_KIND_LABEL[one]()}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              ) : null}
               <FormField
                 label={t('builder.binding.table', 'Table or view')}
                 {...(showIssue('table')
@@ -518,7 +529,7 @@ export function BindingEditor({
                 />
               </FormField>
 
-              {shapes.length > 1 ? (
+              {kind === 'table-query' && shapes.length > 1 ? (
                 <FormField
                   // `shapeLabel`, not `shape` — the locale bundles are NESTED
                   // JSON, so a string at `builder.binding.shape` and the object
@@ -545,6 +556,15 @@ export function BindingEditor({
               ) : null}
             </Section>
 
+            {kind === 'cohort' ? (
+              <CohortForm tables={tables} source={currentTable} draft={cohort} onChange={(next) => setCohort((current) => ({ ...current, ...next }))} issue={showIssue} />
+            ) : null}
+            {kind === 'funnel' ? (
+              <FunnelForm source={currentTable} enums={enums} draft={funnel} onChange={(next) => setFunnel((current) => ({ ...current, ...next }))} issue={showIssue} />
+            ) : null}
+
+            {kind !== 'table-query' ? null : (
+              <>
             {controls.measure ? (
               <Section title={t('builder.binding.sectionMeasure', 'Measure')}>
                 <FormField label={t('builder.binding.measureFn', 'Calculate')}>
@@ -916,6 +936,9 @@ export function BindingEditor({
                 </Button>
               </div>
             </Section>
+
+              </>
+            )}
 
             {attempted && !built.ok ? (
               <Alert

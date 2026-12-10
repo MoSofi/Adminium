@@ -137,6 +137,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
     'pages/dashboard-builder/BuilderGrid.tsx',
     'pages/dashboard-builder/ConfigInspector.tsx',
     'pages/dashboard-builder/BindingEditor.tsx',
+    'pages/dashboard-builder/CohortFunnelForms.tsx',
     'pages/dashboard-builder/WidgetPalette.tsx',
   ],
 };

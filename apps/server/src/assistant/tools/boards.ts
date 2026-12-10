@@ -12,7 +12,9 @@
  * - WHAT: a figure Milo puts on a board is read first as the person asking
  *   (their tables, their columns, their row limits): one they may not read is
  *   refused in words, never a smaller board. A visitor figure needs the
- *   Visitors grant.
+ *   Visitors grant. A cohort (who comes back) and a funnel (how far rows get)
+ *   are checked as the card reads them, the cohort's return table read-checked
+ *   too, and each drawn on its own card.
  * - HOW: each change is written only if the board is still as it was read
  *   (`pages/board-edits.ts`, rev-checked), and kept in the board's history
  *   with the board as it was before, so it can be undone for a day. The
@@ -32,7 +34,9 @@ import { AppError } from '../../errors.js';
 import { boardOf, recordBoardMade, saveBoardChange, type Board } from '../../pages/board-edits.js';
 import { seedPageGrants } from '../../pages/page-grants.js';
 import { buildUserPageEnvelope } from '../../routes/pages/envelope.js';
+import { cohortOf } from '../../widget-data/cohorts.js';
 import { resolveSource } from '../../widget-data/compiler.js';
+import { funnelOf } from '../../widget-data/funnels.js';
 import { readDescriptorAs } from '../../widget-data/read-as.js';
 import { visitorFiguresOf } from '../../widget-data/visitor-figures.js';
 import { dataPageOf } from '../data-page.js';
@@ -53,6 +57,12 @@ const CARD_FOR_SHAPE: Readonly<Partial<Record<QueryDescriptor['shape'], { widget
   'metric+delta': { widget: 'kpi-stat-card', w: 3, h: 3 },
   timeseries: { widget: 'chart-line-area', w: 8, h: 6 },
   categorical: { widget: 'chart-bar', w: 6, h: 6 },
+};
+
+/** The card a cohort or a funnel is drawn on, at the size its card asks. */
+const CARD_FOR_KIND: Readonly<Record<'cohort' | 'funnel', { widget: string; w: number; h: number }>> = {
+  cohort: { widget: 'chart-cohort-matrix', w: 8, h: 6 },
+  funnel: { widget: 'chart-funnel', w: 4, h: 6 },
 };
 
 /** A period as `set_board_period` takes it, as the fixed window it writes. */
@@ -106,6 +116,14 @@ function periodWords(binding: QueryDescriptor): string | null {
   if (binding.kind === 'visitor-figures') {
     const visitors = binding.visitors as { period?: string; param?: string } | undefined;
     return visitors?.param !== undefined ? `follows the board's ${visitors.param} control` : (visitors?.period ?? '30d');
+  }
+  if (binding.kind === 'funnel') {
+    const funnel = binding.funnel as { period?: string; param?: string } | undefined;
+    return funnel?.param !== undefined ? `follows the board's ${funnel.param} control` : (funnel?.period ?? null);
+  }
+  if (binding.kind === 'cohort') {
+    const cohort = binding.cohort as { unit?: string; periods?: number } | undefined;
+    return `last ${String(cohort?.periods ?? 12)} ${cohort?.unit ?? 'month'} (cohorts)`;
   }
   const window = binding.window;
   if (window === undefined) return null;
@@ -192,19 +210,29 @@ async function figureBinding(args: Record<string, unknown>, deps: AssistantToolD
   if (connectionId === '') return fail('BAD_ARGS', 'A figure over a table needs its `connectionId`.');
   const found = await viewOrError(deps, connectionId);
   if ('error' in found) return found;
-  const parsed = queryDescriptorSchema.safeParse({ ...asked, kind: 'table-query', connectionId });
+  // A cohort or a funnel keeps its kind (and is saved as `v: 2`, which both need); anything else is a table query.
+  const special = asked.kind === 'cohort' || asked.kind === 'funnel' ? asked.kind : null;
+  const parsed = queryDescriptorSchema.safeParse(
+    special === null
+      ? { ...asked, kind: 'table-query', connectionId }
+      : { ...asked, v: Math.max(typeof asked.v === 'number' ? asked.v : 1, 2), shape: special === 'cohort' ? 'matrix' : 'categorical', connectionId },
+  );
   if (!parsed.success) return fail('BAD_DESCRIPTOR', issues(parsed.error.issues));
   const binding = parsed.data;
-  const card = CARD_FOR_SHAPE[binding.shape];
-  if (card === undefined) return fail('BAD_SHAPE', 'A figure on a board is `single-metric`, `metric+delta`, `timeseries` or `categorical`.');
-  let tableId: string;
+  const card = special === null ? CARD_FOR_SHAPE[binding.shape] : CARD_FOR_KIND[special];
+  if (card === undefined) return fail('BAD_SHAPE', 'A figure on a board is `single-metric`, `metric+delta`, `timeseries` or `categorical`, a cohort or a funnel.');
+  const canRead = await deps.canReadTable(connectionId);
+  let tableIds: string[];
   try {
-    tableId = resolveSource(found.view, binding).id;
+    // The parts a cohort or a funnel carries, and how they go together, checked as its card checks them.
+    if (special === 'funnel') funnelOf(binding);
+    const returns = special === 'cohort' ? cohortOf(binding).returns.table : null;
+    tableIds = [resolveSource(found.view, binding).id, ...(returns === null ? [] : [found.view.table(returns).id])];
   } catch (error) {
     return fail(error instanceof AppError ? error.code : 'BAD_DESCRIPTOR', error instanceof AppError ? error.message : 'That descriptor does not name a table you can read.');
   }
-  if (!(await (await deps.canReadTable(connectionId))(tableId))) {
-    return fail('TABLE_FORBIDDEN', `You may not read ${tableId}, so I cannot put a figure of it on a board for you.`);
+  for (const tableId of tableIds) {
+    if (!(await canRead(tableId))) return fail('TABLE_FORBIDDEN', `You may not read ${tableId}, so I cannot put a figure of it on a board for you.`);
   }
   // Read once as the person asking, so a figure that would only ever say "failed" is refused now, in words.
   try {
@@ -245,7 +273,11 @@ const PLACE_ARGS = {
 };
 const DESCRIPTOR_ARGS = {
   connectionId: { type: 'string', description: 'The database the figure reads.' },
-  descriptor: { type: 'object', description: 'The figure, as `aggregate` takes it; shape single-metric, metric+delta (with `window`), timeseries or categorical. A visitor figure: `kind: "visitor-figures"` with `visitors`.' },
+  descriptor: {
+    type: 'object',
+    description:
+      'The figure, as `aggregate` takes it; shape single-metric, metric+delta (with `window`), timeseries or categorical. A visitor figure: `kind: "visitor-figures"` with `visitors`. Who comes back: `kind: "cohort"`, `source`, `cohort: { first, returns: { table, link, date }, unit, periods, value }`. How far rows get: `kind: "funnel"`, `source`, `funnel: { stages: { column, steps? } } or { dates: [...] }`, with `on` and `period` or `param`.',
+  },
 };
 
 export const makeBoardTool: AssistantTool = {
@@ -519,4 +551,5 @@ export const BOARD_TOOLS_NOTE = [
   'Each change comes back with a change id: the person can undo it for a day. Say in a sentence what you changed and where.',
   'A figure with no window has no dates and keeps all time when the board\'s period is set: when its table has a date the person would count by (an order date, an arrival), give the figure a `window` on that column.',
   'For "why did it move", read the figure\'s table with aggregate, broken down by a column, over this period and the one before, and say which part moved most.',
+  'For "who comes back", add a cohort: `kind: "cohort"` on the people\'s table, `cohort.first` their first date, `cohort.returns` the table they come back in (its column that links to them, and its date), `unit` week or month, `periods` 2 to 12. For "how far do they get", add a funnel: `kind: "funnel"`, `funnel.stages.column` a choice column (its steps in order, or its own order), or `funnel.dates` 2 to 6 date columns in order.',
 ].join('\n');

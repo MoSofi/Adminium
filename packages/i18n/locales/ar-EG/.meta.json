@@ -6435,6 +6435,78 @@
     "status": "mt",
     "srcHash": "8c0939cf9bff"
   },
+  "common.builder.binding.cohort.count": {
+    "status": "mt",
+    "srcHash": "5e4ae224c93f"
+  },
+  "common.builder.binding.cohort.first": {
+    "status": "mt",
+    "srcHash": "bdfa2f971da8"
+  },
+  "common.builder.binding.cohort.firstHelper": {
+    "status": "mt",
+    "srcHash": "487e5f54ba9b"
+  },
+  "common.builder.binding.cohort.firstRequired": {
+    "status": "mt",
+    "srcHash": "8739fd0ee440"
+  },
+  "common.builder.binding.cohort.link": {
+    "status": "mt",
+    "srcHash": "655338922393"
+  },
+  "common.builder.binding.cohort.linkRequired": {
+    "status": "mt",
+    "srcHash": "3ab9d27ec21e"
+  },
+  "common.builder.binding.cohort.noReturns": {
+    "status": "mt",
+    "srcHash": "3117e2abd07a"
+  },
+  "common.builder.binding.cohort.percent": {
+    "status": "mt",
+    "srcHash": "165a159e12a8"
+  },
+  "common.builder.binding.cohort.periods": {
+    "status": "mt",
+    "srcHash": "6dbb6c9c06e1"
+  },
+  "common.builder.binding.cohort.periodsHelper": {
+    "status": "mt",
+    "srcHash": "a0cd6fa19481"
+  },
+  "common.builder.binding.cohort.returns": {
+    "status": "mt",
+    "srcHash": "d8659d3d7076"
+  },
+  "common.builder.binding.cohort.returnsDate": {
+    "status": "mt",
+    "srcHash": "832caebb7528"
+  },
+  "common.builder.binding.cohort.returnsDateRequired": {
+    "status": "mt",
+    "srcHash": "a4d2ffa9c940"
+  },
+  "common.builder.binding.cohort.returnsHelper": {
+    "status": "mt",
+    "srcHash": "fc509997606c"
+  },
+  "common.builder.binding.cohort.returnsPlaceholder": {
+    "status": "mt",
+    "srcHash": "9cd9ec452dd6"
+  },
+  "common.builder.binding.cohort.returnsRequired": {
+    "status": "mt",
+    "srcHash": "9f740163485f"
+  },
+  "common.builder.binding.cohort.unit": {
+    "status": "mt",
+    "srcHash": "8f0d8d8348ec"
+  },
+  "common.builder.binding.cohort.value": {
+    "status": "mt",
+    "srcHash": "a91e12244f54"
+  },
   "common.builder.binding.columnNone": {
     "status": "mt",
     "srcHash": "6eef6648406c"
@@ -6515,6 +6587,78 @@
     "status": "mt",
     "srcHash": "fc9ce14b28c6"
   },
+  "common.builder.binding.funnel.addStep": {
+    "status": "mt",
+    "srcHash": "90d24ab49426"
+  },
+  "common.builder.binding.funnel.by": {
+    "status": "mt",
+    "srcHash": "cdde4f20ba31"
+  },
+  "common.builder.binding.funnel.byDates": {
+    "status": "mt",
+    "srcHash": "0666d0489a92"
+  },
+  "common.builder.binding.funnel.byStages": {
+    "status": "mt",
+    "srcHash": "30a374465349"
+  },
+  "common.builder.binding.funnel.dates": {
+    "status": "mt",
+    "srcHash": "31a3e05f773d"
+  },
+  "common.builder.binding.funnel.datesRequired": {
+    "status": "mt",
+    "srcHash": "5d5d565b32e1"
+  },
+  "common.builder.binding.funnel.follows": {
+    "status": "mt",
+    "srcHash": "cae908cdf3e7"
+  },
+  "common.builder.binding.funnel.noChoices": {
+    "status": "mt",
+    "srcHash": "32306381ecde"
+  },
+  "common.builder.binding.funnel.on": {
+    "status": "mt",
+    "srcHash": "1400f6883296"
+  },
+  "common.builder.binding.funnel.onFirst": {
+    "status": "mt",
+    "srcHash": "22cbb471d7f4"
+  },
+  "common.builder.binding.funnel.onRequired": {
+    "status": "mt",
+    "srcHash": "8591650c02c6"
+  },
+  "common.builder.binding.funnel.removeStep": {
+    "status": "mt",
+    "srcHash": "70ce5abbfabc"
+  },
+  "common.builder.binding.funnel.stageColumn": {
+    "status": "mt",
+    "srcHash": "e9b5cdf1dd77"
+  },
+  "common.builder.binding.funnel.stageColumnRequired": {
+    "status": "mt",
+    "srcHash": "84f09c24a02d"
+  },
+  "common.builder.binding.funnel.step": {
+    "status": "mt",
+    "srcHash": "6706d4ba55e5"
+  },
+  "common.builder.binding.funnel.steps": {
+    "status": "mt",
+    "srcHash": "3060aeae5ac5"
+  },
+  "common.builder.binding.funnel.stepsHelper": {
+    "status": "mt",
+    "srcHash": "2dd474cd6627"
+  },
+  "common.builder.binding.funnel.stepsRequired": {
+    "status": "mt",
+    "srcHash": "e39af32a20c5"
+  },
   "common.builder.binding.groupBy": {
     "status": "mt",
     "srcHash": "8f0d8d8348ec"
@@ -6539,6 +6683,18 @@
     "status": "mt",
     "srcHash": "ec6bbfecf7a2"
   },
+  "common.builder.binding.kind.cohort": {
+    "status": "mt",
+    "srcHash": "e8b5e4fe74cb"
+  },
+  "common.builder.binding.kind.funnel": {
+    "status": "mt",
+    "srcHash": "2f40fed2eef4"
+  },
+  "common.builder.binding.kind.query": {
+    "status": "mt",
+    "srcHash": "fa04a6e22ec9"
+  },
   "common.builder.binding.limit": {
     "status": "mt",
     "srcHash": "800c570a0fbb"
@@ -6550,6 +6706,10 @@
   "common.builder.binding.lossyBody": {
     "status": "mt",
     "srcHash": "e8bf09fb97e9"
+  },
+  "common.builder.binding.lossyPeriodBody": {
+    "status": "mt",
+    "srcHash": "bb0f6a041a74"
   },
   "common.builder.binding.lossyTitle": {
     "status": "mt",
@@ -6639,6 +6799,10 @@
     "status": "mt",
     "srcHash": "43aa47a2fe14"
   },
+  "common.builder.binding.readKind": {
+    "status": "mt",
+    "srcHash": "1d584fed8b79"
+  },
   "common.builder.binding.remove": {
     "status": "mt",
     "srcHash": "3ca35c402319"
@@ -6667,6 +6831,10 @@
     "status": "mt",
     "srcHash": "fd91b3cc1b4b"
   },
+  "common.builder.binding.sectionCohort": {
+    "status": "mt",
+    "srcHash": "6fdd248895e4"
+  },
   "common.builder.binding.sectionColumns": {
     "status": "mt",
     "srcHash": "cf723c59b62a"
@@ -6674,6 +6842,10 @@
   "common.builder.binding.sectionFilters": {
     "status": "mt",
     "srcHash": "96e578211aa2"
+  },
+  "common.builder.binding.sectionFunnel": {
+    "status": "mt",
+    "srcHash": "81fa42373c04"
   },
   "common.builder.binding.sectionMeasure": {
     "status": "mt",

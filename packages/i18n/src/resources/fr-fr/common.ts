@@ -1017,7 +1017,56 @@ export default {
         "flagKey": "Colonne de clé",
         "flagValue": "Colonne activé/désactivé"
       },
-      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre."
+      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre.",
+      "readKind": "Ce qui est lu",
+      "kind": {
+        "query": "Les lignes de la table",
+        "cohort": "Qui revient (une cohorte)",
+        "funnel": "Jusqu’où vont les lignes (un entonnoir)"
+      },
+      "lossyPeriodBody": "Sa période fixe n’est pas affichée ici et sera perdue si vous enregistrez.",
+      "sectionCohort": "Qui revient",
+      "cohort": {
+        "first": "Première date",
+        "firstHelper": "Chaque ligne rejoint le groupe de la semaine ou du mois de cette date.",
+        "firstRequired": "Choisissez la date à laquelle chaque ligne commence.",
+        "returns": "Revient dans",
+        "returnsHelper": "Une table avec une colonne qui renvoie à ces lignes.",
+        "noReturns": "Aucune table ne renvoie à celle-ci.",
+        "returnsRequired": "Choisissez la table dans laquelle les lignes reviennent.",
+        "returnsPlaceholder": "Choisissez une table…",
+        "link": "Liée par",
+        "linkRequired": "Choisissez la colonne qui renvoie à cette table.",
+        "returnsDate": "Date du retour",
+        "returnsDateRequired": "Choisissez la date à laquelle une ligne est revenue.",
+        "unit": "Grouper par",
+        "periods": "Périodes affichées",
+        "periodsHelper": "De 2 à 12, celle-ci comprise.",
+        "value": "Chaque case affiche",
+        "percent": "La part du groupe",
+        "count": "Combien sont revenus"
+      },
+      "sectionFunnel": "Jusqu’où vont les lignes",
+      "funnel": {
+        "by": "Étapes",
+        "byStages": "Les étapes d’une colonne à choix",
+        "byDates": "Des colonnes de date, dans l’ordre",
+        "stageColumn": "Colonne à choix",
+        "noChoices": "Cette table n’a pas de colonne à choix.",
+        "stageColumnRequired": "Choisissez une colonne à choix.",
+        "steps": "Étapes, dans l’ordre",
+        "stepsHelper": "Une ligne à une étape plus loin compte à chaque étape avant elle.",
+        "stepsRequired": "Choisissez de 2 à 12 étapes.",
+        "dates": "Une ligne a atteint une étape quand sa date et chacune des précédentes sont remplies.",
+        "step": "Étape {n}",
+        "removeStep": "Retirer l’étape {n}",
+        "addStep": "Ajouter une étape",
+        "datesRequired": "Choisissez de 2 à 6 colonnes de date différentes, sans étape vide.",
+        "follows": "Seulement les lignes de la période du tableau",
+        "on": "Période lue sur",
+        "onFirst": "La date de la première étape",
+        "onRequired": "Choisissez la date sur laquelle la période est lue."
+      }
     }
   },
   "setup": {

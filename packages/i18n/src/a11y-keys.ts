@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4531 entries. */
+/** `namespace:key` — 4547 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -471,12 +471,25 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:builder.binding.brokenTitle',
   'common:builder.binding.bucketColumn',
   'common:builder.binding.bucketUnit',
+  'common:builder.binding.cohort.first',
+  'common:builder.binding.cohort.link',
+  'common:builder.binding.cohort.periods',
+  'common:builder.binding.cohort.returns',
+  'common:builder.binding.cohort.returnsDate',
+  'common:builder.binding.cohort.unit',
+  'common:builder.binding.cohort.value',
   'common:builder.binding.columnNone',
   'common:builder.binding.columnPlaceholder',
   'common:builder.binding.event.title',
   'common:builder.binding.filterColumn',
   'common:builder.binding.filterOp',
   'common:builder.binding.filterValue',
+  'common:builder.binding.funnel.by',
+  'common:builder.binding.funnel.on',
+  'common:builder.binding.funnel.onFirst',
+  'common:builder.binding.funnel.removeStep',
+  'common:builder.binding.funnel.stageColumn',
+  'common:builder.binding.funnel.step',
   'common:builder.binding.groupBy',
   'common:builder.binding.groupByColumns',
   'common:builder.binding.groupByRows',
@@ -491,10 +504,13 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:builder.binding.orderBy',
   'common:builder.binding.orderDir',
   'common:builder.binding.orderNone',
+  'common:builder.binding.readKind',
   'common:builder.binding.removeFilter',
   'common:builder.binding.sectionBreakdown',
+  'common:builder.binding.sectionCohort',
   'common:builder.binding.sectionColumns',
   'common:builder.binding.sectionFilters',
+  'common:builder.binding.sectionFunnel',
   'common:builder.binding.sectionMeasure',
   'common:builder.binding.sectionRows',
   'common:builder.binding.sectionSource',
