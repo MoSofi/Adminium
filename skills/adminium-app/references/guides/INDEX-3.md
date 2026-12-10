@@ -8,11 +8,11 @@
 | `references/guides/public-access--origins.md` | Origins | 853 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
 | `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
-| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1403 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1427 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2516 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2566 |
 | `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
-| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 401 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/maps--overview.md` | Maps, places and routes | 367 |
 | `references/guides/maps--what-works-with-nothing-set-up.md` | What works with nothing set up | 842 |
 | `references/guides/maps--the-map-server.md` | The map server | 1337 |

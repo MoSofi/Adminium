@@ -191,13 +191,15 @@ export default defineConfig({
               label: 'Analytics',
               items: [
                 { label: 'The Analytics place', link: '/guides/analytics/' },
+                { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
               ],
             },
             {
               label: 'Privacy',
               items: [
                 { label: "A person's data", link: '/guides/email/privacy/' },
-                { label: 'Visitor counting', link: '/guides/privacy/visitor-counting/' },
+                { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
+                { label: 'Legal notes on counting visits', link: '/guides/privacy/legal-notes/' },
                 { label: 'Legal texts', link: '/guides/legal-texts/' },
               ],
             },

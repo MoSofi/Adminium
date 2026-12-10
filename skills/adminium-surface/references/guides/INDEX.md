@@ -68,11 +68,11 @@
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
 | `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
-| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1403 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1427 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2516 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2566 |
 | `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
-| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 401 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
 | `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |
 | `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |

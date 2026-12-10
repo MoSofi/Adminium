@@ -15,7 +15,7 @@ Admin role does not get it, on a new install or an old one.
 
 On screen it is **Server settings → Privacy & public pages**, shown only to
 whoever holds the permission. Its tabs are the privacy notice, **Your
-websites**, **Visitor counting** (see [Visitor counting](/guides/privacy/visitor-counting/)),
+websites**, **Tracking** (see [Visitors and Tracking](/guides/privacy/visitor-counting/)),
 **A person's data** (find, download, erase) and **How long we keep things**. The
 address you search for stays on the page: it is sent to the server in the
 request, never put in the page's address.
@@ -157,9 +157,9 @@ the add-on's settings; empty keeps them until someone removes them. Every night
 Adminium deletes the answers submitted longer ago than that: the add-on runs no
 timer of its own.
 
-Two rows belong to visitor counting: **View counts** (13 months by default) and
-**Pages a visitor saw** (6 months). See
-[Visitor counting](/guides/privacy/visitor-counting/#how-long-things-are-kept).
+The rows that belong to visitor counting are shown here read-only, with a link: they are set in
+one place, under **Tracking → Keeping** (see
+[Visitors and Tracking](/guides/privacy/visitor-counting/#keeping)).
 
 Once a shop has booked a parcel, a **Shipping labels** row appears. A label's file is deleted 90 days
 after its last state, and erasing a person deletes theirs. See

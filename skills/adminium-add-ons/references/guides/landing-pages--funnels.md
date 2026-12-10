@@ -17,7 +17,7 @@ month, last month, the last 7 or 30 days, or the last 12 months.
 
 These are views, not people, with known bots left out. When counting is off, a funnel has nothing
 to show. How views are counted, and how long they are kept, is set on the server (see
-[Visitor counting](https://docs.adminium.dev/guides/privacy/visitor-counting/)).
+[Visitors and Tracking](https://docs.adminium.dev/guides/privacy/visitor-counting/)).
 
 **What happens after** links one of your rules to the funnel, such as the rule that sends a
 brochure when the form is sent. The funnel then shows the rule's name and steps, and **Open rule**.

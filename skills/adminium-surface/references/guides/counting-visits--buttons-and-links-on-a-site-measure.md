@@ -14,7 +14,7 @@ On an app's site, a `button` or a `link` may carry `measure`, the name its click
 }
 ```
 
-In the canvas this is **Style › Count clicks**, with **Counted as** (it starts as the button's words).
+In the canvas this is **Style → Count clicks**, with **Counted as** (it starts as the button's words).
 
 - The name is one line of 1 to 40 characters, with no spaces at its ends. The check refuses any
   other. A server reading a document it did not write keeps an odd one and counts nothing under

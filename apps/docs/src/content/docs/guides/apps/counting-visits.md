@@ -5,8 +5,8 @@ description: What an app does so the owner's Visitors tab can count it — rows 
 
 From Adminium 0.3.97.
 
-The owner of a server sees how their public pages are used in **Analytics › Visitors**, and
-decides in **Studio › Privacy › Tracking** what is counted and whether visitors are asked first.
+The owner of a server sees how their public pages are used in **Analytics → Visitors**, and
+decides in **Server settings → Privacy & public pages → Tracking** what is counted and whether visitors are asked first.
 An app takes no part in that choice. It only says **what there is to count**:
 
 - [**rows marked `counted`**](#rows-marked-counted): a look at one product, one room, one event;
@@ -135,7 +135,7 @@ On an app's site, a `button` or a `link` may carry `measure`, the name its click
 }
 ```
 
-In the canvas this is **Style › Count clicks**, with **Counted as** (it starts as the button's words).
+In the canvas this is **Style → Count clicks**, with **Counted as** (it starts as the button's words).
 
 - The name is one line of 1 to 40 characters, with no spaces at its ends. The check refuses any
   other. A server reading a document it did not write keeps an odd one and counts nothing under
@@ -156,4 +156,5 @@ the key.
 ## What the owner sees and decides
 
 Everything here is the owner's to switch on, ask about and keep, in Tracking. See
-[Visitor counting](/guides/privacy/visitor-counting/) for what each measure means for a visitor.
+[Visitors and Tracking](/guides/privacy/visitor-counting/) for what each measure means for a
+visitor, and [Analytics](/guides/analytics/) for the screen the counts show on.

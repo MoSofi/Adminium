@@ -4,8 +4,8 @@
 
 From Adminium 0.3.97.
 
-The owner of a server sees how their public pages are used in **Analytics › Visitors**, and
-decides in **Studio › Privacy › Tracking** what is counted and whether visitors are asked first.
+The owner of a server sees how their public pages are used in **Analytics → Visitors**, and
+decides in **Server settings → Privacy & public pages → Tracking** what is counted and whether visitors are asked first.
 An app takes no part in that choice. It only says **what there is to count**:
 
 - [**rows marked `counted`**](https://docs.adminium.dev/guides/apps/counting-visits/#rows-marked-counted): a look at one product, one room, one event;
