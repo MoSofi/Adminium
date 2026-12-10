@@ -12,7 +12,7 @@
  * `/x/choice` keeps the answers in the signed `adm_choice` cookie (`views/choice.ts`) and counts each answer in the
  * wording ledger by the version of the group's words it was given to: never a row per visitor. A "yes" to
  * being remembered also makes the visitor cookie, under the same rules as `POST /x/consent/visit` but on one more
- * kind of host: for an app's door, a host one of that app's customer surfaces answers; a "no" to it
+ * kind of host: for an app's or a site's door, a host one of that app's customer surfaces answers; a "no" to it
  * deletes the visitor and their visits and clears that cookie, as withdrawing does.
  *
  * "No" is never sent here: it is kept in the visitor's browser alone.
@@ -220,7 +220,7 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
       });
 
       // Where a yes to being remembered makes the visitor cookie: the install's own pages, or a host one of the app's
-      // customer surfaces answers when the door is that app's (its own customer side asks there).
+      // customer surfaces answers when the door is that app's or its site's (its own customer side asks there).
       const rememberedHere = async (request: FastifyRequest, door: DoorKey): Promise<boolean> =>
         (await ownPagesHost(meta, request)) || appSurfaceHost(await request.server.surfaceSettings?.read(), door, request.host);
 

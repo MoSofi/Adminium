@@ -12,7 +12,7 @@ import { addressKeyRing } from '../consent/keys.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
 import { createChoices, type Choices } from './choice.js';
-import { APP_KINDS, createViewCounter, kindsOfDoor, type ViewCounter } from './counter.js';
+import { createViewCounter, OWN_DOOR_KINDS, kindsOfDoor, type ViewCounter } from './counter.js';
 import { doorOfThing, rollMonths } from './months.js';
 import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
@@ -95,16 +95,19 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
     // Going down from "Per visitor", once more at this process's next flush; or, at one place alone, its visits.
     dropVisitors: () => kept.deleteAll(),
     dropDoorVisits: (door) => kept.deleteVisitsOfKinds(kindsOfDoor(door)),
-    // An app's door no longer remembering visitors: the visits kept of its installs go (an install removed since, too).
-    dropAppVisits: async (offered) => {
+    // A site's or an app's door no longer remembering visitors: the visits kept there go, kind by kind (an install's
+    // site pages are at its site's door, its screens and rows at its app's), and an install removed since, too.
+    dropOwnDoorVisits: async (offered) => {
       const doorOf = doorOfThing(meta);
-      const gone: string[] = [];
-      for (const installId of await kept.installsWithVisits(APP_KINDS)) {
-        const door = await doorOf(installId, 'app-screen');
-        // Not '' it is the install's app's door (`app:<key>`).
-        if (door === '' || !offered(door as DoorKey)) gone.push(installId);
+      for (const kind of OWN_DOOR_KINDS) {
+        const gone: string[] = [];
+        for (const installId of await kept.installsWithVisits([kind])) {
+          const door = await doorOf(installId, kind);
+          // Not '' it is the install's site's or app's door (`site:<key>`, `app:<key>`).
+          if (door === '' || !offered(door as DoorKey)) gone.push(installId);
+        }
+        await kept.deleteVisitsOfKinds([kind], gone);
       }
-      await kept.deleteVisitsOfKinds(APP_KINDS, gone);
     },
     zoneOf: zoneOfInstall(meta, now),
     readTracking: () => settings.get('analytics.tracking'),

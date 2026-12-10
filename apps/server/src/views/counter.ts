@@ -145,8 +145,12 @@ export const LEVEL_FRESH_MS = 5_000;
 const THING_MAX = 64;
 const INSTALL_MAX = 64;
 
-/** The kinds counted at an app's door (`app:<key>`): what its customer side's visitors are remembered by. */
-export const APP_KINDS: readonly ViewKind[] = ['row-view', 'app-screen'];
+/**
+ * The kinds counted at a site's or an app's own door (`site:<key>`, `app:<key>`): a site's pages, an app's customer
+ * side's screens and counted rows. Each keeps a visit on a visitor who said yes to being remembered, as a page's and a
+ * form's views do.
+ */
+export const OWN_DOOR_KINDS: readonly ViewKind[] = ['site-page', 'row-view', 'app-screen'];
 
 /**
  * The public place a kind is counted at (the doors): a form block opened on a landing page is the page's. A
@@ -271,11 +275,11 @@ export interface ViewCounterDeps {
   /** Deletes one place's visits: the second pass after remembering visitors was turned off there alone. */
   dropDoorVisits?: ((door: DoorKey) => Promise<unknown>) | undefined;
   /**
-   * Deletes the visits kept at apps' doors where remembering visitors is no longer offered (`offered` says, per door):
-   * after any change of the setting while it is on somewhere, since an app's door follows the server's switch unless
-   * it has its own.
+   * Deletes the visits kept at sites' and apps' doors where remembering visitors is no longer offered (`offered`
+   * says, per door): after any change of the setting while it is on somewhere, since such a door follows the server's
+   * switch unless it has its own.
    */
-  dropAppVisits?: ((offered: (door: DoorKey) => boolean) => Promise<unknown>) | undefined;
+  dropOwnDoorVisits?: ((offered: (door: DoorKey) => boolean) => Promise<unknown>) | undefined;
   /** Adds views by dimension (`viewFacetsRepo.add`): where visitors came from. */
   addFacets?: ((counts: readonly ViewFacetCount[]) => Promise<unknown>) | undefined;
   /**
@@ -405,9 +409,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   let noticeHeld = true;
   /** Places where remembering visitors went off alone: their visits go once more at the next flush. */
   let doorsDown = new Set<DoorKey>();
-  /** The setting last taken, and whether apps' doors are to be checked at the next flush (it changed). */
+  /** The setting last taken, and whether sites' and apps' doors are to be checked at the next flush (it changed). */
   let settingTaken = '';
-  let appsToCheck = false;
+  let ownDoorsToCheck = false;
   let counts = new Map<string, Pending>();
   let visits: VisitInput[] = [];
   let newcomers = new Map<string, Newcomer>();
@@ -456,9 +460,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     // Left out, before any lookup: an address range, a query parameter, signed-in staff.
     if (snap.leaveOut.leaves(input.request) || (snap.leaveOut.staff && isStaffRequest(input.request))) return;
     // The visitor's cookie is their "yes" to being remembered, read only where remembering is on and never in a frame.
-    // A page's and a form's views keep a visit, and an app's customer side's (its screens, its counted rows): each
-    // asks with the banner. A site's pages keep none yet.
-    const remembers = kind !== 'form-sent' && (doorOfKind(kind) !== null || APP_KINDS.includes(kind)) && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
+    // A page's and a form's views keep a visit, and a site's pages and an app's customer side's (its screens, its
+    // counted rows): each asks with the banner. A site's page told by its script (`beacon`) only where it counts.
+    const remembers = kind !== 'form-sent' && (doorOfKind(kind) !== null || OWN_DOOR_KINDS.includes(kind)) && input.framed !== true && deps.visitorOf !== undefined && snap.offered('perVisitor', door);
     const proof = remembers ? deps.visitorOf!(input.request) : null;
     // What the visitor said and where they are: the signed choice, their country, the visitor cookie as a "yes".
     const asked: DecideRequest =
@@ -597,7 +601,7 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     const setting = JSON.stringify(tracking);
     if (setting !== settingTaken) {
       settingTaken = setting;
-      if (next.onAnywhere('perVisitor')) appsToCheck = true;
+      if (next.onAnywhere('perVisitor')) ownDoorsToCheck = true;
     }
     held = next;
     return held.level;
@@ -700,9 +704,9 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
           doorsDown = new Set();
           for (const door of doors) await deps.dropDoorVisits(door);
         }
-        if (appsToCheck && deps.dropAppVisits !== undefined) {
-          appsToCheck = false;
-          await deps.dropAppVisits((door) => held.offered('perVisitor', door));
+        if (ownDoorsToCheck && deps.dropOwnDoorVisits !== undefined) {
+          ownDoorsToCheck = false;
+          await deps.dropOwnDoorVisits((door) => held.offered('perVisitor', door));
         }
         if (level === 'off' || batch.size === 0) return;
         const zones = new Map<string, string>();

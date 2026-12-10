@@ -247,14 +247,16 @@ export async function ownPagesHost(meta: MetaDb, request: Pick<FastifyRequest, '
 
 /**
  * Whether the request is on a host mapped to a customer surface of the app a
- * door names (`app:<key>`), a surface the install still has: where that app's
- * own customer side asks its visitors (`POST /x/choice`), and so where a yes to
- * being remembered may make the visitor cookie. Any other door, and a host the
- * server merely answers on, is not.
+ * door names (`app:<key>`, or `site:<key>` for a site app, whose site is its
+ * customer side), a surface the install still has: where that app's own
+ * customer side or site asks its visitors (`POST /x/choice`), and so where a
+ * yes to being remembered may make the visitor cookie. Any other door, and a
+ * host the server merely answers on, is not.
  */
 export function appSurfaceHost(settings: SurfaceSettings | null | undefined, door: string, host: string | undefined): boolean {
-  if (settings === null || settings === undefined || !door.startsWith('app:') || host === undefined || host === '') return false;
-  const key = door.slice('app:'.length);
+  const shape = door.startsWith('app:') ? 'app:' : door.startsWith('site:') ? 'site:' : null;
+  if (settings === null || settings === undefined || shape === null || host === undefined || host === '') return false;
+  const key = door.slice(shape.length);
   const wanted = normalizeHost(host);
   return Object.entries(settings.domains).some(
     ([mapped, target]) => target.side === 'customer' && target.appKey === key && normalizeHost(mapped) === wanted && customerSurfaceOf(settings, addressOfMapping(settings, target), target.surface) !== null,

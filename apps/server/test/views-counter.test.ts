@@ -17,14 +17,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { trackingWith, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type SignalId, type VisitInput } from '@adminium/meta';
+import { manifestsRepo, settingsRepo, trackingWith, viewDaysRepo, viewFacetsRepo, viewSaltsRepo, viewVisitorsRepo, visitorsRepo, type SignalId, type VisitInput } from '@adminium/meta';
 
 import { createArrivals } from '../src/views/arrival.js';
 import { BOT_MARKERS, isKnownBot, isPrefetch } from '../src/views/bots.js';
 import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, type CountInput } from '../src/views/counter.js';
 import type { TrackingLevel } from '../src/views/level.js';
 import { trackingSnapshot } from '../src/views/signals.js';
-import type { Newcomer } from '../src/views/visitor.js';
+import { newVisitor, visitorCookieName, visitorKey, type Newcomer } from '../src/views/visitor.js';
+import { createCounting } from '../src/views/wiring.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -350,7 +351,7 @@ describe('the view counter', () => {
     expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0, visitors: 0, activity: 0 });
   });
 
-  it('keeps the visits of an app\'s customer side, and drops an app\'s door\'s once it stops remembering visitors', async () => {
+  it('keeps the visits of a site\'s pages and an app\'s customer side, and drops a door\'s once it stops remembering visitors', async () => {
     let tracking = trackingWith(['views', 'perVisitor', 'appScreens'], T0);
     const asked: boolean[][] = [];
     const views = createViewCounter({
@@ -359,7 +360,7 @@ describe('the view counter', () => {
         visits.push(...list);
         return list.length;
       },
-      dropAppVisits: async (offered) => void asked.push([offered('app:shop'), offered('app:desk')]),
+      dropOwnDoorVisits: async (offered) => void asked.push([offered('app:shop'), offered('site:bakery')]),
       zoneOf: async () => 'UTC',
       readTracking: async () => tracking,
       visitorOf: () => ({ id: 'v'.repeat(64), saidYesAt: T0, wordingVersion: 'w-0' }),
@@ -368,32 +369,45 @@ describe('the view counter', () => {
     await views.refresh();
     views.count({ installId: INSTALL, kind: 'app-screen', thing: 'book', door: 'app:shop', request: req('198.51.100.1') });
     views.count({ installId: INSTALL, kind: 'row-view', thing: '7', place: 'products', door: 'app:shop', request: req('198.51.100.1') });
-    // A site's page keeps no visit yet.
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: req('198.51.100.1') });
+    // A page in a frame keeps no visit.
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'about', door: 'site:bakery', framed: true, request: req('198.51.100.1') });
     await views.flush();
     expect(visits.map((one) => [one.kind, one.thing])).toEqual([
       ['app-screen', 'book'],
       ['row-view', '7'],
+      ['site-page', 'menu'],
     ]);
-    // Apps' doors are checked after the setting is first taken, then only when it changes.
+    // Sites' and apps' doors are checked after the setting is first taken, then only when it changes.
     expect(asked).toEqual([[true, true]]);
     await views.flush();
     expect(asked).toEqual([[true, true]]);
     tracking = { ...tracking, doors: { 'app:shop': { perVisitor: { on: false } } } };
     at += LEVEL_FRESH_MS;
     await views.flush();
+    tracking = { ...tracking, doors: { 'site:bakery': { perVisitor: { on: false } } } };
+    at += LEVEL_FRESH_MS;
+    await views.flush();
     expect(asked).toEqual([
       [true, true],
       [false, true],
+      [true, false],
     ]);
-    // Remembering off everywhere: every visitor goes another way, and apps' doors are not asked again.
+    // Remembering off at the site: a page seen there now counts and keeps no visit.
+    visits = [];
+    written = [];
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: req('198.51.100.9') });
+    await views.flush();
+    expect(written.map((one) => [one.kind, one.thing, one.views])).toEqual([['site-page', 'menu', 1]]);
+    expect(visits).toEqual([]);
+    // Remembering off everywhere: every visitor goes another way, and the doors are not asked again.
     tracking = trackingWith(['views'], T0);
     at += LEVEL_FRESH_MS;
     await views.flush();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
   });
 
-  it('counts a site\'s page at the site\'s own door, never with no door, never as a visit, and not where that site is off', async () => {
+  it('counts a site\'s page at the site\'s own door, never with no door, and not where that site is off', async () => {
     level = 'visitor';
     const views = counter({ visitor: 'v'.repeat(64) });
     await views.refresh();
@@ -405,13 +419,17 @@ describe('the view counter', () => {
     views.setTracking({ ...tracking, doors: { 'site:closed': { views: { on: false } } } });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:closed', request: req('198.51.100.3') });
     views.count({ installId: INSTALL, kind: 'site-page', thing: 'about', door: 'site:bakery', request: req('198.51.100.3') });
-    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0, visitors: 0, activity: 0 });
+    expect(views.pending()).toEqual({ counts: 2, visits: 2, facets: 0, visitors: 0, activity: 0 });
     await views.flush();
     expect(written.map((one) => [one.kind, one.thing])).toEqual([
       ['site-page', 'menu'],
       ['site-page', 'about'],
     ]);
-    expect(visits).toEqual([]);
+    // Each counted page is kept on the visitor whose cookie came with it; the uncounted ones are not.
+    expect(visits.map((one) => [one.kind, one.thing])).toEqual([
+      ['site-page', 'menu'],
+      ['site-page', 'about'],
+    ]);
   });
 
   it('counts each plain view of a browser that objected, never marking its address; a reload of another counts once', async () => {
@@ -433,6 +451,30 @@ describe('the view counter', () => {
     await views.flush();
     // Nine views of the three that objected, one of the browser that reloaded.
     expect(written).toEqual([{ installId: INSTALL, kind: 'page', thing: 'home', place: '', day: '2026-11-18', views: 10 }]);
+  });
+
+  it('keeps a site\'s page its script told of on the visitor only where it counts', async () => {
+    let measure: 'yes' | undefined = undefined;
+    const views = createViewCounter({
+      add: async (count) => void written.push(count),
+      addVisits: async (list) => {
+        visits.push(...list);
+        return list.length;
+      },
+      zoneOf: async () => 'UTC',
+      readTracking: async () => trackingWith(['views', 'perVisitor'], T0),
+      // As the signed choice reads it: the visitor cookie is a "yes" to being remembered.
+      askOf: (request, proof) => ({ headers: request.headers, country: 'FR', choice: { groups: { ...(measure === undefined ? {} : { measure }), ...(proof === null ? {} : { remember: 'yes' as const }) } } }),
+      visitorOf: () => ({ id: 'v'.repeat(64), saidYesAt: T0, wordingVersion: 'w-0' }),
+      now: () => at,
+    });
+    await views.refresh();
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'unasked', door: 'site:bakery', request: req('198.51.100.1'), beacon: true });
+    measure = 'yes';
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'asked', door: 'site:bakery', request: req('198.51.100.2'), beacon: true });
+    await views.flush();
+    expect(written.map((one) => one.thing)).toEqual(['asked']);
+    expect(visits.map((one) => [one.kind, one.thing])).toEqual([['site-page', 'asked']]);
   });
 
   it('counts a site\'s page its script told of only after a yes to measuring, or outside the strict countries', async () => {
@@ -601,6 +643,55 @@ for (const engine of META_ENGINES) {
       views.count({ installId: INSTALL, kind: 'form-page', thing: '41', request: req('198.51.100.2') });
       await views.flush();
       expect((await visitors.visitsOf(['a'.repeat(64), 'b'.repeat(64)], 10)).count).toBe(1);
+    });
+
+    it('keeps a site\'s pages on a visitor who said yes, only with their cookie, and lets them go with the visitor or the door', async () => {
+      const secret = 'a-test-secret-of-enough-length-for-the-keys-0123456789';
+      let now = T0;
+      const settings = settingsRepo(handle.meta);
+      await settings.set('privacy.businessName', 'Marrow Lane Ltd');
+      await settings.set('privacy.noticeUrl', 'https://marrow.example/privacy');
+      const remembering = trackingWith(['views', 'perVisitor'], T0 - 60_000);
+      await settings.set('analytics.tracking', remembering);
+      const site = await manifestsRepo(handle.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'bakery', version: '1.0.0', kind: 'app', source: 'file', document: { key: 'bakery' } });
+      const counting = await createCounting({ meta: handle.meta, secret, log: { warn: () => undefined, info: () => undefined }, now: () => now });
+      const visitors = visitorsRepo(handle.meta);
+      // The cookie a yes to being remembered made (`POST /x/choice`).
+      const yes = newVisitor(visitorKey(secret), { at: T0 - 1_000, wordingVersion: `w-${'0'.repeat(24)}` });
+      const cookie = `${visitorCookieName({ protocol: 'https' })}=${yes.value}`;
+      const page = (thing: string, ip: string, withCookie: string | null = cookie) =>
+        counting.counter.count({ installId: site.row.id, kind: 'site-page', thing, door: 'site:bakery', request: { ip, protocol: 'https', host: 'marrow.example', headers: { 'user-agent': CHROME, ...(withCookie === null ? {} : { cookie: withCookie }) } } });
+
+      page('home', '198.51.100.1');
+      page('menu', '198.51.100.1');
+      // Without the cookie: counted, kept on nobody.
+      page('about', '198.51.100.2', null);
+      await counting.counter.flush();
+      expect((await visitors.find(yes.proof.id))?.host).toBe('marrow.example');
+      const kept = await visitors.visitsOf([yes.proof.id], 10);
+      expect(kept.visits.map((one) => [one.kind, one.thing])).toEqual([
+        ['site-page', 'home'],
+        ['site-page', 'menu'],
+      ]);
+      expect(await visitors.counts()).toEqual({ visitors: 1, visits: 2 });
+
+      // "Delete my history": the visitor goes with every page they saw.
+      expect(await visitors.forget(yes.proof.id)).toEqual({ visitors: 1, visits: 2 });
+
+      // Another visitor's yes, then remembering turned off at the site alone: what was kept there goes at the next flush.
+      now += 10 * 60_000;
+      const again = newVisitor(visitorKey(secret), { at: now - 1_000, wordingVersion: `w-${'0'.repeat(24)}` });
+      page('contact', '198.51.100.4', `${visitorCookieName({ protocol: 'https' })}=${again.value}`);
+      await counting.counter.flush();
+      expect((await visitors.counts()).visits).toBe(1);
+      await settings.set('analytics.tracking', { ...remembering, doors: { 'site:bakery': { perVisitor: { on: false } } } });
+      now += 60_000;
+      await counting.counter.flush();
+      expect((await visitors.counts()).visits).toBe(0);
+      // And a page seen there now keeps nothing.
+      page('menu', '198.51.100.3');
+      await counting.counter.flush();
+      expect((await visitors.counts()).visits).toBe(0);
     });
   });
 }
