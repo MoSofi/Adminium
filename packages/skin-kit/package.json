@@ -43,6 +43,10 @@
       "types": "./dist/preview.d.ts",
       "default": "./dist/preview.js"
     },
+    "./visits": {
+      "types": "./dist/visits.d.ts",
+      "default": "./dist/visits.js"
+    },
     "./page.css": "./dist/page.css",
     "./contract.css": "./dist/contract.css"
   },

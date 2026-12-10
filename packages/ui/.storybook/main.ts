@@ -39,6 +39,8 @@ const config: StorybookConfig = {
     '../../../apps/dashboard/src/analytics/**/*.stories.tsx',
     // Studio › Privacy › Tracking: what is counted, where, and how visitors are asked.
     '../../../apps/dashboard/src/studio/privacy/tracking/**/*.stories.tsx',
+    // An app's customer side: the visit banner, its Choose sheet and the "Visit counting" panel, in a sample shop.
+    '../../skin-kit/stories/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
   async viteFinal(viteConfig) {

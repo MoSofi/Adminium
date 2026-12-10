@@ -39,6 +39,7 @@
 @source "../../../../apps/dashboard/src/tracking/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/analytics/AddToBoard.tsx";
 @source "../../../../apps/dashboard/src/studio/privacy/tracking/**/*.{ts,tsx}";
+@source "../../../skin-kit/stories/**/*.{ts,tsx}";
 
 /* Paint the theme onto the preview surface.
 
