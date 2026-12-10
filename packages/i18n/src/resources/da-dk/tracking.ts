@@ -38,7 +38,6 @@ export default {
     "heading": "Regionsregler",
     "inRegion": "Spørger i denne region",
     "less": "Spørger mindre end i EU",
-    "lessEu": "Spørger mindre end i EU · din virksomhed er i EU",
     "more": "og {count} mere",
     "name": "Navn",
     "nameTaken": "En anden regel har dette navn.",

@@ -38,7 +38,6 @@ export default {
     "heading": "Region rules",
     "inRegion": "Asking in this region",
     "less": "Asks less than the EU",
-    "lessEu": "Asks less than the EU · your business is in the EU",
     "more": "and {count} more",
     "name": "Name",
     "nameTaken": "Another rule has this name.",

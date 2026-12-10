@@ -38,7 +38,6 @@ export default {
     "heading": "Règles par région",
     "inRegion": "Demande dans cette région",
     "less": "Demande moins que l’UE",
-    "lessEu": "Demande moins que l’UE · votre entreprise est dans l’UE",
     "more": "et {count} de plus",
     "name": "Nom",
     "nameTaken": "Une autre règle porte ce nom.",

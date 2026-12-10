@@ -182,7 +182,6 @@ export function AskingPart({ state, draft, setDraft, dirty, busy, save, cancel }
                 editable={state.editable && editing === null}
                 name={name}
                 lowerings={loweredHere((one) => one.region === rule.name)}
-                eu={warning !== null}
                 lang={lang}
                 onUp={() => move(index, -1)}
                 onDown={() => move(index, 1)}
@@ -219,7 +218,7 @@ export function AskingPart({ state, draft, setDraft, dirty, busy, save, cancel }
                       list: serverLowered.map((one) => `${MEASURE_WORDS[one.signal!]().name} ${ASKING_WORDS[one.to ?? 'yes']().toLowerCase()}`).join('; '),
                     })}
               </p>
-              <LoweredChips lowerings={serverLowered} eu={warning !== null} lang={lang} />
+              <LoweredChips lowerings={serverLowered} lang={lang} />
             </div>
           </li>
         </ol>
@@ -250,7 +249,7 @@ export function AskingPart({ state, draft, setDraft, dirty, busy, save, cancel }
   );
 }
 
-function LoweredChips({ lowerings, eu, lang }: { lowerings: readonly LoweringView[]; eu: boolean; lang: string }): ReactNode {
+function LoweredChips({ lowerings, lang }: { lowerings: readonly LoweringView[]; lang: string }): ReactNode {
   if (lowerings.length === 0) return null;
   const chip = 'inline-flex items-center gap-[5px] whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold';
   const newest = lowerings.reduce<LoweringView['changed']>((most, one) => (one.changed !== null && (most === null || one.changed.at > most.at) ? one.changed : most), null);
@@ -258,7 +257,7 @@ function LoweredChips({ lowerings, eu, lang }: { lowerings: readonly LoweringVie
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       <span className={cn(chip, 'bg-warn-soft text-warn')}>
         <TriangleAlert aria-hidden className="size-3" />
-        {eu ? t('tracking:asking.lessEu', 'Asks less than the EU · your business is in the EU') : t('tracking:asking.less', 'Asks less than the EU')}
+        {t('tracking:asking.less', 'Asks less than the EU')}
       </span>
       {newest === null ? null : (
         <span className={cn(chip, 'border border-border-strong text-fg-muted')}>
@@ -277,7 +276,6 @@ interface RuleRowProps {
   editable: boolean;
   name: (code: string) => string;
   lowerings: LoweringView[];
-  eu: boolean;
   lang: string;
   onUp: () => void;
   onDown: () => void;
@@ -285,7 +283,7 @@ interface RuleRowProps {
   onRemove: () => void;
 }
 
-function RuleRow({ index, rule, count, editable, name, lowerings, eu, lang, onUp, onDown, onEdit, onRemove }: RuleRowProps): ReactNode {
+function RuleRow({ index, rule, count, editable, name, lowerings, lang, onUp, onDown, onEdit, onRemove }: RuleRowProps): ReactNode {
   const shown = rule.countries.slice(0, 8).map(name);
   const more = rule.countries.length - shown.length;
   const own = (Object.entries(rule.consent) as [MeasureId, Asking][]).filter(([, mode]) => mode !== undefined);
@@ -310,7 +308,7 @@ function RuleRow({ index, rule, count, editable, name, lowerings, eu, lang, onUp
             : t('tracking:asking.ownList', 'Asking, its own: {list}.', { list: own.map(([id, mode]) => `${MEASURE_WORDS[id]().name} ${ASKING_WORDS[mode]().toLowerCase()}`).join('; ') })}
           {rule.countries.some((code) => STRICT.has(code)) ? ` ${t('tracking:asking.strictNote', 'The small script and remembering always ask first here.')}` : ''}
         </p>
-        <LoweredChips lowerings={lowerings} eu={eu} lang={lang} />
+        <LoweredChips lowerings={lowerings} lang={lang} />
       </div>
       {editable ? (
         <div className="flex items-center gap-1.5">

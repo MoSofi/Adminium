@@ -414,7 +414,9 @@ describe('asking and regions', () => {
     expect(screen.getByTestId('tracking-rule-1').textContent).toContain('Asking, its own: Screen, time and scroll asks first.');
     const rest = screen.getByTestId('tracking-rule-else');
     expect(rest.textContent).toContain('Asking: as set in What is counted, so Screen, time and scroll tells them and lets them say no.');
-    expect(rest.textContent).toContain('Asks less than the EU · your business is in the EU');
+    // The chip leaves the region out: the server's line above says where the business is.
+    expect(rest.textContent).toContain('Asks less than the EU');
+    expect(rest.textContent).not.toContain('your business is in');
     expect(rest.textContent).toMatch(/Lowered by Sam Whitlow on /);
     expect(screen.getByText(/^EU and EEA\. That covers private addresses/)).toBeDefined();
   });
