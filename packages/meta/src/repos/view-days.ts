@@ -12,7 +12,9 @@
  * zero is refused: on MySQL an UPDATE that changes nothing reports no row,
  * and the INSERT after it would meet the key.
  *
- * Read by the staff views route, a day range at a time, and swept daily by
+ * Read by the staff views route, a day range at a time; summed over every
+ * install by the analytics read ({@link ViewDaysRepo.kindsIn},
+ * {@link ViewDaysRepo.series}, {@link ViewDaysRepo.tops}); swept daily by
  * the keeping setting.
  */
 import type { MetaDb } from '../connect.js';
@@ -35,6 +37,30 @@ export interface ViewDayCount {
 
 /** One stored day of one thing. */
 export type ViewDayRow = ViewDayCount;
+
+/** An install and a kind that have rows in a range, and one place of them when narrowed to it: what the analytics read decides on. */
+export interface ViewInstallKind {
+  installId: string;
+  kind: string;
+  /** One place alone; absent: every place. */
+  place?: string | undefined;
+}
+
+/** A day's views of one kind, summed over the installs asked about. */
+export interface ViewSeriesPoint {
+  day: string;
+  kind: string;
+  views: number;
+}
+
+/** One thing's views over a range, summed over its days, and over its places unless kept apart (`place` is then `''`). */
+export interface ViewTop {
+  installId: string;
+  kind: string;
+  thing: string;
+  place: string;
+  views: number;
+}
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -101,6 +127,89 @@ export function viewDaysRepo(meta: MetaDb) {
       const rows = await query.orderBy('day').orderBy('thing').orderBy('place').execute();
       // A bigint comes back as text on Postgres.
       return rows.map((row) => ({ ...row, views: Number(row.views) }));
+    },
+
+    /** Every install and kind with a row from `from` to `to` (days, both included). */
+    async kindsIn(opts: { from: string; to: string }): Promise<ViewInstallKind[]> {
+      return db
+        .selectFrom(table)
+        .select(['installId', 'kind'])
+        .distinct()
+        .where('day', '>=', opts.from)
+        .where('day', '<=', opts.to)
+        .orderBy('installId')
+        .orderBy('kind')
+        .execute();
+    },
+
+    /** The places one install's kind has rows at, from `from` to `to`. */
+    async placesIn(opts: { from: string; to: string; installId: string; kind: string }): Promise<string[]> {
+      const rows = await db
+        .selectFrom(table)
+        .select('place')
+        .distinct()
+        .where('installId', '=', opts.installId)
+        .where('kind', '=', opts.kind)
+        .where('day', '>=', opts.from)
+        .where('day', '<=', opts.to)
+        .orderBy('place')
+        .execute();
+      return rows.map((row) => row.place);
+    },
+
+    /** Each day's views per kind, from `from` to `to`, over the installs, kinds and places named (none named: none read). */
+    async series(opts: { from: string; to: string; of: readonly ViewInstallKind[] }): Promise<ViewSeriesPoint[]> {
+      if (opts.of.length === 0) return [];
+      const rows = await db
+        .selectFrom(table)
+        .select((eb) => ['day', 'kind', eb.fn.sum<number | string>('views').as('views')])
+        .where('day', '>=', opts.from)
+        .where('day', '<=', opts.to)
+        .where((eb) => eb.or(opts.of.map((one) => eb.and([eb('installId', '=', one.installId), eb('kind', '=', one.kind), ...(one.place === undefined ? [] : [eb('place', '=', one.place)])]))))
+        .groupBy(['day', 'kind'])
+        .orderBy('day')
+        .orderBy('kind')
+        .execute();
+      // A sum comes back as text on Postgres and MySQL.
+      return rows.map((row) => ({ day: row.day, kind: row.kind, views: Number(row.views) }));
+    },
+
+    /** One kind's most seen things from `from` to `to`, most first (a tie by install, then thing), over the installs and places named. */
+    async tops(opts: { from: string; to: string; kind: string; of: readonly ViewInstallKind[]; limit: number; byPlace?: boolean | undefined }): Promise<ViewTop[]> {
+      const of = opts.of.filter((one) => one.kind === opts.kind);
+      if (of.length === 0 || opts.limit < 1) return [];
+      if (opts.byPlace === true) {
+        // A thing is a key of its place (a row of its table): never summed with another place's thing of the same key.
+        const rows = await db
+          .selectFrom(table)
+          .select((eb) => ['installId', 'kind', 'thing', 'place', eb.fn.sum<number | string>('views').as('views')])
+          .where('day', '>=', opts.from)
+          .where('day', '<=', opts.to)
+          .where('kind', '=', opts.kind)
+          .where((eb) => eb.or(of.map((one) => eb.and([eb('installId', '=', one.installId), ...(one.place === undefined ? [] : [eb('place', '=', one.place)])]))))
+          .groupBy(['installId', 'kind', 'thing', 'place'])
+          .orderBy('views', 'desc')
+          .orderBy('installId')
+          .orderBy('place')
+          .orderBy('thing')
+          .limit(opts.limit)
+          .execute();
+        return rows.map((row) => ({ installId: row.installId, kind: row.kind, thing: row.thing, place: row.place, views: Number(row.views) }));
+      }
+      const rows = await db
+        .selectFrom(table)
+        .select((eb) => ['installId', 'kind', 'thing', eb.fn.sum<number | string>('views').as('views')])
+        .where('day', '>=', opts.from)
+        .where('day', '<=', opts.to)
+        .where('kind', '=', opts.kind)
+        .where((eb) => eb.or(of.map((one) => eb.and([eb('installId', '=', one.installId), ...(one.place === undefined ? [] : [eb('place', '=', one.place)])]))))
+        .groupBy(['installId', 'kind', 'thing'])
+        .orderBy('views', 'desc')
+        .orderBy('installId')
+        .orderBy('thing')
+        .limit(opts.limit)
+        .execute();
+      return rows.map((row) => ({ installId: row.installId, kind: row.kind, thing: row.thing, place: '', views: Number(row.views) }));
     },
 
     /** The daily sweep: every day before `day` (`YYYY-MM-DD`). Answers how many rows went. */

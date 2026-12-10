@@ -2976,6 +2976,22 @@ export interface AdminiumViewDaysTable {
   views: number;
 }
 
+/**
+ * Wave 0165 — what one door's counted views were, per day, by one dimension (plan 89 N6): `source` (the site a visitor
+ * came from, folded), `utm_source`, `utm_medium`, `utm_campaign`; each view measured writes one value per dimension.
+ */
+export interface AdminiumViewFacetsTable {
+  installId: string;
+  kind: string;
+  /** The public place: `pages`, `forms`, `site:<app>`, `app:<app>`. */
+  door: string;
+  /** `YYYY-MM-DD`, in the business's time zone. */
+  day: string;
+  dim: string;
+  value: string;
+  views: number;
+}
+
 /** Wave 0097 — a visitor who said yes to "Per visitor": a keyed hash of their cookie's random id, never the id. */
 export interface AdminiumVisitorsTable {
   id: string;
@@ -3319,6 +3335,7 @@ export interface MetaDB {
   adminium_chat_ai_days: AdminiumChatAiDaysTable;
   adminium_chat_ai_addresses: AdminiumChatAiAddressesTable;
   adminium_view_days: AdminiumViewDaysTable;
+  adminium_view_facets: AdminiumViewFacetsTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3470,6 +3487,7 @@ export const META_TABLE_NAMES = [
   'adminium_chat_ai_days',
   'adminium_chat_ai_addresses',
   'adminium_view_days',
+  'adminium_view_facets',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',

@@ -22,6 +22,7 @@ import {
 import { permissionsRepo } from './repos/permissions.js';
 import { rolesRepo, type Role } from './repos/roles.js';
 import { settingsRepo } from './repos/settings.js';
+import { freshTracking, trackingFromOldLevel } from './schema/analytics-tracking.js';
 import { usersRepo, type User } from './repos/users.js';
 import { isDuplicateKeyError, packJson } from './repos/util.js';
 import { consumeSetupToken, type SetupTokenProof } from './setup-token.js';
@@ -257,6 +258,7 @@ export async function seedBuiltinRoles(meta: MetaDb, at: number = Date.now()): P
  */
 export async function seedSystemSettings(meta: MetaDb, at: number = Date.now()): Promise<void> {
   const settings = settingsRepo(meta);
+  await seedTracking(meta, (await settings.get('system.bootstrappedAt')) === null, at);
   if ((await settings.get('system.instanceId')) === null) {
     await settings.set('system.instanceId', randomUUID(), { at });
   }
@@ -264,6 +266,33 @@ export async function seedSystemSettings(meta: MetaDb, at: number = Date.now()):
     await settings.set('system.bootstrappedAt', at, { at });
     await settings.set('system.configVersion', 1, { at });
   }
+}
+
+/**
+ * What is counted, written once (`analytics-tracking.ts`): a fresh install starts on the full Counts preset; a server
+ * updated from before the setting starts with exactly what it counted before. Never touched again once written.
+ */
+async function seedTracking(meta: MetaDb, fresh: boolean, at: number): Promise<void> {
+  const held = await meta.db.selectFrom('adminium_settings').select('key').where('key', '=', 'analytics.tracking').executeTakeFirst();
+  if (held !== undefined) return;
+  const settings = settingsRepo(meta);
+  if (fresh) {
+    await settings.set('analytics.tracking', freshTracking(at), { at });
+    return;
+  }
+  const levelRow = await meta.db.selectFrom('adminium_settings').select('updatedAt').where('key', '=', 'privacy.tracking').executeTakeFirst();
+  const level = await settings.get('privacy.tracking');
+  await settings.set(
+    'analytics.tracking',
+    trackingFromOldLevel({
+      level,
+      viewCountsMonths: await settings.get('privacy.viewCountsMonths'),
+      visitsMonths: await settings.get('privacy.visitsMonths'),
+      countingSince: await settings.get('privacy.countingSince'),
+      visitorSince: level === 'visitor' && levelRow !== undefined ? Number(levelRow.updatedAt) : null,
+    }),
+    { at },
+  );
 }
 
 export interface FirstRunResult {

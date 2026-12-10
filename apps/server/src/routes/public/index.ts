@@ -104,6 +104,7 @@ import {
   type PublicViews,
 } from '../../public-api/runtime.js';
 import { publicConfigOf, type CompiledResource, type CompiledScope, type PublicAction, type ScopeChild } from '../../public-api/scope.js';
+import { appDoor, type ViewCounter } from '../../views/counter.js';
 import { foreignKeyOf, judgeAgrees, judgeCounts, judgeReadable, judgeSumMax, TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
 import type { TreeNode, TreeOutcome, TreePath, TreeReplay, TreeWritten } from '../../crud/write-tree.js';
@@ -399,6 +400,8 @@ export interface PublicRoutesDeps {
   uploads?: { store: PublicUploads; columns: ColumnUploads } | undefined;
   /** The bin a removed row's files go to, as a staff delete sends them; absent, only the row goes. */
   files?: Pick<FileReconciler, 'trashForRecord'> | undefined;
+  /** Looks at the rows of an entry marked `counted` are counted (`views/counter.ts`); absent, nothing is counted. */
+  counter?: ViewCounter | undefined;
 }
 
 /**
@@ -1004,6 +1007,20 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const surfaceMembers = surfaceMembersRepo(meta);
   /** The customer surface each request on an app's key is on, as the gate found it. */
   const requestSurfaces = new WeakMap<FastifyRequest, RequestSurface>();
+  /**
+   * A look at one row of an entry marked `counted` (plan 89 V2, kind `row-view`), once the row was found: only from
+   * the app's own customer side (`Sec-Fetch-Site: same-origin`) on a host one of its surfaces answers, at the app's
+   * door, with the row's table as its place and the row's key as the thing (one past 64 characters is not counted).
+   * The counter decides the rest: what Tracking counts at the app, bots, prefetches, a repeat within 30 minutes.
+   */
+  const countRowView = (request: FastifyRequest, id: string, resource: CompiledResource, tableId: string): void => {
+    if (deps.counter === undefined || resource.counted === null || resource.counted === undefined) return;
+    if (request.headers['sec-fetch-site'] !== 'same-origin') return;
+    const onSurface = requestSurfaces.get(request);
+    if (onSurface === undefined || onSurface.surface === null || onSurface.installId === null) return;
+    const appKey = onSurface.address.split('~')[0] ?? onSurface.address;
+    deps.counter.count({ installId: onSurface.installId, kind: 'row-view', thing: id, place: tableId, door: appDoor(appKey), request });
+  };
   /**
    * A request the gate let through a surface that keeps this visitor out of
    * its ordinary entries: `closed` (switched off, or gone: only a door kept
@@ -2745,6 +2762,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
 
         await touchKey(ok.key.keyId);
+        countRowView(request, request.params.id, found.resource, found.table.id);
         await withheld.prepare(found.db, [row]);
         // An order whose price an add-on lowers says which reductions it took, as its save said: read off the rows kept for it.
         return reply.send({ data: wallTimesAsInstants(withheld.apply(row), found.table.columns, found.dialect), ...(await storedAs(request, found, pk)) });

@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A LOOK AT ONE ROW COUNTED (plan 89 V2, `publicAccess.counted`), over the wire, on every source engine this run can
+ * reach: a read of one row of a counted entry, from the app's own customer side (`Sec-Fetch-Site: same-origin`) on a
+ * host its surface answers, is counted once per network in thirty minutes as kind `row-view`, at the app's door, with
+ * the row's table as its place; the Analytics read shows it to the Super Admin. A row not found, a list, an entry not
+ * marked, a read from another site or from a host no surface answers, and Tracking with views off count nothing.
+ */
+import { rolesRepo, settingsRepo, trackingWith, usersRepo, viewDaysRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { VIEW_COUNTS_FLUSH_NAME } from '../src/views/wiring.js';
+import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
+import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+
+const id = { ref: 'id', type: 'int', role: 'pk' };
+const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+function shopManifest(): Record<string, unknown> {
+  return {
+    ...invoicingManifest([
+      { ref: 'products', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+      { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
+    ]),
+    compatibility: { minAdminiumVersion: '0.3.97' },
+    pages: [{ ref: 'studio-products', template: 'page-crud', title: { key: 't', fallback: 'Products' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'products' } }],
+    publicAccess: [
+      { table: 'products', methods: ['GET'], select: ['id', 'title'], counted: 'Products' },
+      { table: 'notices', methods: ['GET'], select: ['id', 'title'] },
+    ],
+    frontends: [
+      { side: 'staff', kind: 'spa', entry: 'index.html' },
+      { side: 'customer', kind: 'spa', entry: 'index.html' },
+    ],
+  };
+}
+
+describe.each(LEGS)('a counted public read — %s', (dialect, available) => {
+  let h: InvoicingHarness & { reply: Record<string, unknown> };
+  let served: Served;
+  let cookie = '';
+  let ip = 0;
+  const from = () => {
+    ip += 1;
+    return `10.7.${String((ip >> 8) & 255)}.${String(ip & 255)}`;
+  };
+  const read = (path: string, opts: { host?: string; site?: string | null; address?: string } = {}) =>
+    served.composed.app.inject({
+      method: 'GET',
+      url: `/api/v1/public/records/${path}`,
+      remoteAddress: opts.address ?? from(),
+      headers: served.headers(undefined, {
+        'user-agent': CHROME,
+        host: opts.host ?? 'shop.example',
+        ...(opts.site === null ? {} : { 'sec-fetch-site': opts.site ?? 'same-origin' }),
+      }),
+    });
+  const flush = async () => served.composed.jobs.scheduler.trigger(VIEW_COUNTS_FLUSH_NAME);
+  const counted = async () => (await h.meta.db.selectFrom('adminium_view_days').selectAll().where('kind', '=', 'row-view').execute()).map((row) => ({ thing: row.thing, place: row.place, views: Number(row.views) }));
+
+  beforeAll(async () => {
+    if (!available) return;
+    h = await installInvoicing(dialect, shopManifest(), undefined, { 'customer/index.html': '<!doctype html><html><body data-side="customer"></body></html>' });
+    await h.rows(`insert into ${h.real('products')} (title) values ('Mug')`);
+    await h.rows(`insert into ${h.real('products')} (title) values ('Plate')`);
+    await h.rows(`insert into ${h.real('notices')} (title) values ('Legal notice')`);
+    const settings = settingsRepo(h.meta);
+    await settings.set('analytics.tracking', trackingWith(['views', 'source', 'campaign'], Date.now()));
+    await settings.set('surfaces.domains', {
+      'shop.example': { appKey: 'studio', side: 'customer' },
+      // A host whose surface was taken away by hand: it serves nothing.
+      'gone.example': { appKey: 'studio', side: 'customer', surface: 'old' },
+    });
+    served = await servePublic(h, (h.reply['publicAccess'] as { keyId: string }).keyId, { ADMINIUM_DATA_DIR: h.dataDir });
+    const desk = await usersRepo(h.meta).create({ email: 'desk@studio.dev', name: 'Desk', passwordHash: await adminPasswordHash() });
+    await rolesRepo(h.meta).assignToUser(desk.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'desk@studio.dev', password: ADMIN_PASSWORD } });
+    cookie = sessionCookie(login.headers['set-cookie']);
+  }, 120_000);
+
+  afterAll(async () => {
+    if (!available) return;
+    await served.close();
+    await h.close();
+  });
+
+  it.skipIf(!available)('counts a look at a found row from the app\'s own side, once per network in thirty minutes', async () => {
+    const products = h.real('products');
+    for (const address of ['10.8.0.1', '10.8.0.1', '10.8.0.2']) expect((await read(`${products}/1`, { address })).statusCode).toBe(200);
+    expect((await read(`${products}/2`)).statusCode).toBe(200);
+    await flush();
+    const rows = await counted();
+    expect(rows.map((row) => [row.thing, row.views]).sort()).toEqual([
+      ['1', 2],
+      ['2', 1],
+    ]);
+    const place = rows[0]!.place;
+    expect(place).not.toBe('');
+    expect(new Set(rows.map((row) => row.place))).toEqual(new Set([place]));
+
+    // The Analytics read shows it to the Super Admin, kept apart by table.
+    const today = new Date();
+    const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/visitors?from=${day(-1)}&to=${day(1)}&kind=row-view`, headers: { cookie } });
+    expect(res.statusCode, res.body).toBe(200);
+    const data = (res.json() as { data: { tops: { thing: string; place: string; views: number }[]; left: unknown[] } }).data;
+    expect(data.tops.map((one) => [one.thing, one.place, one.views])).toEqual([
+      ['1', place, 2],
+      ['2', place, 1],
+    ]);
+    expect(data.left).toEqual([]);
+  });
+
+  it.skipIf(!available)('counts nothing for a row not found, a list, an entry not marked, another site, no site said, or a host no surface answers', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    const products = h.real('products');
+    expect((await read(`${products}/999`)).statusCode).toBe(404);
+    expect((await read(products)).statusCode).toBe(200);
+    expect((await read(`${h.real('notices')}/1`)).statusCode).toBe(200);
+    expect((await read(`${products}/1`, { site: 'cross-site' })).statusCode).toBe(200);
+    expect((await read(`${products}/1`, { site: null })).statusCode).toBe(200);
+    await read(`${products}/1`, { host: 'gone.example' });
+    await flush();
+    expect(await counted()).toEqual([]);
+  });
+
+  it.skipIf(!available)('takes where a customer came from, noted at the app\'s page, at their first counted look (V3)', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    const address = '10.9.0.1';
+    const html = await served.composed.app.inject({
+      method: 'GET',
+      url: '/?utm_source=Mail&utm_campaign=Winter%20Sale',
+      remoteAddress: address,
+      headers: { host: 'shop.example', 'user-agent': CHROME, 'sec-fetch-mode': 'navigate', accept: 'text/html', referer: 'https://www.google.de/search?q=mug' },
+    });
+    expect(html.statusCode, html.body).toBe(200);
+    expect(html.body).toContain('data-side="customer"');
+    expect((await read(`${h.real('products')}/2`, { address })).statusCode).toBe(200);
+    // Another look of the same browser: counted, its arrival already taken.
+    expect((await read(`${h.real('products')}/1`, { address })).statusCode).toBe(200);
+    await flush();
+    const facets = await h.meta.db.selectFrom('adminium_view_facets').selectAll().orderBy('dim').execute();
+    expect(facets.map((row) => [row.kind, row.door, row.dim, row.value, Number(row.views)])).toEqual([
+      ['row-view', 'app:studio', 'source', 'google', 1],
+      ['row-view', 'app:studio', 'utm_campaign', 'winter sale', 1],
+      ['row-view', 'app:studio', 'utm_medium', '(none)', 1],
+      ['row-view', 'app:studio', 'utm_source', 'mail', 1],
+    ]);
+    // The Analytics read: each dimension's total; a value seen fewer than three times is not named.
+    const today = new Date();
+    const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+    const res = await served.composed.app.inject({ method: 'GET', url: `/api/v1/analytics/visitors?from=${day(-1)}&to=${day(1)}`, headers: { cookie } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((res.json() as { data: { breakdowns: unknown } }).data.breakdowns).toEqual([
+      { dim: 'source', views: 1, values: [] },
+      { dim: 'utm_source', views: 1, values: [] },
+      { dim: 'utm_medium', views: 1, values: [] },
+      { dim: 'utm_campaign', views: 1, values: [] },
+    ]);
+    await h.meta.db.deleteFrom('adminium_view_facets').execute();
+  });
+
+  it.skipIf(!available)('counts nothing while Tracking counts no views', async () => {
+    await h.meta.db.deleteFrom('adminium_view_days').execute();
+    await settingsRepo(h.meta).set('analytics.tracking', trackingWith([], null));
+    await flush();
+    expect((await read(`${h.real('products')}/1`)).statusCode).toBe(200);
+    await flush();
+    expect(await viewDaysRepo(h.meta).kindsIn({ from: '2000-01-01', to: '2100-01-01' })).toEqual([]);
+  });
+});

@@ -42,7 +42,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 import { localeFromTag } from '@adminium/i18n';
 import { createServerI18n } from '@adminium/i18n/server';
-import { BANNER_LOCALES, settingsRepo, visitorsRepo, type BannerLocale, type MetaDb } from '@adminium/meta';
+import { BANNER_LOCALES, oldLevelOf, settingsRepo, visitorsRepo, type BannerLocale, type MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { deriveKey } from '../config/secrets.js';
@@ -272,8 +272,12 @@ export async function bannerWords(meta: MetaDb, language: BannerLocale): Promise
  * that ended (going down deleted every visitor) and names nobody.
  */
 export async function visitorSince(meta: MetaDb): Promise<number | null> {
+  const tracking = await settingsRepo(meta).get('analytics.tracking');
+  if (oldLevelOf(tracking) !== 'visitor') return null;
+  // When remembering visitors was last turned on; a server updated from the old level dates it by that level's row.
+  const since = tracking.signals.perVisitor.on ? tracking.signals.perVisitor.since : null;
+  if (since !== null) return since;
   const row = await meta.db.selectFrom('adminium_settings').select('updatedAt').where('key', '=', 'privacy.tracking').executeTakeFirst();
-  if ((await settingsRepo(meta).get('privacy.tracking')) !== 'visitor') return null;
   return row === undefined ? 0 : Number(row.updatedAt);
 }
 

@@ -13,7 +13,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { viewDaysRepo, visitorsRepo, type VisitInput } from '@adminium/meta';
+import { trackingWith, viewDaysRepo, visitorsRepo, type VisitInput } from '@adminium/meta';
 
 import { BOT_MARKERS, isKnownBot, isPrefetch } from '../src/views/bots.js';
 import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, type CountInput } from '../src/views/counter.js';
@@ -313,7 +313,7 @@ describe('the view counter', () => {
     views.count({ installId: INSTALL, kind: 'page', thing: '8', request: req('198.51.100.1') });
     await expect(views.flush()).resolves.toBeUndefined();
     expect(errors).toHaveLength(1);
-    expect(views.pending()).toEqual({ counts: 0, visits: 0 });
+    expect(views.pending()).toEqual({ counts: 0, visits: 0, facets: 0 });
     // A request with nothing a counter can read still never throws into the door.
     expect(() => views.count({ installId: INSTALL, kind: 'page', thing: '7', request: { ip: undefined as never, headers: {} } })).not.toThrow();
   });
@@ -341,7 +341,28 @@ describe('the view counter', () => {
     const anonymous = counter();
     await anonymous.refresh();
     anonymous.count({ installId: INSTALL, kind: 'form-page', thing: '41', request: req('198.51.100.1') });
-    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0 });
+    expect(anonymous.pending()).toEqual({ counts: 1, visits: 0, facets: 0 });
+  });
+
+  it('counts a site\'s page at the site\'s own door, never with no door, never as a visit, and not where that site is off', async () => {
+    level = 'visitor';
+    const views = counter({ visitor: 'v'.repeat(64) });
+    await views.refresh();
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:bakery', request: req('198.51.100.1') });
+    // No door named: a site's page says none of its own, so nothing.
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'home', request: req('198.51.100.2') });
+    // Views off at one site alone.
+    const tracking = trackingWith(['views', 'perVisitor'], T0);
+    views.setTracking({ ...tracking, doors: { 'site:closed': { views: { on: false } } } });
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'menu', door: 'site:closed', request: req('198.51.100.3') });
+    views.count({ installId: INSTALL, kind: 'site-page', thing: 'about', door: 'site:bakery', request: req('198.51.100.3') });
+    expect(views.pending()).toEqual({ counts: 2, visits: 0, facets: 0 });
+    await views.flush();
+    expect(written.map((one) => [one.kind, one.thing])).toEqual([
+      ['site-page', 'menu'],
+      ['site-page', 'about'],
+    ]);
+    expect(visits).toEqual([]);
   });
 });
 

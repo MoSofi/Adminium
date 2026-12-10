@@ -365,6 +365,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // What an app's site shows: the public API never serves it (no key of that name is made), only the site door reads it
   // (sites/scope.ts).
   'publicAccess.site',
+  // A look at one row counted for the Visitors tab: the public record read counts it (routes/public `GET /public/records/:ref/:id`).
+  'publicAccess.counted',
   // An add-on's live chat: its tables are written by the chat door alone (routes/chat-door, chat/store.ts).
   'addOn.chat',
   // A kind's consent purpose and a survey's link: read by the outbox sender (outbox/sender.ts `prepare`, outbox/survey-link.ts).

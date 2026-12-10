@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteMetaDb, firstRun, settingsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../src/consent/keys.js';
+import { withLevel, writeTracking } from '../src/views/tracking.js';
 
 import {
   bannerLocaleOf,
@@ -156,7 +157,7 @@ for (const engine of META_ENGINES) {
       handle = await engine.make();
       at = T0;
       // "Per visitor" switched on a moment before.
-      await settingsRepo(handle.meta).set('privacy.tracking', 'visitor', { updatedBy: null, at: T0 - 60_000 });
+      await writeTracking(handle.meta, withLevel(await settingsRepo(handle.meta).get('analytics.tracking'), 'visitor'), { by: null, at: T0 - 60_000 });
     });
     afterEach(async () => {
       await handle.destroy();

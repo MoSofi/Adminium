@@ -75,7 +75,7 @@ import { WEBSITES_MAX } from '@adminium/add-on-contracts/forms/websites';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { PRIVACY_EXPORT_REF, logOpens, privacyExportMark } from '../../crud/read-log-door.js';
-import { BANNER_LOCALES, filesRepo, signInNameOf, isHttpsPageUrl, privacyExportsRepo, settingsRepo, usersRepo, type EnqueueJobInput, type MetaDb, type PrivacyExport, type SettingKey } from '@adminium/meta';
+import { BANNER_LOCALES, filesRepo, signInNameOf, isHttpsPageUrl, privacyExportsRepo, settingsRepo, usersRepo, type EnqueueJobInput, type AnalyticsTracking, type MetaDb, type PrivacyExport, type SettingKey, type TrackingMonths } from '@adminium/meta';
 
 import { audited } from '../../audit/coverage.js';
 import { AddressKeysLockedError, type ConsentService } from '../../consent/index.js';
@@ -94,8 +94,7 @@ import { peopleFoundNotice } from '../../leads/notice.js';
 import type { AnswerFilesRemover } from '../../forms/answers.js';
 import { countsOf, PHONE_SUBJECT, PRIVACY_EXPORT_KIND, personHash } from '../../privacy/export.js';
 import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING_ROWS, keepingRows, shippingLabelsKeeping } from '../../privacy/keeping.js';
-import type { TrackingLevel } from '../../views/level.js';
-import { changeCounting, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
+import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
@@ -165,7 +164,7 @@ export interface PrivacyRoutesDeps {
   /** A phone number's text records, for an erasure (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
   /** The view counter of this process: told a new level at once (`views/counter.ts`). */
-  counting?: { setLevel: (level: TrackingLevel) => void } | undefined;
+  counting?: { setTracking: (tracking: AnalyticsTracking) => void } | undefined;
 }
 
 /** One plain e-mail address, as the DPO contact setting takes it. */
@@ -434,10 +433,11 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         }
         const at = app.rbac.now();
         const before: Record<string, unknown> = {};
-        for (const change of changes) {
-          before[change.key] = await settings.get(change.setting);
-          await settings.set(change.setting as 'privacy.viewCountsMonths', change.months, { updatedBy: actingUserId(request), at });
-        }
+        for (const change of changes) before[change.key] = await settings.get(change.setting);
+        // Both rows are the keeping of a measure: written through the one writer of what is counted (`views/tracking.ts`).
+        const months = (setting: SettingKey): TrackingMonths | undefined => changes.find((change) => change.setting === setting)?.months as TrackingMonths | undefined;
+        const written = await changeKeeping(meta, { views: months('privacy.viewCountsMonths'), perVisitor: months('privacy.visitsMonths') }, { by: actingUserId(request), at });
+        deps.counting?.setTracking(written.after);
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.keeping.update', changes: { before, after: Object.fromEntries(changes.map((change) => [change.key, change.months])) } });
         return keepingNow();
       },
@@ -463,7 +463,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof PerVisitorNeedsNotice) throw new AppError(409, 'PER_VISITOR_NEEDS_NOTICE', error.message, { field: 'level' });
           throw error;
         }
-        deps.counting?.setLevel(change.after);
+        deps.counting?.setTracking(await settingsRepo(meta).get('analytics.tracking'));
         // One entry: the levels, whether the words changed, and what going down deleted (counts, never an id).
         await app.rbac.audit(request, {
           category: 'settings',

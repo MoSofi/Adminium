@@ -149,6 +149,8 @@ import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
 import { viewCountsRoutes } from './routes/view-counts/index.js';
 import { startCountryTable } from './views/geo.js';
+import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
+import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
 import { chatDoorRoutes } from './routes/chat-door/index.js';
@@ -2971,6 +2973,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log });
   // The country table, read and checked whole once (plan 89 S1): a missing or damaged one is said here, once.
   startCountryTable(app.log);
+  // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
+  if (!app.hasDecorator('noteArrival')) app.decorate('noteArrival', ((request, doors) => counting.arrivals.note(request, doors)) satisfies NoteArrival);
   const publicGate = createPublicApiGate({
     read: async () => {
       await watchPublicRevision();
@@ -3494,6 +3498,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(viewsRoutes({ meta }));
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));
+      // Every install's counts at once, for the Analytics place (plan 89 V0).
+      await api.register(analyticsVisitorsRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));
       // Managing the public surface. Always registered, even when the public
@@ -4837,6 +4843,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       secret: env.ADMINIUM_SECRET,
       writes: recordWrites,
       storage,
+      views: counting.counter,
     }),
   );
   // The customer sides that read pages the old way on a server with sites, for Studio to name (`landing/format-notes.ts`).
@@ -5080,6 +5087,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         uploads: { store: publicUploads, columns: columnUploads },
         // A guest's own draft removed through its link: its files to the bin, as a staff delete sends them.
         files: fileReconciler,
+        // A look at one row of an entry marked `counted`, for the Visitors tab.
+        counter: counting.counter,
       }));
       },
       { prefix: API_PREFIX },

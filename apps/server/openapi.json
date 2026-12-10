@@ -159119,6 +159119,374 @@
         }
       }
     },
+    "/api/v1/analytics/visitors": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "installId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "page",
+                "form-page",
+                "form-opened",
+                "form-sent",
+                "site-page",
+                "row-view"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "in": "query",
+            "name": "top",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "countingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "measures": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "views",
+                                  "visitors",
+                                  "source",
+                                  "campaign",
+                                  "country",
+                                  "device",
+                                  "language",
+                                  "referrer",
+                                  "measure",
+                                  "clicks",
+                                  "appScreens",
+                                  "perVisitor",
+                                  "customer"
+                                ]
+                              },
+                              "on": {
+                                "type": "boolean"
+                              },
+                              "since": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "on",
+                              "since"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "page",
+                                  "form-page",
+                                  "form-opened",
+                                  "form-sent",
+                                  "site-page",
+                                  "row-view"
+                                ]
+                              },
+                              "views": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "views"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "series": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "page",
+                                  "form-page",
+                                  "form-opened",
+                                  "form-sent",
+                                  "site-page",
+                                  "row-view"
+                                ]
+                              },
+                              "views": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "kind",
+                              "views"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tops": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "page",
+                                  "form-page",
+                                  "form-opened",
+                                  "form-sent",
+                                  "site-page",
+                                  "row-view"
+                                ]
+                              },
+                              "installId": {
+                                "type": "string"
+                              },
+                              "thing": {
+                                "type": "string"
+                              },
+                              "place": {
+                                "type": "string"
+                              },
+                              "views": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "installId",
+                              "thing",
+                              "place",
+                              "views"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "installs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "installId": {
+                                "type": "string"
+                              },
+                              "key": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "app",
+                                      "add-on"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "installId",
+                              "key",
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "left": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "installId": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "page",
+                                  "form-page",
+                                  "form-opened",
+                                  "form-sent",
+                                  "site-page",
+                                  "row-view"
+                                ]
+                              },
+                              "place": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "no-read",
+                                  "row-limit",
+                                  "read-logged"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "installId",
+                              "kind",
+                              "place",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "breakdowns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "dim": {
+                                "type": "string",
+                                "enum": [
+                                  "source",
+                                  "utm_source",
+                                  "utm_medium",
+                                  "utm_campaign"
+                                ]
+                              },
+                              "views": {
+                                "type": "number"
+                              },
+                              "values": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string"
+                                    },
+                                    "views": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "views"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "dim",
+                              "views",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "countingSince",
+                        "measures",
+                        "totals",
+                        "series",
+                        "tops",
+                        "installs",
+                        "left",
+                        "breakdowns"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/views/{pageId}/layout": {
       "put": {
         "requestBody": {
