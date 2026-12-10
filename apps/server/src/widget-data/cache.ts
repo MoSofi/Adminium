@@ -47,10 +47,25 @@ export class WidgetDataCache {
   readonly #ttlMs: number;
   readonly #now: () => number;
   readonly #entries = new Map<string, CacheEntry>();
+  /** When each table was last written through this process (`${connectionId}:${tableId}`), for the nightly Insights job. */
+  readonly #written = new Map<string, number>();
+  /** Since when {@link writtenSince} knows: a write before this process started is not known. */
+  readonly startedAt: number;
 
   constructor(opts: { ttlMs?: number | undefined; now?: (() => number) | undefined } = {}) {
     this.#ttlMs = opts.ttlMs ?? WIDGET_CACHE_TTL_MS;
     this.#now = opts.now ?? Date.now;
+    this.startedAt = this.#now();
+  }
+
+  /**
+   * Whether the table was written through Adminium since `since`; null when
+   * this process cannot say (it started after `since`). A write the
+   * database's own application made is never seen here.
+   */
+  writtenSince(connectionId: string, tableId: string, since: number): boolean | null {
+    if (since < this.startedAt) return null;
+    return (this.#written.get(`${connectionId}:${tableId}`) ?? -1) >= since;
   }
 
   get(key: string): unknown | undefined {
@@ -80,6 +95,7 @@ export class WidgetDataCache {
   /** Drop every cached result over one table (CRUD mutation invalidation). */
   invalidateTable(connectionId: string, tableId: string): void {
     const tableKey = `${connectionId}:${tableId}`;
+    this.#written.set(tableKey, this.#now());
     for (const [key, entry] of this.#entries) {
       if (entry.tableKeys.includes(tableKey)) this.#entries.delete(key);
     }

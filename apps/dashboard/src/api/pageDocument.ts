@@ -144,7 +144,7 @@ export function extractBindings(page: PageEnvelope): ExtractedBindings {
   const layout = pageLayoutSchema.safeParse(page.config['layout']);
   if (!layout.success) return { requests, invalid, tooNew };
   for (const item of layout.data.items) {
-    const binding = item.config['binding'];
+    const binding = item.config['binding'] ?? insightsBindingOf(page, item.widget);
     if (binding === undefined) continue;
     // Written by a newer build: read here, it would be read without the words this build does not know.
     if (descriptorTooNew(binding)) {
@@ -159,6 +159,16 @@ export function extractBindings(page: PageEnvelope): ExtractedBindings {
     }
   }
   return { requests, invalid, tooNew };
+}
+
+/**
+ * An Insights card bound to nothing reads its own board's lines (plan 89 D4):
+ * which figures moved most, the server's nightly choice, each read as the
+ * person looking. A card with a binding of its own keeps it.
+ */
+function insightsBindingOf(page: PageEnvelope, widget: string): unknown {
+  if (widget !== 'auto-insights') return undefined;
+  return { v: 2, kind: 'insights', connectionId: page.source.connectionId ?? '', source: { name: '' }, shape: 'record-list', insights: { page: page.id } };
 }
 
 /** Whether the page's layout carries the day control (`toolbar.day`). */

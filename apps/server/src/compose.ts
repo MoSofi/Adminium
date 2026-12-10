@@ -352,6 +352,7 @@ import {
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
 import { scanDueSchedules } from './automations/schedule.js';
+import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
 import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
 import {
   SCHEDULED_REPORTS_POLL_CRON,
@@ -2783,6 +2784,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: FIGURE_SCAN_JITTER_MS },
   );
+
+  // The Insights cards' lines, read once a night over the boards shown lately (`jobs/insights.ts`).
+  registerInsightsHandler(jobs.registry, { meta, manager, written: widgetDataCache });
+  jobs.scheduler.registerSchedule(INSIGHTS_SCHEDULE_NAME, insightsCron(), async () => jobs.enqueue({ kind: INSIGHTS_JOB_KIND, payload: {}, dedupeKey: INSIGHTS_SCHEDULE_NAME, maxAttempts: 1 }));
 
   const undoStore = new UndoStore();
 

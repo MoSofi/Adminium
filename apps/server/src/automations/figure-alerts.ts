@@ -47,7 +47,6 @@ import {
   automationsRepo,
   connectionTenantConfig,
   jobsRepo,
-  settingsRepo,
   usersRepo,
   type Automation,
   type AutomationFigureState,
@@ -60,18 +59,11 @@ import {
 import { z } from 'zod';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import type { Row } from '../crud/mask.js';
-import { readViewOf } from '../crud/read-view.js';
-import { rowLimitContextOf, rowTestOf } from '../crud/row-limit-context.js';
 import { venueClock } from '../crud/venue-time.js';
-import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { AppError, ForbiddenError } from '../errors.js';
 import type { JobHandlerContext, JobRegistry } from '../jobs/registry.js';
 import { notify, type NotificationPublisher } from '../notifications/notify.js';
-import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
-import { compileWidgetQuery, resolveSource } from '../widget-data/compiler.js';
-import { shapeRows } from '../widget-data/shapers.js';
-import { capSqliteFigure, figureLimitOf, readFigure } from '../widget-data/time-limit.js';
+import { LostReadError, readDescriptorAs } from '../widget-data/read-as.js';
 import { scheduleOccurrenceKey } from './events.js';
 import { AUTOMATION_RUN_KIND } from './kinds.js';
 import { nextTickFor } from './schedule.js';
@@ -103,14 +95,6 @@ export const figureCheckPayloadSchema = z.object({
   due: z.number().int(),
 });
 export type FigureCheckPayload = z.infer<typeof figureCheckPayloadSchema>;
-
-/** The figure's read was refused under the saver's grants: the rule is paused at once. */
-class LostReadError extends AppError {
-  override readonly name = 'LostReadError';
-  constructor(message: string) {
-    super(403, 'FIGURE_READ_LOST', message);
-  }
-}
 
 /** How far a rule's checks are put off: the same for a rule every time, a quarter of its interval at most. */
 export function figureJitterMs(ruleId: string, schedule: AutomationSchedule): number {
@@ -188,29 +172,7 @@ export function registerFigureCheckHandler(registry: JobRegistry, deps: FigureCh
 /** The figure a rule watches, as its saver reads it now; null when it has none (the average of no rows). */
 export async function readFigureAs(meta: MetaDb, manager: ConnectionManager, rule: Automation, at: Date): Promise<number | null> {
   if (rule.trigger.kind !== 'figure') throw new Error('readFigureAs: not a figure rule');
-  const connectionId = rule.trigger.connectionId;
-  const descriptor = figureDescriptorOf(rule.trigger);
-  const userId = rule.createdBy as string;
-  const set = await resolvePermissionSet(meta, { kind: 'user', id: userId, label: userId });
-  const view = readViewOf(await loadSnapshotView(meta, connectionId), set);
-  const table = resolveSource(view, descriptor);
-  if (!permissionSetAllows(set, `table:${connectionId}:${table.id}:read`)) throw new LostReadError(`The person who saved this rule can no longer read ${table.id}.`);
-  const reach = await rowLimitContextOf(meta, set, connectionId, view.model, at);
-  const { db, dialect } = await manager.data(connectionId);
-  const compiled = compileWidgetQuery({
-    db,
-    view,
-    descriptor,
-    ...(reach === null ? {} : { rowTestFor: (tableId: string) => rowTestOf(reach, tableId, 'read') }),
-    // Masked, as every read no request asked for: a figure over a personal column is refused.
-    canReadPii: false,
-    dialect,
-    timezone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? undefined,
-    now: () => at,
-  });
-  if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);
-  const read = await readFigure(db, await figureLimitOf(settingsRepo(meta)), compiled);
-  const shaped = shapeRows({ compiled, rows: read.rows as Row[], priorRows: read.priorRows as Row[] | undefined, canReadPii: false, connectionId }) as { value?: unknown };
+  const shaped = (await readDescriptorAs(meta, manager, { userId: rule.createdBy as string, connectionId: rule.trigger.connectionId, descriptor: figureDescriptorOf(rule.trigger), at })) as { value?: unknown };
   return typeof shaped.value === 'number' && Number.isFinite(shaped.value) ? shaped.value : null;
 }
 

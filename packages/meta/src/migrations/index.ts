@@ -161,6 +161,7 @@ import { up as up0160 } from './0160_texts_per_install.js';
 import { up as up0161 } from './0161_legal_texts.js';
 import { up as up0162 } from './0162_landing_v1.js';
 import { up as up0163 } from './0163_figure_alerts.js';
+import { up as up0164 } from './0164_insights.js';
 import { up as up0165 } from './0165_view_facets.js';
 import { up as up0030 } from './0030_report_documents.js';
 
@@ -310,5 +311,6 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0161_legal_texts', up: up0161 },
   { name: '0162_landing_v1', up: up0162 },
   { name: '0163_figure_alerts', up: up0163 },
+  { name: '0164_insights', up: up0164 },
   { name: '0165_view_facets', up: up0165 },
 ];

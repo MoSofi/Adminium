@@ -233,7 +233,7 @@ export const leaveFiguresSchema = z
  * - 1 (or no `v`): everything before plan 89;
  * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
  *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`,
- *   `kind: 'cohort'`, `kind: 'funnel'`.
+ *   `kind: 'cohort'`, `kind: 'funnel'`, `kind: 'insights'`.
  */
 export const DESCRIPTOR_VERSION = 2;
 
@@ -252,7 +252,7 @@ export const queryDescriptorSchema = z.object({
    * read without the word it does not know.
    */
   v: z.number().int().min(1).max(99).optional(),
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort', 'funnel']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort', 'funnel', 'insights']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -458,6 +458,16 @@ export const queryDescriptorSchema = z.object({
    *   when absent).
    */
   funnel: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'insights'` — the board's figures that moved most (the Insights
+   * card): `{ page }`, the board's id. The nightly job picks the lines; each
+   * is read again, as the person looking, when shown, and a figure they may
+   * not read is left out. Answered as a `record-list` of `{ id, icon, tone,
+   * tag, title, score }`; `connectionId` and `source` are not read.
+   *
+   * Its parts are checked by the server (`widget-data/insights.ts`), not here: a browser only passes it on.
+   */
+  insights: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type QueryDescriptor = z.infer<typeof queryDescriptorSchema>;

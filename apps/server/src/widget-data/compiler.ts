@@ -1326,6 +1326,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   if (descriptor.kind === 'funnel' || descriptor.funnel !== undefined) {
     reject('`funnel` belongs to a `funnel` binding, read by its own statement (`widget-data/funnels.ts`).', { kind: descriptor.kind });
   }
+  if (descriptor.kind === 'insights' || descriptor.insights !== undefined) {
+    reject('`insights` belongs to an `insights` binding, answered from the board\'s stored lines (`widget-data/insights.ts`).', { kind: descriptor.kind });
+  }
   if (descriptor.kind === 'cohort' || descriptor.cohort !== undefined) {
     reject('`cohort` belongs to a `cohort` binding, read by its own two statements (`widget-data/cohorts.ts`).', { kind: descriptor.kind });
   }

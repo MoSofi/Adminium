@@ -60,6 +60,7 @@ import { capSqliteFigure, figureLimitOf, readFigure } from '../../widget-data/ti
 import { answerVisitorFigures } from '../../widget-data/visitor-figures.js';
 import { answerCohort } from '../../widget-data/cohorts.js';
 import { answerFunnel } from '../../widget-data/funnels.js';
+import { answerInsights } from '../../widget-data/insights.js';
 import { readsCountedTable } from '../analytics/visitors.js';
 import {
   linkFiltersBody,
@@ -203,6 +204,21 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         if (connectionId !== '') await manager.mustFind(connectionId);
         const timezone = connectionId === '' ? 'UTC' : ((await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC');
         const shaped = await answerVisitorFigures({ descriptor, params: params ?? {}, request, meta, tableKindCheck, timezone, now: deps.now?.() ?? new Date() });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+      /*
+       * The board's figures that moved most: which, the nightly job chose;
+       * each line is this reader's own read of that card, or no line
+       * (`widget-data/insights.ts`).
+       */
+      if (descriptor.kind === 'insights') {
+        const shaped = await answerInsights({
+          descriptor,
+          meta,
+          now: deps.now?.().getTime() ?? Date.now(),
+          canView: async (pageId) => (await request.can(`page:${pageId}:view`)) || (await request.can('system:pages:manage')),
+          read: async (figure) => (await runDescriptor(request, figure, params)).result,
+        });
         return { result: shaped as unknown as ShapedPayload, cached: false };
       }
       await manager.mustFind(connectionId);
