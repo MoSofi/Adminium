@@ -216,11 +216,26 @@ export function visitorsRepo(meta: MetaDb) {
       return { visitors: affected(p.numDeletedRows), visits: affected(v.numDeletedRows) };
     },
 
-    /** A place where remembering visitors was turned off: the visits of those kinds go; the visitors wait for the sweep. */
-    async deleteVisitsOfKinds(kinds: readonly string[]): Promise<number> {
-      if (kinds.length === 0) return 0;
-      const v = await db.deleteFrom(visits).where('kind', 'in', [...kinds]).executeTakeFirst();
-      return affected(v.numDeletedRows);
+    /**
+     * A place where remembering visitors was turned off: the visits of those kinds go (of those installs alone, when
+     * given: an app's door is its installs'); the visitors wait for the sweep.
+     */
+    async deleteVisitsOfKinds(kinds: readonly string[], installIds?: readonly string[]): Promise<number> {
+      if (kinds.length === 0 || installIds?.length === 0) return 0;
+      let deleted = 0;
+      for (const part of installIds === undefined ? [undefined] : chunks(installIds, IN_BATCH)) {
+        let query = db.deleteFrom(visits).where('kind', 'in', [...kinds]);
+        if (part !== undefined) query = query.where('installId', 'in', [...part]);
+        deleted += affected((await query.executeTakeFirst()).numDeletedRows);
+      }
+      return deleted;
+    },
+
+    /** The installs that have visits of these kinds. */
+    async installsWithVisits(kinds: readonly string[]): Promise<string[]> {
+      if (kinds.length === 0) return [];
+      const rows = await db.selectFrom(visits).select('installId').distinct().where('kind', 'in', [...kinds]).execute();
+      return rows.map((row) => row.installId).sort();
     },
 
     /**
