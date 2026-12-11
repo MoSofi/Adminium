@@ -206,8 +206,11 @@ describe('presets', () => {
     const custom = screen.getByTestId('preset-custom');
     expect(custom.getAttribute('aria-checked')).toBe('true');
     expect(custom.textContent).toContain('Per visitor, plus 5 more measures.');
-    expect(custom.textContent).toContain('Different visitors (about), Source sites, Campaign tags, Country, Screen, time and scroll (asks less outside the EU).');
-    await userEvent.click(within(custom).getByRole('button', { name: 'Back to Per visitor' }));
+    // What differs, and the way back, sit on the card beside the radio: a button may not be inside a radio.
+    const card = screen.getByTestId('preset-card-custom');
+    expect(card.textContent).toContain('Different visitors (about), Source sites, Campaign tags, Country, Screen, time and scroll (asks less outside the EU).');
+    expect(within(custom).queryByRole('button')).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Back to Per visitor' }));
     expect(screen.getByTestId('preset-perVisitor').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByTestId('presets-save')).toBeDefined();
   });
