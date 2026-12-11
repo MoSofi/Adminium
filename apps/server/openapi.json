@@ -159552,6 +159552,33 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "checked": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "tag": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "tag",
+                                  "name",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -159559,7 +159586,8 @@
                           "part",
                           "english",
                           "shipped",
-                          "value"
+                          "value",
+                          "checked"
                         ],
                         "additionalProperties": false
                       }

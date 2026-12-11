@@ -34,7 +34,7 @@ import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes, I18N_CHANGED } from '../src/routes/i18n/index.js';
 import { contentHashOf } from '../src/apps/manifest-outbox.js';
 import type { TranslationsFolder } from '../src/translations/folder.js';
-import { KIT_ENGLISH } from '@adminium/legal-kit';
+import { KIT_ENGLISH, kitWords } from '@adminium/legal-kit';
 import { makeEnv, type InjectPayload } from './helpers.js';
 
 interface Harness {
@@ -222,11 +222,14 @@ describe('i18n routes', () => {
     expect(polish.json().language).toEqual({ tag: 'pl-PL', name: 'Polski' });
     expect(polish.json().sentence).toBe(SENTENCE);
     expect(polish.json().words).toHaveLength(Object.keys(KIT_ENGLISH).length);
-    expect(polish.json().words.find((word: { key: string }) => word.key === id)).toEqual({ key: id, part: 'shared', english: KIT_ENGLISH[id], shipped: false, value: null });
+    expect(polish.json().words.find((word: { key: string }) => word.key === id)).toEqual({ key: id, part: 'shared', english: KIT_ENGLISH[id], shipped: false, value: null, checked: { tag: 'de-DE', name: 'Deutsch', value: kitWords('de-DE')[id] } });
     // In a language the kit ships, every word is locked outright, and nobody is asked to answer for one.
     const german = await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=de_DE');
     expect(german.json().sentence).toBeNull();
     expect(german.json().words.every((word: { shipped: boolean }) => word.shipped)).toBe(true);
+    expect(german.json().words.find((word: { key: string }) => word.key === id).value).toBe(kitWords('de-DE')[id]);
+    // Beside a German word, another checked language: French.
+    expect(german.json().words.find((word: { key: string }) => word.key === id).checked.tag).toBe('fr-FR');
     expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL', t.viewer)).statusCode).toBe(403);
     expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=sv_SE')).json().error.code).toBe('ERR_I18N_LANGUAGE');
 
@@ -235,7 +238,8 @@ describe('i18n routes', () => {
     expect((await put({ ...word, sentence: 'I answer for it' })).json().error.code).toBe('ERR_I18N_SENTENCE');
     expect((await put({ ...word, value: 'Otrzymaliśmy {{withdrawal.secret}}' })).json().error.code).toBe('ERR_I18N_INVALID_MESSAGE');
     expect((await put({ ...word, key: 'no.such.word' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
-    const wrote = await put(word);
+    // Typed as people type: case, spaces and a last full stop aside.
+    const wrote = await put({ ...word, sentence: `  ${SENTENCE.toLowerCase()}.` });
     expect(wrote.statusCode).toBe(200);
     expect(wrote.json().version).toBeGreaterThan(0);
     expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL')).json().words.find((one: { key: string }) => one.key === id).value).toBe(word.value);
@@ -254,9 +258,11 @@ describe('i18n routes', () => {
     } as unknown as TranslationsFolder);
     try {
       const listed = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Ashop&locale=pl_PL', headers: asUser(t.admin) });
-      expect(listed.json()).toEqual({ language: { tag: 'pl-PL', name: 'Polski' }, sentence: 'I answer for this locked wording in Polski', words: [{ key: 'notice', part: 'customer', english: 'Our notice', shipped: false, value: null }] });
+      expect(listed.json()).toEqual({ language: { tag: 'pl-PL', name: 'Polski' }, sentence: 'I answer for this locked wording in Polski', words: [{ key: 'notice', part: 'customer', english: 'Our notice', shipped: false, value: null, checked: { tag: 'de-DE', name: 'Deutsch', value: 'Unser Hinweis' } }] });
       const put = (body: Record<string, unknown>) => t.app.inject({ method: 'PUT', url: '/api/v1/i18n/locked', headers: asUser(t.admin), payload: { scope: 'app:shop', locale: 'pl_PL', sentence: 'I answer for this locked wording in Polski', ...body } as InjectPayload });
       expect((await put({ key: 'hello', value: 'Cześć' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
+      const german = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Ashop&locale=de_DE', headers: asUser(t.admin) });
+      expect(german.json().words).toEqual([{ key: 'notice', part: 'customer', english: 'Our notice', shipped: true, value: 'Unser Hinweis', checked: null }]);
       expect((await put({ key: 'notice', value: 'Nasza informacja' })).statusCode).toBe(200);
       const stored = await translationsRepo(t.meta).listBundle('pl_PL', 'customer', { scope: 'app:shop', install: '' });
       expect(stored.map((row) => [row.key, row.value, row.origin])).toEqual([['notice', 'Nasza informacja', 'person']]);

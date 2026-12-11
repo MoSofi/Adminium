@@ -59,6 +59,7 @@ import {
   localesRepo,
   readI18nVersion,
   readScopeVersion,
+  sentenceForComparing,
   settingsRepo,
   parseTranslationScope,
   DEFAULT_TRANSLATION_SCOPE,
@@ -74,9 +75,9 @@ import { TRANSLATION_PARTS, wordProblems } from '../../translations/folder.js';
 import { packageTemplates } from './package-templates.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { instanceLanguages } from '../../i18n/instance-languages.js';
-import { storeLocaleOf, type TranslationsFolder } from '../../translations/folder.js';
+import { storeLocaleOf, type TranslationPart, type TranslationsFolder } from '../../translations/folder.js';
 import { lockOf, lockedSentence } from '../../translations/locks.js';
-import { KIT_ENGLISH, KIT_LEGAL_SCOPE } from '@adminium/legal-kit';
+import { KIT_ENGLISH, KIT_LEGAL_SCOPE, kitWords, type Locale } from '@adminium/legal-kit';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
@@ -435,6 +436,27 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       return { tag, name: language.name, folder, keys: folder.index.locked.map((key) => ({ key, english: '' })) };
     }
 
+    /** A locked word as it ships in the language asked for. */
+    function shippedWord(key: string, part: string, target: { tag: string; folder: TranslationsFolder | null }): string | null {
+      if (target.folder === null) return kitWords(target.tag as Locale)[key] ?? null;
+      return target.folder.words.get(part as TranslationPart)?.get(target.tag)?.get(key) ?? null;
+    }
+
+    /** One shipped language's word beside the English, other than the one asked for: the kit's German, or the package's first. */
+    function checkedWord(key: string, part: string, target: { tag: string; folder: TranslationsFolder | null }): { tag: string; value: string } | null {
+      if (target.folder === null) {
+        const tag = target.tag === 'de-DE' ? 'fr-FR' : 'de-DE';
+        return { tag, value: kitWords(tag)[key] ?? '' };
+      }
+      const files = target.folder.words.get(part as TranslationPart);
+      for (const tag of target.folder.index.languages) {
+        if (tag === target.folder.index.english || tag === target.tag) continue;
+        const value = files?.get(tag)?.get(key);
+        if (value !== undefined) return { tag, value };
+      }
+      return null;
+    }
+
     app.get('/i18n/locked', { schema: { querystring: lockedQuery, response: { 200: lockedReply } } }, async (request) => {
       await requireManage(request);
       const { scope, locale } = request.query;
@@ -443,9 +465,13 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       for (const part of new Set(target.keys.map(({ key }) => lockOf(scope, '', key, target.tag, target.folder)?.part).filter((part): part is string => part !== undefined))) {
         for (const row of await translations.listBundle(storeLocaleOf(target.tag), part, { scope, install: EVERY_INSTALL })) written.set(row.key, row.value);
       }
+      const names = new Map((await instanceLanguages(meta)).languages.map((one) => [one.tag, one.name]));
       const words = target.keys.flatMap(({ key }) => {
         const lock = lockOf(scope, '', key, target.tag, target.folder);
-        return lock === null ? [] : [{ key, part: lock.part, english: lock.english, shipped: lock.shipped, value: written.get(key) ?? null }];
+        if (lock === null) return [];
+        const beside = checkedWord(key, lock.part, target);
+        const value = lock.shipped ? shippedWord(key, lock.part, target) : (written.get(key) ?? null);
+        return [{ key, part: lock.part, english: lock.english, shipped: lock.shipped, value, checked: beside === null ? null : { ...beside, name: names.get(beside.tag) ?? beside.tag } }];
       });
       return {
         language: { tag: target.tag, name: target.name },
@@ -462,7 +488,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       if (lock === null) throw new AppError(422, 'ERR_I18N_NOT_LOCKED', `"${key}" is no locked word of ${scope}: change it where its other words are changed.`);
       if (lock.shipped) throw new AppError(422, 'ERR_I18N_LOCKED', `"${key}" is locked in ${target.name}: it ships in that language, and nobody may change it.`);
       const expected = lockedSentence(lock.kind === 'legal' ? 'legal' : 'package', target.name);
-      if (sentence.trim() !== expected) throw new AppError(422, 'ERR_I18N_SENTENCE', `Type "${expected}" to write it.`);
+      if (sentenceForComparing(sentence) !== sentenceForComparing(expected)) throw new AppError(422, 'ERR_I18N_SENTENCE', `Type "${expected}" to write it.`);
       const checked = wordProblems(value, lock.english, target.tag, 'plain');
       if (checked.errors.length > 0) throw new AppError(422, 'ERR_I18N_INVALID_MESSAGE', checked.errors.join(' '));
       const at = Date.now();

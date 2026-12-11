@@ -349,8 +349,10 @@ export const lockedReply = z.object({
       english: z.string(),
       /** Locked outright: the language ships the word. */
       shipped: z.boolean(),
-      /** What was written here, for every install. */
+      /** The word in this language: as it ships where it is locked, else what a person wrote here (null: nobody yet). */
       value: z.string().nullable(),
+      /** The word in one language that ships it, checked: shown beside the English as a second model. */
+      checked: z.object({ tag: z.string(), name: z.string(), value: z.string() }).nullable(),
     }),
   ),
 });
