@@ -19,12 +19,12 @@ import {
 } from '../src/index.js';
 
 describe('system action key reservation', () => {
-  it('reserves exactly the three remaining deferred-feature keys', () => {
+  it('reserves exactly the remaining deferred-feature keys', () => {
     // `manifests.manage` left this list on 2026-08-29 in the same
     // change that landed the `/api/v1/add-ons` routes enforcing it — which is
     // the rule the list's own docblock states.
     expect([...RESERVED_SYSTEM_ACTION_KEYS].sort()).toEqual(
-      ['sql.run', 'webhooks.manage'].sort(),
+      ['sql.run', 'translations.ai', 'webhooks.manage'].sort(),
     );
   });
 

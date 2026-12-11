@@ -2109,10 +2109,9 @@ function StudioSettingsHub({
           />
         ) : null}
 
-        {/* Same super-admin gate and the same
-            reason: the page renders the 403 state for anyone else, so hiding
-            the cross-link keeps plain admins out of a dead end. */}
-        {isSuperAdmin ? (
+        {/* The page's own key: it renders the 403 state for anyone without it,
+            so hiding the cross-link keeps them out of a dead end. */}
+        {holds('translations.manage') ? (
           <LinkRow
             icon={<Languages />}
             heading={t('studio:settingsHub.translationsCard.heading', 'Languages & translations')}

@@ -127,6 +127,8 @@ const SYSTEM_PERMISSION_META: Record<
   'privacy.records': { label: 'See what is kept and who opened what, and place holds', category: 'workspace' },
   // `data` beside reports: figures about the public pages' visits, read only.
   'analytics.view': { label: 'See visitors and what is counted', category: 'data' },
+  // `workspace`: the words are the workspace's own, as the privacy notice is.
+  'translations.manage': { label: 'Edit, import and export translations', category: 'workspace' },
 };
 
 /** `users.manage` → `system:users:manage` (spells the dot as a colon). */

@@ -98,7 +98,8 @@ export default {
     "privacyManage": "查找、下载和管理某人的数据",
     "privacyPeople": "查找、下载并删除某人的数据",
     "privacyRecords": "查看保留内容和打开记录,并设置删除保留",
-    "analyticsView": "查看访客及统计内容"
+    "analyticsView": "查看访客及统计内容",
+    "translationsManage": "编辑、导入和导出翻译"
   },
   "rename": {
     "failed": "无法重命名该角色",

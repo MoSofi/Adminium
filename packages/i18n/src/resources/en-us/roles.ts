@@ -98,7 +98,8 @@ export default {
     "privacyManage": "Find, download and manage a person’s data",
     "privacyPeople": "Find, download and erase a person’s data",
     "privacyRecords": "See what is kept and who opened what, and place holds",
-    "analyticsView": "See visitors and what is counted"
+    "analyticsView": "See visitors and what is counted",
+    "translationsManage": "Edit, import and export translations"
   },
   "rename": {
     "failed": "Could not rename the role",

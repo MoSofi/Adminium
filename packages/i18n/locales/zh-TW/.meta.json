@@ -30251,6 +30251,10 @@
     "status": "mt",
     "srcHash": "e97b1091d544"
   },
+  "roles.permission.translationsManage": {
+    "status": "mt",
+    "srcHash": "fc92b4a5aa27"
+  },
   "roles.permission.usersManage": {
     "status": "mt",
     "srcHash": "b7ee3c4dd0a4"

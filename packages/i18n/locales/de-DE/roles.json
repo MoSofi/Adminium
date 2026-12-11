@@ -88,7 +88,8 @@
     "privacyManage": "Daten einer Person finden, herunterladen und verwalten",
     "privacyPeople": "Daten einer Person finden, herunterladen und löschen",
     "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen",
-    "analyticsView": "Besucher sehen und was gezählt wird"
+    "analyticsView": "Besucher sehen und was gezählt wird",
+    "translationsManage": "Übersetzungen bearbeiten, importieren und exportieren"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

@@ -120,6 +120,9 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       // and every save on them needs `settings.manage`, so the button would be
       // an offer nothing behind it could honour.
       'assistant.use',
+      // The words: they are the workspace's own, as the pages this role already edits are. A key a later version adds
+      // reaches an existing Admin through the seed ledger.
+      'translations.manage',
     ],
   },
   {

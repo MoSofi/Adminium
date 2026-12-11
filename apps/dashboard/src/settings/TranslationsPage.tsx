@@ -13,9 +13,11 @@
  * hold a handful each — so it is a poor primary axis and a fine secondary
  * filter.
  *
- * Client-side gate: super-admin only; direct access by anyone else renders
- * the 403 system state. The server enforces `system:settings:manage`
- * regardless — this gate is UX, not the security boundary.
+ * Client-side gate: `translations.manage`; direct access by anyone else
+ * renders the 403 system state. Which languages are offered is a settings
+ * change (`settings.manage`), so that part shows only to a holder of it. The
+ * server enforces both keys regardless — this gate is UX, not the security
+ * boundary.
  */
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -47,7 +49,7 @@ import {
   type KeyStateFilter,
   type LocaleManifestEntry,
 } from '../api/i18n.js';
-import { bootstrapQuery } from '../app/bootstrap.js';
+import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
 import { useCommonWords } from '../i18n/commonWords.js';
 import { resyncOverrides } from '../i18n/setup.js';
 import { t } from '../i18n/t.js';
@@ -56,7 +58,6 @@ import { PageActions } from '../shell/PageActionsProvider.js';
 import { PageSurface } from '../shell/PageSurface.js';
 import { StatePage } from '../states/StatePage.js';
 
-const SUPER_ADMIN_ROLE = 'super-admin';
 const PAGE_SIZE = 25;
 
 const MANIFEST_KEY = ['i18n', 'manifest'] as const;
@@ -580,9 +581,10 @@ export function TranslationsPage(): ReactNode {
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const manifest = useManifest();
 
-  if (!bootstrap.roles.includes(SUPER_ADMIN_ROLE)) {
+  if (!holdsSystemAction(bootstrap, 'translations.manage')) {
     return <StatePage stateId="forbidden" />;
   }
+  const managesLanguages = holdsSystemAction(bootstrap, 'settings.manage');
 
   const onChanged = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['i18n'] });
@@ -611,7 +613,7 @@ export function TranslationsPage(): ReactNode {
         </p>
       </div>
 
-      <LocaleManager locales={locales} onChanged={onChanged} />
+      {managesLanguages ? <LocaleManager locales={locales} onChanged={onChanged} /> : null}
       {locales.length > 0 ? <KeyBrowser locales={locales} /> : null}
     </PageSurface>
   );

@@ -130,6 +130,9 @@ export const PERMISSIONS = {
   // Analytics: who visited and from where (the Visitors tab, visitor figures on boards) and a read-only view of what
   // is counted. Reads no table; changing what is counted stays `privacy.manage`.
   analyticsView: 'system:analytics:view',
+  // Translations: editing, importing and exporting the words of the core and every package, and the file that sends
+  // them back. Apart from `settingsManage`, so a translator is given the words alone.
+  translationsManage: 'system:translations:manage',
 } as const;
 
 /**

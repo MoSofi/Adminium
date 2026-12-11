@@ -245,9 +245,22 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
     return { version, locales: entries };
   }
 
+  /** The words: reading them for editing, editing, importing and exporting. A translator's key, not the settings'. */
   async function requireManage(request: { can: (p: string) => Promise<boolean> }): Promise<void> {
-    if (!(await request.can(PERMISSIONS.settingsManage))) {
+    if (!(await request.can(PERMISSIONS.translationsManage))) {
       throw new ForbiddenError('You do not have permission to edit translations.', 'FORBIDDEN', {
+        permission: PERMISSIONS.translationsManage,
+      });
+    }
+  }
+
+  /**
+   * Which languages the instance offers: adding, switching on or off, reordering and removing one. Every reader of
+   * every page sees the list, and removing a language moves people off it, so it stays a settings change.
+   */
+  async function requireLanguages(request: { can: (p: string) => Promise<boolean> }): Promise<void> {
+    if (!(await request.can(PERMISSIONS.settingsManage))) {
+      throw new ForbiddenError('You do not have permission to change the languages.', 'FORBIDDEN', {
         permission: PERMISSIONS.settingsManage,
       });
     }
@@ -592,7 +605,8 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
     // --- locale registry ------------------------------------------------------
 
     app.get('/i18n/locales', { schema: { response: { 200: i18nManifestReply } } }, async (request) => {
-      await requireManage(request);
+      // Read by the translations editor and by the languages settings alike.
+      if (!(await request.can(PERMISSIONS.settingsManage))) await requireManage(request);
       return manifest();
     });
 
@@ -600,7 +614,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       '/i18n/locales',
       { schema: { body: createLocaleBody, response: { 200: localeMutationReply } } },
       async (request) => {
-        await requireManage(request);
+        await requireLanguages(request);
         const body = request.body;
         if (isBuiltinLocaleId(body.locale)) {
           throw new AppError(
@@ -679,7 +693,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       '/i18n/locales/:locale',
       { schema: { params: localeParams, body: patchLocaleBody, response: { 200: localeMutationReply } } },
       async (request) => {
-        await requireManage(request);
+        await requireLanguages(request);
         const { locale } = request.params;
         const body = request.body;
         const at = Date.now();
@@ -746,7 +760,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         },
       },
       async (request) => {
-        await requireManage(request);
+        await requireLanguages(request);
         const { locale } = request.params;
         const { reassignTo } = request.query;
 

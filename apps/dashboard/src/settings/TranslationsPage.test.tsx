@@ -83,7 +83,7 @@ interface Recorded {
   body: unknown;
 }
 
-function stubFetch(roles: string[]) {
+function stubFetch(roles: string[], systemActions?: string[]) {
   const calls: Recorded[] = [];
   const fetchMock = vi.fn().mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
@@ -92,7 +92,7 @@ function stubFetch(roles: string[]) {
     calls.push({ method, url, body });
 
     if (url.startsWith('/api/v1/bootstrap')) {
-      return Promise.resolve(jsonResponse(200, { data: makeBootstrap({ roles, nav: { groups: [] } }) }));
+      return Promise.resolve(jsonResponse(200, { data: makeBootstrap({ roles, nav: { groups: [] }, ...(systemActions === undefined ? {} : { systemActions }) }) }));
     }
     if (url.startsWith('/api/v1/i18n/manifest')) {
       return Promise.resolve(jsonResponse(200, MANIFEST));
@@ -122,9 +122,9 @@ function stubFetch(roles: string[]) {
   return { fetchMock, calls };
 }
 
-async function renderPage(roles: string[] = ['super-admin']) {
+async function renderPage(roles: string[] = ['super-admin'], systemActions?: string[]) {
   vi.stubGlobal('WebSocket', FakeWebSocket);
-  const stub = stubFetch(roles);
+  const stub = stubFetch(roles, systemActions);
   const queryClient = createQueryClient();
   const router = createAppRouter(queryClient, {
     history: createMemoryHistory({ initialEntries: ['/settings/translations'] }),
@@ -153,9 +153,15 @@ afterEach(() => {
 });
 
 describe('/settings/translations', () => {
-  it('renders the 403 state for a non-super-admin', async () => {
-    await renderPage(['admin']);
+  it('renders the 403 state without the translations key', async () => {
+    await renderPage(['editor'], ['settings.manage']);
     expect(await screen.findByText(/don’t have access|do not have access|forbidden/i)).toBeTruthy();
+  });
+
+  it('opens the words to a translator, and keeps the languages to the settings key', async () => {
+    await renderPage(['translator'], ['translations.manage']);
+    expect(await screen.findByLabelText('Translation')).toBeTruthy();
+    expect(screen.queryByText('Available languages')).toBeNull();
   });
 
   it('lists the locales, including a custom one, with its override count', async () => {

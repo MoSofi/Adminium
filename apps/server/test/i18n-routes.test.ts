@@ -37,6 +37,8 @@ interface Harness {
   events: RealtimeEvent[];
   superAdmin: User;
   viewer: User;
+  /** The built-in Admin: holds the words, not the settings. */
+  admin: User;
 }
 
 function asUser(user: User): Record<string, string> {
@@ -63,6 +65,7 @@ async function buildHarness(): Promise<Harness> {
   }
   const superAdmin = await makeUser('Ava', 'super-admin');
   const viewer = await makeUser('Liam', 'viewer');
+  const admin = await makeUser('Noor', 'admin');
 
   const app = await buildServer({ env: makeEnv(), logger: false });
   app.addHook('onRequest', async (request) => {
@@ -93,7 +96,7 @@ async function buildHarness(): Promise<Harness> {
   );
   await app.ready();
 
-  return { app, meta, events, superAdmin, viewer };
+  return { app, meta, events, superAdmin, viewer, admin };
 }
 
 /** A key that certainly exists in the compiled en-US bundles. */
@@ -129,9 +132,35 @@ describe('i18n routes', () => {
     expect(body.locales.find((l: { locale: string }) => l.locale === 'ar_EG').dir).toBe('rtl');
   });
 
-  it('refuses writes without settings.manage', async () => {
+  it('refuses writes without translations.manage', async () => {
     const res = await put({ ...KEY, value: 'Mein Konto' }, t.viewer);
     expect(res.statusCode).toBe(403);
+    expect(res.body).toContain('system:translations:manage');
+  });
+
+  it('lets a role with the words and not the settings edit words, but not the languages', async () => {
+    expect((await put({ ...KEY, value: 'Mein Konto' }, t.admin)).statusCode).toBe(200);
+    const keys = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/keys?locale=de_DE&namespace=common', headers: asUser(t.admin) });
+    expect(keys.statusCode).toBe(200);
+    const list = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locales', headers: asUser(t.admin) });
+    expect(list.statusCode).toBe(200);
+    const add = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/i18n/locales',
+      headers: asUser(t.admin),
+      payload: { locale: 'pl_PL', english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl-PL' },
+    });
+    expect(add.statusCode).toBe(403);
+    expect(add.body).toContain('system:settings:manage');
+    const off = await t.app.inject({ method: 'PATCH', url: '/api/v1/i18n/locales/de_DE', headers: asUser(t.admin), payload: { enabled: false } });
+    expect(off.statusCode).toBe(403);
+    const gone = await t.app.inject({ method: 'DELETE', url: '/api/v1/i18n/locales/de_DE?reassignTo=en_US', headers: asUser(t.admin) });
+    expect(gone.statusCode).toBe(403);
+  });
+
+  it('refuses the language list to a role with neither key', async () => {
+    const list = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locales', headers: asUser(t.viewer) });
+    expect(list.statusCode).toBe(403);
   });
 
   it('stores an override, bumps the version and broadcasts', async () => {

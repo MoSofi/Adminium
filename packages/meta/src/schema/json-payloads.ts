@@ -337,6 +337,14 @@ export const SYSTEM_ACTION_KEYS = [
   // Analytics: the Analytics place's Visitors tab, visitor figures on boards, and a read-only view of what is
   // counted. Visitor counts read no table, so a key of their own; only the Super Admin holds it unless granted.
   'analytics.view',
+  // Translations: editing the words of the core, apps, add-ons and skins, importing and exporting them, and making a
+  // file to send words back. A key of its own rather than `settings.manage`, so a translator can be given the words
+  // and nothing else of the workspace's settings.
+  'translations.manage',
+  // Filling missing words with AI, through the instance's default AI connection and up to the cap the admin sets.
+  // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
+  // Reserved until the fill routes check it (below).
+  'translations.ai',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
@@ -364,6 +372,9 @@ export const RESERVED_SYSTEM_ACTION_KEYS = [
   // honoured rather than quoted: a key becomes grantable when something checks
   // it, and not one commit earlier.
   'sql.run',
+  // Filling words with AI: no route fills yet, so nothing checks it. It leaves this list, and the Admin role is seeded
+  // with it, in the change that adds the fill routes.
+  'translations.ai',
 ] as const satisfies readonly SystemActionKey[];
 export type ReservedSystemActionKey = (typeof RESERVED_SYSTEM_ACTION_KEYS)[number];
 

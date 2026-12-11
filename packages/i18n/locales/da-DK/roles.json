@@ -88,7 +88,8 @@
     "privacyManage": "Finde, downloade og administrere en persons data",
     "privacyPeople": "Find, hent og slet en persons data",
     "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer",
-    "analyticsView": "Se besøgende, og hvad der tælles"
+    "analyticsView": "Se besøgende, og hvad der tælles",
+    "translationsManage": "Redigere, importere og eksportere oversættelser"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",
