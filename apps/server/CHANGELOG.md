@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.3.99
+
+### Patch Changes
+
+- **Your words, everywhere, in your languages.** The words people change in Translations now reach every screen a package draws: an app's screens, its e-mails and texts, an add-on's pages, a skin and a site. A server's own languages (Settings › Languages) reach them too: apps, skins and sites name the server's list, and a form, the live chat, a landing page, the calendar connect page and the pay page offer it, with the words you changed for them (approved ones only, never a model's draft nobody approved). A form and a chat may be written in any of the server's languages; the forms contract takes any language tag (`FORM_LANGUAGE_TAG`, `isFormLanguage`). The legal kit's words and a package's `locked` words stay as shipped in their languages; in a language the kit does not ship, a person may write each one once, answering for the wording (`GET`/`PUT /api/v1/i18n/locked`), and apps read them from `_words/legal/<tag>.json`. A `translations.manage` grant decides who may change words; packages may carry a `translations/` folder the server checks and pulls from. Bundles add-ons 1.0.42.
+- @adminium/adapter-mysql@0.3.99
+  - @adminium/adapter-postgres@0.3.99
+  - @adminium/adapter-sqlite@0.3.99
+  - @adminium/add-on-contracts@0.3.99
+  - @adminium/engine@0.3.99
+  - @adminium/i18n@0.3.99
+  - @adminium/legal-kit@0.3.99
+  - @adminium/llm@0.3.99
+  - @adminium/manifest@0.3.99
+  - @adminium/meta@0.3.99
+  - @adminium/schema-import@0.3.99
+  - @adminium/site@0.3.99
+  - @adminium/skin-kit@0.3.99
+
 ## 0.3.98
 
 ### Patch Changes

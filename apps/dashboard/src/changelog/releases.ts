@@ -67,6 +67,20 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.99',
+    date: '2026-12-11',
+    title: 'Your words, in your languages',
+    summary:
+      'The words you change in Translations now show on every screen of your apps and add-ons, and the languages you add reach your forms, chat and public pages.',
+    changes: [
+      { tag: 'New', text: 'A word you change in Translations shows on every screen that says it: an app’s screens, its e-mails and texts, an add-on’s pages, a skin and a site.' },
+      { tag: 'New', text: 'A language you add in Settings › Languages reaches your apps, skins and sites, and your forms, live chat and landing pages may be written in it.' },
+      { tag: 'New', text: 'Forms, the chat window, landing pages, the calendar connect page and the pay page show the words you changed for them, in the visitor’s language. A model’s draft shows only once you approve it.' },
+      { tag: 'New', text: 'Translations › Legal words: the legal texts stay as written in the languages they ship in. In a language they don’t, you may write each one once, answering for the wording.' },
+      { tag: 'Improved', text: 'Who may change words is a permission of its own: Edit, import and export translations.' },
+    ],
+  },
+  {
     version: '0.3.98',
     date: '2026-12-11',
     title: 'Analytics, and what your visitors see',

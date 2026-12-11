@@ -1,6 +1,6 @@
 {
   "name": "@adminium/adapter-mysql",
-  "version": "0.3.98",
+  "version": "0.3.99",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
