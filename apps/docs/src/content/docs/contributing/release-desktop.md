@@ -98,7 +98,7 @@ pointer, which is why publishing a desktop release must also claim it.
 ## The bundled site templates
 
 The desktop app and the Docker image carry Adminium's launch site templates, so
-"Start from a template" is never empty offline (0.3.96 and 0.3.97 shipped with an empty list). Which ones, at which version and
+"Start from a template" is never empty offline (0.3.96 to 0.3.98 shipped with an empty list). Which ones, at which version and
 fingerprint, is `scripts/release/templates-bundle.json`; the server compiles the
 same pins (`apps/server/src/templates/bundled-pins.ts`) and checks every package
 against them before a remix reads it. Both files are written by one command,

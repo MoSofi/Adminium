@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.98',
+    date: '2026-12-11',
+    title: 'Analytics, and what your visitors see',
+    summary:
+      'A new Analytics place shows boards you build from any table and a Visitors tab for your public pages, and you decide what is counted and whether visitors are asked first.',
+    changes: [
+      { tag: 'New', text: 'Analytics opens on an Overview drawn from your tables. Build boards of cards, cohorts and funnels, or type a sentence and get a figure; each board keeps a history you can restore from.' },
+      { tag: 'New', text: 'Alert me on any figure, for example when it changes by 10 %, on the channel you pick, and send a board by e-mail for the period you choose.' },
+      { tag: 'New', text: 'Milo can put a figure on a board, and shows each change he makes so you can keep it or undo it.' },
+      { tag: 'New', text: 'Visitors shows page views, product views, site pages, app screens and the clicks you mark, with visitors’ countries looked up on your own server.' },
+      { tag: 'New', text: 'Server settings › Privacy & public pages › Tracking sets what is counted and asks visitors first where the law expects it. Your forms, landing pages, sites and apps show the visit banner, and a visitor can change their answer at any time.' },
+      { tag: 'Improved', text: 'The dashboard opens a little faster: toasts and some later screens load when they are first needed.' },
+    ],
+  },
+  {
     version: '0.3.97',
     date: '2026-12-10',
     title: 'Today’s add-ons, built in',
