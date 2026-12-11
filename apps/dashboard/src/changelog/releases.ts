@@ -73,7 +73,7 @@ const RAW: unknown = [
     summary:
       'A new Analytics place shows boards you build from any table and a Visitors tab for your public pages, and you decide what is counted and whether visitors are asked first.',
     changes: [
-      { tag: 'New', text: 'Analytics opens on an Overview drawn from your tables. Build boards of cards, cohorts and funnels, or type a sentence and get a figure; each board keeps a history you can restore from.' },
+      { tag: 'New', text: 'Analytics opens on an Overview drawn from your tables. Build boards of cards, cohorts and funnels; each board keeps a history you can restore from.' },
       { tag: 'New', text: 'Alert me on any figure, for example when it changes by 10 %, on the channel you pick, and send a board by e-mail for the period you choose.' },
       { tag: 'New', text: 'Milo can put a figure on a board, and shows each change he makes so you can keep it or undo it.' },
       { tag: 'New', text: 'Visitors shows page views, product views, site pages, app screens and the clicks you mark, with visitors’ countries looked up on your own server.' },
