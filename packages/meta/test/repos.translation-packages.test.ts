@@ -160,6 +160,83 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.listLocale('de_DE', { scope: SHOP })).toHaveLength(1);
     });
 
+    it("reads a package's words in one go: of every install, of one, and of one language", async () => {
+      const repo = translationsRepo(meta());
+      await repo.upsertMany([word('a', 'A'), { ...word('a', 'A2'), install: 'shop~b' }, { ...word('b', 'B'), locale: 'fr_FR' }, { ...word('x', 'X'), scope: 'addon:forms' }], { at: T0 });
+      expect((await repo.listScope(SHOP)).map((row) => [row.install, row.locale, row.key])).toEqual([
+        ['', 'de_DE', 'a'],
+        ['shop~b', 'de_DE', 'a'],
+        ['', 'fr_FR', 'b'],
+      ]);
+      expect((await repo.listScope(SHOP, { install: 'shop~b' })).map((row) => row.value)).toEqual(['A2']);
+      expect((await repo.listScope(SHOP, { install: '', locale: 'fr_FR' })).map((row) => row.value)).toEqual(['B']);
+    });
+
+    it("approves one package's drafts by key, by run, or all of them, and nothing a person wrote", async () => {
+      const repo = translationsRepo(meta());
+      await repo.upsertMany(
+        [
+          word('a', 'A', { origin: 'ai', runId: 'trr_1' }),
+          word('b', 'B', { origin: 'ai', runId: 'trr_1' }),
+          word('c', 'C', { origin: 'ai', runId: 'trr_2' }),
+          word('d', 'D'),
+          { ...word('e', 'E', { origin: 'ai', runId: 'trr_1' }), install: 'shop~b' },
+          { ...word('f', 'F', { origin: 'ai', runId: 'trr_1' }), locale: 'fr_FR' },
+        ],
+        { at: T0 },
+      );
+      const which = { scope: SHOP, install: '', locale: 'de_DE' };
+      const before = await readScopeVersion(meta().db, SHOP);
+      expect(await repo.approveDrafts({ ...which, keys: [{ namespace: 'customer', key: 'a' }, { namespace: 'customer', key: 'd' }] }, { approvedBy: 'usr_1', at: T0 + 1 })).toBe(1);
+      expect(await readScopeVersion(meta().db, SHOP)).toBe(before + 1);
+      expect(await repo.approveDrafts({ ...which, runId: 'trr_1' }, { approvedBy: 'usr_1', at: T0 + 2 })).toBe(1);
+      expect(await repo.approveDrafts({ ...which, keys: [] }, { approvedBy: 'usr_1' })).toBe(0);
+      expect(await repo.approveDrafts(which, { approvedBy: 'usr_1', at: T0 + 3 })).toBe(1);
+      expect(await repo.approveDrafts(which, { approvedBy: 'usr_1', at: T0 + 4 })).toBe(0);
+      const rows = await repo.listScope(SHOP);
+      expect(rows.filter((row) => row.approvedAt !== null).map((row) => [row.key, row.approvedAt, row.approvedBy])).toEqual([
+        ['a', T0 + 1, 'usr_1'],
+        ['b', T0 + 2, 'usr_1'],
+        ['c', T0 + 3, 'usr_1'],
+      ]);
+    });
+
+    it('holds an edit against the English as it is now, and keeps the edit and who wrote it', async () => {
+      const repo = translationsRepo(meta());
+      await repo.upsert(word('a', 'A', { origin: 'ai', runId: 'trr_1', sourceText: 'Old' }), { at: T0 });
+      await repo.approveDrafts({ scope: SHOP, install: '', locale: 'de_DE' }, { approvedBy: 'usr_2', at: T0 + 1 });
+      const before = await readScopeVersion(meta().db, SHOP);
+      expect(await repo.confirmSource(word('a', ''), 'New', { at: T0 + 2 })).toBe(true);
+      expect(await repo.get(word('a', ''))).toMatchObject({ value: 'A', sourceText: 'New', origin: 'ai', runId: 'trr_1', approvedBy: 'usr_2', updatedAt: T0 });
+      expect(await readScopeVersion(meta().db, SHOP)).toBe(before + 1);
+      expect(await repo.confirmSource(word('zz', ''), 'New')).toBe(false);
+    });
+
+    it("copies an install's own words to every install, and keeps them on the install", async () => {
+      const repo = translationsRepo(meta());
+      const b = (key: string, value: string, extra: Record<string, unknown> = {}) => ({ ...word(key, value, extra), install: 'shop~b' });
+      await repo.upsertMany([b('a', 'A-b'), b('c', 'C-b', { origin: 'ai', runId: 'trr_1', sourceText: 'See' }), { ...b('d', 'D-b'), locale: 'fr_FR' }, b('gone', 'G'), word('a', 'A-every'), word('z', 'Z-every')], { at: T0 });
+      await repo.approveDrafts({ scope: SHOP, install: 'shop~b', locale: 'de_DE' }, { approvedBy: 'usr_1', at: T0 + 1 });
+      await repo.markUnused(SHOP, new Map([['customer', new Set(['a', 'c', 'd', 'z'])]]), T0 + 2);
+
+      const preview = await repo.copyToEveryInstall(SHOP, 'shop~b', { dryRun: true });
+      expect(preview).toEqual({ copied: 3, replaced: 1, languages: [{ locale: 'de_DE', words: 2, replaces: 1 }, { locale: 'fr_FR', words: 1, replaces: 0 }] });
+      expect((await repo.listScope(SHOP, { install: '' })).map((row) => row.value)).toEqual(['A-every', 'Z-every']);
+
+      const german = await repo.copyToEveryInstall(SHOP, 'shop~b', { locale: 'de_DE', at: T0 + 3 });
+      expect(german).toEqual({ copied: 2, replaced: 1, languages: [{ locale: 'de_DE', words: 2, replaces: 1 }] });
+      const every = await repo.listScope(SHOP, { install: '' });
+      expect(every.map((row) => [row.locale, row.key, row.value])).toEqual([
+        ['de_DE', 'a', 'A-b'],
+        ['de_DE', 'c', 'C-b'],
+        ['de_DE', 'z', 'Z-every'],
+      ]);
+      expect(every.find((row) => row.key === 'c')).toMatchObject({ origin: 'ai', runId: 'trr_1', approvedBy: 'usr_1', approvedAt: T0 + 1, sourceText: 'See', updatedAt: T0 + 3 });
+      // A copy, never a move.
+      expect((await repo.listScope(SHOP, { install: 'shop~b' })).map((row) => row.key)).toEqual(['a', 'c', 'gone', 'd']);
+      await expect(repo.copyToEveryInstall(SHOP, '')).rejects.toThrow(RangeError);
+    });
+
     it('removes a language from every package', async () => {
       const repo = translationsRepo(meta());
       await repo.upsertMany([word('a', 'A'), { locale: 'de_DE', namespace: 'common', key: 'k', value: 'core' }, { ...word('b', 'B'), locale: 'fr_FR' }], { at: T0 });

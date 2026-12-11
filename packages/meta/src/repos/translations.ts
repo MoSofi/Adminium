@@ -238,6 +238,19 @@ export function translationsRepo(meta: MetaDb) {
       return row === undefined ? null : decode(row);
     },
 
+    /**
+     * Every word of one package: of one install (`''`, every install) or of
+     * all of them when `install` is not given, and of one language or all.
+     * What a package's counts and its editor are made from, in one read.
+     */
+    async listScope(scope: string, opts: { install?: string | undefined; locale?: string | undefined } = {}): Promise<TranslationRow[]> {
+      let query = db.selectFrom('adminium_translations').selectAll().where('scope', '=', scope);
+      if (opts.install !== undefined) query = query.where('install', '=', opts.install);
+      if (opts.locale !== undefined) query = query.where('locale', '=', opts.locale);
+      const rows = await query.orderBy('locale', 'asc').orderBy('namespace', 'asc').orderBy('key', 'asc').orderBy('install', 'asc').execute();
+      return rows.map(decode);
+    },
+
     /** Every word a fill run wrote that is still its own (a person's correction cleared it). */
     async listRun(runId: string): Promise<TranslationRow[]> {
       const rows = await db.selectFrom('adminium_translations').selectAll().where('runId', '=', runId).orderBy('namespace', 'asc').orderBy('key', 'asc').execute();
@@ -415,6 +428,127 @@ export function translationsRepo(meta: MetaDb) {
         if (approved > 0) await bumpAll(trx, scopes.map((row) => row.scope), at, opts.approvedBy);
       });
       return approved;
+    },
+
+    /**
+     * Says a model's drafts in one package, install and language are right:
+     * the words named, the ones one run wrote, or all of them. Only a draft
+     * nobody approved yet is touched; a person's word has nothing to approve.
+     */
+    async approveDrafts(
+      which: { scope: string; install: string; locale: string; keys?: readonly { namespace: string; key: string }[] | undefined; runId?: string | undefined },
+      opts: { approvedBy: string | null; at?: number },
+    ): Promise<number> {
+      const at = opts.at ?? Date.now();
+      if (which.keys !== undefined && which.keys.length === 0) return 0;
+      let approved = 0;
+      await meta.db.transaction().execute(async (trx) => {
+        const drafts = () =>
+          trx
+            .updateTable('adminium_translations')
+            .set({ approvedBy: opts.approvedBy, approvedAt: at })
+            .where('scope', '=', which.scope)
+            .where('install', '=', which.install)
+            .where('locale', '=', which.locale)
+            .where('origin', '=', 'ai')
+            .where('approvedAt', 'is', null);
+        if (which.keys === undefined) {
+          const query = which.runId === undefined ? drafts() : drafts().where('runId', '=', which.runId);
+          approved = affected((await query.executeTakeFirst()).numUpdatedRows);
+        } else {
+          for (const ref of which.keys) approved += affected((await drafts().where('namespace', '=', ref.namespace).where('key', '=', ref.key).executeTakeFirst()).numUpdatedRows);
+        }
+        if (approved > 0) await bumpScopeVersion(trx, which.scope, at, opts.approvedBy);
+      });
+      return approved;
+    },
+
+    /**
+     * Says an edit still fits English that changed under it: the English it
+     * is held against becomes `sourceText`, and the edit, its writer and its
+     * approval stay as they are. False when there is no such edit.
+     */
+    async confirmSource(ref: TranslationKeyRef, sourceText: string, opts: { updatedBy?: string | null; at?: number } = {}): Promise<boolean> {
+      const at = opts.at ?? Date.now();
+      let changed = 0;
+      await meta.db.transaction().execute(async (trx) => {
+        const res = await trx
+          .updateTable('adminium_translations')
+          .set({ sourceText })
+          .where('scope', '=', scoped(ref.scope))
+          .where('install', '=', installed(ref.install))
+          .where('locale', '=', ref.locale)
+          .where('namespace', '=', ref.namespace)
+          .where('key', '=', ref.key)
+          .executeTakeFirst();
+        changed = affected(res.numUpdatedRows);
+        if (changed > 0) await bumpScopeVersion(trx, scoped(ref.scope), at, opts.updatedBy ?? null);
+      });
+      return changed > 0;
+    },
+
+    /**
+     * Copies one install's own words to every install of the package, in one
+     * language or all: each copy keeps its writer, run, approval and the
+     * English it was written against. A copy, never a move: the install keeps
+     * its words, and another install's own words still win over the copies.
+     * Words the package no longer uses are not copied. `dryRun` writes
+     * nothing and answers what a copy would: the words, and how many
+     * every-install words they would replace, in all and per language.
+     */
+    async copyToEveryInstall(
+      scope: string,
+      from: string,
+      opts: { locale?: string | undefined; updatedBy?: string | null; at?: number; dryRun?: boolean } = {},
+    ): Promise<{ copied: number; replaced: number; languages: { locale: string; words: number; replaces: number }[] }> {
+      if (from === EVERY_INSTALL) throw new RangeError('Words for every install are already every install’s.');
+      const at = opts.at ?? Date.now();
+      const updatedBy = opts.updatedBy ?? null;
+      const own = (await this.listScope(scope, { install: from, locale: opts.locale })).filter((row) => row.unusedSince === null);
+      const every = await this.listScope(scope, { install: EVERY_INSTALL, locale: opts.locale });
+      const held = new Set(every.map((row) => `${row.locale}\u0000${row.namespace}\u0000${row.key}`));
+      const byLocale = new Map<string, { words: number; replaces: number }>();
+      for (const row of own) {
+        const tally = byLocale.get(row.locale) ?? { words: 0, replaces: 0 };
+        tally.words += 1;
+        if (held.has(`${row.locale}\u0000${row.namespace}\u0000${row.key}`)) tally.replaces += 1;
+        byLocale.set(row.locale, tally);
+      }
+      const languages = [...byLocale.entries()].map(([locale, tally]) => ({ locale, ...tally })).sort((a, b) => a.locale.localeCompare(b.locale));
+      const replaced = languages.reduce((sum, one) => sum + one.replaces, 0);
+      if (opts.dryRun === true || own.length === 0) return { copied: own.length, replaced, languages };
+      await meta.db.transaction().execute(async (trx) => {
+        for (const row of own) {
+          const values = {
+            value: row.value,
+            sourceText: row.sourceText,
+            origin: row.origin,
+            runId: row.runId,
+            approvedBy: row.approvedBy,
+            approvedAt: row.approvedAt,
+            unusedSince: null,
+            updatedBy,
+            updatedAt: at,
+          };
+          const res = await trx
+            .updateTable('adminium_translations')
+            .set(values)
+            .where('scope', '=', scope)
+            .where('install', '=', EVERY_INSTALL)
+            .where('locale', '=', row.locale)
+            .where('namespace', '=', row.namespace)
+            .where('key', '=', row.key)
+            .executeTakeFirst();
+          if (affected(res.numUpdatedRows) === 0) {
+            await trx
+              .insertInto('adminium_translations')
+              .values({ id: newId('trn'), scope, install: EVERY_INSTALL, locale: row.locale, namespace: row.namespace, key: row.key, ...values, createdAt: at })
+              .execute();
+          }
+        }
+        await bumpScopeVersion(trx, scope, at, updatedBy);
+      });
+      return { copied: own.length, replaced, languages };
     },
 
     /**
