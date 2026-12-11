@@ -396,7 +396,7 @@ export interface CopyToEveryInstallResult {
   languages: { locale: string; tag: string; words: number; replaces: number }[];
 }
 
-export async function copyToEveryInstall(scope: string, input: { install: string; locale?: string }, preview: boolean): Promise<CopyToEveryInstallResult> {
+export async function copyToEveryInstall(scope: string, input: { install: string; locale?: string; word?: { part: string; key: string } }, preview: boolean): Promise<CopyToEveryInstallResult> {
   return api.post<CopyToEveryInstallResult>(`${packagePath(scope)}/copy-to-every-install${preview ? '?preview=1' : ''}`, input);
 }
 

@@ -492,19 +492,24 @@ export function translationsRepo(meta: MetaDb) {
      * language or all: each copy keeps its writer, run, approval and the
      * English it was written against. A copy, never a move: the install keeps
      * its words, and another install's own words still win over the copies.
-     * Words the package no longer uses are not copied. `dryRun` writes
+     * Words the package no longer uses are not copied. `word` copies that
+     * one word alone (with `locale`). `dryRun` writes
      * nothing and answers what a copy would: the words, and how many
      * every-install words they would replace, in all and per language.
      */
     async copyToEveryInstall(
       scope: string,
       from: string,
-      opts: { locale?: string | undefined; updatedBy?: string | null; at?: number; dryRun?: boolean } = {},
+      opts: { locale?: string | undefined; word?: { namespace: string; key: string } | undefined; updatedBy?: string | null; at?: number; dryRun?: boolean } = {},
     ): Promise<{ copied: number; replaced: number; languages: { locale: string; words: number; replaces: number }[] }> {
       if (from === EVERY_INSTALL) throw new RangeError('Words for every install are already every install’s.');
       const at = opts.at ?? Date.now();
       const updatedBy = opts.updatedBy ?? null;
-      const own = (await this.listScope(scope, { install: from, locale: opts.locale })).filter((row) => row.unusedSince === null);
+      const word = opts.word;
+      if (word !== undefined && opts.locale === undefined) throw new RangeError('One word is copied in one language: name it.');
+      const own = (await this.listScope(scope, { install: from, locale: opts.locale })).filter(
+        (row) => row.unusedSince === null && (word === undefined || (row.namespace === word.namespace && row.key === word.key)),
+      );
       const every = await this.listScope(scope, { install: EVERY_INSTALL, locale: opts.locale });
       const held = new Set(every.map((row) => `${row.locale}\u0000${row.namespace}\u0000${row.key}`));
       const byLocale = new Map<string, { words: number; replaces: number }>();

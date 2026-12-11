@@ -18,13 +18,13 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { num } from './atoms.js';
 
-export function CopyToEveryInstallDialog(props: { scope: string; packageName: string; install: string; installName: string; locale?: string; languageNames?: ReadonlyMap<string, string>; onClose: () => void }): ReactNode {
-  const { scope, install, installName, locale } = props;
+export function CopyToEveryInstallDialog(props: { scope: string; packageName: string; install: string; installName: string; locale?: string; word?: { part: string; key: string }; languageNames?: ReadonlyMap<string, string>; onClose: () => void }): ReactNode {
+  const { scope, install, installName, locale, word } = props;
   const toasts = useAppToasts();
   const queryClient = useQueryClient();
-  const body = locale === undefined ? { install } : { install, locale };
+  const body = { install, ...(locale === undefined ? {} : { locale }), ...(word === undefined ? {} : { word }) };
   const preview = useQuery({
-    queryKey: ['i18n', 'packages', scope, 'copy-preview', install, locale ?? ''],
+    queryKey: ['i18n', 'packages', scope, 'copy-preview', install, locale ?? '', word?.part ?? '', word?.key ?? ''],
     queryFn: () => copyToEveryInstall(scope, body, true),
     staleTime: 0,
   });

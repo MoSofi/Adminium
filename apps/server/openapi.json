@@ -161277,6 +161277,25 @@
                     "type": "string",
                     "minLength": 2,
                     "maxLength": 35
+                  },
+                  "word": {
+                    "type": "object",
+                    "properties": {
+                      "part": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "part",
+                      "key"
+                    ]
                   }
                 },
                 "required": [

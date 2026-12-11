@@ -174,7 +174,7 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
   const [typed, setTyped] = useState(search.q);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [locking, setLocking] = useState<{ word: LockedWord; data: LockedWords } | null>(null);
-  const [copying, setCopying] = useState<string | null>(null);
+  const [copying, setCopying] = useState<{ install: string; word: { part: string; key: string } } | null>(null);
   const pkg = useQuery(packageQuery(scope));
 
   const go = (next: Partial<EditorSearch>) => {
@@ -265,7 +265,7 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
         if (found !== undefined) setLocking({ word: found, data: locked });
       }, fail);
     },
-    copyToEvery: (word) => setCopying(word.edit?.install ?? null),
+    copyToEvery: (word) => setCopying(word.edit === null ? null : { install: word.edit.install, word: { part: word.part, key: word.key } }),
   };
 
   const runs = useMemo(() => new Map((first?.runs ?? []).map((run) => [run.runId, run.startedAt])), [first]);
@@ -510,9 +510,10 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
         <CopyToEveryInstallDialog
           scope={scope}
           packageName={packageName}
-          install={copying}
-          installName={installs.find((one) => one.install === copying)?.name ?? copying}
+          install={copying.install}
+          installName={installs.find((one) => one.install === copying.install)?.name ?? copying.install}
           locale={first.locale}
+          word={copying.word}
           languageNames={new Map([[first.tag, languageName]])}
           onClose={() => setCopying(null)}
         />

@@ -637,7 +637,10 @@ export function packageRoutes(deps: PackageRoutesDeps) {
         if (install === EVERY_INSTALL) throw new AppError(422, 'ERR_I18N_SCOPE', 'Name the install whose words are copied.');
         const locale = request.body.locale === undefined ? undefined : storeLocaleOf((await languageOf(request.body.locale, entry.source)).tag);
         const preview = request.query.preview;
-        const planned = await repo.copyToEveryInstall(scope, install, { locale, dryRun: true });
+        const one = request.body.word;
+        if (one !== undefined && locale === undefined) throw new AppError(422, 'ERR_I18N_SCOPE', 'Name the language of the word that is copied.');
+        const word = one === undefined ? undefined : { namespace: one.part, key: one.key };
+        const planned = await repo.copyToEveryInstall(scope, install, { locale, word, dryRun: true });
         const tagged = (languages: typeof planned.languages) => languages.map((one) => ({ ...one, tag: bcp47(one.locale) }));
         if (preview || planned.copied === 0) {
           return { ok: true as const, preview, version: await readScopeVersion(meta.db, scope), copied: planned.copied, replaced: planned.replaced, languages: tagged(planned.languages) };
@@ -649,14 +652,15 @@ export function packageRoutes(deps: PackageRoutesDeps) {
           let delta = 0;
           for (const row of rows) {
             if (row.install !== install || row.unusedSince !== null) continue;
+            if (word !== undefined && (row.namespace !== word.namespace || row.key !== word.key)) continue;
             const replaced = every.get(`${row.namespace}\u0000${row.key}`);
             delta += Buffer.byteLength(row.value, 'utf8') - (replaced === undefined ? 0 : Buffer.byteLength(replaced, 'utf8'));
           }
           await assertRoom(entry.source, one.locale, delta);
         }
         const at = Date.now();
-        const done = await repo.copyToEveryInstall(scope, install, { locale, updatedBy: request.user?.id ?? null, at });
-        await app.rbac.audit(request, { category: 'settings', action: 'i18n.copy-to-every-install', changes: { after: { scope, from: install, locale: locale ?? null, copied: done.copied, replaced: done.replaced } } });
+        const done = await repo.copyToEveryInstall(scope, install, { locale, word, updatedBy: request.user?.id ?? null, at });
+        await app.rbac.audit(request, { category: 'settings', action: 'i18n.copy-to-every-install', changes: { after: { scope, from: install, locale: locale ?? null, ...(word === undefined ? {} : { word }), copied: done.copied, replaced: done.replaced } } });
         const version = await deps.announce(scope, at);
         return { ok: true as const, preview: false, version, copied: done.copied, replaced: done.replaced, languages: tagged(done.languages) };
       },

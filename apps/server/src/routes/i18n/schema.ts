@@ -594,6 +594,8 @@ export const approveReply = z.object({ ok: z.literal(true), version: z.number(),
 export const copyToEveryInstallBody = z.object({
   install: z.string().min(1).max(120),
   locale: z.string().min(2).max(35).optional(),
+  /** One word alone, in `locale`: the install's own edit of it. */
+  word: z.object({ part: z.string().min(1).max(64), key: z.string().min(1).max(1000) }).optional(),
 });
 
 export const copyToEveryInstallQuery = z.object({

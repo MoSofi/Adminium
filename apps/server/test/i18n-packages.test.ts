@@ -236,6 +236,11 @@ for (const engine of META_ENGINES) {
       expect((await item('locale=pl_PL&install=shop~quay', 'cart.title'))?.edit).toMatchObject({ value: 'Twój koszyk', own: true });
       expect((await item('locale=pl_PL', 'cart.title'))?.edit).toMatchObject({ value: 'Koszyk', own: false });
 
+      // One word alone, in one language.
+      const one = await send('POST', '/api/v1/i18n/packages/app%3Ashop/copy-to-every-install?preview=1', { install: 'shop~quay', locale: 'pl-PL', word: { part: 'customer', key: 'cart.title' } });
+      expect(one.json()).toMatchObject({ preview: true, copied: 1, replaced: 1, languages: [{ locale: 'pl_PL', words: 1, replaces: 1 }] });
+      expect((await send('POST', '/api/v1/i18n/packages/app%3Ashop/copy-to-every-install?preview=1', { install: 'shop~quay', word: { part: 'customer', key: 'cart.title' } })).statusCode).toBe(422);
+
       // What a copy would do, then the copy.
       const preview = await send('POST', '/api/v1/i18n/packages/app%3Ashop/copy-to-every-install?preview=1', { install: 'shop~quay' });
       expect(preview.statusCode, preview.body).toBe(200);
