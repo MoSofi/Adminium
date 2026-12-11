@@ -762,7 +762,7 @@ export interface PublicConfig {
   pictures?: string;
   /** Where this key's product assets are asked for (`assetUrls` builds their addresses); absent when it serves none. Needs Adminium 0.3.43. */
   assets?: string;
-  /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface, and from servers before 0.3.97. */
+  /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface, and from servers before 0.3.98. */
   door?: string;
   claim: {
     /**
@@ -1309,7 +1309,7 @@ export interface VisitChoiceHere {
 
 /**
  * Visits are not counted here, so there is nothing to ask: outside a browser
- * (`no-browser`), off a customer surface or on a server before 0.3.97, whose
+ * (`no-browser`), off a customer surface or on a server before 0.3.98, whose
  * config names no door (`no-door`), or a server that does not serve the
  * choice (`not-served`).
  */
@@ -1334,13 +1334,13 @@ export interface PublicClient {
    * owner's "App screens". Does nothing — sends nothing — unless the page's
    * own `GET /x/choice` says app screens are counted here and this browser
    * said yes to measuring; never waits, never throws. Asked again at most
-   * once a minute. From Adminium 0.3.97.
+   * once a minute. From Adminium 0.3.98.
    */
   pageSeen: (name: string) => void;
   /**
    * "Delete my history": forgets this browser's remembered visits and its
    * visitor cookie (`DELETE /x/consent/visit`), for a visitor known only by
-   * that cookie. Answers whether the server took it. From Adminium 0.3.97.
+   * that cookie. Answers whether the server took it. From Adminium 0.3.98.
    */
   deleteMyHistory: () => Promise<boolean>;
   /**
@@ -1348,9 +1348,9 @@ export interface PublicClient {
    * (`GET /x/choice` on the page's own host, with its cookies): the groups
    * asked, the answers held, and, with `language`, the banner's words in that
    * language and the privacy notice. `not-counted` where visits are not
-   * counted (no browser, no door in the config, a server before 0.3.97);
+   * counted (no browser, no door in the config, a server before 0.3.98);
    * `failed` when the read did not go through. Never throws. From Adminium
-   * 0.3.97.
+   * 0.3.98.
    */
   visitChoice: (options?: { language?: string }) => Promise<VisitChoice>;
   /**

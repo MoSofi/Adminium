@@ -225,7 +225,7 @@ export function landingVisitsRoutes(deps: LandingVisitsDeps): FastifyPluginAsync
           tags,
           summary: 'What visits a funnel may take as steps',
           description:
-            'Each app\'s site with its pages and the names its counted buttons and links are counted under, each app\'s counted entries (product views) with their most seen rows, and the names the add-on\'s own live pages count clicks under; each with whether it is counted now. Only what this person may see: a site\'s pages and clicks with the Analytics grant, an entry\'s rows with that grant and the read of their table, the add-on\'s own clicks with the read of its pages. For someone who may read the add-on\'s funnels, of an add-on that asks for Adminium 0.3.97 or later.',
+            'Each app\'s site with its pages and the names its counted buttons and links are counted under, each app\'s counted entries (product views) with their most seen rows, and the names the add-on\'s own live pages count clicks under; each with whether it is counted now. Only what this person may see: a site\'s pages and clicks with the Analytics grant, an entry\'s rows with that grant and the read of their table, the add-on\'s own clicks with the read of its pages. For someone who may read the add-on\'s funnels, of an add-on that asks for Adminium 0.3.98 or later.',
           params,
           querystring: stepsQuery,
           response: { 200: landingVisitStepsReply },
@@ -289,7 +289,7 @@ export function landingVisitsRoutes(deps: LandingVisitsDeps): FastifyPluginAsync
           tags,
           summary: 'Visit counts a funnel step reads',
           description:
-            'One kind\'s counts per day, each thing\'s days that had views, summed over every visitor: a site\'s pages (`site-page`, by page id, under the app\'s install), looks at a counted entry\'s rows (`row-view`, by row key at its table; no key reads every row of the table together), or clicks on a marked button or link (`click`, by the name the page gives it, one a line, on an app\'s site or, with no install named, on the add-on\'s own pages). Says whether the measure is counted now. For someone who may read the add-on\'s funnels and what the things are (as the steps read says), of an add-on that asks for Adminium 0.3.97 or later.',
+            'One kind\'s counts per day, each thing\'s days that had views, summed over every visitor: a site\'s pages (`site-page`, by page id, under the app\'s install), looks at a counted entry\'s rows (`row-view`, by row key at its table; no key reads every row of the table together), or clicks on a marked button or link (`click`, by the name the page gives it, one a line, on an app\'s site or, with no install named, on the add-on\'s own pages). Says whether the measure is counted now. For someone who may read the add-on\'s funnels and what the things are (as the steps read says), of an add-on that asks for Adminium 0.3.98 or later.',
           params,
           querystring: countsQuery,
           response: { 200: landingVisitCountsReply },

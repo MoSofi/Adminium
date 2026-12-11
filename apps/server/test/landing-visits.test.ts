@@ -2,7 +2,7 @@
 /**
  * VISITS AS A FUNNEL'S STEPS (`/landing/:addOn/visits`, `…/visits/steps`), on
  * every source engine this run can reach, with a landing pages add-on that
- * asks for 0.3.97 and one that asks for less, an app with a site and a
+ * asks for 0.3.98 and one that asks for less, an app with a site and a
  * counted entry, and the ledger's days and click breakdowns:
  *
  *  - an add-on with an older floor, and a person who may not read funnels, are
@@ -117,7 +117,7 @@ describe.each(LEGS)('visits as a funnel\'s steps — %s', (dialect, available) =
       },
     });
     // The add-on that reads visits, and one that asks for an older engine.
-    await h.stageAddOn({ ...landingAddOn(), compatibility: { minAdminiumVersion: '0.3.97' }, addOn: { ...(landingAddOn()['addOn'] as Doc), landing: { pages: 'pages', funnels: 'funnels', format: 2 } } }, { bundled: true });
+    await h.stageAddOn({ ...landingAddOn(), compatibility: { minAdminiumVersion: '0.3.98' }, addOn: { ...(landingAddOn()['addOn'] as Doc), landing: { pages: 'pages', funnels: 'funnels', format: 2 } } }, { bundled: true });
     await h.stageAddOn({ ...landingAddOn(), key: 'old-pages', name: 'Old pages' }, { bundled: true });
     for (const key of ['landing-pages', 'old-pages']) {
       const installed = await h.inject({ method: 'POST', url: '/add-ons', payload: { key, version: '1.0.0', attachTo: ['dashboard'] } });
@@ -193,8 +193,8 @@ describe.each(LEGS)('visits as a funnel\'s steps — %s', (dialect, available) =
     if (available) await h.close();
   });
 
-  it('answers only an add-on that asks for 0.3.97 or later', () => {
-    expect(readsVisitSteps({ compatibility: { minAdminiumVersion: '0.3.97' } } as never)).toBe(true);
+  it('answers only an add-on that asks for 0.3.98 or later', () => {
+    expect(readsVisitSteps({ compatibility: { minAdminiumVersion: '0.3.98' } } as never)).toBe(true);
     expect(readsVisitSteps({ compatibility: { minAdminiumVersion: '0.4.0' } } as never)).toBe(true);
     expect(readsVisitSteps({ compatibility: { minAdminiumVersion: '0.3.96' } } as never)).toBe(false);
     expect(readsVisitSteps({ compatibility: {} } as never)).toBe(false);

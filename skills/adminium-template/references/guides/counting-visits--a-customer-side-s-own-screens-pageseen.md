@@ -34,7 +34,7 @@ It is shown in Visitors under **App screens**, by name.
   minute. Asking the visitor is the server's work, not the app's: do not keep a consent of your
   own.
 - **Off a customer surface it does nothing**: outside a browser, in a preview, on a page served
-  from somewhere else, and on a server before 0.3.97, whose `config()` has no `door`.
+  from somewhere else, and on a server before 0.3.98, whose `config()` has no `door`.
 - **A name the manifest does not give is not counted.** The server answers it with 204 and writes
   nothing. A name is 1 to 64 characters.
 - **App screens are off until the owner turns them on**, and they always ask first: no visitor is

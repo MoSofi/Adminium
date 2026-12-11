@@ -2,7 +2,7 @@
 
 # Counting what visitors look at
 
-From Adminium 0.3.97.
+From Adminium 0.3.98.
 
 The owner of a server sees how their public pages are used in **Analytics → Visitors**, and
 decides in **Server settings → Privacy & public pages → Tracking** what is counted and whether visitors are asked first.

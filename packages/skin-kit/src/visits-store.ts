@@ -61,7 +61,7 @@ export interface VisitChoiceHere {
 
 export type VisitChoiceRead = VisitChoiceHere | { state: 'not-counted'; reason: string } | { state: 'failed' };
 
-/** What the banner asks of the app's public client (`@adminiumjs/public-client` 0.3.97 or later). */
+/** What the banner asks of the app's public client (`@adminiumjs/public-client` 0.3.98 or later). */
 export interface VisitChoiceClient {
   visitChoice(options?: { language?: string }): Promise<VisitChoiceRead>;
   answerVisitChoice(groups: VisitAnswers): Promise<VisitChoiceRead>;

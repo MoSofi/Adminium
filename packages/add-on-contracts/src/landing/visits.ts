@@ -37,7 +37,7 @@ export const VISIT_STEP_KINDS = ['site-page', 'row-view', 'click'] as const;
 export type VisitStepKind = (typeof VISIT_STEP_KINDS)[number];
 
 /** The first engine release that answers these reads: the add-on's manifest must ask for it or a later one. */
-export const VISIT_STEPS_FLOOR = '0.3.97';
+export const VISIT_STEPS_FLOOR = '0.3.98';
 
 /** The most things one read names, and the longest range it covers (days, both ends included). */
 export const VISIT_THINGS_MAX = 50;

@@ -17,7 +17,7 @@ What is in it:
 | `@adminiumjs/skin-kit/testing/dom` | browsers | the three checks of a drawn page and `sameFace`, with no Node module; `testing/dom.iife.js` is the same as one file a Playwright page adds (`AdminiumSkinKitDom`) |
 | `@adminiumjs/skin-kit/boot` | browsers | `createSkinBoot`: an app's skin start-up (load, apply, drop, re-read, the provider, the default link), screens failing closed |
 | `@adminiumjs/skin-kit/preview` | browsers | the Look preview handshake between an app's staff side and a customer tab it opened |
-| `@adminiumjs/skin-kit/visits` | browsers | `VisitBanner` and `VisitCountingLink`: the visit banner, its Choose sheet and the "Visit counting" panel, in the app's tokens, through the app's public client (Adminium 0.3.97) |
+| `@adminiumjs/skin-kit/visits` | browsers | `VisitBanner` and `VisitCountingLink`: the visit banner, its Choose sheet and the "Visit counting" panel, in the app's tokens, through the app's public client (Adminium 0.3.98) |
 | `@adminiumjs/skin-kit/page.css` | browsers | the look of a page drawn by `PageView`, on the shared tokens |
 | `@adminiumjs/skin-kit/contract.css` | browsers | the contract button's look with no skin on |
 
@@ -70,7 +70,7 @@ import { VisitBanner, VisitCountingLink } from '@adminiumjs/skin-kit/visits';
 
 `client` is the app's `@adminiumjs/public-client` client (null draws nothing). The language is the page's
 `<html lang>` unless `language` is given. Without a `VisitCountingLink`, the banner draws "Visit counting" under
-the page itself. Nothing is drawn off a customer surface, on a server before 0.3.97, or while the server holds its
+the page itself. Nothing is drawn off a customer surface, on a server before 0.3.98, or while the server holds its
 words back. A yes given here is what `client.pageSeen()` reads next, and what links a signed-in customer's looks to
 their account. The parts that draw load as their own chunk, with their look; nothing to import but the line above.
 

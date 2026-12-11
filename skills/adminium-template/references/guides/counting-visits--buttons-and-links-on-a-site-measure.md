@@ -29,5 +29,5 @@ In the canvas this is **Style → Count clicks**, with **Counted as** (it starts
   after the visitor said yes to "Measure the site", and only where the owner counts **Clicks and
   outside links**. Landing pages and forms do not count clicks.
 
-A site document with `measure` needs Adminium 0.3.97 or later: an older server's check refuses
+A site document with `measure` needs Adminium 0.3.98 or later: an older server's check refuses
 the key.

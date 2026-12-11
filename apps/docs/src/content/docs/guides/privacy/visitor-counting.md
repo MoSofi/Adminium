@@ -3,7 +3,7 @@ title: Visitors and Tracking
 description: What Adminium counts about the people who open your public pages, and how you decide it — presets, places, asking by region, the banner, the footer panel, GPC and Do Not Track, leaving visits out, keeping, the privacy-notice paragraph, a visitor's rights, and counted clicks.
 ---
 
-From Adminium 0.3.97. Before it, counting had three levels (Off, Counts only, Per visitor);
+From Adminium 0.3.98. Before it, counting had three levels (Off, Counts only, Per visitor);
 an updated server keeps counting exactly what it counted before.
 
 Adminium counts how the people who open your public pages use them, and shows it in

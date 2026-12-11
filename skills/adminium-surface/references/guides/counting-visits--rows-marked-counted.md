@@ -39,7 +39,7 @@ The name is one line of 1 to 40 characters. `adminium app check` refuses `counte
   `level`): a look at a person's own order is that person's, never a product view;
 - under the `site` and `forms` keys, which are read through their own doors.
 
-`counted` needs `compatibility.minAdminiumVersion` in `manifest/app.json` to be `0.3.97` or later.
+`counted` needs `compatibility.minAdminiumVersion` in `manifest/app.json` to be `0.3.98` or later.
 
 **A signed-in customer.** When the owner turns on "What a signed-in customer looked at" in
 Tracking, a look by a signed-in customer is also kept on that customer's own row, at most 500 of

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * VISIT COUNTING on an app's customer side (from Adminium 0.3.97): the visit
+ * VISIT COUNTING on an app's customer side (from Adminium 0.3.98): the visit
  * banner and the "Visit counting" link, drawn as the server's own pages draw
  * them, in the app's tokens so they follow its skin.
  *
@@ -24,7 +24,7 @@
  *
  * Every word is the server's, in the language given (by default the page's
  * `<html lang>`); nothing at all while the server holds its words back for a
- * legal read, off a customer surface, on a server before 0.3.97, or when the
+ * legal read, off a customer surface, on a server before 0.3.98, or when the
  * read fails. The parts that draw are their own chunk (`./visits-drawn.js`),
  * loaded only then, with their look. A yes given here is what the client's
  * `pageSeen` reads next, and what links a signed-in customer's looks to their

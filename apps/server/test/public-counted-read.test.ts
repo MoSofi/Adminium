@@ -26,7 +26,7 @@ function shopManifest(): Record<string, unknown> {
       { ref: 'notices', columns: [id, { ref: 'title', type: 'text', maxLength: 120 }] },
       { ref: 'customers', columns: [id, { ref: 'name', type: 'text', maxLength: 120 }, { ref: 'email', type: 'text', maxLength: 254, unique: true }] },
     ]),
-    compatibility: { minAdminiumVersion: '0.3.97' },
+    compatibility: { minAdminiumVersion: '0.3.98' },
     pages: [{ ref: 'studio-products', template: 'page-crud', title: { key: 't', fallback: 'Products' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'products' } }],
     publicAccess: [
       { table: 'products', methods: ['GET'], select: ['id', 'title'], counted: 'Products' },

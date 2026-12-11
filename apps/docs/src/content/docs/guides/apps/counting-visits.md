@@ -3,7 +3,7 @@ title: Counting what visitors look at
 description: What an app does so the owner's Visitors tab can count it — rows marked counted in access.json, pageSeen for a customer side's own screens, the visit banner on its customer side, and the measure mark on a site's buttons and links — and what the app never decides.
 ---
 
-From Adminium 0.3.97.
+From Adminium 0.3.98.
 
 The owner of a server sees how their public pages are used in **Analytics → Visitors**, and
 decides in **Server settings → Privacy & public pages → Tracking** what is counted and whether visitors are asked first.
@@ -64,7 +64,7 @@ The name is one line of 1 to 40 characters. `adminium app check` refuses `counte
   `level`): a look at a person's own order is that person's, never a product view;
 - under the `site` and `forms` keys, which are read through their own doors.
 
-`counted` needs `compatibility.minAdminiumVersion` in `manifest/app.json` to be `0.3.97` or later.
+`counted` needs `compatibility.minAdminiumVersion` in `manifest/app.json` to be `0.3.98` or later.
 
 **A signed-in customer.** When the owner turns on "What a signed-in customer looked at" in
 Tracking, a look by a signed-in customer is also kept on that customer's own row, at most 500 of
@@ -107,7 +107,7 @@ It is shown in Visitors under **App screens**, by name.
   minute. Asking the visitor is the server's work, not the app's: do not keep a consent of your
   own.
 - **Off a customer surface it does nothing**: outside a browser, in a preview, on a page served
-  from somewhere else, and on a server before 0.3.97, whose `config()` has no `door`.
+  from somewhere else, and on a server before 0.3.98, whose `config()` has no `door`.
 - **A name the manifest does not give is not counted.** The server answers it with 204 and writes
   nothing. A name is 1 to 64 characters.
 - **App screens are off until the owner turns them on**, and they always ask first: no visitor is
@@ -146,7 +146,7 @@ import { VisitBanner, VisitCountingLink } from '@adminiumjs/skin-kit/visits';
   after a yes to "Remember me between visits", where the owner remembers visitors, the screens and
   counted rows they see are kept on them (the visitor cookie is made on the customer side's own
   host); after a yes to "Link to my account", a signed-in customer's looks are kept on their row.
-- **Nothing is drawn** off a customer surface, on a server before 0.3.97, while the server holds
+- **Nothing is drawn** off a customer surface, on a server before 0.3.98, while the server holds
   its words back, or when nothing asks or tells this visitor here. The parts that draw load as
   their own small chunk, with their look, only then.
 
@@ -194,7 +194,7 @@ In the canvas this is **Style → Count clicks**, with **Counted as** (it starts
   after the visitor said yes to "Measure the site", and only where the owner counts **Clicks and
   outside links**. Landing pages and forms do not count clicks.
 
-A site document with `measure` needs Adminium 0.3.97 or later: an older server's check refuses
+A site document with `measure` needs Adminium 0.3.98 or later: an older server's check refuses
 the key.
 
 ## What the owner sees and decides

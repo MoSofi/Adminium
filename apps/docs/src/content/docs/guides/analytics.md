@@ -3,7 +3,7 @@ title: Analytics
 description: The Analytics place — Overview, Boards and Visitors — with one period and "compare with", who sees what, boards Milo makes and changes, Alert me, the weekly board email, downloads, cohorts and funnels, Insights, and what SQLite refuses.
 ---
 
-From Adminium 0.3.97.
+From Adminium 0.3.98.
 
 **Analytics** is one place in the rail, after Report builder. It holds three tabs:
 
