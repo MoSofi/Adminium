@@ -82,7 +82,7 @@ export function SitePage({ siteKey }: { siteKey: string }): ReactNode {
             return (
               <div key={tag} role="row" className="border-b border-border px-5 py-2.5 last:border-b-0">
                 <span role="rowheader" className="flex flex-col gap-0.5">
-                  <b lang={tag} dir={language?.dir ?? 'ltr'} className="text-[13px] font-bold text-fg">
+                  <b lang={tag} dir={language?.dir ?? 'ltr'} className="self-start text-[13px] font-bold text-fg">
                     {language?.name ?? tag}
                   </b>
                   <small className="font-mono text-[11px] font-medium text-fg-subtle">

@@ -36,9 +36,11 @@ export function longDate(at: number): string {
   return fmt().date(at, 'medium');
 }
 
-/** Kilobytes with one decimal: "2.1". */
+/** Kilobytes: one decimal under ten ("2.1"), whole above ("1,079"). */
 export function kb(bytes: number): string {
-  return fmt().number(bytes / 1024, { ctx: 'data', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const n = bytes / 1024;
+  const digits = n === 0 || n >= 10 ? 0 : 1;
+  return fmt().number(n, { ctx: 'data', minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export type ChipTone = 'muted' | 'info' | 'pos' | 'warn' | 'line' | 'accent';

@@ -142,7 +142,7 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
             return (
               <div key={one.tag} role="row" className={cn(cols, 'border-b border-border py-2.5 last:border-b-0')} data-language={one.tag}>
                 <span role="rowheader" className={cn(cell, 'flex flex-col gap-0.5')}>
-                  <b lang={one.tag} dir={one.dir} className="text-[13px] font-bold text-fg">
+                  <b lang={one.tag} dir={one.dir} className="self-start text-[13px] font-bold text-fg">
                     {one.name}
                   </b>
                   <small className="font-mono text-[11px] font-medium text-fg-subtle">
@@ -160,7 +160,7 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
                 <span role="cell" className={cn(cell, 'font-mono', zero(one.englishChanged))}>{num(one.englishChanged)}</span>
                 <span role="cell" className={cn(cell, 'font-mono', zero(one.aiDraft))}>{num(one.aiDraft)}</span>
                 <span role="cell" className={cn(cell, 'font-mono', zero(one.locked))}>{num(one.locked)}</span>
-                <span role="cell" className={cn(cell, 'font-mono text-fg-muted')} data-part="room">
+                <span role="cell" className={cn(cell, 'whitespace-nowrap font-mono text-fg-muted')} data-part="room">
                   {t('studio:translations.pkg.roomOf', '{used} of {budget} KB', { used: kb(one.room.used), budget: kb(one.room.budget) })}
                 </span>
                 <span role="cell" className={cn(cell, 'flex items-center justify-end gap-1.5')}>

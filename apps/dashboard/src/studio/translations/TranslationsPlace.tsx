@@ -79,8 +79,11 @@ function PlaceTabs(): ReactNode {
             to={PLACE}
             search={(one.id === 'packages' ? {} : { tab: one.id }) as never}
             replace
-            aria-current={one.id === tab ? 'page' : undefined}
-            className="inline-flex items-center border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-[13px] font-bold text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-[current=page]:border-accent aria-[current=page]:text-accent"
+            // The router would mark both tabs current (one path, two searches): the tab says which it is itself.
+            activeProps={{ 'aria-current': one.id === tab ? 'page' : undefined }}
+            inactiveProps={{ 'aria-current': one.id === tab ? 'page' : undefined }}
+            className="inline-flex items-center border-b-2 border-transparent px-0.5 pb-2.5 pt-1 text-[13px] font-bold text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[on=true]:border-accent data-[on=true]:text-accent"
+            data-on={one.id === tab}
             data-tab={one.id}
           >
             {one.label}

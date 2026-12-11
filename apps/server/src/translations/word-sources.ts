@@ -14,7 +14,7 @@
  * counts them. The same functions feed the matrix, a package's page and the
  * editor, so their numbers agree.
  */
-import { NAMESPACES, type Namespace } from '@adminium/i18n';
+import { LOCALES, NAMESPACES, type Namespace } from '@adminium/i18n';
 import { isA11yCriticalKey, isFixedKey, sourceIndex } from '@adminium/i18n/editing';
 import { KIT_ENGLISH, KIT_LANGUAGES, KIT_LEGAL_SCOPE, kitWords, shipsKitLanguage, type Locale } from '@adminium/legal-kit';
 import { DEFAULT_TRANSLATION_SCOPE, EVERY_INSTALL, UNUSED_KEEP_DAYS, type TranslationRow } from '@adminium/meta';
@@ -102,7 +102,7 @@ export function coreWords(): WordSource {
     english: 'en-US',
     parts: [...NAMESPACES],
     words,
-    shippedLanguages: [],
+    shippedLanguages: LOCALES.map((one) => one.tag),
     plural: 'icu',
     async shipped(tag) {
       const maps = new Map<string, ReadonlyMap<string, string>>();

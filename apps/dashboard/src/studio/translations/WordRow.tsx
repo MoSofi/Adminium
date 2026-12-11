@@ -299,8 +299,10 @@ export function WordRow(props: { word: PackageWord; ctx: RowContext; actions: Ro
     );
   } else {
     field = (
-      <input
+      // Grows with its words: a long sentence is read whole, not cut at the field's edge.
+      <textarea
         id={fieldId}
+        rows={1}
         aria-label={label}
         aria-describedby={statusId}
         lang={words.tag}
@@ -311,10 +313,13 @@ export function WordRow(props: { word: PackageWord; ctx: RowContext; actions: Ro
         onChange={(event) => setDraft(event.target.value)}
         onBlur={() => commit(draft)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
           if (event.key === 'Escape') setDraft(current);
         }}
-        className={cn(FIELD, 'min-h-[38px] py-2', changed && 'border-warn shadow-[0_0_0_1px_var(--color-warn)]', unused && 'opacity-70')}
+        className={cn(FIELD, 'min-h-[38px] resize-none py-2 [field-sizing:content]', changed && 'border-warn shadow-[0_0_0_1px_var(--color-warn)]', unused && 'opacity-70')}
         data-part="word-field"
       />
     );

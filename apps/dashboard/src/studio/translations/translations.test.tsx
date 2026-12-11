@@ -335,7 +335,7 @@ describe('a package’s page', () => {
   it('shows room for edits, the installs with their own edits, and copies one install’s words from the preview', async () => {
     const { calls } = await renderAt('/studio/translations/app%3Ashop');
     const page = await screen.findByTestId('translations-package');
-    expect(page.querySelector(`[data-language="${POLISH}"] [data-part="room"]`)?.textContent).toBe('31.0 of 61.0 KB');
+    expect(page.querySelector(`[data-language="${POLISH}"] [data-part="room"]`)?.textContent).toBe('31 of 61 KB');
     expect(page.querySelector('[data-install="shop"]')?.textContent).toContain('22 own edits');
     expect(screen.getByTestId('translations-english-changed').textContent).toContain('6 English words changed under your edits');
     expect(screen.getByTestId('translations-templates')).toBeTruthy();

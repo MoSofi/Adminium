@@ -100,7 +100,7 @@ export function LanguagesTab({ manage }: { manage: boolean }): ReactNode {
             {data.languages.map((language) => (
               <div key={language.tag} role="row" className={cn(ROW, 'min-w-[620px] py-3 last:border-b-0')} data-language={language.tag}>
                 <span role="rowheader" className="flex flex-col gap-0.5">
-                  <b lang={language.tag} dir={language.dir} className="text-[13px] font-bold text-fg">
+                  <b lang={language.tag} dir={language.dir} className="self-start text-[13px] font-bold text-fg">
                     {language.name}
                   </b>
                   <small className="font-mono text-[11px] font-medium text-fg-subtle">

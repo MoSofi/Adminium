@@ -316,7 +316,7 @@ export function PackagesTab(): ReactNode {
             className="w-full border-0 bg-transparent px-0.5 py-px text-[13px] text-fg outline-none"
           />
         </label>
-        <Select aria-label={t('studio:translations.kind.label', 'Kind')} value={kind} onChange={(event) => setKind(event.target.value as KindFilter)} wrapperClassName="min-w-[180px]">
+        <Select aria-label={t('studio:translations.kind.label', 'Kind')} value={kind} onChange={(event) => setKind(event.target.value as KindFilter)} wrapperClassName="w-auto min-w-[180px] flex-none">
           {kinds.map((one) => (
             <option key={one.id} value={one.id}>
               {one.label}
@@ -348,8 +348,10 @@ export function PackagesTab(): ReactNode {
               {t('studio:translations.package', 'Package')}
             </div>
             {columns.map((language) => (
-              <div key={language.tag} role="columnheader" className="self-start border-b border-border bg-surface-2 px-1.5 py-[9px] text-[11.5px] font-bold text-fg" lang={language.tag} dir={language.dir}>
-                {language.name}
+              <div key={language.tag} role="columnheader" className="self-start border-b border-border bg-surface-2 px-1.5 py-[9px] text-[11.5px] font-bold text-fg">
+                <span lang={language.tag} dir={language.dir}>
+                  {language.name}
+                </span>
                 <small lang="en" dir="ltr" className="mt-0.5 block font-mono text-[10.5px] font-medium text-fg-subtle">
                   {language.tag}
                 </small>
