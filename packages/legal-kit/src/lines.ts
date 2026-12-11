@@ -308,7 +308,7 @@ export const EARLY_START_REQUEST: InEvery<string> = {
 // ── the steps to the contract (Art. 246c EGBGB) ─────────────────────────────
 
 /** The words of the Art. 246c information in one language. `{button}` is the kind's button words; `{languages}` the app's list. */
-interface StepsWords {
+export interface StepsWords {
   title: string;
   /** The technical steps to the contract, per kind (`acceptQuoteAndSign` uses `acceptQuote`'s). */
   steps: Record<Exclude<ContractKind, 'acceptQuoteAndSign'>, string>;

@@ -94,3 +94,4 @@ export {
   type VisitNoticeWords,
   type VisitTotalsMeasure,
 } from './visit-notice.js';
+export { KIT_ENGLISH, KIT_LANGUAGES, KIT_LEGAL_SCOPE, KIT_WORD_SETS, kitWords, kitWordsIn, shipsKitLanguage, type KitWordSet } from './kit-words.js';

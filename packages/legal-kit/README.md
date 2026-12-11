@@ -129,6 +129,15 @@ over "not written yet".
 the mail carries only the terms, with no withdrawal information, model form or exception line, and the intro
 line drops its mention of withdrawal. The app says what it must in its own words.
 
+## Another language
+
+The kit's words are written in its eight languages (`LOCALES`), and there nobody may change them. A server that
+offers another language may have them written there once, by a person who answers for them. Each word has an id,
+its path in its set (`email.receipt.subject`, `visitBanner.acceptAll`); `KIT_WORD_SETS` lists the sets and
+`KIT_ENGLISH` every word's English by id. `kitWordsIn(set, tag, written)` gives one set in a language: in one the
+kit ships, its own words; in another, the English with the words written there laid over it, so a word nobody
+wrote stays English. `visitNotice` and `visitBannerWords` take the same map.
+
 ## The EU switch
 
 `euSettingsColumns()` gives the settings the owner's yes or no (`sells_eu`, nullable: an empty switch follows the

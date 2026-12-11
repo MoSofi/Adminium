@@ -57,6 +57,10 @@ describe('the words', () => {
     expect(Object.keys(VISIT_MEASURE_GROUP)).toEqual([...VISIT_MEASURES]);
     expect(visitBannerWords('de-DE').acceptAll).toBe('Alle annehmen');
     expect(visitBannerWords('xx').acceptAll).toBe('Accept all');
+    // In a language the kit does not ship, what a person wrote there, by id; in one it ships, its own words only.
+    expect(visitBannerWords('pl-PL', { 'visitBanner.acceptAll': 'Akceptuj wszystkie' }).acceptAll).toBe('Akceptuj wszystkie');
+    expect(visitBannerWords('pl-PL', { 'visitBanner.acceptAll': 'Akceptuj wszystkie' }).rejectAll).toBe(VISIT_BANNER_WORDS['en-US'].rejectAll);
+    expect(visitBannerWords('de-DE', { 'visitBanner.acceptAll': 'Changed' }).acceptAll).toBe('Alle annehmen');
     expect(VISIT_WORDING_AWAITS_LEGAL_READ).toBe(false);
     expect(Object.keys(VISIT_LOWERING_WARNING).sort()).toEqual([...LOCALES].sort());
     expect(visitLoweringWarning('de-DE')).toContain('DSGVO');
@@ -75,6 +79,8 @@ describe('the words', () => {
 
 describe('the paragraph', () => {
   it('names the controller, each measure on with its basis and keeping, the moment the address is used, the cookies and the rights', () => {
+    expect(visitNotice(FACTS, 'pl-PL', { 'visitNotice.heading': 'Liczenie odwiedzin' })).toContain('Liczenie odwiedzin');
+    expect(visitNotice(FACTS, 'pl-PL')).toBe(visitNotice(FACTS, 'en-US'));
     const text = visitNotice(FACTS, 'en-US');
     expect(text).toContain('Marrow Lane Bakery is responsible for counting visits to this site (the controller). Address: 4 Marrow Lane, Dublin. Contact: hello@marrow.example. Data protection officer: dpo@marrow.example.');
     expect(text).toContain('runs on a server we control. What it counts is not sent to any other company; if a hosting company runs that server for us, it acts only on our instructions. We do not sell or share what we count');

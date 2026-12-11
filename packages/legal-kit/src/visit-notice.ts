@@ -43,7 +43,8 @@
  * Product research, not legal advice. Pure data and functions, safe in a
  * browser: the hash is FNV-1a, not a secret's.
  */
-import { localeOf, LOCALES, type InEvery, type Locale } from './locales.js';
+import { isLocale, localeOf, LOCALES, type InEvery, type Locale } from './locales.js';
+import { overlayWords } from './overlay.js';
 
 /**
  * Whether these words still wait for a review before anything shows them to
@@ -997,11 +998,13 @@ function measuresOn(facts: VisitNoticeFacts): VisitNoticeMeasure[] {
 
 /**
  * The paragraph, in the small Markdown of the legal texts (`markdown.ts`): a
- * heading, paragraphs and lists, in the reviewed words (see the header).
+ * heading, paragraphs and lists, in the reviewed words (see the header). In a
+ * language the kit does not ship, the English with the words a person wrote
+ * there laid over it, by id (`visitNotice.controller`, `kitWordsIn`).
  */
-export function visitNotice(facts: VisitNoticeFacts, tag: Locale | string): string {
+export function visitNotice(facts: VisitNoticeFacts, tag: Locale | string, written: Readonly<Record<string, string>> = {}): string {
   const locale = localeOf(tag);
-  const words = VISIT_NOTICE_WORDS[locale];
+  const words = isLocale(tag) ? VISIT_NOTICE_WORDS[locale] : (overlayWords(VISIT_NOTICE_WORDS['en-US'], 'visitNotice', written) as VisitNoticeWords);
   const on = measuresOn(facts);
   const has = (id: VisitMeasure): boolean => on.some((one) => one.id === id);
   const controller = facts.controller;
@@ -1047,9 +1050,12 @@ function keptFor(words: VisitNoticeWords, months: number): string {
   return fill(few !== undefined && months >= few.min && months <= few.max ? few.text : words.kept, { months });
 }
 
-/** The banner's words in a language: the first layer, each group's name and sentence, and the footer's. */
-export function visitBannerWords(tag: Locale | string): VisitBannerWords {
-  return VISIT_BANNER_WORDS[localeOf(tag)];
+/**
+ * The banner's words in a language: the first layer, each group's name and sentence, and the footer's. In a
+ * language the kit does not ship, the English with the words written there laid over it (`visitBanner.…`).
+ */
+export function visitBannerWords(tag: Locale | string, written: Readonly<Record<string, string>> = {}): VisitBannerWords {
+  return isLocale(tag) ? VISIT_BANNER_WORDS[tag] : (overlayWords(VISIT_BANNER_WORDS['en-US'], 'visitBanner', written) as VisitBannerWords);
 }
 
 /**
