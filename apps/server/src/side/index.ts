@@ -121,8 +121,12 @@ async function readConfig(base: string, doFetch: Fetch): Promise<{ status: numbe
   }
 }
 
-/** The parts of an app's words: what its staff screens say, its customer pages, both, and its manifest's labels. */
-export type WordsPart = 'staff' | 'customer' | 'shared' | 'manifest';
+/**
+ * The parts of an app's words: what its staff screens say, its customer pages, both, and its manifest's labels;
+ * and `legal`, the legal kit's words written on the server in a language the kit does not ship (by its ids, for
+ * `kitWordsIn` of `@adminiumjs/legal-kit`).
+ */
+export type WordsPart = 'staff' | 'customer' | 'shared' | 'manifest' | 'legal';
 
 /** One language the Adminium the app is installed on offers: its tag, its name in itself, its direction, its plural forms. */
 export interface SideLanguage {
@@ -864,7 +868,7 @@ export interface StaffSession {
    * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
    * 0.3.99: a map of the app's own keys to what was written there, to read over the app's words. Empty when
    * nobody changed any, on an older Adminium and in `demo`. A staff screen is served the `staff`, `shared` and
-   * `manifest` parts.
+   * `manifest` parts, and `legal`.
    */
   translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
   /**
@@ -1229,8 +1233,8 @@ export interface CustomerConfig {
   settings: Record<string, unknown>;
   /**
    * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
-   * 0.3.99: the `customer` and `shared` parts, as a map of the app's own keys to what was written there.
-   * Empty when nobody changed any, on an older Adminium, and with a key of your own.
+   * 0.3.99: the `customer` and `shared` parts, and `legal`, as a map of the app's own keys to what was written
+   * there. Empty when nobody changed any, on an older Adminium, and with a key of your own.
    */
   translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
   /** The languages this Adminium offers, in its order (see `StaffSession.languages`); null with a key of your own. */

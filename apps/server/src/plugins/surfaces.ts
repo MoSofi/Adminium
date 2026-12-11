@@ -66,6 +66,7 @@ import {
   keyStaffBinding,
   publicKeysRepo,
   readJson,
+  EVERY_INSTALL,
   readScopeVersion,
   rolesRepo,
   sessionsRepo,
@@ -94,6 +95,8 @@ import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47 } from '../i18n/bcp47.js';
 import { instanceLanguages, type InstanceLanguage } from '../i18n/instance-languages.js';
+import { KIT_WORDS_PART } from '../translations/locks.js';
+import { KIT_LEGAL_SCOPE } from '@adminium/legal-kit';
 import { labelEdits, packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
 import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
@@ -143,6 +146,8 @@ export const WORDS_FOLDER = '_words';
 /** The parts of an app's words a customer side is served; a staff side is served the staff parts. */
 const CUSTOMER_WORD_PARTS = ['customer', 'shared'] as const;
 const STAFF_WORD_PARTS = ['staff', 'shared', 'manifest'] as const;
+/** The legal kit's words written here, served to both sides at `_words/legal/<tag>.json`. */
+const LEGAL_WORDS_PART = 'legal';
 
 /** Where the script-free "not available" page's Sign out posts. */
 export const SURFACE_SIGN_OUT_PATH = '/surface-sign-out';
@@ -1044,13 +1049,19 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const missing = () => reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
       const named = /^_words\/([a-z]{1,16})\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3})\.json$/.exec(rest);
       const parts: readonly string[] = side === 'customer' ? CUSTOMER_WORD_PARTS : STAFF_WORD_PARTS;
-      if (named === null || !parts.includes(named[1]!) || opts.metaDb === undefined) return missing();
-      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
-      const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+      if (named === null || !(parts.includes(named[1]!) || named[1] === LEGAL_WORDS_PART) || opts.metaDb === undefined) return missing();
       const scope = packageScope('app', appKey);
-      const words = await packageWords(opts.metaDb, scope, grant, named[2]!, [named[1]!], side === 'customer' ? 'public' : 'staff');
+      let words: Record<string, string>;
+      if (named[1] === LEGAL_WORDS_PART) {
+        // The legal kit's words written in a language it does not ship: one set for every app and install.
+        words = await packageWords(opts.metaDb, KIT_LEGAL_SCOPE, EVERY_INSTALL, named[2]!, [KIT_WORDS_PART], 'public');
+      } else {
+        const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+        const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+        words = await packageWords(opts.metaDb, scope, grant, named[2]!, [named[1]!], side === 'customer' ? 'public' : 'staff');
+      }
       const asked = (request.query as { v?: unknown } | undefined)?.v;
-      const current = typeof asked === 'string' && asked === String(await readScopeVersion(opts.metaDb.db, scope));
+      const current = typeof asked === 'string' && asked === String(await wordsVersion(opts.metaDb, scope));
       return reply
         .header('content-type', 'application/json; charset=utf-8')
         .header('x-content-type-options', 'nosniff')
@@ -1058,11 +1069,6 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         .send(words);
     }
 
-    /**
-     * Where the config names the words: the mount the config was asked at,
-     * either side. Not named while nobody has changed a word of the app's (its
-     * version is still 0): the side then asks for nothing.
-     */
     /** This server's languages, named only when they differ from the shipped eight in their order: an app has those already. */
     async function languagesEntry(): Promise<{ languages?: InstanceLanguage[] }> {
       if (opts.metaDb === undefined) return {};
@@ -1070,9 +1076,24 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       return shipped ? {} : { languages };
     }
 
+    /**
+     * The version of the words an app's sides read: its own changes and the
+     * legal kit's words written here, which every app reads too. Either moving
+     * moves it.
+     */
+    async function wordsVersion(metaDb: MetaDb, scope: string): Promise<number> {
+      return (await readScopeVersion(metaDb.db, scope)) + (await readScopeVersion(metaDb.db, KIT_LEGAL_SCOPE));
+    }
+
+    /**
+     * Where the config names the words: the mount the config was asked at,
+     * either side. Not named while nobody has changed a word of the app's, nor
+     * written one of the legal kit's (both versions still 0): the side then
+     * asks for nothing.
+     */
     async function wordsEntry(settings: SurfaceSettings, appKey: string, side: SurfaceSide, slug: string | null, request: FastifyRequest): Promise<{ translations?: { v: number; base: string } }> {
       if (opts.metaDb === undefined) return {};
-      const v = await readScopeVersion(opts.metaDb.db, packageScope('app', appKey));
+      const v = await wordsVersion(opts.metaDb, packageScope('app', appKey));
       if (v === 0) return {};
       const mapped = domainMappingFor(settings, request.host, normalizeHost);
       const mount = mapped !== null && mapped.appKey === appKey && mapped.side === side ? '/' : slug === null ? `/apps/${appKey}/${side}/` : `/apps/${appKey}/${slug}/${side}/`;

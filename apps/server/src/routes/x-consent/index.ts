@@ -49,7 +49,9 @@
  *   the moment and the banner's wording version. Never the address, the
  *   browser or the value itself.
  */
-import { localeOf, VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords } from '@adminium/legal-kit';
+import { VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords } from '@adminium/legal-kit';
+import { bcp47 } from '../../i18n/bcp47.js';
+import { kitWordsWritten } from '../../translations/locks.js';
 import { CHOICE_GROUPS, DOOR_KEY_RE, isHttpsPageUrl, viewLedgerRepo, visitorsRepo, type DoorKey, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -216,7 +218,9 @@ export function xConsentRoutes(deps: XConsentDeps): FastifyPluginAsyncZod {
         let words = {};
         if (language !== undefined && !VISIT_WORDING_AWAITS_LEGAL_READ) {
           const { noticeUrl } = await privacyNoticeOf(meta);
-          words = { words: visitBannerWords(localeOf(language)), privacyNotice: noticeUrl !== null && isHttpsPageUrl(noticeUrl) ? noticeUrl : null };
+          // A language the kit ships reads its own words; another, the English with what a person wrote there.
+          const tag = bcp47(language);
+          words = { words: visitBannerWords(tag, await kitWordsWritten(meta, tag)), privacyNotice: noticeUrl !== null && isHttpsPageUrl(noticeUrl) ? noticeUrl : null };
         }
         return { state: 'ok', ...block, held, since, awaitingLegalRead: VISIT_WORDING_AWAITS_LEGAL_READ, ...words };
       });

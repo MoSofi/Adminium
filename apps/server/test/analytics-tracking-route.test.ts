@@ -18,12 +18,13 @@
  *   words' version, once per change of mind; another origin is refused; "Don't measure my visits" stops every measure
  *   but plain views; the setting is never portable, so an import cannot lower anything.
  */
-import { VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords, visitLoweringWarning } from '@adminium/legal-kit';
+import { KIT_LEGAL_SCOPE, VISIT_WORDING_AWAITS_LEGAL_READ, visitBannerWords, visitLoweringWarning } from '@adminium/legal-kit';
 import { SETTINGS_REGISTRY, paymentSettingsRepo, rolesRepo, settingsRepo, viewLedgerRepo, type AnalyticsTracking } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PAY_PAGE_DOC, payPageSchema } from '../src/routes/payments/ways.js';
 import { CHOICE_COOKIE_PLAIN } from '../src/views/choice.js';
+import { EVERY_INSTALL, translationsRepo } from '@adminium/meta';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -234,6 +235,11 @@ for (const engine of META_ENGINES) {
       if (VISIT_WORDING_AWAITS_LEGAL_READ) expect(worded.words).toBeUndefined();
       // With them, the privacy notice's address the measures above were allowed by, for the banner's link.
       else expect(worded).toMatchObject({ words: visitBannerWords('de-DE'), privacyNotice: 'https://www.meridian.example/privacy' });
+      // In a language the kit does not ship, the banner reads what a person wrote there, the English where nobody did.
+      await translationsRepo(s.meta).upsert({ scope: KIT_LEGAL_SCOPE, install: EVERY_INSTALL, locale: 'pl_PL', namespace: 'shared', key: 'visitBanner.acceptAll', value: 'Akceptuj wszystkie' });
+      const polish = (await s.app.inject({ method: 'GET', url: '/x/choice?door=pages&language=pl-PL', remoteAddress: '203.0.113.7', headers: { host: HOST } })).json() as Doc;
+      if (!VISIT_WORDING_AWAITS_LEGAL_READ) expect(polish.words).toEqual(visitBannerWords('pl-PL', { 'visitBanner.acceptAll': 'Akceptuj wszystkie' }));
+      if (!VISIT_WORDING_AWAITS_LEGAL_READ) expect(polish.words.rejectAll).toBe(visitBannerWords('en-US').rejectAll);
       expect(first.decisions).toMatchObject({ views: 'count', visitors: 'count', measure: 'ask', referrer: 'ask' });
       expect(JSON.stringify(first)).not.toMatch(/"id"/);
       const answer = (payload: Record<string, unknown>, headers: Record<string, string> = { origin: `http://${HOST}` }, cookie?: string) =>

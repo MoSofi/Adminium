@@ -847,6 +847,25 @@ describe('the words people changed for an app, read by its sides', () => {
     expect((await get(app, '/_words/staff/de-DE.json', CUSTOMER_HOST)).statusCode).toBe(404);
   });
 
+  it("serves both sides the legal kit's words written in a new language, one set for every app", async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const staffConfig = async () => (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { translations?: { v: number } };
+    expect(await staffConfig()).not.toHaveProperty('translations');
+    await translationsRepo(t!.meta).upsert({ scope: 'kit:legal', locale: 'pl_PL', namespace: 'shared', key: 'email.receipt.subject', value: 'Otrzymaliśmy odstąpienie' });
+    // The app's own words never changed, yet its sides now have words to read.
+    const v = (await staffConfig()).translations?.v;
+    expect(v).toBeGreaterThan(0);
+    const customer = await app.inject({ method: 'GET', url: `/apps/clients/customer/_words/legal/pl-PL.json?v=${String(v)}` });
+    expect(customer.json()).toEqual({ 'email.receipt.subject': 'Otrzymaliśmy odstąpienie' });
+    expect(customer.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    const staff = await app.inject({ method: 'GET', url: '/apps/clients/staff/_words/legal/pl-PL.json', headers: { cookie: cookie ?? '' } });
+    expect(staff.json()).toEqual({ 'email.receipt.subject': 'Otrzymaliśmy odstąpienie' });
+    // An app's own change moves the version as well.
+    await translationsRepo(t!.meta).upsert({ scope: 'app:clients', locale: 'de_DE', namespace: 'shared', key: 'save', value: 'Sichern' });
+    expect((await staffConfig()).translations?.v).toBeGreaterThan(v!);
+  });
+
   it("names this server's languages once they differ from the shipped eight", async () => {
     const { app } = await build();
     const { cookie } = await login(app);
