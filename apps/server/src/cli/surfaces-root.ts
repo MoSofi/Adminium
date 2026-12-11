@@ -24,7 +24,7 @@
  * API-only boot — never a crash.
  */
 
-import { labelIn, NO_EDITS, type LabelEdits } from '../i18n/label-for.js';
+import { labelIn, type LabelEdits } from '../i18n/label-for.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
