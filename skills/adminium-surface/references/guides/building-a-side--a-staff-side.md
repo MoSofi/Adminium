@@ -34,6 +34,7 @@ The session `useStaff()` gives:
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#whether-a-rule-is-switched-on) |
 | `landingPages()` | This copy's Landing pages, drafts included, and where the dashboard opens each: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#the-copys-landing-pages) |
 | `translations(part, tag)` | The words people changed for the app on this server, in one language: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#words-people-changed) |
+| `languages` | The server's languages in its order, each `{ tag, name, dir, plurals }`, or null when it offers the shipped eight: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#words-people-changed) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
 | `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the server's when they chose none. See [below](https://docs.adminium.dev/guides/apps/building-a-side/#the-persons-language-and-look) |

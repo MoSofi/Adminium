@@ -28,3 +28,12 @@ It answers a map of your keys to what was written, for one part of the app's wor
 `staff`, `shared` and `manifest` parts; a customer side reads `customer` and `shared`, and never a machine
 draft nobody approved. Each part is asked once per page. The map is empty when nobody changed a word, on an
 older server, in sample mode and with a key of your own, so your own words stand.
+
+The server may offer languages you did not ship: `languages` lists them in its order, each with its tag, its
+name in itself, its direction and its plural categories, so a language picker can offer them and read their
+words with `translations(part, tag)`. It is null when the server offers the shipped eight, on an older server,
+in sample mode and with a key of your own: offer your own languages then.
+
+```tsx
+const offered = staff.languages ?? OWN_LANGUAGES;
+```

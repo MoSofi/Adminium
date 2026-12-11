@@ -124,6 +124,7 @@ The session `useStaff()` gives:
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](#whether-a-rule-is-switched-on) |
 | `landingPages()` | This copy's Landing pages, drafts included, and where the dashboard opens each: see [below](#the-copys-landing-pages) |
 | `translations(part, tag)` | The words people changed for the app on this server, in one language: see [below](#words-people-changed) |
+| `languages` | The server's languages in its order, each `{ tag, name, dir, plurals }`, or null when it offers the shipped eight: see [below](#words-people-changed) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
 | `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the server's when they chose none. See [below](#the-persons-language-and-look) |
@@ -769,3 +770,12 @@ It answers a map of your keys to what was written, for one part of the app's wor
 `staff`, `shared` and `manifest` parts; a customer side reads `customer` and `shared`, and never a machine
 draft nobody approved. Each part is asked once per page. The map is empty when nobody changed a word, on an
 older server, in sample mode and with a key of your own, so your own words stand.
+
+The server may offer languages you did not ship: `languages` lists them in its order, each with its tag, its
+name in itself, its direction and its plural categories, so a language picker can offer them and read their
+words with `translations(part, tag)`. It is null when the server offers the shipped eight, on an older server,
+in sample mode and with a key of your own: offer your own languages then.
+
+```tsx
+const offered = staff.languages ?? OWN_LANGUAGES;
+```
