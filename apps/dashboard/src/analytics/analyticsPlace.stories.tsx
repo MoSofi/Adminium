@@ -116,8 +116,8 @@ const CHANGES: BoardChangeView[] = [
 const ALERT: FigureAlert = { id: 'a1', title: 'Orders today', connectionId: 'conn_1', crosses: 'below', line: 5, everyMinutes: 15, by: { notice: true, email: true }, pageId: 'page_w', widgetId: 'orders', enabled: true, paused: null, lastFiredAt: null, createdAt: NOW };
 const ALERTS: FigureAlert[] = [
   ALERT,
-  { ...ALERT, id: 'a2', title: 'Revenue this week', crosses: 'change', line: 20, everyMinutes: 1440, by: { notice: false, email: true }, lastFiredAt: NOW - 26 * 3_600_000 },
-  { ...ALERT, id: 'a3', title: 'Refunds', crosses: 'above', line: 1500, everyMinutes: 60, by: { notice: true, email: false }, enabled: false, paused: 'lost-read', lastFiredAt: NOW - 5 * 86_400_000 },
+  { ...ALERT, id: 'a2', title: 'Revenue this week', crosses: 'change', line: 20, everyMinutes: 1440, by: { notice: false, email: true }, lastFiredAt: Date.UTC(2026, 11, 10, 3, 30) },
+  { ...ALERT, id: 'a3', title: 'Refunds', crosses: 'above', line: 1500, everyMinutes: 60, by: { notice: true, email: false }, enabled: false, paused: 'lost-read', lastFiredAt: Date.UTC(2026, 11, 6, 5, 30) },
 ];
 
 function Place({
