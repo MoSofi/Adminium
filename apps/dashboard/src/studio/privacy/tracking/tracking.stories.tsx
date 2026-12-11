@@ -9,6 +9,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
+import { AppToastProvider } from '../../../pages/toasts.js';
 import { noticeQuery, trackingYouQuery, type AnalyticsTracking, type NoticeState, type TrackingState } from '../../../tracking/trackingApi.js';
 import { SAMPLE_NOW, sampleCustom, sampleUpdated } from '../../../tracking/trackingSamples.js';
 import { WhatIsCounted } from '../../../tracking/WhatIsCounted.js';
@@ -64,7 +65,10 @@ function Frame({ children, width = 'wide' }: { children: ReactNode; width?: keyo
   });
   return (
     <QueryClientProvider client={client}>
-      <div className={`flex flex-col gap-[18px] bg-bg p-5 leading-[normal] ${WIDTH[width]}`}>{children}</div>
+      {/* The notice paragraph's Copy says how it went in a toast, as AppShell's queue does in the app. */}
+      <AppToastProvider>
+        <div className={`flex flex-col gap-[18px] bg-bg p-5 leading-[normal] ${WIDTH[width]}`}>{children}</div>
+      </AppToastProvider>
     </QueryClientProvider>
   );
 }
