@@ -11,12 +11,17 @@
  *   GET    /i18n/format-errors         — ICU failures observed at render time
  *   GET/POST/PATCH/DELETE /i18n/locales — the locale registry
  *
- * Reads need a session; writes are guarded by `system:settings:manage`,
- * exactly as email templates are (`json-payloads.ts`: "Email templates
- * deliberately add NO key: PUT rides the existing settings.manage"). A
- * dedicated `translations.manage` key is deliberately NOT added — there is no
- * roles UI to grant it to anyone yet, so it would cost a closed-set change and
- * a role-row migration and buy nothing (23 Open decision 3).
+ *   GET    /i18n/progress              — how complete each language is
+ *   GET    /i18n/export/:locale        — one language's overrides, as a file
+ *   POST   /i18n/import/:locale        — that file back, item-wise rejection
+ *   POST   /i18n/copy/:locale          — another language's words into this one
+ *
+ * Reads need a session. The words (reading them for editing, every write,
+ * import, export, copy) are guarded by `system:translations:manage`, a key of
+ * their own so a translator is given the words and nothing else. Which
+ * languages are offered stays `system:settings:manage`: every reader sees the
+ * list, and removing a language moves people off it. Every write that adds
+ * words is measured against the budgets in `./budget.ts`.
  *
  * NOTHING here is anonymous. `GET /bootstrap` is session-bound, so an
  * unauthenticated i18n route would be the first unauthenticated DB-backed
@@ -34,7 +39,6 @@ import {
   NAMESPACES,
   formatFailures,
   isBuiltinLocaleId,
-  loadLocaleBundle,
   localeEntry,
   pluralCategoriesForLocale,
   setRuntimeLocales,
@@ -43,7 +47,6 @@ import {
   type RuntimeLocaleEntry,
 } from '@adminium/i18n';
 import {
-  flattenBundle,
   isA11yCriticalKey,
   isFixedKey,
   keyGroup,
@@ -64,11 +67,15 @@ import {
 
 import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { buildExport, parseImport } from './transfer.js';
+import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
+import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
 import {
   bundleParams,
   bulkKeysBody,
   bulkKeysReply,
+  copyWordsBody,
+  copyWordsReply,
+  progressReply,
   createLocaleBody,
   deleteKeyQuery,
   deleteLocaleQuery,
@@ -95,57 +102,18 @@ import { tagRoutes } from '../../security/route-audience.js';
 /** Realtime event type carried on the `config-changed` channel. */
 export const I18N_CHANGED = 'i18n.changed';
 
-/**
- * Namespaces a browser downloads overrides for — what the budget is
- * measured over.
- *
- * `studio` joined the list without changing what the number means. Its 975
- * messages used to live under `common.studio.*` and were counted here; they
- * are their own namespace now, fetched when the Studio opens rather than at
- * boot. LATER is not FREE — the bytes still cross the wire to the same
- * browser — so dropping them out of the cap would have quietly doubled what
- * one locale can be made to carry.
- *
- * `email` joined the same way: the Email templates surface's messages, fetched
- * when its routes open. `invoices` likewise, for the Invoices surface.
- *
- * `dataio` and `files` joined on the way out of `common`, where their bytes had
- * always counted toward this cap. Leaving them off would have quietly RAISED
- * an operator's effective budget rather than kept it — the cap is per locale
- * across everything overridable, so a namespace missing here is invisible to
- * it.
- *
- * `project` joined the same way: what the dashboard says about a
- * project's own code, moved out of `common` so it loads with the first
- * project page.
- *
- * `roles` joined the same way: the Roles & permissions editor's messages,
- * which were `common.roles.*` until they moved out of the entry chunk.
- *
- * `generated` is still out, and correctly: nothing fetches overrides for it.
- */
-const BUDGETED_NAMESPACES: readonly Namespace[] = [
-  'common',
-  'ui',
-  'errors',
-  'studio',
-  'email',
-  'automations',
-  'dataio',
-  'files',
-  'project',
-  'roles',
-];
-
-/**
- * 256 KiB per locale across the budgeted namespaces. Measured, not guessed:
- * the whole en-US surface those namespaces cover is ~163 KB / 2,770 keys, so
- * this is ~1.5x a complete re-authoring and only ever fires on abuse.
- */
-const MAX_OVERRIDE_BYTES_PER_LOCALE = 256 * 1024;
-
 export interface I18nRoutesDeps {
   meta: MetaDb;
+  /** The engine's version, stamped on an exported file. */
+  version?: string;
+  /**
+   * Asked after a write that touches the `email` namespace: the built-in
+   * e-mails are drawn from those words, and seeded at start only otherwise.
+   * The caller debounces it (`email/builtins.ts`).
+   */
+  emailWordsChanged?: () => void;
+  /** The two budgets, when not the measured ones: for tests that need to reach them. */
+  budgets?: { languageBytes?: number; instanceBytes?: number };
 }
 
 /** Compiled translations per (tag, ns), loaded once and cached per process. */
@@ -155,8 +123,7 @@ async function compiledBundle(tag: string, ns: Namespace): Promise<ReadonlyMap<s
   const cacheKey = `${tag}/${ns}`;
   const hit = compiledCache.get(cacheKey);
   if (hit !== undefined) return hit;
-  const mod = await loadLocaleBundle(tag, ns);
-  const flat = mod === null ? new Map<string, string>() : flattenBundle(mod.default);
+  const flat = await shippedWords(tag, ns);
   compiledCache.set(cacheKey, flat);
   return flat;
 }
@@ -293,14 +260,61 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
     return result.ok ? null : result.errors.map((e) => e.message).join(' ');
   }
 
-  async function assertBudget(locale: string, addedBytes: number): Promise<void> {
-    const current = await translations.byteSize(locale, BUDGETED_NAMESPACES);
-    if (current + addedBytes > MAX_OVERRIDE_BYTES_PER_LOCALE) {
+  /**
+   * Refuses a write that would take a language past its budget, or the
+   * instance past its own. Measured by what the store will hold afterwards.
+   */
+  async function assertBudget(locale: string, writes: readonly BudgetWrite[]): Promise<void> {
+    if (writes.length === 0) return;
+    const [rows, current, total, limit] = await Promise.all([
+      translations.listLocale(locale),
+      translations.byteSize(locale, BUDGETED_NAMESPACES),
+      translations.totalByteSize(),
+      deps.budgets?.languageBytes ?? languageBudgetBytes(),
+    ]);
+    const instanceLimit = deps.budgets?.instanceBytes ?? INSTANCE_BUDGET_BYTES;
+    const existing = storedWords(rows);
+    if (bytesAfter(current, existing, writes, BUDGETED_NAMESPACES) > limit) {
       throw new AppError(
         422,
         'ERR_I18N_BUDGET_EXCEEDED',
-        `This locale's overrides would exceed the ${Math.round(MAX_OVERRIDE_BYTES_PER_LOCALE / 1024)} KiB budget.`,
+        `This language's words would exceed its ${Math.round(limit / 1024)} KiB budget (one and a half times the largest language Adminium ships).`,
       );
+    }
+    if (bytesAfter(total, existing, writes) > instanceLimit) {
+      throw new AppError(
+        422,
+        'ERR_I18N_INSTANCE_BUDGET_EXCEEDED',
+        `The words stored on this server would exceed ${Math.round(instanceLimit / (1024 * 1024))} MiB. Remove a language you no longer use first.`,
+      );
+    }
+  }
+
+  /** Writes in chunks of 100, each one transaction: the shape every batch write here takes. */
+  async function writeChunked(
+    locale: string,
+    items: readonly { namespace: Namespace | string; key: string; value: string; sourceText?: string | null }[],
+    by: { updatedBy: string | null; at: number },
+  ): Promise<number> {
+    let written = 0;
+    for (let i = 0; i < items.length; i += 100) {
+      const chunk = items.slice(i, i + 100);
+      await translations.upsertMany(
+        chunk.map((item) => ({ locale, namespace: item.namespace, key: item.key, value: item.value, sourceText: item.sourceText ?? sourceMessage(item.namespace, item.key) })),
+        by,
+      );
+      written += chunk.length;
+    }
+    return written;
+  }
+
+  /** After a write: tell the built-in e-mails when their words moved. */
+  function afterWrite(namespaces: Iterable<string>): void {
+    for (const namespace of namespaces) {
+      if (namespace === 'email') {
+        deps.emailWordsChanged?.();
+        return;
+      }
     }
   }
 
@@ -443,7 +457,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       const { locale, namespace, key, value } = request.body;
       const reason = await rejectReason({ locale, namespace, key, value });
       if (reason !== null) throw new AppError(422, 'ERR_I18N_INVALID_MESSAGE', reason);
-      await assertBudget(locale, Buffer.byteLength(value, 'utf8'));
+      await assertBudget(locale, [{ namespace, key, value }]);
 
       const at = Date.now();
       const source = sourceMessage(namespace, key);
@@ -456,6 +470,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         action: 'i18n.key.update',
         changes: { after: { locale, namespace, key } },
       });
+      afterWrite([namespace]);
       const version = await announce(at);
       return {
         ok: true as const,
@@ -489,6 +504,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
           action: 'i18n.key.reset',
           changes: { before: { locale, namespace, key } },
         });
+        afterWrite([namespace]);
         return { ok: true as const, version: await announce(at), row: null };
       },
     );
@@ -508,16 +524,14 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
           else rejected.push({ namespace: item.namespace, key: item.key, reason });
         }
 
+        // Each language measured on its own, before anything is written: a batch is refused whole.
+        const byLocale = new Map<string, typeof accepted>();
+        for (const item of accepted) byLocale.set(item.locale, [...(byLocale.get(item.locale) ?? []), item]);
+        for (const [locale, items] of byLocale) await assertBudget(locale, items);
+
         let written = 0;
-        // Chunked, matching the copy-from job's transaction size.
-        for (let i = 0; i < accepted.length; i += 100) {
-          const chunk = accepted.slice(i, i + 100);
-          await translations.upsertMany(
-            chunk.map((item) => ({ ...item, sourceText: sourceMessage(item.namespace, item.key) })),
-            { updatedBy: request.user?.id ?? null, at },
-          );
-          written += chunk.length;
-        }
+        for (const [locale, items] of byLocale) written += await writeChunked(locale, items, { updatedBy: request.user?.id ?? null, at });
+        afterWrite(accepted.map((item) => item.namespace));
 
         if (written > 0) {
           await app.rbac.audit(request, {
@@ -538,7 +552,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         await requireManage(request);
         const rows = await translations.listLocale(request.params.locale);
-        return buildExport(request.params.locale, rows);
+        return buildExport(request.params.locale, rows, { scope: CORE_SCOPE, package: { kind: 'core', key: 'adminium', version: deps.version ?? '' } });
       },
     );
 
@@ -557,6 +571,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         const { locale } = request.params;
         const parsed = parseImport(request.body, {
           namespaces: NAMESPACES,
+          scope: CORE_SCOPE,
           includeSensitive: request.query.includeSensitive === true,
         });
 
@@ -570,20 +585,10 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
           else rejected.push({ namespace: item.namespace, key: item.key, reason });
         }
 
+        await assertBudget(locale, accepted);
         const at = Date.now();
-        let written = 0;
-        for (let i = 0; i < accepted.length; i += 100) {
-          const chunk = accepted.slice(i, i + 100);
-          await translations.upsertMany(
-            chunk.map((item) => ({
-              locale,
-              ...item,
-              sourceText: sourceMessage(item.namespace, item.key),
-            })),
-            { updatedBy: request.user?.id ?? null, at },
-          );
-          written += chunk.length;
-        }
+        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at });
+        afterWrite(accepted.map((item) => item.namespace));
 
         if (written > 0) {
           await app.rbac.audit(request, {
@@ -601,6 +606,97 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         };
       },
     );
+
+    // --- copy from another language -------------------------------------------
+
+    app.post(
+      '/i18n/copy/:locale',
+      { schema: { params: localeParams, body: copyWordsBody, response: { 200: copyWordsReply } } },
+      async (request) => {
+        await requireManage(request);
+        const { locale } = request.params;
+        const { from, overwrite } = request.body;
+        if (from === locale) throw new AppError(422, 'ERR_I18N_COPY_SAME', 'A language cannot be copied into itself.');
+        const known = new Set((await manifest()).locales.map((entry) => entry.locale));
+        if (!known.has(from)) throw new NotFoundError(`No language ${from} on this server.`);
+        if (!known.has(locale)) throw new NotFoundError(`No language ${locale} on this server.`);
+
+        const [fromRows, toRows] = await Promise.all([translations.listLocale(from), translations.listLocale(locale)]);
+        const fromEdits = storedWords(fromRows);
+        const toEdits = storedWords(toRows);
+        const fromTag = tagFromLocaleId(from);
+        const toTag = tagFromLocaleId(locale);
+
+        const candidates: { namespace: Namespace; key: string; value: string }[] = [];
+        let skipped = 0;
+        for (const [namespace, bundle] of sourceIndex()) {
+          const [fromShipped, toShipped] = await Promise.all([compiledBundle(fromTag, namespace), compiledBundle(toTag, namespace)]);
+          for (const key of bundle.keys()) {
+            if (isFixedKey(namespace, key)) continue;
+            const id = `${namespace}:${key}`;
+            // The other language's own words: its edit, else what it ships. English it falls back to is not its words.
+            const value = fromEdits.get(id) ?? fromShipped.get(key);
+            if (value === undefined) continue;
+            const mine = toEdits.get(id);
+            if ((mine !== undefined && !overwrite) || (mine ?? toShipped.get(key)) === value) {
+              skipped += 1;
+              continue;
+            }
+            candidates.push({ namespace, key, value });
+          }
+        }
+
+        // The checks an edit gets: plural forms are this language's, not the other's.
+        const accepted: typeof candidates = [];
+        const rejected: { namespace: string; key: string; reason: string }[] = [];
+        for (const item of candidates) {
+          const reason = await rejectReason({ locale, ...item });
+          if (reason === null) accepted.push(item);
+          else rejected.push({ namespace: item.namespace, key: item.key, reason });
+        }
+        await assertBudget(locale, accepted);
+        const at = Date.now();
+        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at });
+        if (written > 0) {
+          await app.rbac.audit(request, {
+            category: 'settings',
+            action: 'i18n.copy',
+            changes: { after: { locale, from, written, rejected: rejected.length } },
+          });
+          afterWrite(accepted.map((item) => item.namespace));
+        }
+        return { ok: true as const, version: written > 0 ? await announce(at) : await readI18nVersion(meta.db), written, skipped, rejected };
+      },
+    );
+
+    // --- progress -------------------------------------------------------------
+
+    app.get('/i18n/progress', { schema: { response: { 200: progressReply } } }, async (request) => {
+      await requireManage(request);
+      const { locales: entries } = await manifest();
+      const index = sourceIndex();
+      let total = 0;
+      for (const [namespace, bundle] of index) for (const key of bundle.keys()) if (!isFixedKey(namespace, key)) total += 1;
+
+      const languages = [];
+      for (const entry of entries) {
+        const edits = await translations.listLocale(entry.locale);
+        const edited = new Map(edits.map((row) => [`${row.namespace}:${row.key}`, row]));
+        let translated = 0;
+        let englishChanged = 0;
+        for (const [namespace, bundle] of index) {
+          const shipped = await compiledBundle(entry.tag, namespace);
+          for (const [key, english] of bundle) {
+            if (isFixedKey(namespace, key)) continue;
+            const edit = edited.get(`${namespace}:${key}`);
+            if (edit !== undefined || shipped.has(key)) translated += 1;
+            if (edit !== undefined && edit.sourceText !== null && edit.sourceText !== english) englishChanged += 1;
+          }
+        }
+        languages.push({ locale: entry.locale, translated, edited: edits.length, englishChanged });
+      }
+      return { total, languages };
+    });
 
     // --- locale registry ------------------------------------------------------
 
@@ -640,6 +736,10 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
           );
         }
 
+        // Measured before the language exists, so a refused copy leaves nothing half made.
+        const seed = body.copyFrom === undefined ? [] : await translations.listLocale(body.copyFrom);
+        await assertBudget(body.locale, seed);
+
         const at = Date.now();
         await locales.upsertCustom(
           body.locale,
@@ -658,20 +758,9 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
           { updatedBy: request.user?.id ?? null, at },
         );
 
-        if (body.copyFrom !== undefined) {
-          const seed = await translations.listLocale(body.copyFrom);
-          for (let i = 0; i < seed.length; i += 100) {
-            await translations.upsertMany(
-              seed.slice(i, i + 100).map((row) => ({
-                locale: body.locale,
-                namespace: row.namespace,
-                key: row.key,
-                value: row.value,
-                sourceText: row.sourceText,
-              })),
-              { updatedBy: request.user?.id ?? null, at },
-            );
-          }
+        if (seed.length > 0) {
+          await writeChunked(body.locale, seed, { updatedBy: request.user?.id ?? null, at });
+          afterWrite(seed.map((row) => row.namespace));
         }
 
         await app.rbac.audit(request, {

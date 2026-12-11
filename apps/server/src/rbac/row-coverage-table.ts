@@ -474,6 +474,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/healthz': noRows('Says the server is alive; reads nothing.'),
   // --- /i18n
   'GET /api/v1/i18n/bundle/:locale/:namespace': noRows('The interface\'s words.'),
+  'POST /api/v1/i18n/copy/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/export/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/format-errors': noRows('The interface\'s words.'),
   'POST /api/v1/i18n/import/:locale': noRows('The interface\'s words.'),
@@ -486,6 +487,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'DELETE /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
   'PATCH /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/manifest': noRows('The interface\'s words.'),
+  'GET /api/v1/i18n/progress': noRows('The interface\'s words.'),
   // --- /imports
   'GET /api/v1/imports': rows('own', 'An import and its file are its requester\'s; nothing of a source table is read until it runs.'),
   'POST /api/v1/imports': rows('own', 'An import and its file are its requester\'s; nothing of a source table is read until it runs.'),

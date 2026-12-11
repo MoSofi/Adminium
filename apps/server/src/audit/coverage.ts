@@ -255,6 +255,7 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'DELETE /api/v1/i18n/keys': audited('rbac'), // i18n.key.reset
   'POST /api/v1/i18n/keys/bulk': audited('rbac'), // i18n.keys.bulk
   'POST /api/v1/i18n/import/:locale': audited('rbac'), // i18n.import
+  'POST /api/v1/i18n/copy/:locale': audited('rbac'), // i18n.copy
   'POST /api/v1/i18n/locales': audited('rbac'), // i18n.locale.create
   'PATCH /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.update
   'DELETE /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.delete

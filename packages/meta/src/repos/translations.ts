@@ -22,7 +22,7 @@
  * route layer.
  */
 
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
@@ -279,6 +279,20 @@ export function translationsRepo(meta: MetaDb) {
         if (deleted > 0) await bumpI18nVersion(trx, at, opts.updatedBy ?? null);
       });
       return deleted;
+    },
+
+    /**
+     * The bytes of every stored word, in every scope and language: what the
+     * instance-wide cap is measured against. Counted by the database, in bytes
+     * (UTF-8) rather than characters, so the sum matches `byteSize`'s.
+     */
+    async totalByteSize(): Promise<number> {
+      const bytes = meta.dialect === 'sqlite' ? sql<number>`length(cast(value as blob))` : sql<number>`octet_length(value)`;
+      const row = await db
+        .selectFrom('adminium_translations')
+        .select(sql<number | string | null>`coalesce(sum(${bytes}), 0)`.as('n'))
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     /** Override counts per locale — the manifest's `overrideCount`. */

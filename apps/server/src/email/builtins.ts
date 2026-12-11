@@ -1279,6 +1279,50 @@ export async function seedBuiltinEmailTemplatesIfChanged(meta: MetaDb, build: st
   return true;
 }
 
+/**
+ * The built-in e-mails drawn again a while after their words were edited.
+ *
+ * The seed runs at start, stamped by the release and the words' version, so an
+ * edit to a word an e-mail uses reached the e-mail only on the next restart.
+ * Each `request()` (one per write to the `email` words) pushes the run back by
+ * `delayMs`, so a batch or an import seeds once, after it. A run that fails is
+ * reported and dropped: the next start seeds anyway, its stamp having moved.
+ */
+export function builtinEmailReseeder(
+  meta: MetaDb,
+  build: string | null,
+  opts: { delayMs?: number; onError?: (error: unknown) => void; seed?: () => Promise<unknown> } = {},
+): { request(): void; flush(): Promise<void>; stop(): void } {
+  const delayMs = opts.delayMs ?? 10_000;
+  const seed = opts.seed ?? (() => seedBuiltinEmailTemplatesIfChanged(meta, build));
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let running: Promise<void> = Promise.resolve();
+  const run = (): Promise<void> => {
+    timer = null;
+    running = running.then(() => seed().then(() => undefined)).catch((error: unknown) => opts.onError?.(error));
+    return running;
+  };
+  return {
+    request(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => void run(), delayMs);
+      timer.unref?.();
+    },
+    async flush(): Promise<void> {
+      if (timer !== null) {
+        clearTimeout(timer);
+        await run();
+        return;
+      }
+      await running;
+    },
+    stop(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
+
 /** How many `(built-in key, compiled locale)` rows exist, archived or edited ones included. */
 async function builtinRowCount(meta: MetaDb): Promise<number> {
   const row = await meta.db

@@ -108,7 +108,7 @@ import { privilegesOf } from './connections/privileges.js';
 import { addOnWriteJudges } from './crud/add-on-write-judges.js';
 import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
-import { seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
+import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
@@ -3535,7 +3535,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           liveOn: () => anyLiveOn({ meta, manifests: appManifests, runtime: () => addOnRuntime }),
         }),
       );
-      await api.register(i18nRoutes({ meta }));
+      // An edit to a word a built-in e-mail uses draws those e-mails again, a few seconds after the last such edit.
+      const emailReseed = builtinEmailReseeder(meta, process.env['NODE_ENV'] === 'production' ? APP_VERSION : null, {
+        onError: (error) => app.log.warn({ err: error }, 'could not draw the built-in emails again after a translation edit; the next start will'),
+      });
+      app.addHook('onClose', async () => {
+        emailReseed.stop();
+      });
+      await api.register(i18nRoutes({ meta, version: APP_VERSION, emailWordsChanged: () => emailReseed.request() }));
       await api.register(viewsRoutes({ meta }));
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));

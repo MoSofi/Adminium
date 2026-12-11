@@ -212,19 +212,66 @@ export const formatFailuresReply = z.object({
 
 // --- transfer ------------------------------------------------------
 
+const translationPackage = z.object({
+  kind: z.enum(['core', 'app', 'add-on', 'skin']),
+  key: z.string(),
+  version: z.string(),
+});
+
 export const translationExportReply = z.object({
-  formatVersion: z.literal(1),
+  formatVersion: z.literal(2),
+  /** Whose words: the store's scope, and the package with its version. */
+  scope: z.string(),
+  package: translationPackage,
   locale: z.string(),
   exportedKeys: z.number(),
   entries: z.record(z.string(), z.record(z.string(), z.string())),
 });
 
-/** The uploaded document — validated structurally by `parseImport`. */
+/**
+ * The uploaded document — validated structurally by `parseImport`. Format 1
+ * (before files said whose words they held) still imports, as the core's.
+ */
 export const translationImportBody = z.object({
-  formatVersion: z.literal(1),
+  formatVersion: z.union([z.literal(1), z.literal(2)]),
+  scope: z.string().max(120).optional(),
+  package: translationPackage.optional(),
   locale: z.string().optional(),
   exportedKeys: z.number().optional(),
   entries: z.record(z.string(), z.record(z.string(), z.string())),
+});
+
+/** Another language's words into this one: the words it has that this one does not. */
+export const copyWordsBody = z.object({
+  from: localeIdParam,
+  /** Also replace words this language already has an edit for. Off: an edit someone made stays. */
+  overwrite: z.boolean().default(false),
+});
+
+export const copyWordsReply = z.object({
+  ok: z.literal(true),
+  version: z.number(),
+  written: z.number(),
+  /** Words left as they were: the same already, or an edit kept. */
+  skipped: z.number(),
+  rejected: z.array(z.object({ namespace: z.string(), key: z.string(), reason: z.string() })),
+});
+
+/** How complete each language is, over every word that can be edited. */
+export const progressReply = z.object({
+  /** Words that can be edited: the English catalogue less the fixed words. */
+  total: z.number(),
+  languages: z.array(
+    z.object({
+      locale: z.string(),
+      /** Words this language says in its own words, shipped or edited. */
+      translated: z.number(),
+      /** Words edited on this instance. */
+      edited: z.number(),
+      /** Edits whose English has changed since they were made. */
+      englishChanged: z.number(),
+    }),
+  ),
 });
 
 export const importQuery = z.object({
