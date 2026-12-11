@@ -42,6 +42,20 @@ Visitors are served the site format on such a server, whichever format a page is
 pages door draws it, and an app's customer side reads it from `_pages/` only when it asks for it
 (see "Showing pages in a customer side").
 
+**Visits as funnel steps.** An add-on whose `compatibility.minAdminiumVersion` is `0.3.98` or later
+may read more of what Adminium counts, as a funnel's steps: `GET /api/v1/landing/<add-on>/visits/steps`
+lists what may be a step (each app's site with its pages and counted buttons and links, each app's
+counted entries with their most seen rows, and the add-on's own pages' counted buttons and links),
+and `GET /api/v1/landing/<add-on>/visits?kind=site-page|row-view|click` answers one kind's views or
+clicks per day. These are counts summed over every visitor, never one visitor's visits, and each
+answer says whether its measure is counted now (Analytics › Tracking). Who may read them is who may
+read the add-on's funnels and, for an app's site, the Analytics grant, and for its counted rows,
+also the read of their table. An add-on with an older floor, or an older Adminium, is answered 404:
+offer these steps only once the steps read answers. The kinds, the floor and the answers' shapes are
+in `@adminium/add-on-contracts/landing` (`VISIT_STEP_KINDS`, `VISIT_STEPS_FLOOR`). A button or link
+of a page marked **Count clicks** (`"measure": "<name>"` in the site format) has its clicks counted
+on a live page, under that name, for visitors who said yes to measuring.
+
 #### The pages door
 
 A live page answers at `/x/pages/<slug>`, on the public address, on every host mapped to the add-on

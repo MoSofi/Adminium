@@ -38,7 +38,7 @@
 | `references/guides/landing-pages--sharing-and-search-engines.md` | Sharing and search engines | 976 |
 | `references/guides/landing-pages--switching-a-page-off.md` | Switching a page off | 465 |
 | `references/guides/landing-pages--languages.md` | Languages | 429 |
-| `references/guides/landing-pages--funnels.md` | Funnels | 1519 |
+| `references/guides/landing-pages--funnels.md` | Funnels | 2053 |
 | `references/guides/landing-pages--a-form-that-ends-on-a-landing-page.md` | A form that ends on a landing page | 604 |
 | `references/guides/landing-pages--roles.md` | Roles | 470 |
 | `references/guides/landing-pages--sample-data.md` | Sample data | 417 |
