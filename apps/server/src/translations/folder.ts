@@ -22,7 +22,8 @@
  *   parts           which parts the package has
  *   plural          `pipe`: `"{count} item|{count} items"`, one form per
  *                   plural category of the language in CLDR order (zero, one,
- *                   two, few, many, other); `icu`: ICU MessageFormat
+ *                   two, few, many, other); `icu`: ICU MessageFormat. The
+ *                   `manifest` part is plain labels either way
  *   locked          keys nobody may change (the legal words)
  *   sensitive       key prefixes read on signed-out screens: an import has to
  *                   be told it may change them
@@ -111,6 +112,24 @@ export function manifestWordKey(english: string): string {
   return `${english.slice(0, WORD_KEY_MAX - hash.length - 1)}#${hash}`;
 }
 
+/**
+ * Where a label sits, when one English needs two translations: `nav:home`,
+ * `group:sales`, `link:orders`, `part:stock`, `table:orders`, `rule:late`.
+ * The package keys that word `English#id` (`Name#table:products`), and a
+ * reader at that place reads it before the plain English.
+ */
+const SPLIT_ID = /#((?:nav|group|link|part|table|rule):[A-Za-z0-9][A-Za-z0-9._-]{0,63})$/;
+
+/** The key of a manifest word that differs where it sits (`English#id`). */
+export function splitWordKey(english: string, id: string): string {
+  return `${english}#${id}`;
+}
+
+/** A manifest key's English: the key without a place it is split by. */
+export function manifestEnglishOf(key: string): string {
+  return key.replace(SPLIT_ID, '');
+}
+
 /** The plural forms one language writes in `pipe`, in order. */
 export function pipeForms(tag: string): string[] {
   let categories: readonly string[];
@@ -137,10 +156,22 @@ export function wordKeyProblem(part: TranslationPart, key: string): string | nul
   return null;
 }
 
-/** What is wrong with one translated word against its English, in the folder's plural form. */
-export function wordProblems(text: string, english: string, tag: string, plural: TranslationsIndex['plural']): { errors: string[]; warnings: string[] } {
+/** The `{name}` and `{{record.name}}` a manifest label fills in, as written. */
+const fills = (text: string): Set<string> => new Set(text.match(/\{\{[^{}]+\}\}|\{[^{}]+\}/g) ?? []);
+
+/**
+ * What is wrong with one translated word against its English, in the folder's plural form. A manifest label has
+ * no plural forms whatever the folder writes (`plain`): it is a label, and some fill in a row's values
+ * (`{{record.name}}`), which is no message syntax.
+ */
+export function wordProblems(text: string, english: string, tag: string, plural: TranslationsIndex['plural'] | 'plain'): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
+  if (plural === 'plain') {
+    for (const fill of fills(english)) if (!text.includes(fill)) warnings.push(`${fill} from the English is not used.`);
+    for (const fill of fills(text)) if (!english.includes(fill)) errors.push(`${fill} is not in the English.`);
+    return { errors, warnings };
+  }
   if (plural === 'icu') {
     const result = validateMessage({ candidate: text, source: english, locale: storeLocaleOf(tag), allowEmpty: true });
     if (!result.ok) errors.push(...result.errors.map((error) => error.message));
@@ -247,7 +278,7 @@ export async function readTranslationsFolder(read: PackageFileReader): Promise<R
       allEnglishKeys.add(key);
       const problem = wordKeyProblem(part, key);
       if (problem !== null) error(path, problem, key);
-      if (part === 'manifest' && text !== key) error(path, 'A manifest label is keyed by its English: the key and the text are the same.', key);
+      if (part === 'manifest' && text !== key && text !== manifestEnglishOf(key)) error(path, 'A manifest label is keyed by its English (or by its English and where it sits, "English#table:orders"): the key starts with the text.', key);
       if (text === '') error(path, 'An English word is never empty.', key);
       const twin = folded.get(key.toLowerCase());
       if (twin !== undefined) error(path, `"${key}" and "${twin}" differ only by case, and some databases read them as one key.`, key);
@@ -276,7 +307,7 @@ export async function readTranslationsFolder(read: PackageFileReader): Promise<R
           else warn(path, 'An empty word shows nothing.', key);
           continue;
         }
-        const checked = wordProblems(text, source, tag, index.plural);
+        const checked = wordProblems(text, source, tag, part === 'manifest' ? 'plain' : index.plural);
         for (const message of checked.errors) error(path, message, key);
         for (const message of checked.warnings) warn(path, message, key);
       }

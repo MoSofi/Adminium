@@ -62,6 +62,16 @@ describe('the label resolver', () => {
     expect(labelFor(await labelEdits(meta, 'app:shop', '', 'de-DE'), english, english)).toBe('Durchschnitt');
   });
 
+  it('reads the edit of a word split by where it sits before the plain English, only at that place', async () => {
+    await translationsRepo(meta).upsertMany([word('Name', 'Name (Person)'), word('Name#table:products', 'Bezeichnung')]);
+    const edits = await labelEdits(meta, 'app:shop', '', 'de-DE');
+    const labels = { 'en-US': 'Name', 'de-DE': 'Name' };
+    expect(labelIn(edits, labels, 'de-DE', 'table:products')).toBe('Bezeichnung');
+    expect(labelIn(edits, labels, 'de-DE', 'table:customers')).toBe('Name (Person)');
+    expect(labelIn(edits, labels, 'de-DE')).toBe('Name (Person)');
+    expect(labelFor(edits, 'Name', 'Name', 'table:products')).toBe('Bezeichnung');
+  });
+
   it('reads the store once until the scope changes', async () => {
     const read = labelEditsReader(meta);
     await translationsRepo(meta).upsert(word('Orders', 'Bestellungen'));

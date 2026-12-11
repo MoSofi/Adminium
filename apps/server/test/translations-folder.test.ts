@@ -10,9 +10,11 @@ import {
   WORD_KEY_MAX,
   englishKeys,
   hasErrors,
+  manifestEnglishOf,
   manifestWordKey,
   pipeForms,
   readTranslationsFolder,
+  splitWordKey,
   type FolderProblem,
 } from '../src/translations/folder.js';
 
@@ -132,6 +134,39 @@ describe('a translations folder', () => {
     expect(messages(result.problems, 'warning')).toEqual(['translations/customer/de-DE.json hint: An empty word shows nothing.']);
   });
 
+  it('keys a manifest word that needs a second translation by its English and where it sits', async () => {
+    const result = await readTranslationsFolder(
+      reader({
+        'translations/index.json': index({ parts: ['manifest'] }),
+        'translations/manifest/en-US.json': { Name: 'Name', 'Name#table:products': 'Name', 'Name#nowhere': 'Name' },
+        'translations/manifest/de-DE.json': { Name: 'Name', 'Name#table:products': 'Bezeichnung', 'Name#nowhere': 'Name' },
+      }),
+    );
+    // A place that is not one a reader names is no split: its key must equal its English.
+    expect(messages(result.problems)).toEqual(['translations/manifest/en-US.json Name#nowhere: A manifest label is keyed by its English (or by its English and where it sits, "English#table:orders"): the key starts with the text.']);
+    expect(manifestEnglishOf('Name#table:products')).toBe('Name');
+    expect(splitWordKey('Name', 'table:products')).toBe('Name#table:products');
+  });
+
+  it('checks manifest labels as plain labels, whatever plural form the folder writes', async () => {
+    const result = await readTranslationsFolder(
+      reader({
+        'translations/index.json': index({ parts: ['manifest', 'staff'], plural: 'icu' }),
+        'translations/manifest/en-US.json': { 'Stock of {{record.name}}': 'Stock of {{record.name}}', Items: 'Items' },
+        'translations/manifest/de-DE.json': { 'Stock of {{record.name}}': 'Bestand von {{record.title}}', Items: 'Artikel|Artikel' },
+        'translations/staff/en-US.json': { count: '{n, plural, one {# item} other {# items}}' },
+        'translations/staff/de-DE.json': { count: '{n, plural, one {# Artikel} other {# Artikel}' },
+      }),
+    );
+    const errors = messages(result.problems);
+    expect(errors).toContain('translations/manifest/de-DE.json Stock of {{record.name}}: {{record.title}} is not in the English.');
+    // A "|" in a label is a character, not a plural form.
+    expect(errors.some((line) => line.includes('Items'))).toBe(false);
+    // The staff words are still ICU: an unclosed message fails.
+    expect(errors.some((line) => line.startsWith('translations/staff/de-DE.json count:'))).toBe(true);
+    expect(messages(result.problems, 'warning')).toContain('translations/manifest/de-DE.json Stock of {{record.name}}: {{record.name}} from the English is not used.');
+  });
+
   it('keys a manifest label by its English, and stores a long one by its start and a hash', async () => {
     const long = 'A label that goes on and on '.repeat(8);
     const result = await readTranslationsFolder(
@@ -141,7 +176,7 @@ describe('a translations folder', () => {
         'translations/manifest/de-DE.json': { Orders: 'Bestellungen', Customers: 'Kunden', [long]: 'Lang' },
       }),
     );
-    expect(messages(result.problems)).toEqual(['translations/manifest/en-US.json Customers: A manifest label is keyed by its English: the key and the text are the same.']);
+    expect(messages(result.problems)).toEqual(['translations/manifest/en-US.json Customers: A manifest label is keyed by its English (or by its English and where it sits, "English#table:orders"): the key starts with the text.']);
     const key = manifestWordKey(long);
     expect(key.length).toBeLessThanOrEqual(WORD_KEY_MAX);
     expect(key).toMatch(/^A label that goes on and on .*#[0-9a-f]{16}$/);

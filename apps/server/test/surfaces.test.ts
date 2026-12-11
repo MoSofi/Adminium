@@ -321,6 +321,9 @@ describe('bootstrap hostedApps', () => {
     const [app] = buildHostedApps([staffSurface(MANIFEST)], NONE, 'de-DE', edits);
     expect(app?.label).toBe('Gliederung');
     expect(app?.items[0]?.label).toBe('Übersicht');
+    // A word the package split by where it sits is read at that place first.
+    const split = new Map([['clients', { scope: 'app:clients', install: 'clients', locale: 'de_DE', words: new Map([['Home', 'Übersicht'], ['Home#nav:home', 'Startseite']]) }]]);
+    expect(buildHostedApps([staffSurface(MANIFEST)], NONE, 'de-DE', split)[0]?.items[0]?.label).toBe('Startseite');
   });
 
   it('resolves labels to the session locale', () => {

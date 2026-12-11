@@ -575,7 +575,7 @@ export async function buildNavLinkItems(input: {
           pageId: `link:${link.ref}`,
           slug: '',
           labelKey: `nav.link.${app.key}.${link.ref}`,
-          fallback: labelIn(input.edits?.get(app.key) ?? NO_EDITS, link.label, input.locale) ?? link.label['en-US'] ?? link.ref,
+          fallback: labelIn(input.edits?.get(app.key) ?? NO_EDITS, link.label, input.locale, `link:${link.ref}`) ?? link.label['en-US'] ?? link.ref,
           icon: link.nav.icon,
           order: link.nav.order,
           // The install's own database: the entry belongs to that copy of the app.
@@ -633,7 +633,7 @@ export function buildAppSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = pages.filter((page) => page.group === group.key).map((page) => page.item);
-      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(app.key) ?? NO_EDITS, group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(app.key) ?? NO_EDITS, group.label, input.locale, `group:${group.key}`) ?? group.key, items });
     }
 
     // The install's own staff screens: the bare mount, or (a later install) its instance.
@@ -669,7 +669,7 @@ export function buildAppSections(input: {
           items: (surface.manifest?.nav ?? []).filter((item) => input.hiddenNav?.get(app.key)?.has(item.id) !== true).map((item) => ({
             id: item.id,
             path: item.path,
-            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key) ?? NO_EDITS),
+            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key) ?? NO_EDITS, `nav:${item.id}`),
             ...(item.icon === undefined ? {} : { icon: item.icon }),
             ...(item.persona === undefined ? {} : { persona: item.persona }),
           })),
@@ -741,7 +741,7 @@ export function buildHostedApps(
     const items = manifest.nav.map((item) => ({
       id: item.id,
       path: item.path,
-      label: resolveLabel(item.labels, locale, changed ?? NO_EDITS),
+      label: resolveLabel(item.labels, locale, changed ?? NO_EDITS, `nav:${item.id}`),
       ...(item.icon === undefined ? {} : { icon: item.icon }),
       ...(item.persona === undefined ? {} : { persona: item.persona }),
     }));
@@ -989,7 +989,7 @@ export function buildAddOnSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = rows.filter((row) => row.group === group.key).map((row) => row.item);
-      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(address) ?? NO_EDITS, group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(address) ?? NO_EDITS, group.label, input.locale, `group:${group.key}`) ?? group.key, items });
     }
     if (groups.length === 0) continue;
     out.push({

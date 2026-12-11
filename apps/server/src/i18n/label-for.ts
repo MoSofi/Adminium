@@ -24,7 +24,7 @@ import { EVERY_INSTALL, readScopeVersion, roleNameFor, translationsRepo, type Me
 
 import { grantKeyOf } from '../installs/resolve.js';
 
-import { manifestWordKey, storeLocaleOf } from '../translations/folder.js';
+import { manifestWordKey, splitWordKey, storeLocaleOf } from '../translations/folder.js';
 import { bcp47, pickLabel, readerWords, sameLanguage } from './bcp47.js';
 
 /** The part of a package's words its manifest labels are stored under. */
@@ -107,9 +107,15 @@ export async function labelEdits(meta: MetaDb, scope: string, install: string, l
  * The label a reader sees: the edit for `english` when there is one, else
  * `shipped`, the package's own word as the caller picked it (a picker's
  * fallback rules stay the caller's).
+ *
+ * `id` says where the label sits (`nav:home`, `table:orders`), for an English
+ * that needs a second translation: a package keys that one `English#id`, and
+ * its edit is read before the plain English's.
  */
-export function labelFor(edits: LabelEdits, english: string | undefined, shipped: string | undefined): string | undefined {
+export function labelFor(edits: LabelEdits, english: string | undefined, shipped: string | undefined, id?: string): string | undefined {
   if (english !== undefined && english !== '' && edits.words.size > 0) {
+    const split = id === undefined ? undefined : edits.words.get(manifestWordKey(splitWordKey(english, id)));
+    if (split !== undefined && split !== '') return split;
     const edited = edits.words.get(manifestWordKey(english));
     if (edited !== undefined && edited !== '') return edited;
   }
@@ -182,8 +188,8 @@ export async function labelEditsOfInstall(meta: MetaDb, manifestId: string | nul
  * A manifest's label map for a reader: the edit people made of its English,
  * else the map's word in the reader's language, else its English, else any.
  */
-export function labelIn(edits: LabelEdits, labels: Readonly<Record<string, string>>, locale: string): string | undefined {
-  return labelFor(edits, englishOf(labels), pickLabel(labels, locale));
+export function labelIn(edits: LabelEdits, labels: Readonly<Record<string, string>>, locale: string, id?: string): string | undefined {
+  return labelFor(edits, englishOf(labels), pickLabel(labels, locale), id);
 }
 
 /**

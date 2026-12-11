@@ -178,8 +178,8 @@ export function parseSurfaceManifest(raw: string): SurfaceManifest | null {
  * and a `surface.json` is keyed `de-DE`; looking one up with the other missed
  * every time, so every hosted-app label came out in English.
  */
-export function resolveLabel(labels: Record<string, string>, locale: string, edits: LabelEdits): string {
-  return labelIn(edits, labels, locale) ?? '';
+export function resolveLabel(labels: Record<string, string>, locale: string, edits: LabelEdits, id?: string): string {
+  return labelIn(edits, labels, locale, id) ?? '';
 }
 
 /** Root of the hosted-surface URL space. Free of any dashboard route. */

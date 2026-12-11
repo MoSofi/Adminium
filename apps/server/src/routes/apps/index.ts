@@ -2204,7 +2204,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const tables = (declared.requiredSchema?.tables ?? []).filter((table) => 'module' in table && table.module === module.id);
           return {
             id: module.id,
-            label: labelIn(edits, module.label, locale) ?? module.id,
+            label: labelIn(edits, module.label, locale, `part:${module.id}`) ?? module.id,
             default: module.default,
             switch: switchOf(state.modules!, module.id),
             on: !state.off.has(module.id),
@@ -2284,7 +2284,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               .executeTakeFirst();
             const rows = Number((counted as { n?: unknown } | undefined)?.n ?? 0);
             const label = table.labelPlural ?? table.label;
-            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? (labelFor(edits, label, label) ?? label) : (labelIn(edits, label, locale) ?? table.ref), rows });
+            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? (labelFor(edits, label, label, `table:${table.ref}`) ?? label) : (labelIn(edits, label, locale, `table:${table.ref}`) ?? table.ref), rows });
           }
         }
         // The people every one of whose roles is of this part alone, or of parts already off.
@@ -2305,7 +2305,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         }
         return {
           id: module.id,
-          label: labelIn(edits, module.label, locale) ?? module.id,
+          label: labelIn(edits, module.label, locale, `part:${module.id}`) ?? module.id,
           open,
           rules: (await automationsRepo(deps.meta).listManagedBy(key, connectionId)).filter((rule) => rule.enabled && rule.module === module.id).length,
           pages: (document.pages ?? []).filter((page) => page.module === module.id).length,
@@ -2374,7 +2374,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             .filter((rule) => rule.module === undefined || parts === undefined || !parts.off.has(rule.module))
             .map((rule) => ({
               key: rule.key,
-              name: (typeof rule.name === 'string' ? labelFor(edits, rule.name, rule.name) : labelIn(edits, rule.name, locale)) ?? rule.key,
+              name: (typeof rule.name === 'string' ? labelFor(edits, rule.name, rule.name, `rule:${rule.key}`) : labelIn(edits, rule.name, locale, `rule:${rule.key}`)) ?? rule.key,
               on: stored.get(rule.key)?.enabled === true,
             })),
         };
