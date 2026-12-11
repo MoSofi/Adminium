@@ -140,5 +140,5 @@ export const NoticeParagraphNarrow = { tags: ['vrt'], render: () => <Frame width
 export const Keeping = { tags: ['vrt'], render: () => <Frame><Part state={sampleCustom()} render={(props) => <KeepingPart {...props} />} /></Frame> };
 export const KeepingNarrow = { tags: ['vrt'], render: () => <Frame width="narrow"><Part state={sampleCustom()} render={(props) => <KeepingPart {...props} />} /></Frame> };
 export const TypedSentence = { tags: ['vrt'], render: () => <Frame><Sentence /></Frame> };
-/** The server's sentence in Arabic, as an admin reading Adminium in Arabic types it (right to left). */
-export const TypedSentenceArabic = { tags: ['vrt'], globals: { dir: 'rtl' }, render: () => <Frame><Sentence arabic /></Frame> };
+/** The server's sentence in Arabic, as an admin reading Adminium in Arabic types it; the matrix's rtl profiles draw it right to left. */
+export const TypedSentenceArabic = { tags: ['vrt'], render: () => <Frame><Sentence arabic /></Frame> };
