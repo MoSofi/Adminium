@@ -18,6 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, CardBody, EmptyState, Modal, ModalBody, ModalFooter, ModalHeader } from '@adminium/ui';
 import { Palette } from 'lucide-react';
+import { availableLocales } from '@adminium/i18n';
 
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { downloadAddOn, getAddOnJob } from './addOnsApi.js';
@@ -32,11 +33,20 @@ export function fitLine(skin: CatalogSkin): string {
   return t('studio:addOns.skins.needsUpdate', 'Needs a newer {app}: update the app first', { app: skin.app.key });
 }
 
-/** The reader's language when the skin has its words in full in another one only; null when it has it (or says nothing). */
-export function languageGap(skin: CatalogSkin, reader: string = language()): string | null {
+/** The languages shoppers can pick on this server, as tags (`de-DE`). */
+const shopperLanguages = (): string[] => availableLocales().map((entry) => entry.tag);
+
+/**
+ * The languages shoppers can pick here that the skin has no words in, as tags; null when it has them all (or says
+ * nothing about its languages). Those shoppers see the skin's default words until somebody writes theirs.
+ */
+export function languageGap(skin: CatalogSkin, shoppers: readonly string[] = shopperLanguages()): string[] | null {
   if (skin.languages.length === 0) return null;
-  const base = reader.split('-')[0] ?? reader;
-  return skin.languages.some((l) => l === reader || l.split('-')[0] === base) ? null : reader;
+  const missing = shoppers.filter((tag) => {
+    const base = tag.split('-')[0] ?? tag;
+    return !skin.languages.some((l) => l === tag || l === base);
+  });
+  return missing.length === 0 ? null : missing;
 }
 
 /** `a` is newer than `b`, by their numbers (`1.10.0` after `1.9.2`). */
@@ -144,7 +154,7 @@ export function SkinsView({ jobPollMs = 800 }: { jobPollMs?: number }) {
                     {skin.languages.length > 0 && <p className="text-xs text-fg-subtle">{t('studio:addOns.skins.languages', 'In full: {languages}', { languages: skin.languages.join(', ') })}</p>}
                     {languageGap(skin) !== null && (
                       <p role="note" className="text-xs text-warn">
-                        {t('studio:addOns.skins.languageGap', 'Not in {language}: shoppers reading it see the skin’s {fallback} words.', { language: languageGap(skin) ?? '', fallback: skin.languages.find((l) => l === 'en' || l.startsWith('en-')) ?? skin.languages[0] ?? '' })}
+                        {t('studio:addOns.skins.languageGap', 'Not in {language}: shoppers reading it see the skin’s {fallback} words.', { language: (languageGap(skin) ?? []).join(', '), fallback: skin.languages.find((l) => l === 'en' || l.startsWith('en-')) ?? skin.languages[0] ?? '' })}
                       </p>
                     )}
                     <p className="text-xs text-fg-subtle">{fitLine(skin)}</p>

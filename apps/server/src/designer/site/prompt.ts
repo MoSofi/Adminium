@@ -15,8 +15,9 @@
  * ({@link templatesSection}); a site session is never offered one.
  */
 import { formsEntriesOf, SITE_KEY } from '@adminium/manifest';
-import { completeLanguages, missingWords, nodesOf, SITE_BUTTON_LOOKS, themeContrastMisses, type SiteDocument } from '@adminium/site';
+import { completeLanguages, missingWords, nodesOf, SITE_BUTTON_LOOKS, SITE_CAPS, themeContrastMisses, type SiteDocument } from '@adminium/site';
 
+import { packageLanguages } from '../../i18n/instance-languages.js';
 import { checkApp } from '../../project/apps/check-app.js';
 import type { DesignerSession } from '../session-store.js';
 import { plainWords } from '../untrusted.js';
@@ -119,7 +120,7 @@ export function siteOutline(document: SiteDocument): string {
 }
 
 /** The site and its app as they are now, for the model: no word of the site's own, only its keys. */
-export function siteNow(root: string, version: string, appKey: string): string {
+export function siteNow(root: string, version: string, appKey: string, serverLanguages: readonly string[] = []): string {
   const read = readWorkingSite(root, appKey);
   if (!read.ok) return `The site's document can't be read (${read.message}). Tell the person; do not write it another way.`;
   const document = read.document;
@@ -128,6 +129,12 @@ export function siteNow(root: string, version: string, appKey: string): string {
     `The site of the app ${appKey}, at revision ${String(document.rev)}. Its files: apps/${appKey}/site/ (read them with read_file; never write them).`,
     `Languages: ${document.languages.map((language) => `${language}${language === document.defaultLanguage ? ' (default)' : ''}${complete.has(language) && missingWords(document, language).length === 0 ? '' : ` (${String(missingWords(document, language).length)} words missing)`}`).join(', ')}.`,
   ];
+  // What "every language" means here: the server's own, up to the site's limit.
+  if (serverLanguages.length > 0) {
+    const { carried, leftOut } = packageLanguages(document.languages, serverLanguages, () => true, SITE_CAPS.languages);
+    const missing = carried.filter((language) => !document.languages.includes(language));
+    lines.push(`This server's languages: ${serverLanguages.join(', ')}.${missing.length === 0 ? '' : ` Asked for every language, add ${missing.join(', ')}.`}${leftOut.length === 0 ? '' : ` A site carries at most ${String(SITE_CAPS.languages)}: ${leftOut.join(', ')} would stay out; say so.`}`);
+  }
   const theme = document.theme;
   if (theme !== undefined) {
     const misses = themeContrastMisses(theme).length;
@@ -153,13 +160,15 @@ export function siteNow(root: string, version: string, appKey: string): string {
 export interface SitePromptDeps {
   root: string;
   version: string;
+  /** This server's languages (BCP 47), in its order. */
+  languages?: readonly string[];
   /** The canvas's render reports; this server's own when left out. */
   rendered?: SiteRenderedReports;
 }
 
 /** The system text of a site session. */
 export function siteSystem(deps: SitePromptDeps, session: Pick<DesignerSession, 'id' | 'appKey'>): string {
-  const now = siteNow(deps.root, deps.version, session.appKey);
+  const now = siteNow(deps.root, deps.version, session.appKey, deps.languages);
   const read = readWorkingSite(deps.root, session.appKey);
   const rendered = read.ok ? siteRenderedInWords((deps.rendered ?? siteRenderedReports).get(session.id), read.document.rev) : '';
   return `${SITE_PREAMBLE}\n\n===== The site now =====\n${now}${rendered === '' ? '' : `\n\n===== What the canvas saw =====\n${rendered}`}`;

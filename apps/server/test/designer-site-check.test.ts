@@ -294,6 +294,15 @@ describe('what a site session’s model is told', () => {
     expect(estimateTokens(big) + toolTokens(tools)).toBeLessThanOrEqual(BUDGET);
   });
 
+  it("tells the model this server's languages, what every language would add, and what would stay out past the limit", () => {
+    expect(siteSystem({ root, version: SITE_KEY_FLOOR }, session)).not.toContain("This server's languages");
+    const few = siteSystem({ root, version: SITE_KEY_FLOOR, languages: ['en', 'de-DE', 'sw-KE'] }, session);
+    expect(few).toContain("This server's languages: en, de-DE, sw-KE. Asked for every language, add de-DE, sw-KE.");
+    const many = Array.from({ length: 18 }, (_, n) => `x${String(n).padStart(2, '0')}-ZZ`);
+    const capped = siteSystem({ root, version: SITE_KEY_FLOOR, languages: many }, session);
+    expect(capped).toContain('A site carries at most 16: x15-ZZ, x16-ZZ, x17-ZZ would stay out; say so.');
+  });
+
   it('says what the canvas last saw after the site, as data, and nothing when it saw nothing yet', () => {
     const reports = createSiteRenderedReports();
     expect(siteSystem({ root, version: SITE_KEY_FLOOR, rendered: reports }, session)).not.toContain('What the canvas saw');

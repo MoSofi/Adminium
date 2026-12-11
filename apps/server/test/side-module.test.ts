@@ -339,6 +339,20 @@ describe('the words people changed for the app', () => {
     expect(await own.translations('customer', 'de-DE')).toEqual({});
     expect(net.calls.map((call) => call.url)).toEqual(['/surface-config.json']);
   });
+
+  it("reads this Adminium's languages from the config, and none when it names none", async () => {
+    const net = scripted({
+      'GET /surface-config.json': () => ({ body: { baseUrl: '', publishableKey: 'adm_pub_test', languages: [{ tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] }, { tag: 'ar-EG', name: 'العربية', dir: 'rtl' }, { name: 'no tag' }] } }),
+    });
+    const config = await connectCustomer({ fetch: net.fetch, pathname: '/' });
+    expect(config.languages).toEqual([
+      { tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] },
+      { tag: 'ar-EG', name: 'العربية', dir: 'rtl', plurals: ['other'] },
+    ]);
+    const staff = await connectStaff({ fetch: scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) }).fetch, pathname: '/' });
+    expect(staff.languages).toBeNull();
+    expect((await connectCustomer({ fetch: net.fetch, baseUrl: 'https://admin.example.com', publishableKey: 'adm_pub_x' })).languages).toBeNull();
+  });
 });
 
 describe('sample rows held in memory', () => {

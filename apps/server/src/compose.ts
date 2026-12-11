@@ -560,6 +560,7 @@ import { paymentActivityRoutes } from './routes/payments/activity.js';
 import { keyAppRoutes } from './routes/payments/key-app.js';
 import { testPaymentsRoutes } from './routes/payments/test-payments.js';
 import { storageRoutes } from './routes/storage/index.js';
+import { instanceLanguages } from './i18n/instance-languages.js';
 import { i18nRoutes } from './routes/i18n/index.js';
 import { settingsRoutes } from './routes/settings/index.js';
 import { localDatabasesRoutes } from './routes/settings/local-databases.js';
@@ -4304,6 +4305,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             listApps: designerApps,
             listTemplates: listCatalogTemplates,
             skinContractOf,
+            serverLanguages: async () => (await instanceLanguages(meta)).languages.map((language) => language.tag),
           }),
           attachments: designerAttachments,
           windowOf: async (session) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(session.connectionId))?.provider ?? 'openai-compatible'],

@@ -157,6 +157,8 @@ export interface PromptDeps {
   listTemplates?: () => Promise<TemplateLine[]>;
   /** What a site's canvas last saw (`site/rendered.ts`); this server's own when left out. */
   siteRendered?: SiteRenderedReports;
+  /** This server's languages (BCP 47), in its order: what a site's "every language" means here. */
+  serverLanguages?: () => Promise<string[]>;
 }
 
 /** A skill file, or nothing. */
@@ -638,7 +640,7 @@ export function createPrompt(deps: PromptDeps) {
       session.kind === 'skin'
         ? await skinSystem({ root: deps.root, skills: deps.skills, contractOf: deps.skinContractOf ?? (() => Promise.resolve(null)) }, session)
         : session.kind === 'site'
-          ? siteSystem({ root: deps.root, version: deps.version, ...(deps.siteRendered === undefined ? {} : { rendered: deps.siteRendered }) }, session)
+          ? siteSystem({ root: deps.root, version: deps.version, languages: (await deps.serverLanguages?.().catch(() => [])) ?? [], ...(deps.siteRendered === undefined ? {} : { rendered: deps.siteRendered }) }, session)
           : await appSystem(session, messages, opts, ASSISTANT_INPUT_TOKEN_LIMIT[provider] - SLACK_TOKENS - CONVERSATION_FLOOR - toolTokens(opts.tools ?? []));
 
     // The limit is what a request may carry; the reply has its own room beyond it. The tools go with every request.

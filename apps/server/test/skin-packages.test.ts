@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-import { connectionsRepo, manifestsRepo, publicKeysRepo, publicScopesRepo, settingsRepo, translationsRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, localesRepo, manifestsRepo, publicKeysRepo, publicScopesRepo, settingsRepo, translationsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -281,6 +281,21 @@ for (const engine of META_ENGINES) {
       expect((await server!.inject({ method: 'GET', url: `${fern.base}skin.999.json` })).statusCode).toBe(404);
       // Kiln's skin has no words of its own to change: its data file is its own.
       expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.data.path).toBe('skin.json');
+    });
+
+    it("carries this server's languages: one made here, never one switched off", async () => {
+      const { meta } = await twoShops({ fernWords: true });
+      const scope = 'skin:local-fern-skin';
+      await localesRepo(meta).upsertCustom('sw_KE', { english: 'Swahili', native: 'Kiswahili', dir: 'ltr', fontHint: 'latin', intlTag: 'sw', pluralCategories: ['one', 'other'] });
+      await localesRepo(meta).upsertBuiltin('fr_FR', { enabled: false });
+      await translationsRepo(meta).upsertMany([
+        { scope, locale: 'sw_KE', namespace: 'customer', key: 'hello', value: 'Karibu' },
+        { scope, locale: 'fr_FR', namespace: 'customer', key: 'hello', value: 'Bienvenue' },
+      ]);
+      const fern = (await config('/apps/shop/customer/surface-config.json')).skin!;
+      const words = ((await server!.inject({ method: 'GET', url: `${fern.base}${fern.data.path}` })).json() as { words: Record<string, Record<string, string>> }).words;
+      expect(Object.keys(words)).toEqual(['en', 'de', 'sw-KE']);
+      expect(words['sw-KE']).toEqual({ hello: 'Karibu' });
     });
 
     it('wears a folder `adminium skin preview` registered, read again on every request, never cached', async () => {

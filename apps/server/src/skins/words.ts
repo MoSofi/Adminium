@@ -11,16 +11,19 @@
  *
  * Changes are held to the kit's own limits: only keys the skin has in its own
  * language, plain text no longer than the kit allows, at most the kit's number
- * of languages (the skin's own first, then the ones changed most). The merged
+ * of languages (the skin's own first, then this server's languages that have
+ * changes, in the server's order). A language the server has switched off is
+ * not carried. The merged
  * file is checked with the kit's own check, against the contract the original
  * was checked against; when it fails, the original is served, unchanged.
  */
 import { createHash } from 'node:crypto';
 
 import { LIMITS, validateSkin, type SkinContract } from '@adminium/skin-kit';
-import { EVERY_INSTALL, readScopeVersion, translationsRepo, type MetaDb } from '@adminium/meta';
+import { EVERY_INSTALL, readI18nVersion, readScopeVersion, translationsRepo, type MetaDb } from '@adminium/meta';
 
 import { bcp47 } from '../i18n/bcp47.js';
+import { instanceLanguages, packageLanguages } from '../i18n/instance-languages.js';
 import type { SkinFiles, SkinVerdict } from './state.js';
 
 /** The part of a skin's words people change: a skin is what a shop's customers see. */
@@ -50,6 +53,8 @@ export interface EditedSkinData {
   bytes: Buffer;
   /** sha256, hex. */
   sha256: string;
+  /** This server's languages with changes that did not fit under the kit's limit. */
+  leftOut: string[];
 }
 
 const merged = new Map<string, EditedSkinData | null>();
@@ -77,7 +82,8 @@ export async function editedSkinData(
   const scope = skinScope(pkg.key);
   const version = await readScopeVersion(meta.db, scope);
   if (version === 0) return null;
-  const memo = `${pkg.key}@${verdict.pin}|${install}|${String(version)}|${verdict.speaks ?? ''}`;
+  // The server's languages are part of the answer: switching one on or off moves the i18n version.
+  const memo = `${pkg.key}@${verdict.pin}|${install}|${String(version)}|${String(await readI18nVersion(meta.db))}|${verdict.speaks ?? ''}`;
   if (merged.has(memo)) return merged.get(memo) ?? null;
   const result = await merge(meta, files, pkg, verdict, contract, install, scope, version);
   if (merged.size > 200) merged.clear();
@@ -130,10 +136,10 @@ async function merge(
   }
   if (byTag.size === 0) return null;
 
-  // The skin's own languages first, then the most changed, up to the kit's limit.
-  const added = [...byTag.keys()].filter((tag) => words[tag] === undefined).sort((a, b) => (byTag.get(b)?.size ?? 0) - (byTag.get(a)?.size ?? 0) || a.localeCompare(b));
-  const room = Math.max(0, LIMITS.languages - Object.keys(words).length);
-  const taken = new Set([...Object.keys(words), ...added.slice(0, room)]);
+  // The skin's own languages first, then this server's that have changes, in its order, up to the kit's limit.
+  const server = (await instanceLanguages(meta)).languages.map((language) => tagIn(words, language.tag));
+  const { carried, leftOut } = packageLanguages(Object.keys(words), server, (tag) => byTag.has(tag), LIMITS.languages);
+  const taken = new Set(carried);
   for (const [tag, changes] of byTag) {
     if (!taken.has(tag)) continue;
     words[tag] = { ...(words[tag] ?? {}), ...Object.fromEntries(changes) };
@@ -141,7 +147,7 @@ async function merge(
   const next = { ...skin, words };
   if (!validateSkin(next, contract, { files: Object.keys(verdict.files).filter((path) => path !== verdict.data) }).ok) return null;
   const bytes = Buffer.from(JSON.stringify(next), 'utf8');
-  return { path: `skin.${String(version)}.json`, bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+  return { path: `skin.${String(version)}.json`, bytes, sha256: createHash('sha256').update(bytes).digest('hex'), leftOut };
 }
 
 /** Forget the merged files (tests). */

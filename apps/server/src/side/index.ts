@@ -124,6 +124,32 @@ async function readConfig(base: string, doFetch: Fetch): Promise<{ status: numbe
 /** The parts of an app's words: what its staff screens say, its customer pages, both, and its manifest's labels. */
 export type WordsPart = 'staff' | 'customer' | 'shared' | 'manifest';
 
+/** One language the Adminium the app is installed on offers: its tag, its name in itself, its direction, its plural forms. */
+export interface SideLanguage {
+  /** BCP 47 (`de-DE`), as `translations(part, tag)` takes it. */
+  tag: string;
+  /** Its name in itself (`Deutsch`). */
+  name: string;
+  dir: 'ltr' | 'rtl';
+  /** The plural categories its words take (`one`, `few`, `other`…). */
+  plurals: string[];
+}
+
+/** The languages the config names, or null when it names none: the app's own then stand. */
+function languagesOf(doc: Record<string, unknown>): SideLanguage[] | null {
+  const listed = doc['languages'];
+  if (!Array.isArray(listed)) return null;
+  const out: SideLanguage[] = [];
+  for (const one of listed) {
+    const entry = record(one);
+    const tag = text(entry['tag']);
+    if (tag === null) continue;
+    const plurals = Array.isArray(entry['plurals']) ? entry['plurals'].filter((p): p is string => typeof p === 'string') : [];
+    out.push({ tag, name: text(entry['name']) ?? tag, dir: entry['dir'] === 'rtl' ? 'rtl' : 'ltr', plurals: plurals.length > 0 ? plurals : ['other'] });
+  }
+  return out;
+}
+
 /**
  * The words people changed for this app, read from the folder the config names
  * (`translations: { v, base }`). Each part and language is asked once per page;
@@ -841,6 +867,12 @@ export interface StaffSession {
    * `manifest` parts.
    */
   translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
+  /**
+   * The languages this Adminium offers, in its order, from Adminium 0.3.99: a language made there or switched
+   * off changes the list. Null when it names none (the shipped eight, an older Adminium, `demo`): offer the
+   * app's own languages then.
+   */
+  languages: SideLanguage[] | null;
 }
 
 /** One rule the app ships: its key in the manifest, its name in the reader's language, and its switch. */
@@ -1027,6 +1059,7 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
       });
     },
     translations: wordsReaderOf(doc, doFetch),
+    languages: languagesOf(doc),
     async landingPages() {
       const data = record(record(await read(`/api/v1/apps/${encodeURIComponent(APP_KEY)}/landing-pages`))['data']);
       const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
@@ -1113,6 +1146,7 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     // No Adminium behind it: no pages add-on either.
     landingPages: async () => ({ addOns: [], pages: [] }),
     translations: async () => ({}),
+    languages: null,
   };
   return session;
 }
@@ -1199,6 +1233,8 @@ export interface CustomerConfig {
    * Empty when nobody changed any, on an older Adminium, and with a key of your own.
    */
   translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
+  /** The languages this Adminium offers, in its order (see `StaffSession.languages`); null with a key of your own. */
+  languages: SideLanguage[] | null;
 }
 
 /**
@@ -1208,7 +1244,7 @@ export interface CustomerConfig {
  */
 export async function connectCustomer(options: ConnectOptions & { baseUrl?: string; publishableKey?: string } = {}): Promise<CustomerConfig> {
   if (text(options.baseUrl) !== null && text(options.publishableKey) !== null) {
-    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {}, translations: async () => ({}) };
+    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {}, translations: async () => ({}), languages: null };
   }
   const doFetch: Fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const { status, doc } = await readConfig(mountBase(options.pathname, APP_KEY, 'customer'), doFetch);
@@ -1231,6 +1267,7 @@ export async function connectCustomer(options: ConnectOptions & { baseUrl?: stri
     appName: text(doc['appName']),
     settings: record(doc['settings']),
     translations: wordsReaderOf(doc, doFetch),
+    languages: languagesOf(doc),
   };
 }
 

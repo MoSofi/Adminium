@@ -106,10 +106,11 @@ describe('the Skins view', () => {
     expect(JSON.parse(String(calls.find((c) => c.init?.method === 'PUT')?.init?.body))).toEqual({ skin: { key: 'skin-maker-glaze', version: '1.0.0' } });
   });
 
-  it('says when a skin lacks the reader\'s language, and which words they see instead', () => {
-    expect(languageGap(skin({ languages: ['en', 'de'] }), 'de-DE')).toBeNull();
-    expect(languageGap(skin({ languages: ['en'] }), 'fr-FR')).toBe('fr-FR');
-    expect(languageGap(skin({ languages: [] }), 'fr-FR')).toBeNull();
+  it('names the languages shoppers can pick that a skin has no words in', () => {
+    expect(languageGap(skin({ languages: ['en', 'de'] }), ['en-US', 'de-DE'])).toBeNull();
+    // Every language shoppers can pick here is compared, not the staff member's own.
+    expect(languageGap(skin({ languages: ['en'] }), ['en-US', 'fr-FR', 'sw-KE'])).toEqual(['fr-FR', 'sw-KE']);
+    expect(languageGap(skin({ languages: [] }), ['fr-FR'])).toBeNull();
   });
 
   it('says when the catalog is off, and when there is nothing yet', async () => {

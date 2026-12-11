@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, settingsRepo, translationsRepo } from '@adminium/meta';
+import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, localesRepo, settingsRepo, translationsRepo } from '@adminium/meta';
 
 import type { AdminiumServer } from '../src/app.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
@@ -845,5 +845,17 @@ describe('the words people changed for an app, read by its sides', () => {
     expect(mapped.statusCode).toBe(200);
     expect(mapped.json()).toEqual({ 'cart.title': 'Ihr Korb' });
     expect((await get(app, '/_words/staff/de-DE.json', CUSTOMER_HOST)).statusCode).toBe(404);
+  });
+
+  it("names this server's languages once they differ from the shipped eight", async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const staffConfig = async () => (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { languages?: { tag: string; name: string; dir: string; plurals: string[] }[] };
+    expect(await staffConfig()).not.toHaveProperty('languages');
+    await localesRepo(t!.meta).upsertCustom('sw_KE', { english: 'Swahili', native: 'Kiswahili', dir: 'ltr', fontHint: 'latin', intlTag: 'sw', pluralCategories: ['one', 'other'] });
+    const languages = (await staffConfig()).languages;
+    expect(languages).toHaveLength(9);
+    expect(languages).toContainEqual({ tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] });
+    expect(languages).toContainEqual({ tag: 'ar-EG', name: 'العربية (مصر)', dir: 'rtl', plurals: ['zero', 'one', 'two', 'few', 'many', 'other'] });
   });
 });

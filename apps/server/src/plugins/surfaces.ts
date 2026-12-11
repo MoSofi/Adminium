@@ -93,6 +93,7 @@ import { withPageHead } from '../surfaces/page-head.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47 } from '../i18n/bcp47.js';
+import { instanceLanguages, type InstanceLanguage } from '../i18n/instance-languages.js';
 import { labelEdits, packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
 import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
@@ -1062,6 +1063,13 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * either side. Not named while nobody has changed a word of the app's (its
      * version is still 0): the side then asks for nothing.
      */
+    /** This server's languages, named only when they differ from the shipped eight in their order: an app has those already. */
+    async function languagesEntry(): Promise<{ languages?: InstanceLanguage[] }> {
+      if (opts.metaDb === undefined) return {};
+      const { languages, shipped } = await instanceLanguages(opts.metaDb);
+      return shipped ? {} : { languages };
+    }
+
     async function wordsEntry(settings: SurfaceSettings, appKey: string, side: SurfaceSide, slug: string | null, request: FastifyRequest): Promise<{ translations?: { v: number; base: string } }> {
       if (opts.metaDb === undefined) return {};
       const v = await readScopeVersion(opts.metaDb.db, packageScope('app', appKey));
@@ -1180,6 +1188,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           ...(values === null ? {} : { settings: values }),
           ...(await partsOf(appKey, install?.id ?? null)),
           ...(await wordsEntry(settings, appKey, 'staff', slug, request)),
+          ...(await languagesEntry()),
           ...(venue === null
             ? {}
             : { timezone: venue.timezone, timezoneSource: venue.timezoneSource, currency: venue.currency }),
@@ -1298,6 +1307,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(values === null ? {} : { settings: values }),
         ...(await partsOf(appKey, install?.id ?? null)),
         ...(await wordsEntry(settings, appKey, 'customer', slug, request)),
+        ...(await languagesEntry()),
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
