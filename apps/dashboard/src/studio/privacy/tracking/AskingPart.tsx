@@ -481,6 +481,7 @@ interface CheckVisitorProps {
 
 function CheckVisitor({ state, draft, name, strictest }: CheckVisitorProps): ReactNode {
   const headingId = useId();
+  const subId = useId();
   const selectId = useId();
   const [country, setCountry] = useState<string>('DE');
   const lang = locale();
@@ -511,7 +512,9 @@ function CheckVisitor({ state, draft, name, strictest }: CheckVisitorProps): Rea
         <h2 id={headingId} className="text-section text-fg">
           {t('tracking:check.heading', 'Check a visitor')}
         </h2>
-        <p className="mt-[3px] text-body-sm text-fg-muted">{t('tracking:check.sub', 'What a visitor from one country would be asked, at each place.')}</p>
+        <p id={subId} className="mt-[3px] text-body-sm text-fg-muted">
+          {t('tracking:check.sub', 'What a visitor from one country would be asked, at each place.')}
+        </p>
       </div>
       <div className="flex flex-col gap-3 px-5 py-4">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -542,7 +545,8 @@ function CheckVisitor({ state, draft, name, strictest }: CheckVisitorProps): Rea
           </span>
         </p>
         {read.isError ? <p className="text-body-sm font-semibold text-danger">{t('tracking:check.failed', 'This could not be worked out. Try again.')}</p> : null}
-        <div className="overflow-x-auto">
+        {/* Scrolls sideways at a phone's width: reachable from the keyboard, and named by what the table answers. */}
+        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" tabIndex={0} role="region" aria-labelledby={subId}>
           <table className="w-full min-w-[560px] border-collapse text-body-sm">
             <thead>
               <tr className="bg-surface-2">
