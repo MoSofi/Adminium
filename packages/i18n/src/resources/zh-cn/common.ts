@@ -153,6 +153,7 @@ export default {
     "invoices": "发票",
     "reportBuilder": "报告构建器",
     "automations": "自动化",
+    "translations": "翻译",
     "workflowLogs": "工作流日志",
     "notificationSettings": "通知设置",
     "scheduledReports": "定时报告",

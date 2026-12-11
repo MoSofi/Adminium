@@ -127,6 +127,7 @@ export default {
     "invoices": "Invoices",
     "reportBuilder": "Report builder",
     "automations": "Automations",
+    "translations": "Translations",
     "workflowLogs": "Workflow logs",
     "notificationSettings": "Notification settings",
     "scheduledReports": "Scheduled reports",

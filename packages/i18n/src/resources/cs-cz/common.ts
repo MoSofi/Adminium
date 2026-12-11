@@ -153,6 +153,7 @@ export default {
     "invoices": "Faktury",
     "reportBuilder": "Tvorba sestav",
     "automations": "Automatizace",
+    "translations": "Překlady",
     "workflowLogs": "Protokoly postupů",
     "notificationSettings": "Nastavení oznámení",
     "scheduledReports": "Naplánované sestavy",

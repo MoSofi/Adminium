@@ -153,6 +153,7 @@ export default {
     "invoices": "الفواتير",
     "reportBuilder": "منشئ التقارير",
     "automations": "الأتمتة",
+    "translations": "الترجمات",
     "workflowLogs": "سجلات سير العمل",
     "notificationSettings": "إعدادات الإشعارات",
     "scheduledReports": "التقارير المجدولة",

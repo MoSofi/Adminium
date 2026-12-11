@@ -153,6 +153,7 @@ export default {
     "invoices": "Rechnungen",
     "reportBuilder": "Berichts-Builder",
     "automations": "Automatisierungen",
+    "translations": "Übersetzungen",
     "workflowLogs": "Ablaufprotokolle",
     "notificationSettings": "Benachrichtigungseinstellungen",
     "scheduledReports": "Geplante Berichte",

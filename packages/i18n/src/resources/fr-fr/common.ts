@@ -153,6 +153,7 @@ export default {
     "invoices": "Factures",
     "reportBuilder": "Générateur de rapports",
     "automations": "Automatisations",
+    "translations": "Traductions",
     "workflowLogs": "Journaux des flux",
     "notificationSettings": "Paramètres de notification",
     "scheduledReports": "Rapports planifiés",

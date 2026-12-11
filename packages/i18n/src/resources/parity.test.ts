@@ -212,7 +212,7 @@ describe('studio.enrich is present and genuinely translated in all locales (acce
 });
 
 describe('the translation editor\u2019s own chrome is translated in every locale', () => {
-  // `settings.translations.*` draws /settings/translations itself, and it closes
+  // `settings.translations.*` draws the languages screen in Studio › Translations, and it closes
   // a loop the other suites cannot see: English leaking onto THIS surface is
   // the one case a super-admin has to repair through the very screen that is
   // broken.
