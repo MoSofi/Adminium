@@ -14,6 +14,8 @@ import {
   createSqliteMetaDb,
   emailTemplatesRepo,
   firstRun,
+  manifestsRepo,
+  textTemplatesRepo,
   rolesRepo,
   settingsRepo,
   translationsRepo,
@@ -29,6 +31,7 @@ import { buildServer, type AdminiumServer } from '../src/app.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes, I18N_CHANGED } from '../src/routes/i18n/index.js';
+import { contentHashOf } from '../src/apps/manifest-outbox.js';
 import { makeEnv, type InjectPayload } from './helpers.js';
 
 interface Harness {
@@ -199,6 +202,34 @@ describe('i18n routes', () => {
     expect((await get('/api/v1/i18n/bundle/de_DE/staff')).statusCode).toBe(422);
     expect((await get('/api/v1/i18n/bundle/de_DE/common?scope=addon%3Aforms')).statusCode).toBe(422);
     expect((await get('/api/v1/i18n/bundle/de_DE/staff?scope=nothing')).statusCode).toBe(422);
+  });
+
+  it("lists an app's e-mails and texts under it, which were changed, and where each is changed", async () => {
+    const manifests = manifestsRepo(t.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v });
+    const bare = await manifests.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', document: { name: 'Shop' } });
+    const kiln = await manifests.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', scopeKey: 'kiln', instanceSlug: 'kiln', document: { name: 'Shop' } });
+    const mails = emailTemplatesRepo(t.meta);
+    const mail = { name: 'Order received', subject: 'Thanks', blocks: [], enabled: true, managedBy: 'shop', installId: bare.row.id };
+    const wrote = await mails.upsert('shop.order', 'de_DE', mail);
+    await mails.upsert('shop.order', 'de_DE', { ...mail, contentHash: contentHashOf(wrote) });
+    await mails.upsert('shop.order~kiln', 'de_DE', { ...mail, installId: kiln.row.id, contentHash: 'what-the-app-wrote-before-somebody-changed-it' });
+    const texts = textTemplatesRepo(t.meta);
+    await texts.upsert('shop.ready', 'en_US', { name: 'Ready', body: 'Your order is ready.', enabled: true, managedBy: 'shop', installId: bare.row.id, contentHash: 'changed-since' });
+
+    const get = (url: string, user = t.superAdmin) => t.app.inject({ method: 'GET', url, headers: asUser(user) });
+    const one = await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop');
+    expect(one.statusCode, one.body).toBe(200);
+    expect(one.json().templates).toEqual([
+      { kind: 'email', key: 'shop.order', locale: 'de_DE', name: 'Order received', edited: false, edit: { method: 'PUT', path: `/api/v1/email-templates/${wrote.id}` } },
+      { kind: 'text', key: 'shop.ready', locale: 'en_US', name: 'Ready', edited: true, edit: { method: 'PUT', path: '/api/v1/sms/text-templates/shop.ready/en_US' } },
+    ]);
+    const other = (await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop~kiln')).json().templates as { key: string; edited: boolean }[];
+    expect(other).toEqual([expect.objectContaining({ key: 'shop.order~kiln', edited: true })]);
+    expect(((await get('/api/v1/i18n/packages/app%3Ashop/templates')).json().templates as unknown[]).length).toBe(3);
+    // An add-on ships none; an install the app does not have is not found; somebody who may not edit words may not list them.
+    expect((await get('/api/v1/i18n/packages/addon%3Aforms/templates')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop~nowhere')).statusCode).toBe(404);
+    expect((await get('/api/v1/i18n/packages/app%3Ashop/templates', t.viewer)).statusCode).toBe(403);
   });
 
   it('resets to the built-in with a hard delete and bumps again', async () => {

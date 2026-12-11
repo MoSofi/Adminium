@@ -71,12 +71,16 @@ import {
 
 import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
 import { TRANSLATION_PARTS } from '../../translations/folder.js';
+import { packageTemplates } from './package-templates.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
 import {
   bundleParams,
   bundleQuery,
+  packageTemplatesParams,
+  packageTemplatesQuery,
+  packageTemplatesReply,
   bulkKeysBody,
   bulkKeysReply,
   copyWordsBody,
@@ -381,6 +385,24 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         const installs = install === undefined || install === EVERY_INSTALL ? [EVERY_INSTALL] : [EVERY_INSTALL, install];
         for (const one of installs) for (const row of await translations.listBundle(locale, namespace, { scope, install: one })) overrides[row.key] = row.value;
         return { locale, namespace, version: await readScopeVersion(meta.db, scope), overrides };
+      },
+    );
+
+    /*
+     * An app's e-mails and texts, listed under it, each with whether it was
+     * changed and the route it is changed through: they are kept as e-mails
+     * and texts, not as words (`package-templates.ts`).
+     */
+    app.get(
+      '/i18n/packages/:scope/templates',
+      { schema: { params: packageTemplatesParams, querystring: packageTemplatesQuery, response: { 200: packageTemplatesReply } } },
+      async (request) => {
+        await requireManage(request);
+        const parsed = parseTranslationScope(request.params.scope);
+        if (parsed === null || parsed.kind !== 'app') throw new AppError(422, 'ERR_I18N_SCOPE', `"${request.params.scope}" names no app: only an app ships e-mails and texts.`);
+        const templates = await packageTemplates(meta, parsed.key, request.query.install ?? EVERY_INSTALL);
+        if (templates === null) throw new NotFoundError(`"${request.query.install ?? ''}" is no install of ${parsed.key}.`);
+        return { templates };
       },
     );
 

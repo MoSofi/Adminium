@@ -318,3 +318,19 @@ export const translationImportReply = z.object({
   /** How many sensitive entries the file carried, opted in or not. */
   sensitiveCount: z.number(),
 });
+
+/** One app's e-mails and texts, listed under it: `GET /i18n/packages/:scope/templates`. */
+export const packageTemplatesParams = z.object({ scope: z.string().min(1).max(96) });
+export const packageTemplatesQuery = z.object({ install: z.string().max(120).optional() });
+export const packageTemplatesReply = z.object({
+  templates: z.array(
+    z.object({
+      kind: z.enum(['email', 'text']),
+      key: z.string(),
+      locale: z.string(),
+      name: z.string(),
+      edited: z.boolean(),
+      edit: z.object({ method: z.literal('PUT'), path: z.string() }),
+    }),
+  ),
+});
