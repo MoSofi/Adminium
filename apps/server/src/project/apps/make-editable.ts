@@ -41,7 +41,7 @@ import type { InstalledManifest } from '@adminium/meta';
 
 import { heldPublisherOf } from '../../apps/forks.js';
 import type { AppStore } from '../../apps/store.js';
-import { SEEDS_DIR, SOURCE_DIR, sourceFileOf } from './pack-source.js';
+import { ROOT_CARRIED_DIRS, SOURCE_DIR, sourceFileOf } from './pack-source.js';
 import { APPS_DIR, appDir } from './read-app.js';
 
 export type EditableRefusal = 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
@@ -133,6 +133,7 @@ export async function editableState(input: EditableInput): Promise<EditableState
  */
 export async function copySourceToFolder(store: AppStore, projectRoot: string, key: string, version: string, opts: { asOwn?: boolean } = {}): Promise<{ files: number }> {
   const target = appDir(projectRoot, key);
+  const atRoot = (path: string): boolean => ROOT_CARRIED_DIRS.some((dir) => path.startsWith(`${dir}/`));
   if (existsSync(target)) throw new Error(`${APPS_DIR}/${key}/ already exists.`);
   const tree = await store.verifyTree(key, version);
   const paths = Object.keys(tree.files).sort();
@@ -143,11 +144,11 @@ export async function copySourceToFolder(store: AppStore, projectRoot: string, k
     for (const path of paths) {
       let inside: string;
       if (path.startsWith(`${SOURCE_DIR}/`)) inside = path.slice(SOURCE_DIR.length + 1);
-      // The sample data is carried once, at the package's root.
-      else if (path.startsWith(`${SEEDS_DIR}/`)) inside = path;
+      // The sample data and the words are carried once, at the package's root.
+      else if (atRoot(path)) inside = path;
       else continue;
       const { bytes } = await store.readVerifiedFile(key, version, path);
-      const read = sourceFileOf(inside, new Uint8Array(bytes), { seeds: path.startsWith(`${SEEDS_DIR}/`) });
+      const read = sourceFileOf(inside, new Uint8Array(bytes), { atRoot: atRoot(path) });
       if (read === null) continue;
       const kept = opts.asOwn === true && inside === MANIFEST_FILE ? ownManifest(read) : read;
       const file = join(staging, ...inside.split('/'));

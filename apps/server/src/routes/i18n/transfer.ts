@@ -27,7 +27,7 @@ export const CORE_SCOPE = 'workspace';
 
 /** Whose words a file holds. */
 export interface TranslationPackage {
-  kind: 'core' | 'app' | 'add-on' | 'skin';
+  kind: 'core' | 'app' | 'add-on' | 'skin' | 'kit';
   key: string;
   version: string;
 }

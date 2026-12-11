@@ -181,6 +181,27 @@ describe('the export file', () => {
   });
 });
 
+describe("a package's words", () => {
+  it('export by scope and install, for the author to pull into the package', async () => {
+    t = await harness();
+    const words = translationsRepo(t.meta);
+    await words.upsertMany([
+      { scope: 'app:shop', locale: 'de_DE', namespace: 'customer', key: 'cart.total', value: 'Summe' },
+      { scope: 'app:shop', install: 'shop~b', locale: 'de_DE', namespace: 'customer', key: 'cart.total', value: 'Gesamt' },
+      { locale: 'de_DE', namespace: 'common', key: 'account.title', value: 'Mein Konto' },
+    ]);
+    const every = await send('GET', '/api/v1/i18n/export/de_DE?scope=app:shop');
+    expect(every.statusCode, every.body).toBe(200);
+    expect(every.json()).toMatchObject({ formatVersion: 2, scope: 'app:shop', package: { kind: 'app', key: 'shop', version: '' }, exportedKeys: 1, entries: { customer: { 'cart.total': 'Summe' } } });
+    const one = await send('GET', '/api/v1/i18n/export/de_DE?scope=app:shop&install=shop~b');
+    expect(one.json().entries).toEqual({ customer: { 'cart.total': 'Gesamt' } });
+    expect((await send('GET', '/api/v1/i18n/export/de_DE?scope=addon:forms')).json()).toMatchObject({ package: { kind: 'add-on', key: 'forms' }, exportedKeys: 0 });
+    expect((await send('GET', '/api/v1/i18n/export/de_DE?scope=theme:dawn')).statusCode).toBe(422);
+    // The core's export holds the core's words only.
+    expect((await send('GET', '/api/v1/i18n/export/de_DE')).json().entries).toEqual({ common: { 'account.title': 'Mein Konto' } });
+  });
+});
+
 describe('copying another language', () => {
   it('copies the words it has that this one lacks, keeps an edit, and skips the same words', async () => {
     t = await harness();

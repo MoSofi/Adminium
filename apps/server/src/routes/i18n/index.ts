@@ -59,6 +59,7 @@ import {
   localesRepo,
   readI18nVersion,
   settingsRepo,
+  parseTranslationScope,
   translationsRepo,
   userPrefsRepo,
   type LocaleRow,
@@ -81,6 +82,7 @@ import {
   deleteLocaleQuery,
   deleteLocaleReply,
   formatFailuresReply,
+  exportQuery,
   importQuery,
   translationExportReply,
   translationImportBody,
@@ -288,6 +290,19 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         `The words stored on this server would exceed ${Math.round(instanceLimit / (1024 * 1024))} MiB. Remove a language you no longer use first.`,
       );
     }
+  }
+
+  /** The version of a package installed here, or '' when it is not (its words are kept a while after it goes). */
+  async function installedVersion(kind: string, key: string): Promise<string> {
+    if (kind !== 'app' && kind !== 'addon') return '';
+    const row = await meta.db
+      .selectFrom('adminium_manifests')
+      .select(['version'])
+      .where('manifestKey', '=', key)
+      .where('kind', '=', kind === 'app' ? 'app' : 'add-on')
+      .orderBy('updatedAt', 'desc')
+      .executeTakeFirst();
+    return row?.version ?? '';
   }
 
   /** Writes in chunks of 100, each one transaction: the shape every batch write here takes. */
@@ -548,11 +563,20 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
 
     app.get(
       '/i18n/export/:locale',
-      { schema: { params: localeParams, response: { 200: translationExportReply } } },
+      { schema: { params: localeParams, querystring: exportQuery, response: { 200: translationExportReply } } },
       async (request) => {
         await requireManage(request);
-        const rows = await translations.listLocale(request.params.locale);
-        return buildExport(request.params.locale, rows, { scope: CORE_SCOPE, package: { kind: 'core', key: 'adminium', version: deps.version ?? '' } });
+        const scope = request.query.scope ?? CORE_SCOPE;
+        const install = request.query.install ?? '';
+        if (scope === CORE_SCOPE) {
+          const rows = await translations.listLocale(request.params.locale);
+          return buildExport(request.params.locale, rows, { scope: CORE_SCOPE, package: { kind: 'core', key: 'adminium', version: deps.version ?? '' } });
+        }
+        // A package's words, for its author to pull into its translations/ folder.
+        const parsed = parseTranslationScope(scope);
+        if (parsed === null || parsed.kind === 'core') throw new AppError(422, 'ERR_I18N_SCOPE', `"${scope}" names no package's words.`);
+        const rows = await translations.listLocale(request.params.locale, { scope, install });
+        return buildExport(request.params.locale, rows, { scope, package: { kind: parsed.kind === 'addon' ? 'add-on' : parsed.kind, key: parsed.key, version: await installedVersion(parsed.kind, parsed.key) } });
       },
     );
 

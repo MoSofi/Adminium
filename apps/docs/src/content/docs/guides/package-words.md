@@ -1,0 +1,112 @@
+---
+title: A package's words
+description: How an app or an add-on carries its words in every language — the translations/ folder, its index, its parts and plural forms — and how to check it and pull the words people changed on a server.
+---
+
+An app or an add-on keeps the words it shows in a `translations/` folder beside its manifest. Every package
+writes it the same way, so a server reads every package's words the same way, and the people who run that
+server can change them where they are.
+
+A package without the folder has no words of its own, exactly as before. There is no manifest field for the
+folder and no oldest Adminium for it: every server takes a package that has one.
+
+## The folder
+
+```
+translations/
+  index.json
+  staff/en-US.json
+  staff/de-DE.json
+  customer/en-US.json
+  customer/de-DE.json
+  manifest/en-US.json
+  manifest/de-DE.json
+```
+
+`index.json` says what the folder holds:
+
+```json
+{
+  "format": "adminium-translations/1",
+  "english": "en-US",
+  "languages": ["en-US", "de-DE", "fr-FR"],
+  "partial": ["fr-FR"],
+  "parts": ["staff", "customer", "manifest"],
+  "plural": "pipe",
+  "locked": [],
+  "sensitive": ["signIn."],
+  "accessibleNames": ["nav.open"]
+}
+```
+
+| Field | What it says |
+|---|---|
+| `format` | Always `adminium-translations/1` |
+| `english` | The language the words are written in |
+| `languages` | Every language with files, the English first, written as `de-DE` |
+| `partial` | Languages still being translated: they may lack words |
+| `parts` | Which of `staff`, `customer`, `shared` and `manifest` the package has |
+| `plural` | `pipe` or `icu` (below) |
+| `locked` | Keys nobody may change, such as legal words |
+| `sensitive` | Key prefixes read on signed-out screens: an import must be told it may change them |
+| `accessibleNames` | Keys a screen reader announces: a translation of one is never empty |
+
+## The parts
+
+Each file is one object of key → text, for one part in one language.
+
+- **`staff`**: words of screens only staff see.
+- **`customer`**: words of screens anyone may see, such as a shop or a booking page.
+- **`shared`**: words both sides show.
+- **`manifest`**: the manifest's own labels, such as page and table names, **keyed by their English**. A
+  path into the manifest moves when a version adds a page; the English does not.
+
+```json
+{ "Average order today": "Durchschnittliche Bestellung heute" }
+```
+
+A key in the other parts is dotted words of letters, digits, `_` and `-`, at most 120 characters, such as
+`cart.items` or `holiday-calendars.title`. It does not start with `addon.`: where the words are already says
+whose they are. Two keys that differ only by case are refused, because some databases read them as one.
+
+## Plural forms
+
+`"plural": "pipe"` writes one form per plural category of the language, separated by `|`, in the order
+zero, one, two, few, many, other, leaving out the categories the language does not have:
+
+```json
+{ "cart.items": "{count} item|{count} items" }
+{ "cart.items": "{count} produkt|{count} produkty|{count} produktów|{count} produktu" }
+```
+
+English and German have two forms, Czech three, Polish four, Arabic six, Chinese one.
+
+`"plural": "icu"` writes ICU MessageFormat, checked as the Translations editor checks a word:
+
+```json
+{ "files": "{count, plural, one {# file} other {# files}}" }
+```
+
+A placeholder such as `{count}` or `{name}` must be one the English has.
+
+## Check it
+
+```
+adminium words check
+```
+
+Run it in the package folder. It reads the folder as a server reads it and names every word that is wrong. A
+server uses a package's words only when the check finds no error, and `adminium app pack` packs no folder
+with one. An app's package carries `translations/` at its root.
+
+## Pull the words people changed
+
+People who run a server can change a package's words there. To take their changes into the package:
+
+```
+adminium words pull de-DE --from https://admin.example.com
+```
+
+It writes each changed German word into its part's file and keeps every other word. A language the folder did
+not have is added, and listed as partial. It needs `ADMINIUM_API_KEY` for that server, with a role that may
+edit translations. Read what it wrote, then release a new version as usual.

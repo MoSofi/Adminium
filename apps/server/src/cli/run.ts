@@ -34,6 +34,7 @@ import { pullCommand } from './commands/pull.js';
 import { skinCommand } from './commands/skin.js';
 import { startCommand } from './commands/start.js';
 import { templateCommand } from './commands/template.js';
+import { wordsCommand } from './commands/words.js';
 import { workspaceCommand } from './commands/workspace.js';
 import { CliError, CliUsageError, EXIT_ERROR, EXIT_OK, type ExitCode } from './exit.js';
 import { nodeIo, type CliIo } from './io.js';
@@ -51,6 +52,7 @@ export const COMMANDS: readonly Command[] = [
   checkCommand,
   appCommand,
   skinCommand,
+  wordsCommand,
   templateCommand,
   workspaceCommand,
   ownerCommand,

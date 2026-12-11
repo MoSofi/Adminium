@@ -110,6 +110,7 @@ import { addOnWriteJudges } from './crud/add-on-write-judges.js';
 import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
+import { settleUnusedWords } from './translations/packages.js';
 import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
@@ -5860,7 +5861,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // Words a package stopped using long ago, and the words of a package whose last install went.
     let translationWords: { unused: number; uninstalled: number } | null = null;
     try {
-      // First, whose package is gone (its keeping time starts) or back (it stops), then what is past its time.
+      // First, which words the installed packages no longer have, read from their own files.
+      const settled = await settleUnusedWords(
+        meta,
+        {
+          app: async (key, version, path) => (await appFiles.readVerifiedFile(key, version, path)).bytes,
+          addOn: async (key, version, path) => (await addOnStore.readVerifiedFile(key, version, path)).bytes,
+        },
+        at,
+      );
+      if (Object.keys(settled.unread).length > 0) app.log.warn({ unread: settled.unread }, 'retention sweep: the words of some packages could not be read, and were left as they were');
+      // Then whose package is gone (its keeping time starts) or back (it stops), then what is past its time.
       const installed = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'kind']).execute();
       const scopes = installed.flatMap((row) => (row.kind === 'app' ? [`app:${row.manifestKey}`] : row.kind === 'add-on' ? [`addon:${row.manifestKey}`] : []));
       await translationsRepo(meta).settleKeeping(new Set(scopes), at);

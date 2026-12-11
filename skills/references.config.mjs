@@ -48,6 +48,7 @@ export default {
     { area: 'guides', page: 'guides/apps/quantity-prices.md' },
     { area: 'guides', page: 'guides/apps/public-assets.md' },
     { area: 'guides', page: 'guides/apps/guest-uploads.md' },
+    { area: 'guides', page: 'guides/package-words.md' },
     { area: 'install', page: 'self-hosting/installing-apps.md', flat: true },
     { area: 'manifest', page: 'reference/manifest.md', flat: true },
     { area: 'cli', page: 'reference/cli.md', flat: true },

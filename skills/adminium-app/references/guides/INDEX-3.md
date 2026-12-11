@@ -51,3 +51,9 @@
 | `references/guides/guest-uploads--tiff-and-svg.md` | TIFF and SVG | 629 |
 | `references/guides/guest-uploads--the-owner-s-limits.md` | The owner's limits | 1052 |
 | `references/guides/guest-uploads--related.md` | Related | 476 |
+| `references/guides/package-words--overview.md` | A package's words | 552 |
+| `references/guides/package-words--the-folder.md` | The folder | 1294 |
+| `references/guides/package-words--the-parts.md` | The parts | 960 |
+| `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
+| `references/guides/package-words--check-it.md` | Check it | 440 |
+| `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |

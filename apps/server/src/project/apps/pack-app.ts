@@ -5,7 +5,9 @@
  * The package is what `routes/apps` unpacks: `manifest.json` at its root (the
  * manifest as ONE document, whichever form the folder writes it in), each
  * built side as `staff/` and `customer/`, `seeds/` for the sample data, and
- * a site app's published site with its faces and pictures (`site-files.ts`).
+ * a site app's published site with its faces and pictures (`site-files.ts`),
+ * and `translations/`, the app's words (`translations/folder.ts`), checked
+ * before it goes.
  * It is written by the same tar writer that repacks an installed app, so it is
  * the one archive shape the server's reader accepts.
  *
@@ -15,7 +17,7 @@
  * `customer/` are.
  */
 
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -28,6 +30,7 @@ import { CliError } from '../../cli/exit.js';
 import type { AppCheck } from './check-app.js';
 import { SOURCE_DIR, readAppSource } from './pack-source.js';
 import { appPath } from './read-app.js';
+import { TRANSLATIONS_DIR, readTranslationsFolder } from '../../translations/folder.js';
 import { copySiteFiles } from './site-files.js';
 import type { BuiltSide } from './side-build.js';
 
@@ -105,6 +108,23 @@ export async function packApp(check: AppCheck, sides: readonly BuiltSide[], opts
       if (refused !== null) throw new CliError(`The sample data cannot be packed: ${refused}.`);
       mkdirSync(join(staging, 'seeds'));
       cpSync(seeds, join(staging, 'seeds'), { recursive: true });
+    }
+
+    // The app's words, as every package carries them: checked here, where it can be said what is wrong.
+    if (existsSync(join(check.folder.dir, TRANSLATIONS_DIR))) {
+      const words = await readTranslationsFolder(async (path) => {
+        const file = join(check.folder.dir, ...path.split('/'));
+        return existsSync(file) && lstatSync(file).isFile() ? readFileSync(file) : null;
+      });
+      const errors = words.problems.filter((problem) => problem.level === 'error');
+      if (errors.length > 0) {
+        throw new CliError(`The app's translations/ folder has ${String(errors.length)} error(s), so it cannot be packed: ${errors[0]!.path}${errors[0]!.key === undefined ? '' : ` "${errors[0]!.key}"`}: ${errors[0]!.message}`, {
+          hint: `adminium words check ${appPath(key)} lists them all.`,
+        });
+      }
+      const refused = unpackable(join(check.folder.dir, TRANSLATIONS_DIR), appPath(key, TRANSLATIONS_DIR));
+      if (refused !== null) throw new CliError(`The words cannot be packed: ${refused}.`);
+      cpSync(join(check.folder.dir, TRANSLATIONS_DIR), join(staging, TRANSLATIONS_DIR), { recursive: true });
     }
 
     // A site app's site as visitors get it: the published copy (never the working one), its faces and its pictures.

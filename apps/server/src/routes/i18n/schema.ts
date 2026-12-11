@@ -213,7 +213,7 @@ export const formatFailuresReply = z.object({
 // --- transfer ------------------------------------------------------
 
 const translationPackage = z.object({
-  kind: z.enum(['core', 'app', 'add-on', 'skin']),
+  kind: z.enum(['core', 'app', 'add-on', 'skin', 'kit']),
   key: z.string(),
   version: z.string(),
 });
@@ -272,6 +272,12 @@ export const progressReply = z.object({
       englishChanged: z.number(),
     }),
   ),
+});
+
+/** Whose words an export holds: the core's when not said. */
+export const exportQuery = z.object({
+  scope: z.string().min(1).max(96).optional(),
+  install: z.string().max(120).optional(),
 });
 
 export const importQuery = z.object({

@@ -271,6 +271,7 @@ export default defineConfig({
                 { label: 'Building on an add-on', link: '/guides/building-on-an-add-on/' },
                 { label: 'Add-ons with tables', link: '/guides/add-ons-with-tables/' },
                 { label: 'A shop\'s own skin', link: '/guides/shop-skins/' },
+                { label: 'A package\'s words', link: '/guides/package-words/' },
                 { label: 'Your own copy of an app', link: '/guides/your-own-copy/' },
                 { label: 'The Inventory add-on', link: '/guides/add-ons/inventory/' },
                 { label: 'The Offers & gift cards add-on', link: '/guides/add-ons/offers/' },
