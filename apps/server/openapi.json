@@ -159157,6 +159157,2333 @@
         }
       }
     },
+    "/api/v1/i18n/packages": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "dir": {
+                            "type": "string",
+                            "enum": [
+                              "ltr",
+                              "rtl"
+                            ]
+                          },
+                          "plurals": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "locale",
+                          "name",
+                          "dir",
+                          "plurals"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "core",
+                              "app",
+                              "addon",
+                              "skin",
+                              "site"
+                            ]
+                          },
+                          "packages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "scope": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "core",
+                                    "kit",
+                                    "app",
+                                    "addon",
+                                    "skin",
+                                    "site"
+                                  ]
+                                },
+                                "key": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "publisher": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ok",
+                                    "no-folder",
+                                    "broken-folder",
+                                    "site",
+                                    "uninstalled"
+                                  ]
+                                },
+                                "problem": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "words": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "installs": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "install": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "connectionId": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "install",
+                                      "name",
+                                      "connectionId"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "shippedLanguages": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "keptUntil": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "skinOf": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "site": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "languages": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "pages": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "languages",
+                                        "pages"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "languages": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "tag": {
+                                        "type": "string"
+                                      },
+                                      "total": {
+                                        "type": "number"
+                                      },
+                                      "written": {
+                                        "type": "number"
+                                      },
+                                      "untranslated": {
+                                        "type": "number"
+                                      },
+                                      "englishChanged": {
+                                        "type": "number"
+                                      },
+                                      "aiDraft": {
+                                        "type": "number"
+                                      },
+                                      "locked": {
+                                        "type": "number"
+                                      },
+                                      "percent": {
+                                        "type": "number"
+                                      },
+                                      "aiPercent": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "tag",
+                                      "total",
+                                      "written",
+                                      "untranslated",
+                                      "englishChanged",
+                                      "aiDraft",
+                                      "locked",
+                                      "percent",
+                                      "aiPercent"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "scope",
+                                "kind",
+                                "key",
+                                "name",
+                                "version",
+                                "publisher",
+                                "status",
+                                "problem",
+                                "words",
+                                "installs",
+                                "shippedLanguages",
+                                "keptUntil",
+                                "skinOf",
+                                "site",
+                                "languages"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "packages"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "languages",
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/packages/{scope}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "package": {
+                      "type": "object",
+                      "properties": {
+                        "scope": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "core",
+                            "kit",
+                            "app",
+                            "addon",
+                            "skin",
+                            "site"
+                          ]
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "publisher": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "no-folder",
+                            "broken-folder",
+                            "site",
+                            "uninstalled"
+                          ]
+                        },
+                        "problem": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "words": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "installs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "install": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "connectionId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "install",
+                              "name",
+                              "connectionId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "shippedLanguages": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "keptUntil": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "skinOf": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "site": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "languages": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "pages": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "languages",
+                                "pages"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "scope",
+                        "kind",
+                        "key",
+                        "name",
+                        "version",
+                        "publisher",
+                        "status",
+                        "problem",
+                        "words",
+                        "installs",
+                        "shippedLanguages",
+                        "keptUntil",
+                        "skinOf",
+                        "site"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "words": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "words"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tag": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "written": {
+                            "type": "number"
+                          },
+                          "untranslated": {
+                            "type": "number"
+                          },
+                          "englishChanged": {
+                            "type": "number"
+                          },
+                          "aiDraft": {
+                            "type": "number"
+                          },
+                          "locked": {
+                            "type": "number"
+                          },
+                          "percent": {
+                            "type": "number"
+                          },
+                          "aiPercent": {
+                            "type": "number"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "dir": {
+                            "type": "string",
+                            "enum": [
+                              "ltr",
+                              "rtl"
+                            ]
+                          },
+                          "room": {
+                            "type": "object",
+                            "properties": {
+                              "used": {
+                                "type": "number"
+                              },
+                              "budget": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "used",
+                              "budget"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "total",
+                          "written",
+                          "untranslated",
+                          "englishChanged",
+                          "aiDraft",
+                          "locked",
+                          "percent",
+                          "aiPercent",
+                          "locale",
+                          "name",
+                          "dir",
+                          "room"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "installs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "install": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "connectionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "edits": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "install",
+                          "name",
+                          "connectionId",
+                          "edits"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "englishChanged": {
+                      "type": "object",
+                      "properties": {
+                        "words": {
+                          "type": "number"
+                        },
+                        "edits": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "words",
+                        "edits"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "templates": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "emails": {
+                              "type": "number"
+                            },
+                            "texts": {
+                              "type": "number"
+                            },
+                            "edited": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "emails",
+                            "texts",
+                            "edited"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "package",
+                    "version",
+                    "parts",
+                    "languages",
+                    "installs",
+                    "englishChanged",
+                    "templates"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/packages/{scope}/words": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 35
+            },
+            "in": "query",
+            "name": "locale",
+            "required": true
+          },
+          {
+            "schema": {
+              "default": "",
+              "type": "string",
+              "maxLength": 120
+            },
+            "in": "query",
+            "name": "install",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "part",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": "all",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "all"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "untranslated",
+                    "changed",
+                    "ai",
+                    "locked",
+                    "unused",
+                    "edited",
+                    "shipped"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "state",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "dir": {
+                      "type": "string",
+                      "enum": [
+                        "ltr",
+                        "rtl"
+                      ]
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "plural": {
+                      "type": "string",
+                      "enum": [
+                        "pipe",
+                        "icu",
+                        "plain"
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "number"
+                        },
+                        "untranslated": {
+                          "type": "number"
+                        },
+                        "changed": {
+                          "type": "number"
+                        },
+                        "ai": {
+                          "type": "number"
+                        },
+                        "locked": {
+                          "type": "number"
+                        },
+                        "unused": {
+                          "type": "number"
+                        },
+                        "edited": {
+                          "type": "number"
+                        },
+                        "shipped": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "all",
+                        "untranslated",
+                        "changed",
+                        "ai",
+                        "locked",
+                        "unused",
+                        "edited",
+                        "shipped"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "capped": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "keyedByEnglish": {
+                            "type": "boolean"
+                          },
+                          "shipped": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "edit": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "type": "string"
+                                  },
+                                  "install": {
+                                    "type": "string"
+                                  },
+                                  "own": {
+                                    "type": "boolean"
+                                  },
+                                  "by": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  },
+                                  "runId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "approvedBy": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "approvedAt": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "sourceText": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "origin",
+                                  "install",
+                                  "own",
+                                  "by",
+                                  "at",
+                                  "runId",
+                                  "approvedBy",
+                                  "approvedAt",
+                                  "sourceText"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "untranslated",
+                              "changed",
+                              "ai",
+                              "locked",
+                              "unused",
+                              "edited",
+                              "shipped"
+                            ]
+                          },
+                          "states": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "untranslated",
+                                "changed",
+                                "ai",
+                                "locked",
+                                "unused",
+                                "edited",
+                                "shipped"
+                              ]
+                            }
+                          },
+                          "plural": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "accessibleName": {
+                            "type": "boolean"
+                          },
+                          "lock": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "fixed",
+                                      "package",
+                                      "legal"
+                                    ]
+                                  },
+                                  "shipped": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "shipped"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unusedSince": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "deleteAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "keyedByEnglish",
+                          "shipped",
+                          "edit",
+                          "state",
+                          "states",
+                          "plural",
+                          "accessibleName",
+                          "lock",
+                          "unusedSince",
+                          "deleteAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "runId": {
+                            "type": "string"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "startedAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "runId",
+                          "drafts",
+                          "startedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "dir",
+                    "version",
+                    "plural",
+                    "parts",
+                    "counts",
+                    "total",
+                    "capped",
+                    "items",
+                    "runs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "install": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "locale",
+                  "part",
+                  "key",
+                  "value"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "row": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "part": {
+                              "type": "string"
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "english": {
+                              "type": "string"
+                            },
+                            "keyedByEnglish": {
+                              "type": "boolean"
+                            },
+                            "shipped": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "edit": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string"
+                                    },
+                                    "origin": {
+                                      "type": "string"
+                                    },
+                                    "install": {
+                                      "type": "string"
+                                    },
+                                    "own": {
+                                      "type": "boolean"
+                                    },
+                                    "by": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "runId": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "approvedBy": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "approvedAt": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "sourceText": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "origin",
+                                    "install",
+                                    "own",
+                                    "by",
+                                    "at",
+                                    "runId",
+                                    "approvedBy",
+                                    "approvedAt",
+                                    "sourceText"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "untranslated",
+                                "changed",
+                                "ai",
+                                "locked",
+                                "unused",
+                                "edited",
+                                "shipped"
+                              ]
+                            },
+                            "states": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "untranslated",
+                                  "changed",
+                                  "ai",
+                                  "locked",
+                                  "unused",
+                                  "edited",
+                                  "shipped"
+                                ]
+                              }
+                            },
+                            "plural": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accessibleName": {
+                              "type": "boolean"
+                            },
+                            "lock": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "fixed",
+                                        "package",
+                                        "legal"
+                                      ]
+                                    },
+                                    "shipped": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "shipped"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "unusedSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "deleteAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "key",
+                            "english",
+                            "keyedByEnglish",
+                            "shipped",
+                            "edit",
+                            "state",
+                            "states",
+                            "plural",
+                            "accessibleName",
+                            "lock",
+                            "unusedSince",
+                            "deleteAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "version",
+                    "row"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "default": "",
+              "type": "string",
+              "maxLength": 120
+            },
+            "in": "query",
+            "name": "install",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 35
+            },
+            "in": "query",
+            "name": "locale",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "part",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "in": "query",
+            "name": "key",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "row": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "part": {
+                              "type": "string"
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "english": {
+                              "type": "string"
+                            },
+                            "keyedByEnglish": {
+                              "type": "boolean"
+                            },
+                            "shipped": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "edit": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string"
+                                    },
+                                    "origin": {
+                                      "type": "string"
+                                    },
+                                    "install": {
+                                      "type": "string"
+                                    },
+                                    "own": {
+                                      "type": "boolean"
+                                    },
+                                    "by": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "runId": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "approvedBy": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "approvedAt": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "sourceText": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "origin",
+                                    "install",
+                                    "own",
+                                    "by",
+                                    "at",
+                                    "runId",
+                                    "approvedBy",
+                                    "approvedAt",
+                                    "sourceText"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "untranslated",
+                                "changed",
+                                "ai",
+                                "locked",
+                                "unused",
+                                "edited",
+                                "shipped"
+                              ]
+                            },
+                            "states": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "untranslated",
+                                  "changed",
+                                  "ai",
+                                  "locked",
+                                  "unused",
+                                  "edited",
+                                  "shipped"
+                                ]
+                              }
+                            },
+                            "plural": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accessibleName": {
+                              "type": "boolean"
+                            },
+                            "lock": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "fixed",
+                                        "package",
+                                        "legal"
+                                      ]
+                                    },
+                                    "shipped": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "shipped"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "unusedSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "deleteAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "key",
+                            "english",
+                            "keyedByEnglish",
+                            "shipped",
+                            "edit",
+                            "state",
+                            "states",
+                            "plural",
+                            "accessibleName",
+                            "lock",
+                            "unusedSince",
+                            "deleteAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "version",
+                    "row"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/packages/{scope}/still-right": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "install": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "locale",
+                  "part",
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "row": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "part": {
+                              "type": "string"
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "english": {
+                              "type": "string"
+                            },
+                            "keyedByEnglish": {
+                              "type": "boolean"
+                            },
+                            "shipped": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "edit": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string"
+                                    },
+                                    "origin": {
+                                      "type": "string"
+                                    },
+                                    "install": {
+                                      "type": "string"
+                                    },
+                                    "own": {
+                                      "type": "boolean"
+                                    },
+                                    "by": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "runId": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "approvedBy": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "name": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "name"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "approvedAt": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "sourceText": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "origin",
+                                    "install",
+                                    "own",
+                                    "by",
+                                    "at",
+                                    "runId",
+                                    "approvedBy",
+                                    "approvedAt",
+                                    "sourceText"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "untranslated",
+                                "changed",
+                                "ai",
+                                "locked",
+                                "unused",
+                                "edited",
+                                "shipped"
+                              ]
+                            },
+                            "states": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "untranslated",
+                                  "changed",
+                                  "ai",
+                                  "locked",
+                                  "unused",
+                                  "edited",
+                                  "shipped"
+                                ]
+                              }
+                            },
+                            "plural": {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accessibleName": {
+                              "type": "boolean"
+                            },
+                            "lock": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "fixed",
+                                        "package",
+                                        "legal"
+                                      ]
+                                    },
+                                    "shipped": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "shipped"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "unusedSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "deleteAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "part",
+                            "key",
+                            "english",
+                            "keyedByEnglish",
+                            "shipped",
+                            "edit",
+                            "state",
+                            "states",
+                            "plural",
+                            "accessibleName",
+                            "lock",
+                            "unusedSince",
+                            "deleteAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "version",
+                    "row"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/packages/{scope}/copy-to-every-install": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "install": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  }
+                },
+                "required": [
+                  "install"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "preview",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "path",
+            "name": "scope",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "preview": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "copied": {
+                      "type": "number"
+                    },
+                    "replaced": {
+                      "type": "number"
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "locale": {
+                            "type": "string"
+                          },
+                          "tag": {
+                            "type": "string"
+                          },
+                          "words": {
+                            "type": "number"
+                          },
+                          "replaces": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "locale",
+                          "tag",
+                          "words",
+                          "replaces"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "preview",
+                    "version",
+                    "copied",
+                    "replaced",
+                    "languages"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/approve": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "install": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "keys": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "part": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "part",
+                        "key"
+                      ]
+                    }
+                  },
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "all": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "scope",
+                  "locale"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "version": {
+                      "type": "number"
+                    },
+                    "approved": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "version",
+                    "approved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/i18n/manifest": {
       "get": {
         "responses": {

@@ -365,3 +365,249 @@ export const lockedWriteBody = z.object({
   sentence: z.string().max(200),
 });
 export const lockedWriteReply = z.object({ ok: z.literal(true), version: z.number() });
+
+// --- every package's words: Studio › Translations ------------------------------
+
+/** A package's words: `workspace` (the core), `kit:legal`, `app:<key>`, `addon:<key>`, `skin:<key>`. */
+export const packageScopeParams = z.object({ scope: z.string().min(1).max(96) });
+
+/** A server language, as a package's words are filed (`de-DE`) and as the store keeps it (`de_DE`). */
+export const packageLanguage = z.object({
+  tag: z.string(),
+  locale: z.string(),
+  /** Its name in itself. */
+  name: z.string(),
+  dir: z.enum(['ltr', 'rtl']),
+  /** The plural categories its words are written with, in CLDR order. */
+  plurals: z.array(z.string()),
+});
+
+/** How complete a package is in one language, for every install. */
+export const languageCounts = z.object({
+  tag: z.string(),
+  /** Words the package has now. */
+  total: z.number(),
+  /** Words said in this language, shipped or edited; AI drafts included. */
+  written: z.number(),
+  untranslated: z.number(),
+  /** Edits whose English changed since they were written. */
+  englishChanged: z.number(),
+  /** A model's words nobody approved yet. */
+  aiDraft: z.number(),
+  /** Words nobody may change here; written or not, never untranslated. */
+  locked: z.number(),
+  /** `written` as a whole percent, rounded down. */
+  percent: z.number(),
+  /** `aiDraft` as a whole percent, rounded down: the hatched part of the bar. */
+  aiPercent: z.number(),
+});
+
+/** One install of a package: its grant key (`shop`, `shop~b`) and the business it runs for. */
+export const packageInstall = z.object({
+  install: z.string(),
+  /** The database it runs on, by its name; null for one kept once per server. */
+  name: z.string().nullable(),
+  connectionId: z.string().nullable(),
+});
+
+export const packageSummary = z.object({
+  /** Null for a site: its words live in the site. */
+  scope: z.string().nullable(),
+  kind: z.enum(['core', 'kit', 'app', 'addon', 'skin', 'site']),
+  key: z.string(),
+  name: z.string(),
+  version: z.string().nullable(),
+  publisher: z.string().nullable(),
+  /**
+   * `ok` its words can be edited; `no-folder` an app or add-on without a
+   * `translations/` folder; `broken-folder` one whose folder does not read;
+   * `site` a site; `uninstalled` its last install went, and its words are
+   * kept until `keptUntil`.
+   */
+  status: z.enum(['ok', 'no-folder', 'broken-folder', 'site', 'uninstalled']),
+  /** Why a folder does not read. */
+  problem: z.string().nullable(),
+  /** Words in its English; null where it cannot be read. */
+  words: z.number().nullable(),
+  installs: z.array(packageInstall),
+  /** The languages it ships, its English first. */
+  shippedLanguages: z.array(z.string()),
+  keptUntil: z.number().nullable(),
+  /** A skin: the app it skins. */
+  skinOf: z.string().nullable(),
+  /** A site: its languages (its first first) and how many pages it has. */
+  site: z.object({ languages: z.array(z.string()), pages: z.number() }).nullable(),
+});
+
+export const packagesReply = z.object({
+  languages: z.array(packageLanguage),
+  groups: z.array(
+    z.object({
+      kind: z.enum(['core', 'app', 'addon', 'skin', 'site']),
+      packages: z.array(packageSummary.extend({ languages: z.array(languageCounts) })),
+    }),
+  ),
+});
+
+export const packageReply = z.object({
+  package: packageSummary,
+  /** The scope's version: a word read for it is cached under this. */
+  version: z.number(),
+  parts: z.array(z.object({ part: z.string(), words: z.number() })),
+  languages: z.array(
+    languageCounts.extend({
+      locale: z.string(),
+      name: z.string(),
+      dir: z.enum(['ltr', 'rtl']),
+      /** The bytes of its edits in this language, every install's, and what they may reach. */
+      room: z.object({ used: z.number(), budget: z.number() }),
+    }),
+  ),
+  /** Every install first (`install: ''`), then each install with how many words are its own. */
+  installs: z.array(packageInstall.extend({ edits: z.number() })),
+  /** Edits whose English changed under them: the words, and the edits (one word may be edited in several languages). */
+  englishChanged: z.object({ words: z.number(), edits: z.number() }),
+  /** An app's e-mails and texts, kept and edited as templates (`/i18n/packages/:scope/templates`). */
+  templates: z.object({ emails: z.number(), texts: z.number(), edited: z.number() }).nullable(),
+});
+
+export const packageWordState = z.enum(['untranslated', 'changed', 'ai', 'locked', 'unused', 'edited', 'shipped']);
+
+export const packageWordsQuery = z.object({
+  locale: z.string().min(2).max(35),
+  /** Whose view: one install's grant key; every install when absent. */
+  install: z.string().max(120).default(''),
+  part: z.string().min(1).max(64).optional(),
+  /** Searched in the key, the English, the shipped word and the edit. */
+  q: z.string().max(200).optional(),
+  state: z.union([z.literal('all'), packageWordState]).default('all'),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+const person = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
+
+export const packageWord = z.object({
+  part: z.string(),
+  key: z.string(),
+  english: z.string(),
+  /** A manifest label: its key is its English. */
+  keyedByEnglish: z.boolean(),
+  /** As the package ships it in this language; null where it ships none. */
+  shipped: z.string().nullable(),
+  /** The edit that wins for the install asked about: its own, else every install's. */
+  edit: z
+    .object({
+      value: z.string(),
+      origin: z.string(),
+      /** The install it was written for (`''` every install). */
+      install: z.string(),
+      /** The install's own, not every install's. */
+      own: z.boolean(),
+      by: person,
+      at: z.number(),
+      runId: z.string().nullable(),
+      approvedBy: person,
+      approvedAt: z.number().nullable(),
+      /** The English it was written against. */
+      sourceText: z.string().nullable(),
+    })
+    .nullable(),
+  /** The state a row shows first, and every state it is in. */
+  state: packageWordState,
+  states: z.array(packageWordState),
+  /** The language's plural categories, when the word is a plural. */
+  plural: z.array(z.string()).nullable(),
+  /** A screen reader announces it: never empty. */
+  accessibleName: z.boolean(),
+  /** Locked: outright where it ships, or written once in a new language (`/i18n/locked`). */
+  lock: z.object({ kind: z.enum(['fixed', 'package', 'legal']), shipped: z.boolean() }).nullable(),
+  unusedSince: z.number().nullable(),
+  /** When the nightly sweep deletes an unused word. */
+  deleteAt: z.number().nullable(),
+});
+export type PackageWordView = z.infer<typeof packageWord>;
+
+const stateCountsShape = z.object({
+  all: z.number(),
+  untranslated: z.number(),
+  changed: z.number(),
+  ai: z.number(),
+  locked: z.number(),
+  unused: z.number(),
+  edited: z.number(),
+  shipped: z.number(),
+});
+
+export const packageWordsReply = z.object({
+  scope: z.string(),
+  install: z.string(),
+  locale: z.string(),
+  tag: z.string(),
+  dir: z.enum(['ltr', 'rtl']),
+  version: z.number(),
+  /** How the package writes a plural: `pipe` (`"one|other"`, one form per category), `icu`, or `plain`. */
+  plural: z.enum(['pipe', 'icu', 'plain']),
+  parts: z.array(z.string()),
+  /** Per state, over the words the part and the search leave; zeros kept. */
+  counts: stateCountsShape,
+  /** Words the filters leave, before paging. */
+  total: z.number(),
+  /** The search found more than it lists: narrow it. */
+  capped: z.boolean(),
+  items: z.array(packageWord),
+  /** The fill runs whose drafts are here and not approved yet, newest first. */
+  runs: z.array(z.object({ runId: z.string(), drafts: z.number(), startedAt: z.number().nullable() })),
+});
+
+export const packageWordBody = z.object({
+  install: z.string().max(120).default(''),
+  locale: z.string().min(2).max(35),
+  part: z.string().min(1).max(64),
+  key: z.string().min(1).max(1000),
+  /** A plural's forms joined the way the package writes them (`pipe`: `"one|few|many|other"`). */
+  value: z.string().max(4000),
+});
+
+export const packageWordRef = z.object({
+  install: z.string().max(120).default(''),
+  locale: z.string().min(2).max(35),
+  part: z.string().min(1).max(64),
+  key: z.string().min(1).max(1000),
+});
+
+export const packageWordReply = z.object({ ok: z.literal(true), version: z.number(), row: packageWord.nullable() });
+
+export const approveBody = z
+  .object({
+    scope: z.string().min(1).max(96),
+    install: z.string().max(120).default(''),
+    locale: z.string().min(2).max(35),
+    keys: z.array(z.object({ part: z.string().min(1).max(64), key: z.string().min(1).max(1000) })).min(1).max(1000).optional(),
+    runId: z.string().min(1).max(64).optional(),
+    all: z.literal(true).optional(),
+  })
+  .refine((body) => [body.keys, body.runId, body.all].filter((one) => one !== undefined).length === 1, { message: 'Name the drafts by one of keys, runId or all.' });
+
+export const approveReply = z.object({ ok: z.literal(true), version: z.number(), approved: z.number() });
+
+export const copyToEveryInstallBody = z.object({
+  install: z.string().min(1).max(120),
+  locale: z.string().min(2).max(35).optional(),
+});
+
+export const copyToEveryInstallQuery = z.object({
+  /** Say what a copy would do, and write nothing. */
+  preview: z.enum(['1', 'true', '0', 'false']).optional().transform((value) => value === '1' || value === 'true'),
+});
+
+export const copyToEveryInstallReply = z.object({
+  ok: z.literal(true),
+  preview: z.boolean(),
+  version: z.number(),
+  /** Words copied (or that would be). */
+  copied: z.number(),
+  /** Every-install words they replaced (or would). */
+  replaced: z.number(),
+  languages: z.array(z.object({ locale: z.string(), tag: z.string(), words: z.number(), replaces: z.number() })),
+});

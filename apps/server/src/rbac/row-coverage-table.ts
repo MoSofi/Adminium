@@ -473,6 +473,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   // --- /healthz
   'GET /api/v1/healthz': noRows('Says the server is alive; reads nothing.'),
   // --- /i18n
+  'POST /api/v1/i18n/approve': noRows('The words a model drafted.'),
   'GET /api/v1/i18n/bundle/:locale/:namespace': noRows('The interface\'s words.'),
   'POST /api/v1/i18n/copy/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/export/:locale': noRows('The interface\'s words.'),
@@ -489,6 +490,13 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/i18n/locked': noRows('The legal kit\'s and packages\' locked words.'),
   'PUT /api/v1/i18n/locked': noRows('The legal kit\'s and packages\' locked words.'),
   'GET /api/v1/i18n/manifest': noRows('The interface\'s words.'),
+  'GET /api/v1/i18n/packages': noRows('Every package\'s words, from its own files and the meta store.'),
+  'GET /api/v1/i18n/packages/:scope': noRows('A package\'s words, from its own files and the meta store.'),
+  'GET /api/v1/i18n/packages/:scope/words': noRows('A package\'s words, from its own files and the meta store.'),
+  'PUT /api/v1/i18n/packages/:scope/words': noRows('A package\'s words.'),
+  'DELETE /api/v1/i18n/packages/:scope/words': noRows('A package\'s words.'),
+  'POST /api/v1/i18n/packages/:scope/still-right': noRows('A package\'s words.'),
+  'POST /api/v1/i18n/packages/:scope/copy-to-every-install': noRows('A package\'s words.'),
   'GET /api/v1/i18n/packages/:scope/templates': noRows('An app\'s e-mails and texts, from the meta store.'),
   'GET /api/v1/i18n/progress': noRows('The interface\'s words.'),
   // --- /imports

@@ -12,6 +12,7 @@
  *   GET/POST/PATCH/DELETE /i18n/locales — the locale registry
  *
  *   GET    /i18n/progress              — how complete each language is
+ *   /i18n/packages/*, /i18n/approve     — every package's words (`./packages.ts`)
  *   GET    /i18n/export/:locale        — one language's overrides, as a file
  *   POST   /i18n/import/:locale        — that file back, item-wise rejection
  *   POST   /i18n/copy/:locale          — another language's words into this one
@@ -81,6 +82,8 @@ import { KIT_ENGLISH, KIT_LEGAL_SCOPE, kitWords, type Locale } from '@adminium/l
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
+import { packageRoutes, type SiteReader } from './packages.js';
+import type { PackageReaders } from '../../translations/packages.js';
 import {
   bundleParams,
   bundleQuery,
@@ -137,6 +140,10 @@ export interface I18nRoutesDeps {
   budgets?: { languageBytes?: number; instanceBytes?: number };
   /** An installed package's own `translations/` folder (`app:<key>`, `addon:<key>`): where its locked keys are named. */
   packageFolder?: (scope: string) => Promise<TranslationsFolder | null>;
+  /** Installed packages' files by their pinned copies: what Translations reads a package's words from. */
+  packageFiles?: PackageReaders;
+  /** Whether an installed app is a site: its words live in the site, and Translations only lists it. */
+  siteOf?: SiteReader;
 }
 
 /** Compiled translations per (tag, ns), loaded once and cached per process. */
@@ -363,6 +370,20 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       app.realtime.publish('config-changed', I18N_CHANGED, { version }, at);
       return version;
     }
+
+    // Every package's words: Studio › Translations (`./packages.ts`).
+    await packageRoutes({
+      meta,
+      packageFiles: deps.packageFiles,
+      siteOf: deps.siteOf,
+      budgets: deps.budgets,
+      requireManage,
+      async announce(scope, at) {
+        const [version, scopeVersion] = await Promise.all([readI18nVersion(meta.db), readScopeVersion(meta.db, scope)]);
+        app.realtime.publish('config-changed', I18N_CHANGED, { version, scope, scopeVersion }, at);
+        return scopeVersion;
+      },
+    })(app);
 
     // --- manifest + bundle (session) -----------------------------------------
 

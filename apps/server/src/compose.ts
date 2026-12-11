@@ -597,7 +597,7 @@ import type { OnMetaRelocated } from './meta/relocate.js';
 import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
-import { useSites } from './sites/document.js';
+import { isSiteApp, publishedSite, useSites, workingSite } from './sites/document.js';
 import { siteTools } from './designer/site/session.js';
 import { createSiteTools } from './designer/site/tools.js';
 import { createSiteStaffRows } from './sites/staff-rows.js';
@@ -3546,14 +3546,31 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.addHook('onClose', async () => {
         emailReseed.stop();
       });
+      // Installed packages' files by their pinned copies: where their words are read from.
+      const installedPackageFiles = {
+        app: async (key: string, version: string, path: string) => (await appFiles.readVerifiedFile(key, version, path)).bytes,
+        addOn: async (key: string, version: string, path: string) => (await addOnStore.readVerifiedFile(key, version, path)).bytes,
+      };
       await api.register(
         i18nRoutes({
           meta,
           version: APP_VERSION,
           emailWordsChanged: () => emailReseed.request(),
           // A package's locked keys are named in its own folder, read from the copy its newest install pinned.
-          packageFolder: (scope) =>
-            installedFolderOf(meta, { app: async (key, version, path) => (await appFiles.readVerifiedFile(key, version, path)).bytes, addOn: async (key, version, path) => (await addOnStore.readVerifiedFile(key, version, path)).bytes }, scope),
+          packageFolder: (scope) => installedFolderOf(meta, installedPackageFiles, scope),
+          packageFiles: installedPackageFiles,
+          // A site keeps its words in the site: Translations lists its languages and pages.
+          siteOf: async (key, version) => {
+            let dir: string;
+            try {
+              dir = appFiles.dirFor(key, version);
+            } catch {
+              return null;
+            }
+            if (!isSiteApp(dir)) return null;
+            const document = (await workingSite(dir)) ?? (await publishedSite(dir));
+            return document === null ? { languages: [], pages: 0 } : { languages: [document.defaultLanguage, ...document.languages.filter((tag) => tag !== document.defaultLanguage)], pages: document.pages.length };
+          },
         }),
       );
       await api.register(viewsRoutes({ meta }));
