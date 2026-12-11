@@ -295,6 +295,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
   /** The version of a package installed here, or '' when it is not (its words are kept a while after it goes). */
   async function installedVersion(kind: string, key: string): Promise<string> {
     if (kind !== 'app' && kind !== 'addon') return '';
+    // key-wide: the label of the words every install shares; mid-update, the newest copy's version.
     const row = await meta.db
       .selectFrom('adminium_manifests')
       .select(['version'])
