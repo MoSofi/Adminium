@@ -56,27 +56,27 @@ test.describe('email templates manager', () => {
   test('mounts from the built bundle with the seeded built-ins, grouped by topic', async ({ page }, testInfo) => {
     await expect(page.getByText('Design reusable emails & the campaigns you send from them.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'New template' })).toBeVisible();
-    // Nineteen built-in flows × eight locales: password reset, team invitation,
+    // Twenty built-in flows × eight locales: password reset, team invitation,
     // notification, document ready, booking confirmation, sign-in code,
     // address changed, a new address confirmed, sign-in link, details deleted,
     // payment link, payment receipt, a sign-up's confirmation, a chat reply, a
     // link to connect an account and its note, and the mail that confirms a
-    // marketing yes to texts, the mail asking a person to confirm their staff record, and a customer surface's invitation
+    // marketing yes to texts, the mail asking a person to confirm their staff record, a customer surface’s invitation, and a board email
     // (`BUILTIN_EMAIL_TEMPLATE_KEYS`).
-    await expect(page.getByTestId('email-card')).toHaveCount(152);
-    await expect(page.getByTestId('tab-count').first()).toHaveText('152');
+    await expect(page.getByTestId('email-card')).toHaveCount(160);
+    await expect(page.getByTestId('tab-count').first()).toHaveText('160');
     await testInfo.attach('manager-gallery', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
-    // A topic is one flow (`groupDocuments` keys on the template key), so nineteen.
+    // A topic is one flow (`groupDocuments` keys on the template key), so twenty.
     await page.getByRole('radio', { name: 'Topic' }).click();
     const headers = page.getByTestId('email-group-header');
-    await expect(headers).toHaveCount(19);
+    await expect(headers).toHaveCount(20);
     await expect(page.getByTestId('email-group-sub').first()).toHaveText('8 languages');
     await testInfo.attach('manager-topics', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     // One table per topic group, each with the comp's five columns.
     await page.getByRole('radio', { name: 'List' }).click();
-    await expect(page.getByRole('table')).toHaveCount(19);
+    await expect(page.getByRole('table')).toHaveCount(20);
     await expect(page.getByRole('table').first().getByRole('columnheader')).toHaveText(['Name', 'Lang', 'Status', 'Updated', 'Actions']);
     await testInfo.attach('manager-list', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     // Leave the prefs as found: they persist in localStorage for later specs.
@@ -156,7 +156,7 @@ test.describe('email templates manager', () => {
     await expect(page.getByTestId('email-save-chip')).toHaveText('All changes saved');
     await page.getByRole('link', { name: 'Back' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Email templates' })).toBeVisible();
-    await expect(page.getByTestId('email-card')).toHaveCount(152);
+    await expect(page.getByTestId('email-card')).toHaveCount(160);
   });
 
   test('the canvas draws every block kind without blocking a11y violations (axe)', async ({ page }, testInfo) => {
@@ -404,6 +404,6 @@ test.describe('email templates manager', () => {
     await expect(page.getByText('No archived templates')).toBeVisible();
     await page.getByRole('button', { name: 'Leave archived' }).click();
     await expect(page.getByTestId('email-archived-chip')).toBeHidden();
-    await expect(page.getByTestId('email-card')).toHaveCount(152);
+    await expect(page.getByTestId('email-card')).toHaveCount(160);
   });
 });

@@ -117,7 +117,7 @@ test('the notice: http:// is refused as typed, an https address is saved', async
   await page.goto('/studio/settings');
   await page.getByRole('button', { name: 'Open privacy' }).click();
   await expect(page).toHaveURL(/\/studio\/privacy$/);
-  await expect(page.getByRole('tab')).toHaveText(['Privacy notice', 'Your websites', 'Visitor counting', 'A person’s data', 'How long we keep things']);
+  await expect(page.getByRole('tab')).toHaveText(['Privacy notice', 'Your websites', 'Tracking', 'A person’s data', 'How long we keep things']);
   // The reach card comes first, whatever this server's state.
   await expect(page.getByTestId('privacy-reach')).toBeVisible();
   await expect(page.getByTestId('privacy-notice-unset')).toBeVisible();
@@ -264,7 +264,7 @@ test('a person’s data: find, download (the file arrives), erase, keeping', asy
   await page.goto('/studio/privacy?tab=keeping');
   const keeping = page.getByTestId('privacy-keeping');
   await expect(keeping.getByRole('rowheader')).toHaveText(['Consent history', 'Do-not-email list', 'View counts', 'Pages a visitor saw']);
-  // Visitor counting's two rows are a choice of months, at their defaults.
+  // Tracking's two rows are a choice of months, at their defaults.
   await expect(keeping.getByLabel('Kept for: View counts')).toHaveValue('13');
   await expect(keeping.getByLabel('Kept for: Pages a visitor saw')).toHaveValue('6');
   await expect(keeping).toContainText('Kept until the person is erased');
