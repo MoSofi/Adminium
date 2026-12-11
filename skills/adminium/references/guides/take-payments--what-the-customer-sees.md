@@ -11,8 +11,8 @@ The customer chooses a way to pay and goes to the Stripe or PayPal page. When th
 page says whether the payment arrived. A payment the bank still has to confirm, such as a SEPA
 Direct Debit, says so and asks them not to pay again.
 
-The pay page speaks the customer's language. It is in the eight languages Adminium speaks. The
-Stripe page does not offer Arabic.
+The pay page speaks the customer's language: one of the languages your Adminium speaks, the eight it
+ships and any you added, with the words you changed for it. The Stripe page does not offer Arabic.
 
 ### From an app's own screens
 

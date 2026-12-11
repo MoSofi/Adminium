@@ -123,6 +123,12 @@ app's config names the server's list as `languages` once it differs from the eig
 session and the customer config of `@adminiumjs/adminium/side`). A skin carries its own languages first, then
 the server's languages with changed words, up to its 16; a site likewise, through the Designer.
 
+Adminium's own pages for strangers (a form, the chat window, a landing page, the page that connects a calendar,
+the pay page) read the words people changed for them too, in the language the page is drawn in: approved ones
+only, never a model's draft nobody approved. They offer the server's languages, and a form or a chat may be
+written in any of them, not only the eight. A language the product does not ship shows its English until
+somebody writes its words.
+
 ## Locked words
 
 A key listed in `locked` is locked in every language whose file has it: nobody on a server may change it there.
