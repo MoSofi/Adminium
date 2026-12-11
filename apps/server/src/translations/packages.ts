@@ -115,6 +115,7 @@ export async function installedFolderOf(meta: MetaDb, readers: PackageReaders, s
   const colon = scope.indexOf(':');
   const kind = scope.slice(0, colon);
   if (kind !== 'app' && kind !== 'addon') return null;
+  // key-wide: a package's words are one per key, so the newest install's folder speaks for every copy.
   const rows = await meta.db
     .selectFrom('adminium_manifests')
     .select(['version', 'updatedAt'])

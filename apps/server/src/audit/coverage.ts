@@ -253,6 +253,7 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   // marked on its route in routes/email-templates/index.ts, next to the audit call.
   'PUT /api/v1/i18n/keys': audited('rbac'), // i18n.key.update
   'DELETE /api/v1/i18n/keys': audited('rbac'), // i18n.key.reset
+  'PUT /api/v1/i18n/locked': audited('rbac'), // i18n.locked.write
   'POST /api/v1/i18n/keys/bulk': audited('rbac'), // i18n.keys.bulk
   'POST /api/v1/i18n/import/:locale': audited('rbac'), // i18n.import
   'POST /api/v1/i18n/copy/:locale': audited('rbac'), // i18n.copy

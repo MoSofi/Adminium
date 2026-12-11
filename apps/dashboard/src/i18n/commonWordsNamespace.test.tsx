@@ -100,7 +100,7 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   // The calendar's create dialog says a failed save in the notification settings' words (`settings`).
   'pages/PageCalendarBinding.tsx': ['pages/planning/PlanningCreateDialog.tsx'],
   // Languages and translations (`settings`), a lazy screen of its own.
-  'settings/TranslationsPage.tsx': [],
+  'settings/TranslationsPage.tsx': ['settings/LegalWords.tsx'],
   'pages/PageChatBinding.tsx': [],
   'pages/PageSchedulerBinding.tsx': [],
   'pages/planning/PlanningRecordDrawer.tsx': [],
