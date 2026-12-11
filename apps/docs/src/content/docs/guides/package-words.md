@@ -123,6 +123,14 @@ app's config names the server's list as `languages` once it differs from the eig
 session and the customer config of `@adminiumjs/adminium/side`). A skin carries its own languages first, then
 the server's languages with changed words, up to its 16; a site likewise, through the Designer.
 
+## Locked words
+
+A key listed in `locked` is locked in every language whose file has it: nobody on a server may change it there.
+In a language the package does not ship, a person may write it once, after typing that they answer for that
+wording; the server records who did, and when. The legal kit's words (`@adminiumjs/legal-kit`) are locked the
+same way in the kit's eight languages, and are written once for every app. A model never fills a locked word,
+and a locked word is never pulled or sent back to the package.
+
 ## Pull the words people changed
 
 People who run a server can change a package's words there. To take their changes into the package:

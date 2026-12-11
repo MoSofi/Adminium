@@ -57,4 +57,5 @@
 | `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
 | `references/guides/package-words--check-it.md` | Check it | 440 |
 | `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 997 |
+| `references/guides/package-words--locked-words.md` | Locked words | 642 |
 | `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |

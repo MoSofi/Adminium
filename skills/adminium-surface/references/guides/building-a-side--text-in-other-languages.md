@@ -37,3 +37,13 @@ in sample mode and with a key of your own: offer your own languages then.
 ```tsx
 const offered = staff.languages ?? OWN_LANGUAGES;
 ```
+
+The legal kit's words are locked in its eight languages. In a language the kit does not ship, people may write
+them once on the server, for every app: read them with `translations('legal', tag)`, a map of the kit's word ids,
+and hand it to `kitWordsIn` of `@adminiumjs/legal-kit`, which lays it over the kit's English:
+
+```tsx
+import { kitWordsIn } from '@adminiumjs/legal-kit';
+
+const email = kitWordsIn('email', tag, await staff.translations('legal', tag));
+```
