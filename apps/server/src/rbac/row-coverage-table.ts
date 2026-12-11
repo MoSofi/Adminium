@@ -487,6 +487,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'DELETE /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
   'PATCH /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/manifest': noRows('The interface\'s words.'),
+  'GET /api/v1/i18n/packages/:scope/templates': noRows('An app\'s e-mails and texts, from the meta store.'),
   'GET /api/v1/i18n/progress': noRows('The interface\'s words.'),
   // --- /imports
   'GET /api/v1/imports': rows('own', 'An import and its file are its requester\'s; nothing of a source table is read until it runs.'),
