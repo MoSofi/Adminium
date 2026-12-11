@@ -808,3 +808,35 @@ describe('visit counting', () => {
   });
 });
 
+
+describe('a form in a language this server added', () => {
+  it("draws the form in it, with the words people changed, the rest in English, and the server's languages in the menu", async () => {
+    const swahili = (en: string) => ({ 'en-US': en, 'sw-KE': `${en} (SW)` });
+    const definition: FormDefinition = {
+      v: 1,
+      kind: 'form',
+      languages: ['en-US', 'sw-KE'],
+      defaultLanguage: 'en-US',
+      title: swahili('Book a showroom visit'),
+      questions: [{ id: 'qname', kind: 'short', role: 'name', required: true, maxLength: 200, label: swahili('Your name') }],
+      ending: { kind: 'words', words: swahili('Thank you.') },
+    };
+    const inSwahili = { ...definition, title: { 'sw-KE': 'Book a showroom visit (SW)' }, questions: [{ ...definition.questions[0]!, label: { 'sw-KE': 'Your name (SW)' } }] } as FormDefinition;
+    pages['wizyta'] = live(inSwahili, {
+      form: { kind: 'form', language: 'sw-KE', languages: ['en-US', 'sw-KE'], definition: inSwahili, anonymous: false },
+      i18n: {
+        words: { x: { send: 'Tuma' } },
+        languages: [
+          { tag: 'en-US', name: 'English (United States)', dir: 'ltr' },
+          { tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr' },
+        ],
+      },
+    });
+    await show('/x/forms/wizyta');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Book a showroom visit (SW)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tuma' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('sw-KE');
+    // Named in itself, from the server's list.
+    expect(screen.getByRole('button', { name: /Kiswahili/ })).toBeTruthy();
+  });
+});
