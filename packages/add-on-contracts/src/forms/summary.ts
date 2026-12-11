@@ -14,7 +14,7 @@
  */
 import { SCALE_OF, type FormQuestionKind } from './definition.js';
 import type { Form } from './parse.js';
-import type { FormLanguage } from './words.js';
+import { isFormLanguage, type FormLanguage } from './words.js';
 
 /** What is counted of one question. */
 export type QuestionSummary =
@@ -66,8 +66,8 @@ export function recommendScoreOf(counts: readonly number[]): number | null {
 export function summarise(form: Pick<Form, 'definition'>, answers: readonly { values: Readonly<Record<string, unknown>>; language: string }[]): FormSummary {
   const { definition } = form;
   const byLanguage: Partial<Record<FormLanguage, number>> = Object.fromEntries(definition.languages.map((language) => [language, 0]));
-  // Only the form's own languages: an answer in another was given to a version since taken away.
-  for (const answer of answers) if (Object.hasOwn(byLanguage, answer.language)) byLanguage[answer.language] = (byLanguage[answer.language] ?? 0) + 1;
+  // An answer in a language since taken off the form still counts under that language.
+  for (const answer of answers) if (isFormLanguage(answer.language)) byLanguage[answer.language] = (byLanguage[answer.language] ?? 0) + 1;
 
   const questions: Record<string, QuestionSummary> = {};
   let recommendScore: number | null = null;

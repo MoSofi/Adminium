@@ -668,7 +668,7 @@ describe('the results', () => {
     const summary = summarise(f, [
       { language: 'en-US', values: { qroom: 'kitchen', qextras: ['tiles', 'light'], qhappy: 12, qstars: 'five' } },
       { language: 'de-DE', values: { qroom: 'bath', qextras: ['tiles', 'gone'] } },
-      { language: 'xx-XX', values: { qroom: 'garage', qextras: 'tiles' } },
+      { language: 'not a tag', values: { qroom: 'garage', qextras: 'tiles' } },
     ]);
     expect(summary.questions['qroom']).toEqual({ kind: 'one', answered: 2, choices: { kitchen: 1, bath: 1 } });
     expect(summary.questions['qextras']).toEqual({ kind: 'several', answered: 2, choices: { light: 1, floor: 0, tiles: 2 } });
