@@ -13,8 +13,18 @@ import { z } from 'zod';
 
 /** The eight languages of the product, in the order a form's language menu lists them. */
 export const FORM_LANGUAGES = ['en-US', 'de-DE', 'fr-FR', 'cs-CZ', 'da-DK', 'ar-EG', 'zh-CN', 'zh-TW'] as const;
-export type FormLanguage = (typeof FORM_LANGUAGES)[number];
-export const formLanguageSchema = z.enum(FORM_LANGUAGES);
+/**
+ * A language a form may be written in, by its BCP 47 tag: one of the eight, or another the server offers
+ * (`pl-PL`, from Adminium 0.3.99). A server serves a form only in the languages it offers.
+ */
+export type FormLanguage = (typeof FORM_LANGUAGES)[number] | (string & {});
+/** A language tag as a form names one: `pl-PL`, `sr-Latn-RS`. */
+export const FORM_LANGUAGE_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/;
+export const formLanguageSchema = z.string().regex(FORM_LANGUAGE_TAG, 'a language tag such as en-US');
+/** The most languages one form is written in. */
+export const FORM_LANGUAGES_MAX = 16;
+/** Whether a value names a language a form may be written in. */
+export const isFormLanguage = (value: unknown): value is FormLanguage => typeof value === 'string' && FORM_LANGUAGE_TAG.test(value);
 
 /** A text in some of the form's languages: each version at least one visible character, at most `max`. */
 export type Words = Partial<Record<FormLanguage, string>>;
