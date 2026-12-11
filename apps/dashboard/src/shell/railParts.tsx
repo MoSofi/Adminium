@@ -16,6 +16,7 @@ import {
   ExternalLink,
   FileChartColumn,
   History,
+  Languages,
   Mail,
   Package,
   Paperclip,
@@ -214,6 +215,8 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
       { to: '/studio/texts', labelKey: 'nav.texts', fallback: 'Texts', icon: MessageSquareText, texts: true },
       // The legal texts an app's customers read, for a shop owner's role that writes its own install's.
       { to: '/studio/legal', labelKey: 'nav.legalTexts', fallback: 'Legal texts', icon: ScrollText, legal: true },
+      // Studio › Translations: every package's words per language, for whoever holds the grant.
+      { to: '/studio/translations', labelKey: 'nav.translations', fallback: 'Translations', icon: Languages, requires: 'translations.manage' },
     ],
   },
   {

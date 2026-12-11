@@ -923,36 +923,14 @@ const settingsDefaultsRoute = createRoute({
   component: GlobalDefaultsPageLazy,
 });
 
-/**
- * Languages & translations. No client role guard here — the component
- * renders the 403 state for non-super-admins and
- * the server enforces `system:settings:manage` on every write regardless.
- */
+/** Languages & translations moved to Studio › Translations: an old link lands there. */
 const settingsTranslationsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/translations',
-  component: TranslationsRouteComponent,
+  beforeLoad: () => {
+    throw redirect({ to: '/studio/translations' });
+  },
 });
-
-/**
- * LAZY, deliberately. The editor pulls the whole key-browser UI for a surface
- * a handful of super-admins open occasionally — statically importing it pushed
- * the entry chunk past `check-entry-budget`'s ratchet, and the right answer to
- * that gate is the one it prints: lazy-load the addition rather than raise the
- * baseline (the v1.0 target is 350 KiB gz and the entry is already ~664).
- */
-const TranslationsPageLazy = lazy(async () => {
-  const mod = await import('../settings/TranslationsPage.js');
-  return { default: mod.TranslationsPage };
-});
-
-function TranslationsRouteComponent() {
-  return (
-    <Suspense fallback={null}>
-      <TranslationsPageLazy />
-    </Suspense>
-  );
-}
 
 const accountSplatRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -998,7 +976,7 @@ const changelogRoute = createRoute({
 });
 
 // --- people & accountability ------------------------ All four are LAZY for
-// the same reason `TranslationsPage` is: they are admin surfaces opened
+// the same reason Studio › Translations is: they are admin surfaces opened
 // occasionally, and the entry chunk is already ~664 KiB gz against a 350 KiB
 // v1.0 target. Statically importing a permission matrix, an audit table and a
 // session list would spend the ratchet's remaining headroom on screens most

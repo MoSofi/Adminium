@@ -10,6 +10,8 @@
  * - `/studio/settings` → workspace settings hub
  * - `/studio/privacy` → privacy notice, a person's data, how long things are kept
  * - `/studio/legal` → the legal texts each app's customers read, per install, and its business identity
+ * - `/studio/translations` → every package's words per language, a package's
+ *   page (`/$scope`) and its word editor (`/$scope/$tag`). LAZY, one chunk.
  * - `/studio/settings/project`       → the project folder this server runs, its
  *   hooks and actions (super admins). LAZY like its siblings.
  * - `/studio/settings/export`        → Export everything: one file with the whole
@@ -118,6 +120,12 @@ const PaymentsPageLazy = lazy(async () => {
 const ShippingPageLazy = lazy(async () => {
   const mod = await import('./shipping/ShippingPage.js');
   return { default: mod.ShippingPage };
+});
+
+// Studio › Translations: the matrix, a package's page and the word editor, one chunk.
+const TranslationsPlaceLazy = lazy(async () => {
+  const mod = await import('./translations/TranslationsPlace.js');
+  return { default: mod.TranslationsPlace };
 });
 
 const LegalTextsPageLazy = lazy(async () => {
@@ -336,7 +344,7 @@ function SettingsRouteComponent() {
       <StudioBody>
         <StudioSettingsPageLazy
           onOpenGlobalDefaults={() => void navigate({ to: '/settings/defaults' })}
-          onOpenTranslations={() => void navigate({ to: '/settings/translations' })}
+          onOpenTranslations={() => void navigate({ to: '/studio/translations' })}
           onOpenAiSettings={() => void navigate({ to: '/studio/settings/ai' })}
           onOpenPages={() => void navigate({ to: '/studio/pages' })}
           onOpenStorage={() => void navigate({ to: '/studio/storage' })}
@@ -544,6 +552,25 @@ function LegalTextsRouteComponent() {
     <StudioBody>
       <LegalTextsPageLazy />
     </StudioBody>
+  );
+}
+
+/**
+ * Translations: no `StudioGuard`. The place refuses whoever lacks
+ * `translations.manage` itself, naming the grant, and a translator holding only
+ * that grant opens it without the Admin role.
+ */
+function TranslationsRouteComponent() {
+  // The place draws its own refusal, naming the grant; it is what the guard shows to someone without it.
+  const place = (
+    <StudioBody>
+      <TranslationsPlaceLazy />
+    </StudioBody>
+  );
+  return (
+    <StudioGuard requires="translations.manage" refused={place}>
+      {place}
+    </StudioGuard>
   );
 }
 
@@ -780,6 +807,24 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: LegalTextsRouteComponent,
   });
 
+  const translationsRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations',
+    component: TranslationsRouteComponent,
+  });
+
+  const translationsPackageRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope',
+    component: TranslationsRouteComponent,
+  });
+
+  const translationsEditorRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope/$tag',
+    component: TranslationsRouteComponent,
+  });
+
   const textsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/texts',
@@ -814,6 +859,9 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     privacyRoute,
     recordKeepingRoute,
     legalRoute,
+    translationsRoute,
+    translationsPackageRoute,
+    translationsEditorRoute,
     publicApiRoute,
     hostedAppsRoute,
     appSettingsRoute,

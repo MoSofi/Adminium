@@ -1,39 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Legal words: the legal kit's words in one of this server's languages.
+ * The locked-word dialog: a locked word written in a language its package does
+ * not ship it in.
  *
- * In a language the kit ships (its eight), every word is locked: the banner
- * says so and no row takes input. In another language, each word may be written
- * once, for every app that uses it: the dialog shows the kit's English as the
- * model and one checked language beside it, says why the word is locked, and
- * keeps Save off until the person types the server's sentence (case, spaces and
- * a last full stop aside). The server compares it again and keeps it in the
- * audit log. Fill with AI never writes these, and Export for Adminium never
- * offers them.
+ * In a language the legal kit ships (its eight), every word is locked and
+ * nobody writes it. In another language, each word may be written once, for
+ * every app that uses it: the dialog shows the kit's English as the model and
+ * one checked language beside it, says why the word is locked, and keeps Save
+ * off until the person types the server's sentence (case, spaces and a last
+ * full stop aside). The server compares it again and keeps it in the audit
+ * log. Fill with AI never writes these, and Export for Adminium never offers
+ * them. Studio › Translations opens it from a locked word's "Write it…".
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Lock, Scale, ShieldCheck } from 'lucide-react';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, CardBody, CardHeader, IconTile, Input, Modal, ModalBody, ModalFooter, ModalHeader, Select, Textarea, cn } from '@adminium/ui';
+import { useMutation } from '@tanstack/react-query';
+import { Check, Copy, Scale, ShieldCheck } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Textarea, cn } from '@adminium/ui';
 
-import { fetchLockedWords, KIT_LEGAL_SCOPE, putLockedWord, type LocaleManifestEntry, type LockedWord, type LockedWords } from '../api/i18n.js';
+import { KIT_LEGAL_SCOPE, putLockedWord, type LockedWord, type LockedWords } from '../api/i18n.js';
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
 import { sentenceMatches } from '../studio/privacy/tracking/trackingModel.js';
 
-const SHOWN = 25;
 /** A word longer than this is written in a box of several lines. */
 const LONG_WORD = 80;
 
-/** The words a row is searched by: its id, the English and the word in the language. */
-function matches(word: LockedWord, q: string): boolean {
-  const needle = q.trim().toLowerCase();
-  if (needle === '') return true;
-  return [word.key, word.english, word.value ?? ''].some((text) => text.toLowerCase().includes(needle));
+/** The language a locked word is written in. */
+export interface LockedLanguage {
+  /** The store's id: `pl_PL`. */
+  locale: string;
+  /** For the field's `lang`. */
+  intlTag: string;
+  dir: 'ltr' | 'rtl';
 }
 
-function WriteDialog(props: { word: LockedWord; data: LockedWords; entry: LocaleManifestEntry; onClose: () => void; onSaved: () => void }): ReactNode {
+export function LockedWordDialog(props: { word: LockedWord; data: LockedWords; entry: LockedLanguage; scope?: string; onClose: () => void; onSaved: () => void }): ReactNode {
   const { word, data, entry } = props;
+  const scope = props.scope ?? KIT_LEGAL_SCOPE;
   const toasts = useAppToasts();
   const [value, setValue] = useState(word.value ?? '');
   const [typed, setTyped] = useState('');
@@ -47,7 +50,7 @@ function WriteDialog(props: { word: LockedWord; data: LockedWords; entry: Locale
   const name = data.language.name;
 
   const save = useMutation({
-    mutationFn: () => putLockedWord({ scope: KIT_LEGAL_SCOPE, locale: entry.locale, key: word.key, value: value.trim(), sentence: typed }),
+    mutationFn: () => putLockedWord({ scope, locale: entry.locale, key: word.key, value: value.trim(), sentence: typed }),
     onSuccess: () => {
       toasts.push({ variant: 'success', title: t('settings.translations.legal.saved', 'Locked word saved') });
       props.onSaved();
@@ -68,7 +71,7 @@ function WriteDialog(props: { word: LockedWord; data: LockedWords; entry: Locale
   const Field = word.english.length > LONG_WORD ? Textarea : Input;
   const term = 'text-micro uppercase text-fg-subtle';
   return (
-    <Modal open onOpenChange={(open) => (open || save.isPending ? undefined : props.onClose())} size="md">
+    <Modal open onOpenChange={(open) => (open || save.isPending ? undefined : props.onClose())} size="md" className="leading-[normal]">
       <ModalHeader
         icon={<Scale />}
         tone="warn"
@@ -151,128 +154,5 @@ function WriteDialog(props: { word: LockedWord; data: LockedWords; entry: Locale
         </Button>
       </ModalFooter>
     </Modal>
-  );
-}
-
-function WordRow({ word, entry, onWrite }: { word: LockedWord; entry: LocaleManifestEntry; onWrite: (() => void) | null }): ReactNode {
-  return (
-    <li className="flex flex-col gap-1.5 border-t border-border py-3" data-testid="locked-word-row">
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="text-body-sm text-fg-muted">{word.key}</code>
-        <Badge tone="neutral">
-          <Lock aria-hidden className="size-3" />
-          {t('settings.translations.legal.lockedChip', 'Locked · legal kit')}
-        </Badge>
-      </div>
-      <p lang="en" dir="ltr" className="text-body-sm text-fg-muted">
-        {word.english}
-      </p>
-      {word.value === null ? (
-        <p className="text-body-sm italic text-fg-muted">{t('settings.translations.legal.unwritten', 'Not written yet: customers read the English.')}</p>
-      ) : (
-        <p lang={entry.intlTag} dir={entry.dir} className="text-body-sm text-fg">
-          {word.value}
-        </p>
-      )}
-      {onWrite === null ? null : (
-        <div>
-          <Button size="sm" variant="secondary" onClick={onWrite}>
-            {word.value === null ? t('settings.translations.legal.write', 'Write it…') : t('settings.translations.legal.change', 'Change it…')}
-          </Button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function LegalWords({ locales }: { locales: LocaleManifestEntry[] }): ReactNode {
-  const queryClient = useQueryClient();
-  const offered = locales.filter((entry) => entry.tag !== 'en-US');
-  const [locale, setLocale] = useState<string>(offered.find((entry) => !entry.builtin)?.locale ?? offered[0]?.locale ?? '');
-  const [q, setQ] = useState('');
-  const [shown, setShown] = useState(SHOWN);
-  const [writing, setWriting] = useState<string | null>(null);
-  const entry = offered.find((one) => one.locale === locale);
-
-  const words = useQuery({
-    queryKey: ['i18n', 'locked', KIT_LEGAL_SCOPE, locale],
-    queryFn: () => fetchLockedWords(KIT_LEGAL_SCOPE, locale),
-    enabled: entry !== undefined,
-  });
-  const data = words.data;
-  const found = useMemo(() => (data?.words ?? []).filter((word) => matches(word, q)), [data, q]);
-  if (entry === undefined) return null;
-  const locked = data !== undefined && data.sentence === null;
-  const word = writing === null ? undefined : data?.words.find((one) => one.key === writing);
-
-  return (
-    <Card data-testid="legal-words">
-      <CardHeader className="flex items-center gap-3">
-        <IconTile tone="warn" size="md" icon={<Scale />} />
-        <div className="flex flex-col">
-          <h3 className="text-section text-fg">{t('settings.translations.legal.heading', 'Legal words')}</h3>
-          <p className="text-body-sm text-fg-muted">{t('settings.translations.legal.help', 'The legal kit’s words, locked in its 8 languages. In another language, written once for every app.')}</p>
-        </div>
-      </CardHeader>
-      <CardBody className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-body-sm text-fg">
-            {t('settings.translations.localeLabel', 'Language')}
-            <Select
-              value={locale}
-              onChange={(event) => {
-                setLocale(event.target.value);
-                setShown(SHOWN);
-              }}
-            >
-              {offered.map((one) => (
-                <option key={one.locale} value={one.locale}>
-                  {one.native}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-body-sm text-fg">
-            {t('settings.translations.searchLabel', 'Search')}
-            <Input value={q} onChange={(event) => setQ(event.target.value)} placeholder={t('settings.translations.legal.searchPlaceholder', 'English, the word, or its id')} />
-          </label>
-        </div>
-        {locked ? (
-          <div role="note" className="flex items-start gap-2.5 rounded-[12px] border border-info/25 bg-info-soft px-3.5 py-3 text-body-sm text-fg" data-testid="legal-words-locked">
-            <Lock aria-hidden className="mt-px size-4 shrink-0 text-info" />
-            <p>
-              <strong>{t('settings.translations.legal.lockedIn', 'Locked in {language}.', { language: data.language.name })}</strong>{' '}
-              {t('settings.translations.legal.lockedWhy', 'These are the legal kit’s words, checked for each of its 8 languages. They can’t be changed here; a legal-kit release changes them, and the apps read them from the kit.')}
-            </p>
-          </div>
-        ) : null}
-        {words.isLoading ? <p className="text-body-sm text-fg-muted">{t('settings.translations.loading', 'Loading strings…')}</p> : null}
-        <p className="text-body-sm text-fg-muted">{t('settings.translations.legal.count', '{n, plural, one {# word} other {# words}}', { n: found.length })}</p>
-        <ul aria-label={t('settings.translations.legal.listLabel', 'Legal words in {language}', { language: entry.native })}>
-          {found.slice(0, shown).map((one) => (
-            <WordRow key={one.key} word={one} entry={entry} onWrite={one.shipped ? null : () => setWriting(one.key)} />
-          ))}
-        </ul>
-        {found.length > shown ? (
-          <div>
-            <Button size="sm" variant="ghost" onClick={() => setShown(shown + SHOWN)}>
-              {t('settings.translations.legal.more', 'Show more')}
-            </Button>
-          </div>
-        ) : null}
-      </CardBody>
-      {word !== undefined && data !== undefined ? (
-        <WriteDialog
-          word={word}
-          data={data}
-          entry={entry}
-          onClose={() => setWriting(null)}
-          onSaved={() => {
-            setWriting(null);
-            void queryClient.invalidateQueries({ queryKey: ['i18n', 'locked'] });
-          }}
-        />
-      ) : null}
-    </Card>
   );
 }

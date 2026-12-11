@@ -99,8 +99,8 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'pages/PageBoardBinding.tsx': [],
   // The calendar's create dialog says a failed save in the notification settings' words (`settings`).
   'pages/PageCalendarBinding.tsx': ['pages/planning/PlanningCreateDialog.tsx'],
-  // Languages and translations (`settings`), a lazy screen of its own.
-  'settings/TranslationsPage.tsx': ['settings/LegalWords.tsx'],
+  // Studio › Translations (`settings`): the place waits, and draws the languages screen and the locked-word dialog.
+  'studio/translations/TranslationsPlace.tsx': ['settings/LocaleManager.tsx', 'settings/LockedWordDialog.tsx', 'studio/translations/WordEditor.tsx'],
   'pages/PageChatBinding.tsx': [],
   'pages/PageSchedulerBinding.tsx': [],
   'pages/planning/PlanningRecordDrawer.tsx': [],
