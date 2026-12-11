@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.3.97
+
+### Patch Changes
+
+- 23135ed: **The Docker image and the desktop app carry the 1.0.40 add-ons.** The add-ons that come with Adminium, ready to install or update to without reaching the marketplace, move from 1.0.38 to 1.0.40. Among them is the Landing pages version that keeps its pages in the site format (it needs 0.3.96), so a server that can't reach adminium.dev gets the same Landing pages as one that can. The adminium-template skill also says plainly that a release may carry no templates of its own.
+- @adminium/adapter-mysql@0.3.97
+  - @adminium/adapter-postgres@0.3.97
+  - @adminium/adapter-sqlite@0.3.97
+  - @adminium/add-on-contracts@0.3.97
+  - @adminium/engine@0.3.97
+  - @adminium/i18n@0.3.97
+  - @adminium/legal-kit@0.3.97
+  - @adminium/llm@0.3.97
+  - @adminium/manifest@0.3.97
+  - @adminium/meta@0.3.97
+  - @adminium/schema-import@0.3.97
+  - @adminium/site@0.3.97
+  - @adminium/skin-kit@0.3.97
+
 ## 0.3.96
 
 ### Patch Changes

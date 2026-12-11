@@ -67,6 +67,16 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.3.97',
+    date: '2026-12-10',
+    title: 'Today’s add-ons, built in',
+    summary:
+      'The Docker image and the desktop app now carry the 1.0.40 add-ons, so a server that can’t reach the marketplace installs and updates to the same versions as one that can.',
+    changes: [
+      { tag: 'Improved', text: 'The add-ons that come with Adminium move from 1.0.38 to 1.0.40, among them the Landing pages version that keeps its pages in the site format.' },
+    ],
+  },
+  {
     version: '0.3.96',
     date: '2026-12-10',
     title: 'Sites, the canvas and templates are on',

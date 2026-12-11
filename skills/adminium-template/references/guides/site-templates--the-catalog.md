@@ -14,7 +14,7 @@ Only Adminium publishes as Adminium: `template new --author Adminium` gives the 
 own publisher, as the catalog's packages carry it, and any other name that reads as Adminium's is
 refused, by `template new` and by the check alike.
 
-The Docker image and the desktop app can carry Adminium's launch templates (0.3.96 carries none
+The Docker image and the desktop app can carry Adminium's launch templates (no release carries any
 yet). While the templates list on adminium.dev can't be read (network features off, or the site out
 of reach), the ones carried are listed and remixed in its place, each checked against the fingerprint built into the server; one that the
 last list read withdrew is not offered. With the online list switched off in Studio, none is shown.

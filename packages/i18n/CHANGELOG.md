@@ -1,5 +1,9 @@
 # @adminium/i18n
 
+## 0.3.97
+
+No changes in this release.
+
 ## 0.3.96
 
 ### Patch Changes

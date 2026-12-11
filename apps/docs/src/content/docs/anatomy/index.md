@@ -21,7 +21,7 @@ server loads:
 
 ```
 npm registry
-└── @adminiumjs/adminium@0.3.96         ← the published name of apps/server
+└── @adminiumjs/adminium@0.3.97         ← the published name of apps/server
     ├── dist/                          compiled server + CLI
     ├── dashboard/                     the pre-built React SPA (static files)
     ├── vocabulary/                    LLM allow-lists snapshotted at pack time
@@ -741,7 +741,7 @@ other package keeps its basename under the new scope, and internal
 `workspace:*` edges become npm aliases —
 
 ```json
-"@adminium/site": "npm:@adminiumjs/site@0.3.96"
+"@adminium/site": "npm:@adminiumjs/site@0.3.97"
 ```
 
 — so the compiled `import '@adminium/site'` specifiers keep resolving without
