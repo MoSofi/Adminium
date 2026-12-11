@@ -114,8 +114,10 @@ export function PeriodControl({ period, compare, zone, applies, onPeriod, onComp
   };
   return (
     <div className="flex flex-wrap items-center gap-2 py-2" data-part="period-control">
+      {/* Both menus are non-modal: a modal menu hides the page from assistive technology while its controls stay
+          focusable, and a short list of choices has no need to shut the page off. */}
       <Popover open={customOpen} onOpenChange={setCustomOpen}>
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <PopoverAnchor asChild>
             <DropdownMenuTrigger className={cn(CONTROL, customOpen && 'border-accent ring-[3px] ring-accent-soft')} data-part="period-button">
               <CalendarDays aria-hidden="true" />
@@ -167,7 +169,7 @@ export function PeriodControl({ period, compare, zone, applies, onPeriod, onComp
           ) : null}
         </PopoverContent>
       </Popover>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger className={CONTROL} data-part="compare-button">
           <span className="font-semibold text-fg-muted">{t('analytics.compare.label', 'Compare with:')}</span>
           <b className="font-bold">{compareName(compare)}</b>

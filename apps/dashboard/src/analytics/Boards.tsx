@@ -106,7 +106,8 @@ function BoardCard({ board, appName, now, onMove, onHistory }: { board: BoardSum
               {board.title}
             </Link>
           </h3>
-          <DropdownMenu>
+          {/* Non-modal, as the period menus: a modal menu hides the page from assistive technology while its controls stay focusable. */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <IconButton size="sm" label={t('analytics.boards.more', '{name}: more', { name: board.title })}>
                 <MoreHorizontal aria-hidden="true" className="size-4" />
