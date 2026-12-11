@@ -136,6 +136,7 @@ async function readHeld(m: MetaDb, kind: AppInstanceValueKind, item: string): Pr
         .selectFrom('adminium_translations')
         .select(['value', 'sourceText'])
         .where('scope', '=', SCOPE)
+        .where('install', '=', '')
         .where('locale', '=', locale)
         .where('namespace', '=', namespace)
         .where('key', '=', key)
@@ -192,7 +193,7 @@ async function writeHeld(m: MetaDb, kind: AppInstanceValueKind, item: string, he
     }
     case 'word': {
       const { locale, namespace, key } = wordParts(item);
-      const where = m.db.deleteFrom('adminium_translations').where('scope', '=', SCOPE).where('locale', '=', locale).where('namespace', '=', namespace).where('key', '=', key);
+      const where = m.db.deleteFrom('adminium_translations').where('scope', '=', SCOPE).where('install', '=', '').where('locale', '=', locale).where('namespace', '=', namespace).where('key', '=', key);
       if (held === null) {
         await where.execute();
         return;
@@ -200,8 +201,9 @@ async function writeHeld(m: MetaDb, kind: AppInstanceValueKind, item: string, he
       const word = held.value as WordHeld;
       const res = await m.db
         .updateTable('adminium_translations')
-        .set({ value: word.text, sourceText: word.source, updatedBy: userId, updatedAt: at })
+        .set({ value: word.text, sourceText: word.source, origin: 'instance', runId: null, approvedBy: null, approvedAt: null, updatedBy: userId, updatedAt: at })
         .where('scope', '=', SCOPE)
+        .where('install', '=', '')
         .where('locale', '=', locale)
         .where('namespace', '=', namespace)
         .where('key', '=', key)
@@ -209,7 +211,7 @@ async function writeHeld(m: MetaDb, kind: AppInstanceValueKind, item: string, he
       if (Number(res.numUpdatedRows) === 0) {
         await m.db
           .insertInto('adminium_translations')
-          .values({ id: newId('trn'), scope: SCOPE, locale, namespace, key, value: word.text, sourceText: word.source, updatedBy: userId, createdAt: at, updatedAt: at })
+          .values({ id: newId('trn'), scope: SCOPE, install: '', locale, namespace, key, value: word.text, sourceText: word.source, origin: 'instance', runId: null, approvedBy: null, approvedAt: null, unusedSince: null, updatedBy: userId, createdAt: at, updatedAt: at })
           .execute();
       }
       return;

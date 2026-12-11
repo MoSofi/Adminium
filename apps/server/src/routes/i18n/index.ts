@@ -294,14 +294,14 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
   async function writeChunked(
     locale: string,
     items: readonly { namespace: Namespace | string; key: string; value: string; sourceText?: string | null }[],
-    by: { updatedBy: string | null; at: number },
+    by: { updatedBy: string | null; at: number; origin: 'person' | 'import' },
   ): Promise<number> {
     let written = 0;
     for (let i = 0; i < items.length; i += 100) {
       const chunk = items.slice(i, i + 100);
       await translations.upsertMany(
-        chunk.map((item) => ({ locale, namespace: item.namespace, key: item.key, value: item.value, sourceText: item.sourceText ?? sourceMessage(item.namespace, item.key) })),
-        by,
+        chunk.map((item) => ({ locale, namespace: item.namespace, key: item.key, value: item.value, sourceText: item.sourceText ?? sourceMessage(item.namespace, item.key), origin: by.origin })),
+        { updatedBy: by.updatedBy, at: by.at },
       );
       written += chunk.length;
     }
@@ -530,7 +530,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         for (const [locale, items] of byLocale) await assertBudget(locale, items);
 
         let written = 0;
-        for (const [locale, items] of byLocale) written += await writeChunked(locale, items, { updatedBy: request.user?.id ?? null, at });
+        for (const [locale, items] of byLocale) written += await writeChunked(locale, items, { updatedBy: request.user?.id ?? null, at, origin: 'person' });
         afterWrite(accepted.map((item) => item.namespace));
 
         if (written > 0) {
@@ -587,7 +587,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
 
         await assertBudget(locale, accepted);
         const at = Date.now();
-        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at });
+        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at, origin: 'import' });
         afterWrite(accepted.map((item) => item.namespace));
 
         if (written > 0) {
@@ -656,7 +656,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         }
         await assertBudget(locale, accepted);
         const at = Date.now();
-        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at });
+        const written = await writeChunked(locale, accepted, { updatedBy: request.user?.id ?? null, at, origin: 'import' });
         if (written > 0) {
           await app.rbac.audit(request, {
             category: 'settings',
@@ -759,7 +759,7 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         );
 
         if (seed.length > 0) {
-          await writeChunked(body.locale, seed, { updatedBy: request.user?.id ?? null, at });
+          await writeChunked(body.locale, seed, { updatedBy: request.user?.id ?? null, at, origin: 'import' });
           afterWrite(seed.map((row) => row.namespace));
         }
 

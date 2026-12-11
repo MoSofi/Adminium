@@ -1163,18 +1163,60 @@ export interface AdminiumLocalesTable {
  * namespace, key). No row = built-in; row with text = override; row
  * with '' = deliberately blank.
  */
+/** A string column with a default in the database: optional on insert. */
+export type DefaultedString = ColumnType<string, string | undefined, string>;
+
 export interface AdminiumTranslationsTable {
   id: Id;
-  /** Reserved for a possible per-app string set; always 'workspace' in v1. */
-  scope: string;
+  /** Whose words: `workspace` (the core), `app:<key>`, `addon:<key>`, `skin:<key>`, `kit:legal`. */
+  scope: DefaultedString;
+  /** The install's grant key (`shop`, `shop~b`); `''` is every install, and every core word. */
+  install: DefaultedString;
   locale: string;
   namespace: string;
   key: string;
   value: string;
   /** en-US source this override was authored against (staleness badge). */
   sourceText: string | null;
+  /** Who wrote it: `person`, `ai`, `import`, `accepted`, `instance`. */
+  origin: DefaultedString;
+  /** The fill run that wrote it; null for every other writer. */
+  runId: Id | null;
+  approvedBy: Id | null;
+  approvedAt: Ts | null;
+  /** When an update of the package stopped using the key. */
+  unusedSince: Ts | null;
   updatedBy: Id | null;
   createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One fill of one language of one package by a model. */
+export interface AdminiumTranslationRunsTable {
+  id: Id;
+  scope: string;
+  install: string;
+  locale: string;
+  connectionId: Id | null;
+  model: string | null;
+  capTokens: number;
+  reservedTokens: number;
+  spentIn: number;
+  spentOut: number;
+  /** `queued`, `running`, `paused`, `done`, `cancelled`, `failed`. */
+  status: string;
+  failedKeys: JsonColumn | null;
+  startedBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+  finishedAt: Ts | null;
+}
+
+/** A package's words: the version a browser caches them by, and how long they are kept after its last install. */
+export interface AdminiumTranslationScopesTable {
+  scope: string;
+  version: number;
+  keptUntil: Ts | null;
   updatedAt: Ts;
 }
 
@@ -3386,6 +3428,8 @@ export interface MetaDB {
   adminium_changelog_seen: AdminiumChangelogSeenTable;
   adminium_locales: AdminiumLocalesTable;
   adminium_translations: AdminiumTranslationsTable;
+  adminium_translation_runs: AdminiumTranslationRunsTable;
+  adminium_translation_scopes: AdminiumTranslationScopesTable;
   adminium_public_scopes: AdminiumPublicScopesTable;
   adminium_public_keys: AdminiumPublicKeysTable;
   adminium_public_sessions: AdminiumPublicSessionsTable;

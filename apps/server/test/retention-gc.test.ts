@@ -28,6 +28,7 @@ import {
   jobsRepo,
   notificationsRepo,
   passwordResetsRepo,
+  translationsRepo,
   publicKeysRepo,
   publicScopesRepo,
   publicSessionsRepo,
@@ -200,6 +201,31 @@ describe('firing the sweep deletes what the policy says', () => {
 
     const remaining = await meta.db.selectFrom('adminium_public_sessions').select('id').execute();
     expect(remaining.map((row) => row.id)).toEqual([live.id]);
+  });
+
+  it("starts the keeping time of a gone app's words, and drops words unused past theirs", async () => {
+    const { meta, server } = await compose();
+    const words = translationsRepo(meta);
+    await words.upsertMany([
+      { scope: 'app:gone', locale: 'de_DE', namespace: 'customer', key: 'a', value: 'A' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'old', value: 'O' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'used', value: 'U' },
+      { locale: 'de_DE', namespace: 'common', key: 'common.save', value: 'Sichern' },
+    ]);
+    await words.markUnused('addon:forms', new Map([['staff', new Set(['used'])]]), Date.now() - 91 * DAY_MS);
+
+    await server.jobs.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+
+    // Not installed: kept for now, with its time running.
+    expect(await words.listLocale('de_DE', { scope: 'app:gone' })).toHaveLength(1);
+    expect(await words.keptUntil('app:gone')).toBeGreaterThan(Date.now() + 29 * DAY_MS);
+    expect((await words.listLocale('de_DE', { scope: 'addon:forms' })).map((row) => row.key)).toEqual(['used']);
+    expect((await words.listLocale('de_DE')).map((row) => row.key)).toEqual(['common.save']);
+
+    // Its time ran out.
+    await words.keepScopeUntil('app:gone', Date.now() - 1);
+    await server.jobs.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+    expect(await words.listLocale('de_DE', { scope: 'app:gone' })).toEqual([]);
   });
 
   it('drops handled payment events past retention.paymentEventsDays, and keeps unhandled ones', async () => {

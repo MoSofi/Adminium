@@ -116,6 +116,8 @@ for (const engine of META_ENGINES) {
 
       const done = await apply('1.0.0', part());
       expect(done?.left).toEqual([]);
+      // The app brought this word: it is marked as the app's, not as the admin's own.
+      expect(await meta.db.selectFrom('adminium_translations').select(['origin', 'runId']).where('key', '=', 'common.save').where('locale', '=', 'de_DE').executeTakeFirst()).toEqual({ origin: 'instance', runId: null });
       expect(await settingOf(meta, 'branding.appName')).toBe('Fernhill');
       expect(await settingOf(meta, 'assistant.name')).toBe('Fern');
       expect(await settingOf(meta, 'locale.default')).toBe('de_DE');

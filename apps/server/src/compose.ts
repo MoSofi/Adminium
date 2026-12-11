@@ -78,6 +78,7 @@ import {
   isRowHeld,
   readLogRepo,
   sweepRunsRepo,
+  translationsRepo,
   type HeldKeys,
   shippingBookingsRepo,
   shippingRepo,
@@ -5856,6 +5857,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: document purge failed');
     }
+    // Words a package stopped using long ago, and the words of a package whose last install went.
+    let translationWords: { unused: number; uninstalled: number } | null = null;
+    try {
+      // First, whose package is gone (its keeping time starts) or back (it stops), then what is past its time.
+      const installed = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'kind']).execute();
+      const scopes = installed.flatMap((row) => (row.kind === 'app' ? [`app:${row.manifestKey}`] : row.kind === 'add-on' ? [`addon:${row.manifestKey}`] : []));
+      await translationsRepo(meta).settleKeeping(new Set(scopes), at);
+      translationWords = await translationsRepo(meta).gc(at);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: translations purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
     const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
@@ -5879,6 +5891,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         readLogRows,
         shortKept,
         documentBytes,
+        translationWords,
         jobsDays,
         auditLogDays,
         automationRunsDays,
