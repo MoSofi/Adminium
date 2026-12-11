@@ -317,7 +317,7 @@ function WhereControl({ where }: { where: VisitorsViewProps['where'] }): ReactNo
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="inline-flex items-center gap-2 border-0 bg-transparent p-0" aria-label={`${label}: ${chosen?.label ?? ''}`} data-testid="visitors-where">
-          <span className="text-[12px] font-bold text-fg-muted">{label}</span>
+          <span className="text-[12px] font-bold text-fg-muted">{label}</span>{' '}
           <span className="inline-flex items-center gap-[7px] rounded-md border border-border-strong bg-surface px-[11px] py-[7px] text-[12.5px]">
             <Globe aria-hidden className="size-[15px]" />
             <b className="font-bold">{chosen?.label}</b>
