@@ -140,7 +140,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/forms/*` | 3 | Whether mail a stranger causes through a form (a sign-up’s confirmation, staff notices by e-mail) goes now, and why not: no public address, or no mail server, for anybody signed in; what a forms builder shows (that answer, whether strangers can reach the pages, the privacy notice, the public address, the listed websites and the roles by name), for staff who read a forms add-on’s forms; and the files strangers sent with a form answer, downloaded by staff who read that add-on’s answers |
 | `/api/v1/geo/*` | 4 | Places and routes, for anybody signed in. Towns found by name from a list that ships with the server (no other site is asked, with maps on or off), one town by its id, the towns of up to 200 addresses at once, and the legs between 2 to 50 stops: straight-line estimates unless routes along roads are switched on in Settings → Maps |
 | `/api/v1/healthz` | 1 | Liveness |
-| `/api/v1/i18n/*` | 16 | Runtime translations — locales, keys, bundles, import/export, format errors |
+| `/api/v1/i18n/*` | 18 | Runtime translations — locales, keys, bundles, import/export, format errors |
 | `/api/v1/imports/*` | 7 | CSV/spreadsheet imports — upload, dry run, run, error report |
 | `/api/v1/invoices/*` | 10 | Invoice templates and invoices — the documents, their language variations, the starters, duplicates, and building an invoice from a template |
 | `/api/v1/jobs/*` | 4 | Background jobs — enqueue, poll, cancel |
@@ -783,6 +783,8 @@ GET /api/v1/healthz
 GET /api/v1/i18n/manifest
 GET /api/v1/i18n/bundle/{locale}/{namespace}
 GET /api/v1/i18n/packages/{scope}/templates
+GET /api/v1/i18n/locked
+PUT /api/v1/i18n/locked
 GET /api/v1/i18n/format-errors
 GET /api/v1/i18n/keys
 PUT /api/v1/i18n/keys

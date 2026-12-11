@@ -70,8 +70,13 @@ import {
 } from '@adminium/meta';
 
 import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
-import { TRANSLATION_PARTS } from '../../translations/folder.js';
+import { TRANSLATION_PARTS, wordProblems } from '../../translations/folder.js';
 import { packageTemplates } from './package-templates.js';
+import { bcp47 } from '../../i18n/bcp47.js';
+import { instanceLanguages } from '../../i18n/instance-languages.js';
+import { storeLocaleOf, type TranslationsFolder } from '../../translations/folder.js';
+import { lockOf, lockedSentence } from '../../translations/locks.js';
+import { KIT_ENGLISH, KIT_LEGAL_SCOPE } from '@adminium/legal-kit';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
@@ -81,6 +86,10 @@ import {
   packageTemplatesParams,
   packageTemplatesQuery,
   packageTemplatesReply,
+  lockedQuery,
+  lockedReply,
+  lockedWriteBody,
+  lockedWriteReply,
   bulkKeysBody,
   bulkKeysReply,
   copyWordsBody,
@@ -125,6 +134,8 @@ export interface I18nRoutesDeps {
   emailWordsChanged?: () => void;
   /** The two budgets, when not the measured ones: for tests that need to reach them. */
   budgets?: { languageBytes?: number; instanceBytes?: number };
+  /** An installed package's own `translations/` folder (`app:<key>`, `addon:<key>`): where its locked keys are named. */
+  packageFolder?: (scope: string) => Promise<TranslationsFolder | null>;
 }
 
 /** Compiled translations per (tag, ns), loaded once and cached per process. */
@@ -405,6 +416,65 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
         return { templates };
       },
     );
+
+    /*
+     * LOCKED WORDS IN A NEW LANGUAGE. The legal kit's words (`kit:legal`) and a
+     * package's locked keys are locked where they ship; in a language that
+     * does not ship one, a person writes it once and types that they answer
+     * for it (`translations/locks.ts`). Every install reads the same word.
+     */
+    async function lockedTarget(scope: string, locale: string): Promise<{ tag: string; name: string; folder: TranslationsFolder | null; keys: { key: string; english: string }[] }> {
+      const tag = bcp47(locale);
+      const language = (await instanceLanguages(meta)).languages.find((one) => one.tag === tag);
+      if (language === undefined) throw new AppError(422, 'ERR_I18N_LANGUAGE', `${tag} is not a language this server offers.`);
+      if (scope === KIT_LEGAL_SCOPE) return { tag, name: language.name, folder: null, keys: Object.entries(KIT_ENGLISH).map(([key, english]) => ({ key, english })) };
+      const parsed = parseTranslationScope(scope);
+      if (parsed === null || (parsed.kind !== 'app' && parsed.kind !== 'addon')) throw new AppError(422, 'ERR_I18N_SCOPE', `"${scope}" names no package with locked words: the legal kit's are under ${KIT_LEGAL_SCOPE}.`);
+      const folder = (await deps.packageFolder?.(scope)) ?? null;
+      if (folder === null) throw new NotFoundError(`${scope} is not installed, or has no words of its own here.`);
+      return { tag, name: language.name, folder, keys: folder.index.locked.map((key) => ({ key, english: '' })) };
+    }
+
+    app.get('/i18n/locked', { schema: { querystring: lockedQuery, response: { 200: lockedReply } } }, async (request) => {
+      await requireManage(request);
+      const { scope, locale } = request.query;
+      const target = await lockedTarget(scope, locale);
+      const written = new Map<string, string>();
+      for (const part of new Set(target.keys.map(({ key }) => lockOf(scope, '', key, target.tag, target.folder)?.part).filter((part): part is string => part !== undefined))) {
+        for (const row of await translations.listBundle(storeLocaleOf(target.tag), part, { scope, install: EVERY_INSTALL })) written.set(row.key, row.value);
+      }
+      const words = target.keys.flatMap(({ key }) => {
+        const lock = lockOf(scope, '', key, target.tag, target.folder);
+        return lock === null ? [] : [{ key, part: lock.part, english: lock.english, shipped: lock.shipped, value: written.get(key) ?? null }];
+      });
+      return {
+        language: { tag: target.tag, name: target.name },
+        sentence: words.some((word) => !word.shipped) ? lockedSentence(scope === KIT_LEGAL_SCOPE ? 'legal' : 'package', target.name) : null,
+        words,
+      };
+    });
+
+    app.put('/i18n/locked', { schema: { body: lockedWriteBody, response: { 200: lockedWriteReply } } }, async (request) => {
+      await requireManage(request);
+      const { scope, locale, key, value, sentence } = request.body;
+      const target = await lockedTarget(scope, locale);
+      const lock = lockOf(scope, '', key, target.tag, target.folder);
+      if (lock === null) throw new AppError(422, 'ERR_I18N_NOT_LOCKED', `"${key}" is no locked word of ${scope}: change it where its other words are changed.`);
+      if (lock.shipped) throw new AppError(422, 'ERR_I18N_LOCKED', `"${key}" is locked in ${target.name}: it ships in that language, and nobody may change it.`);
+      const expected = lockedSentence(lock.kind === 'legal' ? 'legal' : 'package', target.name);
+      if (sentence.trim() !== expected) throw new AppError(422, 'ERR_I18N_SENTENCE', `Type "${expected}" to write it.`);
+      const checked = wordProblems(value, lock.english, target.tag, 'plain');
+      if (checked.errors.length > 0) throw new AppError(422, 'ERR_I18N_INVALID_MESSAGE', checked.errors.join(' '));
+      const at = Date.now();
+      await translations.upsert({ scope, install: EVERY_INSTALL, locale: storeLocaleOf(target.tag), namespace: lock.part, key, value, sourceText: lock.english, origin: 'person' }, { updatedBy: request.user?.id ?? null, at });
+      // The sentence is part of the record: who answered for which word, in which language, and when.
+      await app.rbac.audit(request, {
+        category: 'settings',
+        action: 'i18n.locked.write',
+        changes: { after: { scope, locale: storeLocaleOf(target.tag), key, sentence: expected } },
+      });
+      return { ok: true as const, version: await readScopeVersion(meta.db, scope) };
+    });
 
     app.get('/i18n/format-errors', { schema: { response: { 200: formatFailuresReply } } }, async (request) => {
       await requireManage(request);

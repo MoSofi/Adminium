@@ -106,3 +106,22 @@ export async function settleUnusedWords(meta: MetaDb, readers: PackageReaders, a
   }
   return out;
 }
+
+/**
+ * The folder of a package as its newest install has it, or null when it is not installed, has no folder, or the
+ * folder is wrong. `scope` is `app:<key>` or `addon:<key>`.
+ */
+export async function installedFolderOf(meta: MetaDb, readers: PackageReaders, scope: string): Promise<TranslationsFolder | null> {
+  const colon = scope.indexOf(':');
+  const kind = scope.slice(0, colon);
+  if (kind !== 'app' && kind !== 'addon') return null;
+  const rows = await meta.db
+    .selectFrom('adminium_manifests')
+    .select(['version', 'updatedAt'])
+    .where('manifestKey', '=', scope.slice(colon + 1))
+    .where('kind', '=', kind === 'app' ? 'app' : 'add-on')
+    .execute();
+  const newest = rows.sort((a, b) => Number(b.updatedAt) - Number(a.updatedAt))[0];
+  if (newest === undefined) return null;
+  return (await installedWords(packageReader(kind === 'app' ? readers.app : readers.addOn, scope.slice(colon + 1), newest.version))).folder;
+}

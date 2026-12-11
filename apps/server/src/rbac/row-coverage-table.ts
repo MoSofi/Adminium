@@ -486,6 +486,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/i18n/locales': noRows('The interface\'s words.'),
   'DELETE /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
   'PATCH /api/v1/i18n/locales/:locale': noRows('The interface\'s words.'),
+  'GET /api/v1/i18n/locked': noRows('The legal kit\'s and packages\' locked words.'),
+  'PUT /api/v1/i18n/locked': noRows('The legal kit\'s and packages\' locked words.'),
   'GET /api/v1/i18n/manifest': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/packages/:scope/templates': noRows('An app\'s e-mails and texts, from the meta store.'),
   'GET /api/v1/i18n/progress': noRows('The interface\'s words.'),

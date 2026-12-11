@@ -14,6 +14,7 @@ import {
   createSqliteMetaDb,
   emailTemplatesRepo,
   firstRun,
+  localesRepo,
   manifestsRepo,
   textTemplatesRepo,
   rolesRepo,
@@ -32,6 +33,8 @@ import { rbacPlugin } from '../src/plugins/rbac.js';
 import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes, I18N_CHANGED } from '../src/routes/i18n/index.js';
 import { contentHashOf } from '../src/apps/manifest-outbox.js';
+import type { TranslationsFolder } from '../src/translations/folder.js';
+import { KIT_ENGLISH } from '@adminium/legal-kit';
 import { makeEnv, type InjectPayload } from './helpers.js';
 
 interface Harness {
@@ -43,6 +46,9 @@ interface Harness {
   /** The built-in Admin: holds the words, not the settings. */
   admin: User;
 }
+
+/** The packages' own folders, as an installed copy has them: where their locked keys are named. */
+const folders = new Map<string, TranslationsFolder>();
 
 function asUser(user: User): Record<string, string> {
   return { 'x-test-user-id': user.id };
@@ -93,7 +99,7 @@ async function buildHarness(): Promise<Harness> {
 
   await app.register(
     async (api) => {
-      await api.register(i18nRoutes({ meta }));
+      await api.register(i18nRoutes({ meta, packageFolder: async (scope) => folders.get(scope) ?? null }));
     },
     { prefix: '/api/v1' },
   );
@@ -202,6 +208,63 @@ describe('i18n routes', () => {
     expect((await get('/api/v1/i18n/bundle/de_DE/staff')).statusCode).toBe(422);
     expect((await get('/api/v1/i18n/bundle/de_DE/common?scope=addon%3Aforms')).statusCode).toBe(422);
     expect((await get('/api/v1/i18n/bundle/de_DE/staff?scope=nothing')).statusCode).toBe(422);
+  });
+
+  it("writes a legal word only in a language the kit does not ship, once the person types that they answer for it", async () => {
+    await localesRepo(t.meta).upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'] });
+    const get = (url: string, user: User = t.admin) => t.app.inject({ method: 'GET', url, headers: asUser(user) });
+    const put = (body: Record<string, unknown>) => t.app.inject({ method: 'PUT', url: '/api/v1/i18n/locked', headers: asUser(t.admin), payload: body as InjectPayload });
+    const id = 'email.receipt.subject';
+    const SENTENCE = 'I answer for this legal wording in Polski';
+
+    const polish = await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL');
+    expect(polish.statusCode).toBe(200);
+    expect(polish.json().language).toEqual({ tag: 'pl-PL', name: 'Polski' });
+    expect(polish.json().sentence).toBe(SENTENCE);
+    expect(polish.json().words).toHaveLength(Object.keys(KIT_ENGLISH).length);
+    expect(polish.json().words.find((word: { key: string }) => word.key === id)).toEqual({ key: id, part: 'shared', english: KIT_ENGLISH[id], shipped: false, value: null });
+    // In a language the kit ships, every word is locked outright, and nobody is asked to answer for one.
+    const german = await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=de_DE');
+    expect(german.json().sentence).toBeNull();
+    expect(german.json().words.every((word: { shipped: boolean }) => word.shipped)).toBe(true);
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL', t.viewer)).statusCode).toBe(403);
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=sv_SE')).json().error.code).toBe('ERR_I18N_LANGUAGE');
+
+    const word = { scope: 'kit:legal', locale: 'pl_PL', key: id, value: 'Otrzymaliśmy odstąpienie {{withdrawal.number}}', sentence: SENTENCE };
+    expect((await put({ ...word, locale: 'de_DE', sentence: 'I answer for this legal wording in Deutsch' })).json().error.code).toBe('ERR_I18N_LOCKED');
+    expect((await put({ ...word, sentence: 'I answer for it' })).json().error.code).toBe('ERR_I18N_SENTENCE');
+    expect((await put({ ...word, value: 'Otrzymaliśmy {{withdrawal.secret}}' })).json().error.code).toBe('ERR_I18N_INVALID_MESSAGE');
+    expect((await put({ ...word, key: 'no.such.word' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
+    const wrote = await put(word);
+    expect(wrote.statusCode).toBe(200);
+    expect(wrote.json().version).toBeGreaterThan(0);
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL')).json().words.find((one: { key: string }) => one.key === id).value).toBe(word.value);
+    // Who answered for which word, in which language, with the sentence they typed.
+    const audit = await t.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'i18n.locked.write').execute();
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actorId).toBe(t.admin.id);
+    expect(JSON.stringify(audit[0])).toContain(SENTENCE);
+  });
+
+  it("writes a package's locked key only in a language its own files lack", async () => {
+    await localesRepo(t.meta).upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'] });
+    folders.set('app:shop', {
+      index: { format: 'adminium-translations/1', english: 'en-US', languages: ['en-US', 'de-DE'], partial: [], parts: ['customer'], plural: 'pipe', locked: ['notice'], sensitive: [], accessibleNames: [] },
+      words: new Map([['customer', new Map([['en-US', new Map([['notice', 'Our notice'], ['hello', 'Hello']])], ['de-DE', new Map([['notice', 'Unser Hinweis'], ['hello', 'Hallo']])]])]]),
+    } as unknown as TranslationsFolder);
+    try {
+      const listed = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Ashop&locale=pl_PL', headers: asUser(t.admin) });
+      expect(listed.json()).toEqual({ language: { tag: 'pl-PL', name: 'Polski' }, sentence: 'I answer for this locked wording in Polski', words: [{ key: 'notice', part: 'customer', english: 'Our notice', shipped: false, value: null }] });
+      const put = (body: Record<string, unknown>) => t.app.inject({ method: 'PUT', url: '/api/v1/i18n/locked', headers: asUser(t.admin), payload: { scope: 'app:shop', locale: 'pl_PL', sentence: 'I answer for this locked wording in Polski', ...body } as InjectPayload });
+      expect((await put({ key: 'hello', value: 'Cześć' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
+      expect((await put({ key: 'notice', value: 'Nasza informacja' })).statusCode).toBe(200);
+      const stored = await translationsRepo(t.meta).listBundle('pl_PL', 'customer', { scope: 'app:shop', install: '' });
+      expect(stored.map((row) => [row.key, row.value, row.origin])).toEqual([['notice', 'Nasza informacja', 'person']]);
+      expect((await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Agone&locale=pl_PL', headers: asUser(t.admin) })).statusCode).toBe(404);
+      expect((await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=skin%3Afern&locale=pl_PL', headers: asUser(t.admin) })).statusCode).toBe(422);
+    } finally {
+      folders.clear();
+    }
   });
 
   it("lists an app's e-mails and texts under it, which were changed, and where each is changed", async () => {

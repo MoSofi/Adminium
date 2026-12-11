@@ -9,7 +9,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import { createSqliteMetaDb, firstRun, translationsRepo, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { packageReader, settleUnusedWords, type InstalledFileRead } from '../src/translations/packages.js';
+import { installedFolderOf, packageReader, settleUnusedWords, type InstalledFileRead } from '../src/translations/packages.js';
 
 const T0 = 1_750_000_000_000;
 let meta: MetaDb;
@@ -88,5 +88,22 @@ describe("the installed packages' words, each night", () => {
     expect(await read('translations/index.json')).toBeNull();
     const gone = packageReader(async () => Promise.reject(new Error('pinned file is missing: translations/index.json')), 'x', '1.0.0');
     await expect(gone('translations/index.json')).rejects.toThrow('pinned file is missing');
+  });
+
+  it("reads a package's folder as its newest install has it, where its locked keys are named", async () => {
+    await installed('shop', 'app', '1.0.0', T0);
+    await installed('shop', 'app', '1.1.0', T0 + 1, 'b');
+    const locked = (version: string, keys: string[]) => ({
+      'translations/index.json': JSON.stringify({ format: 'adminium-translations/1', english: 'en-US', languages: ['en-US'], parts: ['staff'], plural: 'pipe', locked: keys }),
+      'translations/staff/en-US.json': JSON.stringify({ notice: `Notice ${version}`, other: 'Other' }),
+    });
+    const readers = { app: reader({ 'shop@1.0.0': locked('1.0.0', []), 'shop@1.1.0': locked('1.1.0', ['notice']) }), addOn: reader({}) };
+    const shop = await installedFolderOf(meta, readers, 'app:shop');
+    expect(shop?.index.locked).toEqual(['notice']);
+    expect(shop?.words.get('staff')?.get('en-US')?.get('notice')).toBe('Notice 1.1.0');
+    // Not installed, not a package, or a skin (which has no locked words): none.
+    expect(await installedFolderOf(meta, readers, 'addon:forms')).toBeNull();
+    expect(await installedFolderOf(meta, readers, 'skin:fern')).toBeNull();
+    expect(await installedFolderOf(meta, readers, 'workspace')).toBeNull();
   });
 });

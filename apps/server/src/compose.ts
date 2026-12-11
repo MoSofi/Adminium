@@ -110,7 +110,7 @@ import { addOnWriteJudges } from './crud/add-on-write-judges.js';
 import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
-import { settleUnusedWords } from './translations/packages.js';
+import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
 import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
@@ -3545,7 +3545,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.addHook('onClose', async () => {
         emailReseed.stop();
       });
-      await api.register(i18nRoutes({ meta, version: APP_VERSION, emailWordsChanged: () => emailReseed.request() }));
+      await api.register(
+        i18nRoutes({
+          meta,
+          version: APP_VERSION,
+          emailWordsChanged: () => emailReseed.request(),
+          // A package's locked keys are named in its own folder, read from the copy its newest install pinned.
+          packageFolder: (scope) =>
+            installedFolderOf(meta, { app: async (key, version, path) => (await appFiles.readVerifiedFile(key, version, path)).bytes, addOn: async (key, version, path) => (await addOnStore.readVerifiedFile(key, version, path)).bytes }, scope),
+        }),
+      );
       await api.register(viewsRoutes({ meta }));
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));

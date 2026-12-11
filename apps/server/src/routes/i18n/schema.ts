@@ -334,3 +334,32 @@ export const packageTemplatesReply = z.object({
     }),
   ),
 });
+
+/** A locked word in a language that does not ship it: `GET` and `PUT /i18n/locked`. */
+export const lockedQuery = z.object({ scope: z.string().min(1).max(96), locale: z.string().min(2).max(35) });
+export const lockedReply = z.object({
+  /** The language as this server names it. */
+  language: z.object({ tag: z.string(), name: z.string() }),
+  /** What the person types before a word is written; null where every word is locked outright. */
+  sentence: z.string().nullable(),
+  words: z.array(
+    z.object({
+      key: z.string(),
+      part: z.string(),
+      english: z.string(),
+      /** Locked outright: the language ships the word. */
+      shipped: z.boolean(),
+      /** What was written here, for every install. */
+      value: z.string().nullable(),
+    }),
+  ),
+});
+export const lockedWriteBody = z.object({
+  scope: z.string().min(1).max(96),
+  locale: z.string().min(2).max(35),
+  key: z.string().min(1).max(500),
+  value: z.string().min(1).max(4000),
+  /** The sentence `GET /i18n/locked` names, typed as it says. */
+  sentence: z.string().max(200),
+});
+export const lockedWriteReply = z.object({ ok: z.literal(true), version: z.number() });
