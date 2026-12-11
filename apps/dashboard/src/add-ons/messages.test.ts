@@ -60,4 +60,23 @@ describe('an add-on catalogue', () => {
     const t = registerMessages('invoices', { 'en-US': { 'manager.title': 'New' } });
     expect(t('manager.title', 'x')).toBe('New');
   });
+
+  it('keeps its words when the running instance is replaced', () => {
+    // An override change, a reconnect or a late language switch builds a new
+    // instance from the catalogue and the overrides; an add-on registers only
+    // once, so its words have to be carried over to the new one.
+    restore = installTestI18n();
+    const t = registerMessages('keeper', { 'en-US': { 'manager.title': 'Kept' } });
+    restore = installTestI18n();
+    expect(t('manager.title', 'fallback')).toBe('Kept');
+  });
+
+  it('keeps every part of words handed over in parts', () => {
+    restore = installTestI18n();
+    const first = registerMessages('parts', { 'en-US': { 'list.title': 'Forms' } });
+    registerMessages('parts', { 'en-US': { 'editor.title': 'Edit form' } });
+    restore = installTestI18n();
+    expect(first('list.title', 'x')).toBe('Forms');
+    expect(first('editor.title', 'x')).toBe('Edit form');
+  });
 });

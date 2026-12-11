@@ -29,8 +29,7 @@
  * active one would mean re-registering on every language switch — a listener
  * this seam would then have to own.
  */
-import { getI18nInstance } from '../i18n/t.js';
-import { t } from '../i18n/t.js';
+import { getI18nInstance, onI18nInstance, t, type I18nInstance } from '../i18n/t.js';
 
 /** Flat, dotted keys per locale tag: `{ 'de-DE': { 'manager.title': '…' } }`. */
 export type AddOnMessageBundles = Readonly<Record<string, Readonly<Record<string, string>>>>;
@@ -46,14 +45,47 @@ export function addOnNamespaceFor(addOnKey: string): string {
   return `addon.${addOnKey}`;
 }
 
+/**
+ * Every word an add-on has handed over, by namespace and language, merged in
+ * the order they came.
+ *
+ * An add-on registers once, when its code loads (and once more per language it
+ * fetches later). The instance it registered into does not last: every override
+ * change, a reconnect and a language switch that lands mid-fetch put a NEW
+ * instance in place (`i18n/setup.ts`), built from the catalogue and the
+ * overrides only. Without this record the add-on's words were gone from the
+ * first rebuild on, and its page fell back to the English its call sites carry,
+ * for good, since nothing registers twice. So they are kept here and added to
+ * each instance as it is put in place, before anything reads it.
+ *
+ * Merged rather than replaced per language: an add-on may hand its words over in
+ * parts (one call per screen), and `addResources` itself writes only the keys it
+ * is given.
+ */
+const registered = new Map<string, Map<string, Record<string, string>>>();
+
+function addTo(i18n: I18nInstance, namespace: string, tag: string, flat: Readonly<Record<string, string>>): void {
+  i18n.addResources(tag, namespace, flat);
+}
+
+onI18nInstance((i18n) => {
+  for (const [namespace, languages] of registered) {
+    for (const [tag, flat] of languages) addTo(i18n, namespace, tag, flat);
+  }
+});
+
 export function registerMessages(addOnKey: string, bundles: AddOnMessageBundles): BoundTranslate {
   const namespace = addOnNamespaceFor(addOnKey);
+  let languages = registered.get(namespace);
+  if (languages === undefined) {
+    languages = new Map();
+    registered.set(namespace, languages);
+  }
   const i18n = getI18nInstance();
-  if (i18n !== null) {
-    for (const [tag, flat] of Object.entries(bundles)) {
-      if (Object.keys(flat).length === 0) continue;
-      i18n.addResources(tag, namespace, flat);
-    }
+  for (const [tag, flat] of Object.entries(bundles)) {
+    if (Object.keys(flat).length === 0) continue;
+    languages.set(tag, { ...(languages.get(tag) ?? {}), ...flat });
+    if (i18n !== null) addTo(i18n, namespace, tag, flat);
   }
   /*
    * With no instance at all — a unit test that never boots i18n — this still
