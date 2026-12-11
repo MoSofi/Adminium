@@ -32,7 +32,6 @@
  * focus on load.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { Ban, Check, ChevronDown, CircleCheck, Globe, Link2Off, RotateCcw, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
 
@@ -42,7 +41,7 @@ import type { FrameLink } from './frame.js';
 import type { XRoute } from './route.js';
 import { VisitCountingSlot } from './banner/VisitCountingSlot.js';
 import { XFooter, XHeader } from './Shell.js';
-import { languageOfTag, X_LANGUAGES, type XLanguage } from './words.js';
+import { languageOfTag, takeWords, xLanguages, type XLanguage } from './words.js';
 
 export { monogram } from './Shell.js';
 
@@ -92,11 +91,11 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
     }
     try {
       const next = await fetchForm(route.slug, { lang, frame, token: route.token, preview: route.preview });
+      // The engine's words follow the language the form is drawn in, with the words people changed, before it is drawn.
+      if (next.state === 'live') await chooseWords(await takeWords(i18n, next.form.language, next.i18n));
       setPage(next);
       setEnding(next.state === 'live' ? null : { kind: next.state });
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
-      // The engine's words follow the language the form is drawn in.
-      if (next.state === 'live' && next.form.language !== tag) await chooseWords(languageOfTag(next.form.language));
     } catch {
       setEnding({ kind: 'offline' });
     }
@@ -154,7 +153,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   }, [menuOpen]);
 
   async function chooseWords(next: XLanguage): Promise<void> {
-    await switchLocale(i18n, next.id);
+    if (i18n.language !== next.tag) await i18n.changeLanguage(next.tag);
     applyDirection(next);
     setLanguage(next);
   }
@@ -218,7 +217,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   }, [ending, tag]);
 
   // ── The language menu: the form's languages (all eight with no form), each named in itself ─
-  const choices = form === null ? X_LANGUAGES : X_LANGUAGES.filter((one) => form.languages.includes(one.tag as never));
+  const choices = form === null ? xLanguages() : xLanguages().filter((one) => form.languages.includes(one.tag));
   const menu =
     frame || choices.length < 2 ? null : (
       <>

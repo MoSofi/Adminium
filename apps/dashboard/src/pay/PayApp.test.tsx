@@ -36,7 +36,7 @@ function answer(url: string): Response {
 }
 
 async function show(route: Parameters<typeof PayApp>[0]['route'], locale: 'en_US' | 'ar_EG' = 'en_US'): Promise<void> {
-  const i18n = await initPayWords(locale);
+  const { i18n } = await initPayWords([locale.replace('_', '-')]);
   const wrap = (node: ReactNode): ReactNode => <I18nProvider i18n={i18n}>{node}</I18nProvider>;
   await act(async () => {
     render(wrap(<PayApp route={route} />));

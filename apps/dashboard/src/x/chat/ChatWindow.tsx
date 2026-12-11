@@ -31,7 +31,7 @@ import { useT } from '@adminium/i18n/react';
 import { BookOpen, Check, ChevronDown, CircleAlert, Clock, ExternalLink, Globe, LoaderCircle, MessageCircle, MessageCirclePlus, Send, Timer, TriangleAlert, UserRound, WifiOff, X } from 'lucide-react';
 
 import { monogram } from '../XApp.js';
-import { X_LANGUAGES } from '../words.js';
+import { languageOfTag, xLanguages } from '../words.js';
 import type { ChatConfig, ChatMessage } from './api.js';
 import { AwayCard, HandCard, type AwayWords } from './Cards.js';
 import { clockOf, closingOf, codeOf, languageName, lengthOf, opensWords, Said } from './say.js';
@@ -168,8 +168,8 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
   const welcome = config.welcome?.trim() ?? '';
   const headerLine = welcome === '' ? hoursLine : welcome;
 
-  const offered = X_LANGUAGES.filter((one) => config.languages.includes(one.tag));
-  const current = offered.find((one) => one.tag === tag) ?? X_LANGUAGES.find((one) => one.tag === tag) ?? X_LANGUAGES[0]!;
+  const offered = xLanguages().filter((one) => config.languages.includes(one.tag));
+  const current = offered.find((one) => one.tag === tag) ?? languageOfTag(tag);
   // The language button's name, said in hidden words beside the code it shows (WCAG 2.5.3).
   const languageLabel = t('xChat:languageOf', 'Language: {name}', { name: current.name });
 

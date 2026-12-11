@@ -13,6 +13,7 @@
  * A page that is not there, a draft, one switched off, all answer 404 with
  * the business alone: "not available".
  */
+import type { ServerWords } from '../words.js';
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
 import type { SiteDocument } from '@adminium/site';
 
@@ -42,6 +43,8 @@ export type XLandingPage =
       pictures: Record<string, string>;
       /** Each linked page's address, by its key; null while that page is not live. */
       links: Record<string, string | null>;
+      /** The words people changed for the engine's few words, in the page's language, and this server's languages. */
+      i18n?: ServerWords;
       preview?: true;
     }
   | { state: 'unavailable'; business: XBusiness; accent: string };

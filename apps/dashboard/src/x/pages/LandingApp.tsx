@@ -33,7 +33,6 @@
  * says so, with "Try again".
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
 import type { LandingPage } from '@adminium/add-on-contracts/landing';
@@ -45,7 +44,7 @@ import { VisitCountingSlot } from '../banner/VisitCountingSlot.js';
 import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
-import { xLocaleFor } from '../words.js';
+import { takeWords } from '../words.js';
 import { ACCENTS } from '../XApp.js';
 import { fetchLandingPage, isSiteFormat, type XLandingPage } from './api.js';
 import { FormBlock } from './FormBlock.js';
@@ -82,7 +81,7 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
       if (next.state === 'live') {
         // The engine's few words (the footer's, a form's) in the page's own language; the page itself is its owner's.
-        await switchLocale(i18n, xLocaleFor(next.language, []));
+        await takeWords(i18n, next.language, next.i18n);
         document.documentElement.lang = next.language;
         document.documentElement.dir = next.dir;
         // A site-format page's title is its words', set where it is drawn.

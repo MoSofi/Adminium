@@ -14,8 +14,7 @@
  * removes the control they used, it goes to the heading of what replaced it.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
-import { useI18n, useLocale, useT } from '@adminium/i18n/react';
+import { useI18n, useT } from '@adminium/i18n/react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -50,7 +49,7 @@ import { fetchBack, fetchChallenge, fetchPreview, isPreviewEdit, mayGoBack, mayG
 import { groupedIban, money, shortDate } from './money.js';
 import { solve } from './proof.js';
 import type { PayRoute } from './route.js';
-import { PAY_LANGUAGES } from './words.js';
+import { PAY_LANGUAGES, payLanguages } from './words.js';
 
 /**
  * Refusals that no second try with the same service can change: the page
@@ -140,9 +139,10 @@ export function monogram(name: string): string {
 export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | { kind: 'none' }> }): ReactNode {
   const t = useT();
   const i18n = useI18n();
-  const locale = useLocale();
-  const language = PAY_LANGUAGES.find((one) => one.id === locale) ?? PAY_LANGUAGES[0]!;
+  // By the instance's own tag: a language of this server's the product does not ship has no locale id of its own.
+  const language = payLanguages().find((one) => one.tag === i18n.language) ?? PAY_LANGUAGES[0]!;
   const tag = language.tag;
+  const locale = language.id;
 
   const [page, setPage] = useState<PayPage | null>(null);
   const [offline, setOffline] = useState(false);
@@ -460,9 +460,9 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
     languageButton.current?.focus();
   }
 
-  function chooseLanguage(id: (typeof PAY_LANGUAGES)[number]['id']): void {
-    const chosen = PAY_LANGUAGES.find((one) => one.id === id);
-    if (chosen !== undefined) void switchLocale(i18n, chosen.id).then(() => applyDirection(chosen.tag, chosen.dir));
+  function chooseLanguage(id: string): void {
+    const chosen = payLanguages().find((one) => one.id === id);
+    if (chosen !== undefined) void i18n.changeLanguage(chosen.tag).then(() => applyDirection(chosen.tag, chosen.dir));
     closeMenu();
   }
 
@@ -650,7 +650,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
                 else if (event.key === 'End') go(items.length - 1);
               }}
             >
-              {PAY_LANGUAGES.map((one) => (
+              {payLanguages().map((one) => (
                 <button key={one.id} type="button" role="menuitemradio" aria-checked={one.id === locale} lang={one.tag} dir={one.dir} className="pp-menu-item" tabIndex={-1} onClick={() => chooseLanguage(one.id)}>
                   <span>{one.name}</span>
                   {one.id === locale ? <Icon of={Check} size={16} /> : null}

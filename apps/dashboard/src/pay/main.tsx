@@ -11,7 +11,7 @@ import { I18nProvider } from '@adminium/i18n/react';
 import { DemoPage } from './DemoPage.js';
 import { applyDirection, PayApp } from './PayApp.js';
 import { routeOf } from './route.js';
-import { initPayWords, PAY_LANGUAGES, payLocaleFor } from './words.js';
+import { initPayWords } from './words.js';
 import './pay.css';
 
 function theme(): void {
@@ -27,10 +27,8 @@ async function start(): Promise<void> {
   theme();
   document.documentElement.dataset['accent'] = 'orange';
   const route = routeOf(window.location.pathname, window.location.search);
-  const locale = payLocaleFor(navigator.languages ?? [navigator.language]);
-  const language = PAY_LANGUAGES.find((one) => one.id === locale) ?? PAY_LANGUAGES[0]!;
+  const { i18n, language } = await initPayWords(navigator.languages ?? [navigator.language]);
   applyDirection(language.tag, language.dir);
-  const i18n = await initPayWords(locale);
   const container = document.getElementById('pay-root');
   if (container === null) return;
   createRoot(container).render(

@@ -22,11 +22,10 @@
  * first render and before every language switch.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
 import { useI18n } from '@adminium/i18n/react';
 
 import { applyDirection } from '../XApp.js';
-import { languageOfTag, X_LANGUAGES } from '../words.js';
+import { takeWords, xLanguages, type ServerWords } from '../words.js';
 import { chatDoor, type ChatConfig, type ChatDoorClient } from './api.js';
 import { ChatWindow } from './ChatWindow.js';
 import { readKept } from './keep.js';
@@ -62,11 +61,10 @@ export function ChatApp({ route, door: given }: { route: ChatRoute; door?: ChatD
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [tag, setTag] = useState(() => document.documentElement.lang || 'en-US');
 
-  async function words(next: string): Promise<void> {
-    const language = languageOfTag(next);
-    // The chat's own words in that language first, so the switch draws them at once.
-    await addChatWords(i18n, language.tag);
-    await switchLocale(i18n, language.id);
+  async function words(next: string, given?: ServerWords): Promise<void> {
+    // The chat's own words in that language first, so the switch draws them at once; then the words people changed.
+    await addChatWords(i18n, next);
+    const language = await takeWords(i18n, next, given);
     applyDirection(language);
     setTag(language.tag);
   }
@@ -77,7 +75,7 @@ export function ChatApp({ route, door: given }: { route: ChatRoute; door?: ChatD
       if (read === null) return null;
       if (ACCENTS.has(read.accent)) document.documentElement.dataset['accent'] = read.accent;
       if (read.business.name !== '') document.title = read.business.name;
-      if (read.language !== document.documentElement.lang) await words(read.language);
+      if (read.language !== document.documentElement.lang || read.i18n !== undefined) await words(read.language, read.i18n);
       return read;
     } catch {
       // Not reached, or not understood: nothing is drawn, as for a chat that is not available.
@@ -200,7 +198,7 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
       <ChatWindow
         config={config}
         chat={chat}
-        tag={X_LANGUAGES.some((one) => one.tag === tag) ? tag : 'en-US'}
+        tag={xLanguages().some((one) => one.tag === tag) ? tag : 'en-US'}
         sheet={sheet}
         side={view.side}
         layerRef={layerRef}
