@@ -124,7 +124,8 @@ import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/dr
 import { withSkinFrameScript } from '../surfaces/preview-mark.js';
 import type { SkinClaim } from '../skins/claim.js';
 import { sitesEnabled } from '../sites/document.js';
-import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
+import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, sriOf, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
+import { editedSkinData, type EditedSkinData } from '../skins/words.js';
 import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
 import { servedLegal } from '../legal/served.js';
@@ -1474,8 +1475,22 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const state = await skinStateFor(appKey, hostInstall, request, surface.skin, claim);
       // Held for the operator's check: the shop draws its own look until the check passes.
       if (state === null || !state.verdict.ok || state.held !== null) return null;
-      const entry = skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
+      const own = skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
+      // A skin somebody changed a word of: its data file is the one with their words in it.
+      const edited = await editedSkinOf(settings, appKey, slug, state);
+      const entry = edited === null ? own : { ...own, data: { path: edited.path, integrity: sriOf(edited.sha256) } };
       return (state.pkg as { set?: 'server' }).set === 'server' ? { ...entry, set: 'server' } : entry;
+    }
+
+    /** The skin's data with the words people changed for the install at this address, or null (`skins/words.ts`). */
+    async function editedSkinOf(settings: SurfaceSettings, appKey: string, slug: string | null, state: { pkg: { key: string; version: string }; verdict: SkinVerdict }): Promise<EditedSkinData | null> {
+      if (opts.metaDb === undefined || skinFiles === undefined) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      if (contract === null) return null;
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+      return editedSkinData(opts.metaDb, skinFiles, state.pkg, state.verdict, contract.contract, grant);
     }
     app.decorate('skinStateFor', skinStateFor);
     // The skin contract each app's served customer build speaks (or null): what a catalog skin's fit is judged by.
@@ -1923,7 +1938,19 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       if ((await frameLookOf(request, appKey, address)) !== null) return missing();
       const state = await skinStateFor(appKey, install?.id ?? null, request, onSurface.skin, await claimedSkin(request, address, onSurface.id));
       const type = skinContentType(file);
-      if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null || state.verdict.files[file] === undefined) return missing();
+      if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null) return missing();
+      if (state.verdict.files[file] === undefined) {
+        // The data file with the words people changed, under the name the config gave it; nothing else of no package.
+        const edited = /^skin\.[0-9]{1,12}\.json$/.test(file) ? await editedSkinOf(settings, appKey, slug, state) : null;
+        if (edited === null || edited.path !== file) return missing();
+        return reply
+          .header('content-type', type)
+          .header('x-content-type-options', 'nosniff')
+          .header('cache-control', state.preview ? 'no-store' : 'public, max-age=31536000, immutable')
+          .header('cross-origin-resource-policy', 'same-origin')
+          .header('content-security-policy', "default-src 'none'; sandbox")
+          .send(edited.bytes);
+      }
       let bytes: Buffer;
       try {
         bytes = (await skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;

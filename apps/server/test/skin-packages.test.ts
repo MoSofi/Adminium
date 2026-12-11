@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-import { connectionsRepo, manifestsRepo, publicKeysRepo, publicScopesRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, manifestsRepo, publicKeysRepo, publicScopesRepo, settingsRepo, translationsRepo, type MetaDb } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -34,6 +34,7 @@ import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { generatePublishableKey, sealPublishableKey } from '../src/public-api/keys.js';
 import { wearFolderForThisRun, wearLookForThisRun } from '../src/skins/dev-folder.js';
 import { forgetSkinVerdicts } from '../src/skins/state.js';
+import { forgetEditedSkins } from '../src/skins/words.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { makeEnv } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -67,8 +68,9 @@ const COLORS = (fg: string) => ({
 });
 
 /** A skin package's files for `name`: data, one CSS file, one picture. */
-function skinFiles(name: string, fg = '#111111'): Record<string, string> {
+function skinFiles(name: string, fg = '#111111', extra: Record<string, unknown> = {}): Record<string, string> {
   const skin = {
+    ...extra,
     kit: '1.0',
     of: { app: 'shop', contract: '1.0' },
     name,
@@ -181,10 +183,11 @@ for (const engine of META_ENGINES) {
       handle = null;
       await rm(dataDir, { recursive: true, force: true });
       forgetSkinVerdicts();
+      forgetEditedSkins();
     });
 
     /** The shop on two databases, Fernhill (bare) and Kiln (slug `kiln`), each with its own skin package. */
-    async function twoShops(opts: { kilnFg?: string; mapKiln?: boolean } = {}) {
+    async function twoShops(opts: { kilnFg?: string; mapKiln?: boolean; fernWords?: boolean } = {}) {
       handle = await engine.make();
       const meta = handle.meta;
       dataDir = await mkdtemp(join(tmpdir(), 'adminium-skin-data-'));
@@ -197,7 +200,8 @@ for (const engine of META_ENGINES) {
       await customerKey(meta, fern.id);
       await customerKey(meta, kiln.id);
       const store = createAddOnStore({ dataDir });
-      for (const [key, files] of [['local-fern-skin', skinFiles('Fern')], ['local-kiln-skin', skinFiles('Kiln', opts.kilnFg)]] as const) {
+      const fernExtra = opts.fernWords === true ? { defaultLanguage: 'en', words: { en: { hello: 'Welcome', bye: 'Goodbye' }, de: { hello: 'Willkommen', bye: 'Tschüss' } } } : {};
+      for (const [key, files] of [['local-fern-skin', skinFiles('Fern', undefined, fernExtra)], ['local-kiln-skin', skinFiles('Kiln', opts.kilnFg)]] as const) {
         const tarball = packageTarball({ 'manifest.json': JSON.stringify(skinManifest(key)), ...files });
         await store.stage({ key, version: '1.0.0', tarball, expectedIntegrity: sha512Integrity(tarball) });
       }
@@ -247,6 +251,36 @@ for (const engine of META_ENGINES) {
       expect((await server!.inject({ method: 'GET', url: `${fern!.base}../manifest.json` })).statusCode).toBe(404);
       expect((await server!.inject({ method: 'GET', url: '/apps/shop/customer/_skin/1.0.0-000000000000/skin.json' })).statusCode).toBe(404);
       expect((await server!.inject({ method: 'GET', url: '/apps/shop/nowhere/customer/_skin/x/skin.json' })).statusCode).toBe(404);
+    });
+
+    it("serves a skin with the words people changed for its install, checked, under a name of its own", async () => {
+      const { meta } = await twoShops({ fernWords: true });
+      expect((await config('/apps/shop/customer/surface-config.json')).skin?.data.path).toBe('skin.json');
+      const scope = 'skin:local-fern-skin';
+      await translationsRepo(meta).upsertMany([
+        { scope, install: 'shop', locale: 'de_DE', namespace: 'customer', key: 'hello', value: 'Hallo!' },
+        { scope, locale: 'fr_FR', namespace: 'customer', key: 'hello', value: 'Bienvenue' },
+        // Not a word the skin has, too long for one, a draft nobody approved, another install's.
+        { scope, locale: 'fr_FR', namespace: 'customer', key: 'nope', value: 'Non' },
+        { scope, locale: 'fr_FR', namespace: 'customer', key: 'bye', value: 'x'.repeat(301) },
+        { scope, locale: 'es_ES', namespace: 'customer', key: 'hello', value: 'Hola', origin: 'ai' },
+        { scope, install: 'shop~kiln', locale: 'de_DE', namespace: 'customer', key: 'bye', value: 'Tschö' },
+      ]);
+      const fern = (await config('/apps/shop/customer/surface-config.json')).skin!;
+      expect(fern.data.path).toMatch(/^skin\.[0-9]+\.json$/);
+      const served = await server!.inject({ method: 'GET', url: `${fern.base}${fern.data.path}` });
+      expect(served.statusCode).toBe(200);
+      expect(`sha256-${createHash('sha256').update(served.rawPayload).digest('base64')}`).toBe(fern.data.integrity);
+      expect(served.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      // German goes to the skin's own `de`; French is added; the rest of the skin is as it was.
+      const words = (served.json() as { words: Record<string, Record<string, string>> }).words;
+      expect(words).toEqual({ en: { hello: 'Welcome', bye: 'Goodbye' }, de: { hello: 'Hallo!', bye: 'Tschüss' }, 'fr-FR': { hello: 'Bienvenue' } });
+      expect((served.json() as { name: string }).name).toBe('Fern');
+      // The original stays served at its own name; a version the config does not name is nothing.
+      expect((await server!.inject({ method: 'GET', url: `${fern.base}skin.json` })).json().words.de.hello).toBe('Willkommen');
+      expect((await server!.inject({ method: 'GET', url: `${fern.base}skin.999.json` })).statusCode).toBe(404);
+      // Kiln's skin has no words of its own to change: its data file is its own.
+      expect((await config('/apps/shop/kiln/customer/surface-config.json')).skin?.data.path).toBe('skin.json');
     });
 
     it('wears a folder `adminium skin preview` registered, read again on every request, never cached', async () => {
@@ -381,6 +415,7 @@ describe('a contract the served build no longer fits', () => {
       await server.close();
       await rm(dataDir, { recursive: true, force: true });
       forgetSkinVerdicts();
+      forgetEditedSkins();
     }
   });
 });
