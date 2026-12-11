@@ -79,6 +79,7 @@ import type { FormsCatalog } from '../../forms/catalog.js';
 import { isNamedSurvey } from '../../forms/invitation.js';
 import { formsReach } from '../../forms/reach.js';
 import { businessToday, strangerBusiness, strangerForm, type StrangerForm } from '../../forms/view.js';
+import { offeredLanguages, publicI18n, type PublicWords } from '../../i18n/public-words.js';
 import { factsOf, readStoredPage, siteOfStored, type ServedLanding } from '../../landing/format.js';
 import { pageLanguageOf, type LandingAddOn, type LandingCatalog, type LivePage, type PageRow } from '../../landing/catalog.js';
 import { canonicalAddress, pageAddresses, pagesHostsByName, type PageAddress } from '../../landing/hosts.js';
@@ -159,6 +160,8 @@ export interface PageData {
   pictures: Record<string, string>;
   /** Each page a link names, by its key: its address, or null while it is not live. */
   links: Record<string, string | null>;
+  /** The words people changed for the engine's few words on the page, in its language, and this server's languages. */
+  i18n?: PublicWords;
   preview?: true;
 }
 
@@ -236,6 +239,7 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
   /** The forms the page's Form blocks name, each as the forms door serves it, in the page's language (or null). */
   async function formsOf(page: ServedLanding, language: string): Promise<PageData['forms']> {
     const out: PageData['forms'] = {};
+    const offered = await offeredLanguages(meta);
     for (const block of factsOf(page, language).forms) {
       const byAddOn = (out[block.addOn] ??= {});
       if (block.form in byAddOn) continue;
@@ -244,7 +248,7 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
       const own = found.state === 'live' && !isNamedSurvey(found.live.form) ? formLanguageMatching(found.live.form.definition.languages, language) : null;
       byAddOn[block.form] =
         found.state === 'live' && own !== null
-          ? { slug: found.live.slug, form: strangerForm(found.live.form, own as never), today: await businessToday(meta, found.live.connectionId, now()) }
+          ? { slug: found.live.slug, form: strangerForm(found.live.form, own, offered), today: await businessToday(meta, found.live.connectionId, now()) }
           : null;
     }
     return out;
@@ -271,6 +275,7 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
       forms: await formsOf(page, language),
       pictures: Object.fromEntries(factsOf(page, language).pictures.map((file) => [file, pictureAddress(slug, file, input.preview ? key : null)])),
       links: await linksOf(page, language, input.addOn),
+      ...(await publicI18n(meta, language, ['x'])),
       ...(input.preview ? { preview: true as const } : {}),
     };
   }

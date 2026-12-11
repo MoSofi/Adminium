@@ -16,11 +16,13 @@ import {
   createSqliteMetaDb,
   firstRun,
   keptPaymentsRepo,
+  localesRepo,
   paymentAttemptsRepo,
   paymentLinksRepo,
   paymentMethodsRepo,
   paymentSettingsRepo,
   rolesRepo,
+  translationsRepo,
   usersRepo,
   type MetaDb,
   type User,
@@ -129,6 +131,21 @@ describe('a pay link, end to end', () => {
     return `${challenge.id}.${solveProof(challenge.salt, challenge.difficulty)}`;
   }
 
+
+  it("serves the page's words as the shop changed them, approved ones only, and this server's languages once they are its own", async () => {
+    const words = async (tag: string) => (await app.inject({ method: 'GET', url: `/pay/api/words/${tag}` })).json() as { words: Record<string, string>; languages?: { tag: string }[] };
+    await translationsRepo(meta).upsertMany([
+      { scope: 'workspace', locale: 'de_DE', namespace: 'pay', key: 'pay.title', value: 'Jetzt bezahlen' },
+      { scope: 'workspace', locale: 'de_DE', namespace: 'pay', key: 'pay.later', value: 'Entwurf', origin: 'ai' },
+    ]);
+    expect(await words('de-DE')).toEqual({ words: { 'pay.title': 'Jetzt bezahlen' } });
+    expect((await app.inject({ method: 'GET', url: '/pay/api/words/not a tag' })).statusCode).toBe(400);
+    await localesRepo(meta).upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'], sortOrder: 20 });
+    await translationsRepo(meta).upsert({ scope: 'workspace', locale: 'pl_PL', namespace: 'pay', key: 'pay.title', value: 'Zapłać' });
+    const polish = await words('pl-PL');
+    expect(polish.words).toEqual({ 'pay.title': 'Zapłać' });
+    expect(polish.languages?.map((one) => one.tag)).toContain('pl-PL');
+  });
   it('makes a link, a new one replacing the last; a test link on the host staff are signed in on', async () => {
     const first = await mint();
     // Live payments are off, so this is a test link: it opens only where the staff session is.

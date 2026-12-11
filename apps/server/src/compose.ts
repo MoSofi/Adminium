@@ -561,6 +561,7 @@ import { keyAppRoutes } from './routes/payments/key-app.js';
 import { testPaymentsRoutes } from './routes/payments/test-payments.js';
 import { storageRoutes } from './routes/storage/index.js';
 import { instanceLanguages } from './i18n/instance-languages.js';
+import { offeredLanguages } from './i18n/public-words.js';
 import { i18nRoutes } from './routes/i18n/index.js';
 import { settingsRoutes } from './routes/settings/index.js';
 import { localDatabasesRoutes } from './routes/settings/local-databases.js';
@@ -5098,7 +5099,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           install: async (addOn, installId) => {
             const chat = await chatCatalog.forStaff(addOn, installId);
             if (chat === null) return null;
-            const defaultLanguage = chatLanguageOf(await settingsRepo(meta).get('locale.default'));
+            const defaultLanguage = chatLanguageOf(await settingsRepo(meta).get('locale.default'), await offeredLanguages(meta));
             return {
               installId: chat.installId,
               connectionId: chat.connectionId,

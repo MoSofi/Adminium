@@ -170,7 +170,7 @@ export function unlinked(text: string): string {
 
 /** One question's answer as plain text, in a language the form is written in. */
 function answerText(question: FormQuestion, value: unknown, language: string): string {
-  const words = (all: Readonly<Record<string, string>>): string => all[language] ?? Object.values(all)[0] ?? '';
+  const words = (all: Readonly<Partial<Record<string, string>>>): string => all[language] ?? Object.values(all)[0] ?? '';
   if (question.kind === 'one') return words(question.choices.find((choice) => choice.id === value)?.label ?? {}) || String(value);
   if (question.kind === 'several' && Array.isArray(value)) return value.map((id) => words(question.choices.find((choice) => choice.id === id)?.label ?? {}) || String(id)).join(', ');
   if (question.kind === 'tick') return '✓';

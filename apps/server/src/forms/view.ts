@@ -59,10 +59,11 @@ export async function strangerBusiness(meta: MetaDb): Promise<{ business: Strang
  * The language a form is drawn in: the one asked for in the address
  * (`?lang=`), else the reader's browser's first that the form is written in
  * (an exact tag, then the same language in another region), else the form's
- * default. Only a language the form lists is ever picked.
+ * default. Only a language the form lists, and the server offers, is ever picked.
  */
-export function formLanguageFor(definition: Pick<FormDefinition, 'languages' | 'defaultLanguage'>, asked: unknown, acceptLanguage: string | undefined): FormLanguage {
-  const listed = definition.languages;
+export function formLanguageFor(definition: Pick<FormDefinition, 'languages' | 'defaultLanguage'>, asked: unknown, acceptLanguage: string | undefined, offered: readonly string[] = FORM_LANGUAGES): FormLanguage {
+  // Only a language this server offers: one a person added and then switched off is not picked.
+  const listed = definition.languages.filter((language) => offered.includes(language));
   if (typeof asked === 'string') {
     const exact = listed.find((language) => language.toLowerCase() === asked.toLowerCase());
     if (exact !== undefined) return exact;
@@ -127,7 +128,7 @@ export function definitionIn(definition: FormDefinition, language: FormLanguage)
 /** The form as a stranger is shown it. */
 export interface StrangerForm {
   kind: FormDefinition['kind'];
-  /** The language it is drawn in, and every language it is written in (the menu's, in the product's order). */
+  /** The language it is drawn in, and every language it is written in that the server offers (the menu's, in the server's order). */
   language: FormLanguage;
   languages: FormLanguage[];
   definition: FormDefinition;
@@ -135,12 +136,12 @@ export interface StrangerForm {
   anonymous: boolean;
 }
 
-export function strangerForm(form: Form, language: FormLanguage): StrangerForm {
+export function strangerForm(form: Form, language: FormLanguage, offered: readonly string[] = FORM_LANGUAGES): StrangerForm {
   const listed = new Set(form.definition.languages);
   return {
     kind: form.definition.kind,
     language,
-    languages: FORM_LANGUAGES.filter((one) => listed.has(one)),
+    languages: offered.filter((one) => listed.has(one)),
     definition: definitionIn(form.definition, language),
     anonymous: form.definition.kind === 'survey' && !keepsNames(form.settings),
   };

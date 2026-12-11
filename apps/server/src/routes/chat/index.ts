@@ -49,6 +49,7 @@ import { chatZoneOf, cleanBody } from '../../chat/door.js';
 import { draftChatReply } from '../../chat/draft.js';
 import { planEnquiry } from '../../chat/enquiry.js';
 import { chatLanguageOf, chatLanguages } from '../../chat/settings.js';
+import { offeredLanguages } from '../../i18n/public-words.js';
 import type { ChatActor, ChatStaff, ChatStaffRefusal } from '../../chat/staff.js';
 import { boundKey, SYSTEM_LINES, type ChatConversation, type ChatStore } from '../../chat/store.js';
 import { createAsPerson } from '../../crud/as-person.js';
@@ -156,7 +157,7 @@ export const chatDraftReply = z.object({ data: z.object({ draft: z.string(), tok
 
 export const chatStatusReply = z.object({
   data: doorStatusData.extend({
-    /** The languages the window speaks: the server's default and each the owner wrote words in. */
+    /** The languages the window speaks: the server's default and each the owner wrote words in, of those the server offers. */
     languages: z.array(z.string()),
     /** The server's default language (`locale.default`), as a chat names languages. */
     defaultLanguage: z.string(),
@@ -506,11 +507,12 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
             throw new ForbiddenError('Only someone who may read the chat’s settings reads this.', 'TABLE_FORBIDDEN', { reason: 'chat-settings-read' });
           }
           const [status, defaultLanguage, timeZone] = await Promise.all([readDoorStatus(meta, deps.secret, reach, request), settingsRepo(meta).get('locale.default'), chatZoneOf(meta, chat)]);
-          const language = chatLanguageOf(defaultLanguage);
+          const offered = await offeredLanguages(meta);
+          const language = chatLanguageOf(defaultLanguage, offered);
           return {
             data: {
               ...status,
-              languages: chatLanguages(chat.settings, language),
+              languages: chatLanguages(chat.settings, language, offered),
               defaultLanguage: language,
               businessName: await businessName(meta, { origin: status.publicOrigin }),
               timeZone,

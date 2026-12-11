@@ -26,6 +26,7 @@
  *   counts the same). A link whose payments keep failing locks for the hour.
  * - Nothing is ever cached, and no referrer leaves the page.
  */
+import { publicWords } from '../../i18n/public-words.js';
 import { subtractAmounts, type PaymentMode } from '@adminium/add-on-contracts';
 import { localeFromTag, type LocaleId } from '@adminium/i18n';
 import { createServerI18n, type I18nInstance } from '@adminium/i18n/server';
@@ -33,7 +34,7 @@ import { guestBaseOn } from '../../public-api/guest-base.js';
 import { installOnConnection, installsOf } from '../../installs/resolve.js';
 import type { IdentityDeps } from '../../legal/identity.js';
 import { installOfPayable } from '../../payments/install-of.js';
-import { translationsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentCountersRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, publicProofsRepo, type MetaDb, type PayableRef, type PaymentAttempt, type PaymentLink } from '@adminium/meta';
+import { payableProfilesRepo, paymentAttemptsRepo, paymentCountersRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, publicProofsRepo, type MetaDb, type PayableRef, type PaymentAttempt, type PaymentLink } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -434,16 +435,23 @@ export function payRoutes(deps: PayRoutesDeps): FastifyPluginAsyncZod {
     // Doors anybody may open: hidden with the other public pages (`security/route-audience.ts`).
     tagRoutes(app, 'public');
     // The pay page's own words as the shop reworded them in Translations: this one namespace only, the
-    // words every customer already reads on the page, so anyone may ask. Nothing else is served here.
+    // words every customer already reads on the page, so anyone may ask; approved ones only, never a model's
+    // draft nobody approved. Beside them, this server's languages once they are not the shipped eight, for the
+    // page's language menu. Nothing else is served here.
     app.get(
       '/pay/api/words/:locale',
-      { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: z.object({ locale: z.enum(PAGE_LOCALES) }), response: { 200: z.object({ words: z.record(z.string(), z.string()) }) } } },
+      {
+        config: { rateLimitBucket: 'pay-page' },
+        schema: {
+          hide: true,
+          params: z.object({ locale: z.string().regex(/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8}){0,3}$/) }),
+          response: { 200: z.object({ words: z.record(z.string(), z.string()), languages: z.array(z.object({ tag: z.string(), name: z.string(), dir: z.enum(['ltr', 'rtl']), plurals: z.array(z.string()) })).optional() }) },
+        },
+      },
       async (request, reply) => {
         void reply.header('cache-control', 'public, max-age=60');
-        const rows = await translationsRepo(meta).listBundle(request.params.locale.replace('-', '_'), 'pay');
-        const words: Record<string, string> = {};
-        for (const row of rows) words[row.key] = row.value;
-        return { words };
+        const found = await publicWords(meta, request.params.locale.replaceAll('_', '-'), ['pay']);
+        return { words: found.words?.['pay'] ?? {}, ...(found.languages === undefined ? {} : { languages: found.languages }) };
       },
     );
 
