@@ -32,7 +32,7 @@ import type { AddOnManifest } from '@adminium/manifest';
 import { automationsRepo, type AutomationGraph, type MetaDb } from '@adminium/meta';
 
 import { writeRefused } from '../connections/privileges.js';
-import { readerWords } from '../i18n/bcp47.js';
+import { keyedFallback } from '../i18n/label-for.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { ReadLimits } from '../rbac/read-limits.js';
 import { columnFactsFor, type ColumnFact } from '../routes/pages/column-facts.js';
@@ -204,22 +204,22 @@ export async function recordTabsFor(meta: MetaDb, installs: TabInstalls, asker: 
           .filter((one) => shown.has(one.column))
           .map((one) => ({
             column: one.column,
-            yes: readerWords(one.yesLabels, asker.locale ?? 'en-US') ?? one.yes.fallback,
+            yes: keyedFallback(one.yesLabels, asker.locale ?? 'en-US') ?? one.yes.fallback,
             yesKey: one.yes.key,
-            no: readerWords(one.noLabels, asker.locale ?? 'en-US') ?? one.no.fallback,
+            no: keyedFallback(one.noLabels, asker.locale ?? 'en-US') ?? one.no.fallback,
             noKey: one.no.key,
           }));
         const actions: RecordTabFact['actions'] = [];
         for (const action of tab.actions ?? []) {
           const child = installs.tableOf(connectionId, key, action.child.table);
           if (child === null) continue;
-          actions.push({ id: action.id, label: readerWords(action.labels, asker.locale ?? 'en-US') ?? action.label.fallback, labelKey: action.label.key, tableId: child, form: await factsOf(child, action.child.form), can: await may(child, 'create') });
+          actions.push({ id: action.id, label: keyedFallback(action.labels, asker.locale ?? 'en-US') ?? action.label.fallback, labelKey: action.label.key, tableId: child, form: await factsOf(child, action.child.form), can: await may(child, 'create') });
         }
         out.push({
           addOn: key,
           id: tab.id,
           // In the reader's language where the add-on wrote it: the tab is drawn before any of its code runs.
-          label: readerWords(tab.labels, asker.locale ?? 'en-US') ?? tab.label.fallback,
+          label: keyedFallback(tab.labels, asker.locale ?? 'en-US') ?? tab.label.fallback,
           labelKey: tab.label.key,
           tableId: tabTable,
           key: rowKey,
@@ -233,7 +233,7 @@ export async function recordTabsFor(meta: MetaDb, installs: TabInstalls, asker: 
           add,
           remove: tab.remove === true,
           actions,
-          empty: tab.empty === undefined ? null : (readerWords(tab.empties, asker.locale ?? 'en-US') ?? tab.empty.fallback),
+          empty: tab.empty === undefined ? null : (keyedFallback(tab.empties, asker.locale ?? 'en-US') ?? tab.empty.fallback),
           emptyKey: tab.empty?.key ?? null,
           summary: tab.summary === undefined ? null : { words: tab.summary.words },
           can: { read: true, create: await may(tabTable, 'create'), update: await may(tabTable, 'update'), delete: await may(tabTable, 'delete') },

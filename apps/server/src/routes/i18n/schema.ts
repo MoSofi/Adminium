@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { NAMESPACES } from '@adminium/i18n';
 import { LOCALE_ID_RE } from '@adminium/meta';
 
+import { TRANSLATION_PARTS } from '../../translations/folder.js';
+
 /** Shape only — a locale id may name an admin-created locale. */
 export const localeIdParam = z.string().min(2).max(35).regex(LOCALE_ID_RE);
 
@@ -52,7 +54,17 @@ export const i18nManifestReply = z.object({
 
 // --- bundle ------------------------------------------------------------------
 
-export const bundleParams = z.object({ locale: localeIdParam, namespace: namespaceParam });
+/**
+ * A core namespace, or — with `?scope=` naming a package — one of the parts a
+ * package's words are kept in (`translations/folder.ts`).
+ */
+export const bundleParams = z.object({ locale: localeIdParam, namespace: z.union([namespaceParam, z.enum(TRANSLATION_PARTS)]) });
+
+/** Whose words: the core when absent, else a package (`addon:forms`), and one install of it (`forms~b`). */
+export const bundleQuery = z.object({
+  scope: z.string().min(1).max(96).optional(),
+  install: z.string().max(120).optional(),
+});
 
 export const i18nBundleReply = z.object({
   locale: z.string(),

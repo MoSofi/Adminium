@@ -25,7 +25,7 @@
  *   naming one here would only ever produce a field that cannot be saved.
  */
 
-import { readerWords } from '../../i18n/bcp47.js';
+import { englishOf, keyedFallback, labelFor, NO_EDITS, type LabelEdits } from '../../i18n/label-for.js';
 import type { MetaDb } from '@adminium/meta';
 import type { TablePrivilegeMap } from '@adminium/engine/adapter';
 import { columnSpecsForTable, humanize, type DatabaseModel } from '@adminium/engine';
@@ -588,13 +588,13 @@ export function withStoredLabels(incoming: unknown, stored: unknown, said: Reado
  * manifest's `titles` so, and the heading inside the page read the English.
  * A title somebody renamed stays.
  */
-export function withReaderTitle(config: unknown, locale: string | undefined): unknown {
+export function withReaderTitle(config: unknown, locale: string | undefined, edits: LabelEdits = NO_EDITS): unknown {
   if (locale === undefined || typeof config !== 'object' || config === null) return config;
   const title = (config as { title?: unknown }).title;
   if (typeof title !== 'object' || title === null) return config;
   const { fallback, from, titles } = title as { fallback?: unknown; from?: unknown; titles?: unknown };
   if (typeof fallback !== 'string' || fallback !== from || typeof titles !== 'object' || titles === null) return config;
-  const reader = readerWords(titles as Record<string, string>, locale);
+  const reader = labelFor(edits, englishOf(titles as Record<string, string>) ?? fallback, keyedFallback(titles as Record<string, string>, locale));
   return reader === undefined || reader === fallback ? config : { ...(config as Record<string, unknown>), title: { ...(title as Record<string, unknown>), fallback: reader } };
 }
 

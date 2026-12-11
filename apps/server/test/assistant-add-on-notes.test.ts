@@ -17,6 +17,7 @@ import { ASSISTANT_TOOLS } from '../src/assistant/tools/catalogue.js';
 import type { TurnSetup } from '../src/assistant/turn-setup.js';
 import type { AddOnInstalls } from '../src/apps/table-ref.js';
 import { legs, MANIFEST, person, stack, turnAs, type Stack } from './assistant-lodge.helpers.js';
+import { manifestWordKey } from '../src/translations/folder.js';
 
 const base = MANIFEST.requiredSchema.tables;
 const INN = {
@@ -158,6 +159,9 @@ for (const [dialect, available] of legs) {
       ]);
       expect(startersOf(installed, conns, 'guest-book', 'guest-book-desk', 'de_DE').map((one) => one.text)).toEqual(['Wer sind unsere Gold-Gäste?', 'Who is arriving today?']);
       expect(startersOf(installed, conns, 'another', 'guest-book-list', 'en_US')).toEqual([]);
+      // A question reworded here reads as it was reworded, in that language only.
+      const reworded = { scope: 'addon:guest-book', install: 'guest-book', locale: 'de_DE', words: new Map([[manifestWordKey('Who are our gold guests?'), 'Wer sind unsere Stammgäste?']]) };
+      expect(startersOf(installed, conns, 'guest-book', 'guest-book-desk', 'de_DE', reworded).map((one) => one.text)).toEqual(['Wer sind unsere Stammgäste?', 'Who is arriving today?']);
       // One of the add-on's own screens, as the dashboard names it.
       expect((await startersFor({ ...owner.deps, host: { connectionIds: [], addOn: 'guest-book', addOnPage: 'guest-book-desk' } })).map((one) => one.key)).toEqual(['guest-book:gold', 'guest-book:desk']);
       // A generated page says itself whose it is (here "lodge"): nobody's while no add-on of that key is installed…

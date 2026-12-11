@@ -58,8 +58,11 @@ import {
   emailTemplatesRepo,
   localesRepo,
   readI18nVersion,
+  readScopeVersion,
   settingsRepo,
   parseTranslationScope,
+  DEFAULT_TRANSLATION_SCOPE,
+  EVERY_INSTALL,
   translationsRepo,
   userPrefsRepo,
   type LocaleRow,
@@ -67,11 +70,13 @@ import {
 } from '@adminium/meta';
 
 import { AppError, ForbiddenError, NotFoundError } from '../../errors.js';
+import { TRANSLATION_PARTS } from '../../translations/folder.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
 import {
   bundleParams,
+  bundleQuery,
   bulkKeysBody,
   bulkKeysReply,
   copyWordsBody,
@@ -354,18 +359,28 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       {
         schema: {
           params: bundleParams,
+          querystring: bundleQuery,
           response: { 200: i18nBundleReply },
         },
       },
       async (request) => {
         const { locale, namespace } = request.params;
-        const [rows, version] = await Promise.all([
-          translations.listBundle(locale, namespace),
-          readI18nVersion(meta.db),
-        ]);
+        const { scope, install } = request.query;
+        if (scope === undefined || scope === DEFAULT_TRANSLATION_SCOPE) {
+          if (!(NAMESPACES as readonly string[]).includes(namespace)) throw new AppError(422, 'ERR_I18N_SCOPE', `"${namespace}" is a part of a package's words: name the package with ?scope=.`);
+          const [rows, version] = await Promise.all([translations.listBundle(locale, namespace), readI18nVersion(meta.db)]);
+          const overrides: Record<string, string> = {};
+          for (const row of rows) overrides[row.key] = row.value;
+          return { locale, namespace, version, overrides };
+        }
+        // A package's words: one of its parts, the edit for every install under the install's own.
+        const parsed = parseTranslationScope(scope);
+        if (parsed === null || parsed.kind === 'core') throw new AppError(422, 'ERR_I18N_SCOPE', `"${scope}" names no package's words.`);
+        if (!(TRANSLATION_PARTS as readonly string[]).includes(namespace)) throw new AppError(422, 'ERR_I18N_SCOPE', `A package's words are kept in ${TRANSLATION_PARTS.join(', ')}.`);
         const overrides: Record<string, string> = {};
-        for (const row of rows) overrides[row.key] = row.value;
-        return { locale, namespace, version, overrides };
+        const installs = install === undefined || install === EVERY_INSTALL ? [EVERY_INSTALL] : [EVERY_INSTALL, install];
+        for (const one of installs) for (const row of await translations.listBundle(locale, namespace, { scope, install: one })) overrides[row.key] = row.value;
+        return { locale, namespace, version: await readScopeVersion(meta.db, scope), overrides };
       },
     );
 

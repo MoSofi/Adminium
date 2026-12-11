@@ -75,7 +75,6 @@ import {
   readAppModules,
   automationsRepo,
   rolesRepo,
-  roleNameFor,
   realTableOf,
   type AppTableRecord,
   shippingBookingsRepo,
@@ -119,7 +118,7 @@ import { forgetClosedDoors, loadAppParts, roleIsOffered, switchOf } from '../../
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
 import { NO_PACKAGE_REVIEWS, reviewDto } from '../../add-ons/package-review.js';
-import { pickLabel, sameLanguage } from '../../i18n/bcp47.js';
+import { labelEdits, labelFor, labelIn, packageScope, roleNamesFor } from '../../i18n/label-for.js';
 import { forgetAppSurfaceSettings, instancesOf, NO_SURFACE_SETTINGS, sideOffOf } from '../../surfaces/settings.js';
 import { publicOriginHostOf, validateDomainEntries, validateInstanceEntries } from '../../surfaces/validate.js';
 import { normalizeHost } from '../../security/csrf.js';
@@ -2194,6 +2193,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       const made = new Set((installed.requiredSchema?.tables ?? []).map((table) => table.ref));
       const addOnNames = new Map((await manifests.list('add-on')).map((m) => [m.row.manifestKey, (m.document as { name?: string } | null)?.name ?? m.row.manifestKey]));
       const appRoles = await rolesRepo(deps.meta).listForInstall(row.row.id);
+      const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
+      const roleNames = await roleNamesFor(deps.meta, appRoles, locale);
       const members = new Map<string, number>();
       for (const role of appRoles) members.set(role.id, (await rolesRepo(deps.meta).usersInRole(role.id)).length);
       const rules = (await automationsRepo(deps.meta).listManagedBy(key, row.row.connectionId)).filter((rule) => rule.enabled);
@@ -2203,7 +2204,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const tables = (declared.requiredSchema?.tables ?? []).filter((table) => 'module' in table && table.module === module.id);
           return {
             id: module.id,
-            label: pickLabel(module.label, locale) ?? module.id,
+            label: labelIn(edits, module.label, locale) ?? module.id,
             default: module.default,
             switch: switchOf(state.modules!, module.id),
             on: !state.off.has(module.id),
@@ -2215,7 +2216,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             rules: rules.filter((rule) => rule.module === module.id).length,
             roles: appRoles
               .filter((role) => role.modules?.includes(module.id) === true)
-              .map((role) => ({ slug: role.slug, name: roleNameFor(role, (names) => sameLanguage(names, locale)), members: members.get(role.id) ?? 0 })),
+              .map((role) => ({ slug: role.slug, name: roleNames.get(role.id) ?? role.name, members: members.get(role.id) ?? 0 })),
           };
         }),
       };
@@ -2253,6 +2254,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         const module = document?.kind === 'app' ? (document.modules ?? []).find((one) => one.id === request.params.part) : undefined;
         if (document === null || module === undefined) throw new NotFoundError(`"${key}" has no part "${request.params.part}".`);
         const connectionId = row.row.connectionId;
+        const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
         const names = connectionId === null ? {} : await appTablesRepo(deps.meta).realNames(connectionId, key);
         const snapshot = connectionId === null ? null : await snapshotsRepo(deps.meta).latest(connectionId);
         const model = (snapshot?.schema ?? null) as DatabaseModel | null;
@@ -2282,7 +2284,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               .executeTakeFirst();
             const rows = Number((counted as { n?: unknown } | undefined)?.n ?? 0);
             const label = table.labelPlural ?? table.label;
-            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? label : (pickLabel(label, locale) ?? table.ref), rows });
+            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? (labelFor(edits, label, label) ?? label) : (labelIn(edits, label, locale) ?? table.ref), rows });
           }
         }
         // The people every one of whose roles is of this part alone, or of parts already off.
@@ -2303,7 +2305,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         }
         return {
           id: module.id,
-          label: pickLabel(module.label, locale) ?? module.id,
+          label: labelIn(edits, module.label, locale) ?? module.id,
           open,
           rules: (await automationsRepo(deps.meta).listManagedBy(key, connectionId)).filter((rule) => rule.enabled && rule.module === module.id).length,
           pages: (document.pages ?? []).filter((page) => page.module === module.id).length,
@@ -2365,13 +2367,14 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         if (shipped.length === 0) return { rules: [] };
         const locale = await readerLocale(request);
         const parts = (await loadAppParts(deps.meta, [key])).get(row.row.id);
+        const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
         const stored = new Map((await automationsRepo(deps.meta).listManagedBy(key, row.row.connectionId)).map((rule) => [rule.templateKey, rule] as const));
         return {
           rules: shipped
             .filter((rule) => rule.module === undefined || parts === undefined || !parts.off.has(rule.module))
             .map((rule) => ({
               key: rule.key,
-              name: typeof rule.name === 'string' ? rule.name : (pickLabel(rule.name, locale) ?? rule.key),
+              name: (typeof rule.name === 'string' ? labelFor(edits, rule.name, rule.name) : labelIn(edits, rule.name, locale)) ?? rule.key,
               on: stored.get(rule.key)?.enabled === true,
             })),
         };

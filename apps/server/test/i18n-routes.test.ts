@@ -178,6 +178,29 @@ describe('i18n routes', () => {
     expect(bundle.json().overrides).toEqual({ 'account.title': 'Mein Konto' });
   });
 
+  it("serves a package's changed words for one part, the install's own over every install's", async () => {
+    const repo = translationsRepo(t.meta);
+    await repo.upsertMany([
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'list.title', value: 'Formulare' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'list.empty', value: 'Noch keine' },
+      { scope: 'addon:forms', install: 'forms~b', locale: 'de_DE', namespace: 'staff', key: 'list.title', value: 'Umfragen' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'customer', key: 'submit', value: 'Senden' },
+    ]);
+    const get = (url: string) => t.app.inject({ method: 'GET', url, headers: asUser(t.viewer) });
+    const every = await get('/api/v1/i18n/bundle/de_DE/staff?scope=addon%3Aforms');
+    expect(every.statusCode, every.body).toBe(200);
+    expect(every.json().overrides).toEqual({ 'list.title': 'Formulare', 'list.empty': 'Noch keine' });
+    expect(every.json().version).toBeGreaterThan(0);
+    const one = await get('/api/v1/i18n/bundle/de_DE/staff?scope=addon%3Aforms&install=forms~b');
+    expect(one.json().overrides).toEqual({ 'list.title': 'Umfragen', 'list.empty': 'Noch keine' });
+    // The core's words are untouched by a package's.
+    expect((await get('/api/v1/i18n/bundle/de_DE/common')).json().overrides).toEqual({});
+    // A part without a package, a package without a part, and a scope naming nothing are refused.
+    expect((await get('/api/v1/i18n/bundle/de_DE/staff')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/bundle/de_DE/common?scope=addon%3Aforms')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/bundle/de_DE/staff?scope=nothing')).statusCode).toBe(422);
+  });
+
   it('resets to the built-in with a hard delete and bumps again', async () => {
     await put({ ...KEY, value: 'Mein Konto' });
     const res = await t.app.inject({

@@ -56,7 +56,8 @@ import { PRIVACY_EXPORT_REF, logOpens } from '../../crud/read-log-door.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
-import { pickLabel } from '../../i18n/bcp47.js';
+import { grantKeyOf } from '../../installs/resolve.js';
+import { labelEdits, type LabelEdits, labelFor, labelIn, packageScope } from '../../i18n/label-for.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -210,8 +211,9 @@ interface TableWords {
 }
 
 /** The manifest's word for `rows` of a table, in `locale`: its one-row label for one, its plural otherwise. */
-function countLabel(table: TableWords | undefined, rows: number | null, locale: string): string | undefined {
-  const words = (value: unknown): string | undefined => (typeof value === 'string' ? value : value !== null && typeof value === 'object' ? pickLabel(value as Record<string, string>, locale) : undefined);
+function countLabel(table: TableWords | undefined, rows: number | null, locale: string, edits: LabelEdits): string | undefined {
+  const words = (value: unknown): string | undefined =>
+    typeof value === 'string' ? labelFor(edits, value, value) : value !== null && typeof value === 'object' ? labelIn(edits, value as Record<string, string>, locale) : undefined;
   if (table === undefined) return undefined;
   return rows === 1 ? words(table.label) : (words(table.labelPlural) ?? words(table.label));
 }
@@ -253,13 +255,13 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     };
 
     /** The installed apps that declare record classes, on their databases. */
-    async function classApps(): Promise<{ app: string; name: unknown; connectionId: string; classes: readonly RecordClass[]; tables: readonly TableWords[] }[]> {
+    async function classApps(): Promise<{ app: string; install: string; name: unknown; connectionId: string; classes: readonly RecordClass[]; tables: readonly TableWords[] }[]> {
       const installed = await manifestsRepo(meta, crypto).list('app');
       return installed.flatMap((entry) => {
         const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown; requiredSchema?: { tables?: readonly TableWords[] } };
         return entry.row.connectionId === null || document.recordClasses === undefined
           ? []
-          : [{ app: entry.row.manifestKey, name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses, tables: document.requiredSchema?.tables ?? [] }];
+          : [{ app: entry.row.manifestKey, install: grantKeyOf(entry.row), name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses, tables: document.requiredSchema?.tables ?? [] }];
       });
     }
 
@@ -272,6 +274,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const apps = [];
       const locale = await recipientLocale(meta, request.apiKeyPrincipal != null ? null : ((request as unknown as { user?: { id?: string } }).user?.id ?? null));
       for (const one of await classApps()) {
+        const edits = await labelEdits(meta, packageScope('app', one.app), one.install, locale);
         const classes = [];
         for (const entry of one.classes) {
           const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
@@ -289,7 +292,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             keep,
             changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
             // A count says its rows in the reader's language: "1 letter", "2 letters".
-            counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale) ?? count.label })),
+            counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale, edits) ?? count.label })),
             firstDue: figures.firstDue,
             logged: figures.logged,
           });

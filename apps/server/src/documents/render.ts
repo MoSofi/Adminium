@@ -88,6 +88,8 @@ import {
   type RecordRef,
 } from '@adminium/meta';
 
+import { packageScope, packageWords } from '../i18n/label-for.js';
+
 import type { RecordFilter } from '../crud/filters.js';
 import type { FileStore } from '../files/store.js';
 import { providerByKey, providersFor, type AddOnRuntimeState } from '../add-ons/runtime.js';
@@ -463,6 +465,16 @@ export function reuseKeyOf(profile: DocumentProfile, parts: Record<string, unkno
  * is scoped to `kind = 'upload'`, so a document's file is not swept away for
  * never having been attached to anything.
  */
+/**
+ * The words people changed for the rendering add-on in the document's
+ * language, as a provider reads them (`RenderInput.words`): none when nobody
+ * changed any, so an unchanged render is the same call as before.
+ */
+async function wordsFor(meta: MetaDb, addOnKey: string, locale: string): Promise<{ words?: Record<string, string> }> {
+  const words = await packageWords(meta, packageScope('add-on', addOnKey), '', locale, ['shared', 'customer'], 'public');
+  return Object.keys(words).length === 0 ? {} : { words };
+}
+
 async function storeRendered(
   deps: RenderDeps,
   produced: readonly RenderedDocument[],
@@ -783,7 +795,7 @@ async function renderCore(
     if (once.missing.length > 0) return { status: 'failed', document: null, error: `unmapped or empty: ${once.missing.join(', ')}` };
     let produced: unknown;
     try {
-      produced = await provider.render({ kind: profile.kind, subject: once.subject, formats, paper, settings });
+      produced = await provider.render({ kind: profile.kind, subject: once.subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, once.subject.locale)) });
     } catch (cause) {
       return { status: 'failed', document: null, error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -821,7 +833,7 @@ async function renderCore(
   const draw = async (subject: typeof built.subject): Promise<{ produced: RenderedDocument[] } | { error: string }> => {
     let produced: unknown;
     try {
-      produced = await provider.render({ kind: profile.kind, subject, formats, paper, settings });
+      produced = await provider.render({ kind: profile.kind, subject, formats, paper, settings, ...(await wordsFor(deps.meta, profile.addOnKey, subject.locale)) });
     } catch (cause) {
       return { error: cause instanceof Error ? cause.message : String(cause) };
     }
@@ -1043,6 +1055,7 @@ export async function renderIntent(
       settings: await deps.settingsFor(addOnKey, { installId: null, connectionId: request.connectionId }),
       formats,
       paper,
+      ...(await wordsFor(deps.meta, addOnKey, built.subject.locale)),
     });
   } catch (cause) {
     const error = cause instanceof Error ? cause.message : String(cause);

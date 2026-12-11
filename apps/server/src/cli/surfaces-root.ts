@@ -24,7 +24,7 @@
  * API-only boot — never a crash.
  */
 
-import { pickLabel } from '../i18n/bcp47.js';
+import { labelIn, NO_EDITS, type LabelEdits } from '../i18n/label-for.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -178,8 +178,8 @@ export function parseSurfaceManifest(raw: string): SurfaceManifest | null {
  * and a `surface.json` is keyed `de-DE`; looking one up with the other missed
  * every time, so every hosted-app label came out in English.
  */
-export function resolveLabel(labels: Record<string, string>, locale: string): string {
-  return pickLabel(labels, locale) ?? '';
+export function resolveLabel(labels: Record<string, string>, locale: string, edits: LabelEdits = NO_EDITS): string {
+  return labelIn(edits, labels, locale) ?? '';
 }
 
 /** Root of the hosted-surface URL space. Free of any dashboard route. */

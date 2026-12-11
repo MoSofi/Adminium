@@ -123,6 +123,7 @@ The session `useStaff()` gives:
 | `remove(table, id)` | Deletes a row |
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](#whether-a-rule-is-switched-on) |
 | `landingPages()` | This copy's Landing pages, drafts included, and where the dashboard opens each: see [below](#the-copys-landing-pages) |
+| `translations(part, tag)` | The words people changed for the app on this server, in one language: see [below](#words-people-changed) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
 | `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the server's when they chose none. See [below](#the-persons-language-and-look) |
@@ -752,3 +753,19 @@ import { en } from '@adminiumjs/adminium/side';
 
 `en()` returns the text unchanged. It is a mark, so that the day the app gains a second language
 every string to translate is found by searching for `en(`.
+
+### Words people changed
+
+People who run a server can change an app's words there (from Adminium 0.3.99). Read their changes over
+your own words with `translations(part, tag)`, on the staff session or the customer config:
+
+```tsx
+const changed = await staff.translations('staff', 'de-DE');
+const say = (key: string, own: string) => changed[key] ?? own;
+```
+
+It answers a map of your keys to what was written, for one part of the app's words (`staff`, `customer`,
+`shared`, `manifest`: see [Package words](/guides/package-words/)) in one language. A staff screen reads the
+`staff`, `shared` and `manifest` parts; a customer side reads `customer` and `shared`, and never a machine
+draft nobody approved. Each part is asked once per page. The map is empty when nobody changed a word, on an
+older server, in sample mode and with a key of your own, so your own words stand.

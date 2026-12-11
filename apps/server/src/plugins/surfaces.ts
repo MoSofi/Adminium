@@ -66,6 +66,7 @@ import {
   keyStaffBinding,
   publicKeysRepo,
   readJson,
+  readScopeVersion,
   rolesRepo,
   sessionsRepo,
   settingsRepo,
@@ -73,7 +74,6 @@ import {
   type DsnCrypto,
   type MetaDb,
   userPrefsRepo,
-  roleNameFor,
 } from '@adminium/meta';
 
 import { embedOfDocument, type Manifest } from '@adminium/manifest';
@@ -92,7 +92,8 @@ import { storedPublicOrigin } from '../email/door-reach.js';
 import { withPageHead } from '../surfaces/page-head.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
-import { bcp47, sameLanguage } from '../i18n/bcp47.js';
+import { bcp47 } from '../i18n/bcp47.js';
+import { packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
 import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { openPublishableKey, storedPageKey } from '../public-api/keys.js';
@@ -134,6 +135,12 @@ import { appDoor } from '../views/counter.js';
 
 /** The folder a shop's own skin files are served under, beside its customer mount. */
 export const SKIN_FOLDER = '_skin';
+
+/** Where a side reads the words people changed for its app (`<mount>_words/<part>/<tag>.json`). */
+export const WORDS_FOLDER = '_words';
+/** The parts of an app's words a customer side is served; a staff side is served the staff parts. */
+const CUSTOMER_WORD_PARTS = ['customer', 'shared'] as const;
+const STAFF_WORD_PARTS = ['staff', 'shared', 'manifest'] as const;
 
 /** Where the script-free "not available" page's Sign out posts. */
 export const SURFACE_SIGN_OUT_PATH = '/surface-sign-out';
@@ -1012,6 +1019,58 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * gets the same 404 envelope it always got.
      */
     /**
+     * THE WORDS PEOPLE CHANGED FOR THIS APP, one part in one language:
+     * `<mount>_words/<part>/<tag>.json`, a flat map of the app's keys to what
+     * was written here, the edit for this install over the one for every
+     * install. Asked for only after the side's gate let the request in, at
+     * whichever address the config was (`surface-config.json` names the
+     * folder). A customer side reads only the parts a customer sees, and never
+     * an AI draft nobody approved; a staff side reads the staff parts. Under
+     * `?v=` naming the current version the answer is kept for good: the
+     * config names a new version as soon as a word changes.
+     */
+    async function wordsReply(
+      settings: SurfaceSettings,
+      appKey: string,
+      side: SurfaceSide,
+      slug: string | null,
+      rest: string,
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<FastifyReply | null> {
+      if (!rest.startsWith(WORDS_FOLDER + '/')) return null;
+      const missing = () => reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const named = /^_words\/([a-z]{1,16})\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3})\.json$/.exec(rest);
+      const parts: readonly string[] = side === 'customer' ? CUSTOMER_WORD_PARTS : STAFF_WORD_PARTS;
+      if (named === null || !parts.includes(named[1]!) || opts.metaDb === undefined) return missing();
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+      const scope = packageScope('app', appKey);
+      const words = await packageWords(opts.metaDb, scope, grant, named[2]!, [named[1]!], side === 'customer' ? 'public' : 'staff');
+      const asked = (request.query as { v?: unknown } | undefined)?.v;
+      const current = typeof asked === 'string' && asked === String(await readScopeVersion(opts.metaDb.db, scope));
+      return reply
+        .header('content-type', 'application/json; charset=utf-8')
+        .header('x-content-type-options', 'nosniff')
+        .header('cache-control', current ? `${side === 'customer' ? 'public' : 'private'}, max-age=31536000, immutable` : 'no-cache')
+        .send(words);
+    }
+
+    /**
+     * Where the config names the words: the mount the config was asked at,
+     * either side. Not named while nobody has changed a word of the app's (its
+     * version is still 0): the side then asks for nothing.
+     */
+    async function wordsEntry(settings: SurfaceSettings, appKey: string, side: SurfaceSide, slug: string | null, request: FastifyRequest): Promise<{ translations?: { v: number; base: string } }> {
+      if (opts.metaDb === undefined) return {};
+      const v = await readScopeVersion(opts.metaDb.db, packageScope('app', appKey));
+      if (v === 0) return {};
+      const mapped = domainMappingFor(settings, request.host, normalizeHost);
+      const mount = mapped !== null && mapped.appKey === appKey && mapped.side === side ? '/' : slug === null ? `/apps/${appKey}/${side}/` : `/apps/${appKey}/${slug}/${side}/`;
+      return { translations: { v, base: `${mount}${WORDS_FOLDER}/` } };
+    }
+
+    /**
      * The `surface-config.json` document for one mount, or null when this
      * server cannot answer (no meta store wired).
      *
@@ -1119,6 +1178,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           ...(tables === null ? {} : { tables }),
           ...(values === null ? {} : { settings: values }),
           ...(await partsOf(appKey, install?.id ?? null)),
+          ...(await wordsEntry(settings, appKey, 'staff', slug, request)),
           ...(venue === null
             ? {}
             : { timezone: venue.timezone, timezoneSource: venue.timezoneSource, currency: venue.currency }),
@@ -1236,6 +1296,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(tables === null ? {} : { tables }),
         ...(values === null ? {} : { settings: values }),
         ...(await partsOf(appKey, install?.id ?? null)),
+        ...(await wordsEntry(settings, appKey, 'customer', slug, request)),
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
         ...(skin === null ? {} : { skin }),
@@ -1472,9 +1533,9 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       }
       // Each role under its name in the reader's language, while the owner has not renamed it.
       const locale = (await userPrefsRepo(metaDb).resolve(userId)).locale;
-      const roles = (await rolesRepo(metaDb).rolesForUser(userId))
-        .filter((role) => role.appKey === appKey)
-        .map((role) => ({ slug: role.slug, name: roleNameFor(role, (names) => sameLanguage(names, locale)) }));
+      const own = (await rolesRepo(metaDb).rolesForUser(userId)).filter((role) => role.appKey === appKey);
+      const ownNames = await roleNamesFor(metaDb, own, locale);
+      const roles = own.map((role) => ({ slug: role.slug, name: ownNames.get(role.id) ?? role.name }));
       return { tables: grants, roles };
     }
 
@@ -1953,6 +2014,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * The app cannot work out which INSTANCE a host is for — it never sees
        * the mapping — so this is the only place that answer can come from.
        */
+      if (path.startsWith(`/${WORDS_FOLDER}/`)) {
+        const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+        const answered = await wordsReply(settings, surface.appKey, surface.side, domainMappingFor(settings, request.host, normalizeHost)?.instance ?? null, path.slice(1), request, reply);
+        if (answered !== null) return answered;
+      }
       if (path === '/surface-config.json') {
         const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
         const mapping = domainMappingFor(settings, request.host, normalizeHost);
@@ -2010,6 +2076,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       void reply.header('referrer-policy', 'no-referrer');
       if (await app.surfaceGate(surface, request, reply, parsed.slug)) return reply;
 
+      const words = await wordsReply(settings, parsed.appKey, parsed.side, parsed.slug, parsed.rest, request, reply);
+      if (words !== null) return words;
       if (parsed.rest === 'surface-config.json') {
         void reply.header('cache-control', 'no-store');
         const doc = await configFor(settings, parsed.appKey, parsed.side, parsed.slug, request);
@@ -2090,6 +2158,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           return reply.send({ build: opts.devBuild(parsed.appKey) });
         }
 
+        if (parsed.rest.startsWith(`${WORDS_FOLDER}/`)) {
+          const answered = await wordsReply((await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS, parsed.appKey, parsed.side, null, parsed.rest, request, reply);
+          if (answered !== null) return answered;
+        }
         if (parsed.rest === 'surface-config.json') {
           void reply.header('cache-control', 'no-store');
           const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
@@ -2156,6 +2228,15 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
             });
             void reply.header('cache-control', 'no-store');
             return doc;
+          });
+        }
+
+        // The words people changed for the app, ahead of the static wildcard: one answer at every mount.
+        if (opts.metaDb !== undefined) {
+          scope.get(`${surface.prefix}/${WORDS_FOLDER}/*`, async (request, reply) => {
+            const rest = pathOf(request.url).slice(surface.prefix.length + 1);
+            const answered = await wordsReply((await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS, surface.appKey, surface.side, null, rest, request, reply);
+            return answered ?? reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
           });
         }
 

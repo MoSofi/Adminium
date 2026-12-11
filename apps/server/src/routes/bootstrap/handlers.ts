@@ -17,7 +17,8 @@
  * makes before a direct run.
  */
 import { visibleWorkspaces } from '../../workspaces/visibility.js';
-import { bcp47, pickLabel, readerWords } from '../../i18n/bcp47.js';
+import { bcp47 } from '../../i18n/bcp47.js';
+import { keyedFallback, labelEdits, type LabelEdits, labelIn, NO_EDITS, packageScope } from '../../i18n/label-for.js';
 import type { FastifyRequest } from 'fastify';
 import {
   inIdOrder,
@@ -549,6 +550,8 @@ export async function buildNavLinkItems(input: {
   /** Whether a part of the install `app` is on: each copy answers to its own switches. */
   partIsOn: (app: SectionApp, module: string | undefined) => boolean;
   locale: string;
+  /** The words people changed for each install, by its key ({@link SectionApp.key}). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): Promise<Map<string, { group: string | null; item: BootstrapNavItem }[]>> {
   const out = new Map<string, { group: string | null; item: BootstrapNavItem }[]>();
   for (const app of input.apps) {
@@ -572,7 +575,7 @@ export async function buildNavLinkItems(input: {
           pageId: `link:${link.ref}`,
           slug: '',
           labelKey: `nav.link.${app.key}.${link.ref}`,
-          fallback: pickLabel(link.label, input.locale) ?? link.label['en-US'] ?? link.ref,
+          fallback: labelIn(input.edits?.get(app.key) ?? NO_EDITS, link.label, input.locale) ?? link.label['en-US'] ?? link.ref,
           icon: link.nav.icon,
           order: link.nav.order,
           // The install's own database: the entry belongs to that copy of the app.
@@ -614,6 +617,8 @@ export function buildAppSections(input: {
   hiddenNav?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Each app's entries that are not pages, as this reader gets them ({@link buildNavLinkItems}). */
   links?: ReadonlyMap<string, readonly { group: string | null; item: BootstrapNavItem }[]> | undefined;
+  /** The words people changed for each install, by its key ({@link SectionApp.key}). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): BootstrapAppSection[] {
   const out: BootstrapAppSection[] = [];
   for (const app of input.apps) {
@@ -628,7 +633,7 @@ export function buildAppSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = pages.filter((page) => page.group === group.key).map((page) => page.item);
-      if (items.length > 0) groups.push({ key: group.key, label: pickLabel(group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(app.key) ?? NO_EDITS, group.label, input.locale) ?? group.key, items });
     }
 
     // The install's own staff screens: the bare mount, or (a later install) its instance.
@@ -664,7 +669,7 @@ export function buildAppSections(input: {
           items: (surface.manifest?.nav ?? []).filter((item) => input.hiddenNav?.get(app.key)?.has(item.id) !== true).map((item) => ({
             id: item.id,
             path: item.path,
-            label: resolveLabel(item.labels, input.locale),
+            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key)),
             ...(item.icon === undefined ? {} : { icon: item.icon }),
             ...(item.persona === undefined ? {} : { persona: item.persona }),
           })),
@@ -872,7 +877,7 @@ export function buildAddOnNav(
         addOnKey,
         ref: page.ref,
         labelKey: page.title.key,
-        fallback: readerWords(page.titles, locale) ?? page.title.fallback,
+        fallback: keyedFallback(page.titles, locale) ?? page.title.fallback,
         icon: page.icon,
         client: page.client,
         group: page.nav?.group ?? DEFAULT_NAV_GROUP,
@@ -893,7 +898,7 @@ export function buildAddOnNav(
       declared.push({
         key: group.key,
         labelKey: group.label.key,
-        fallback: readerWords(group.labels, locale) ?? group.label.fallback,
+        fallback: keyedFallback(group.labels, locale) ?? group.label.fallback,
         order: group.order,
         addOnKey,
       });
@@ -937,6 +942,8 @@ export function buildAddOnSections(input: {
   /** The pages of code this reader is told about, as `buildAddOnNav` listed them. */
   codePages: readonly BootstrapAddOnPage[];
   locale: string;
+  /** The words people changed for each install, by its address (`<key>~<slug>` for a later copy). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): BootstrapAppSection[] {
   const out: BootstrapAppSection[] = [];
   const copiesOf = (key: string): number => input.addOns.filter((other) => other.key === key).length;
@@ -977,7 +984,7 @@ export function buildAddOnSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = rows.filter((row) => row.group === group.key).map((row) => row.item);
-      if (items.length > 0) groups.push({ key: group.key, label: pickLabel(group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(address) ?? NO_EDITS, group.label, input.locale) ?? group.key, items });
     }
     if (groups.length === 0) continue;
     out.push({
@@ -1226,6 +1233,8 @@ export async function bootstrapHandler(
    * server names: a dashboard screen narrowed to the app, for somebody who may
    * open that screen, or the app's staff side, for somebody who may open it.
    */
+  // The words people changed for each app, read once per install for this reader.
+  const edits = new Map(await Promise.all(sectionApps.map(async (app) => [app.key, await labelEdits(ctx.meta, packageScope('app', app.appKey ?? app.key), app.key, prefs.locale)] as const)));
   const linkParts = await loadAppParts(ctx.meta, [...new Set(sectionApps.filter((app) => (app.navLinks ?? []).some((link) => link.module !== undefined)).map((app) => app.appKey ?? app.key))]);
   const links = await buildNavLinkItems({
     apps: sectionApps,
@@ -1242,6 +1251,7 @@ export async function bootstrapHandler(
     },
     partIsOn: (app, module) => partIsOn(partsOfOwner(linkParts, app.appKey ?? app.key, { installId: app.installId ?? null, connectionId: app.connectionId ?? null }), module),
     locale: prefs.locale,
+    edits,
   });
   // A harness that mounts this route without the core plugin shows no map.
   const maps = request.server.hasDecorator('maps') ? await request.server.maps.read() : MAPS_OFF;
@@ -1258,9 +1268,16 @@ export async function bootstrapHandler(
       mayOpenStaff,
       hiddenNav,
       links,
+      edits,
     }),
     // After the apps: an add-on is what an app is extended with.
-    ...buildAddOnSections({ addOns: sectionAddOns, appItems, codePages: addOnNav.pages, locale: prefs.locale }),
+    ...buildAddOnSections({
+      addOns: sectionAddOns,
+      appItems,
+      codePages: addOnNav.pages,
+      locale: prefs.locale,
+      edits: new Map(await Promise.all(sectionAddOns.map(async (addOn) => [addOn.address ?? addOn.key, await labelEdits(ctx.meta, packageScope('add-on', addOn.key), addOn.address ?? addOn.key, prefs.locale)] as const))),
+    }),
   ];
   /*
    * THE WORKSPACES THIS PERSON SEES: a page of one of its databases, or the

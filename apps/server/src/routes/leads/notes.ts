@@ -32,7 +32,7 @@ import { readAsPerson } from '../../crud/as-person.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import { readInstant } from '../../crud/moments.js';
 import { NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
-import { readerWords } from '../../i18n/bcp47.js';
+import { keyedFallback } from '../../i18n/label-for.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { installReachOf } from '../../installs/reach.js';
 import { rememberInstall, rememberedInstall, resolveInstall, selectorOf } from '../../installs/resolve.js';
@@ -85,7 +85,7 @@ export type LeadNotesReply = z.infer<typeof notesReply>;
 export function sourceLabel(manifest: Parameters<typeof sourcesOf>[0], source: string, locale: string): { label: string; labelKey: string | null } {
   const entry = sourcesOf(manifest).find((one) => one.id === source);
   if (entry?.label === undefined) return { label: source, labelKey: null };
-  return { label: readerWords(entry.labels, locale) ?? entry.label.fallback, labelKey: entry.label.key };
+  return { label: keyedFallback(entry.labels, locale) ?? entry.label.fallback, labelKey: entry.label.key };
 }
 
 /** Registers the notes route on the lead door's plugin (`/api/v1/leads/:key/notes`). */

@@ -56,4 +56,5 @@
 | `references/guides/package-words--the-parts.md` | The parts | 960 |
 | `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
 | `references/guides/package-words--check-it.md` | Check it | 440 |
+| `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 574 |
 | `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |

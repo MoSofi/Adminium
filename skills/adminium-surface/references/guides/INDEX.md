@@ -8,7 +8,7 @@
 | `references/guides/building-a-side--the-folder.md` | The folder | 1269 |
 | `references/guides/building-a-side--the-look.md` | The look | 2448 |
 | `references/guides/building-a-side--the-two-sides-are-not-alike.md` | The two sides are not alike | 792 |
-| `references/guides/building-a-side--a-staff-side.md` | A staff side | 3836 |
+| `references/guides/building-a-side--a-staff-side.md` | A staff side | 4027 |
 | `references/guides/building-a-side--a-staff-side--the-person-s-language-and-look.md` | A staff side — The person's language and look | 1833 |
 | `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
 | `references/guides/building-a-side--a-staff-side--the-copy-s-landing-pages.md` | A staff side — The copy's Landing pages | 3206 |
@@ -22,7 +22,7 @@
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
 | `references/guides/building-a-side--looking-at-a-side-without-adminium.md` | Looking at a side without Adminium | 1224 |
 | `references/guides/building-a-side--what-a-served-screen-may-not-load.md` | What a served screen may not load | 783 |
-| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 481 |
+| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 1376 |
 | `references/guides/from-an-html-site--overview.md` | An HTML site as a working app | 1482 |
 | `references/guides/from-an-html-site--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1664 |
 | `references/guides/from-an-html-site--the-feature-report-before-the-build.md` | The feature report, before the build | 6158 |

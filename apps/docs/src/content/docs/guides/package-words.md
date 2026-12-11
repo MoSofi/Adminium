@@ -99,6 +99,13 @@ Run it in the package folder. It reads the folder as a server reads it and names
 server uses a package's words only when the check finds no error, and `adminium app pack` packs no folder
 with one. An app's package carries `translations/` at its root.
 
+## Words changed on a server
+
+People who run a server can change a package's words there. Each place reads the changes by itself:
+the dashboard lays them over an add-on's page words and its labels; an app's screens ask for them with
+`translations(part, tag)` (see [Building a side](/guides/apps/building-a-side/#words-people-changed)); and a
+document an add-on draws is handed them as `words` beside its `locale`.
+
 ## Pull the words people changed
 
 People who run a server can change a package's words there. To take their changes into the package:

@@ -67,6 +67,7 @@ import {
   type Page,
 } from '@adminium/meta';
 import type { TablePrivilegeMap } from '@adminium/engine/adapter';
+import { labelEditsOfInstall, NO_EDITS } from '../../i18n/label-for.js';
 
 import {
   ConflictError,
@@ -715,7 +716,8 @@ export function pagesRoutes(deps: PagesRoutesDeps): FastifyPluginAsyncZod {
         const hiddenColumns = source === null || permissions === undefined ? [] : await hiddenColumnsOf(deps.meta, source.connectionId, source.table, permissions);
         // A column marked a yes/no since the page was stored reads as one here too.
         // …and a link is named as its table names its rows today, as the form's picker names them.
-        const yesNo = withLinkNames(withYesNoColumns(withReaderTitle(page.config, reader), columnFacts), columnFacts);
+        const titleEdits = reader === undefined ? NO_EDITS : await labelEditsOfInstall(deps.meta, page.manifestId, reader);
+        const yesNo = withLinkNames(withYesNoColumns(withReaderTitle(page.config, reader, titleEdits), columnFacts), columnFacts);
         // A heading that is still the column's own name is read in the person's language, as the form's field is.
         const typed =
           source === null || columnFacts === null

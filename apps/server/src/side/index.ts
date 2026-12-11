@@ -121,6 +121,39 @@ async function readConfig(base: string, doFetch: Fetch): Promise<{ status: numbe
   }
 }
 
+/** The parts of an app's words: what its staff screens say, its customer pages, both, and its manifest's labels. */
+export type WordsPart = 'staff' | 'customer' | 'shared' | 'manifest';
+
+/**
+ * The words people changed for this app, read from the folder the config names
+ * (`translations: { v, base }`). Each part and language is asked once per page;
+ * none when the server names no folder (an older Adminium), the part is not one
+ * this side is served, or the ask fails: the app's own words then stand.
+ */
+function wordsReaderOf(doc: Record<string, unknown>, doFetch: Fetch): (part: WordsPart, tag: string) => Promise<Record<string, string>> {
+  const named = record(doc['translations']);
+  const base = text(named['base']);
+  const version = typeof named['v'] === 'number' ? named['v'] : null;
+  const asked = new Map<string, Promise<Record<string, string>>>();
+  return (part, tag) => {
+    if (base === null) return Promise.resolve({});
+    const at = `${part}/${tag}`;
+    let held = asked.get(at);
+    if (held === undefined) {
+      held = (async () => {
+        try {
+          const response = await doFetch(`${base}${encodeURIComponent(part)}/${encodeURIComponent(tag)}.json${version === null ? '' : `?v=${version}`}`, { credentials: 'same-origin' });
+          return response.ok ? strings(await response.json()) : {};
+        } catch {
+          return {};
+        }
+      })();
+      asked.set(at, held);
+    }
+    return held;
+  };
+}
+
 // ── running from the project folder ──────────────────────────────────────────
 
 /**
@@ -801,6 +834,13 @@ export interface StaffSession {
    * open it there). Asked of the server each time. Empty in `demo`.
    */
   landingPages(): Promise<StaffLandingPages>;
+  /**
+   * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
+   * 0.3.99: a map of the app's own keys to what was written there, to read over the app's words. Empty when
+   * nobody changed any, on an older Adminium and in `demo`. A staff screen is served the `staff`, `shared` and
+   * `manifest` parts.
+   */
+  translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
 }
 
 /** One rule the app ships: its key in the manifest, its name in the reader's language, and its switch. */
@@ -986,6 +1026,7 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
         return { key: text(rule['key']) ?? '', name: text(rule['name']) ?? '', on: rule['on'] === true };
       });
     },
+    translations: wordsReaderOf(doc, doFetch),
     async landingPages() {
       const data = record(record(await read(`/api/v1/apps/${encodeURIComponent(APP_KEY)}/landing-pages`))['data']);
       const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
@@ -1071,6 +1112,7 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     rules: async () => [],
     // No Adminium behind it: no pages add-on either.
     landingPages: async () => ({ addOns: [], pages: [] }),
+    translations: async () => ({}),
   };
   return session;
 }
@@ -1151,6 +1193,12 @@ export interface CustomerConfig {
   tables: Record<string, string>;
   appName: string | null;
   settings: Record<string, unknown>;
+  /**
+   * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
+   * 0.3.99: the `customer` and `shared` parts, as a map of the app's own keys to what was written there.
+   * Empty when nobody changed any, on an older Adminium, and with a key of your own.
+   */
+  translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
 }
 
 /**
@@ -1160,7 +1208,7 @@ export interface CustomerConfig {
  */
 export async function connectCustomer(options: ConnectOptions & { baseUrl?: string; publishableKey?: string } = {}): Promise<CustomerConfig> {
   if (text(options.baseUrl) !== null && text(options.publishableKey) !== null) {
-    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {} };
+    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {}, translations: async () => ({}) };
   }
   const doFetch: Fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const { status, doc } = await readConfig(mountBase(options.pathname, APP_KEY, 'customer'), doFetch);
@@ -1182,6 +1230,7 @@ export async function connectCustomer(options: ConnectOptions & { baseUrl?: stri
     tables: strings(doc['tables']),
     appName: text(doc['appName']),
     settings: record(doc['settings']),
+    translations: wordsReaderOf(doc, doFetch),
   };
 }
 

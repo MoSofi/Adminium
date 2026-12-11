@@ -23,7 +23,7 @@
  * a setting's name (a role's): no address of a person, no member of a role,
  * nobody who added a website. Everyone else is refused (403).
  */
-import { rolesRepo, roleNameFor, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { rolesRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -36,7 +36,7 @@ import { formsMailBlocked } from '../../forms/mail.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';
 import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { readWebsites } from '../../forms/websites.js';
-import { sameLanguage } from '../../i18n/bcp47.js';
+import { roleNamesFor } from '../../i18n/label-for.js';
 import { privacyNoticeReady } from '../../privacy/business.js';
 
 export interface FormsStaffDeps {
@@ -93,13 +93,14 @@ export async function readDoorStatus(meta: MetaDb, secret: string, reach: FormsR
     rolesRepo(meta).list(),
   ]);
   const locale = request.user === null ? undefined : (await userPrefsRepo(meta).resolve(request.user.id)).locale;
+  const roleNames = locale === undefined ? null : await roleNamesFor(meta, roles, locale);
   return {
     mail: { sends: blocked === null, blocked },
     reach: { state: answer.state, proxyUnchecked: proxyUncheckedOf(reach, request) },
     notice,
     publicOrigin,
     websites: websites.map((website) => website.origin),
-    roles: roles.map((role) => ({ id: role.id, name: locale === undefined ? role.name : roleNameFor(role, (names) => sameLanguage(names, locale)) })),
+    roles: roles.map((role) => ({ id: role.id, name: roleNames?.get(role.id) ?? role.name })),
   };
 }
 

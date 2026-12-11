@@ -21,7 +21,7 @@
  */
 import type { RecordPanel } from '@adminium/add-on-contracts';
 
-import { readerWords } from '../i18n/bcp47.js';
+import { keyedFallback } from '../i18n/label-for.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { addOnPagePermission } from './page-gate.js';
 import type { TabInstalls } from './record-tabs.js';
@@ -102,7 +102,7 @@ export async function recordPanelsFor(
         addOn: on.addOn,
         id: on.panel.id,
         // In the reader's language where the add-on wrote it: the tab is named before any of its code runs.
-        title: readerWords(on.panel.titles, asker.locale ?? 'en-US') ?? on.panel.title.fallback,
+        title: keyedFallback(on.panel.titles, asker.locale ?? 'en-US') ?? on.panel.title.fallback,
         titleKey: on.panel.title.key,
         column: on.column,
         order: on.panel.order ?? 0,

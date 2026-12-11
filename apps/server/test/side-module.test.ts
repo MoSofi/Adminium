@@ -315,6 +315,32 @@ describe('a customer side', () => {
   });
 });
 
+describe('the words people changed for the app', () => {
+  it('reads one part in one language from the folder the config names, once per page, under its version', async () => {
+    const net = scripted({
+      'GET /surface-config.json': () => ({ body: { baseUrl: '', publishableKey: 'adm_pub_test', translations: { v: 7, base: '/_words/' } } }),
+      'GET /_words/customer/de-DE.json?v=7': () => ({ body: { 'cart.title': 'Ihr Korb', odd: 3 } }),
+      'GET /_words/shared/de-DE.json?v=7': () => ({ status: 404, body: { error: { code: 'NOT_FOUND' } } }),
+    });
+    const config = await connectCustomer({ fetch: net.fetch, pathname: '/' });
+    // Only words: anything that is not a string is left out.
+    expect(await config.translations('customer', 'de-DE')).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect(await config.translations('customer', 'de-DE')).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect(net.calls.filter((call) => call.url.startsWith('/_words/customer/'))).toHaveLength(1);
+    // A part it may not read, or a failed ask: the app's own words stand.
+    expect(await config.translations('shared', 'de-DE')).toEqual({});
+  });
+
+  it('asks for nothing when the server names no folder, or with a key of its own', async () => {
+    const net = scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) });
+    const staff = await connectStaff({ fetch: net.fetch, pathname: '/' });
+    expect(await staff.translations('staff', 'de-DE')).toEqual({});
+    const own = await connectCustomer({ fetch: net.fetch, baseUrl: 'https://admin.example.com', publishableKey: 'adm_pub_x' });
+    expect(await own.translations('customer', 'de-DE')).toEqual({});
+    expect(net.calls.map((call) => call.url)).toEqual(['/surface-config.json']);
+  });
+});
+
 describe('sample rows held in memory', () => {
   it('lists, adds, changes and removes, saving nothing', async () => {
     const staff = demoStaff(sampleRows({ tables: [{ ref: 'items', rows: [{ title: 'A', status: 'open' }, { title: 'B', '@label': 'b', odd: { '@slot': 'x' } }] }] }));

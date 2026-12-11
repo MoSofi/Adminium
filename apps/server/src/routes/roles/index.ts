@@ -14,10 +14,10 @@
  * `rbac`-category audit entry (dotted verb + resource — anatomy). Nobody hands
  * out power they do not hold (`role-giving.ts`).
  */
-import { sameLanguage } from '../../i18n/bcp47.js';
+import { roleNamesFor } from '../../i18n/label-for.js';
 import { loadAppParts, roleIsOffered } from '../../rbac/app-parts.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { passwordResetsRepo, permissionsRepo, rolesRepo, rowReachList, usersRepo, type Role, type TableActions, type ReadLimit, type RowLimit, type UpdateLimit, roleNameFor, userPrefsRepo } from '@adminium/meta';
+import { passwordResetsRepo, permissionsRepo, rolesRepo, rowReachList, usersRepo, type Role, type TableActions, type ReadLimit, type RowLimit, type UpdateLimit, userPrefsRepo } from '@adminium/meta';
 
 import { ConflictError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import {
@@ -52,12 +52,13 @@ import {
   type RoleDto,
 } from './schema.js';
 
-function toDto(role: Role, locale?: string): RoleDto {
+/** `name`: the role's name for the reader (`roleNamesFor`); the stored name when there is no reader. */
+function toDto(role: Role, name?: string): RoleDto {
   return {
     id: role.id,
     slug: role.slug,
     // An app's role under its name in the reader's language, until the owner renames it.
-    name: locale === undefined ? role.name : roleNameFor(role, (names) => sameLanguage(names, locale)),
+    name: name ?? role.name,
     description: role.description,
     isBuiltin: role.isBuiltin,
     createdAt: role.createdAt,
@@ -140,9 +141,10 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       // A role of an app's parts is offered while one of them is on: one that is not says so, and is given to nobody new.
       const parts = await loadAppParts(meta, [...new Set(all.flatMap((role) => (role.appKey === null || role.modules === null ? [] : [role.appKey])))]);
       const changeable = await giving.changeable(request, all);
+      const names = locale === undefined ? null : await roleNamesFor(meta, all, locale);
       return {
         roles: all.map((role) => ({
-          ...toDto(role, locale),
+          ...toDto(role, names?.get(role.id)),
           memberCount: countByRole.get(role.id) ?? 0,
           mayChange: changeable.has(role.id),
           ...(role.appKey === null ? {} : { appKey: role.appKey }),

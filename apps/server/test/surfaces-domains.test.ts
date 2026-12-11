@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, settingsRepo } from '@adminium/meta';
+import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, settingsRepo, translationsRepo } from '@adminium/meta';
 
 import type { AdminiumServer } from '../src/app.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
@@ -457,7 +457,7 @@ describe('surface-config.json', () => {
       url: '/apps/clients/staff/surface-config.json',
       headers: { cookie: cookie ?? '' },
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode, res.body).toBe(200);
     expect(res.body).not.toContain('adm_pub_');
     expect(res.json()).toEqual({ connectionId: null, appName: null, ...SIGNED_IN, ...SERVER_CLOCK });
   });
@@ -787,5 +787,63 @@ describe('pagesHostAllows — what a host mapped to the add-on pages serves', ()
     for (const path of ['/', '/login', '/otp', '/forgot', '/reset', '/assets/index.js', '/ws', '/apps/clients/customer/', '/apps', '/api/v1/auth/login', '/api/v1/public/challenge', '/api/v1/bootstrap', '/studio', '/surface-config.json', '/m', '/xforms', '/payments']) {
       expect(pagesHostAllows(path), path).toBe(false);
     }
+  });
+});
+
+describe('the words people changed for an app, read by its sides', () => {
+  const WORDS = [
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'customer', key: 'cart.title', value: 'Ihr Korb' },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'customer', key: 'cart.empty', value: 'Noch leer (Entwurf)', origin: 'ai' as const },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'shared', key: 'save', value: 'Sichern' },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'staff', key: 'desk.title', value: 'Tresen' },
+  ];
+
+  it('names no folder while nothing was changed, and answers an empty map', async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const config = await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } });
+    expect(config.json()).not.toHaveProperty('translations');
+    const empty = await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/customer/de-DE.json' });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual({});
+  });
+
+  it("serves a customer side only a customer's parts and no AI draft, and a staff side its own parts", async () => {
+    const { app } = await build();
+    await translationsRepo(t!.meta).upsertMany(WORDS);
+    const { cookie } = await login(app);
+    const staffConfig = (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { translations: { v: number; base: string } };
+    expect(staffConfig.translations).toEqual({ v: expect.any(Number), base: '/apps/clients/staff/_words/' });
+    const v = staffConfig.translations.v;
+    expect(v).toBeGreaterThan(0);
+
+    const customer = await app.inject({ method: 'GET', url: `/apps/clients/customer/_words/customer/de-DE.json?v=${v}` });
+    expect(customer.statusCode).toBe(200);
+    expect(customer.json()).toEqual({ 'cart.title': 'Ihr Korb' });
+    // Kept for good under the version the config names; asked without it, checked every time.
+    expect(customer.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect((await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/customer/de-DE.json' })).headers['cache-control']).toBe('no-cache');
+    expect((await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/shared/de-DE.json' })).json()).toEqual({ save: 'Sichern' });
+    // A staff part is never a customer's, nor is a name the folder does not hold.
+    for (const url of ['/apps/clients/customer/_words/staff/de-DE.json', '/apps/clients/customer/_words/manifest/de-DE.json', '/apps/clients/customer/_words/customer/../staff.json', '/apps/clients/customer/_words/customer/de-DE.txt']) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
+    }
+
+    // The staff side: behind its sign-in, with the staff part and the AI draft a person can still review.
+    const anonymous = await app.inject({ method: 'GET', url: '/apps/clients/staff/_words/staff/de-DE.json' });
+    expect(anonymous.statusCode).not.toBe(200);
+    const staff = await app.inject({ method: 'GET', url: `/apps/clients/staff/_words/staff/de-DE.json?v=${v}`, headers: { cookie: cookie ?? '' } });
+    expect(staff.json()).toEqual({ 'desk.title': 'Tresen' });
+    expect(staff.headers['cache-control']).toBe('private, max-age=31536000, immutable');
+  });
+
+  it('answers at the root of a host mapped to a side, and names that folder in its config', async () => {
+    const { app } = await build();
+    await translationsRepo(t!.meta).upsertMany(WORDS);
+    await setDomains(t!, { [CUSTOMER_HOST]: { appKey: 'clients', side: 'customer' } });
+    const mapped = await get(app, '/_words/customer/de-DE.json', CUSTOMER_HOST);
+    expect(mapped.statusCode).toBe(200);
+    expect(mapped.json()).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect((await get(app, '/_words/staff/de-DE.json', CUSTOMER_HOST)).statusCode).toBe(404);
   });
 });

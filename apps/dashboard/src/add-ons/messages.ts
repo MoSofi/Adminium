@@ -29,6 +29,8 @@
  * active one would mean re-registering on every language switch — a listener
  * this seam would then have to own.
  */
+import { bumpI18nRevision } from '@adminium/i18n';
+
 import { getI18nInstance, onI18nInstance, t, type I18nInstance } from '../i18n/t.js';
 
 /** Flat, dotted keys per locale tag: `{ 'de-DE': { 'manager.title': '…' } }`. */
@@ -68,9 +70,63 @@ function addTo(i18n: I18nInstance, namespace: string, tag: string, flat: Readonl
   i18n.addResources(tag, namespace, flat);
 }
 
+/**
+ * The words people changed here for each add-on, by namespace and language,
+ * laid over the words the add-on ships. Read for the reader's language when the
+ * add-on hands its words over and again whenever the instance is put in place
+ * (a language switch, a change to the core's words), so a changed word shows
+ * from the add-on page's next open.
+ */
+const edited = new Map<string, Map<string, Readonly<Record<string, string>>>>();
+/** The add-ons whose edits have been asked for since their words came. */
+const asked = new Set<string>();
+
+function applyEdits(i18n: I18nInstance, namespace: string): void {
+  const flat = edited.get(namespace)?.get(i18n.language);
+  if (flat !== undefined && Object.keys(flat).length > 0) addTo(i18n, namespace, i18n.language, flat);
+}
+
+type PackageWordsFetch = (locale: string, scope: string) => Promise<Record<string, string>>;
+
+/** Read over the network, after boot: the module stays out of the first load. */
+let fetchWords: PackageWordsFetch = async (locale, scope) => (await import('../api/i18nBoot.js')).fetchPackageWords(locale, scope);
+
+/** Where a test reads the edits from instead of the server. */
+export function readEditsFrom(fetch: PackageWordsFetch): void {
+  fetchWords = fetch;
+}
+
+/** Fetches an add-on's edits for the instance's language, then lays them over its words if that instance is still the one read. */
+function loadEdits(i18n: I18nInstance, addOnKey: string): void {
+  const namespace = addOnNamespaceFor(addOnKey);
+  const tag = i18n.language;
+  void fetchWords(tag.replaceAll('-', '_'), `addon:${addOnKey}`)
+    .then((flat) => {
+      const before = edited.get(namespace)?.get(tag);
+      let languages = edited.get(namespace);
+      if (languages === undefined) {
+        languages = new Map();
+        edited.set(namespace, languages);
+      }
+      languages.set(tag, flat);
+      const live = getI18nInstance();
+      if (live === null || live.language !== tag) return;
+      // A word set back to the add-on's own: its shipped word again, then what is still changed.
+      const shipped = registered.get(namespace)?.get(tag);
+      if (before !== undefined && shipped !== undefined) addTo(live, namespace, tag, shipped);
+      applyEdits(live, namespace);
+      if (Object.keys(flat).length > 0 || (before !== undefined && Object.keys(before).length > 0)) bumpI18nRevision();
+    })
+    .catch(() => {
+      // Signed out, offline, or a server without package words: the add-on's own words stand.
+    });
+}
+
 onI18nInstance((i18n) => {
   for (const [namespace, languages] of registered) {
     for (const [tag, flat] of languages) addTo(i18n, namespace, tag, flat);
+    applyEdits(i18n, namespace);
+    loadEdits(i18n, namespace.slice('addon.'.length));
   }
 });
 
@@ -86,6 +142,14 @@ export function registerMessages(addOnKey: string, bundles: AddOnMessageBundles)
     if (Object.keys(flat).length === 0) continue;
     languages.set(tag, { ...(languages.get(tag) ?? {}), ...flat });
     if (i18n !== null) addTo(i18n, namespace, tag, flat);
+  }
+  if (i18n !== null) {
+    // The words people changed stay over the add-on's own, however often it hands them over.
+    applyEdits(i18n, namespace);
+    if (!asked.has(namespace)) {
+      asked.add(namespace);
+      loadEdits(i18n, addOnKey);
+    }
   }
   /*
    * With no instance at all — a unit test that never boots i18n — this still
