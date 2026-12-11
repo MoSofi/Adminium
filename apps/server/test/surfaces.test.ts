@@ -23,6 +23,7 @@ import {
 } from '../src/cli/surfaces-root.js';
 import { buildAppSections, buildHostedApps } from '../src/routes/bootstrap/handlers.js';
 import { makeEnv } from './helpers.js';
+import { NO_EDITS } from '../src/i18n/label-for.js';
 
 const DASH_HTML = '<!doctype html><html><body data-app="dashboard"></body></html>';
 const STAFF_HTML = '<!doctype html><html><body data-app="clients-staff"></body></html>';
@@ -246,14 +247,14 @@ describe('surface.json — the build-emitted nav contract', () => {
 
   it('resolves a label to the session locale, falling back to en-US', () => {
     const labels = { 'en-US': 'Home', 'de-DE': 'Start' };
-    expect(resolveLabel(labels, 'de-DE')).toBe('Start');
+    expect(resolveLabel(labels, 'de-DE', NO_EDITS)).toBe('Start');
     // A locale the app does not ship must not render blank.
-    expect(resolveLabel(labels, 'cs-CZ')).toBe('Home');
-    expect(resolveLabel({ 'cs-CZ': 'Přehled' }, 'de-DE')).toBe('Přehled');
+    expect(resolveLabel(labels, 'cs-CZ', NO_EDITS)).toBe('Home');
+    expect(resolveLabel({ 'cs-CZ': 'Přehled' }, 'de-DE', NO_EDITS)).toBe('Přehled');
     // The spelling a user's preference is actually stored in:
     // it missed every key and fell back to English for every reader.
-    expect(resolveLabel(labels, 'de_DE')).toBe('Start');
-    expect(resolveLabel(labels, 'de_AT')).toBe('Start');
+    expect(resolveLabel(labels, 'de_DE', NO_EDITS)).toBe('Start');
+    expect(resolveLabel(labels, 'de_AT', NO_EDITS)).toBe('Start');
   });
 
   it('is discovered and attached, and is null when absent', async () => {
@@ -313,6 +314,13 @@ describe('bootstrap hostedApps', () => {
     expect(buildHostedApps([staffSurface(MANIFEST)], settings, 'de-DE')[0]?.items[0]?.label).toBe(
       'Start',
     );
+  });
+
+  it("reads the nav and the app's name as somebody here changed them, in that language", () => {
+    const edits = new Map([['clients', { scope: 'app:clients', install: 'clients', locale: 'de_DE', words: new Map([['Home', 'Übersicht'], ['Outline', 'Gliederung']]) }]]);
+    const [app] = buildHostedApps([staffSurface(MANIFEST)], NONE, 'de-DE', edits);
+    expect(app?.label).toBe('Gliederung');
+    expect(app?.items[0]?.label).toBe('Übersicht');
   });
 
   it('resolves labels to the session locale', () => {

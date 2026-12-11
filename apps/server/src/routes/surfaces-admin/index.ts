@@ -59,6 +59,7 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 import { normalizeHost } from '../../security/csrf.js';
 import { refuseUnlistedHosts } from '../../trial/operator-hosts.js';
 import { resolveLabel } from '../../cli/surfaces-root.js';
+import { labelEdits, packageScope } from '../../i18n/label-for.js';
 import {
   pagesHomeIssueFor,
   publicOriginHostOf,
@@ -208,7 +209,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
                 row.address,
                 surface.manifest === null
                   ? null
-                  : resolveLabel(surface.manifest.appLabels, locale),
+                  : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(deps.meta, packageScope('app', surface.appKey), surface.appKey, locale)),
               ),
               domains: mapped,
             });

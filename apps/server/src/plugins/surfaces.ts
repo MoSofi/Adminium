@@ -93,7 +93,7 @@ import { withPageHead } from '../surfaces/page-head.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
 import { bcp47 } from '../i18n/bcp47.js';
-import { packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
+import { labelEdits, packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
 import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { openPublishableKey, storedPageKey } from '../public-api/keys.js';
@@ -487,7 +487,7 @@ async function sendMovedPage(
       : (negotiateLocale(request.headers['accept-language']) ?? ((await recipientLocale(meta, null)) as LocaleId));
   const i18n = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const workspace = await settingsRepo(meta).get('branding.appName');
-  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(meta, packageScope('app', surface.appKey), surface.appKey, locale, surface.side === 'customer' ? 'public' : 'staff'));
   const html = renderMovedPage({
     side: surface.side,
     appName: appNameOf(settings, surface.appKey, ownLabel === '' ? null : ownLabel),
@@ -522,7 +522,7 @@ async function sendUnavailablePage(
       ((await recipientLocale(meta, null)) as LocaleId));
   const i18n = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const workspace = await settingsRepo(meta).get('branding.appName');
-  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(meta, packageScope('app', surface.appKey), surface.appKey, locale, surface.side === 'customer' ? 'public' : 'staff'));
   const html = renderUnavailablePage({
     side: surface.side,
     reason,

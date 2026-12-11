@@ -669,7 +669,7 @@ export function buildAppSections(input: {
           items: (surface.manifest?.nav ?? []).filter((item) => input.hiddenNav?.get(app.key)?.has(item.id) !== true).map((item) => ({
             id: item.id,
             path: item.path,
-            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key)),
+            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key) ?? NO_EDITS),
             ...(item.icon === undefined ? {} : { icon: item.icon }),
             ...(item.persona === undefined ? {} : { persona: item.persona }),
           })),
@@ -726,6 +726,8 @@ export function buildHostedApps(
   surfaces: readonly HostedSurface[],
   settings: SurfaceSettings,
   locale: string,
+  /** The words people changed for each app, by its key: its nav and its name read as they wrote them. */
+  edits?: ReadonlyMap<string, LabelEdits>,
 ): BootstrapHostedApp[] {
   const out: BootstrapHostedApp[] = [];
   for (const surface of surfaces) {
@@ -735,17 +737,18 @@ export function buildHostedApps(
     if (availabilityOf(settings, surface.appKey, 'staff') !== 'ok') continue;
     const manifest = surface.manifest;
     if (manifest === null || manifest.nav.length === 0) continue;
+    const changed = edits?.get(surface.appKey);
     const items = manifest.nav.map((item) => ({
       id: item.id,
       path: item.path,
-      label: resolveLabel(item.labels, locale),
+      label: resolveLabel(item.labels, locale, changed ?? NO_EDITS),
       ...(item.icon === undefined ? {} : { icon: item.icon }),
       ...(item.persona === undefined ? {} : { persona: item.persona }),
     }));
     // The operator's name for the app beats the one it was built with, and the
     // sidebar is the most visible place that has to agree with the app's own
     // chrome — both resolve through `appNameOf`.
-    const label = appNameOf(settings, surface.appKey, resolveLabel(manifest.appLabels, locale));
+    const label = appNameOf(settings, surface.appKey, resolveLabel(manifest.appLabels, locale, changed ?? NO_EDITS));
     out.push({ appKey: surface.appKey, label, items });
     /*
      * ONE SECTION PER INSTANCE — the shape the dashboard's own pages
@@ -779,6 +782,8 @@ export function buildUnavailableApps(
   surfaces: readonly HostedSurface[],
   settings: SurfaceSettings,
   locale: string,
+  /** The words people changed for each app, by its key: its name reads as they wrote it. */
+  edits?: ReadonlyMap<string, LabelEdits>,
 ): BootstrapUnavailableApp[] {
   const out: BootstrapUnavailableApp[] = [];
   for (const surface of surfaces) {
@@ -786,7 +791,7 @@ export function buildUnavailableApps(
     const availability = availabilityOf(settings, surface.appKey, 'staff');
     const external = staffPlacementOf(settings, surface.appKey) === 'external';
     if (availability === 'ok' && !external) continue;
-    const own = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+    const own = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, edits?.get(surface.appKey) ?? NO_EDITS);
     const label = appNameOf(settings, surface.appKey, own === '' ? null : own);
     out.push(
       availability === 'ok'
@@ -1196,7 +1201,11 @@ export async function bootstrapHandler(
    * Whose staff screens this reader may open: without `app:<key>:staff`, an
    * app contributes no staff rows and no "open" link, only its pages.
    */
-  const everyHosted = hasSurfaces ? buildHostedApps(request.server.surfaces, placements, prefs.locale) : [];
+  // The words people changed for each staff side's app, every install's: the sidebar carries one set of nav per app.
+  const hostedEdits = hasSurfaces
+    ? new Map(await Promise.all([...new Set(request.server.surfaces.filter((surface) => surface.side === 'staff').map((surface) => surface.appKey))].map(async (appKey) => [appKey, await labelEdits(ctx.meta, packageScope('app', appKey), appKey, prefs.locale)] as const)))
+    : undefined;
+  const everyHosted = hasSurfaces ? buildHostedApps(request.server.surfaces, placements, prefs.locale, hostedEdits) : [];
   const mayOpenStaff = new Set<string>();
   for (const key of new Set([...everyHosted.map((entry) => entry.appKey), ...sectionApps.map((entry) => entry.key)])) {
     if (typeof request.can !== 'function' || (await request.can(`app:${key}:staff`))) mayOpenStaff.add(key);
@@ -1388,7 +1397,7 @@ export async function bootstrapHandler(
       hiddenPages: hidden,
       pausedPages: paused,
       unavailableApps: hasSurfaces
-        ? buildUnavailableApps(request.server.surfaces, placements, prefs.locale)
+        ? buildUnavailableApps(request.server.surfaces, placements, prefs.locale, hostedEdits)
         : [],
       disabledAppPages: disabledApp,
       ...(withheld.length === 0
