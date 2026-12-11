@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4548 entries. */
+/** `namespace:key` — 4555 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -805,6 +805,13 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:settings.notifications.matrixLabel',
   'common:settings.notifications.saveFailed',
   'common:settings.notifications.subtitle',
+  'common:settings.translations.legal.cancel',
+  'common:settings.translations.legal.copy',
+  'common:settings.translations.legal.listLabel',
+  'common:settings.translations.legal.saved',
+  'common:settings.translations.legal.searchPlaceholder',
+  'common:settings.translations.legal.wording',
+  'common:settings.translations.legal.writeTitle',
   'common:settings.translations.locale.added',
   'common:settings.translations.locale.deleteFailed',
   'common:settings.translations.locale.deleted',

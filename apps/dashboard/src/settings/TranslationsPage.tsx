@@ -51,6 +51,7 @@ import {
 } from '../api/i18n.js';
 import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
 import { useCommonWords } from '../i18n/commonWords.js';
+import { LegalWords } from './LegalWords.js';
 import { resyncOverrides } from '../i18n/setup.js';
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
@@ -615,6 +616,7 @@ export function TranslationsPage(): ReactNode {
 
       {managesLanguages ? <LocaleManager locales={locales} onChanged={onChanged} /> : null}
       {locales.length > 0 ? <KeyBrowser locales={locales} /> : null}
+      {locales.length > 0 ? <LegalWords locales={locales} /> : null}
     </PageSurface>
   );
 }

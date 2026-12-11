@@ -164,3 +164,34 @@ export interface FormatFailure {
 export async function fetchFormatErrors(): Promise<{ items: FormatFailure[] }> {
   return api.get<{ items: FormatFailure[] }>('/api/v1/i18n/format-errors');
 }
+
+/** A locked word in one language: `GET /i18n/locked`. */
+export interface LockedWord {
+  key: string;
+  part: string;
+  english: string;
+  /** Locked outright: the language ships the word. */
+  shipped: boolean;
+  /** The word in this language: as it ships where it is locked, else what a person wrote here (null: nobody yet). */
+  value: string | null;
+  /** The word in one language that ships it, checked: a second model beside the English. */
+  checked: { tag: string; name: string; value: string } | null;
+}
+
+export interface LockedWords {
+  language: { tag: string; name: string };
+  /** What a person types before a word is written; null where every word is locked outright. */
+  sentence: string | null;
+  words: LockedWord[];
+}
+
+/** The legal kit's words are kept under this scope, once for every app. */
+export const KIT_LEGAL_SCOPE = 'kit:legal';
+
+export async function fetchLockedWords(scope: string, locale: string): Promise<LockedWords> {
+  return api.get<LockedWords>(`/api/v1/i18n/locked?scope=${encodeURIComponent(scope)}&locale=${encodeURIComponent(locale)}`);
+}
+
+export async function putLockedWord(input: { scope: string; locale: string; key: string; value: string; sentence: string }): Promise<{ ok: true; version: number }> {
+  return api.put<{ ok: true; version: number }>('/api/v1/i18n/locked', input);
+}

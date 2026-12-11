@@ -6,7 +6,7 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -77,6 +77,21 @@ const KEYS_PAGE = {
   ],
 };
 
+const SENTENCE = 'I answer for this legal wording in Kiswahili';
+const LOCKED_SWAHILI = {
+  language: { tag: 'sw-KE', name: 'Kiswahili' },
+  sentence: SENTENCE,
+  words: [
+    { key: 'buttons.order', part: 'shared', english: 'Order with obligation to pay', shipped: false, value: null, checked: { tag: 'de-DE', name: 'Deutsch', value: 'Zahlungspflichtig bestellen' } },
+    { key: 'email.receipt.subject', part: 'shared', english: 'We received your withdrawal', shipped: false, value: 'Tumepokea', checked: null },
+  ],
+};
+const LOCKED_GERMAN = {
+  language: { tag: 'de-DE', name: 'Deutsch' },
+  sentence: null,
+  words: [{ key: 'buttons.order', part: 'shared', english: 'Order with obligation to pay', shipped: true, value: 'Zahlungspflichtig bestellen', checked: { tag: 'fr-FR', name: 'Français', value: 'Commande avec obligation de paiement' } }],
+};
+
 interface Recorded {
   method: string;
   url: string;
@@ -110,6 +125,12 @@ function stubFetch(roles: string[], systemActions?: string[]) {
     }
     if (url.startsWith('/api/v1/i18n/keys') && method === 'DELETE') {
       return Promise.resolve(jsonResponse(200, { ok: true, version: 5, row: null }));
+    }
+    if (url.startsWith('/api/v1/i18n/locked') && method === 'GET') {
+      return Promise.resolve(jsonResponse(200, url.includes('locale=de_DE') ? LOCKED_GERMAN : LOCKED_SWAHILI));
+    }
+    if (url.startsWith('/api/v1/i18n/locked') && method === 'PUT') {
+      return Promise.resolve(jsonResponse(200, { ok: true, version: 7 }));
     }
     if (url.startsWith('/api/v1/i18n/locales') && method === 'PATCH') {
       return Promise.resolve(jsonResponse(200, { ok: true, version: 6, locale: null }));
@@ -166,8 +187,9 @@ describe('/settings/translations', () => {
 
   it('lists the locales, including a custom one, with its override count', async () => {
     await renderPage();
-    expect(await screen.findByText('Kiswahili')).toBeTruthy();
-    expect(screen.getByText('Deutsch')).toBeTruthy();
+    // The language manager's rows; the legal words' picker lists them as options too.
+    expect(await screen.findByText('Kiswahili', { selector: ':not(option)' })).toBeTruthy();
+    expect(screen.getByText('Deutsch', { selector: ':not(option)' })).toBeTruthy();
     // The custom locale is labelled as such — a built-in cannot be deleted and
     // the UI has to make that distinction visible.
     expect(screen.getAllByText(/Custom/).length).toBeGreaterThan(0);
@@ -207,7 +229,7 @@ describe('/settings/translations', () => {
 
   it('turns a language off through PATCH /i18n/locales', async () => {
     const { calls } = await renderPage();
-    await screen.findByText('Kiswahili');
+    await screen.findByText('Kiswahili', { selector: ':not(option)' });
     const offButtons = screen.getAllByRole('button', { name: 'Turn off' });
     await userEvent.click(offButtons[0] as HTMLElement);
 
@@ -215,5 +237,43 @@ describe('/settings/translations', () => {
       const patch = calls.find((c) => c.method === 'PATCH' && c.url.includes('/i18n/locales'));
       expect(patch?.body).toMatchObject({ enabled: false });
     });
+  });
+
+  it('writes a legal word in a new language only once the sentence is typed', async () => {
+    const { calls } = await renderPage();
+    const legal = within(await screen.findByTestId('legal-words'));
+    // A language the kit does not ship comes first: each word may be written.
+    expect(await legal.findByText('Order with obligation to pay')).toBeTruthy();
+    expect(legal.getByText('Not written yet: customers read the English.')).toBeTruthy();
+    expect(legal.getByText('Tumepokea')).toBeTruthy();
+    await userEvent.click(legal.getByRole('button', { name: 'Write it…' }));
+
+    const dialog = within(await screen.findByTestId('locked-word-dialog'));
+    expect(dialog.getByText('Zahlungspflichtig bestellen')).toBeTruthy();
+    expect(dialog.getByTestId('locked-word-sentence').textContent).toBe(SENTENCE);
+    await userEvent.type(dialog.getByTestId('locked-word-value'), 'Agiza kwa wajibu wa kulipa');
+    const save = screen.getByTestId('locked-word-save');
+    expect(save).toHaveProperty('disabled', true);
+    await userEvent.type(dialog.getByTestId('locked-word-typed'), 'I answer for this legal wording in');
+    expect(save).toHaveProperty('disabled', true);
+    await userEvent.type(dialog.getByTestId('locked-word-typed'), ' kiswahili.');
+    expect(save).toHaveProperty('disabled', false);
+    await userEvent.click(save);
+
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === 'PUT' && c.url.includes('/i18n/locked'));
+      expect(put?.body).toEqual({ scope: 'kit:legal', locale: 'sw_KE', key: 'buttons.order', value: 'Agiza kwa wajibu wa kulipa', sentence: 'I answer for this legal wording in kiswahili.' });
+    });
+  });
+
+  it('shows a language the kit ships as locked, with nothing to write', async () => {
+    await renderPage();
+    const legal = within(await screen.findByTestId('legal-words'));
+    await legal.findByText('Not written yet: customers read the English.');
+    await userEvent.selectOptions(legal.getByRole('combobox', { name: 'Language' }), 'de_DE');
+    expect(await legal.findByTestId('legal-words-locked')).toBeTruthy();
+    expect(legal.getByText('Locked in Deutsch.')).toBeTruthy();
+    expect(legal.getByText('Zahlungspflichtig bestellen')).toBeTruthy();
+    expect(legal.queryByRole('button', { name: 'Write it…' })).toBeNull();
   });
 });

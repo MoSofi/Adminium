@@ -10427,6 +10427,122 @@
     "status": "mt",
     "srcHash": "2745debaa64a"
   },
+  "common.settings.translations.legal.audit": {
+    "status": "mt",
+    "srcHash": "5c34a8f305ba"
+  },
+  "common.settings.translations.legal.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "common.settings.translations.legal.change": {
+    "status": "mt",
+    "srcHash": "d907d1176d58"
+  },
+  "common.settings.translations.legal.checked": {
+    "status": "mt",
+    "srcHash": "75e4aedce48f"
+  },
+  "common.settings.translations.legal.copy": {
+    "status": "mt",
+    "srcHash": "7656d6008acd"
+  },
+  "common.settings.translations.legal.count": {
+    "status": "mt",
+    "srcHash": "b4875a7cccca"
+  },
+  "common.settings.translations.legal.english": {
+    "status": "mt",
+    "srcHash": "649df08a448e"
+  },
+  "common.settings.translations.legal.heading": {
+    "status": "mt",
+    "srcHash": "d286c7c0ed75"
+  },
+  "common.settings.translations.legal.help": {
+    "status": "mt",
+    "srcHash": "0bedcca08add"
+  },
+  "common.settings.translations.legal.listLabel": {
+    "status": "mt",
+    "srcHash": "7cbda63a635c"
+  },
+  "common.settings.translations.legal.lockedChip": {
+    "status": "mt",
+    "srcHash": "6f21d40a5ca2"
+  },
+  "common.settings.translations.legal.lockedIn": {
+    "status": "mt",
+    "srcHash": "24d25cfec823"
+  },
+  "common.settings.translations.legal.lockedWhy": {
+    "status": "mt",
+    "srcHash": "7850bebf9544"
+  },
+  "common.settings.translations.legal.matches": {
+    "status": "mt",
+    "srcHash": "9e29fc043f28"
+  },
+  "common.settings.translations.legal.model": {
+    "status": "mt",
+    "srcHash": "7faf6732c44c"
+  },
+  "common.settings.translations.legal.more": {
+    "status": "mt",
+    "srcHash": "25911d48e023"
+  },
+  "common.settings.translations.legal.never": {
+    "status": "mt",
+    "srcHash": "fb5918356f18"
+  },
+  "common.settings.translations.legal.notYet": {
+    "status": "mt",
+    "srcHash": "ebb29855d2db"
+  },
+  "common.settings.translations.legal.save": {
+    "status": "mt",
+    "srcHash": "1b64416b648d"
+  },
+  "common.settings.translations.legal.saved": {
+    "status": "mt",
+    "srcHash": "9eda7e090dd7"
+  },
+  "common.settings.translations.legal.searchPlaceholder": {
+    "status": "mt",
+    "srcHash": "a2dc780e3f0d"
+  },
+  "common.settings.translations.legal.type": {
+    "status": "mt",
+    "srcHash": "78129e856917"
+  },
+  "common.settings.translations.legal.unwritten": {
+    "status": "mt",
+    "srcHash": "abf58cc0330d"
+  },
+  "common.settings.translations.legal.why": {
+    "status": "mt",
+    "srcHash": "aa3b87bb2bbe"
+  },
+  "common.settings.translations.legal.whyLocked": {
+    "status": "mt",
+    "srcHash": "3c9df15e880e"
+  },
+  "common.settings.translations.legal.whyLockedText": {
+    "status": "mt",
+    "srcHash": "e436c555533e"
+  },
+  "common.settings.translations.legal.wording": {
+    "status": "mt",
+    "srcHash": "becebbc94091"
+  },
+  "common.settings.translations.legal.write": {
+    "status": "mt",
+    "srcHash": "980eb6b4ab1a"
+  },
+  "common.settings.translations.legal.writeTitle": {
+    "status": "mt",
+    "srcHash": "0ef3e3ac02a7"
+  },
   "common.settings.translations.loading": {
     "status": "mt",
     "srcHash": "947597c99646"
