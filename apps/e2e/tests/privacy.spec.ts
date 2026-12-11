@@ -264,9 +264,10 @@ test('a person’s data: find, download (the file arrives), erase, keeping', asy
   await page.goto('/studio/privacy?tab=keeping');
   const keeping = page.getByTestId('privacy-keeping');
   await expect(keeping.getByRole('rowheader')).toHaveText(['Consent history', 'Do-not-email list', 'View counts', 'Pages a visitor saw']);
-  // Tracking's two rows are a choice of months, at their defaults.
-  await expect(keeping.getByLabel('Kept for: View counts')).toHaveValue('13');
-  await expect(keeping.getByLabel('Kept for: Pages a visitor saw')).toHaveValue('6');
+  // Tracking's two rows are set per measure in Tracking › Keeping, so here each points there.
+  for (const key of ['view-counts', 'visitor-pages']) {
+    await expect(keeping.getByTestId(`privacy-keeping-${key}`)).toHaveText('Open Tracking › Keeping');
+  }
   await expect(keeping).toContainText('Kept until the person is erased');
   await expect(keeping).toContainText('Kept for good');
   await shot(page, 'keeping-desktop');
