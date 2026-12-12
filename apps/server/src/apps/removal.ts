@@ -39,6 +39,8 @@ import {
   matrixRowsFromGrants,
   SHIPPING_ACTIONS,
   TEXT_ACTIONS,
+  DESK_ACTIONS,
+  appDeskPermission,
 } from '../rbac/permissions.js';
 import type { Manifest, RequiredColumn } from '@adminium/manifest';
 import type { DatabaseModel } from '@adminium/engine';
@@ -482,10 +484,11 @@ export function createRemovals(deps: RemovalDeps) {
      */
     await permissionsRepo(deps.meta).revokeAllForResource('app', list.address);
     await permissionsRepo(deps.meta).revokeAllForResource('app', addOnSettingsRef(list.address));
-    // The rights keyed by the install: its labels, conversations, staff, leave report and legal texts.
+    // The rights keyed by the install: its labels, conversations, desk, staff, leave report and legal texts.
     const installRights = [
       ...SHIPPING_ACTIONS.map((action) => appShippingPermission(list.address, action)),
       ...TEXT_ACTIONS.map((action) => appTextsPermission(list.address, action)),
+      ...DESK_ACTIONS.map((action) => appDeskPermission(list.address, action)),
       appPeoplePermission(list.address),
       appLeaveReportPermission(list.address),
       appLegalPermission(list.address),

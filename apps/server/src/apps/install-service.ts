@@ -149,6 +149,7 @@ import {
   privacyGrantsOf,
   refundGrantsOf,
   shippingGrantsOf,
+  deskGrantsOf,
   grantsAdded,
   addOnPageGrantIssues,
   plannedAfterInstallOfRoles,
@@ -195,6 +196,7 @@ import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
 import type { DsnCrypto } from '@adminium/meta';
 import type { FileStore } from '../files/store.js';
 import { APP_VERSION } from '../version.js';
+import type { DeskAction } from '../rbac/permissions.js';
 import { SERVER_SCOPE } from '@adminium/meta';
 import { addressOf, grantKeyOf, installOnConnection, resolveInstall, slugForInstall, MAX_INSTALLS_PER_KEY, type InstallAddress } from '../installs/resolve.js';
 import {
@@ -204,6 +206,16 @@ import {
   updateAppReply,
   type AppInstallPlanDto,
 } from '../routes/apps/schema.js';
+
+/** What each desk right lets a role do, as an update that adds one says it. */
+const DESK_RIGHT_SAID: Record<DeskAction, string> = {
+  assign: 'hand tickets to other people at the desk',
+  merge: 'merge tickets and undo a merge',
+  release: 'let held mail through to the desk',
+  macros: "edit the desk's macros",
+  reports: "read the desk's reports",
+  settings: "change the desk's settings",
+};
 
 /** A manifest row's `source` for an app a project folder carries; every package is `file`. */
 export const FOLDER_SOURCE = 'folder';
@@ -1440,6 +1452,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const leaveReportAdded = (role: string) => added.leaveReportGrants.some((grant) => grant.role === role);
     const legalAdded = (role: string) => added.legalGrants.some((grant) => grant.role === role);
     const shippingAdded = (role: string, action: string) => added.shippingGrants.some((grant) => grant.role === role && grant.action === action);
+    const deskAdded = (role: string, action: string) => added.deskGrants.some((grant) => grant.role === role && grant.action === action);
     return {
       plan,
       shapeRecords: shapes === null ? new Map() : shapeRecordsFor(manifest, shapes),
@@ -1515,6 +1528,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         // The roles that would write and publish the install's legal texts: said before anyone agrees.
         ...(legalGrantsOf(manifest).length === 0 ? {} : { legalGrants: legalGrantsOf(manifest).map((grant) => (legalAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         ...(shippingGrantsOf(manifest).length === 0 ? {} : { shippingGrants: shippingGrantsOf(manifest).map((grant) => (shippingAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
+        // The roles that would do more at the desk than answer: said before anyone agrees.
+        ...(deskGrantsOf(manifest).length === 0 ? {} : { deskGrants: deskGrantsOf(manifest).map((grant) => (deskAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
         // What each role would hold of the tables of the add-ons the app names, once each is there for it: with the columns, cut to the add-on's words.
         ...(roleTables.length === 0 ? {} : { roleTables }),
         pageWarnings:
@@ -4047,7 +4062,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * before anything moves.
      */
     const newGrants = grantsAdded(installed.document as Manifest | null, manifest);
-    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.legalGrants.length > 0 || newGrants.shippingGrants.length > 0) && input.body?.roleGrants !== true) {
+    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.legalGrants.length > 0 || newGrants.shippingGrants.length > 0 || newGrants.deskGrants.length > 0) && input.body?.roleGrants !== true) {
       const said = [
         ...newGrants.privacyGrants.map((grant) => `"${grant.roleName}" may find, download and erase people's data`),
         ...newGrants.refundGrants.map((grant) => `"${grant.roleName}" may refund the app's online payments`),
@@ -4055,12 +4070,13 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...newGrants.leaveReportGrants.map((grant) => `"${grant.roleName}" may make the accountant's leave report`),
         ...newGrants.legalGrants.map((grant) => `"${grant.roleName}" may write and publish the app's legal texts`),
         ...newGrants.shippingGrants.map((grant) => `"${grant.roleName}" may ${grant.action === 'book' ? 'buy shipping labels' : grant.action === 'cancel' ? 'ask for a shipping label to be refunded' : 'declare customs'}`),
+        ...newGrants.deskGrants.map((grant) => `"${grant.roleName}" may ${DESK_RIGHT_SAID[grant.action]}`),
         ...newGrants.addOnGrants.map((grant) => `"${grant.roleName}" may change the settings of the add-on "${grant.addOn}"`),
       ];
       throw new ValidationFailedError(
         `"${key}" ${to} gives its roles more than ${from} did: ${said.join('; ')}. ` +
           'Check the update and allow it ("roleGrants": true), or keep the running version.',
-        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, legalGrants: newGrants.legalGrants, shippingGrants: newGrants.shippingGrants },
+        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, legalGrants: newGrants.legalGrants, shippingGrants: newGrants.shippingGrants, deskGrants: newGrants.deskGrants },
       );
     }
 

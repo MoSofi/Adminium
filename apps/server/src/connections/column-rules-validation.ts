@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1498,6 +1498,31 @@ export function leaveRuleIssue(raw: unknown, table: TableModel, model: DatabaseM
     const named = model.tables.find((candidate) => candidate.id === tables[key]);
     if (named === undefined) return `The leave rule of ${table.name} names no table for ${key}.`;
     const issue = has(named, Object.keys(key in LEAVE_COLUMNS ? LEAVE_COLUMNS[key as LeaveKeptKey] : LEAVE_SETUP_COLUMNS[key as LeaveSetupKey]));
+    if (issue !== null) return issue;
+  }
+  return null;
+}
+
+/**
+ * A desk word (`table.desk`) against the model as it stands: the ticket table
+ * and every table it names are there, with the columns the desk reads. The
+ * kinds and the rest are the manifest's to judge; this catches a table or
+ * column renamed or dropped since.
+ */
+export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
+  const tables = ((raw ?? {}) as Value)['tables'] as Record<string, unknown> | undefined;
+  if (tables === undefined || typeof tables !== 'object') return `The desk rule of ${table.name} names no tables.`;
+  const has = (of: TableModel, columns: readonly string[]): string | null => {
+    const gone = columns.find((name) => !of.columns.some((column) => column.name === name));
+    return gone === undefined ? null : `${of.name} has no column ${JSON.stringify(gone)}, which the desk reads.`;
+  };
+  const own = has(table, Object.keys(DESK_TICKET_COLUMNS));
+  if (own !== null) return own;
+  for (const key of DESK_TABLE_KEYS) {
+    const named = model.tables.find((candidate) => candidate.id === tables[key]);
+    if (named === undefined) return `The desk rule of ${table.name} names no table for ${key}.`;
+    if (named.id === table.id) return `The desk rule of ${table.name} names the ticket table for ${key}.`;
+    const issue = has(named, Object.keys(key in DESK_COLUMNS ? DESK_COLUMNS[key as DeskKeptKey] : DESK_SETUP_COLUMNS[key as DeskSetupKey]));
     if (issue !== null) return issue;
   }
   return null;

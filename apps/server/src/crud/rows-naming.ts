@@ -29,6 +29,7 @@ import { sql, type Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { isKeptLeaveTable } from '../leave/rule.js';
+import { isDeskTable } from '../desk/rule.js';
 
 export interface NamedRows {
   connectionId: string;
@@ -84,7 +85,8 @@ async function count(meta: MetaDb, manager: ConnectionManager, userId: string): 
     try {
       const view = await loadSnapshotView(meta, connection.id);
       // A kept leave table is the leave rules' alone: a leaver's cover is closed by the leaving run, never given to somebody.
-      const owned = view.model.tables.filter((table) => !isKeptLeaveTable(view, table.id)).flatMap((table) => ownerColumns(table).map((column) => ({ table, column })));
+      // A desk's tickets and kept rows are its door's alone: a leaver's tickets go back through the desk, never by a hand-over.
+      const owned = view.model.tables.filter((table) => !isKeptLeaveTable(view, table.id) && !isDeskTable({ id: table.id, table }, view)).flatMap((table) => ownerColumns(table).map((column) => ({ table, column })));
       if (owned.length === 0) continue;
       const db = (await manager.data(connection.id)).db as unknown as Kysely<SourceDatabase>;
       const columns: Found['columns'] = [];

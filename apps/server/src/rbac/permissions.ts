@@ -258,6 +258,25 @@ export function appLeaveReportPermission(grantKey: string): string {
 }
 const APP_LEAVE_REPORT_REF_PREFIX = 'leave-report/';
 
+/** What only some of a desk's staff may do, for ONE install: named so an app's role can be given each alone. */
+export const DESK_ACTIONS = ['assign', 'merge', 'release', 'macros', 'reports', 'settings'] as const;
+export type DeskAction = (typeof DESK_ACTIONS)[number];
+
+/**
+ * `desk:<grantKey>:assign|merge|release|macros|reports|settings`: what a help
+ * desk's verbs ask of a person beyond reaching the ticket — assigning it to
+ * anyone, merging, releasing held mail, the team's shared saved replies, the
+ * reports, and which inbox a mailbox feeds. Keyed by install (`grantKeyOf`), as
+ * an app's role is given it (`desk:@:merge`), and stored like the refund right,
+ * as an `app` row whose ref holds a `/` no app key can. Concrete only, so no
+ * wildcard ever reaches it. Each right is still judged with the person's row
+ * reach: a lead who may merge merges only the tickets they reach.
+ */
+export function appDeskPermission(grantKey: string, action: DeskAction): string {
+  return `desk:${grantKey}:${action}`;
+}
+const APP_DESK_REF = /^desk-(assign|merge|release|macros|reports|settings)\/(.+)$/;
+
 /**
  * `legal:<grantKey>:edit`: write and publish one install's legal texts and
  * the business its customers read. Stored like the refund right, as an `app`
@@ -299,7 +318,8 @@ export type ParsedGrant =
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
-  | { kind: 'texts'; appKey: string; action: TextAction };
+  | { kind: 'texts'; appKey: string; action: TextAction }
+  | { kind: 'desk'; appKey: string; action: DeskAction };
 
 /** A concrete (wildcard-free) permission, as passed to `can()`/`require()`. */
 export type ParsedPermission =
@@ -314,7 +334,8 @@ export type ParsedPermission =
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
-  | { kind: 'texts'; appKey: string; action: TextAction };
+  | { kind: 'texts'; appKey: string; action: TextAction }
+  | { kind: 'desk'; appKey: string; action: DeskAction };
 
 const SYSTEM_KEY_SET: ReadonlySet<string> = new Set(SYSTEM_ACTION_KEYS);
 const TABLE_ACTION_SET: ReadonlySet<string> = new Set(TABLE_ACTIONS);
@@ -393,6 +414,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     // Concrete only: one app's conversations, never "every app's".
     if (!validSegment(appKey) || appKey === '*' || !(TEXT_ACTIONS as readonly string[]).includes(action)) return null;
     return { kind: 'texts', appKey, action: action as TextAction };
+  }
+
+  if (kind === 'desk' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's desk, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || !(DESK_ACTIONS as readonly string[]).includes(action)) return null;
+    return { kind: 'desk', appKey, action: action as DeskAction };
   }
 
   if (kind === 'people' && segments.length === 3) {
@@ -501,6 +529,10 @@ export function grantMatches(grant: string, required: string): boolean {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
       return gt.appKey === r.appKey && gt.action === r.action;
     }
+    case 'desk': {
+      const gd = g as Extract<ParsedGrant, { kind: 'desk' }>;
+      return gd.appKey === r.appKey && gd.action === r.action;
+    }
   }
 }
 
@@ -578,6 +610,7 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
       if ((row.actions as { staff?: boolean }).staff !== true) continue;
       const accounts = APP_ACCOUNTS_REF.exec(row.resourceRef);
       const texts = APP_TEXTS_REF.exec(row.resourceRef);
+      const desk = APP_DESK_REF.exec(row.resourceRef);
       if (accounts !== null) {
         grants.push(appAccountsPermission(accounts[2]!, accounts[1] as AccountAction));
       } else if (row.resourceRef.startsWith(APP_PEOPLE_REF_PREFIX)) {
@@ -588,6 +621,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appLegalPermission(row.resourceRef.slice(APP_LEGAL_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
+      } else if (desk !== null) {
+        grants.push(appDeskPermission(desk[2]!, desk[1] as DeskAction));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
         grants.push(appRefundPermission(row.resourceRef.slice(APP_REFUND_REF_PREFIX.length)));
       } else if (shippingGrantOfRef(row.resourceRef) !== null) {
@@ -679,6 +714,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'texts') {
       appRefs.add(`texts-${parsed.action}/${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'desk') {
+      appRefs.add(`desk-${parsed.action}/${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'table') {

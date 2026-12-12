@@ -43,6 +43,7 @@
  * reference the scan missed makes the database refuse, and nothing is removed.
  */
 import { isKeptLeaveTable } from '../leave/rule.js';
+import { isDeskTable } from '../desk/rule.js';
 import { addOnTablesFor } from './add-on-tables.js';
 import { keptSampleFile, SampleFileRefused } from './sample-files.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -2851,9 +2852,9 @@ export function createSampleDataService(deps: SampleDataDeps) {
             const judged = analysis.changed.has(row.seq)
               ? await (async () => {
                   const target = { connectionId, view, table, db, dialect: handle.dialect };
-                  // A sample row of a leave table leaves as it came: no person's write reaches one.
-                  const leaveRow = table.table?.leave !== undefined || isKeptLeaveTable(view, table.id);
-                  const person: WriteContext = { origin: leaveRow ? 'import' : 'dashboard', hops: 0, actor: { kind: 'user', id: opts.userId, label: opts.userLabel }, request: null };
+                  // A sample row of a leave or desk table leaves as it came: no person's write reaches one.
+                  const doorRow = table.table?.leave !== undefined || isKeptLeaveTable(view, table.id) || isDeskTable(table, view);
+                  const person: WriteContext = { origin: doorRow ? 'import' : 'dashboard', hops: 0, actor: { kind: 'user', id: opts.userId, label: opts.userLabel }, request: null };
                   const [prepared] = await createWriteService(writeStores(deps.meta)).beforeEach('delete', target, person, [{ match: pk, values: {} }]);
                   return prepared === undefined ? undefined : { dialect: handle.dialect, prepared: prepared.values };
                 })()

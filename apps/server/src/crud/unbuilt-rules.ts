@@ -249,6 +249,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.leave',
   // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
   'table.leave.absenceByTeam',
+  // A table of tickets: held to the desk door (desk/gate.ts), which refuses every writer but the desk's own, an app's sample and its seeds.
+  'table.desk',
+  // A desk's rights for an app's roles (rbac/permissions.ts appDeskPermission), read by the desk's verbs.
+  'roles.desk',
   // A running number a sample's rows may take: only the check of a sample file reads the mark, the write path already numbers them.
   'sequence.sample',
   // The parts of an app: a switch per part, read wherever something of a part is served or run.

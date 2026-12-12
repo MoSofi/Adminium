@@ -37,7 +37,7 @@
  * by name instead of storing a table that is not there (the live-model check).
  */
 
-import { LEAVE_TABLE_KEYS } from '@adminium/manifest';
+import { DESK_TABLE_KEYS, LEAVE_TABLE_KEYS } from '@adminium/manifest';
 
 type Map = (ref: string) => string | undefined;
 
@@ -102,6 +102,16 @@ export function leaveValue(value: Record<string, unknown>, map: (ref: string) =>
   const switched = isRecord(value['absenceByTeam']) ? mapTableRefs(value['absenceByTeam'], map) : null;
   const missing = [...mapped.missing, ...(switched?.missing ?? []).filter((ref) => !mapped.missing.includes(ref))];
   return { value: { ...value, tables: mapped.value, ...(switched === null ? {} : { absenceByTeam: switched.value }) }, missing };
+}
+
+/**
+ * A desk word as it is stored: each of its tables replaced by the real
+ * table's id. Its `tables` block is keyed by what each table is for, so it is
+ * mapped by those keys and by nothing else.
+ */
+export function deskValue(value: Record<string, unknown>, map: (ref: string) => string | undefined): { value: Record<string, unknown>; missing: string[] } {
+  const mapped = mapTableRefs(value['tables'] as Record<string, unknown>, map, { refKeys: DESK_TABLE_KEYS });
+  return { value: { ...value, tables: mapped.value }, missing: mapped.missing };
 }
 
 /** Every table ref in `value`, the same three ways (no mapping). */

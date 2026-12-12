@@ -143,6 +143,7 @@ import { momentVias } from './moments.js';
 import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
 import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
+import { refuseDeskWrite } from '../desk/gate.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
@@ -4605,6 +4606,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
     async check(action, target, context, given, checkOpts) {
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
+      refuseDeskWrite(target, context);
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -4732,6 +4734,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const target = freshReads(await withRights(input.target));
       const leave = opts.leave?.();
       refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
+      refuseDeskWrite(target, context);
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
@@ -4980,6 +4983,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // A leave table takes a person's request at the root of a tree, and no row below one.
       const leave = opts.leave?.();
       for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
+      for (const row of everyRow) refuseDeskWrite(row.target, context);
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
       for (const row of everyRow) await refuseOwnRecords(row.target, context);
@@ -5471,6 +5475,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const target = freshReads(await withRights(input.target));
       const leave = opts.leave?.();
       refuseLeaveWrite(target, context, 'other', leave !== undefined);
+      refuseDeskWrite(target, context);
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -5987,6 +5992,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const { context, pk } = input;
       const target = freshReads(input.target);
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
+      refuseDeskWrite(target, context);
       const hooks = current();
       await refuseSealedDelete(target, context);
       const before = input.before ?? (input.load === undefined ? null : await input.load());
@@ -6056,6 +6062,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async beforeEach(action, givenTarget, context, givenRows, beforeOpts) {
       const target = action === 'delete' ? givenTarget : await withRights(givenTarget);
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
+      refuseDeskWrite(target, context);
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
