@@ -204,6 +204,13 @@ export default defineConfig({
               ],
             },
             {
+              label: 'Translations',
+              items: [
+                { label: 'Translations on your server', link: '/guides/translations/' },
+                { label: 'A package\'s words', link: '/guides/package-words/' },
+              ],
+            },
+            {
               label: 'Payments',
               items: [{ label: 'Take payments', link: '/guides/take-payments/' }],
             },
