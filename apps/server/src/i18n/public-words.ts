@@ -9,8 +9,10 @@
  * beside its data, so no page makes a second request for them:
  *
  *   words      namespace → key → text: the changes for the drawn language,
- *              approved ones only (a model's draft nobody approved is never
- *              shown to a stranger). Left out when nobody changed one.
+ *              approved ones only (a model's draft nobody approved is shown
+ *              to a stranger only where the language's "Show AI drafts to
+ *              customers" is on, `ai-drafts.ts`). Left out when nobody
+ *              changed one.
  *   languages  the server's languages, each named in itself, once they are
  *              not the shipped eight (`instance-languages.ts`). Left out
  *              otherwise: the page knows the eight.

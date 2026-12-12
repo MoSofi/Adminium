@@ -474,6 +474,20 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/healthz': noRows('Says the server is alive; reads nothing.'),
   // --- /i18n
   'POST /api/v1/i18n/approve': noRows('The words a model drafted.'),
+  'GET /api/v1/i18n/ai': noRows('The AI connection and each language\'s drafts switch.'),
+  'PUT /api/v1/i18n/ai/drafts': noRows('A language\'s drafts switch.'),
+  'GET /api/v1/i18n/ai/limits': noRows('Each role\'s limit on one fill with AI.'),
+  'PUT /api/v1/i18n/ai/limits/:roleId': noRows('A role\'s limit on one fill with AI.'),
+  'POST /api/v1/i18n/fill/estimate': noRows('A package\'s words, from its own files and the meta store.'),
+  'POST /api/v1/i18n/fill': noRows('A package\'s words, from its own files and the meta store.'),
+  'GET /api/v1/i18n/runs': noRows('Fill runs and the words they drafted.'),
+  'GET /api/v1/i18n/runs/:id': noRows('A fill run and the words it drafted.'),
+  'POST /api/v1/i18n/runs/:id/pause': noRows('A fill run, in the meta store.'),
+  'POST /api/v1/i18n/runs/:id/resume': noRows('A fill run, in the meta store.'),
+  'POST /api/v1/i18n/runs/:id/cancel': noRows('A fill run, in the meta store.'),
+  'POST /api/v1/i18n/runs/:id/undo': noRows('A fill run and the words it drafted.'),
+  'POST /api/v1/i18n/runs/:id/suggest': noRows('A package\'s word, sent to the AI connection.'),
+  'POST /api/v1/i18n/runs/:id/retry': noRows('A fill run, in the meta store.'),
   'GET /api/v1/i18n/bundle/:locale/:namespace': noRows('The interface\'s words.'),
   'POST /api/v1/i18n/copy/:locale': noRows('The interface\'s words.'),
   'GET /api/v1/i18n/export/:locale': noRows('The interface\'s words.'),
@@ -975,6 +989,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
 /** Every job kind the server registers. */
 export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'noop-progress': noRows('A test job that counts to a hundred.'),
+  'translations.fill': noRows('Sends a package\'s own English words to the AI connection and writes drafts in the meta store; reads no source row.'),
   'llm-run': rows('all', 'Sends figures of the tables its requester reaches wholly; a limited or private table gives none.'),
   'email.send': noRows('One mail to an address already chosen; reads no row.'),
   'inbound.parse': noRows('Acts on one stored inbound event: the text stop list, consent and delivery records in meta; reads no source row.'),

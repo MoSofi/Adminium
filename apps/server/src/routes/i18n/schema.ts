@@ -613,3 +613,151 @@ export const copyToEveryInstallReply = z.object({
   replaced: z.number(),
   languages: z.array(z.object({ locale: z.string(), tag: z.string(), words: z.number(), replaces: z.number() })),
 });
+
+// --- Fill with AI ---------------------------------------------------------------
+
+const fillTerms = z.object({
+  /** Kept as they are, untranslated: a brand, a product's name. */
+  keep: z.array(z.string().min(1).max(80)).max(50).default([]),
+  /** Always translated one way. */
+  map: z.array(z.object({ from: z.string().min(1).max(80), to: z.string().min(1).max(80) })).max(50).default([]),
+});
+
+export const fillBody = z.object({
+  scope: z.string().min(1).max(96),
+  install: z.string().max(120).default(''),
+  locale: z.string().min(2).max(35),
+  /** The parts to fill; all of them when left out. */
+  parts: z.array(z.string().min(1).max(64)).max(16).optional(),
+  terms: fillTerms.optional(),
+  /** Needs `llm.run`, as do `model` and a cap past the person's limit. */
+  connectionId: z.string().min(1).max(64).optional(),
+  model: z.string().min(1).max(200).optional(),
+  capTokens: z.number().int().min(1_000).max(50_000_000).optional(),
+});
+
+const aboutPriceView = z.object({
+  usd: z.number(),
+  model: z.string(),
+  name: z.string(),
+  inPerMillion: z.number(),
+  outPerMillion: z.number(),
+  /** The day the list price was read: "list price on <date>". */
+  listPriceOn: z.string(),
+});
+
+export const fillEstimateReply = z.object({
+  scope: z.string(),
+  install: z.string(),
+  locale: z.string(),
+  tag: z.string(),
+  language: z.string(),
+  connection: z.object({ id: z.string(), provider: z.string(), model: z.string().nullable(), operator: z.boolean() }).nullable(),
+  /** Why no AI can be called here, or null: `no-provider` (none set up), `network-disabled` (no calls out). */
+  noConnection: z.string().nullable(),
+  mayChoose: z.boolean(),
+  /** The per-run limit of a person who may not choose; null for one who may. */
+  limit: z.number().nullable(),
+  parts: z.array(z.object({ part: z.string(), words: z.number() })),
+  leftAlone: z.object({ locked: z.number(), drafts: z.number(), people: z.number(), shipped: z.number() }),
+  terms: z.object({ keep: z.array(z.string()), map: z.array(z.object({ from: z.string(), to: z.string() })) }),
+  words: z.number(),
+  batches: z.number(),
+  tokensIn: z.number(),
+  /** What the answers are expected to take. */
+  tokensOut: z.number(),
+  /** The room the model is given to think, at most, across the batches; billed as output as far as it is used. */
+  thinking: z.number(),
+  /** Only for a model with a list price here (`translations/fill/prices.ts`); any other model shows tokens only. */
+  price: aboutPriceView.nullable(),
+  cap: z.object({ tokens: z.number(), suggested: z.number(), overspend: z.number(), overLimit: z.boolean() }),
+  checks: z.object({
+    room: z.object({ ok: z.boolean(), usedBytes: z.number(), budgetBytes: z.number(), expectedBytes: z.number() }),
+    allowance: z.object({ ok: z.boolean(), operator: z.boolean(), left: z.number().nullable() }),
+    drafts: z.object({ shown: z.boolean() }),
+  }),
+});
+
+const runWord = z.object({ part: z.string(), key: z.string() });
+
+export const fillRunView = z.object({
+  id: z.string(),
+  scope: z.string(),
+  install: z.string(),
+  locale: z.string(),
+  tag: z.string(),
+  status: z.enum(['queued', 'running', 'paused', 'done', 'cancelled', 'failed', 'undone']),
+  /** Why a paused run stopped by itself: its cap, the operator's allowance, the package's room; null when a person paused it. */
+  stopped: z.enum(['cap', 'allowance', 'room']).nullable(),
+  connectionId: z.string().nullable(),
+  model: z.string().nullable(),
+  capTokens: z.number(),
+  reservedTokens: z.number(),
+  spentIn: z.number(),
+  spentOut: z.number(),
+  price: aboutPriceView.nullable(),
+  parts: z.array(z.string()),
+  terms: z.object({ keep: z.array(z.string()), map: z.array(z.object({ from: z.string(), to: z.string() })) }),
+  total: z.number(),
+  written: z.number(),
+  left: z.number(),
+  skipped: z.number(),
+  batches: z.number(),
+  /** Its drafts nobody approved yet. */
+  drafts: z.number(),
+  needYou: z.array(
+    runWord.extend({
+      english: z.string(),
+      text: z.string(),
+      problems: z.array(z.string()),
+      suggestion: z.object({ text: z.string(), problems: z.array(z.string()), at: z.number() }).nullable(),
+      /** Somebody wrote the word since. */
+      resolved: z.boolean(),
+    }),
+  ),
+  failed: z.array(runWord.extend({ why: z.string() })),
+  waitUntil: z.number().nullable(),
+  error: z.string().nullable(),
+  undone: z.object({ at: z.number(), removed: z.number(), approvedKept: z.number(), personKept: z.number() }).nullable(),
+  startedBy: z.object({ id: z.string(), name: z.string().nullable() }).nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  finishedAt: z.number().nullable(),
+});
+
+export const fillRunParams = z.object({ id: z.string().min(1).max(64) });
+export const fillRunsQuery = z.object({ scope: z.string().min(1).max(96), install: z.string().max(120).default(''), locale: z.string().min(2).max(35) });
+export const fillRunsReply = z.object({ items: z.array(fillRunView) });
+export const fillResumeBody = z.object({ capTokens: z.number().int().min(1_000).max(50_000_000).optional() }).default({});
+export const fillUndoReply = fillRunView.extend({ stoppedFirst: z.boolean() });
+export const fillSuggestBody = runWord.extend({
+  part: z.string().min(1).max(64),
+  key: z.string().min(1).max(1000),
+  /** The text turned down; the run's own when left out. */
+  rejected: z.string().max(4000).optional(),
+  reason: z.string().max(500).optional(),
+});
+export const fillSuggestReply = z.object({ part: z.string(), key: z.string(), english: z.string(), text: z.string(), problems: z.array(z.string()) });
+export const fillRetryBody = z.object({ keys: z.array(runWord.extend({ part: z.string().min(1).max(64), key: z.string().min(1).max(1000) })).min(1).max(1000).optional() }).default({});
+
+export const aiStateReply = z.object({
+  connection: z.object({ id: z.string(), provider: z.string(), model: z.string().nullable() }).nullable(),
+  /** Why no AI can be called here, or null: the screens' "no AI connection" banner. */
+  noConnection: z.string().nullable(),
+  /** May fill with AI (`translations.ai`), and may choose the connection and model (`llm.run`). */
+  mayFill: z.boolean(),
+  mayChoose: z.boolean(),
+  limit: z.number().nullable(),
+  languages: z.array(z.object({ locale: z.string(), tag: z.string(), showDrafts: z.boolean(), hiddenDrafts: z.number() })),
+});
+
+export const aiDraftsBody = z.object({ locale: z.string().min(2).max(35), show: z.boolean() });
+export const aiDraftsReply = z.object({ ok: z.literal(true), locale: z.string(), show: z.boolean(), hiddenDrafts: z.number(), version: z.number() });
+
+export const aiLimitsReply = z.object({
+  /** What a role with no limit of its own may spend in one run. */
+  default: z.number(),
+  roles: z.array(z.object({ id: z.string(), name: z.string(), slug: z.string(), tokens: z.number().nullable(), fills: z.boolean(), chooses: z.boolean() })),
+});
+export const aiLimitParams = z.object({ roleId: z.string().min(1).max(40) });
+export const aiLimitBody = z.object({ tokens: z.number().int().min(1_000).max(50_000_000).nullable() });

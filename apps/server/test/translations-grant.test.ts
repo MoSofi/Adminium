@@ -2,7 +2,8 @@
 /**
  * `system:translations:manage`, on every meta engine: the Super Admin and the Admin hold it, no other built-in role
  * does, the roles screen lists it, a role that opens the dashboard may be given it, a screens-only role may not, and
- * an app never gives it. Filling words with AI has a key of its own, reserved until something checks it.
+ * an app never gives it. Filling words with AI has a key of its own, which the fill routes check: the Super Admin and
+ * the Admin hold it, and the roles screen lists it under operations.
  */
 import { BUILTIN_ROLES, GRANTABLE_SYSTEM_ACTION_KEYS, RESERVED_SYSTEM_ACTION_KEYS, rolesRepo } from '@adminium/meta';
 import { validateManifest } from '@adminium/manifest';

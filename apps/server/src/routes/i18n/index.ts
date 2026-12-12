@@ -82,7 +82,12 @@ import { KIT_ENGLISH, KIT_LEGAL_SCOPE, kitWords, type Locale } from '@adminium/l
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetBytes, shippedWords, storedWords, type BudgetWrite } from './budget.js';
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
-import { packageRoutes, type SiteReader } from './packages.js';
+import { packageIndex, packageRoutes, type SiteReader } from './packages.js';
+import { fillRoutes } from './fill.js';
+import { createFillService, type FillConnections } from '../../translations/fill/service.js';
+import { registerTranslationFillHandler } from '../../jobs/translation-fill.js';
+import type { JobRegistry } from '../../jobs/registry.js';
+import type { OperatorAiMeter } from '../../llm/operator-ai.js';
 import type { PackageReaders } from '../../translations/packages.js';
 import {
   bundleParams,
@@ -144,6 +149,12 @@ export interface I18nRoutesDeps {
   packageFiles?: PackageReaders;
   /** Whether an installed app is a site: its words live in the site, and Translations only lists it. */
   siteOf?: SiteReader;
+  /** Fill with AI: the AI connections, the operator's allowance, and the queue its runs' batches go on. Absent, no fill routes. */
+  fill?: {
+    connections: FillConnections;
+    operatorAi: Pick<OperatorAiMeter, 'left'>;
+    registry: JobRegistry;
+  };
 }
 
 /** Compiled translations per (tag, ns), loaded once and cached per process. */
@@ -371,19 +382,33 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
       return version;
     }
 
-    // Every package's words: Studio › Translations (`./packages.ts`).
-    await packageRoutes({
-      meta,
-      packageFiles: deps.packageFiles,
-      siteOf: deps.siteOf,
-      budgets: deps.budgets,
-      requireManage,
-      async announce(scope, at) {
-        const [version, scopeVersion] = await Promise.all([readI18nVersion(meta.db), readScopeVersion(meta.db, scope)]);
-        app.realtime.publish('config-changed', I18N_CHANGED, { version, scope, scopeVersion }, at);
-        return scopeVersion;
-      },
-    })(app);
+    async function announceScope(scope: string, at: number): Promise<number> {
+      const [version, scopeVersion] = await Promise.all([readI18nVersion(meta.db), readScopeVersion(meta.db, scope)]);
+      app.realtime.publish('config-changed', I18N_CHANGED, { version, scope, scopeVersion }, at);
+      return scopeVersion;
+    }
+
+    // Every package's words: Studio › Translations (`./packages.ts`). The fill reads them through the same index.
+    const index = packageIndex({ meta, packageFiles: deps.packageFiles, siteOf: deps.siteOf, budgets: deps.budgets });
+    await packageRoutes({ meta, index, requireManage, announce: announceScope })(app);
+
+    // Fill with AI (`./fill.ts`): its runs' batches are jobs, and a run left without one is queued again at start.
+    if (deps.fill !== undefined) {
+      const fill = createFillService({
+        meta,
+        index,
+        connections: deps.fill.connections,
+        operatorAi: deps.fill.operatorAi,
+        hub: app.realtime,
+        announce: announceScope,
+        emailWordsChanged: () => deps.emailWordsChanged?.(),
+      });
+      registerTranslationFillHandler(deps.fill.registry, fill);
+      app.addHook('onReady', async () => {
+        await fill.sweep().catch((error: unknown) => app.log.warn({ err: error }, 'the fill runs left without a batch could not be queued again'));
+      });
+      await fillRoutes({ meta, fill, requireManage })(app);
+    }
 
     // --- manifest + bundle (session) -----------------------------------------
 

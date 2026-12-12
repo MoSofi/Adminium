@@ -20,11 +20,12 @@
  * read by the screen that shows it. Those sites pass no edits and keep their
  * picker, so that every label still goes through one function.
  */
-import { EVERY_INSTALL, readScopeVersion, roleNameFor, translationsRepo, type MetaDb, type Role } from '@adminium/meta';
+import { EVERY_INSTALL, readI18nVersion, readScopeVersion, roleNameFor, translationsRepo, type MetaDb, type Role } from '@adminium/meta';
 
 import { grantKeyOf } from '../installs/resolve.js';
 
 import { manifestWordKey, splitWordKey, storeLocaleOf } from '../translations/folder.js';
+import { aiDraftsShown } from './ai-drafts.js';
 import { bcp47, pickLabel, readerWords, sameLanguage } from './bcp47.js';
 
 /** The part of a package's words its manifest labels are stored under. */
@@ -43,7 +44,7 @@ export interface LabelEdits {
 export const NO_EDITS: LabelEdits = { scope: '', install: EVERY_INSTALL, locale: '', words: new Map() };
 
 interface Cached {
-  version: number;
+  version: string;
   edits: LabelEdits;
 }
 
@@ -59,7 +60,8 @@ export interface LabelEditsReader {
  * scope's version moves. One per server: the cache is the server's.
  *
  * `approvedOnly` leaves out words an AI drafted and nobody approved, for a
- * page a customer sees.
+ * page a customer sees, unless the language shows customers its drafts
+ * (`ai-drafts.ts`).
  */
 export function labelEditsReader(meta: MetaDb, opts: { approvedOnly?: boolean } = {}): LabelEditsReader {
   const cache = new Map<string, Cached>();
@@ -68,15 +70,17 @@ export function labelEditsReader(meta: MetaDb, opts: { approvedOnly?: boolean } 
     if (scope === '') return NO_EDITS;
     const stored = storeLocaleOf(bcp47(locale));
     const id = `${scope}\u0000${install}\u0000${stored}`;
-    const version = await readScopeVersion(meta.db, scope);
+    // The drafts switch moves the words' version, not the package's: a customer's reader is kept under both.
+    const version = opts.approvedOnly === true ? `${String(await readScopeVersion(meta.db, scope))}|${String(await readI18nVersion(meta.db))}` : String(await readScopeVersion(meta.db, scope));
     const held = cache.get(id);
     if (held !== undefined && held.version === version) return held.edits;
+    const hideDrafts = opts.approvedOnly === true && !(await aiDraftsShown(meta, stored));
     const installs = install === EVERY_INSTALL ? [EVERY_INSTALL] : [EVERY_INSTALL, install];
     const words = new Map<string, string>();
     // The every-install edit first, so the install's own overwrites it.
     for (const one of installs) {
       for (const row of await repo.listBundle(stored, MANIFEST_PART, { scope, install: one })) {
-        if (opts.approvedOnly === true && row.origin === 'ai' && row.approvedAt === null) continue;
+        if (hideDrafts && row.origin === 'ai' && row.approvedAt === null) continue;
         words.set(row.key, row.value);
       }
     }
@@ -205,7 +209,7 @@ export function ownLanguageLabel(edits: LabelEdits, labels: Readonly<Record<stri
  * The words people changed for a package in one language, for a reader: the
  * given parts merged in order (a later part over an earlier), the edit for
  * every install under the install's own. `public` leaves out AI drafts nobody
- * approved. Flat keys as the package's `translations/` folder writes them.
+ * approved, unless the language shows customers its drafts. Flat keys as the package's `translations/` folder writes them.
  */
 export async function packageWords(
   meta: MetaDb,
@@ -219,10 +223,11 @@ export async function packageWords(
   const stored = storeLocaleOf(bcp47(locale));
   const installs = install === EVERY_INSTALL ? [EVERY_INSTALL] : [EVERY_INSTALL, install];
   const out: Record<string, string> = {};
+  const hideDrafts = audience === 'public' && !(await aiDraftsShown(meta, stored));
   for (const part of parts) {
     for (const one of installs) {
       for (const row of await repo.listBundle(stored, part, { scope, install: one })) {
-        if (audience === 'public' && row.origin === 'ai' && row.approvedAt === null) continue;
+        if (hideDrafts && row.origin === 'ai' && row.approvedAt === null) continue;
         out[row.key] = row.value;
       }
     }

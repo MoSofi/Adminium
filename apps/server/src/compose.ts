@@ -3559,6 +3559,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // A package's locked keys are named in its own folder, read from the copy its newest install pinned.
           packageFolder: (scope) => installedFolderOf(meta, installedPackageFiles, scope),
           packageFiles: installedPackageFiles,
+          // Fill with AI: a run's batches are jobs, on the connections every AI feature uses.
+          fill: { connections: aiConnections, operatorAi, registry: jobs.registry },
           // A site keeps its words in the site: Translations lists its languages and pages.
           siteOf: async (key, version) => {
             let dir: string;

@@ -265,6 +265,17 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'POST /api/v1/i18n/locales': audited('rbac'), // i18n.locale.create
   'PATCH /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.update
   'DELETE /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.delete
+  // Fill with AI (`routes/i18n/fill.ts`).
+  'POST /api/v1/i18n/fill/estimate': auditExempt('What a fill would write and cost, worked out from the words and the price list: nothing is stored or called, a POST only for its body.'),
+  'POST /api/v1/i18n/fill': audited('rbac'), // i18n.fill.start
+  'POST /api/v1/i18n/runs/:id/pause': audited('rbac'), // i18n.fill.pause
+  'POST /api/v1/i18n/runs/:id/resume': audited('rbac'), // i18n.fill.resume
+  'POST /api/v1/i18n/runs/:id/cancel': audited('rbac'), // i18n.fill.cancel
+  'POST /api/v1/i18n/runs/:id/undo': audited('rbac'), // i18n.fill.undo
+  'POST /api/v1/i18n/runs/:id/suggest': audited('rbac'), // i18n.fill.suggest
+  'POST /api/v1/i18n/runs/:id/retry': audited('rbac'), // i18n.fill.retry
+  'PUT /api/v1/i18n/ai/drafts': audited('rbac'), // i18n.ai-drafts
+  'PUT /api/v1/i18n/ai/limits/:roleId': audited('rbac'), // i18n.ai-limit
 
   // ── Identity + access. The most audit-sensitive surface there is.
   'POST /api/v1/roles': audited('rbac'), // role.create
