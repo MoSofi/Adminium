@@ -48,6 +48,9 @@ import { z } from 'zod';
 import { auditExempt, audited } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
+import type { ResolvedColumn } from '../../crud/identifiers.js';
+import { readDay, readInstant } from '../../crud/moments.js';
+import { venueClock, wallTimeToInstant } from '../../crud/venue-time.js';
 import type { Row } from '../../crud/mask.js';
 import { fetchVisible } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
@@ -213,17 +216,18 @@ function textOf(value: unknown): string | null {
 }
 
 /**
- * The day a payment was paid (`YYYY-MM-DD`), from a date or a moment as each
- * database hands it back: a Date (Postgres, MySQL) or text (SQLite, and a
- * plain date anywhere). A moment is read in UTC, as a kept payment's day is.
+ * The day a payment was paid (`YYYY-MM-DD`) on the shop's own calendar, as
+ * the payment's write gives a date column (`localDate` in `payments/record.ts`).
+ * A date column, or a plain day anywhere, is that day. A moment is read as the
+ * instant it names (a zone-less one, SQLite's, is this server's wall clock, as
+ * the write path stored it) and told on the shop's clock, so neither the
+ * server's zone nor the engine moves the day.
  */
-function dayOf(value: unknown): string | null {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
-  const text = textOf(value);
-  if (text === null) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
-  const moment = new Date(/^\d{4}-\d{2}-\d{2} \d/.test(text) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? `${text.replace(' ', 'T')}Z` : text);
-  return Number.isNaN(moment.getTime()) ? null : moment.toISOString().slice(0, 10);
+function paidDayOf(column: Pick<ResolvedColumn, 'logicalType'> | undefined, value: unknown, zone: string): string | null {
+  if (column?.logicalType === 'date') return readDay(value);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
+  const instant = readInstant(value);
+  return instant === null ? null : venueClock(instant, zone).day;
 }
 
 /** The online fields of a payment: none for one recorded by hand. */
@@ -323,6 +327,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
       .limit(200)
       .execute()) as Row[];
     const scale = currencyScale(payable.currency);
+    const zone = found.target.timezone ?? 'UTC';
     const out: (Omit<PaymentView, keyof typeof BY_HAND> & { attemptId: string | null })[] = [];
     for (const row of rows) {
       if (into.shapeColumns && (row['voided'] === true || row['voided'] === 1 || row['voided'] === '1')) continue;
@@ -344,7 +349,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         wayLabel: into.note === null ? null : textOf(row[into.note]),
         provider,
         test: false,
-        paidOn: (into.date === null ? null : dayOf(row[into.date])) ?? (has(into.paidAt ?? null) ? dayOf(row[into.paidAt!]) : null) ?? '',
+        paidOn: (into.date === null ? null : paidDayOf(found.table.columns.get(into.date), row[into.date], zone)) ?? (has(into.paidAt ?? null) ? paidDayOf(found.table.columns.get(into.paidAt!), row[into.paidAt!], zone) : null) ?? '',
         recordedBy: into.shapeColumns ? textOf(row['recorded_by']) : null,
         cardLast4: into.shapeColumns ? textOf(row['card_last4']) : mapped(into.last4),
         attemptId: into.reference === null ? null : textOf(row[into.reference]),
@@ -646,6 +651,10 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         try {
           if (payable.recordInto.kind === 'table') {
             const into = payable.recordInto;
+            // The day typed is the shop's: noon on the shop's clock, so its date column and its moment both
+            // say that day. Noon UTC is the next day already at UTC+12 and beyond (Fiji, New Zealand, Kiribati).
+            const zone = (ref.connectionId === null ? null : await sources.table(ref.connectionId, into.tableName))?.target.timezone ?? 'UTC';
+            const shopNoon = wallTimeToInstant(`${body.paidOn} 12:00`, zone)?.getTime() ?? paidAt;
             try {
               const written = await writePaymentRow(recordDeps, payable, {
                 ref,
@@ -655,7 +664,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
                 manual: true,
                 note,
                 reference: `${HAND_REFERENCE_PREFIX}${body.key}`,
-                paidAt,
+                paidAt: shopNoon,
                 provider: null,
                 approvalCode: terminal ? body.approvalCode : null,
                 cardLast4: terminal ? body.last4 : null,
