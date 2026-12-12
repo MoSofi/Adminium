@@ -67,6 +67,18 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.1',
+    date: '2026-12-12',
+    title: 'A guide to Translations, and add-ons that show your words',
+    summary:
+      'The docs explain Studio › Translations for the people who run a server, and the panels of seven add-ons now show the words you changed there.',
+    changes: [
+      { tag: 'New', text: 'The guide “Translations on your server” covers editing words, Fill with AI and its permission, and sending your words back with Export for Adminium.' },
+      { tag: 'Improved', text: 'Barcode Labels, Holiday Calendars, Invoices, Personalizer, Shipping, Canva Import and Design Studio show a word you changed in Studio › Translations, and their words in a language you added.' },
+      { tag: 'Fixed', text: 'The screen you see without access to Translations names the permission as Settings › Roles does.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.0',
     date: '2026-12-12',
     title: 'Every word in one place, and AI to fill the gaps',
