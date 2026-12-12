@@ -109,6 +109,8 @@ export const ID_PREFIXES = {
   aob: 'adminium_app_outboxes',
   loc: 'adminium_locales',
   trn: 'adminium_translations',
+  // One fill of a language by a model: the words it wrote carry its id.
+  trr: 'adminium_translation_runs',
   // The public surface. `pbk` is deliberately not `key`: a publishable key is
   // never an RbacPrincipal and sharing an id space with `adminium_api_keys`
   // would blur exactly that boundary. The

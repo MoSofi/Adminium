@@ -1153,6 +1153,8 @@ export interface AdminiumLocalesTable {
   /** Real BCP-47 tag a custom locale borrows Intl behaviour from. */
   intlTag: string | null;
   pluralCategories: JsonColumn | null;
+  /** A model's unapproved drafts are shown to customers in this language. */
+  aiDrafts: ColumnType<boolean | 0 | 1, boolean | 0 | 1 | undefined, boolean | 0 | 1>;
   updatedBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
@@ -1210,6 +1212,10 @@ export interface AdminiumTranslationRunsTable {
   createdAt: Ts;
   updatedAt: Ts;
   finishedAt: Ts | null;
+  /** The batch job at the head of the run's chain: only it may work on the run. */
+  jobId: Id | null;
+  /** The run's working state (words to fill, written, needing a person, terms); read and written whole. */
+  detail: JsonColumn | null;
 }
 
 /** A package's words: the version a browser caches them by, and how long they are kept after its last install. */

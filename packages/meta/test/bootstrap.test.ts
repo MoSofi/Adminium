@@ -85,6 +85,7 @@ for (const dialect of TEST_DIALECTS) {
           'project.read',
           'assistant.use',
           'translations.manage',
+          'translations.ai',
         ].sort(),
       );
       // Admin invites people and reads the trail; GRANTING roles stays

@@ -49,11 +49,12 @@ describe('the translations grant', () => {
     }
   });
 
-  it('keeps filling with AI reserved, and seeded on nobody but the Super Admin', () => {
-    expect(RESERVED_SYSTEM_ACTION_KEYS).toContain('translations.ai');
-    expect(GRANTABLE_SYSTEM_ACTION_KEYS).not.toContain('translations.ai');
+  it('makes filling with AI grantable, and seeds it on the Super Admin and the Admin alone', () => {
+    expect(PERMISSIONS.translationsAi).toBe('system:translations:ai');
+    expect(RESERVED_SYSTEM_ACTION_KEYS).not.toContain('translations.ai');
+    expect(GRANTABLE_SYSTEM_ACTION_KEYS).toContain('translations.ai');
     for (const role of BUILTIN_ROLES) {
-      expect((role.systemActions ?? []).includes('translations.ai'), role.slug).toBe(role.slug === 'super-admin');
+      expect((role.systemActions ?? []).includes('translations.ai'), role.slug).toBe(role.slug === 'super-admin' || role.slug === 'admin');
     }
   });
 
@@ -85,12 +86,12 @@ for (const engine of META_ENGINES) {
       expect(await actionsOf(s, 'ana')).not.toContain('translations.manage');
     });
 
-    it('is on the roles screen, under workspace; filling with AI is not, yet', async () => {
+    it('is on the roles screen, under workspace; filling with AI under operations', async () => {
       const res = await s.get('owner', '/api/v1/permissions/catalog');
       expect(said(res), res.body).toBe('ok');
       const system = (res.json() as { system: { key: string; label: string; category: string }[] }).system;
       expect(system.find((one) => one.key === 'system:translations:manage')).toEqual({ key: 'system:translations:manage', label: 'Edit, import and export translations', category: 'workspace' });
-      expect(system.find((one) => one.key === 'system:translations:ai')).toBeUndefined();
+      expect(system.find((one) => one.key === 'system:translations:ai')).toEqual({ key: 'system:translations:ai', label: 'Fill translations with AI', category: 'operations' });
     });
 
     it('is given to a role that opens the dashboard, and reaches its people', async () => {

@@ -133,6 +133,9 @@ export const PERMISSIONS = {
   // Translations: editing, importing and exporting the words of the core and every package, and the file that sends
   // them back. Apart from `settingsManage`, so a translator is given the words alone.
   translationsManage: 'system:translations:manage',
+  // Filling a language's missing words with AI, through the default connection and up to the per-run limit an admin
+  // sets for the role. Choosing the connection or the model is `llmRun` besides.
+  translationsAi: 'system:translations:ai',
 } as const;
 
 /**

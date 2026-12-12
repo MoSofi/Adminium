@@ -24,7 +24,7 @@ describe('system action key reservation', () => {
     // change that landed the `/api/v1/add-ons` routes enforcing it — which is
     // the rule the list's own docblock states.
     expect([...RESERVED_SYSTEM_ACTION_KEYS].sort()).toEqual(
-      ['sql.run', 'translations.ai', 'webhooks.manage'].sort(),
+      ['sql.run', 'webhooks.manage'].sort(),
     );
   });
 

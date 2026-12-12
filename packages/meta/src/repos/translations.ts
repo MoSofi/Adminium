@@ -573,6 +573,29 @@ export function translationsRepo(meta: MetaDb) {
     },
 
     /**
+     * Undoes a fill run as a person asks it: deletes the words it wrote that
+     * nobody approved and nobody changed. An approved draft stays (approving
+     * is a person's act), and so does a word a person corrected since (it
+     * carries no run any more). Answers what went and how many approved
+     * drafts stayed; the corrected words are the caller's to count, by the
+     * keys the run wrote.
+     */
+    async undoRun(runId: string, opts: { updatedBy?: string | null; at?: number } = {}): Promise<{ removed: number; approvedKept: number }> {
+      const at = opts.at ?? Date.now();
+      let removed = 0;
+      let approvedKept = 0;
+      await meta.db.transaction().execute(async (trx) => {
+        const scopes = await trx.selectFrom('adminium_translations').select('scope').distinct().where('runId', '=', runId).where('approvedAt', 'is', null).execute();
+        const res = await trx.deleteFrom('adminium_translations').where('runId', '=', runId).where('approvedAt', 'is', null).executeTakeFirst();
+        removed = affected(res.numDeletedRows);
+        const kept = await trx.selectFrom('adminium_translations').select((eb) => eb.fn.countAll().as('n')).where('runId', '=', runId).executeTakeFirst();
+        approvedKept = Number(kept?.n ?? 0);
+        if (removed > 0) await bumpAll(trx, scopes.map((row) => row.scope), at, opts.updatedBy ?? null);
+      });
+      return { removed, approvedKept };
+    },
+
+    /**
      * Reset to built-in — a hard DELETE, never an empty-string write. An
      * empty string is the third state ("render nothing"), which is a
      * different intent entirely.

@@ -343,7 +343,6 @@ export const SYSTEM_ACTION_KEYS = [
   'translations.manage',
   // Filling missing words with AI, through the instance's default AI connection and up to the cap the admin sets.
   // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
-  // Reserved until the fill routes check it (below).
   'translations.ai',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
@@ -372,9 +371,8 @@ export const RESERVED_SYSTEM_ACTION_KEYS = [
   // honoured rather than quoted: a key becomes grantable when something checks
   // it, and not one commit earlier.
   'sql.run',
-  // Filling words with AI: no route fills yet, so nothing checks it. It leaves this list, and the Admin role is seeded
-  // with it, in the change that adds the fill routes.
-  'translations.ai',
+  // `translations.ai` UN-RESERVED with the fill routes (`/api/v1/i18n/fill`, `/api/v1/i18n/runs`), its first
+  // enforcement point; the Admin role is seeded with it in the same change.
 ] as const satisfies readonly SystemActionKey[];
 export type ReservedSystemActionKey = (typeof RESERVED_SYSTEM_ACTION_KEYS)[number];
 

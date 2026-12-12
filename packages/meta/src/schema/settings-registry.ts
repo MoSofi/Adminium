@@ -294,6 +294,18 @@ export const SETTINGS_REGISTRY = {
    * they already hold the newest strings.
    */
   'i18n.version': def(z.number().int().min(0), 0, 'Runtime-translation version stamp'),
+  /**
+   * The most tokens one AI fill of a language may spend, per role, for a
+   * person who may fill words with AI (`translations.ai`) but not choose the
+   * connection or model (`llm.run`): their fill runs on the default
+   * connection and its cap is this, read-only. A role not named here has the
+   * server's default limit. Keyed by role id, so not portable.
+   */
+  'translations.aiRunLimits': def<Record<string, number>>(
+    z.record(z.string().max(40), z.number().int().min(1_000).max(50_000_000)),
+    {},
+    'Tokens one AI fill of a language may spend, per role without llm.run',
+  ),
   'branding.appName': def(z.string().min(1).max(60), 'Adminium', 'Application display name', P),
   'branding.logoFileId': def<string | null>(z.string().nullable(), null, 'Logo file id', P),
   /**

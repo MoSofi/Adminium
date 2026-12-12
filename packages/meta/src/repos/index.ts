@@ -48,6 +48,7 @@ export * from './report-documents.js';
 export * from './i18n-version.js';
 export * from './locales.js';
 export * from './translations.js';
+export * from './translation-runs.js';
 export * from './manifests.js';
 export * from './app-tables.js';
 export * from './app-outboxes.js';

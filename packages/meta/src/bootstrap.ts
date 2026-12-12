@@ -123,6 +123,9 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       // The words: they are the workspace's own, as the pages this role already edits are. A key a later version adds
       // reaches an existing Admin through the seed ledger.
       'translations.manage',
+      // Filling missing words with AI, beside `llm.run` for the reason `assistant.use` is: an Admin already administers
+      // the connection that pays for it.
+      'translations.ai',
     ],
   },
   {
