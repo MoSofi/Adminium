@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The rail's "Translations" row: offered to whoever holds "Manage translations", right after Legal texts, and to a
+ * The rail's "Translations" row: offered to whoever holds "Edit, import and export translations", right after Legal texts, and to a
  * translator holding that grant alone; to nobody else, an Admin without the grant included.
  */
 import { describe, expect, it } from 'vitest';

@@ -50,7 +50,7 @@ export function Refusal(): ReactNode {
               <p>
                 {t(
                   'studio:translations.refused.body',
-                  'It needs “Manage translations”, which your role doesn’t have. Ask the people who look after this server if a word needs changing.',
+                  'It needs “Edit, import and export translations”, which your role doesn’t have. Ask the people who look after this server if a word needs changing.',
                 )}
               </p>
             }

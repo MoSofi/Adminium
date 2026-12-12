@@ -3508,7 +3508,7 @@
     },
     "refused": {
       "back": "Back to the start",
-      "body": "It needs “Manage translations”, which your role doesn’t have. Ask the people who look after this server if a word needs changing.",
+      "body": "It needs “Edit, import and export translations”, which your role doesn’t have. Ask the people who look after this server if a word needs changing.",
       "title": "You can’t open Translations"
     },
     "row": {
@@ -3837,7 +3837,7 @@
         "sendSub": "Adminium reviews it for a later {name} release. Accepted words are marked “contributed”.",
         "today": "Today",
         "todayBody": "In a checkout of {name}’s repository, write the words in, then open a pull request signed off, as its TRANSLATING.md says:",
-        "todayNote": "It writes only words the repository still has, and never overwrites a reviewed word without showing all three versions.",
+        "todayNote": "It writes only words the repository still has, and never overwrites a reviewed word without showing all four versions.",
         "later": "When adminium.dev takes translations",
         "laterBody": "Later, this server will be able to send the same file to Adminium for you. That comes once adminium.dev takes translations; until then, the way above is the way.",
         "inFile": "In the file",

@@ -3,7 +3,7 @@
  * Studio › Translations, router-mounted:
  *
  * - the old Languages & translations address lands here;
- * - whoever lacks "Manage translations" reads the refusal: the grant named, no controls;
+ * - whoever lacks "Edit, import and export translations" reads the refusal: the grant named, no controls;
  * - the matrix: a cell's counts in its `aria-label`, zeros hidden from the icons; a site row, a package with no
  *   translations/ folder and an uninstalled one span the languages;
  * - the package page: room for edits, installs and their own edits, Copy to every install from the preview;
@@ -299,7 +299,7 @@ describe('the refusal', () => {
     await renderAt('/studio/translations');
     const page = await screen.findByTestId('translations-refused');
     expect(within(page).getByRole('heading', { name: 'You can’t open Translations' })).toBeTruthy();
-    expect(page.textContent).toContain('“Manage translations”');
+    expect(page.textContent).toContain('“Edit, import and export translations”');
     expect(within(page).queryAllByRole('button')).toHaveLength(0);
     expect(within(page).getAllByRole('link')).toHaveLength(1);
   });

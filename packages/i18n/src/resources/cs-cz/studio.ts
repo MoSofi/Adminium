@@ -3518,7 +3518,7 @@ export default {
     },
     "refused": {
       "back": "Zpět na začátek",
-      "body": "Vyžaduje oprávnění „Spravovat překlady“, které vaše role nemá. Pokud je třeba změnit slovo, zeptejte se lidí, kteří tento server spravují.",
+      "body": "Vyžaduje oprávnění „Upravovat, importovat a exportovat překlady“, které vaše role nemá. Pokud je třeba změnit slovo, zeptejte se lidí, kteří tento server spravují.",
       "title": "Překlady nemůžete otevřít"
     },
     "row": {
@@ -3847,7 +3847,7 @@ export default {
         "sendSub": "Adminium ho zkontroluje pro pozdější vydání {name}. Přijatá slova se označí jako „přispěno“.",
         "today": "Dnes",
         "todayBody": "V kopii repozitáře {name} slova zapište a pak otevřete podepsaný pull request, jak říká jeho TRANSLATING.md:",
-        "todayNote": "Zapíše jen slova, která repozitář ještě má, a zkontrolované slovo nikdy nepřepíše, aniž by ukázal všechny tři verze.",
+        "todayNote": "Zapíše jen slova, která repozitář ještě má, a zkontrolované slovo nikdy nepřepíše, aniž by ukázal všechny čtyři verze.",
         "later": "Až adminium.dev začne přijímat překlady",
         "laterBody": "Později bude tento server moci poslat stejný soubor Adminiu za vás. To přijde, až adminium.dev začne přijímat překlady; do té doby platí cesta výše.",
         "inFile": "V souboru",

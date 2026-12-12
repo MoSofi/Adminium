@@ -3508,7 +3508,7 @@
     },
     "refused": {
       "back": "Zurück zum Anfang",
-      "body": "Dafür ist „Übersetzungen verwalten“ nötig, und Ihre Rolle hat das nicht. Fragen Sie die Personen, die diesen Server betreuen, wenn ein Wort geändert werden muss.",
+      "body": "Dafür ist „Übersetzungen bearbeiten, importieren und exportieren“ nötig, und Ihre Rolle hat das nicht. Fragen Sie die Personen, die diesen Server betreuen, wenn ein Wort geändert werden muss.",
       "title": "Sie können Übersetzungen nicht öffnen"
     },
     "row": {
@@ -3837,7 +3837,7 @@
         "sendSub": "Adminium prüft sie für eine spätere Version von {name}. Übernommene Wörter werden als „beigetragen“ gekennzeichnet.",
         "today": "Heute",
         "todayBody": "Schreiben Sie die Wörter in einem Checkout des Repositorys von {name} hinein und öffnen Sie dann einen abgezeichneten Pull-Request, wie es dessen TRANSLATING.md beschreibt:",
-        "todayNote": "Es schreibt nur Wörter, die das Repository noch hat, und überschreibt ein geprüftes Wort nie, ohne alle drei Fassungen zu zeigen.",
+        "todayNote": "Es schreibt nur Wörter, die das Repository noch hat, und überschreibt ein geprüftes Wort nie, ohne alle vier Fassungen zu zeigen.",
         "later": "Wenn adminium.dev Übersetzungen annimmt",
         "laterBody": "Später kann dieser Server dieselbe Datei für Sie an Adminium senden. Das kommt, sobald adminium.dev Übersetzungen annimmt; bis dahin ist der Weg oben der Weg.",
         "inFile": "In der Datei",

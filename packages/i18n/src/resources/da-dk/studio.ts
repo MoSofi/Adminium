@@ -3518,7 +3518,7 @@ export default {
     },
     "refused": {
       "back": "Tilbage til start",
-      "body": "Det kræver “Administrér oversættelser”, som din rolle ikke har. Spørg dem, der passer denne server, hvis et ord skal ændres.",
+      "body": "Det kræver “Redigere, importere og eksportere oversættelser”, som din rolle ikke har. Spørg dem, der passer denne server, hvis et ord skal ændres.",
       "title": "Du kan ikke åbne Oversættelser"
     },
     "row": {
@@ -3847,7 +3847,7 @@ export default {
         "sendSub": "Adminium gennemser den til en senere udgave af {name}. Modtagne ord markeres som „bidraget“.",
         "today": "I dag",
         "todayBody": "Skriv ordene ind i en kopi af {name}s repository, og åbn derefter en underskrevet pull request, som dens TRANSLATING.md beskriver:",
-        "todayNote": "Den skriver kun ord, som repositoryet stadig har, og overskriver aldrig et gennemset ord uden at vise alle tre udgaver.",
+        "todayNote": "Den skriver kun ord, som repositoryet stadig har, og overskriver aldrig et gennemset ord uden at vise alle fire udgaver.",
         "later": "Når adminium.dev tager imod oversættelser",
         "laterBody": "Senere kan denne server sende den samme fil til Adminium for dig. Det kommer, når adminium.dev tager imod oversættelser; indtil da er vejen ovenfor vejen.",
         "inFile": "I filen",

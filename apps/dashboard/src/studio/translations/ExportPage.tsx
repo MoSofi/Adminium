@@ -200,7 +200,7 @@ function Saved({ saved, data, back }: { saved: ExportResult; data: ExportPreview
             </p>
             <CopyCommand text={command} />
             <p className="text-[11.5px] leading-[1.5] text-fg-subtle">
-              {t('studio:translations.xp.saved.todayNote', 'It writes only words the repository still has, and never overwrites a reviewed word without showing all three versions.')}
+              {t('studio:translations.xp.saved.todayNote', 'It writes only words the repository still has, and never overwrites a reviewed word without showing all four versions.')}
             </p>
           </div>
           <div className="flex flex-col gap-2.5" data-testid="export-later">

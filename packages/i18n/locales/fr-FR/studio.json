@@ -3508,7 +3508,7 @@
     },
     "refused": {
       "back": "Retour au début",
-      "body": "Il faut « Gérer les traductions », que votre rôle n’a pas. Demandez aux personnes qui s’occupent de ce serveur si un mot doit changer.",
+      "body": "Il faut « Modifier, importer et exporter les traductions », que votre rôle n’a pas. Demandez aux personnes qui s’occupent de ce serveur si un mot doit changer.",
       "title": "Vous ne pouvez pas ouvrir Traductions"
     },
     "row": {
@@ -3837,7 +3837,7 @@
         "sendSub": "Adminium le relit pour une future version de {name}. Les mots acceptés sont marqués « contribués ».",
         "today": "Aujourd’hui",
         "todayBody": "Dans une copie du dépôt de {name}, écrivez les mots, puis ouvrez une pull request signée, comme l’indique son TRANSLATING.md :",
-        "todayNote": "La commande n’écrit que les mots que le dépôt possède encore, et ne remplace jamais un mot relu sans montrer les trois versions.",
+        "todayNote": "La commande n’écrit que les mots que le dépôt possède encore, et ne remplace jamais un mot relu sans montrer les quatre versions.",
         "later": "Quand adminium.dev acceptera les traductions",
         "laterBody": "Plus tard, ce serveur pourra envoyer le même fichier à Adminium pour vous. Cela viendra quand adminium.dev acceptera les traductions ; d’ici là, la voie ci-dessus est la bonne.",
         "inFile": "Dans le fichier",
