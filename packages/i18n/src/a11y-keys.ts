@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4650 entries. */
+/** `namespace:key` — 4651 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -3537,6 +3537,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:settingsHub.email.heading',
   'studio:settingsHub.email.host.label',
   'studio:settingsHub.email.linkOrigin.label',
+  'studio:settingsHub.email.microsoft.title',
   'studio:settingsHub.email.pass.label',
   'studio:settingsHub.email.port.label',
   'studio:settingsHub.email.relay.close',

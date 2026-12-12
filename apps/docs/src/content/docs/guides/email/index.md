@@ -161,6 +161,45 @@ A template can also name the sender it always goes as (**Send as**, in the
 **Brand & sender** panel). See
 [A mail sender per workspace](/guides/workspaces/senders/).
 
+### Sending through Microsoft 365
+
+If your mail server is a Microsoft 365 host such as `smtp.office365.com` and you
+sign in with a username and password, **Studio → Settings → Email** shows a
+warning. Adminium signs in to SMTP with a password, and Microsoft is retiring
+that kind of sign-in, called SMTP AUTH Basic authentication.
+
+[Microsoft's timeline](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835),
+as last checked on 22 November 2026:
+
+| When | What changes |
+|---|---|
+| Until the end of December 2026 | Nothing. Password sign-in keeps working where it works today |
+| End of December 2026 | Off by default for existing organizations. An admin can turn it back on. Microsoft has not named the exact day |
+| After December 2026 | Not available by default for new organizations |
+| Second half of 2027 | Microsoft says it will announce the final removal date |
+
+If password sign-in goes off for your mailbox, Adminium cannot send mail through
+it. That includes password resets, invitations and receipts. You have two options
+today:
+
+- **Keep SMTP AUTH on for now.** A Microsoft 365 admin opens the
+  [Microsoft 365 admin center](https://admin.microsoft.com), then **Users → Active
+  users**, selects the mailbox, and under **Mail → Manage email apps** ticks
+  **Authenticated SMTP**. Microsoft's guide to
+  [turning SMTP AUTH on](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)
+  also covers PowerShell. Security defaults, or an authentication policy that
+  blocks Basic authentication for SMTP, stop it working even with this ticked.
+  Microsoft says the exact steps for after the change are still to come, so check
+  that guide again before the end of December.
+- **Switch to another mail relay.** Enter its host, port, username and password
+  in the same card and save. The warning goes away once the saved host is no
+  longer a Microsoft 365 one.
+
+The warning does not appear for a Microsoft relay host that takes no password
+(`*.mail.protection.outlook.com`), or for personal Outlook.com
+(`smtp-mail.outlook.com`), which is a different service. Microsoft already
+requires modern sign-in for Outlook.com, so use another mail relay there.
+
 ## Links in emails
 
 Password-reset and invitation emails carry a link back to Adminium. The
