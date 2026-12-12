@@ -86,21 +86,26 @@ import {
 /** A site: whether an installed app is one, its languages and its pages. */
 export type SiteReader = (key: string, version: string) => Promise<{ languages: string[]; pages: number } | null>;
 
-export interface PackageRoutesDeps {
+export interface PackageIndexDeps {
   meta: MetaDb;
   /** Installed packages' files, by their pinned copies: an app's, and an add-on's (a skin is an add-on). */
   packageFiles?: PackageReaders | undefined;
   /** Whether an installed app is a site. */
   siteOf?: SiteReader | undefined;
   budgets?: { languageBytes?: number; instanceBytes?: number } | undefined;
+}
+
+export interface PackageRoutesDeps extends PackageIndexDeps {
+  /** The index the AI fill shares; made from the deps above when not given. */
+  index?: PackageIndex | undefined;
   /** The `translations.manage` gate the other word routes ask. */
   requireManage: (request: { can: (p: string) => Promise<boolean> }) => Promise<void>;
   /** Tells the screens a package's words changed. */
   announce: (scope: string, at: number) => Promise<number>;
 }
 
-type Kind = 'core' | 'kit' | 'app' | 'addon' | 'skin' | 'site';
-type Status = 'ok' | 'no-folder' | 'broken-folder' | 'site' | 'uninstalled';
+export type PackageKind = 'core' | 'kit' | 'app' | 'addon' | 'skin' | 'site';
+export type PackageStatus = 'ok' | 'no-folder' | 'broken-folder' | 'site' | 'uninstalled';
 
 interface InstallRef {
   install: string;
@@ -109,14 +114,14 @@ interface InstallRef {
 }
 
 /** One package as Translations lists it. */
-interface Entry {
+export interface PackageEntry {
   scope: string | null;
-  kind: Kind;
+  kind: PackageKind;
   key: string;
   name: string;
   version: string | null;
   publisher: string | null;
-  status: Status;
+  status: PackageStatus;
   problem: string | null;
   installs: InstallRef[];
   keptUntil: number | null;
@@ -134,7 +139,7 @@ const MEMO_MAX = { sources: 64, counts: 512, views: 16 } as const;
 
 /** Kept per meta store, so two servers in one process (tests) never share an answer. */
 interface Memos {
-  sources: Map<string, Promise<{ source: WordSource | null; status: Status; problem: string | null }>>;
+  sources: Map<string, Promise<{ source: WordSource | null; status: PackageStatus; problem: string | null }>>;
   counts: Map<string, LanguageCounts>;
   views: Map<string, { views: WordView[]; hay: string[] }>;
 }
@@ -165,18 +170,20 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
 
 const grantKey = (key: string, slug: string): string => (slug === BARE_SLUG ? key : `${key}${INSTALL_SLUG_SEPARATOR}${slug}`);
 
-export function packageRoutes(deps: PackageRoutesDeps) {
+/** What the routes and the AI fill share: every package, its words per language and install, and its room. */
+export function packageIndex(deps: PackageIndexDeps) {
   const { meta } = deps;
   const repo = translationsRepo(meta);
 
+
   /** A package's own words: its folder or its skin data, read once per copy. */
-  function readSource(kind: 'app' | 'addon' | 'skin', key: string, version: string, stamp: string, skinData: string | null): Promise<{ source: WordSource | null; status: Status; problem: string | null }> {
+  function readSource(kind: 'app' | 'addon' | 'skin', key: string, version: string, stamp: string, skinData: string | null): Promise<{ source: WordSource | null; status: PackageStatus; problem: string | null }> {
     const memo = memosOf(meta).sources;
     const id = `${kind}:${key}@${version}#${stamp}`;
     const held = memo.get(id);
     if (held !== undefined) return held;
     const scope = `${kind}:${key}`;
-    const reading = (async (): Promise<{ source: WordSource | null; status: Status; problem: string | null }> => {
+    const reading = (async (): Promise<{ source: WordSource | null; status: PackageStatus; problem: string | null }> => {
       const files = deps.packageFiles;
       if (files === undefined) return { source: null, status: 'no-folder', problem: null };
       try {
@@ -200,7 +207,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
   }
 
   /** Every package on this server, the core first. */
-  async function catalog(): Promise<Entry[]> {
+  async function catalog(): Promise<PackageEntry[]> {
     const rows = await meta.db
       .selectFrom('adminium_manifests')
       .select(['id', 'manifestKey', 'kind', 'version', 'manifest', 'status', 'scopeKey', 'instanceSlug', 'connectionId', 'updatedAt'])
@@ -220,7 +227,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
       groups.set(id, [...(groups.get(id) ?? []), row]);
     }
 
-    const out: Entry[] = [
+    const out: PackageEntry[] = [
       { scope: DEFAULT_TRANSLATION_SCOPE, kind: 'core', key: 'adminium', name: 'Core words', version: null, publisher: null, status: 'ok', problem: null, installs: [], keptUntil: null, skinOf: null, site: null, source: coreWords(), stamp: 'core' },
       { scope: KIT_LEGAL_SCOPE, kind: 'kit', key: 'legal', name: 'Legal words', version: null, publisher: null, status: 'ok', problem: null, installs: [], keptUntil: null, skinOf: null, site: null, source: kitSource(), stamp: 'kit' },
     ];
@@ -277,14 +284,14 @@ export function packageRoutes(deps: PackageRoutesDeps) {
     return out;
   }
 
-  async function entryOf(scope: string): Promise<Entry> {
+  async function entryOf(scope: string): Promise<PackageEntry> {
     const found = (await catalog()).find((one) => one.scope === scope);
     if (found === undefined) throw new NotFoundError(`"${scope}" names no package on this server.`);
     return found;
   }
 
   /** An entry whose words can be read, with them. */
-  async function readable(scope: string): Promise<Entry & { source: WordSource }> {
+  async function readable(scope: string): Promise<PackageEntry & { source: WordSource }> {
     const entry = await entryOf(scope);
     if (entry.source === null) {
       const why =
@@ -295,7 +302,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
             : 'has no translations/ folder, so its screens cannot be edited yet';
       throw new AppError(422, 'ERR_I18N_NO_WORDS', `${entry.name} ${why}.`);
     }
-    return entry as Entry & { source: WordSource };
+    return entry as PackageEntry & { source: WordSource };
   }
 
   /** A language this server has, or the package's own English. */
@@ -309,20 +316,20 @@ export function packageRoutes(deps: PackageRoutesDeps) {
   }
 
   /** `''`, or an install of this package by its grant key. */
-  function installOf(entry: Entry, install: string): string {
+  function installOf(entry: PackageEntry, install: string): string {
     if (install === EVERY_INSTALL) return install;
     if (!entry.installs.some((one) => one.install === install)) throw new NotFoundError(`"${install}" is no install of ${entry.name}.`);
     return install;
   }
 
   /** A package's version of its words, and of the server's languages: what every kept answer is kept under. */
-  async function stampOf(entry: Entry): Promise<string> {
+  async function stampOf(entry: PackageEntry): Promise<string> {
     const [scopeVersion, i18n] = await Promise.all([entry.scope === null ? 0 : readScopeVersion(meta.db, entry.scope), readI18nVersion(meta.db)]);
     return `${entry.scope ?? entry.key}|${entry.stamp}|${String(scopeVersion)}|${String(i18n)}`;
   }
 
   /** How complete a package is in each language, for every install. */
-  async function countsOf(entry: Entry & { source: WordSource }, languages: readonly InstanceLanguage[]): Promise<(LanguageCounts & { tag: string })[]> {
+  async function countsOf(entry: PackageEntry & { source: WordSource }, languages: readonly InstanceLanguage[]): Promise<(LanguageCounts & { tag: string })[]> {
     const memo = memosOf(meta).counts;
     const stamp = await stampOf(entry);
     const out: (LanguageCounts & { tag: string })[] = [];
@@ -344,7 +351,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
   }
 
   /** Every word in one language for one install, and what a search reads of each. */
-  async function viewsOf(entry: Entry & { source: WordSource }, language: InstanceLanguage, install: string): Promise<{ views: WordView[]; hay: string[] }> {
+  async function viewsOf(entry: PackageEntry & { source: WordSource }, language: InstanceLanguage, install: string): Promise<{ views: WordView[]; hay: string[] }> {
     const memo = memosOf(meta).views;
     const id = `${await stampOf(entry)}|${language.tag}|${install}`;
     const held = memo.get(id);
@@ -354,6 +361,54 @@ export function packageRoutes(deps: PackageRoutesDeps) {
     const hay = views.map((one) => [one.word.key, one.word.english, one.shipped ?? '', one.edit?.value ?? ''].join('\u0000').toLowerCase());
     return remember(memo, MEMO_MAX.views, id, { views, hay });
   }
+
+  function wordIn(source: WordSource, part: string, key: string): SourceWord {
+    const word = source.words.find((one) => one.part === part && one.key === key);
+    if (word === undefined) throw new AppError(422, 'ERR_I18N_UNKNOWN_KEY', `"${key}" is no word of ${source.scope}'s ${part} part.`);
+    return word;
+  }
+
+  /** The store's bytes for one package in one language, every install's. */
+  async function usedBytes(scope: string, locale: string): Promise<number> {
+    if (scope === DEFAULT_TRANSLATION_SCOPE) return repo.byteSize(locale, BUDGETED_NAMESPACES);
+    return (await repo.listScope(scope, { locale })).reduce((sum, row) => sum + Buffer.byteLength(row.value, 'utf8'), 0);
+  }
+
+  async function budgetOf(source: WordSource): Promise<number> {
+    if (source.kind === 'core') return deps.budgets?.languageBytes ?? languageBudgetBytes();
+    return packageBudgetBytes(source);
+  }
+
+  /**
+   * Refuses a write that would take a package's words in a language past its
+   * room, or the server's words past the instance's. `delta` is the bytes the
+   * store holds afterwards less what it holds now.
+   */
+  async function assertRoom(source: WordSource, locale: string, delta: number): Promise<void> {
+    if (delta <= 0) return;
+    const [used, budget, total] = await Promise.all([usedBytes(source.scope, locale), budgetOf(source), repo.totalByteSize()]);
+    if (used + delta > budget) {
+      throw new AppError(
+        422,
+        'ERR_I18N_BUDGET_EXCEEDED',
+        `This package's words in this language would take ${String(Math.ceil((used + delta) / 1024))} KB of the ${String(Math.round(budget / 1024))} KB it has room for (one and a half times its largest shipped language).`,
+      );
+    }
+    const instanceLimit = deps.budgets?.instanceBytes ?? INSTANCE_BUDGET_BYTES;
+    if (total + delta > instanceLimit) {
+      throw new AppError(422, 'ERR_I18N_INSTANCE_BUDGET_EXCEEDED', `The words stored on this server would exceed ${String(Math.round(instanceLimit / (1024 * 1024)))} MiB. Remove a language you no longer use first.`);
+    }
+  }
+
+  return { catalog, entryOf, readable, languageOf, installOf, countsOf, viewsOf, wordIn, usedBytes, budgetOf, assertRoom };
+}
+
+export type PackageIndex = ReturnType<typeof packageIndex>;
+
+export function packageRoutes(deps: PackageRoutesDeps) {
+  const { meta } = deps;
+  const repo = translationsRepo(meta);
+  const { catalog, entryOf, readable, languageOf, installOf, countsOf, viewsOf, wordIn, usedBytes, budgetOf, assertRoom } = deps.index ?? packageIndex(deps);
 
   /** People's names, by id. */
   async function namesOf(ids: Iterable<string | null>): Promise<Map<string, string>> {
@@ -398,53 +453,15 @@ export function packageRoutes(deps: PackageRoutesDeps) {
   }
 
   /** One word, as the editor shows it after a write. */
-  async function oneWord(entry: Entry & { source: WordSource }, language: InstanceLanguage, install: string, part: string, key: string): Promise<PackageWordView | null> {
+  async function oneWord(entry: PackageEntry & { source: WordSource }, language: InstanceLanguage, install: string, part: string, key: string): Promise<PackageWordView | null> {
     const { views } = await viewsOf(entry, language, install);
     const one = views.find((view) => view.word.part === part && view.word.key === key);
     if (one === undefined) return null;
     return wordOut(one, await namesOf([one.edit?.updatedBy ?? null, one.edit?.approvedBy ?? null]));
   }
 
-  function wordIn(source: WordSource, part: string, key: string): SourceWord {
-    const word = source.words.find((one) => one.part === part && one.key === key);
-    if (word === undefined) throw new AppError(422, 'ERR_I18N_UNKNOWN_KEY', `"${key}" is no word of ${source.scope}'s ${part} part.`);
-    return word;
-  }
-
-  /** The store's bytes for one package in one language, every install's. */
-  async function usedBytes(scope: string, locale: string): Promise<number> {
-    if (scope === DEFAULT_TRANSLATION_SCOPE) return repo.byteSize(locale, BUDGETED_NAMESPACES);
-    return (await repo.listScope(scope, { locale })).reduce((sum, row) => sum + Buffer.byteLength(row.value, 'utf8'), 0);
-  }
-
-  async function budgetOf(source: WordSource): Promise<number> {
-    if (source.kind === 'core') return deps.budgets?.languageBytes ?? languageBudgetBytes();
-    return packageBudgetBytes(source);
-  }
-
-  /**
-   * Refuses a write that would take a package's words in a language past its
-   * room, or the server's words past the instance's. `delta` is the bytes the
-   * store holds afterwards less what it holds now.
-   */
-  async function assertRoom(source: WordSource, locale: string, delta: number): Promise<void> {
-    if (delta <= 0) return;
-    const [used, budget, total] = await Promise.all([usedBytes(source.scope, locale), budgetOf(source), repo.totalByteSize()]);
-    if (used + delta > budget) {
-      throw new AppError(
-        422,
-        'ERR_I18N_BUDGET_EXCEEDED',
-        `This package's words in this language would take ${String(Math.ceil((used + delta) / 1024))} KB of the ${String(Math.round(budget / 1024))} KB it has room for (one and a half times its largest shipped language).`,
-      );
-    }
-    const instanceLimit = deps.budgets?.instanceBytes ?? INSTANCE_BUDGET_BYTES;
-    if (total + delta > instanceLimit) {
-      throw new AppError(422, 'ERR_I18N_INSTANCE_BUDGET_EXCEEDED', `The words stored on this server would exceed ${String(Math.round(instanceLimit / (1024 * 1024)))} MiB. Remove a language you no longer use first.`);
-    }
-  }
-
   /** A package whose words are written here: an app, an add-on or a skin. */
-  function assertWritable(entry: Entry): void {
+  function assertWritable(entry: PackageEntry): void {
     if (entry.kind === 'core') throw new AppError(422, 'ERR_I18N_SCOPE', "The core's words are written through PUT /api/v1/i18n/keys.");
     if (entry.kind === 'kit') throw new AppError(422, 'ERR_I18N_LOCKED', 'The legal words are locked: one is written in a new language through PUT /api/v1/i18n/locked.');
   }
@@ -460,7 +477,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
       for (const kind of ['core', 'app', 'addon', 'skin', 'site'] as const) {
         const packages: (ReturnType<typeof summaryOf> & { languages: (LanguageCounts & { tag: string })[] })[] = [];
         for (const entry of entries.filter((one) => (kind === 'core' ? one.kind === 'core' || one.kind === 'kit' : one.kind === kind))) {
-          const counts = entry.source === null ? [] : await countsOf(entry as Entry & { source: WordSource }, languages);
+          const counts = entry.source === null ? [] : await countsOf(entry as PackageEntry & { source: WordSource }, languages);
           packages.push({ ...summaryOf(entry), languages: counts });
         }
         if (kind !== 'core') packages.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
@@ -487,7 +504,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
 
       const source = entry.source;
       const languages = (await instanceLanguages(meta)).languages;
-      const counts = await countsOf(entry as Entry & { source: WordSource }, languages);
+      const counts = await countsOf(entry as PackageEntry & { source: WordSource }, languages);
       const budget = await budgetOf(source);
       const out = [];
       for (const [i, language] of languages.entries()) {
@@ -605,7 +622,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
       const version = await deps.announce(scope, at);
       if (entry.source === null) return { ok: true as const, version, row: null };
       const language = await languageOf(locale, entry.source).catch(() => null);
-      return { ok: true as const, version, row: language === null ? null : await oneWord(entry as Entry & { source: WordSource }, language, install, part, key) };
+      return { ok: true as const, version, row: language === null ? null : await oneWord(entry as PackageEntry & { source: WordSource }, language, install, part, key) };
     });
 
     api.post('/i18n/packages/:scope/still-right', { schema: { params: packageScopeParams, body: packageWordRef, response: { 200: packageWordReply } } }, async (request) => {
@@ -696,7 +713,7 @@ export function packageRoutes(deps: PackageRoutesDeps) {
   }
 }
 
-function summaryOf(entry: Entry) {
+function summaryOf(entry: PackageEntry) {
   return {
     scope: entry.scope,
     kind: entry.kind,
