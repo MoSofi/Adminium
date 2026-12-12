@@ -25,7 +25,11 @@ const SEALED_WORDS = /ciphertext|encrypted|enc:v1:|AES-256|\bsealed\b/i;
  * Columns whose comment mentions sealing but which hold nothing to find:
  * each says why.
  */
-const NOT_A_SECRET: Readonly<Record<string, string>> = {};
+const NOT_A_SECRET: Readonly<Record<string, string>> = {
+  // A copy of the start of `sealedBody`, kept for the failed list. Only a mail has one, and the scan reads the
+  // text messages' whole bodies, which never carry a head.
+  'adminium_inbound_events.sealedHead': 'the first 16 KiB of a received mail, a copy of part of sealedBody',
+};
 
 /** `<table>.<column>` of every sealed column, read from `tables.ts`. */
 function sealedColumns(source: string): string[] {

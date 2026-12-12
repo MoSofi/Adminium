@@ -5526,6 +5526,7 @@
         "answerFiles": "{count, plural, one {# Datei} other {# Dateien}} aus Formularantworten in {label}",
         "chats": "{count, plural, one {# Chat-Unterhaltung} other {# Chat-Unterhaltungen}} in {label}, mit ihren Nachrichten",
         "textRecords": "{count, plural, one {# Textnachrichten-Eintrag} other {# Textnachrichten-Einträge}}",
+        "receivedMail": "{count, plural, one {# E-Mail, die die Person geschickt hat} other {# E-Mails, die die Person geschickt hat}}",
         "foundPeople": "{count, plural, one {# Eintrag} other {# Einträge}} darüber, wo die Person gefunden wurde, in {label}, mit den E-Mails, die es ihr sagten",
         "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen",
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "Versandetikett-Dateien",
       "shippingLabelsKept": "90 Tage nach der Zustellung gelöscht",
       "shippingLabelsWhy": "Ein nie zugestelltes Paket: 90 Tage nach dem letzten Sendungsereignis, der Erstattung oder dem Kauf. Buchung und Sendungsnummer bleiben.",
+      "receivedMail": "Empfangene E-Mails, bevor sie gelesen sind",
+      "receivedMailKept": "Gelöscht, sobald sie gelesen ist",
+      "receivedMailWhy": "Versiegelt aufbewahrt, bis sie in die App eingelesen ist. Danach bleibt nur ein Vermerk, dass sie ankam, 35 Tage lang, damit sie nie zweimal hereinkommt. Eine Mail, die nicht gelesen werden konnte, behält ihren Inhalt 90 Tage für einen neuen Versuch, oder 7 Tage, wenn sie keinen Absender nennt.",
       "inTracking": "Pro Messung unter Tracking › Aufbewahrung festgelegt",
       "openTracking": "Tracking › Aufbewahrung öffnen"
     },

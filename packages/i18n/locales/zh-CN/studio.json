@@ -5526,6 +5526,7 @@
         "answerFiles": "{label} 中随表单回答发送的 {count, plural, other {# 个文件}}",
         "chats": "{label} 中的 {count, plural, other {# 个聊天对话}}，连同其消息",
         "textRecords": "{count, plural, other {# 条短信记录}}",
+        "receivedMail": "{count, plural, other {其发来的 # 封电子邮件}}",
         "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
         "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "运单面单文件",
       "shippingLabelsKept": "送达 90 天后删除",
       "shippingLabelsWhy": "从未送达的包裹：在最后一次跟踪事件、退款或购买 90 天后删除。预订记录和跟踪号会保留。",
+      "receivedMail": "收到的电子邮件（读取之前）",
+      "receivedMailKept": "读取后即删除",
+      "receivedMailWhy": "在读入应用之前密封保存。之后只保留一个它已到达的标记，保留 35 天，以免重复导入。无法读取的邮件会保留其内容 90 天以便重试；若未写明发件人，则保留 7 天。",
       "inTracking": "在 Tracking › 保留 中按指标设置",
       "openTracking": "打开 Tracking › 保留"
     },

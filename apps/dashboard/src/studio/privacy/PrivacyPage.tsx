@@ -366,6 +366,14 @@ const KEEPING_WORDS: Record<string, () => { what: string; kept: string; why: str
     kept: t('studio:privacy.keeping.shippingLabelsKept', 'Deleted 90 days after delivery'),
     why: t('studio:privacy.keeping.shippingLabelsWhy', 'A parcel never delivered: 90 days after its last tracking event, its refund or its purchase. The booking and tracking number stay.'),
   }),
+  'received-mail': () => ({
+    what: t('studio:privacy.keeping.receivedMail', 'Received e-mail, before it is read'),
+    kept: t('studio:privacy.keeping.receivedMailKept', 'Deleted once it is read'),
+    why: t(
+      'studio:privacy.keeping.receivedMailWhy',
+      'Kept sealed until it is read into the app. Then only a mark that it arrived stays, for 35 days, so it is never brought in twice. A mail that could not be read keeps its content 90 days for a retry, or 7 days when it names no sender.',
+    ),
+  }),
 };
 
 /** A forms add-on's answers: how long its own settings keep them, worded for its row. */

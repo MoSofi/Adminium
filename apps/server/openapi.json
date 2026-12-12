@@ -138795,6 +138795,217 @@
         }
       }
     },
+    "/api/v1/mail/inbound/failed": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "masked": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "receivedAt": {
+                            "type": "number"
+                          },
+                          "attempts": {
+                            "type": "number"
+                          },
+                          "retryable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "source",
+                          "kind",
+                          "reason",
+                          "masked",
+                          "receivedAt",
+                          "attempts",
+                          "retryable"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "failed": {
+                          "type": "number"
+                        },
+                        "more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "failed",
+                        "more"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/inbound/failed/{id}/retry": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "retried": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "retried"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/inbound/failed/retry-all": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "retried": {
+                          "type": "number"
+                        },
+                        "more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "retried",
+                        "more"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/inbound/failed/{id}/dismiss": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/sms/marketing/setup": {
       "get": {
         "responses": {
@@ -154260,6 +154471,12 @@
                                     ]
                                   },
                                   {
+                                    "type": "string",
+                                    "enum": [
+                                      "until-read"
+                                    ]
+                                  },
+                                  {
                                     "type": "number"
                                   }
                                 ]
@@ -154399,6 +154616,12 @@
                                     "type": "string",
                                     "enum": [
                                       "ninety-days"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "until-read"
                                     ]
                                   },
                                   {
@@ -155262,7 +155485,8 @@
                                   "found-people",
                                   "reviews",
                                   "text-records",
-                                  "surface-invites"
+                                  "surface-invites",
+                                  "received-mail"
                                 ]
                               },
                               "count": {
@@ -155581,7 +155805,8 @@
                                   "found-people",
                                   "reviews",
                                   "text-records",
-                                  "surface-invites"
+                                  "surface-invites",
+                                  "received-mail"
                                 ]
                               },
                               "count": {
@@ -156080,7 +156305,8 @@
                                   "found-people",
                                   "reviews",
                                   "text-records",
-                                  "surface-invites"
+                                  "surface-invites",
+                                  "received-mail"
                                 ]
                               },
                               "count": {

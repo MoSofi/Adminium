@@ -13,7 +13,7 @@
 import { newId, type AddressHash, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
-import { INBOUND_CRASHED_REASON, type InboundEventHead, type InboundEventRecord, type InboundReason, type InboundState } from './types.js';
+import { INBOUND_BODY_FORMS, INBOUND_CRASHED_REASON, type InboundBodyForm, type InboundEventHead, type InboundEventRecord, type InboundReason, type InboundState } from './types.js';
 
 interface InboundEventsTable {
   id: string;
@@ -26,6 +26,9 @@ interface InboundEventsTable {
   subjectHash: string | null;
   keyVersion: number | null;
   sealedBody: string | null;
+  bodyForm: string | null;
+  bodyFile: string | null;
+  sealedHead: string | null;
   attempts: number;
   lostClaims: number;
   reason: string | null;
@@ -40,7 +43,23 @@ interface InboundTables {
   adminium_inbound_events: InboundEventsTable;
 }
 
-export type InboundPut = Pick<InboundEventRecord, 'channel' | 'account' | 'providerId' | 'source' | 'kind' | 'subject' | 'sealedBody' | 'occurredAt' | 'receivedAt'>;
+export type InboundPut = Pick<InboundEventRecord, 'channel' | 'account' | 'providerId' | 'source' | 'kind' | 'subject' | 'sealedBody' | 'occurredAt' | 'receivedAt'> & {
+  /** None when left out. */
+  sealedHead?: string | null | undefined;
+  /** Text when left out. */
+  bodyForm?: InboundBodyForm | undefined;
+  /** Where a body kept in a file is, as the row keeps it (`files.ts`). */
+  bodyFile?: string | null | undefined;
+};
+
+/** What a summary reads of a failed event: its head, else a text body; and whether it has a body at all. */
+export interface InboundSummarySource {
+  id: string;
+  channel: string;
+  kind: string;
+  /** Sealed: the head, or the body when it is text and there is no head. Null when there is neither. */
+  sealed: string | null;
+}
 
 export interface InboundFinish {
   state: Extract<InboundState, 'processed' | 'ignored' | 'failed'>;
@@ -60,9 +79,13 @@ export interface InboundEventStore {
   /** Whether an event of these kinds from this person is waiting or running. A failed one is {@link InboundEventStore.failedFrom}'s. */
   anyWaiting(hashes: readonly AddressHash[], kinds: readonly string[]): Promise<boolean>;
   /** This person's failed events of these kinds that still hold their body, oldest first, at most `limit`. */
-  failedFrom(hashes: readonly AddressHash[], kinds: readonly string[], limit: number): Promise<{ id: string; channel: string; kind: string; sealedBody: string }[]>;
-  /** The sealed bodies of these failed events, by id. */
+  failedFrom(hashes: readonly AddressHash[], kinds: readonly string[], limit: number): Promise<InboundSummarySource[]>;
+  /** What a summary of these failed events reads, by id: never a body kept as bytes or in a file. */
   failedBodies(ids: readonly string[]): Promise<Map<string, string>>;
+  /** Events whose body has gone while its file is still there, at most `limit`. */
+  orphanFiles(limit: number): Promise<{ id: string; bodyFile: string }[]>;
+  /** The file is gone: the row stops pointing at it. */
+  clearFile(id: string, bodyFile: string): Promise<void>;
   /** Takes a pending event, or one whose worker went quiet before `staleBefore`, which counts as a crash. Null when it is not there to take. */
   claim(id: string, at: number, staleBefore: number): Promise<InboundEventRecord | null>;
   /** Ends a claim. False when the claim was lost. A failed event keeps its body; every other state drops it. */
@@ -80,9 +103,12 @@ export interface InboundEventStore {
   retryableIds(opts: { channel?: string | undefined; limit: number }): Promise<string[]>;
   /** Staff closed a failed event: its body goes. */
   dismiss(id: string, at: number, retainUntil: number): Promise<boolean>;
-  /** Wipes the body of failed events received before `before`, of one channel or all but some. Returns how many. */
-  wipeFailedBodies(before: number, limit: number, scope?: { only?: string | undefined; except?: readonly string[] | undefined }): Promise<number>;
-  /** Deletes finished rows past their `retain_until`. Returns how many. */
+  /**
+   * Wipes the body of failed events received before `before`, of one channel or all but some, or only of those with
+   * no subject. Returns how many.
+   */
+  wipeFailedBodies(before: number, limit: number, scope?: { only?: string | undefined; except?: readonly string[] | undefined; unattributed?: boolean | undefined }): Promise<number>;
+  /** Deletes finished rows past their `retain_until`, unless a file of theirs is still to be removed. Returns how many. */
   deleteExpired(at: number, limit: number): Promise<number>;
   /** Their events keep only the mark that stops a re-delivery. Returns how many. */
   eraseSubject(hashes: readonly AddressHash[], at: number, retainUntil: number): Promise<number>;
@@ -92,12 +118,20 @@ export interface InboundEventStore {
 
 const orNull = (value: number | string | null): number | null => (value === null ? null : Number(value));
 
-type InboundHeadRow = Omit<InboundEventsTable, 'sealedBody'>;
+type InboundHeadRow = Omit<InboundEventsTable, 'sealedBody' | 'sealedHead' | 'bodyFile'>;
 
-/** Everything but the body, named so that no list or repeat check ever carries one. */
-const HEAD_COLUMNS = ['id', 'channel', 'account', 'providerId', 'source', 'kind', 'state', 'subjectHash', 'keyVersion', 'attempts', 'lostClaims', 'reason', 'occurredAt', 'receivedAt', 'claimedAt', 'finishedAt', 'retainUntil'] as const;
+/** Everything but the body and head, named so that no list or repeat check ever carries one. */
+const HEAD_COLUMNS = ['id', 'channel', 'account', 'providerId', 'source', 'kind', 'state', 'subjectHash', 'keyVersion', 'bodyForm', 'attempts', 'lostClaims', 'reason', 'occurredAt', 'receivedAt', 'claimedAt', 'finishedAt', 'retainUntil'] as const;
 
-function fieldsOf(row: InboundHeadRow): Omit<InboundEventRecord, 'sealedBody'> {
+/** A form this code knows; NULL (every row before 0176) is text. */
+function formOf(value: string | null): InboundBodyForm {
+  return (INBOUND_BODY_FORMS as readonly string[]).includes(value ?? '') ? (value as InboundBodyForm) : 'text';
+}
+
+/** A file form keeps its body in a file. */
+const FILE_FORMS: readonly InboundBodyForm[] = ['text-file', 'bytes-file'];
+
+function fieldsOf(row: InboundHeadRow): Omit<InboundEventRecord, 'sealedBody' | 'sealedHead'> {
   const version = orNull(row.keyVersion);
   return {
     id: row.id,
@@ -108,6 +142,7 @@ function fieldsOf(row: InboundHeadRow): Omit<InboundEventRecord, 'sealedBody'> {
     kind: row.kind,
     state: row.state as InboundState,
     subject: row.subjectHash !== null && version !== null ? { hash: row.subjectHash, version } : null,
+    bodyForm: formOf(row.bodyForm),
     attempts: Number(row.attempts),
     lostClaims: Number(row.lostClaims),
     reason: row.reason,
@@ -119,7 +154,7 @@ function fieldsOf(row: InboundHeadRow): Omit<InboundEventRecord, 'sealedBody'> {
   };
 }
 
-const decode = (row: InboundEventsTable): InboundEventRecord => ({ ...fieldsOf(row), sealedBody: row.sealedBody });
+const decode = (row: InboundEventsTable): InboundEventRecord => ({ ...fieldsOf(row), sealedBody: row.sealedBody, sealedHead: row.sealedHead });
 const decodeHead = (row: InboundHeadRow & { hasBody: number | string }): InboundEventHead => ({ ...fieldsOf(row), hasBody: Number(row.hasBody) === 1 });
 
 export function createInboundEventStore(meta: MetaDb): InboundEventStore {
@@ -137,6 +172,23 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
       .selectFrom(TABLE)
       .select(HEAD_COLUMNS)
       .select((eb) => eb.case().when('sealedBody', 'is not', null).then(eb.lit(1)).else(eb.lit(0)).end().as('hasBody'));
+
+  /** A failed event's head, else its body when that is text in the row: never a body of bytes or a file. */
+  const summarySources = () =>
+    db
+      .selectFrom(TABLE)
+      .select(['id', 'channel', 'kind'])
+      .select((eb) =>
+        eb
+          .case()
+          .when('sealedHead', 'is not', null)
+          .then(eb.ref('sealedHead'))
+          .when('bodyForm', 'is', null)
+          .then(eb.ref('sealedBody'))
+          .else(sql<string | null>`null`)
+          .end()
+          .as('sealed'),
+      );
 
   const moved = (result: { numUpdatedRows: bigint }): boolean => result.numUpdatedRows > 0n;
 
@@ -169,9 +221,7 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
 
     async failedFrom(hashes, kinds, limit) {
       if (hashes.length === 0 || kinds.length === 0) return [];
-      const rows = await db
-        .selectFrom(TABLE)
-        .select(['id', 'channel', 'kind', 'sealedBody'])
+      const rows = await summarySources()
         .where('state', '=', 'failed')
         .where('sealedBody', 'is not', null)
         .where('kind', 'in', [...kinds])
@@ -179,15 +229,33 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         .orderBy('receivedAt', 'asc')
         .limit(limit)
         .execute();
-      return rows.flatMap((row) => (row.sealedBody === null ? [] : [{ id: row.id, channel: row.channel, kind: row.kind, sealedBody: row.sealedBody }]));
+      return rows.map((row) => ({ id: row.id, channel: row.channel, kind: row.kind, sealed: row.sealed }));
     },
 
     async failedBodies(ids) {
       const out = new Map<string, string>();
       if (ids.length === 0) return out;
-      const rows = await db.selectFrom(TABLE).select(['id', 'sealedBody']).where('id', 'in', [...ids]).where('state', '=', 'failed').execute();
-      for (const row of rows) if (row.sealedBody !== null) out.set(row.id, row.sealedBody);
+      const rows = await summarySources().where('id', 'in', [...ids]).where('state', '=', 'failed').where('sealedBody', 'is not', null).execute();
+      for (const row of rows) if (row.sealed !== null) out.set(row.id, row.sealed);
       return out;
+    },
+
+    async orphanFiles(limit) {
+      const rows = await db
+        .selectFrom(TABLE)
+        .select(['id', 'bodyFile'])
+        .where('bodyForm', 'in', [...FILE_FORMS])
+        .where('bodyFile', 'is not', null)
+        .where('sealedBody', 'is', null)
+        .orderBy('id', 'asc')
+        .limit(limit)
+        .execute();
+      return rows.flatMap((row) => (row.bodyFile === null ? [] : [{ id: row.id, bodyFile: row.bodyFile }]));
+    },
+
+    async clearFile(id, bodyFile) {
+      // Only while the body is gone, and only the file it was asked about: a retry never loses the file it reads.
+      await db.updateTable('adminium_inbound_events').set({ bodyFile: null }).where('id', '=', id).where('bodyFile', '=', bodyFile).where('sealedBody', 'is', null).execute();
     },
 
     async put(input) {
@@ -202,6 +270,9 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         subjectHash: input.subject?.hash ?? null,
         keyVersion: input.subject?.version ?? null,
         sealedBody: input.sealedBody,
+        bodyForm: input.bodyForm === undefined || input.bodyForm === 'text' ? null : input.bodyForm,
+        bodyFile: input.bodyFile ?? null,
+        sealedHead: input.sealedHead ?? null,
         attempts: 0,
         lostClaims: 0,
         reason: null,
@@ -248,7 +319,7 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
           finishedAt: outcome.at,
           retainUntil: outcome.retainUntil,
           claimedAt: null,
-          ...(outcome.state === 'failed' ? {} : { sealedBody: null }),
+          ...(outcome.state === 'failed' ? {} : { sealedBody: null, sealedHead: null }),
         })
         .where('id', '=', id)
         .where('state', '=', 'working')
@@ -330,7 +401,7 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
     async dismiss(id, at, retainUntil) {
       const result = await db
         .updateTable('adminium_inbound_events')
-        .set({ state: 'ignored', reason: 'dismissed', sealedBody: null, finishedAt: at, retainUntil })
+        .set({ state: 'ignored', reason: 'dismissed', sealedBody: null, sealedHead: null, finishedAt: at, retainUntil })
         .where('id', '=', id)
         .where('state', '=', 'failed')
         .executeTakeFirst();
@@ -341,11 +412,12 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
       let query = db.selectFrom(TABLE).select('id').where('state', '=', 'failed').where('sealedBody', 'is not', null).where('receivedAt', '<', before);
       if (scope?.only !== undefined) query = query.where('channel', '=', scope.only);
       if (scope?.except !== undefined && scope.except.length > 0) query = query.where('channel', 'not in', [...scope.except]);
+      if (scope?.unattributed === true) query = query.where('subjectHash', 'is', null);
       const rows = await query.orderBy('receivedAt', 'asc').limit(limit).execute();
       if (rows.length === 0) return 0;
       const result = await db
         .updateTable('adminium_inbound_events')
-        .set({ sealedBody: null })
+        .set({ sealedBody: null, sealedHead: null })
         .where('id', 'in', rows.map((row) => row.id))
         .where('state', '=', 'failed')
         .executeTakeFirst();
@@ -359,6 +431,8 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         .where('state', 'in', ['processed', 'ignored', 'failed', 'erased'])
         .where('retainUntil', 'is not', null)
         .where('retainUntil', '<=', at)
+        // A file still to be removed keeps its row, which is the only thing that says where it is.
+        .where('bodyFile', 'is', null)
         .orderBy('retainUntil', 'asc')
         .limit(limit)
         .execute();
@@ -367,6 +441,7 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         .deleteFrom('adminium_inbound_events')
         .where('id', 'in', rows.map((row) => row.id))
         .where('state', 'in', ['processed', 'ignored', 'failed', 'erased'])
+        .where('bodyFile', 'is', null)
         .executeTakeFirst();
       return Number(result.numDeletedRows);
     },
@@ -375,7 +450,7 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
       if (hashes.length === 0) return 0;
       const result = await db
         .updateTable('adminium_inbound_events')
-        .set({ state: 'erased', sealedBody: null, subjectHash: null, keyVersion: null, reason: null, claimedAt: null, finishedAt: at, retainUntil })
+        .set({ state: 'erased', sealedBody: null, sealedHead: null, subjectHash: null, keyVersion: null, reason: null, claimedAt: null, finishedAt: at, retainUntil })
         .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
         .executeTakeFirst();
       return Number(result.numUpdatedRows);

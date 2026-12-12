@@ -5,7 +5,8 @@
  *   accept   seals the body, hashes the sender, stores it once, queues its job
  *   run      the job: one claim, the channel's work, then done, retry, wait or failed
  *   failed   the list staff see, with retry, retry all and dismiss
- *   sweep    re-queues what lost its job, and applies retention
+ *   sweep    re-queues what lost its job, applies retention, removes the files of bodies that went
+ *   catchUp  asks one channel's source what it missed, on the sweep or the channel's own schedule
  *   erase    a person's events keep only the mark that stops a re-delivery
  *
  * ─── Stored is what counts ─────────────────────────────────────────────────
@@ -17,6 +18,14 @@
  * The body is sealed under a key taken from the address keys, so a changed
  * server secret leaves it readable. Nothing here logs a body or an address, and
  * a handler's error is reduced to a stable reason before anything stores it.
+ *
+ * ─── Large bodies and bytes ────────────────────────────────────────────────
+ * A body up to {@link INBOUND_INLINE_MAX} bytes is sealed into its row. A larger
+ * one is sealed as bytes into a file of the file store (`files.ts`), and the row
+ * keeps only where, sealed too. Bytes (raw mail) are never read as text: in a
+ * row they are base64 before sealing, in a file they are sealed as they are.
+ * Wherever a body is dropped, its file goes after it: at once when this
+ * process can, else on the next sweep, which also keeps the row until then.
  *
  * ─── Three ways a try can end badly ────────────────────────────────────────
  * An ordinary error uses one of {@link INBOUND_MAX_ATTEMPTS} tries. An outage
@@ -31,13 +40,16 @@ import { createHmac } from 'node:crypto';
 import { jobsRepo, type AddressHash, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
-import { decryptSecret, encryptSecret, SecretFormatError, SecretIntegrityError } from '../config/secrets.js';
+import { decryptBytes, decryptSecret, encryptBytes, encryptSecret, SecretFormatError, SecretIntegrityError } from '../config/secrets.js';
 import { AddressKeysLockedError, addressKeyRing, INBOUND_BODY_PURPOSE } from '../consent/keys.js';
 import { isConnectionWideError, ValidationFailedError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
+import { placeOf, placeText, type InboundFiles } from './files.js';
 import { createInboundEventStore, type InboundEventStore } from './store.js';
 import {
   INBOUND_CRASHED_REASON,
+  INBOUND_HEAD_MAX,
+  INBOUND_INLINE_MAX,
   INBOUND_SOURCE_MAX,
   InboundDeferError,
   InboundFailedError,
@@ -45,6 +57,8 @@ import {
   InboundRetryError,
   safeReason,
   type InboundAccept,
+  type InboundBodyForm,
+  type InboundCandidate,
   type InboundChannel,
   type InboundEventHead,
   type InboundEventRecord,
@@ -55,6 +69,8 @@ import {
 
 export const INBOUND_PARSE_JOB = 'inbound.parse';
 export const INBOUND_SWEEP_JOB = 'inbound.sweep';
+/** One channel's catch-up, for a channel with a schedule of its own. */
+export const INBOUND_CATCH_UP_JOB = 'inbound.catch-up';
 export const INBOUND_MAX_ATTEMPTS = 5;
 /** Claims that may die with the process before the event goes to the failed list. */
 export const INBOUND_MAX_LOST_CLAIMS = 3;
@@ -102,6 +118,11 @@ export interface InboundCoreDeps {
   channels: readonly InboundChannel[];
   /** Where it is kept; the real table when left out. */
   store?: InboundEventStore | undefined;
+  /**
+   * Where a body past {@link INBOUND_INLINE_MAX} bytes is kept. Left out, every
+   * body stays in its row.
+   */
+  files?: InboundFiles | undefined;
   /** Queues the parse job; the jobs table when left out. */
   enqueue?: ((eventId: string) => Promise<unknown>) | undefined;
   now?: (() => number) | undefined;
@@ -131,6 +152,8 @@ export interface InboundSweepResult {
   requeued: number;
   bodiesWiped: number;
   deleted: number;
+  /** Files of bodies that had gone, removed. */
+  filesRemoved: number;
 }
 
 export interface InboundCore {
@@ -149,8 +172,14 @@ export interface InboundCore {
     retryAll(opts: { channel?: string | undefined; limit: number }): Promise<{ retried: number; more: boolean }>;
     dismiss(id: string): Promise<boolean>;
   };
-  /** Re-queues, applies retention, then lets each channel catch up. A channel's failure never fails the sweep. */
+  /**
+   * Re-queues, applies retention, removes files of bodies that went, then lets
+   * each channel without a schedule of its own catch up. A channel's failure
+   * never fails the sweep.
+   */
   sweep(): Promise<InboundSweepResult>;
+  /** One channel's catch-up. False when it has none, or it failed: the next run asks again. */
+  catchUp(channel: string): Promise<boolean>;
   /** Whether an event of these kinds from this subject is stored and not yet acted on, a failed one included. */
   waitingFrom(subject: string, kinds: readonly string[]): Promise<boolean>;
   /** `subject` as the channel wrote it (`tel:+49…`, `mailto:a@b`). */
@@ -201,13 +230,87 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
     throw new InboundFailedError('body-unreadable');
   }
 
-  /** What the channel reads from a failed body. A body that cannot be opened, or a channel that cannot say, holds. */
-  async function summaryOf(channelName: string, kind: string, sealed: string | null, hasBody = sealed !== null): Promise<InboundSummary> {
+  async function openBytes(sealed: Buffer): Promise<Buffer> {
+    for (const key of await ring.derivedAll(BODY_PURPOSE)) {
+      try {
+        return decryptBytes(sealed, Buffer.from(key, 'hex'));
+      } catch (error) {
+        if (!(error instanceof SecretIntegrityError || error instanceof SecretFormatError)) throw error;
+      }
+    }
+    throw new InboundFailedError('body-unreadable');
+  }
+
+  /** What one candidate's row holds: its sealed body (or where its file is), its form, and its sealed head. */
+  async function sealedOf(candidate: InboundCandidate): Promise<{ sealedBody: string; bodyForm: InboundBodyForm; bodyFile: string | null; sealedHead: string | null }> {
+    const bytes = typeof candidate.body !== 'string';
+    const size = typeof candidate.body === 'string' ? Buffer.byteLength(candidate.body, 'utf8') : candidate.body.length;
+    const sealedHead = candidate.head === undefined ? null : await seal(candidate.head.slice(0, INBOUND_HEAD_MAX));
+    if (size <= INBOUND_INLINE_MAX || deps.files === undefined) {
+      const text = typeof candidate.body === 'string' ? candidate.body : candidate.body.toString('base64');
+      return { sealedBody: await seal(text), bodyForm: bytes ? 'bytes' : 'text', bodyFile: null, sealedHead };
+    }
+    const plain = typeof candidate.body === 'string' ? Buffer.from(candidate.body, 'utf8') : candidate.body;
+    const place = placeText(await deps.files.write(encryptBytes(plain, Buffer.from(await ring.derivedForWrite(BODY_PURPOSE), 'hex'))));
+    // Where the file is, sealed: what a job reads, so a changed row cannot send it to another file.
+    return { sealedBody: await seal(place), bodyForm: bytes ? 'bytes-file' : 'text-file', bodyFile: place, sealedHead };
+  }
+
+  /** A stored body, opened for its channel. */
+  async function bodyOf(sealed: string, form: InboundBodyForm): Promise<{ body: string; raw: Buffer | null }> {
+    if (form === 'text') return { body: await open(sealed), raw: null };
+    if (form === 'bytes') return { body: '', raw: Buffer.from(await open(sealed), 'base64') };
+    const place = placeOf(await open(sealed));
+    if (place === null || deps.files === undefined) throw new InboundFailedError('body-file-unreadable');
+    let file: Buffer;
+    try {
+      file = await deps.files.read(place);
+    } catch {
+      // The file store may be away for a moment (a remote destination): tried again, and it ends failed with the body kept.
+      throw new InboundRetryError('body-file-unreadable');
+    }
+    const plain = await openBytes(file);
+    return form === 'text-file' ? { body: plain.toString('utf8'), raw: null } : { body: '', raw: plain };
+  }
+
+  /** Removes files whose body went. Each is tried once a call: one that cannot go now is left for the next. */
+  async function dropFiles(limit = INBOUND_SWEEP_BATCH): Promise<number> {
+    if (deps.files === undefined) return 0;
+    let removed = 0;
+    for (const one of await store.orphanFiles(limit)) {
+      const place = placeOf(one.bodyFile);
+      try {
+        if (place !== null) await deps.files.remove(place);
+        await store.clearFile(one.id, one.bodyFile);
+        removed += 1;
+      } catch {
+        // The next sweep.
+      }
+    }
+    return removed;
+  }
+
+  /** After a step that may have dropped a body kept in a file. Never fails what it follows: the sweep finishes it. */
+  async function afterDrop(form: InboundBodyForm): Promise<void> {
+    if (form !== 'text-file' && form !== 'bytes-file') return;
+    try {
+      await dropFiles();
+    } catch {
+      // The sweep.
+    }
+  }
+
+  /**
+   * What the channel reads from a failed event: its head, else its text body,
+   * else nothing (a body of bytes without a head). A head that cannot be
+   * opened, or a channel that cannot say, holds.
+   */
+  async function summaryOf(channelName: string, kind: string, sealed: string | null, hasBody: boolean): Promise<InboundSummary> {
     if (!hasBody) return { masked: null, holds: false };
     const channel = channelNamed(channelName);
-    if (channel?.summarize === undefined || sealed === null) return { masked: null, holds: true };
+    if (channel?.summarize === undefined) return { masked: null, holds: true };
     try {
-      return channel.summarize({ kind, body: await open(sealed) });
+      return channel.summarize({ kind, body: sealed === null ? '' : await open(sealed) });
     } catch {
       return { masked: null, holds: true };
     }
@@ -216,8 +319,11 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
   /** The failed events whose body a summary needs: only a channel that reads one ever has it fetched. */
   const readable = (events: readonly InboundEventHead[]): string[] => events.filter((one) => one.hasBody && channelNamed(one.channel)?.summarize !== undefined).map((one) => one.id);
 
-  function bodyKeptFor(channelName: string): number {
-    return channelNamed(channelName)?.failedBodyMs ?? INBOUND_FAILED_BODY_MS;
+  /** How long a failed event keeps its body: shorter, when its channel says so, for one nothing can erase. */
+  function bodyKeptFor(channelName: string, attributed: boolean): number {
+    const channel = channelNamed(channelName);
+    const kept = channel?.failedBodyMs ?? INBOUND_FAILED_BODY_MS;
+    return attributed ? kept : (channel?.unattributedBodyMs ?? kept);
   }
 
   async function viewOf(event: InboundEventHead, sealed: string | null): Promise<InboundFailedView> {
@@ -235,7 +341,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       retryable: event.hasBody,
       masked: summary.masked,
       holds: summary.holds,
-      holdsUntil: summary.holds ? event.receivedAt + bodyKeptFor(event.channel) : null,
+      holdsUntil: summary.holds ? event.receivedAt + bodyKeptFor(event.channel, event.subject !== null) : null,
     };
   }
 
@@ -254,6 +360,34 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
     return { state: kept ? 'failed' : 'skipped' };
   }
 
+  /** Stores one candidate. A file written for it and not kept (a repeat that won the race, a failed write) is removed. */
+  async function putOnce(input: { channel: string; account: string; source: string }, candidate: InboundCandidate, writeKey: string): Promise<Awaited<ReturnType<InboundEventStore['put']>>> {
+    const sealed = await sealedOf(candidate);
+    const forget = async (): Promise<void> => {
+      const place = placeOf(sealed.bodyFile);
+      if (place !== null) await deps.files?.remove(place).catch(() => undefined);
+    };
+    let put: Awaited<ReturnType<InboundEventStore['put']>>;
+    try {
+      put = await store.put({
+        channel: input.channel,
+        account: input.account,
+        providerId: providerIdKey(candidate.providerId, writeKey),
+        source: input.source,
+        kind: candidate.kind,
+        subject: candidate.subject === null ? null : await ring.hashForWrite(candidate.subject),
+        ...sealed,
+        occurredAt: candidate.occurredAt,
+        receivedAt: now(),
+      });
+    } catch (error) {
+      await forget();
+      throw error;
+    }
+    if (!put.fresh) await forget();
+    return put;
+  }
+
   const accept: InboundAccept = async (input) => {
     if (channelNamed(input.channel) === undefined) throw new Error('No such inbound channel.');
     // SQLite would keep what Postgres and MySQL refuse.
@@ -267,20 +401,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
     for (const candidate of input.events) {
       if (candidate.providerId.length === 0 || candidate.providerId.length > PROVIDER_ID_MAX) throw new Error('An inbound event has no usable provider id.');
       const known = await store.byProviderIds(input.channel, input.account, allKeys.map((key) => providerIdKey(candidate.providerId, key)));
-      const { event, fresh } =
-        known !== null
-          ? { event: known, fresh: false }
-          : await store.put({
-              channel: input.channel,
-              account: input.account,
-              providerId: providerIdKey(candidate.providerId, writeKey),
-              source: input.source,
-              kind: candidate.kind,
-              subject: candidate.subject === null ? null : await ring.hashForWrite(candidate.subject),
-              sealedBody: await seal(candidate.body),
-              occurredAt: candidate.occurredAt,
-              receivedAt: now(),
-            });
+      const { event, fresh } = known !== null ? { event: known, fresh: false } : await putOnce(input, candidate, writeKey);
       if (fresh) stored += 1;
       else duplicates += 1;
       // A repeat of one still waiting may be the only nudge it gets.
@@ -316,7 +437,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
           account: event.account,
           source: event.source,
           kind: event.kind,
-          body: await open(event.sealedBody),
+          ...(await bodyOf(event.sealedBody, event.bodyForm)),
           occurredAt: event.occurredAt,
           receivedAt: event.receivedAt,
         });
@@ -327,6 +448,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
           at,
           retainUntil: at + (handled.retainMs ?? INBOUND_DEFAULT_RETAIN_MS),
         });
+        if (done) await afterDrop(event.bodyForm);
         return { state: done ? handled.outcome : 'skipped' };
       } catch (error) {
         if (error instanceof InboundFailedError) return endFailed(event, claimedAt, error.reason);
@@ -348,6 +470,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
           if (error instanceof InboundRetryError && error.finally === 'ignored') {
             const at = now();
             const done = await store.finish(event.id, claimedAt, { state: 'ignored', reason, at, retainUntil: at + INBOUND_DEFAULT_RETAIN_MS });
+            if (done) await afterDrop(event.bodyForm);
             return { state: done ? 'ignored' : 'skipped' };
           }
           return endFailed(event, claimedAt, reason);
@@ -371,8 +494,8 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       async get(id) {
         const event = await store.byId(id);
         if (event === null || event.state !== 'failed') return null;
-        const { sealedBody, ...head } = event;
-        return viewOf({ ...head, hasBody: sealedBody !== null }, sealedBody);
+        const { sealedBody, sealedHead, ...head } = event;
+        return viewOf({ ...head, hasBody: sealedBody !== null }, sealedHead ?? (event.bodyForm === 'text' ? sealedBody : null));
       },
 
       async count(opts) {
@@ -404,7 +527,10 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
 
       async dismiss(id) {
         const at = now();
-        return store.dismiss(id, at, at + INBOUND_DEFAULT_RETAIN_MS);
+        const form = (await store.byId(id))?.bodyForm ?? 'text';
+        const dismissed = await store.dismiss(id, at, at + INBOUND_DEFAULT_RETAIN_MS);
+        if (dismissed) await afterDrop(form);
+        return dismissed;
       },
     },
 
@@ -415,15 +541,34 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       const ownLimit = deps.channels.flatMap((channel) => (channel.failedBodyMs === undefined ? [] : [{ name: channel.channel, ms: channel.failedBodyMs }]));
       let bodiesWiped = await store.wipeFailedBodies(at - INBOUND_FAILED_BODY_MS, INBOUND_SWEEP_BATCH, { except: ownLimit.map((one) => one.name) });
       for (const one of ownLimit) bodiesWiped += await store.wipeFailedBodies(at - one.ms, INBOUND_SWEEP_BATCH, { only: one.name });
+      // A body nothing could erase goes sooner, where its channel says so.
+      for (const channel of deps.channels) {
+        if (channel.unattributedBodyMs === undefined) continue;
+        bodiesWiped += await store.wipeFailedBodies(at - channel.unattributedBodyMs, INBOUND_SWEEP_BATCH, { only: channel.channel, unattributed: true });
+      }
+      // Before the rows go: a row is the only thing that says where its file is.
+      const filesRemoved = await dropFiles();
       const deleted = await store.deleteExpired(at, INBOUND_SWEEP_BATCH);
       for (const channel of deps.channels) {
+        if (channel.catchUpCron !== undefined) continue;
         try {
           await channel.catchUp?.(accept);
         } catch {
           // The next sweep asks again.
         }
       }
-      return { requeued: stuck.length, bodiesWiped, deleted };
+      return { requeued: stuck.length, bodiesWiped, deleted, filesRemoved };
+    },
+
+    async catchUp(name) {
+      const channel = channelNamed(name);
+      if (channel?.catchUp === undefined) return false;
+      try {
+        await channel.catchUp(accept);
+        return true;
+      } catch {
+        return false;
+      }
     },
 
     async waitingFrom(subject, kinds) {
@@ -433,14 +578,17 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       // that failed must not keep every text from its sender for as long as its body is kept.
       const failed = await store.failedFrom(hashes, kinds, WAITING_FAILED_READ);
       if (failed.length >= WAITING_FAILED_READ) return true;
-      for (const one of failed) if ((await summaryOf(one.channel, one.kind, one.sealedBody)).holds) return true;
+      for (const one of failed) if ((await summaryOf(one.channel, one.kind, one.sealed, true)).holds) return true;
       return false;
     },
 
     async erase(input) {
       const at = now();
       const hashes: AddressHash[] = await ring.hashesOf(input.subject);
-      return { events: await store.eraseSubject(hashes, at, at + INBOUND_DEFAULT_RETAIN_MS) };
+      const events = await store.eraseSubject(hashes, at, at + INBOUND_DEFAULT_RETAIN_MS);
+      // Their large bodies too, now rather than at the next sweep.
+      if (events > 0) await afterDrop('bytes-file');
+      return { events };
     },
 
     async countFrom(subject) {
@@ -450,8 +598,9 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
 }
 
 const parsePayload = z.object({ eventId: z.string().min(1).max(64) });
+const catchUpPayload = z.object({ channel: z.string().min(1).max(16) });
 
-/** The two job kinds. Internal, because a payload names a stored event. */
+/** The job kinds. Internal, because a payload names a stored event or a channel. */
 export function registerInboundJobs(registry: JobRegistry, core: InboundCore): void {
   registry.registerJobHandler(
     INBOUND_PARSE_JOB,
@@ -467,4 +616,5 @@ export function registerInboundJobs(registry: JobRegistry, core: InboundCore): v
     { internal: true },
   );
   registry.registerJobHandler(INBOUND_SWEEP_JOB, z.object({}).passthrough(), async () => core.sweep(), { internal: true });
+  registry.registerJobHandler(INBOUND_CATCH_UP_JOB, catchUpPayload, async (payload) => ({ ran: await core.catchUp(payload.channel) }), { internal: true });
 }

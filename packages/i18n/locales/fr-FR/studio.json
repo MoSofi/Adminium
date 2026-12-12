@@ -5526,6 +5526,7 @@
         "answerFiles": "{count, plural, one {# fichier envoyé} other {# fichiers envoyés}} avec des réponses à des formulaires dans {label}",
         "chats": "{count, plural, one {# conversation de chat} other {# conversations de chat}} dans {label}, avec leurs messages",
         "textRecords": "{count, plural, one {# enregistrement de SMS} other {# enregistrements de SMS}}",
+        "receivedMail": "{count, plural, one {# e-mail envoyé par la personne} other {# e-mails envoyés par la personne}}",
         "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "Fichiers d’étiquettes d’expédition",
       "shippingLabelsKept": "Supprimés 90 jours après la livraison",
       "shippingLabelsWhy": "Un colis jamais livré : 90 jours après son dernier événement de suivi, son remboursement ou son achat. La réservation et le numéro de suivi restent.",
+      "receivedMail": "E-mails reçus, avant leur lecture",
+      "receivedMailKept": "Supprimé dès qu’il est lu",
+      "receivedMailWhy": "Conservé scellé jusqu’à ce qu’il soit lu dans l’app. Ensuite, seule une marque de son arrivée reste, 35 jours, pour qu’il ne soit jamais importé deux fois. Un e-mail qui n’a pas pu être lu garde son contenu 90 jours pour un nouvel essai, ou 7 jours s’il ne nomme aucun expéditeur.",
       "inTracking": "Réglé par mesure dans Tracking › Conservation",
       "openTracking": "Ouvrir Tracking › Conservation"
     },

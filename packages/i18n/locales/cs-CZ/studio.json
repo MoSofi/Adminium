@@ -5526,6 +5526,7 @@
         "answerFiles": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}} z odpovědí na formuláře v {label}",
         "chats": "{count, plural, one {# konverzace v chatu} few {# konverzace v chatu} many {# konverzace v chatu} other {# konverzací v chatu}} v {label}, i se zprávami",
         "textRecords": "{count, plural, one {# záznam textové zprávy} few {# záznamy textových zpráv} many {# záznamu textových zpráv} other {# záznamů textových zpráv}}",
+        "receivedMail": "{count, plural, one {# e-mail, který poslali} few {# e-maily, které poslali} many {# e-mailu, který poslali} other {# e-mailů, které poslali}}",
         "foundPeople": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}} o tom, kde byli nalezeni, v {label}, s e-maily, které jim to sdělily",
         "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména",
         "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "Soubory přepravních štítků",
       "shippingLabelsKept": "Smazány 90 dní po doručení",
       "shippingLabelsWhy": "Nedoručená zásilka: 90 dní po poslední události sledování, vrácení peněz nebo nákupu. Rezervace a číslo pro sledování zůstávají.",
+      "receivedMail": "Přijaté e-maily, než jsou přečteny",
+      "receivedMailKept": "Smazán, jakmile je přečten",
+      "receivedMailWhy": "Uchováván zapečetěný, dokud není načten do aplikace. Pak zůstane jen značka, že dorazil, po 35 dní, aby nikdy nepřišel dvakrát. E-mail, který se nepodařilo přečíst, si obsah ponechá 90 dní pro další pokus, nebo 7 dní, když neuvádí žádného odesílatele.",
       "inTracking": "Nastavuje se po měřeních v Tracking › Uchovávání",
       "openTracking": "Otevřít Tracking › Uchovávání"
     },

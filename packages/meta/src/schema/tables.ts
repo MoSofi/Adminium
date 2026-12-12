@@ -2612,6 +2612,12 @@ export interface AdminiumInboundEventsTable {
   keyVersion: number | null;
   /** The event, sealed under a key from the address keys. Gone once it finishes. */
   sealedBody: string | null;
+  /** How `sealedBody` is read (0176): NULL text, `bytes`, `text-file`, `bytes-file`. */
+  bodyForm: string | null;
+  /** Where a body kept in a file is, plain, so the file can go after the body has (0176). */
+  bodyFile: string | null;
+  /** What a list may read without the body (mail: its header lines), sealed as the body is (0176). */
+  sealedHead: string | null;
   attempts: number;
   /** Claims that never came back, because the process died with them. */
   lostClaims: number;

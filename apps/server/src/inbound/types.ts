@@ -28,6 +28,14 @@ const REASON = /^[a-z0-9-]{1,32}$/;
 /** The longest source a door or a catch-up may name: the width of the `source` column. */
 export const INBOUND_SOURCE_MAX = 32;
 
+/**
+ * How a stored body is read. `text` and `bytes` are in the row (bytes as
+ * base64, so 8-bit mail is never read as UTF-8); the two `-file` forms are in a
+ * sealed file, and the row holds only where.
+ */
+export const INBOUND_BODY_FORMS = ['text', 'bytes', 'text-file', 'bytes-file'] as const;
+export type InboundBodyForm = (typeof INBOUND_BODY_FORMS)[number];
+
 /** Why an event left the queue after its claims kept dying with the process. A bulk retry leaves these alone. */
 export const INBOUND_CRASHED_REASON = 'crashed-repeatedly';
 
@@ -49,6 +57,10 @@ export interface InboundEventRecord {
   /** The keyed hash of the sender, for erasure. Never the address. */
   subject: AddressHash | null;
   sealedBody: string | null;
+  /** How {@link InboundEventRecord.sealedBody} is read. */
+  bodyForm: InboundBodyForm;
+  /** What a list reads in place of the body, sealed. Null when the channel gave none. */
+  sealedHead: string | null;
   /** Every claim that ran the event, except those an outage gave back. */
   attempts: number;
   /** Claims that never came back: each was taken over from a worker that had gone. */
@@ -61,8 +73,8 @@ export interface InboundEventRecord {
   retainUntil: number | null;
 }
 
-/** An event without its body, which can be large: what a list or a repeat check needs. */
-export type InboundEventHead = Omit<InboundEventRecord, 'sealedBody'> & { hasBody: boolean };
+/** An event without its body or head, which can be large: what a list or a repeat check needs. */
+export type InboundEventHead = Omit<InboundEventRecord, 'sealedBody' | 'sealedHead'> & { hasBody: boolean };
 
 /** One event a proved delivery holds. */
 export interface InboundCandidate {
@@ -71,10 +83,25 @@ export interface InboundCandidate {
   kind: string;
   /** Who it is about, as `tel:+49…` or `mailto:a@b`. Hashed before it is stored. Null when nobody. */
   subject: string | null;
-  /** What the channel needs later. Sealed before it is stored. */
-  body: string;
+  /**
+   * What the channel needs later. Sealed before it is stored. Text, or the
+   * exact bytes (raw mail): bytes stay bytes and are never read as UTF-8.
+   * Past {@link INBOUND_INLINE_MAX} bytes it goes to a sealed file.
+   */
+  body: string | Buffer;
+  /**
+   * What the failed list and a hold read in place of the body, so they never
+   * open a large one: mail gives its header lines. Sealed beside the body and
+   * dropped with it. At most {@link INBOUND_HEAD_MAX} characters are kept.
+   */
+  head?: string | undefined;
   occurredAt: number | null;
 }
+
+/** The largest body kept in its row. A larger one is a sealed file. */
+export const INBOUND_INLINE_MAX = 256 * 1024;
+/** The longest head kept, in characters. */
+export const INBOUND_HEAD_MAX = 16 * 1024;
 
 /** One request at the door, after the token was checked. */
 export interface InboundDelivery {
@@ -113,7 +140,10 @@ export interface InboundOpened {
   account: string;
   source: string;
   kind: string;
+  /** The text body. Empty for an event kept as bytes: read {@link InboundOpened.raw}. */
   body: string;
+  /** The exact bytes, for an event kept as bytes. Null for text. */
+  raw: Buffer | null;
   occurredAt: number | null;
   receivedAt: number;
 }
@@ -143,6 +173,18 @@ export interface InboundChannel {
   readonly bodyLimit: number;
   /** How long a failed event keeps its body for a retry. The core's default when left out. */
   readonly failedBodyMs?: number | undefined;
+  /**
+   * How long a failed event with no subject keeps its body. Nothing can find
+   * such an event to erase it, so a channel may keep it shorter.
+   * {@link InboundChannel.failedBodyMs} when left out.
+   */
+  readonly unattributedBodyMs?: number | undefined;
+  /**
+   * When {@link InboundChannel.catchUp} runs, as a cron expression: a schedule
+   * of the channel's own (a mailbox read once a minute). Left out, the sweep
+   * runs it, every ten minutes.
+   */
+  readonly catchUpCron?: string | undefined;
   /** Whether anything is connected, so the sweep has a reason to run. Asked anyway when left out. */
   hasSource?(): Promise<boolean>;
   /** Whether the outside can reach this channel's door now. */
@@ -154,14 +196,17 @@ export interface InboundChannel {
   handle(event: InboundOpened): Promise<InboundHandled>;
   /**
    * What a failed event tells staff and the send path, read from its opened
-   * body: who it is from, masked, and whether it may hold a request to stop
-   * (an ordinary message does not). Never a word of the body. Left out, every
-   * failed event holds, and no subject is shown.
+   * head, or its body when it has no head (empty for a body of bytes): who it
+   * is from, masked, and whether it may hold a request to stop (an ordinary
+   * message does not). Never a word of the body. Left out, every failed event
+   * holds, and no subject is shown.
    */
   summarize?(event: { kind: string; body: string }): InboundSummary;
   /**
    * Asks the source for what this server may have missed, and hands it to
-   * `accept`. Run from the sweep, so it must be bounded and safe to repeat.
+   * `accept`. Run from the sweep, or from the channel's own schedule
+   * ({@link InboundChannel.catchUpCron}), so it must be bounded and safe to
+   * repeat.
    */
   catchUp?(accept: InboundAccept): Promise<unknown>;
 }

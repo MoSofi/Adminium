@@ -175,6 +175,9 @@ const DESCRIPTIONS = {
   jobs: 'Background jobs — enqueue, poll, cancel',
   llm: 'LLM assist — provider config, runs, prompts, diffs, apply, undo',
   me: 'The signed-in user — profile, preferences, notifications, saved layouts',
+  mail:
+    'Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them ' +
+    'again, and setting one aside. Needs the settings grant and a signed-in person, never an API key',
   meta: 'Where the meta store lives, and relocating it',
   onboarding: 'The first-run checklist',
   'option-lists':

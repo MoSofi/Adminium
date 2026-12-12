@@ -5536,6 +5536,7 @@ export default {
         "answerFiles": "{count, plural, one {# fil} other {# filer}} sendt med formularsvar i {label}",
         "chats": "{count, plural, one {# chatsamtale} other {# chatsamtaler}} i {label}, med deres beskeder",
         "textRecords": "{count, plural, one {# sms-registrering} other {# sms-registreringer}}",
+        "receivedMail": "{count, plural, one {# e-mail, de har sendt} other {# e-mails, de har sendt}}",
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
         "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
@@ -5615,6 +5616,9 @@ export default {
       "shippingLabels": "Filer med forsendelseslabels",
       "shippingLabelsKept": "Slettes 90 dage efter levering",
       "shippingLabelsWhy": "En pakke, der aldrig blev leveret: 90 dage efter den sidste sporingshændelse, refusionen eller købet. Bookingen og sporingsnummeret bliver.",
+      "receivedMail": "Modtagne e-mails, før de er læst",
+      "receivedMailKept": "Slettes, når den er læst",
+      "receivedMailWhy": "Opbevares forseglet, indtil den er læst ind i appen. Derefter bliver kun et mærke om, at den kom, i 35 dage, så den aldrig hentes ind to gange. En mail, der ikke kunne læses, beholder sit indhold i 90 dage til et nyt forsøg, eller 7 dage, når den ikke nævner nogen afsender.",
       "inTracking": "Indstilles pr. måling under Tracking › Opbevaring",
       "openTracking": "Åbn Tracking › Opbevaring"
     },

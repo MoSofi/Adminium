@@ -5526,6 +5526,7 @@
         "answerFiles": "{label} 中隨表單回覆傳送的 {count, plural, other {# 個檔案}}",
         "chats": "{label} 中的 {count, plural, other {# 個聊天對話}}，連同其訊息",
         "textRecords": "{count, plural, other {# 筆簡訊記錄}}",
+        "receivedMail": "{count, plural, other {其寄來的 # 封電子郵件}}",
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "託運標籤檔案",
       "shippingLabelsKept": "送達 90 天後刪除",
       "shippingLabelsWhy": "從未送達的包裹：在最後一次追蹤事件、退款或購買 90 天後刪除。預訂紀錄與追蹤號碼會保留。",
+      "receivedMail": "收到的電子郵件（讀取之前）",
+      "receivedMailKept": "讀取後即刪除",
+      "receivedMailWhy": "在讀入應用程式之前密封保存。之後只保留一個它已到達的標記，保留 35 天，以免重複匯入。無法讀取的郵件會保留其內容 90 天以便重試；若未寫明寄件人，則保留 7 天。",
       "inTracking": "在 Tracking › 保留 中按指標設定",
       "openTracking": "開啟 Tracking › 保留"
     },

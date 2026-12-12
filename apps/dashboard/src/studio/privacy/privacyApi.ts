@@ -152,7 +152,7 @@ export interface StaysItem {
   label?: string | undefined;
 }
 
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -299,7 +299,7 @@ export function exportDownloadHref(id: string): string {
 export interface KeepingRow {
   key: string;
   fixed: boolean;
-  keptFor: 'forever' | 'until-erased' | 'until-removed' | 'ninety-days' | number;
+  keptFor: 'forever' | 'until-erased' | 'until-removed' | 'ninety-days' | 'until-read' | number;
   options: number[];
   /** A row an add-on keeps (its form answers): the add-on, whose own settings say how long. */
   addOn?: { key: string; name: string };

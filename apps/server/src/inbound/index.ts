@@ -6,6 +6,7 @@
  */
 export * from './types.js';
 export {
+  INBOUND_CATCH_UP_JOB,
   INBOUND_DEFAULT_RETAIN_MS,
   INBOUND_DEFER_MAX_MS,
   INBOUND_FAILED_BODY_MS,
@@ -28,6 +29,7 @@ export {
   type InboundSweepResult,
 } from './core.js';
 export { INBOUND_API_PREFIX, INBOUND_PATH, inboundAddress, inboundRoutes, inboundToken, type InboundRoutesDeps } from './door.js';
+export { INBOUND_FILE_KIND, inboundFilesOn, placeOf, placeText, type InboundFilePlace, type InboundFiles } from './files.js';
 export { scrubInboundPath } from './log.js';
-export { createInboundEventStore, type InboundEventStore, type InboundFinish, type InboundPut } from './store.js';
-export { createInboundWiring, INBOUND_SWEEP_CRON, INBOUND_SWEEP_SCHEDULE, type InboundWiring, type InboundWiringDeps } from './wiring.js';
+export { createInboundEventStore, type InboundEventStore, type InboundFinish, type InboundPut, type InboundSummarySource } from './store.js';
+export { createInboundWiring, inboundCatchUpSchedule, INBOUND_SWEEP_CRON, INBOUND_SWEEP_SCHEDULE, type InboundWiring, type InboundWiringDeps } from './wiring.js';

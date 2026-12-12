@@ -79,6 +79,29 @@ export function decryptSecret(token: string, key: Uint8Array): string {
   }
 }
 
+/** Bytes sealed as `encryptSecret` seals text, without a text form: `iv|tag|ciphertext`, for a file. */
+export function encryptBytes(plaintext: Uint8Array, key: Uint8Array): Buffer {
+  assertKeyLength(key);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
+}
+
+/** Opens {@link encryptBytes}'s output. The same errors as {@link decryptSecret}. */
+export function decryptBytes(sealed: Uint8Array, key: Uint8Array): Buffer {
+  assertKeyLength(key);
+  if (sealed.length < IV_BYTES + TAG_BYTES) throw new SecretFormatError('sealed bytes are too short');
+  const raw = Buffer.from(sealed.buffer, sealed.byteOffset, sealed.byteLength);
+  const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, IV_BYTES));
+  decipher.setAuthTag(raw.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
+  try {
+    return Buffer.concat([decipher.update(raw.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]);
+  } catch {
+    throw new SecretIntegrityError('decryption failed — the bytes were tampered with or the key is wrong');
+  }
+}
+
 /** True when `value` looks like an `enc:v1:` token (format check only). */
 export function isEncryptedSecret(value: string): boolean {
   return value.startsWith(ENC_TOKEN_PREFIX);

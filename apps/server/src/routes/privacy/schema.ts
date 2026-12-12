@@ -117,7 +117,7 @@ export const erasePreviewReply = z.object({
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
     goes: z.array(
       z.object({
-        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites']),
+        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail']),
         count: z.number(),
         connectionId: z.string().optional(),
         table: z.string().optional(),
@@ -171,7 +171,7 @@ export const keepingReply = z.object({
       z.object({
         key: z.string(),
         fixed: z.boolean(),
-        keptFor: z.union([z.literal('forever'), z.literal('until-erased'), z.literal('until-removed'), z.literal('ninety-days'), z.number()]),
+        keptFor: z.union([z.literal('forever'), z.literal('until-erased'), z.literal('until-removed'), z.literal('ninety-days'), z.literal('until-read'), z.number()]),
         options: z.array(z.number()),
         /** A row an add-on keeps (its form answers, its chat conversations): the add-on, whose own settings say how long. */
         addOn: z.object({ key: z.string(), name: z.string() }).optional(),

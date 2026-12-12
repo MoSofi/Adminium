@@ -359,6 +359,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'DELETE /api/v1/email-blocks/:id': noRows('Reusable blocks of an email design.'),
   // --- /inbound
   'POST /api/v1/inbound/sms/:source/:token': noRows('A text message provider calling back: the event is stored once in meta; no source row is read.'),
+  'POST /api/v1/inbound/mail/:source/:token': noRows('A mail provider handing over a received mail: its bytes are stored once in meta; no source row is read.'),
   // --- /sms
   'GET /api/v1/sms/setup': noRows('The server\'s text message account, as hints, and whether replies can arrive: kept in meta.'),
   'PUT /api/v1/sms/account': noRows('The server\'s text message provider key, kept encrypted in meta.'),
@@ -378,6 +379,10 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/sms/inbound/failed/:id/retry': noRows('Reads one stored inbound text again, from meta; no source row is read.'),
   'POST /api/v1/sms/inbound/failed/retry-all': noRows('Reads every stored inbound text that failed again, from meta; no source row is read.'),
   'POST /api/v1/sms/inbound/failed/:id/dismiss': noRows('Sets aside one stored inbound text in meta; no source row is read.'),
+  'GET /api/v1/mail/inbound/failed': noRows('Received mail that could not be read, kept sealed in meta; no source row is read.'),
+  'POST /api/v1/mail/inbound/failed/:id/retry': noRows('Reads one stored received mail again, from meta; no source row is read.'),
+  'POST /api/v1/mail/inbound/failed/retry-all': noRows('Reads every stored received mail that failed again, from meta; no source row is read.'),
+  'POST /api/v1/mail/inbound/failed/:id/dismiss': noRows('Sets aside one stored received mail in meta; no source row is read.'),
   'POST /api/v1/sms/stop-list': noRows('Adds a number a person typed to the stop list in meta.'),
   'DELETE /api/v1/sms/stop-list/:id': noRows('Removes one entry from the stop list in meta.'),
   'GET /api/v1/sms/text-templates': noRows('The installed text templates and their languages, kept in meta.'),
@@ -995,6 +1000,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'email.send': noRows('One mail to an address already chosen; reads no row.'),
   'inbound.parse': noRows('Acts on one stored inbound event: the text stop list, consent and delivery records in meta; reads no source row.'),
   'inbound.sweep': noRows('Re-queues stored inbound events and applies their retention, in meta; reads no source row.'),
+  'inbound.catch-up': noRows('Asks one inbound channel\'s source what it missed and stores it in meta; reads no source row.'),
   'email.campaign-run': rows(['list', 'visible'], 'Mail to the server\'s users reads Adminium\'s own tables; a table\'s people are listed as the run\'s sender lists them, and each row is read again through their row test at every batch.'),
   'document.render': rows(['visible', 'whole'], 'Renders as its requester: the head record as its reader, the body whole or refused; a private table is refused.'),
   'assistant.turn': rows(['list', 'sub', 'link'], 'A turn reads and writes as the person who asked, resolved when it runs.'),

@@ -93,7 +93,7 @@ import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, typ
 import { peopleFoundNotice } from '../../leads/notice.js';
 import type { AnswerFilesRemover } from '../../forms/answers.js';
 import { countsOf, PHONE_SUBJECT, PRIVACY_EXPORT_KIND, personHash } from '../../privacy/export.js';
-import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING_ROWS, keepingRows, shippingLabelsKeeping } from '../../privacy/keeping.js';
+import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING_ROWS, keepingRows, receivedMailKeeping, shippingLabelsKeeping } from '../../privacy/keeping.js';
 import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
@@ -163,6 +163,10 @@ export interface PrivacyRoutesDeps {
   calendars?: EraseDeps['calendars'];
   /** A phone number's text records, for an erasure (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
+  /** The mail they sent in, for an erasure (`email/inbound/erasure.ts`). */
+  mailIn?: EraseDeps['mailIn'];
+  /** Whether a mailbox or mail service is connected, so the keeping table shows received mail before any arrives. */
+  mailConnected?: (() => Promise<boolean>) | undefined;
   /** The view counter of this process: told a new level at once (`views/counter.ts`). */
   counting?: { setTracking: (tracking: AnalyticsTracking) => void } | undefined;
 }
@@ -191,7 +195,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, texts: deps.texts };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, texts: deps.texts, mailIn: deps.mailIn };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {
@@ -414,7 +418,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     );
 
     const keepingNow = async () => ({
-      data: { rows: [...(await keepingRows((key) => settings.get(key))), ...(await shippingLabelsKeeping(meta)), ...(await formAnswersKeeping({ meta, manager: deps.manager })), ...(await chatTranscriptsKeeping({ meta, manager: deps.manager })), ...(await foundPeopleKeeping({ meta, manager: deps.manager }))] },
+      data: { rows: [...(await keepingRows((key) => settings.get(key))), ...(await shippingLabelsKeeping(meta)), ...(await receivedMailKeeping(meta, deps.mailConnected ?? (async () => false))), ...(await formAnswersKeeping({ meta, manager: deps.manager })), ...(await chatTranscriptsKeeping({ meta, manager: deps.manager })), ...(await foundPeopleKeeping({ meta, manager: deps.manager }))] },
     });
 
     app.get('/privacy/keeping', { preHandler: privacy, schema: { response: { 200: keepingReply } } }, async () => keepingNow());

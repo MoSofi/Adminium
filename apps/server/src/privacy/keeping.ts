@@ -42,9 +42,10 @@ import { answersMonths } from '../forms/answers.js';
 import { formsAddOnsOn, storedFormsAddOns } from '../forms/installed.js';
 import { chatAddOnsOn, storedChatAddOns, transcriptsMonths } from '../chat/transcripts.js';
 import { leadsAddOnsOn, readLeadsSettings, storedLeadsAddOns } from '../leads/installs.js';
+import { MAIL_INBOUND_CHANNEL } from '../email/inbound/names.js';
 
 /** How long a fixed row is kept. */
-export type FixedKeep = 'forever' | 'until-erased' | 'until-removed' | 'ninety-days';
+export type FixedKeep = 'forever' | 'until-erased' | 'until-removed' | 'ninety-days' | 'until-read';
 
 export interface KeepingRowDef {
   /** What it is: the screens word it (`studio:privacy.keeping.<key>`). */
@@ -88,6 +89,21 @@ export const SHIPPING_LABELS_KEEPING = 'shipping-labels';
 export async function shippingLabelsKeeping(meta: MetaDb): Promise<KeepingRow[]> {
   const any = await meta.db.selectFrom('adminium_shipping_bookings').select('id').limit(1).executeTakeFirst();
   return any === undefined ? [] : [{ key: SHIPPING_LABELS_KEEPING, fixed: true, keptFor: 'ninety-days', options: [] }];
+}
+
+/** The key of the received mail row. */
+export const RECEIVED_MAIL_KEEPING = 'received-mail';
+
+/**
+ * Shown once mail can come in or has: a mailbox or service is connected, or a
+ * mail is stored. Its body goes once it is read; a failed one keeps it 90 days,
+ * 7 when it names no sender (`email/inbound/channel.ts`).
+ */
+export async function receivedMailKeeping(meta: MetaDb, connected: () => Promise<boolean>): Promise<KeepingRow[]> {
+  const row: KeepingRow = { key: RECEIVED_MAIL_KEEPING, fixed: true, keptFor: 'until-read', options: [] };
+  if (await connected().catch(() => false)) return [row];
+  const any = await meta.db.selectFrom('adminium_inbound_events').select('id').where('channel', '=', MAIL_INBOUND_CHANNEL).limit(1).executeTakeFirst();
+  return any === undefined ? [] : [row];
 }
 
 /** The key of a forms add-on's answers row. */

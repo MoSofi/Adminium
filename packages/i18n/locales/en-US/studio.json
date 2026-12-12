@@ -5526,6 +5526,7 @@
         "answerFiles": "{count, plural, one {# file} other {# files}} sent with form answers in {label}",
         "chats": "{count, plural, one {# chat conversation} other {# chat conversations}} in {label}, with their messages",
         "textRecords": "{count, plural, one {# text message record} other {# text message records}}",
+        "receivedMail": "{count, plural, one {# e-mail they sent in} other {# e-mails they sent in}}",
         "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
         "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name",
         "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
@@ -5605,6 +5606,9 @@
       "shippingLabels": "Shipping label files",
       "shippingLabelsKept": "Deleted 90 days after delivery",
       "shippingLabelsWhy": "A parcel never delivered: 90 days after its last tracking event, its refund or its purchase. The booking and tracking number stay.",
+      "receivedMail": "Received e-mail, before it is read",
+      "receivedMailKept": "Deleted once it is read",
+      "receivedMailWhy": "Kept sealed until it is read into the app. Then only a mark that it arrived stays, for 35 days, so it is never brought in twice. A mail that could not be read keeps its content 90 days for a retry, or 7 days when it names no sender.",
       "inTracking": "Set per measure in Tracking › Keeping",
       "openTracking": "Open Tracking › Keeping"
     },

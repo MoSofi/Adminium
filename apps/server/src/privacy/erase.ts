@@ -83,6 +83,7 @@ import type { FileStore } from '../files/store.js';
 import { maskPhone } from '../sms/consent/redact.js';
 import { textSubject } from '../sms/consent/service.js';
 import type { TextErased, TextErasure } from '../sms/erasure.js';
+import type { MailErasure } from '../email/inbound/erasure.js';
 import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type CopyLink, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
 import { blankRow, findPersonRows, pkOf, textTargets, writePersonRows, type ErasedSource, type LeftColumn, type PersonRows, type PhoneTarget } from './erase-rows.js';
 import { eraseFormRows, findFormRows, formImageTargets } from './form-answers.js';
@@ -125,6 +126,8 @@ export interface EraseDeps {
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<{ events: number; accounts: number }> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
+  /** The mail they sent in, stored before it was read (`email/inbound/erasure.ts`): by the address alone. */
+  mailIn?: MailErasure | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -229,7 +232,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -492,6 +495,9 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (ticks > 0) goes.push({ kind: 'consent-confirmations', count: ticks });
   const textRecords = (texts?.inboundEvents ?? 0) + (texts?.deliveries ?? 0) + (texts?.marketing ?? 0) + (texts?.conversations ?? 0);
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
+  // Mail they sent in, found by the address alone.
+  const received = byAddress && deps.mailIn !== undefined ? await deps.mailIn.count(address) : 0;
+  if (received > 0) goes.push({ kind: 'received-mail', count: received });
   // "Pages they saw": by the address, and what they looked at signed in, by their rows.
   const visits = (byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0) + (await findCustomerActivity(deps.meta, theirRows(rows))).length;
   if (visits > 0) goes.push({ kind: 'page-visits', count: visits });
@@ -620,6 +626,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
 
   // 4. Campaign sends, downloads, files on their rows.
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());
+  // Mail they sent in, with its stored body and any file of it.
+  if (whole && deps.mailIn !== undefined) {
+    const received = await deps.mailIn.erase(address);
+    if (received > 0) counts['received-mail'] = received;
+  }
   if (whole) {
     const mail = await sweepMailAddress(meta, address, now());
     counts['campaign-failures'] = mail.runs;

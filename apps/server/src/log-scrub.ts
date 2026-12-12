@@ -30,6 +30,7 @@
  */
 import { NOTICE_SERVICES } from './email/notices/types.js';
 import { scrubInboundPath } from './inbound/log.js';
+import { MAIL_DOOR_SOURCES, MAIL_INBOUND_CHANNEL } from './email/inbound/names.js';
 import { SMS_PROVIDERS } from './sms/types.js';
 
 /** The pino censor string used everywhere else (`app.ts` `REDACT_PATHS`). */
@@ -239,7 +240,7 @@ function scrubSessionCodePath(segments: readonly string[]): string | null {
 }
 
 /** The channels of the inbound door, each with the sources that stay readable in a logged path. */
-const INBOUND_DOORS: Readonly<Record<string, readonly string[]>> = { sms: SMS_PROVIDERS };
+const INBOUND_DOORS: Readonly<Record<string, readonly string[]>> = { sms: SMS_PROVIDERS, [MAIL_INBOUND_CHANNEL]: MAIL_DOOR_SOURCES };
 
 /**
  * The path with a door's token replaced by {@link REDACTED}: a mail link's, a

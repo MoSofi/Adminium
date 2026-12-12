@@ -44899,6 +44899,10 @@
     "status": "mt",
     "srcHash": "08131ab98dff"
   },
+  "studio.privacy.erase.goes.receivedMail": {
+    "status": "mt",
+    "srcHash": "8d22acbcda57"
+  },
   "studio.privacy.erase.goes.reviews": {
     "status": "mt",
     "srcHash": "9faa73c8c231"
@@ -45142,6 +45146,18 @@
   "studio.privacy.keeping.openTracking": {
     "status": "mt",
     "srcHash": "794a25487299"
+  },
+  "studio.privacy.keeping.receivedMail": {
+    "status": "mt",
+    "srcHash": "6e7c44ac97fc"
+  },
+  "studio.privacy.keeping.receivedMailKept": {
+    "status": "mt",
+    "srcHash": "9902bc057cbc"
+  },
+  "studio.privacy.keeping.receivedMailWhy": {
+    "status": "mt",
+    "srcHash": "e6b4832dcb2e"
   },
   "studio.privacy.keeping.shippingLabels": {
     "status": "mt",

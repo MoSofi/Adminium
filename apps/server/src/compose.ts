@@ -128,7 +128,8 @@ import {
   providersFor,
   type AddOnRuntimeState,
 } from './add-ons/runtime.js';
-import { createInboundWiring, INBOUND_SWEEP_CRON, INBOUND_SWEEP_SCHEDULE } from './inbound/index.js';
+import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
+import { createMailErasure, createMailInboundChannel, mailInboundRoutes } from './email/inbound/index.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
 import { keepAddOnInstalls } from './apps/table-ref.js';
@@ -390,7 +391,7 @@ import type { RunService } from './llm/run-service.js';
 import { rbacPlugin } from './plugins/rbac.js';
 import { NO_SURFACE_SETTINGS } from './surfaces/settings.js';
 import { ADD_ON_BUNDLE_ROUTE, ADD_ON_DOCUMENT_ROUTE, ADD_ON_LOOK_UP_ROUTE, ADD_ON_PAGE_FILES_ROUTE, ADD_ON_PANEL_BUNDLE_ROUTE, STAFF_WORDS_ROUTE, allowedForScreensOnly, appAddOns, appConnections, screensOnlyError } from './apps/screens-only.js';
-import { isGranted } from './rbac/permissions.js';
+import { isGranted, PERMISSIONS } from './rbac/permissions.js';
 import { permissionSetAllows, resolvePermissionSet } from './rbac/resolver.js';
 import { API_PREFIX } from './routes/index.js';
 import { markOwnerRowLimits } from './apps/mark-owner-row-limits.js';
@@ -405,7 +406,7 @@ import { fetchVisible } from './crud/row-limit.js';
 import { rowKeyOf } from './payments/payables.js';
 import { tableIdOrNull } from './installs/table-id.js';
 import { reachability } from './payments/reachability.js';
-import { storedPublicOrigin, type MailDoorReachFacts } from './email/door-reach.js';
+import { mailDoorReach, storedPublicOrigin, type MailDoorReachFacts } from './email/door-reach.js';
 import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
@@ -2246,7 +2247,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // …and the declared columns that mirror it: a write told to the log, a log event written into the column.
   // Text messages: the provider account, text consent and the inbound door. Built whether or not an account is
   // connected, and silent until one is: no provider call, no required setting, and the sweep queues nothing.
-  const inboundEvents = createInboundWiring({ meta, secret: env.ADMINIUM_SECRET });
+  // A body past 256 KiB (a mail) is a sealed file in the one file store, on whatever destination is the default.
+  const inboundEvents = createInboundWiring({ meta, secret: env.ADMINIUM_SECRET, files: inboundFilesOn(storage) });
   const sms = createSmsWiring({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2268,6 +2270,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * on them too (`forms/mail.ts` `confirmMailBlocked`).
    */
   const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
+  // Mail that comes in: a channel of the inbound core, silent until a mailbox or a service joins it as a source.
+  const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
+  inboundEvents.addChannel(mailIn);
+  const mailInErasure = createMailErasure(inboundEvents.core);
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2365,7 +2371,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A text whose worker died, a source row a failed telling never reached, an envelope a job could not blank.
   jobs.scheduler.registerSchedule(TEXT_SETTLE_SCHEDULE, TEXT_SETTLE_CRON, async () => sms.enqueueTextSettle((input) => jobs.enqueue(input)));
   // Without this a stored event whose job could not be queued is never processed, and a STOP lost while the server was up is never found.
-  jobs.scheduler.registerSchedule(INBOUND_SWEEP_SCHEDULE, INBOUND_SWEEP_CRON, async () => inboundEvents.enqueueSweep((input) => jobs.enqueue(input)));
+  // …and each channel that asks its source more often has a schedule of its own (mail: once a minute, while a mailbox is connected).
+  inboundEvents.registerSchedules((name, cron, run) => jobs.scheduler.registerSchedule(name, cron, run), (input) => jobs.enqueue(input));
   // What the provider took while this server was down. After start-up and never holding it up; a copy told to run nothing asks nothing.
   if (env.ADMINIUM_SCHEDULER) {
     app.addHook('onReady', async () => {
@@ -3421,6 +3428,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Studio → Text messages, and the door a provider hands texts and reports to. Its token is scrubbed from the request log (`log-scrub.ts`).
       await api.register(sms.settingsRoutes());
       await api.register(sms.consoleRoutes());
+      // Mail that came in and could not be acted on, under the grant the mail server's settings are.
+      await api.register(mailInboundRoutes({ inbound: inboundEvents.core, manageGrant: PERMISSIONS.settingsManage }));
       await api.register(textMarketing.routes());
       // Texts → Conversations, the replies switches, and "Send a text" on a record, read under the person's row limits.
       await api.register(sms.conversationRoutes({ recordPhone: recordPhoneReader({ meta, manager, resolve: (request) => app.rbac.resolve(request) }) }));
@@ -3504,6 +3513,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
           // A phone number's text records, for an erasure.
           texts: sms.erasure,
+          // …and the mail a person sent in, by their address.
+          mailIn: mailInErasure,
+          mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
         }),
@@ -4809,6 +4821,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
         texts: sms.erasure,
+        mailIn: mailInErasure,
       },
       address,
       scope,
