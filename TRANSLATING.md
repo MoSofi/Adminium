@@ -10,6 +10,35 @@ If you speak one of these languages, reviewing a small batch of strings is one
 of the most useful contributions you can make, and a good first pull request.
 You don't need to know TypeScript or React.
 
+This file is about Adminium's own words, in this repository. Two other places
+cover the rest:
+
+- [Translations on your server](https://docs.adminium.dev/guides/translations/):
+  how the people who run a server change any word in Studio › Translations,
+  fill missing words with AI, and save the words they changed with
+  **Export for Adminium**.
+- [A package's words](https://docs.adminium.dev/guides/package-words/): how an
+  app or an add-on keeps its words in a `translations/` folder.
+
+## Where the words live
+
+Each language is a folder, `packages/i18n/locales/<tag>/`, with one JSON file
+per namespace (`common.json`, `ui.json`, `errors.json`, `studio.json` …).
+`en-US` is the source: every other language has the same files and the same
+keys.
+
+Beside the files, each language but English has a `.meta.json`. It holds one
+entry per string, keyed `<namespace>.<dotted.key>`:
+
+```json
+{ "common.nav.home": { "status": "reviewed", "srcHash": "c9a317f7169b" } }
+```
+
+`status` says who has read the string (below). `srcHash` is a short hash of
+the English the translation was made from: when the English changes, the
+string shows as `outdated` until somebody reads it again. The translation keeps
+showing in the meantime.
+
 ## How review works
 
 Each string in a non-English bundle has a review status:
@@ -22,8 +51,13 @@ Each string in a non-English bundle has a review status:
 | `contributed` | Written by a person on a server and sent back (below); not yet read by a second person |
 | `reviewed` | A native speaker read it and signed it off |
 
+`outdated` is never written into `.meta.json`: it is worked out from
+`srcHash`, so a string whose English changed and changed back is not left
+marked. A `contributed` string counts as a person's word, but not as reviewed.
+
 A language leaves "community draft" when the `common`, `ui` and `errors`
-namespaces are 100% reviewed and the rest are at least 95%.
+namespaces are 100% reviewed and the others the gate names (`GATE_RELAXED` in
+`packages/i18n/scripts/meta.mjs`) are at least 95%.
 
 ## Review a batch in six steps
 
@@ -98,19 +132,38 @@ fits on buttons and in the sidebar.
 ## Words sent back from a server
 
 People who run Adminium can change its words on their server, then save the
-ones they want to give back with **Export for Adminium**: a file named like
-`adminium-0.3.99.pl-PL.adminium-words.json`. To bring one into the repository:
+ones they want to give back with **Export for Adminium** (see
+[Translations on your server](https://docs.adminium.dev/guides/translations/#export-for-adminium)).
+Nothing is sent: they get a file named like
+`adminium-0.4.0.de-DE.adminium-words.json`, holding the language and each
+word with the English it was written against, and nothing that names their
+server, a business or a person. To bring one into the repository, from a
+checkout:
 
 ```sh
-adminium words accept adminium-0.3.99.de-DE.adminium-words.json --repo .
+adminium words accept adminium-0.4.0.de-DE.adminium-words.json --repo .
 ```
 
-It writes the words the repository still has and marks them `contributed`. A
-word that is already `reviewed` is left as it is, with the old and new English
-and the old and new word shown, unless you pass `--force`. A language the
-repository doesn't have yet is parked under `packages/i18n/incoming/`. Open the
-pull request signed off as above; whoever reviews it may run the command again
-with `--reviewed` for the words they read.
+- It writes each word into `packages/i18n/locales/<tag>/<namespace>.json` and
+  marks it `contributed` in that language's `.meta.json`, with `srcHash` made
+  from the English the sender translated. A word written against older
+  English shows as `outdated` straight away.
+- A key the repository no longer has is dropped and named. A word that fails
+  the checks (placeholders, plural forms) is skipped and named.
+- A word that is already `reviewed` is left as it is, with both Englishes and
+  both words shown, unless you pass `--force`.
+- A language the repository doesn't have yet is not added: the file is parked
+  under `packages/i18n/incoming/<tag>/` for whoever adds the language.
+
+The file may say the sender speaks the language fluently. That does not make
+the words reviewed. Run steps 5 and 6 above, then open the pull request as
+above. The words stay `contributed` until a
+second person reads them and signs them off, with `meta.mjs review` (step 4)
+or by running the command again with `--reviewed`.
+
+An app's or an add-on's words are accepted the same way in that package's own
+repository: see
+[A package's words](https://docs.adminium.dev/guides/package-words/#accept-a-file-sent-back).
 
 ## Adding a new language
 
