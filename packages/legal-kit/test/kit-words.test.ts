@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
-import { KIT_ENGLISH, KIT_LANGUAGES, KIT_LEGAL_SCOPE, kitWords, kitWordsIn, LEGAL_EMAIL_WORDS, shipsKitLanguage } from '../src/index.js';
+import { GUARANTEE, KIT_ENGLISH, KIT_LANGUAGES, KIT_LEGAL_SCOPE, kitSetIn, kitWords, kitWordsIn, LEGAL_EMAIL_WORDS, shipsKitLanguage } from '../src/index.js';
 
 describe("the kit's words by id", () => {
   it('names every word of every set in every language, each language at least the English ids', () => {
@@ -30,5 +30,12 @@ describe("the kit's words by id", () => {
     expect(kitWordsIn('buttons', 'pl-PL').order).toBe(KIT_ENGLISH['buttons.order']);
     // What is not a word (the English's absent translation notice) stays as it is.
     expect(kitWordsIn('guarantee', 'pl-PL').translation).toBeNull();
+  });
+
+  it('reads one set handed over as kitWordsIn reads it by id', () => {
+    expect(kitSetIn(GUARANTEE, 'guarantee', 'de-DE', { 'guarantee.heading': 'Changed' })).toBe(GUARANTEE['de-DE']);
+    const written = { 'email.receipt.subject': 'Otrzymaliśmy {{withdrawal.number}}' };
+    expect(kitSetIn(LEGAL_EMAIL_WORDS, 'email', 'pl-PL', written)).toEqual(kitWordsIn('email', 'pl-PL', written));
+    expect(kitSetIn(LEGAL_EMAIL_WORDS, 'email', 'pl-PL').receipt.heading).toBe(LEGAL_EMAIL_WORDS['en-US'].receipt.heading);
   });
 });

@@ -59,7 +59,8 @@ export function kitWords(locale: Locale): Record<string, string> {
 }
 
 /** The kit's English by id: the model a person writes another language from. */
-export const KIT_ENGLISH: Readonly<Record<string, string>> = kitWords('en-US');
+// Marked pure so a bundle that never reads it drops it, and with it every set it would flatten.
+export const KIT_ENGLISH: Readonly<Record<string, string>> = /* @__PURE__ */ kitWords('en-US');
 
 /** Whether the kit ships a language itself (`de-DE`): its words there are locked. */
 export const shipsKitLanguage = (tag: string): boolean => isLocale(tag);
@@ -69,9 +70,16 @@ export const shipsKitLanguage = (tag: string): boolean => isLocale(tag);
  * says: they are locked. In another, the English with the words written there laid over it, by id.
  */
 export function kitWordsIn<S extends KitWordSet>(set: S, tag: string, written: Readonly<Record<string, string>> = {}): (typeof KIT_WORD_SETS)[S][Locale] {
-  const words = KIT_WORD_SETS[set] as InEvery<unknown>;
-  if (isLocale(tag)) return words[tag] as (typeof KIT_WORD_SETS)[S][Locale];
-  return overlayWords(words['en-US'], set, written) as (typeof KIT_WORD_SETS)[S][Locale];
+  return kitSetIn<(typeof KIT_WORD_SETS)[S][Locale]>(KIT_WORD_SETS[set] as InEvery<(typeof KIT_WORD_SETS)[S][Locale]>, set, tag, written);
+}
+
+/**
+ * The same as `kitWordsIn`, handed the set itself (`kitSetIn(GUARANTEE, 'guarantee', tag, written)`), so a bundle
+ * carries only the sets it names instead of all of them. `id` is the set's id in `KIT_WORD_SETS`.
+ */
+export function kitSetIn<T>(words: InEvery<T>, id: KitWordSet, tag: string, written: Readonly<Record<string, string>> = {}): T {
+  if (isLocale(tag)) return words[tag];
+  return overlayWords(words['en-US'], id, written) as T;
 }
 
 /** The kit's languages, for a caller that lists where its words are locked. */
