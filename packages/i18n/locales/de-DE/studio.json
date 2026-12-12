@@ -3757,6 +3757,95 @@
       "label": "KI-Entwürfe auf {language} Kunden zeigen",
       "noteTitle": "Mitarbeitende sehen KI-Entwürfe immer, markiert.",
       "note": "Kunden sehen einen erst, wenn ein Mensch ihn freigibt, es sei denn, Sie schalten es hier für eine Sprache ein. Bis dahin lesen sie das Englische."
+    },
+    "xp": {
+      "title": "Export für Adminium",
+      "menu": "Export für Adminium…",
+      "sub": "{name} · {language} · die Wörter, die von der ausgelieferten Fassung abweichen",
+      "nothingLeaves": "Nichts verlässt diesen Server.",
+      "nothingLeavesBody": "Sie speichern eine Datei mit den angehakten Wörtern und schicken sie selbst an Adminium, zur Prüfung für eine spätere Version von {name}. Angeboten werden nur Wörter, die von dem abweichen, was {name} mitbringt.",
+      "words": "Zu sendende Wörter",
+      "count": {
+        "differ": "{n, plural, one {# weicht von der ausgelieferten Fassung ab} other {# weichen von der ausgelieferten Fassung ab}}",
+        "ticked": "{n} angehakt",
+        "flagged": "{n} markiert, nicht angehakt",
+        "imported": "{n} importiert, nicht angehakt"
+      },
+      "aiNote": "KI-Entwürfe sind zunächst nicht angehakt. Geben Sie sie zuerst frei oder haken Sie sie selbst an: Ein angehakter Entwurf kommt als KI gekennzeichnet in die Datei.",
+      "pill": {
+        "all": "Alle",
+        "unticked": "Nicht angehakte zuerst",
+        "ai": "KI-Entwürfe"
+      },
+      "col": {
+        "send": "Senden",
+        "part": "Teil",
+        "english": "Englisch",
+        "why": "Warum"
+      },
+      "tick": "{key} senden",
+      "flag": {
+        "business": "Der Name Ihres Unternehmens",
+        "person": "Der Name einer Person",
+        "email": "Eine E-Mail-Adresse",
+        "phone": "Eine Telefonnummer",
+        "price": "Ein Preis",
+        "url": "Eine Webadresse",
+        "personNote": "{name} ist ein Benutzer dieses Servers"
+      },
+      "origin": {
+        "imported": "Importiert am {date}",
+        "importedNote": "Haken Sie es nur an, wenn Sie es selbst geschrieben haben",
+        "aiApproved": "KI · freigegeben",
+        "aiDraft": "KI-Entwurf",
+        "aiDraftNote": "Noch nicht freigegeben",
+        "accepted": "Übernommen",
+        "person": "Geschrieben von {name}",
+        "someone": "Von einer Person geschrieben"
+      },
+      "showingUnticked": "{shown} von {total} · die nicht angehakten zuerst",
+      "showing": "{shown} von {total}",
+      "showAll": "Alle zeigen",
+      "emptyTitle": "Noch nichts zu senden",
+      "emptyBody": "Angeboten werden nur Wörter, die von dem abweichen, was {name} mitbringt, und auf {language} weicht keines ab.",
+      "failedTitle": "Diese Wörter lassen sich nicht exportieren",
+      "never": {
+        "title": "Nie angeboten",
+        "sub": "Diese bleiben auf diesem Server, egal was Sie anhaken.",
+        "locked": "{n, plural, one {# gesperrtes Wort.} other {# gesperrte Wörter.}}",
+        "lockedWhy": "Rechtliche Formulierungen werden nie gesendet, in keiner Sprache.",
+        "renames": "{n, plural, one {# Umbenennung.} other {# Umbenennungen.}}",
+        "renamesWhy": "Ihre eigenen Namen für Tabellen, Spalten und Seiten.",
+        "templates": "{n, plural, one {# Wort aus E-Mails und SMS.} other {# Wörter aus E-Mails und SMS.}}",
+        "templatesWhy": "Sie gehören zu Ihren Vorlagen.",
+        "installNamed": "{n, plural, one {# Wort, das nur {name} verwendet.} other {# Wörter, die nur {name} verwendet.}}",
+        "install": "{n, plural, one {# Wort, das für eine Installation gilt.} other {# Wörter, die je für eine Installation gelten.}}",
+        "installWhy": "Die eigenen Wörter einer Installation bleiben bei ihr.",
+        "instance": "{n, plural, one {# Wort, das {name} für diesen Server geschrieben hat,} other {# Wörter, die {name} für diesen Server geschrieben hat,}}",
+        "instanceWhy": "während es eingerichtet wurde.",
+        "sites": "Websites.",
+        "sitesWhy": "Ihre Wörter gehören Ihrem Unternehmen."
+      },
+      "fluent": "Ich spreche {language} fließend",
+      "fluentHelp": "Adminium kennzeichnet übernommene Wörter als „beigetragen“. „Geprüft“ werden sie erst, wenn eine zweite Person, die die Sprache spricht, oder die Prüfung des Pull-Requests sie freigibt.",
+      "holds": "Die Datei enthält das Paket, seine Version, die Sprache und jedes angehakte Wort mit seinem Englisch. Keinen Servernamen, keine Installation, kein Unternehmen, keine Person.",
+      "save": "Datei speichern · {n, plural, one {# Wort} other {# Wörter}}",
+      "saved": {
+        "title": "{file} gespeichert · {n, plural, one {# Wort} other {# Wörter}}.",
+        "body": "Es wurde nichts gesendet. Die Datei liegt in Ihren Downloads.",
+        "sendTitle": "An Adminium senden",
+        "sendSub": "Adminium prüft sie für eine spätere Version von {name}. Übernommene Wörter werden als „beigetragen“ gekennzeichnet.",
+        "today": "Heute",
+        "todayBody": "Schreiben Sie die Wörter in einem Checkout des Repositorys von {name} hinein und öffnen Sie dann einen abgezeichneten Pull-Request, wie es dessen TRANSLATING.md beschreibt:",
+        "todayNote": "Es schreibt nur Wörter, die das Repository noch hat, und überschreibt ein geprüftes Wort nie, ohne alle drei Fassungen zu zeigen.",
+        "later": "Wenn adminium.dev Übersetzungen annimmt",
+        "laterBody": "Später kann dieser Server dieselbe Datei für Sie an Adminium senden. Das kommt, sobald adminium.dev Übersetzungen annimmt; bis dahin ist der Weg oben der Weg.",
+        "inFile": "In der Datei",
+        "more": "… {n} weitere",
+        "back": "Zurück zu den Wörtern",
+        "copy": "Befehl kopieren",
+        "copied": "Kopiert"
+      }
     }
   },
   "wizard": {

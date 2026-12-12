@@ -3757,6 +3757,95 @@
       "label": "Montrer les brouillons IA aux clients en {language}",
       "noteTitle": "L’équipe voit toujours les brouillons IA, marqués.",
       "note": "Les clients n’en voient un qu’après approbation par une personne, sauf si vous l’activez ici pour une langue. D’ici là, ils lisent l’anglais."
+    },
+    "xp": {
+      "title": "Exporter pour Adminium",
+      "menu": "Exporter pour Adminium…",
+      "sub": "{name} · {language} · les mots qui diffèrent de la version livrée",
+      "nothingLeaves": "Rien ne quitte ce serveur.",
+      "nothingLeavesBody": "Vous enregistrez un fichier des mots cochés et l’envoyez vous-même à Adminium, pour relecture et une future version de {name}. Seuls les mots qui diffèrent de ce que livre {name} sont proposés.",
+      "words": "Mots à envoyer",
+      "count": {
+        "differ": "{n, plural, one {# diffère de la version livrée} other {# diffèrent de la version livrée}}",
+        "ticked": "{n} cochés",
+        "flagged": "{n} signalés, non cochés",
+        "imported": "{n} importés, non cochés"
+      },
+      "aiNote": "Les brouillons IA arrivent non cochés. Approuvez-les d’abord, ou cochez-les vous-même : un brouillon coché part dans le fichier marqué comme IA.",
+      "pill": {
+        "all": "Tous",
+        "unticked": "Non cochés d’abord",
+        "ai": "Brouillons IA"
+      },
+      "col": {
+        "send": "Envoyer",
+        "part": "Partie",
+        "english": "Anglais",
+        "why": "Pourquoi"
+      },
+      "tick": "Envoyer {key}",
+      "flag": {
+        "business": "Le nom de votre entreprise",
+        "person": "Le nom d’une personne",
+        "email": "Une adresse e-mail",
+        "phone": "Un numéro de téléphone",
+        "price": "Un prix",
+        "url": "Une adresse web",
+        "personNote": "{name} est un utilisateur de ce serveur"
+      },
+      "origin": {
+        "imported": "Importé le {date}",
+        "importedNote": "Cochez-le seulement si vous l’avez écrit",
+        "aiApproved": "IA · approuvé",
+        "aiDraft": "Brouillon IA",
+        "aiDraftNote": "Pas encore approuvé",
+        "accepted": "Accepté",
+        "person": "Écrit par {name}",
+        "someone": "Écrit par une personne"
+      },
+      "showingUnticked": "{shown} sur {total} · les non cochés d’abord",
+      "showing": "{shown} sur {total}",
+      "showAll": "Tout afficher",
+      "emptyTitle": "Rien à envoyer pour l’instant",
+      "emptyBody": "Seuls les mots qui diffèrent de ce que livre {name} sont proposés, et aucun ne diffère en {language}.",
+      "failedTitle": "Ces mots ne peuvent pas être exportés",
+      "never": {
+        "title": "Jamais proposés",
+        "sub": "Ils restent sur ce serveur, quoi que vous cochiez.",
+        "locked": "{n, plural, one {# mot verrouillé.} other {# mots verrouillés.}}",
+        "lockedWhy": "Les formulations juridiques ne sont jamais envoyées, dans aucune langue.",
+        "renames": "{n, plural, one {# renommage.} other {# renommages.}}",
+        "renamesWhy": "Vos propres noms de tables, de colonnes et de pages.",
+        "templates": "{n, plural, one {# mot d’e-mail ou de SMS.} other {# mots d’e-mails et de SMS.}}",
+        "templatesWhy": "Ils appartiennent à vos modèles.",
+        "installNamed": "{n, plural, one {# mot que seul {name} utilise.} other {# mots que seul {name} utilise.}}",
+        "install": "{n, plural, one {# mot propre à une installation.} other {# mots propres chacun à une installation.}}",
+        "installWhy": "Les mots propres à une installation restent avec elle.",
+        "instance": "{n, plural, one {# mot que {name} a écrit pour ce serveur} other {# mots que {name} a écrits pour ce serveur}}",
+        "instanceWhy": "pendant sa configuration.",
+        "sites": "Sites.",
+        "sitesWhy": "Leurs mots appartiennent à votre entreprise."
+      },
+      "fluent": "Je parle couramment {language}",
+      "fluentHelp": "Adminium marque les mots acceptés « contribués ». Ils deviennent « relus » seulement quand une deuxième personne qui parle la langue ou la relecture de la pull request les valide.",
+      "holds": "Le fichier contient le paquet, sa version, la langue et chaque mot coché avec son anglais. Aucun nom de serveur, aucune installation, entreprise ou personne.",
+      "save": "Enregistrer le fichier · {n, plural, one {# mot} other {# mots}}",
+      "saved": {
+        "title": "{file} enregistré · {n, plural, one {# mot} other {# mots}}.",
+        "body": "Rien n’a été envoyé. Le fichier est dans vos téléchargements.",
+        "sendTitle": "L’envoyer à Adminium",
+        "sendSub": "Adminium le relit pour une future version de {name}. Les mots acceptés sont marqués « contribués ».",
+        "today": "Aujourd’hui",
+        "todayBody": "Dans une copie du dépôt de {name}, écrivez les mots, puis ouvrez une pull request signée, comme l’indique son TRANSLATING.md :",
+        "todayNote": "La commande n’écrit que les mots que le dépôt possède encore, et ne remplace jamais un mot relu sans montrer les trois versions.",
+        "later": "Quand adminium.dev acceptera les traductions",
+        "laterBody": "Plus tard, ce serveur pourra envoyer le même fichier à Adminium pour vous. Cela viendra quand adminium.dev acceptera les traductions ; d’ici là, la voie ci-dessus est la bonne.",
+        "inFile": "Dans le fichier",
+        "more": "… {n} de plus",
+        "back": "Retour aux mots",
+        "copy": "Copier la commande",
+        "copied": "Copié"
+      }
     }
   },
   "wizard": {

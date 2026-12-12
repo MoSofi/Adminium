@@ -3757,6 +3757,95 @@
       "label": "向客户显示{language}的 AI 草稿",
       "noteTitle": "员工总能看到 AI 草稿，并带有标记。",
       "note": "客户只有在有人批准后才能看到草稿，除非你在这里为某种语言开启。在此之前他们看到英文。"
+    },
+    "xp": {
+      "title": "导出给 Adminium",
+      "menu": "导出给 Adminium…",
+      "sub": "{name} · {language} · 与发布版本不同的词语",
+      "nothingLeaves": "不会有任何内容离开此服务器。",
+      "nothingLeavesBody": "你把勾选的词语保存为文件，自行发送给 Adminium，用于审阅和 {name} 的后续版本。只提供与 {name} 自带内容不同的词语。",
+      "words": "要发送的词语",
+      "count": {
+        "differ": "{n, plural, other {# 个与发布版本不同}}",
+        "ticked": "已勾选 {n} 个",
+        "flagged": "{n} 个已标记，未勾选",
+        "imported": "{n} 个为导入，未勾选"
+      },
+      "aiNote": "AI 草稿默认不勾选。请先批准，或自行勾选：勾选的草稿会在文件中标记为 AI。",
+      "pill": {
+        "all": "全部",
+        "unticked": "未勾选的在前",
+        "ai": "AI 草稿"
+      },
+      "col": {
+        "send": "发送",
+        "part": "部分",
+        "english": "英文",
+        "why": "原因"
+      },
+      "tick": "发送 {key}",
+      "flag": {
+        "business": "你的企业名称",
+        "person": "某人的姓名",
+        "email": "电子邮件地址",
+        "phone": "电话号码",
+        "price": "价格",
+        "url": "网址",
+        "personNote": "{name} 是此服务器上的用户"
+      },
+      "origin": {
+        "imported": "{date} 导入",
+        "importedNote": "只有你自己写的才勾选",
+        "aiApproved": "AI · 已批准",
+        "aiDraft": "AI 草稿",
+        "aiDraftNote": "尚未批准",
+        "accepted": "已接受",
+        "person": "由 {name} 撰写",
+        "someone": "由某人撰写"
+      },
+      "showingUnticked": "显示 {shown} / {total} · 未勾选的在前",
+      "showing": "显示 {shown} / {total}",
+      "showAll": "全部显示",
+      "emptyTitle": "暂无可发送的内容",
+      "emptyBody": "只提供与 {name} 自带内容不同的词语，而 {language} 中没有不同的词语。",
+      "failedTitle": "无法导出这些词语",
+      "never": {
+        "title": "从不提供",
+        "sub": "无论你勾选什么，这些都留在此服务器上。",
+        "locked": "{n, plural, other {# 个锁定的词语。}}",
+        "lockedWhy": "法律措辞从不发送，任何语言都不发送。",
+        "renames": "{n, plural, other {# 个重命名。}}",
+        "renamesWhy": "你为表、列和页面起的名称。",
+        "templates": "{n, plural, other {# 个电子邮件和短信中的词语。}}",
+        "templatesWhy": "它们属于你的模板。",
+        "installNamed": "{n, plural, other {# 个只有 {name} 使用的词语。}}",
+        "install": "{n, plural, other {# 个各属于一个安装的词语。}}",
+        "installWhy": "安装自己的词语留在该安装中。",
+        "instance": "{n, plural, other {# 个 {name} 为此服务器写入的词语，}}",
+        "instanceWhy": "是在设置时写入的。",
+        "sites": "网站。",
+        "sitesWhy": "它们的词语属于你的企业。"
+      },
+      "fluent": "我能流利使用{language}",
+      "fluentHelp": "Adminium 会把接受的词语标记为“已贡献”。只有第二位使用者或拉取请求的审阅签署后，它们才会变成“已审阅”。",
+      "holds": "文件包含软件包、其版本、语言，以及每个勾选的词语及其英文。不包含服务器名称、安装、企业或个人。",
+      "save": "保存文件 · {n, plural, other {# 个词语}}",
+      "saved": {
+        "title": "已保存 {file} · {n, plural, other {# 个词语}}。",
+        "body": "没有发送任何内容。文件在你的下载文件夹中。",
+        "sendTitle": "发送给 Adminium",
+        "sendSub": "Adminium 会为 {name} 的后续版本审阅它。接受的词语会标记为“已贡献”。",
+        "today": "现在",
+        "todayBody": "在 {name} 仓库的检出副本中写入这些词语，然后按照其 TRANSLATING.md 的说明，打开一个已签署的拉取请求：",
+        "todayNote": "它只写入仓库中仍有的词语，覆盖已审阅的词语前一定会显示全部三个版本。",
+        "later": "当 adminium.dev 开始接收翻译时",
+        "laterBody": "以后，此服务器可以替你把同一个文件发送给 Adminium。这要等 adminium.dev 开始接收翻译；在此之前，请使用上面的方法。",
+        "inFile": "文件内容",
+        "more": "… 还有 {n} 个",
+        "back": "返回词语",
+        "copy": "复制命令",
+        "copied": "已复制"
+      }
     }
   },
   "wizard": {

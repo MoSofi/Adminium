@@ -3767,6 +3767,95 @@ export default {
       "label": "Show AI drafts to customers in {language}",
       "noteTitle": "Staff always see AI drafts, marked.",
       "note": "Customers see one only after a person approves it, unless you switch it on for a language here. Until then they read the English."
+    },
+    "xp": {
+      "title": "Export for Adminium",
+      "menu": "Export for Adminium…",
+      "sub": "{name} · {language} · the words that differ from what it ships",
+      "nothingLeaves": "Nothing leaves this server.",
+      "nothingLeavesBody": "You save a file of the ticked words and send it to Adminium yourself, for review and a later {name} release. Only words that differ from what {name} ships are offered.",
+      "words": "Words to send",
+      "count": {
+        "differ": "{n, plural, one {# differs from what ships} other {# differ from what ships}}",
+        "ticked": "{n} ticked",
+        "flagged": "{n} flagged, unticked",
+        "imported": "{n} imported, unticked"
+      },
+      "aiNote": "AI drafts come unticked. Approve them first, or tick them yourself: a ticked draft goes in the file marked as AI.",
+      "pill": {
+        "all": "All",
+        "unticked": "Unticked first",
+        "ai": "AI drafts"
+      },
+      "col": {
+        "send": "Send",
+        "part": "Part",
+        "english": "English",
+        "why": "Why"
+      },
+      "tick": "Send {key}",
+      "flag": {
+        "business": "Your business’s name",
+        "person": "A person’s name",
+        "email": "An e-mail address",
+        "phone": "A phone number",
+        "price": "A price",
+        "url": "A web address",
+        "personNote": "{name} is a user on this server"
+      },
+      "origin": {
+        "imported": "Imported {date}",
+        "importedNote": "Tick it only if you wrote it",
+        "aiApproved": "AI · approved",
+        "aiDraft": "AI draft",
+        "aiDraftNote": "Not approved yet",
+        "accepted": "Accepted",
+        "person": "Written by {name}",
+        "someone": "Written by a person"
+      },
+      "showingUnticked": "Showing {shown} of {total} · the unticked first",
+      "showing": "Showing {shown} of {total}",
+      "showAll": "Show all",
+      "emptyTitle": "Nothing to send yet",
+      "emptyBody": "Only words that differ from what {name} ships are offered, and none does in {language}.",
+      "failedTitle": "These words can’t be exported",
+      "never": {
+        "title": "Never offered",
+        "sub": "These stay on this server whatever you tick.",
+        "locked": "{n, plural, one {# locked word.} other {# locked words.}}",
+        "lockedWhy": "Legal wording is never sent, in any language.",
+        "renames": "{n, plural, one {# rename.} other {# renames.}}",
+        "renamesWhy": "Your own names for tables, columns and pages.",
+        "templates": "{n, plural, one {# e-mail and text-message word.} other {# e-mail and text-message words.}}",
+        "templatesWhy": "They belong to your templates.",
+        "installNamed": "{n, plural, one {# word only {name} uses.} other {# words only {name} uses.}}",
+        "install": "{n, plural, one {# word kept for one install.} other {# words kept for one install each.}}",
+        "installWhy": "An install’s own words stay with it.",
+        "instance": "{n, plural, one {# word {name} wrote for this server} other {# words {name} wrote for this server}}",
+        "instanceWhy": "while it was set up.",
+        "sites": "Sites.",
+        "sitesWhy": "Their words are your business’s own."
+      },
+      "fluent": "I speak {language} fluently",
+      "fluentHelp": "Adminium marks accepted words “contributed”. They become “reviewed” only when a second speaker or the pull-request review signs them off.",
+      "holds": "The file holds the package, its version, the language and each ticked word with its English. No server name, install, business or person.",
+      "save": "Save the file · {n, plural, one {# word} other {# words}}",
+      "saved": {
+        "title": "Saved {file} · {n, plural, one {# word} other {# words}}.",
+        "body": "Nothing was sent. The file is in your downloads.",
+        "sendTitle": "Send it to Adminium",
+        "sendSub": "Adminium reviews it for a later {name} release. Accepted words are marked “contributed”.",
+        "today": "Today",
+        "todayBody": "In a checkout of {name}’s repository, write the words in, then open a pull request signed off, as its TRANSLATING.md says:",
+        "todayNote": "It writes only words the repository still has, and never overwrites a reviewed word without showing all three versions.",
+        "later": "When adminium.dev takes translations",
+        "laterBody": "Later, this server will be able to send the same file to Adminium for you. That comes once adminium.dev takes translations; until then, the way above is the way.",
+        "inFile": "In the file",
+        "more": "… {n} more",
+        "back": "Back to the words",
+        "copy": "Copy the command",
+        "copied": "Copied"
+      }
     }
   },
   "wizard": {

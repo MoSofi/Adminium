@@ -3767,6 +3767,95 @@ export default {
       "label": "Zobrazit zákazníkům AI koncepty v jazyce {language}",
       "noteTitle": "Personál vidí AI koncepty vždy, označené.",
       "note": "Zákazníci uvidí koncept až po schválení člověkem, pokud to tu pro daný jazyk nezapnete. Do té doby čtou angličtinu."
+    },
+    "xp": {
+      "title": "Export pro Adminium",
+      "menu": "Export pro Adminium…",
+      "sub": "{name} · {language} · slova, která se liší od dodané verze",
+      "nothingLeaves": "Nic neopouští tento server.",
+      "nothingLeavesBody": "Uložíte soubor se zaškrtnutými slovy a pošlete ho Adminiu sami, ke kontrole a pro pozdější vydání {name}. Nabízejí se jen slova, která se liší od toho, co {name} dodává.",
+      "words": "Slova k odeslání",
+      "count": {
+        "differ": "{n, plural, one {# se liší od dodané verze} few {# se liší od dodané verze} many {# se liší od dodané verze} other {# se liší od dodané verze}}",
+        "ticked": "{n} zaškrtnuto",
+        "flagged": "{n} označeno, nezaškrtnuto",
+        "imported": "{n} importováno, nezaškrtnuto"
+      },
+      "aiNote": "Koncepty AI jsou zpočátku nezaškrtnuté. Nejdřív je schvalte, nebo je zaškrtněte sami: zaškrtnutý koncept půjde do souboru označený jako AI.",
+      "pill": {
+        "all": "Vše",
+        "unticked": "Nezaškrtnuté napřed",
+        "ai": "Koncepty AI"
+      },
+      "col": {
+        "send": "Odeslat",
+        "part": "Část",
+        "english": "Angličtina",
+        "why": "Proč"
+      },
+      "tick": "Odeslat {key}",
+      "flag": {
+        "business": "Název vaší firmy",
+        "person": "Jméno osoby",
+        "email": "E-mailová adresa",
+        "phone": "Telefonní číslo",
+        "price": "Cena",
+        "url": "Webová adresa",
+        "personNote": "{name} je uživatel tohoto serveru"
+      },
+      "origin": {
+        "imported": "Importováno {date}",
+        "importedNote": "Zaškrtněte jen, pokud jste to napsali vy",
+        "aiApproved": "AI · schváleno",
+        "aiDraft": "Koncept AI",
+        "aiDraftNote": "Zatím neschváleno",
+        "accepted": "Přijato",
+        "person": "Napsal(a) {name}",
+        "someone": "Napsal člověk"
+      },
+      "showingUnticked": "Zobrazeno {shown} z {total} · nezaškrtnuté napřed",
+      "showing": "Zobrazeno {shown} z {total}",
+      "showAll": "Zobrazit vše",
+      "emptyTitle": "Zatím není co odeslat",
+      "emptyBody": "Nabízejí se jen slova, která se liší od toho, co {name} dodává, a v jazyce {language} se neliší žádné.",
+      "failedTitle": "Tato slova nelze exportovat",
+      "never": {
+        "title": "Nikdy se nenabízí",
+        "sub": "Zůstávají na tomto serveru, ať zaškrtnete cokoli.",
+        "locked": "{n, plural, one {# uzamčené slovo.} few {# uzamčená slova.} many {# uzamčeného slova.} other {# uzamčených slov.}}",
+        "lockedWhy": "Právní znění se nikdy neposílá, v žádném jazyce.",
+        "renames": "{n, plural, one {# přejmenování.} few {# přejmenování.} many {# přejmenování.} other {# přejmenování.}}",
+        "renamesWhy": "Vaše vlastní názvy tabulek, sloupců a stránek.",
+        "templates": "{n, plural, one {# slovo z e-mailů a SMS.} few {# slova z e-mailů a SMS.} many {# slova z e-mailů a SMS.} other {# slov z e-mailů a SMS.}}",
+        "templatesWhy": "Patří k vašim šablonám.",
+        "installNamed": "{n, plural, one {# slovo, které používá jen {name}.} few {# slova, která používá jen {name}.} many {# slova, která používá jen {name}.} other {# slov, která používá jen {name}.}}",
+        "install": "{n, plural, one {# slovo jedné instalace.} few {# slova vždy jedné instalace.} many {# slova vždy jedné instalace.} other {# slov vždy jedné instalace.}}",
+        "installWhy": "Vlastní slova instalace zůstávají u ní.",
+        "instance": "{n, plural, one {# slovo, které {name} napsala pro tento server} few {# slova, která {name} napsala pro tento server} many {# slova, která {name} napsala pro tento server} other {# slov, která {name} napsala pro tento server}}",
+        "instanceWhy": "při nastavování.",
+        "sites": "Weby.",
+        "sitesWhy": "Jejich slova patří vaší firmě."
+      },
+      "fluent": "Mluvím plynně jazykem {language}",
+      "fluentHelp": "Adminium přijatá slova označí jako „přispěno“. „Zkontrolovaná“ budou, až je schválí druhý mluvčí nebo revize pull requestu.",
+      "holds": "Soubor obsahuje balíček, jeho verzi, jazyk a každé zaškrtnuté slovo s jeho angličtinou. Žádný název serveru, instalaci, firmu ani osobu.",
+      "save": "Uložit soubor · {n, plural, one {# slovo} few {# slova} many {# slova} other {# slov}}",
+      "saved": {
+        "title": "Uloženo {file} · {n, plural, one {# slovo} few {# slova} many {# slova} other {# slov}}.",
+        "body": "Nic nebylo odesláno. Soubor najdete ve stažených souborech.",
+        "sendTitle": "Poslat ho Adminiu",
+        "sendSub": "Adminium ho zkontroluje pro pozdější vydání {name}. Přijatá slova se označí jako „přispěno“.",
+        "today": "Dnes",
+        "todayBody": "V kopii repozitáře {name} slova zapište a pak otevřete podepsaný pull request, jak říká jeho TRANSLATING.md:",
+        "todayNote": "Zapíše jen slova, která repozitář ještě má, a zkontrolované slovo nikdy nepřepíše, aniž by ukázal všechny tři verze.",
+        "later": "Až adminium.dev začne přijímat překlady",
+        "laterBody": "Později bude tento server moci poslat stejný soubor Adminiu za vás. To přijde, až adminium.dev začne přijímat překlady; do té doby platí cesta výše.",
+        "inFile": "V souboru",
+        "more": "… a {n} dalších",
+        "back": "Zpět ke slovům",
+        "copy": "Zkopírovat příkaz",
+        "copied": "Zkopírováno"
+      }
     }
   },
   "wizard": {

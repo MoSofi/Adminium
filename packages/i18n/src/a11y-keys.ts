@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4635 entries. */
+/** `namespace:key` — 4650 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -3954,6 +3954,21 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:translations.undo.done',
   'studio:translations.undo.title',
   'studio:translations.undo.written',
+  'studio:translations.xp.emptyTitle',
+  'studio:translations.xp.failedTitle',
+  'studio:translations.xp.origin.accepted',
+  'studio:translations.xp.origin.aiApproved',
+  'studio:translations.xp.origin.aiDraft',
+  'studio:translations.xp.origin.imported',
+  'studio:translations.xp.origin.person',
+  'studio:translations.xp.origin.someone',
+  'studio:translations.xp.pill.ai',
+  'studio:translations.xp.pill.all',
+  'studio:translations.xp.pill.unticked',
+  'studio:translations.xp.saved.copied',
+  'studio:translations.xp.saved.copy',
+  'studio:translations.xp.tick',
+  'studio:translations.xp.title',
   'studio:uninstall.close',
   'studio:uninstall.failed',
   'studio:uninstall.instance',

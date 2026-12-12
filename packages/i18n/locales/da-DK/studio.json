@@ -3757,6 +3757,95 @@
       "label": "Vis AI-udkast for kunder på {language}",
       "noteTitle": "Personalet ser altid AI-udkast, markeret.",
       "note": "Kunder ser først et, når en person har godkendt det, medmindre du slår det til for et sprog her. Indtil da læser de det engelske."
+    },
+    "xp": {
+      "title": "Eksportér til Adminium",
+      "menu": "Eksportér til Adminium…",
+      "sub": "{name} · {language} · de ord, der afviger fra det leverede",
+      "nothingLeaves": "Intet forlader denne server.",
+      "nothingLeavesBody": "Du gemmer en fil med de afkrydsede ord og sender den selv til Adminium, til gennemsyn og en senere udgave af {name}. Kun ord, der afviger fra det, {name} leveres med, tilbydes.",
+      "words": "Ord, der skal sendes",
+      "count": {
+        "differ": "{n, plural, one {# afviger fra det leverede} other {# afviger fra det leverede}}",
+        "ticked": "{n} afkrydset",
+        "flagged": "{n} markeret, ikke afkrydset",
+        "imported": "{n} importeret, ikke afkrydset"
+      },
+      "aiNote": "AI-udkast er ikke afkrydset fra start. Godkend dem først, eller kryds dem af selv: et afkrydset udkast kommer med i filen markeret som AI.",
+      "pill": {
+        "all": "Alle",
+        "unticked": "Ikke afkrydsede først",
+        "ai": "AI-udkast"
+      },
+      "col": {
+        "send": "Send",
+        "part": "Del",
+        "english": "Engelsk",
+        "why": "Hvorfor"
+      },
+      "tick": "Send {key}",
+      "flag": {
+        "business": "Din virksomheds navn",
+        "person": "En persons navn",
+        "email": "En e-mailadresse",
+        "phone": "Et telefonnummer",
+        "price": "En pris",
+        "url": "En webadresse",
+        "personNote": "{name} er bruger på denne server"
+      },
+      "origin": {
+        "imported": "Importeret {date}",
+        "importedNote": "Kryds det kun af, hvis du selv har skrevet det",
+        "aiApproved": "AI · godkendt",
+        "aiDraft": "AI-udkast",
+        "aiDraftNote": "Ikke godkendt endnu",
+        "accepted": "Modtaget",
+        "person": "Skrevet af {name}",
+        "someone": "Skrevet af en person"
+      },
+      "showingUnticked": "Viser {shown} af {total} · de ikke afkrydsede først",
+      "showing": "Viser {shown} af {total}",
+      "showAll": "Vis alle",
+      "emptyTitle": "Intet at sende endnu",
+      "emptyBody": "Kun ord, der afviger fra det, {name} leveres med, tilbydes, og ingen gør det på {language}.",
+      "failedTitle": "Disse ord kan ikke eksporteres",
+      "never": {
+        "title": "Tilbydes aldrig",
+        "sub": "De bliver på denne server, uanset hvad du krydser af.",
+        "locked": "{n, plural, one {# låst ord.} other {# låste ord.}}",
+        "lockedWhy": "Juridiske formuleringer sendes aldrig, på noget sprog.",
+        "renames": "{n, plural, one {# omdøbning.} other {# omdøbninger.}}",
+        "renamesWhy": "Dine egne navne på tabeller, kolonner og sider.",
+        "templates": "{n, plural, one {# ord fra e-mails og sms’er.} other {# ord fra e-mails og sms’er.}}",
+        "templatesWhy": "De hører til dine skabeloner.",
+        "installNamed": "{n, plural, one {# ord, som kun {name} bruger.} other {# ord, som kun {name} bruger.}}",
+        "install": "{n, plural, one {# ord, der hører til én installation.} other {# ord, der hver hører til én installation.}}",
+        "installWhy": "En installations egne ord bliver hos den.",
+        "instance": "{n, plural, one {# ord, som {name} skrev til denne server} other {# ord, som {name} skrev til denne server}}",
+        "instanceWhy": "mens den blev sat op.",
+        "sites": "Websteder.",
+        "sitesWhy": "Deres ord er din virksomheds egne."
+      },
+      "fluent": "Jeg taler {language} flydende",
+      "fluentHelp": "Adminium markerer modtagne ord som „bidraget“. De bliver først „gennemset“, når en anden, der taler sproget, eller gennemgangen af pull requesten godkender dem.",
+      "holds": "Filen indeholder pakken, dens version, sproget og hvert afkrydset ord med dets engelske tekst. Intet servernavn, ingen installation, virksomhed eller person.",
+      "save": "Gem filen · {n, plural, one {# ord} other {# ord}}",
+      "saved": {
+        "title": "{file} er gemt · {n, plural, one {# ord} other {# ord}}.",
+        "body": "Intet blev sendt. Filen ligger i dine overførsler.",
+        "sendTitle": "Send den til Adminium",
+        "sendSub": "Adminium gennemser den til en senere udgave af {name}. Modtagne ord markeres som „bidraget“.",
+        "today": "I dag",
+        "todayBody": "Skriv ordene ind i en kopi af {name}s repository, og åbn derefter en underskrevet pull request, som dens TRANSLATING.md beskriver:",
+        "todayNote": "Den skriver kun ord, som repositoryet stadig har, og overskriver aldrig et gennemset ord uden at vise alle tre udgaver.",
+        "later": "Når adminium.dev tager imod oversættelser",
+        "laterBody": "Senere kan denne server sende den samme fil til Adminium for dig. Det kommer, når adminium.dev tager imod oversættelser; indtil da er vejen ovenfor vejen.",
+        "inFile": "I filen",
+        "more": "… {n} mere",
+        "back": "Tilbage til ordene",
+        "copy": "Kopiér kommandoen",
+        "copied": "Kopieret"
+      }
     }
   },
   "wizard": {
