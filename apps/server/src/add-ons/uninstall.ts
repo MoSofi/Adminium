@@ -26,7 +26,6 @@ import { deciderGate } from './decide.js';
 import { addOnInUse } from './in-use.js';
 import { DASHBOARD_HOST, type Actor, type AddOnInstallerDeps } from './install.js';
 import { forgetLandingV1 } from '../landing/move-pages.js';
-import { pagesAreGated } from './page-gate.js';
 
 export interface UninstallAddOnInput {
   key: string;
@@ -177,10 +176,12 @@ export async function uninstallAddOn(deps: AddOnInstallerDeps, input: UninstallA
     }
     // A page of its own code has no page row: whoever was granted it by its ref — a role of the owner's too — holds nothing now.
     // Whatever else of it there was to remove: an add-on with pages and nothing more has these grants all the same.
-    // Its code pages are named by ref for every install of the key: their grants go with the last one.
+    // Its code pages are named by ref, and its record panels by id (`page:<id>:view`), for every install of the key: their grants go with the last one.
+    // Whether or not this version kept its pages behind them: a grant left on an open page would apply to a later version that does.
     const othersRemain = (await manifests.listByKey(key)).some((one) => one.row.id !== installed.row.id);
-    if (manifest !== null && pagesAreGated(manifest) && !othersRemain) {
-      for (const page of manifest.addOn.pages ?? []) await permissionsRepo(deps.meta).revokeAllForResource('page', page.ref);
+    if (manifest !== null && !othersRemain) {
+      const refs = [...(manifest.addOn.pages ?? []).map((page) => page.ref), ...(manifest.addOn.panels ?? []).map((panel) => panel.id)];
+      for (const ref of refs) await permissionsRepo(deps.meta).revokeAllForResource('page', ref);
     }
     await input.beforeRowGoes?.();
     // Every grant naming this install goes with it: its address may be taken by another install later.

@@ -169,7 +169,8 @@ const ADD_ON_SETTINGS_REF_PREFIX = 'add-on/';
  * asks first for the payment's record by its database (`table:<connection>:…`,
  * `routes/payments/refunds.ts` `reachable`, and the write guard of the row
  * itself), which an install's role holds on its own database alone. Held by
- * `test/partner-installs-privacy.test.ts`.
+ * `test/partner-installs-privacy.test.ts`. One string for every install, so it
+ * is taken from every role with the key's LAST install (`apps/removal.ts`).
  */
 export function appRefundPermission(appKey: string): string {
   return `payments:${appKey}:refund`;
@@ -210,7 +211,8 @@ export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
  * The row itself is still judged by the person's row limits on every route,
  * after its table's grant on its own database (`table:<connection>:…`), so a
  * role of one install never reaches another's rows (held by
- * `test/partner-installs-privacy.test.ts`).
+ * `test/partner-installs-privacy.test.ts`). Like the refund right, it goes
+ * from every role with the key's last install.
  */
 export function appAccountsPermission(appKey: string, action: AccountAction): string {
   return `accounts:${appKey}:${action}`;

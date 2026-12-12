@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pageRefClash } from '../src/add-ons/install.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { DESIGN_KIT, DESIGN_KIT_FILES, DESIGN_PANEL, designKitManifest } from './fixtures/design-kit/index.js';
 import { stockKitManifest } from './fixtures/stock-kit/index.js';
 
 let h: Harness | null = null;
@@ -127,6 +128,18 @@ describe('the code of a page kept behind its permission', () => {
     const gone = await h.inject({ method: 'DELETE', url: '/add-ons/stock-kit' });
     expect(gone.statusCode, gone.body).toBe(200);
     expect(await permissionsRepo(h.meta).find(role.id, 'page', 'stock-kit-count')).toBeNull();
+  });
+
+  it('uninstalled, nobody holds its record panel any more either — the panel is opened by its id as a page is by its ref', async () => {
+    h = await addOnHarness('sqlite', { unbuiltWords: {} });
+    await h.stageAddOn(designKitManifest({}, { panel: true }), { files: DESIGN_KIT_FILES });
+    const reply = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: DESIGN_KIT, version: '1.0.0', attachTo: [] } });
+    expect(reply.statusCode, reply.body).toBe(200);
+    const role = await rolesRepo(h.meta).create({ slug: 'proofer', name: 'Proofer' } as never);
+    await permissionsRepo(h.meta).grant(role.id, 'page', DESIGN_PANEL, { view: true, edit: false } as never);
+    const gone = await h.inject({ method: 'DELETE', url: `/add-ons/${DESIGN_KIT}` });
+    expect(gone.statusCode, gone.body).toBe(200);
+    expect(await permissionsRepo(h.meta).find(role.id, 'page', DESIGN_PANEL)).toBeNull();
   });
 
   it('is not served from the address slot fills use, to anybody', async () => {

@@ -20,7 +20,7 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { payableProfilesRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { payableProfilesRepo, paymentAttemptsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,6 +28,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runIntrospection } from '../src/connections/introspect.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { grantKeyOf, installRoleSlug } from '../src/installs/resolve.js';
+import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { resolveForRoles } from '../src/rbac/resolver.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
@@ -293,5 +294,36 @@ describe.each(LEGS)('two installs of one app are two businesses — %s', (dialec
     const apps = (replies.json() as { data: { apps: { app: string; name: string }[] } }).data.apps.filter((one) => one.app.startsWith('shop'));
     expect(apps.map((one) => one.app)).toEqual(['shop', bKey]);
     expect(apps[1]!.name).toBe(`Shop · ${bKey.slice('shop~'.length)}`);
+  });
+
+  // Last: it uninstalls both.
+  it.skipIf(!available)("a server role keeps the app's refund right while one install stays, and loses it with the last", async () => {
+    const clerk = await rolesRepo(h.meta).create({ slug: `clerk-${dialect}`, name: 'Clerk' });
+    const given = [
+      'payments:shop:refund',
+      'accounts:shop:connect',
+      'accounts:shop:disconnect',
+      'texts:shop:read',
+      `texts:${bKey}:read`,
+      `texts:${bKey}:reply`,
+      `people:${bKey}:manage`,
+      `leave:${bKey}:report`,
+      `legal:${bKey}:edit`,
+      `shipping:${bKey}:book`,
+    ];
+    for (const row of matrixRowsFromGrants(given).rows) await permissionsRepo(h.meta).grant(clerk.id, row.resourceKind, row.resourceRef, row.actions as never);
+    const held = async () => [...(await resolveForRoles(h.meta, [(await rolesRepo(h.meta).findBySlug(clerk.slug))!])).grants].sort();
+    expect(await held()).toEqual([...given].sort());
+
+    // B goes: what names B goes, and the app's own rights stay for A.
+    const b = await h.inject({ method: 'DELETE', url: `/apps/shop?connectionId=${partner.id}`, payload: {} });
+    expect(b.statusCode, b.body).toBe(200);
+    expect(await held()).toEqual(['accounts:shop:connect', 'accounts:shop:disconnect', 'payments:shop:refund', 'texts:shop:read']);
+
+    // A, the last, goes: a later install of the key opens for no role nobody gave it to.
+    const a = await h.inject({ method: 'DELETE', url: `/apps/shop?connectionId=${h.connectionId}`, payload: {} });
+    expect(a.statusCode, a.body).toBe(200);
+    expect(await held()).toEqual([]);
+    expect(await permissionsRepo(h.meta).listForRole(clerk.id)).toEqual([]);
   });
 });
