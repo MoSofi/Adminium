@@ -19,6 +19,7 @@ Each string in a non-English bundle has a review status:
 | `mt` | Machine-drafted, never read by a person |
 | `src` | Still identical to the English. Either nobody translated it, or it is a word that really is the same (a brand, "OK", "PDF") |
 | `outdated` | The English changed after the translation was made |
+| `contributed` | Written by a person on a server and sent back (below); not yet read by a second person |
 | `reviewed` | A native speaker read it and signed it off |
 
 A language leaves "community draft" when the `common`, `ui` and `errors`
@@ -93,6 +94,23 @@ fits on buttons and in the sidebar.
 - Mention anything you were unsure about in the description. "I wasn't sure
   whether *Arbeitsbereich* or *Workspace* is more common here" is useful.
 - You don't need to add a changeset; the maintainer will.
+
+## Words sent back from a server
+
+People who run Adminium can change its words on their server, then save the
+ones they want to give back with **Export for Adminium**: a file named like
+`adminium-0.3.99.pl-PL.adminium-words.json`. To bring one into the repository:
+
+```sh
+adminium words accept adminium-0.3.99.de-DE.adminium-words.json --repo .
+```
+
+It writes the words the repository still has and marks them `contributed`. A
+word that is already `reviewed` is left as it is, with the old and new English
+and the old and new word shown, unless you pass `--force`. A language the
+repository doesn't have yet is parked under `packages/i18n/incoming/`. Open the
+pull request signed off as above; whoever reviews it may run the command again
+with `--reviewed` for the words they read.
 
 ## Adding a new language
 

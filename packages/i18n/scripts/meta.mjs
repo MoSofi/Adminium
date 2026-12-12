@@ -4,7 +4,7 @@
  *
  * Every non-English locale carries `locales/<tag>/.meta.json`:
  *
- *   { "<ns>.<dotted.key>": { "status": "mt" | "reviewed",
+ *   { "<ns>.<dotted.key>": { "status": "mt" | "contributed" | "reviewed",
  *                            "srcHash": "<sha1 of the en-US text it was made from>" } }
  *
  * The point is that a bundle full of machine-drafted strings and a bundle a
@@ -122,7 +122,16 @@ const GATE_RELAXED = {
  * Like `mt` and `src` this is NOT a quality tier — for the gate it is not
  * reviewed and not done.
  */
-const STATUSES = new Set(['mt', 'src', 'reviewed', 'outdated', 'deferred']);
+/*
+ * ── AND `contributed`, FOR A WORD A SERVER'S PEOPLE SENT BACK ──────────────
+ *
+ * `adminium words accept` writes the words a server exported for Adminium,
+ * and marks each `contributed`: a person wrote it, so it is no machine draft,
+ * but one sender's word is not a sign-off either. It counts as human and not
+ * toward the gate; `reviewed` still comes only from a second person or the
+ * pull-request sign-off (`words accept --reviewed`, or `review` here).
+ */
+const STATUSES = new Set(['mt', 'src', 'contributed', 'reviewed', 'outdated', 'deferred']);
 
 const hash = (s) => crypto.createHash('sha1').update(s, 'utf8').digest('hex').slice(0, 12);
 
@@ -249,7 +258,7 @@ function coverage(meta, src) {
   const per = {};
   for (const [key, entry] of Object.entries(meta)) {
     const ns = key.slice(0, key.indexOf('.'));
-    per[ns] ??= { reviewed: 0, mt: 0, src: 0, outdated: 0, deferred: 0, total: 0 };
+    per[ns] ??= { reviewed: 0, contributed: 0, mt: 0, src: 0, outdated: 0, deferred: 0, total: 0 };
     const stale = src[key] !== undefined && isStale(entry, src[key]);
     // A stale entry counts as neither reviewed nor freshly drafted: it is work
     // to redo, and the gate must not treat it as done.
@@ -274,25 +283,26 @@ function reportTable(src) {
     const outdated = Object.values(per).reduce((a, b) => a + b.outdated, 0);
     const srcOnly = Object.values(per).reduce((a, b) => a + (b.src ?? 0), 0);
     const deferred = Object.values(per).reduce((a, b) => a + (b.deferred ?? 0), 0);
-    rows.push({ tag, total, reviewed, outdated, srcOnly, deferred, per });
+    const contributed = Object.values(per).reduce((a, b) => a + (b.contributed ?? 0), 0);
+    rows.push({ tag, total, reviewed, outdated, srcOnly, deferred, contributed, per });
     worst = Math.max(worst, outdated);
   }
   const w = (s, n) => String(s).padEnd(n);
   // `src` sits beside `mt` rather than inside it: both are "not done", but only
   // one of them is somebody's English showing through on a translated screen.
   console.log(
-    `\n${w('locale', 9)}${w('tracked', 9)}${w('reviewed', 10)}${w('mt', 8)}${w('src', 8)}${w('defer', 8)}${w('outdated', 9)}gate`,
+    `\n${w('locale', 9)}${w('tracked', 9)}${w('reviewed', 10)}${w('contrib', 9)}${w('mt', 8)}${w('src', 8)}${w('defer', 8)}${w('outdated', 9)}gate`,
   );
-  console.log('-'.repeat(76));
+  console.log('-'.repeat(85));
   for (const r of rows) {
-    const mt = r.total - r.reviewed - r.outdated - r.srcOnly - r.deferred;
+    const mt = r.total - r.reviewed - r.contributed - r.outdated - r.srcOnly - r.deferred;
     const strictOk = GATE_STRICT.every((ns) => (r.per[ns]?.total ?? 0) === (r.per[ns]?.reviewed ?? 0));
     const relaxedOk = Object.entries(GATE_RELAXED).every(
       ([ns, need]) => pct(r.per[ns]?.reviewed ?? 0, r.per[ns]?.total ?? 0) >= need,
     );
     const gate = strictOk && relaxedOk ? 'v1.0 ready' : 'community draft';
     console.log(
-      `${w(r.tag, 9)}${w(r.total, 9)}${w(`${r.reviewed} (${Math.round(pct(r.reviewed, r.total) * 100)}%)`, 10)}${w(mt, 8)}${w(r.srcOnly, 8)}${w(r.deferred, 8)}${w(r.outdated, 9)}${gate}`,
+      `${w(r.tag, 9)}${w(r.total, 9)}${w(`${r.reviewed} (${Math.round(pct(r.reviewed, r.total) * 100)}%)`, 10)}${w(r.contributed, 9)}${w(mt, 8)}${w(r.srcOnly, 8)}${w(r.deferred, 8)}${w(r.outdated, 9)}${gate}`,
     );
   }
   console.log(

@@ -49,3 +49,45 @@ environment or the folder's `.env`, with a role that may edit translations.
 | `--from <url>` | The server the words were changed on |
 | `--scope <scope>` | Whose words: `app:<key>` or `addon:<key>`. Default: read from the folder's `manifest.json` |
 | `--install <key>` | One install's words (`shop~b`). Default: the words every install shares |
+
+### `words accept`
+
+```
+adminium words accept <file> [--repo <checkout>] [--force] [--reviewed]
+```
+
+Writes a file a server saved with **Export for Adminium** (format
+`adminium-words/1`, named `<package>-<version>.<language>.adminium-words.json`)
+into the package's own repository, for a signed-off pull request:
+
+- the core's words go into `packages/i18n/locales/<language>/<part>.json`, and
+  each word's status into that language's `.meta.json`, with `srcHash` made
+  from the English the sender translated, so a word written against older
+  English shows as outdated there;
+- an app's or an add-on's go into `translations/<part>/<language>.json`, and
+  their status into `translations/status/<language>.json`
+  (`{ "<part>": { "<key>": { "status", "srcHash" } } }`).
+
+A word whose key the repository no longer has is dropped and named. A word
+marked `reviewed` is never overwritten silently: the command prints the
+repository's English, the English the sender translated, the repository's word
+and the sender's, and leaves it unless `--force`. A word that fails the
+package's checks (placeholders, plural forms) is skipped and named. A language
+the repository does not have yet is not added: the file is parked in
+`packages/i18n/incoming/<language>/` (the engine) or
+`translations-incoming/<language>/` (a package), for whoever adds the
+language.
+
+Accepted words are marked `contributed`: a person wrote them, but one sender
+is not a review, even one who ticked that they speak the language fluently.
+`reviewed` comes only from a second person: `--reviewed` is for the pull
+request's sign-off.
+
+| Flag | Description |
+|---|---|
+| `--repo <checkout>` | The repository: the engine's, an app's or an add-on's. Default: the current folder |
+| `--force` | Write over words marked reviewed too, after reading the three-way view |
+| `--reviewed` | Mark the accepted words reviewed: the sign-off of a second person |
+
+Exits `3` when the file had words and none was written, and `2` when the
+accepted words leave the folder with an error `adminium words check` finds.

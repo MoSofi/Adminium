@@ -59,3 +59,4 @@
 | `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1460 |
 | `references/guides/package-words--locked-words.md` | Locked words | 642 |
 | `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |
+| `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1134 |
