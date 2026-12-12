@@ -29,7 +29,16 @@ export interface ListPrice {
   outPerMillion: number;
 }
 
-export const LIST_PRICES: readonly ListPrice[] = [{ provider: 'anthropic', model: 'claude-fable-5-2', name: 'Claude Fable 5.2', inPerMillion: 8, outPerMillion: 40 }];
+/**
+ * Haiku 5.5's price is for prompts up to 100K tokens; a fill's batch prompt
+ * stays far below that, so the higher rate past it never applies.
+ */
+export const LIST_PRICES: readonly ListPrice[] = [
+  { provider: 'anthropic', model: 'claude-fable-5-2', name: 'Claude Fable 5.2', inPerMillion: 8, outPerMillion: 40 },
+  { provider: 'anthropic', model: 'claude-opus-5-5', name: 'Claude Opus 5.5', inPerMillion: 4, outPerMillion: 20 },
+  { provider: 'anthropic', model: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', inPerMillion: 2, outPerMillion: 10 },
+  { provider: 'anthropic', model: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', inPerMillion: 0.1, outPerMillion: 0.5 },
+];
 
 /** The list price of a provider's model, or null when it has none here. A dated snapshot id counts as its model. */
 export function listPriceOf(provider: string, model: string): ListPrice | null {

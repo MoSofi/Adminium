@@ -120,15 +120,20 @@ describe('what a fill sends and how it reads the answer', () => {
 describe('the list prices an estimate quotes', () => {
   it('is one small table with the day it was read, and a dated snapshot counts as its model', () => {
     expect(LIST_PRICES_ON).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(LIST_PRICES.map((one) => one.model)).toEqual(['claude-fable-5-2']);
+    expect(LIST_PRICES.map((one) => one.model)).toEqual(['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
     expect(listPriceOf('anthropic', 'claude-fable-5-2-20261101')?.model).toBe('claude-fable-5-2');
-    expect(listPriceOf('anthropic', 'claude-opus-5-5')).toBeNull();
+    expect(listPriceOf('anthropic', 'claude-opus-5-5')?.name).toBe('Claude Opus 5.5');
+    expect(listPriceOf('anthropic', 'claude-fable-5-5')).toBeNull();
+    expect(listPriceOf('anthropic', 'claude-opus-5')).toBeNull();
     expect(listPriceOf('openai', 'claude-fable-5-2')).toBeNull();
   });
 
   it('prices tokens in and out at list price, to the cent', () => {
     expect(aboutPrice('anthropic', 'claude-fable-5-2', 1_000_000, 100_000)).toEqual({ usd: 12, model: 'claude-fable-5-2', name: 'Claude Fable 5.2', inPerMillion: 8, outPerMillion: 40, listPriceOn: LIST_PRICES_ON });
     expect(aboutPrice('anthropic', 'claude-fable-5-2', 12_345, 6_789)?.usd).toBe(0.37);
+    expect(aboutPrice('anthropic', 'claude-opus-5-5', 1_000_000, 100_000)?.usd).toBe(6);
+    expect(aboutPrice('anthropic', 'claude-sonnet-5-5', 1_000_000, 100_000)?.usd).toBe(3);
+    expect(aboutPrice('anthropic', 'claude-haiku-5-5', 1_000_000, 1_000_000)?.usd).toBe(0.6);
     expect(aboutPrice('anthropic', 'some-local-model', 1, 1)).toBeNull();
   });
 });
