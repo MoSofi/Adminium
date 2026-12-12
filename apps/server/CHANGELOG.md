@@ -1,5 +1,27 @@
 # @adminium/server
 
+## 0.4.0-rc.0
+
+### Minor Changes
+
+- **Studio › Translations, Fill with AI, and Export for Adminium.** Every package's words now live in one place, Studio › Translations: the core, the legal words, apps, add-ons, skins and sites, with how much of each is written per language, what is untranslated, whose English changed under an edit, what a model drafted and what is locked. Open a package and a language to edit its words beside the English, per install or for every install, with search over the English and the translated words, plural forms per language, "Still right" for a kept edit whose English changed, reset, and copy to every install. **Fill with AI** fills a language's missing words as drafts through the server's AI connection: an estimate first (tokens, and an about-price for listed models), a cap, a run you can pause, cancel, approve or undo, checks on every word, and one notice when it ends; customers see a draft only once a person approves it, or once "Show AI drafts to customers" is on for that language. A role may fill with AI without choosing the connection, up to a per-run limit. **Export for Adminium** saves a file of the words you changed in one package and language, with private details flagged and left unticked, for `adminium words accept` to write into a repository. The old Settings › Translations address opens the new place. Bundles add-ons 1.0.43.
+
+### Patch Changes
+
+- @adminium/adapter-mysql@0.4.0-rc.0
+  - @adminium/adapter-postgres@0.4.0-rc.0
+  - @adminium/adapter-sqlite@0.4.0-rc.0
+  - @adminium/add-on-contracts@0.4.0-rc.0
+  - @adminium/engine@0.4.0-rc.0
+  - @adminium/i18n@0.4.0-rc.0
+  - @adminium/legal-kit@0.4.0-rc.0
+  - @adminium/llm@0.4.0-rc.0
+  - @adminium/manifest@0.4.0-rc.0
+  - @adminium/meta@0.4.0-rc.0
+  - @adminium/schema-import@0.4.0-rc.0
+  - @adminium/site@0.4.0-rc.0
+  - @adminium/skin-kit@0.4.0-rc.0
+
 ## 0.3.99
 
 ### Patch Changes

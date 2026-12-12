@@ -67,6 +67,20 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.0',
+    date: '2026-12-12',
+    title: 'Every word in one place, and AI to fill the gaps',
+    summary:
+      'Studio › Translations shows every package’s words per language and lets you change them beside the English; AI can fill a language’s missing words as drafts you approve.',
+    changes: [
+      { tag: 'New', text: 'Studio › Translations lists the core, the legal words, your apps, add-ons, skins and sites, with how much of each is written in every language and what needs you.' },
+      { tag: 'New', text: 'Edit a package’s words beside the English, for one install or every install, search the English and your words, and keep an edit whose English changed with “Still right”.' },
+      { tag: 'New', text: 'Fill with AI writes a language’s missing words as drafts: see the estimate first, set a cap, pause, approve or undo the run. Customers see a draft only once it is approved.' },
+      { tag: 'New', text: 'Export for Adminium saves the words you changed in a file you can send back, with private details flagged and left out unless you tick them.' },
+      { tag: 'Improved', text: 'A role may fill words with AI without choosing the connection, up to a limit per run you set in Settings › Roles.' },
+    ],
+  },
+  {
     version: '0.3.99',
     date: '2026-12-11',
     title: 'Your words, in your languages',
