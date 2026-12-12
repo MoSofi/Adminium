@@ -2,8 +2,8 @@
 
 # A package's words: Accept a file sent back
 
-A server's people can also save the words they changed with **Export for Adminium** (Studio › Translations, a
-language's ⋯ menu): a file named `<package>-<version>.<language>.adminium-words.json` that holds the package,
+A server's people can also save the words they changed with
+[**Export for Adminium**](https://docs.adminium.dev/guides/translations/#export-for-adminium) (Studio › Translations, a language's ⋯ menu): a file named `<package>-<version>.<language>.adminium-words.json` that holds the package,
 its version, the language and each word they ticked with the English it was written against, and nothing that
 names the server, an install, a business or a person. To write one into the package's repository:
 

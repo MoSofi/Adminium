@@ -757,7 +757,8 @@ every string to translate is found by searching for `en(`.
 
 ### Words people changed
 
-People who run a server can change an app's words there (from Adminium 0.3.99). Read their changes over
+People who run a server can change an app's words there (from Adminium 0.3.99; see
+[Translations on your server](/guides/translations/)). Read their changes over
 your own words with `translations(part, tag)`, on the staff session or the customer config:
 
 ```tsx

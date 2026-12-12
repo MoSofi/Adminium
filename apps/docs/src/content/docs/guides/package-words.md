@@ -7,6 +7,9 @@ An app or an add-on keeps the words it shows in a `translations/` folder beside 
 writes it the same way, so a server reads every package's words the same way, and the people who run that
 server can change them where they are.
 
+How the people who run a server change those words, fill them with AI and send them back is in
+[Translations on your server](/guides/translations/).
+
 A package without the folder has no words of its own, exactly as before. There is no manifest field for the
 folder and no oldest Adminium for it: every server takes a package that has one.
 
@@ -113,7 +116,8 @@ with one. An app's package carries `translations/` at its root.
 
 ## Words changed on a server
 
-People who run a server can change a package's words there. Each place reads the changes by itself:
+People who run a server can change a package's words there, in Studio › Translations (see
+[Translations on your server](/guides/translations/)). Each place reads the changes by itself:
 the dashboard lays them over an add-on's page words and its labels; an app's screens ask for them with
 `translations(part, tag)` (see [Building a side](/guides/apps/building-a-side/#words-people-changed)); and a
 document an add-on draws is handed them as `words` beside its `locale`.
@@ -151,8 +155,8 @@ edit translations. Read what it wrote, then release a new version as usual.
 
 ## Accept a file sent back
 
-A server's people can also save the words they changed with **Export for Adminium** (Studio › Translations, a
-language's ⋯ menu): a file named `<package>-<version>.<language>.adminium-words.json` that holds the package,
+A server's people can also save the words they changed with
+[**Export for Adminium**](/guides/translations/#export-for-adminium) (Studio › Translations, a language's ⋯ menu): a file named `<package>-<version>.<language>.adminium-words.json` that holds the package,
 its version, the language and each word they ticked with the English it was written against, and nothing that
 names the server, an install, a business or a person. To write one into the package's repository:
 

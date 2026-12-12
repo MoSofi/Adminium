@@ -704,7 +704,8 @@ environment or the folder's `.env`, with a role that may edit translations.
 adminium words accept <file> [--repo <checkout>] [--force] [--reviewed]
 ```
 
-Writes a file a server saved with **Export for Adminium** (format
+Writes a file a server saved with
+[**Export for Adminium**](/guides/translations/#export-for-adminium) (format
 `adminium-words/1`, named `<package>-<version>.<language>.adminium-words.json`)
 into the package's own repository, for a signed-off pull request:
 
