@@ -84,9 +84,12 @@ import { BUDGETED_NAMESPACES, INSTANCE_BUDGET_BYTES, bytesAfter, languageBudgetB
 import { CORE_SCOPE, buildExport, parseImport } from './transfer.js';
 import { packageIndex, packageRoutes, type SiteReader } from './packages.js';
 import { fillRoutes } from './fill.js';
+import { exportForAdminiumRoutes } from './export-for-adminium.js';
 import { createFillService, type FillConnections } from '../../translations/fill/service.js';
 import { registerTranslationFillHandler } from '../../jobs/translation-fill.js';
 import type { JobRegistry } from '../../jobs/registry.js';
+import type { Kysely } from 'kysely';
+import type { SourceDatabase } from '../../connections/manager.js';
 import type { OperatorAiMeter } from '../../llm/operator-ai.js';
 import type { PackageReaders } from '../../translations/packages.js';
 import {
@@ -149,6 +152,8 @@ export interface I18nRoutesDeps {
   packageFiles?: PackageReaders;
   /** Whether an installed app is a site: its words live in the site, and Translations only lists it. */
   siteOf?: SiteReader;
+  /** An install's own database: Export for Adminium reads the business identity its settings hold. */
+  dataFor?: (connectionId: string) => Promise<Kysely<SourceDatabase>>;
   /** Fill with AI: the AI connections, the operator's allowance, and the queue its runs' batches go on. Absent, no fill routes. */
   fill?: {
     connections: FillConnections;
@@ -391,6 +396,8 @@ export function i18nRoutes(deps: I18nRoutesDeps): FastifyPluginAsyncZod {
     // Every package's words: Studio › Translations (`./packages.ts`). The fill reads them through the same index.
     const index = packageIndex({ meta, packageFiles: deps.packageFiles, siteOf: deps.siteOf, budgets: deps.budgets });
     await packageRoutes({ meta, index, requireManage, announce: announceScope })(app);
+    // Export for Adminium (`./export-for-adminium.ts`): a package's changed words in a language, as a file.
+    await exportForAdminiumRoutes({ meta, index, requireManage, version: deps.version ?? '0.0.0', dataFor: deps.dataFor })(app);
 
     // Fill with AI (`./fill.ts`): its runs' batches are jobs, and a run left without one is queued again at start.
     if (deps.fill !== undefined) {

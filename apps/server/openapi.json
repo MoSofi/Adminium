@@ -161503,6 +161503,528 @@
         }
       }
     },
+    "/api/v1/i18n/export-for-adminium": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "keys": {
+                    "maxItems": 50000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "part": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "part",
+                        "key"
+                      ]
+                    }
+                  },
+                  "fluent": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "scope",
+                  "locale"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "preview",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "preview": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "package": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "core",
+                                "app",
+                                "addon"
+                              ]
+                            },
+                            "key": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "key",
+                            "name",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "language": {
+                          "type": "object",
+                          "properties": {
+                            "tag": {
+                              "type": "string"
+                            },
+                            "locale": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "dir": {
+                              "type": "string",
+                              "enum": [
+                                "ltr",
+                                "rtl"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tag",
+                            "locale",
+                            "name",
+                            "dir"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "fileName": {
+                          "type": "string"
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "differ": {
+                              "type": "number"
+                            },
+                            "ticked": {
+                              "type": "number"
+                            },
+                            "flagged": {
+                              "type": "number"
+                            },
+                            "imported": {
+                              "type": "number"
+                            },
+                            "aiDrafts": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "differ",
+                            "ticked",
+                            "flagged",
+                            "imported",
+                            "aiDrafts"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "part": {
+                                "type": "string"
+                              },
+                              "key": {
+                                "type": "string"
+                              },
+                              "english": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "origin": {
+                                "type": "string",
+                                "enum": [
+                                  "person",
+                                  "ai",
+                                  "import",
+                                  "accepted"
+                                ]
+                              },
+                              "approved": {
+                                "type": "boolean"
+                              },
+                              "by": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "at": {
+                                "type": "number"
+                              },
+                              "flags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "business",
+                                        "legal",
+                                        "person",
+                                        "email",
+                                        "url",
+                                        "price",
+                                        "phone"
+                                      ]
+                                    },
+                                    "start": {
+                                      "type": "number"
+                                    },
+                                    "end": {
+                                      "type": "number"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    },
+                                    "source": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "start",
+                                    "end",
+                                    "text",
+                                    "source"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "ticked": {
+                                "type": "boolean"
+                              },
+                              "why": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "flagged",
+                                      "imported",
+                                      "ai-draft"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "part",
+                              "key",
+                              "english",
+                              "text",
+                              "origin",
+                              "approved",
+                              "by",
+                              "at",
+                              "flags",
+                              "ticked",
+                              "why"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "never": {
+                          "type": "object",
+                          "properties": {
+                            "locked": {
+                              "type": "number"
+                            },
+                            "renames": {
+                              "type": "number"
+                            },
+                            "templates": {
+                              "type": "number"
+                            },
+                            "ownInstall": {
+                              "type": "object",
+                              "properties": {
+                                "words": {
+                                  "type": "number"
+                                },
+                                "installs": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "install": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "words": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "install",
+                                      "name",
+                                      "words"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "words",
+                                "installs"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "instance": {
+                              "type": "number"
+                            },
+                            "sites": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "locked",
+                            "renames",
+                            "templates",
+                            "ownInstall",
+                            "instance",
+                            "sites"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "preview",
+                        "package",
+                        "language",
+                        "fileName",
+                        "counts",
+                        "items",
+                        "never"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "preview": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        },
+                        "fileName": {
+                          "type": "string"
+                        },
+                        "words": {
+                          "type": "number"
+                        },
+                        "file": {
+                          "type": "object",
+                          "properties": {
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "adminium-words/1"
+                              ]
+                            },
+                            "package": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "core",
+                                    "app",
+                                    "addon"
+                                  ]
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                "version": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "key",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "language": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "fluent": {
+                              "type": "boolean"
+                            },
+                            "entries": {
+                              "maxItems": 50000,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "part": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "key": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 4000
+                                  },
+                                  "origin": {
+                                    "type": "string",
+                                    "enum": [
+                                      "person",
+                                      "ai",
+                                      "import",
+                                      "accepted"
+                                    ]
+                                  },
+                                  "english": {
+                                    "type": "string",
+                                    "maxLength": 4000
+                                  }
+                                },
+                                "required": [
+                                  "part",
+                                  "key",
+                                  "text",
+                                  "origin",
+                                  "english"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "format",
+                            "package",
+                            "language",
+                            "fluent",
+                            "entries"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "preview",
+                        "fileName",
+                        "words",
+                        "file"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/i18n/fill/estimate": {
       "post": {
         "requestBody": {

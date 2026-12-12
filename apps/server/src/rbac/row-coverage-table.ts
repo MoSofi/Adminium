@@ -474,6 +474,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/healthz': noRows('Says the server is alive; reads nothing.'),
   // --- /i18n
   'POST /api/v1/i18n/approve': noRows('The words a model drafted.'),
+  'POST /api/v1/i18n/export-for-adminium': noRows('A package\'s words, written as a file.'),
   'GET /api/v1/i18n/ai': noRows('The AI connection and each language\'s drafts switch.'),
   'PUT /api/v1/i18n/ai/drafts': noRows('A language\'s drafts switch.'),
   'GET /api/v1/i18n/ai/limits': noRows('Each role\'s limit on one fill with AI.'),

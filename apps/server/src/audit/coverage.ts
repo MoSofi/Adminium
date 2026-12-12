@@ -259,6 +259,7 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'POST /api/v1/i18n/packages/:scope/still-right': audited('rbac'), // i18n.word.still-right
   'POST /api/v1/i18n/packages/:scope/copy-to-every-install': audited('rbac'), // i18n.copy-to-every-install (not on ?preview=1)
   'POST /api/v1/i18n/approve': audited('rbac'), // i18n.approve (when a draft was approved)
+  'POST /api/v1/i18n/export-for-adminium': audited('rbac'), // i18n.export-for-adminium (not on ?preview=1)
   'POST /api/v1/i18n/keys/bulk': audited('rbac'), // i18n.keys.bulk
   'POST /api/v1/i18n/import/:locale': audited('rbac'), // i18n.import
   'POST /api/v1/i18n/copy/:locale': audited('rbac'), // i18n.copy

@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { NAMESPACES } from '@adminium/i18n';
 import { LOCALE_ID_RE } from '@adminium/meta';
 
+import { adminiumWordsFile, EXPORT_KINDS, EXPORT_ORIGINS, FLAG_KINDS } from '../../translations/adminium-words.js';
 import { TRANSLATION_PARTS } from '../../translations/folder.js';
 
 /** Shape only — a locale id may name an admin-created locale. */
@@ -613,6 +614,78 @@ export const copyToEveryInstallReply = z.object({
   replaced: z.number(),
   languages: z.array(z.object({ locale: z.string(), tag: z.string(), words: z.number(), replaces: z.number() })),
 });
+
+// --- Export for Adminium -------------------------------------------------------
+
+export const exportForAdminiumQuery = z.object({
+  /** List the words a file may hold, each with its tick, and make no file. */
+  preview: z.enum(['1', 'true', '0', 'false']).optional().transform((value) => value === '1' || value === 'true'),
+});
+
+export const exportForAdminiumBody = z.object({
+  /** The core (`workspace`), an app (`app:<key>`) or an add-on (`addon:<key>`). */
+  scope: z.string().min(1).max(96),
+  locale: z.string().min(2).max(35),
+  /** The ticked words, for the file; left out for a preview. */
+  keys: z.array(z.object({ part: z.string().min(1).max(64), key: z.string().min(1).max(1000) })).max(50_000).optional(),
+  /** "I speak <language> fluently". */
+  fluent: z.boolean().default(false),
+});
+
+const exportFlag = z.object({
+  kind: z.enum(FLAG_KINDS),
+  /** The fragment, `text.slice(start, end)` in UTF-16 code units. */
+  start: z.number(),
+  end: z.number(),
+  text: z.string(),
+  /** The name it matched, when the server knows it: the business's, a user's. */
+  source: z.string().nullable(),
+});
+
+const exportCandidate = z.object({
+  part: z.string(),
+  key: z.string(),
+  english: z.string(),
+  text: z.string(),
+  origin: z.enum(EXPORT_ORIGINS),
+  /** An AI word a person approved. */
+  approved: z.boolean(),
+  by: person,
+  at: z.number(),
+  flags: z.array(exportFlag),
+  /** Ticked at first: a person's word and an approved AI word with no flag. */
+  ticked: z.boolean(),
+  /** Why it is unticked at first. */
+  why: z.enum(['flagged', 'imported', 'ai-draft']).nullable(),
+});
+
+const exportPreview = z.object({
+  preview: z.literal(true),
+  package: z.object({ kind: z.enum(EXPORT_KINDS), key: z.string(), name: z.string(), version: z.string() }),
+  language: z.object({ tag: z.string(), locale: z.string(), name: z.string(), dir: z.enum(['ltr', 'rtl']) }),
+  fileName: z.string(),
+  counts: z.object({ differ: z.number(), ticked: z.number(), flagged: z.number(), imported: z.number(), aiDrafts: z.number() }),
+  items: z.array(exportCandidate),
+  /** What a file never holds, counted by kind. */
+  never: z.object({
+    locked: z.number(),
+    renames: z.number(),
+    templates: z.number(),
+    ownInstall: z.object({ words: z.number(), installs: z.array(z.object({ install: z.string(), name: z.string().nullable(), words: z.number() })) }),
+    instance: z.number(),
+    sites: z.number(),
+  }),
+});
+
+const exportFile = z.object({
+  preview: z.literal(false),
+  /** `<package key>-<version>.<tag>.adminium-words.json`. */
+  fileName: z.string(),
+  words: z.number(),
+  file: adminiumWordsFile,
+});
+
+export const exportForAdminiumReply = z.discriminatedUnion('preview', [exportPreview, exportFile]);
 
 // --- Fill with AI ---------------------------------------------------------------
 

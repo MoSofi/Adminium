@@ -3559,6 +3559,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // A package's locked keys are named in its own folder, read from the copy its newest install pinned.
           packageFolder: (scope) => installedFolderOf(meta, installedPackageFiles, scope),
           packageFiles: installedPackageFiles,
+          // Export for Adminium flags an install's business identity, read live from its own settings.
+          dataFor: installIdentity.dataFor,
           // Fill with AI: a run's batches are jobs, on the connections every AI feature uses.
           fill: { connections: aiConnections, operatorAi, registry: jobs.registry },
           // A site keeps its words in the site: Translations lists its languages and pages.
