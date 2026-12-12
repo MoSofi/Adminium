@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The fixed shape of an app's help desk: the short names its tables go by in
+ * the `desk` word, the columns the engine reads and writes, the states of a
+ * ticket, and the columns only the engine decides.
+ *
+ * IMPORTS NOTHING. The validator's sync copies this file flat into every app,
+ * and the pure core under `./desk/` reads it from there too.
+ *
+ * Two kinds of table. A KEPT table is written by the desk door alone: its rows
+ * are a ticket's thread, history and clocks, and a person reaches them only
+ * through the door's verbs. A SETUP table is the desk's settings and lists:
+ * staff edit it as any table, under their role's grants, and the door reads it.
+ * The ticket table, which carries the word, is kept.
+ *
+ * A first cut, for the door's later verbs to fill in: each column below is one
+ * the plan already names. A verb that needs another adds it here, before the
+ * release, and the app follows this file.
+ */
+
+/** The first Adminium that reads the desk word. The release round sets the real version here, in this one edit. */
+export const DESK_MIN = '0.4.0';
+
+/** The desk's own settings and lists, which staff edit and the door reads. */
+export const DESK_SETUP_KEYS = ['agents', 'teams', 'teamMembers', 'inboxes', 'topics', 'tags', 'macros', 'rules', 'targets', 'hours', 'spans', 'closures', 'settings'] as const;
+
+/** The tables only the desk door writes, beside the ticket table itself. */
+export const DESK_KEPT_KEYS = ['messages', 'notes', 'events', 'people', 'files', 'noteFiles', 'chatLines', 'ticketTags', 'clocks', 'mergeMoves', 'held', 'customers', 'emails'] as const;
+
+/** Every table the `desk` word names. */
+export const DESK_TABLE_KEYS = [...DESK_SETUP_KEYS, ...DESK_KEPT_KEYS] as const;
+
+export type DeskSetupKey = (typeof DESK_SETUP_KEYS)[number];
+export type DeskKeptKey = (typeof DESK_KEPT_KEYS)[number];
+export type DeskTableKey = (typeof DESK_TABLE_KEYS)[number];
+
+/** What kind of value a fixed column holds. */
+export type DeskColumnKind = 'key' | 'staff' | 'day' | 'int' | 'flag' | 'word' | 'text' | 'time' | 'json';
+
+/** The manifest column types each kind may be declared as. */
+export const DESK_KIND_TYPES: Readonly<Record<DeskColumnKind, readonly string[]>> = {
+  key: ['id', 'int', 'bigint', 'uuid', 'text', 'fk'],
+  staff: ['text'],
+  day: ['date'],
+  int: ['int', 'bigint'],
+  flag: ['int', 'bool'],
+  word: ['text', 'enum'],
+  text: ['text'],
+  time: ['timestamptz'],
+  json: ['json', 'text'],
+};
+
+/**
+ * The columns of the ticket table, which carries the word. `body`, `name` and
+ * `email` are what a chat or a web form hands in. `thread_version` only goes
+ * up: each public message, merge, undo and split adds one. The `sla_*`
+ * instants and `priority_rank` let the queue filter and sort in SQL with the
+ * server's own now.
+ */
+export const DESK_TICKET_COLUMNS = {
+  id: 'key',
+  code: 'text',
+  subject: 'text',
+  body: 'text',
+  name: 'text',
+  email: 'text',
+  customer_id: 'key',
+  inbox_id: 'key',
+  team_id: 'key',
+  assignee_id: 'key',
+  topic_id: 'key',
+  state: 'word',
+  customer_state: 'word',
+  portal_open: 'flag',
+  priority: 'word',
+  priority_rank: 'int',
+  source: 'word',
+  language: 'word',
+  thread_version: 'int',
+  merged_into: 'key',
+  follow_up_of: 'key',
+  sla_risk_at: 'time',
+  sla_miss_at: 'time',
+  sla_due_at: 'time',
+  sla_running: 'flag',
+  unconfirmed_until: 'time',
+  link_code: 'text',
+  link_expires_at: 'time',
+  link_stopped: 'flag',
+  epoch: 'int',
+  created_at: 'time',
+  solved_at: 'time',
+  updated_at: 'time',
+} as const satisfies Readonly<Record<string, DeskColumnKind>>;
+
+/** The columns of each kept table. Every row a merge can move keeps `merged_from`, so an undo can move it back. */
+export const DESK_COLUMNS = {
+  messages: {
+    id: 'key',
+    ticket_id: 'key',
+    side: 'word',
+    author_id: 'key',
+    customer_id: 'key',
+    body: 'text',
+    source: 'word',
+    message_id: 'text',
+    message_id_key: 'text',
+    inbound_event: 'text',
+    dedupe_key: 'text',
+    retry_key: 'text',
+    delivery: 'word',
+    sender_trust: 'word',
+    received_at: 'time',
+    created_at: 'time',
+    merged_from: 'key',
+  },
+  notes: { id: 'key', ticket_id: 'key', author_id: 'key', body: 'text', created_at: 'time', merged_from: 'key' },
+  events: { id: 'key', ticket_id: 'key', kind: 'word', by_user_id: 'text', from_state: 'word', to_state: 'word', data: 'json', at: 'time' },
+  /** A Cc on a ticket: the people on the mail, going forward. It grants no history and no portal. */
+  people: { id: 'key', ticket_id: 'key', address: 'text', address_key: 'text', name: 'text', added_at: 'time', merged_from: 'key' },
+  files: { id: 'key', ticket_id: 'key', message_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
+  noteFiles: { id: 'key', ticket_id: 'key', note_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
+  /** A chat's lines, copied for staff alone. Live chat's sweep never reaches them. */
+  chatLines: { id: 'key', ticket_id: 'key', chat_message_id: 'text', side: 'word', body: 'text', at: 'time', merged_from: 'key' },
+  ticketTags: { id: 'key', ticket_id: 'key', tag_id: 'key', merged_from: 'key' },
+  /**
+   * One row per round of a clock. `used_min` is counted up to the last
+   * checkpoint, and a running round counts on from `running_since`. `miss_at`
+   * is the instant the round went past its target, kept once reached. A
+   * stopped round never changes again.
+   */
+  clocks: {
+    id: 'key',
+    ticket_id: 'key',
+    team_id: 'key',
+    topic_id: 'key',
+    name: 'word',
+    round: 'int',
+    basis: 'word',
+    target_min: 'int',
+    used_min: 'int',
+    started_at: 'time',
+    running_since: 'time',
+    miss_at: 'time',
+    stopped_at: 'time',
+    outcome: 'word',
+    calendar_version: 'int',
+  },
+  /** Every row a merge moved, and the ticket it came from: an undo plays these back. */
+  mergeMoves: { id: 'key', merge_id: 'text', table_key: 'word', row_id: 'text', from_ticket: 'key', at: 'time' },
+  /** Mail waiting for a person, in full plain text, and why. */
+  held: {
+    id: 'key',
+    inbox_id: 'key',
+    ticket_id: 'key',
+    inbound_event: 'text',
+    reason: 'word',
+    address: 'text',
+    address_key: 'text',
+    subject: 'text',
+    body: 'text',
+    sender_trust: 'word',
+    received_at: 'time',
+    state: 'word',
+    decided_by: 'text',
+    decided_at: 'time',
+  },
+  /** `email` is the one address that signs in. A typed address grants nothing. */
+  customers: { id: 'key', name: 'text', email: 'text', language: 'word', created_at: 'time' },
+  emails: { id: 'key', customer_id: 'key', address: 'text', address_key: 'text', state: 'word', confirmed_at: 'time' },
+} as const satisfies Readonly<Record<DeskKeptKey, Readonly<Record<string, DeskColumnKind>>>>;
+
+/**
+ * The columns the engine reads of the desk's own settings and lists. An app may
+ * add more; these it must have, under these names. A key is whatever the app's
+ * key is. Saved replies and routing rules are filled in by their verbs.
+ */
+export const DESK_SETUP_COLUMNS = {
+  agents: { id: 'key', user_id: 'staff', name: 'text', active: 'flag' },
+  teams: { id: 'key', name: 'text', hours_id: 'key' },
+  teamMembers: { team_id: 'key', agent_id: 'key' },
+  inboxes: { id: 'key', name: 'text', team_id: 'key', priority: 'word' },
+  /** `kind`: `privacy` for a data-protection request, whose clock runs on the calendar. */
+  topics: { id: 'key', kind: 'word' },
+  tags: { id: 'key', name: 'text' },
+  macros: { id: 'key' },
+  rules: { id: 'key', position: 'int', active: 'flag' },
+  /** Minutes per priority: the first reply, each next reply, and the resolution. */
+  targets: { id: 'key', priority: 'word', first_min: 'int', next_min: 'int', resolution_min: 'int' },
+  /** A calendar: its zone, and a version that goes up with each edit, so a clock knows which it was counted on. */
+  hours: { id: 'key', time_zone: 'text', version: 'int' },
+  /** A weekly span, written in the calendar's own time: `HH:MM` to `HH:MM`; an end not after the start runs past midnight. */
+  spans: { id: 'key', hours_id: 'key', weekday: 'word', starts: 'text', ends: 'text' },
+  /** A closed day, copied in: a holiday calendar's days are written here, never read live. */
+  closures: { id: 'key', hours_id: 'key', day: 'day', source: 'word' },
+  /** One row. `per_person` is the switch that lets the desk's own figures show one person's workload. */
+  settings: { id: 'key', per_person: 'flag' },
+} as const satisfies Readonly<Record<DeskSetupKey, Readonly<Record<string, DeskColumnKind>>>>;
+
+/** The sets of columns a kept table holds unique, beside the single unique columns below. */
+export const DESK_UNIQUE_SETS: Readonly<Partial<Record<DeskKeptKey, readonly (readonly string[])[]>>> = {
+  people: [['ticket_id', 'address_key']],
+  chatLines: [['ticket_id', 'chat_message_id']],
+  ticketTags: [['ticket_id', 'tag_id']],
+  clocks: [['ticket_id', 'name', 'round']],
+};
+
+/** The columns that post a row once: a retry, or a second door, finds the first and writes nothing. */
+export const DESK_UNIQUE_COLUMNS: Readonly<Partial<Record<DeskKeptKey, readonly string[]>>> = {
+  messages: ['inbound_event', 'dedupe_key', 'retry_key'],
+  held: ['inbound_event'],
+  emails: ['address_key'],
+};
+
+/** The kept tables a merge moves and an undo moves back: each holds `merged_from`. */
+export const DESK_MOVED_KEYS: readonly DeskKeptKey[] = ['messages', 'notes', 'people', 'files', 'noteFiles', 'chatLines', 'ticketTags'];
+
+/** The kept tables with no public door at all: staff-only, so no filter mistake can show one to a customer. */
+export const DESK_NEVER_PUBLIC: readonly DeskKeptKey[] = ['notes', 'noteFiles', 'chatLines', 'events', 'clocks', 'mergeMoves', 'held', 'people'];
+
+/** The six states of a ticket. Their labels may be renamed; their meaning is fixed. */
+export const DESK_STATES = ['new', 'open', 'waiting', 'on_hold', 'solved', 'closed'] as const;
+export type DeskState = (typeof DESK_STATES)[number];
+
+/** The state a ticket starts in. */
+export const DESK_INITIAL: DeskState = 'new';
+
+/**
+ * The moves between them. A customer's reply moves Waiting or Solved back to
+ * Open and leaves On hold alone; Closed is set by the desk after a set time, and
+ * a reply to it makes a linked follow-up rather than a move.
+ */
+export const DESK_MOVES: Readonly<Record<DeskState, readonly DeskState[]>> = {
+  new: ['open', 'waiting', 'on_hold', 'solved', 'closed'],
+  open: ['waiting', 'on_hold', 'solved'],
+  waiting: ['open', 'on_hold', 'solved'],
+  on_hold: ['open', 'waiting', 'solved'],
+  solved: ['open', 'closed'],
+  closed: [],
+};
+
+/** What a customer sees a ticket's state as: On hold reads as Open. */
+export const DESK_CUSTOMER_STATES = ['new', 'open', 'waiting', 'solved', 'closed'] as const;
+
+/** The clocks of a ticket. */
+export const DESK_CLOCKS = ['first', 'next', 'resolution'] as const;
+export type DeskClockName = (typeof DESK_CLOCKS)[number];
+
+/** The columns of a ticket only the engine decides: no formula, stamp or grant writes them. */
+export const DESK_DECIDED = [
+  'state',
+  'customer_state',
+  'portal_open',
+  'assignee_id',
+  'team_id',
+  'customer_id',
+  'priority_rank',
+  'thread_version',
+  'merged_into',
+  'follow_up_of',
+  'sla_risk_at',
+  'sla_miss_at',
+  'sla_due_at',
+  'sla_running',
+  'unconfirmed_until',
+  'link_code',
+  'link_expires_at',
+  'link_stopped',
+  'epoch',
+  'solved_at',
+] as const;

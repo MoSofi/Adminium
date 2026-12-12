@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The `desk` word: a valid app, then each test breaks one thing and reads the
+ * sentence that names it. And the rule that keeps the validator's sync alive:
+ * the word imports only zod and its shape, and the pure core imports nothing.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { DESK_DECIDED, DESK_MIN, DESK_NEVER_PUBLIC, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { deskManifest, deskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './desk-fixture.js';
+
+const messages = (document: Doc): string[] => {
+  const result = validateManifest(document);
+  return result.ok ? [] : result.issues.map((issue) => `${issue.path}: ${issue.message}`);
+};
+const withTable = (ref: string, change: (table: Doc) => Doc): Doc[] => deskTables().map((table) => (table['ref'] === ref ? change(table) : table));
+const withTicket = (change: (table: Doc) => Doc): Doc[] => withTable('tickets', change);
+const columnsOf = (table: Doc) => table['columns'] as Doc[];
+const changed = (table: Doc, ref: string, change: (column: Doc) => Doc): Doc => ({ ...table, columns: columnsOf(table).map((column) => (column['ref'] === ref ? change(column) : column)) });
+const said = (document: Doc, part: string) => expect(messages(document).join('\n')).toContain(part);
+
+describe('the desk word', () => {
+  it('validates, and is a word of its own release', () => {
+    expect(messages(deskManifest())).toEqual([]);
+    expect(installFloorWords(deskManifest())).toContainEqual({ word: 'table.desk', path: 'requiredSchema.tables.0.desk' });
+    expect(installFloorWords(deskManifest())).toContainEqual({ word: 'roles.desk', path: 'roles.0.permissions.5' });
+    expect(WORD_FLOORS['table.desk']).toBe(DESK_MIN);
+    expect(WORD_FLOORS['roles.desk']).toBe(DESK_MIN);
+    expect(messages(deskManifest({ floor: '0.3.99' })).some((message) => message.includes(DESK_MIN))).toBe(true);
+  });
+
+  it('names every table, each once, and refuses one it does not know', () => {
+    const desk = ticketTable()['desk'] as { tables: Doc };
+    const { held: _held, ...short } = desk.tables;
+    expect(messages(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { version: 1, tables: short } })) }))).not.toEqual([]);
+    said(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { version: 1, tables: { ...desk.tables, held: 'nowhere' } } })) }), '"nowhere" is not a table of this app');
+    said(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { version: 1, tables: { ...desk.tables, held: 'ticket_notes' } } })) }), '"ticket_notes" is named twice');
+    said(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { version: 1, tables: { ...desk.tables, held: 'tickets' } } })) }), 'the ticket table is not one of the tables it names');
+    expect(messages(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { version: 2, tables: desk.tables } })) }))).not.toEqual([]);
+    expect(messages(deskManifest({ tables: withTicket((table) => ({ ...table, desk: { ...desk, extra: true } })) }))).not.toEqual([]);
+  });
+
+  it('refuses a missing column, a wrong type and an unmarked staff column', () => {
+    said(deskManifest({ tables: withTicket((table) => ({ ...table, columns: columnsOf(table).filter((column) => column['ref'] !== 'sla_miss_at') })) }), '"tickets" has no column "sla_miss_at", which the desk reads');
+    said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'used_min', (column) => ({ ...column, type: 'text', maxLength: 10 }))) }), '"ticket_clocks.used_min" must be int or bigint');
+    said(deskManifest({ tables: withTable('closed_days', (table) => changed(table, 'day', (column) => ({ ...column, type: 'text', maxLength: 10 }))) }), '"closed_days.day" must be date');
+    said(deskManifest({ tables: withTable('agents', (table) => changed(table, 'user_id', ({ rules: _rules, ...column }) => column)) }), '"agents.user_id" holds a staff member');
+  });
+
+  it('holds what posts a row once, and the ticket code, unique', () => {
+    said(deskManifest({ tables: withTable('ticket_messages', (table) => changed(table, 'inbound_event', ({ unique: _unique, ...column }) => column)) }), '"ticket_messages.inbound_event" is what posts a row once');
+    said(deskManifest({ tables: withTable('held_mail', (table) => changed(table, 'inbound_event', ({ unique: _unique, ...column }) => column)) }), '"held_mail.inbound_event" is what posts a row once');
+    said(deskManifest({ tables: withTable('ticket_chat_lines', ({ unique: _unique, ...table }) => table) }), '"ticket_chat_lines" holds (ticket_id, chat_message_id) unique');
+    said(deskManifest({ tables: withTable('ticket_clocks', ({ unique: _unique, ...table }) => table) }), '"ticket_clocks" holds (ticket_id, name, round) unique');
+    said(deskManifest({ tables: withTicket((table) => changed(table, 'code', ({ unique: _unique, ...column }) => column)) }), '"tickets.code" names one ticket');
+  });
+
+  it('stands alone beside capacity, booking, occupies and leave, and is one to an app', () => {
+    said(deskManifest({ tables: withTicket((table) => ({ ...table, occupies: { resource: 'assignee_id', start: 'created_at', minutes: 'priority_rank' } })) }), 'a ticket table places its own rows');
+    const second = { ...ticketTable(), ref: 'tickets_two' };
+    said(deskManifest({ tables: [...deskTables(), second] }), 'an app has one desk, and "tickets" already is it');
+  });
+
+  it('holds the states to the desk\'s six', () => {
+    const states = (over: Doc) => deskManifest({ tables: withTicket((table) => ({ ...table, states: { ...(table['states'] as Doc), ...over } })) });
+    const moves = (ticketTable()['states'] as { moves: Record<string, string[]> }).moves;
+    said(states({ moves: { ...moves, closed: ['open'] } }), 'a ticket moves exactly as the desk does');
+    said(states({ moves: { ...moves, open: [{ to: 'solved', roles: ['agent'] }, 'waiting', 'on_hold'] } }), 'a ticket moves exactly');
+    said(states({ initial: 'open' }), 'a ticket starts in "new"');
+    said(states({ column: 'priority' }), 'a ticket keeps its state in "state"');
+    said(states({ starts: ['open'] }), 'a ticket starts where the desk decides');
+    said(states({ actions: [{ id: 'solve', label: 'Solve', move: { to: 'solved' } }] }), 'moved through the desk door, not a record button');
+    said(states({ timed: [{ from: 'solved', to: 'closed', at: { column: 'solved_at', plus: { days: 7 } } }] }), 'closed by the desk itself after its set time');
+    said(states({ children: { ticket_messages: { via: 'ticket_id', moveOnCreate: 'open' } } }), 'the door moves it, not a new "ticket_messages" row');
+    said(deskManifest({ tables: withTicket(({ states: _states, ...table }) => table) }), 'a ticket table keeps the ticket states');
+  });
+
+  it('refuses a formula or stamp on what the desk decides, on a kept row, and one that reads it', () => {
+    for (const ref of DESK_DECIDED.filter((column) => column === 'thread_version' || column === 'priority_rank')) {
+      said(deskManifest({ tables: withTicket((table) => changed(table, ref, (column) => ({ ...column, rules: { formula: { add: [1, 1] } } }))) }), `"tickets.${ref}" is written by the desk door`);
+    }
+    said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'used_min', (column) => ({ ...column, rules: { formula: { add: [1, 1] } } }))) }), '"ticket_clocks.used_min" is written by the desk door');
+    const reader = (table: Doc): Doc => ({ ...table, columns: [...columnsOf(table), { ref: 'twice', type: 'int', nullable: true, rules: { formula: { mul: ['thread_version', 2] } } }] });
+    said(deskManifest({ tables: withTicket(reader) }), 'reads a column the desk decides');
+    const stamped = (table: Doc): Doc => ({ ...table, columns: [...columnsOf(table), { ref: 'moved_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: { columns: ['state'] } } } }] });
+    said(deskManifest({ tables: withTicket(stamped) }), 'watches a column the desk decides');
+  });
+
+  it('gives no role, rule or staff-only public door a way to write them', () => {
+    said(deskManifest({ roles: [{ ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, 'table:@tickets:update'] }] }), 'holds table:@tickets:update');
+    said(deskManifest({ roles: [{ ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, 'table:@ticket_messages:create'] }] }), 'holds table:@ticket_messages:create');
+    said(deskManifest({ roles: [{ ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, 'table:@customers:*'] }] }), 'holds table:@customers:*');
+    // A setup table is the desk's settings: staff edit it under their grants.
+    expect(messages(deskManifest({ roles: [{ ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, 'table:@sla_targets:update', 'table:@closed_days:create'] }] }))).toEqual([]);
+    const rule = { key: 'x', name: { 'en-US': 'X' }, enabled: true, trigger: { kind: 'record', event: 'updated', table: 'tickets' }, graph: { version: 1, nodes: [{ id: 't', kind: 'trigger', title: 'When' }, { id: 'w', kind: 'action', title: 'write', action: { kind: 'record.update', values: { priority: 'high' } } }] } };
+    said(deskManifest({ extra: { automations: [rule] } }), 'a rule writes "tickets", a desk table');
+    for (const key of DESK_NEVER_PUBLIC) {
+      const entry = { table: refOf(key), methods: ['GET'], select: ['id'] };
+      expect(messages(deskManifest({ extra: { publicAccess: [entry] } })).join('\n')).toContain(`"${refOf(key)}" is for staff alone`);
+    }
+  });
+
+  it('keeps the desk rights to an app\'s roles', () => {
+    const addOn: Doc = {
+      kind: 'add-on',
+      manifestVersion: 1,
+      key: 'desk-tools',
+      name: 'Desk tools',
+      version: '1.0.0',
+      publisher: { id: 'adminium', name: 'Adminium' },
+      license: 'MIT',
+      description: { key: 'kit.description', fallback: 'Tools.' },
+      categories: ['data'],
+      compatibility: { minAdminiumVersion: DESK_MIN },
+      addOn: { attaches: [{ app: '*', range: '*' }], connect: { kind: 'none' }, hostApi: 1 },
+      requiredSchema: { prefixed: true, tables: [{ ref: 'packs', columns: [{ ref: 'id', type: 'int', role: 'pk' }] }] },
+      roles: [{ key: 'lead', name: 'Lead', permissions: ['desk:@:merge'] }],
+    };
+    expect(messages(addOn).join('\n')).toContain('"desk:@:merge" is given by an app\'s role, never an add-on\'s');
+  });
+
+  it('keeps its files apart: the word imports zod and its shape, the shape and the core import nothing else', () => {
+    const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+    const importsOf = (file: string) => [...readFileSync(file, 'utf8').matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)].map((match) => match[1]!);
+    expect(importsOf(join(src, 'desk-word.ts')).sort()).toEqual(['./desk-shape.js', 'zod']);
+    expect(importsOf(join(src, 'desk-shape.ts'))).toEqual([]);
+    for (const file of readdirSync(join(src, 'desk'))) {
+      for (const from of importsOf(join(src, 'desk', file))) expect(from.startsWith('./'), `${file} imports ${from}`).toBe(true);
+    }
+    // Nothing the validator reaches imports the pure core.
+    for (const file of ['schema.ts', 'words.ts', 'desk-word.ts']) expect(importsOf(join(src, file)).some((from) => from.includes('/desk/'))).toBe(false);
+  });
+});

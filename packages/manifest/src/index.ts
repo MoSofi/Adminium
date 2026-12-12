@@ -174,6 +174,10 @@ export { EXPIRY_NOTICE_DAYS_MAX, RECORDS_EXPIRING_KIND, expiryNoticeIssues, expi
 /** The pure leave core, kept under one name so its small words (`addDays`, `countDays`) never meet another export. */
 export * as leaveCore from './leave/index.js';
 export { leaveIssues, leaveSchema, type LeaveContext, type LeaveIssue, type LeaveRule } from './leave-word.js';
+export * from './desk-shape.js';
+/** The pure desk core (the working-time clock), kept under one name so its small words never meet another export. */
+export * as deskCore from './desk/index.js';
+export { DESK_GRANT, DESK_RIGHTS, deskIssues, deskSchema, type DeskContext, type DeskIssue, type DeskRight, type DeskRule } from './desk-word.js';
 export { RECORD_CLASSES_MAX, RECORD_CLASS_TABLES_MAX, RECORD_CLASS_THEN, RECORD_CLASS_UNITS, recordClassIssues, recordClassSchema, recordClassesSchema, type RecordClass } from './record-classes.js';
 export { REMOVAL_REASON_MAX, auditOnlyColumns, columnHistorySchema, removalIssues, removalSchema, type RemovalRule } from './removal.js';
 export {

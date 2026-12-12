@@ -15,6 +15,7 @@
  */
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
+import { DESK_MIN } from './desk-shape.js';
 import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -132,6 +133,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'belongs.identity',
   'table.leave',
   'table.leave.absenceByTeam',
+  'table.desk',
+  'roles.desk',
   'staffAccounts',
   'personImport',
   'roles.invitedByApp',
@@ -860,6 +863,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.leave': LEAVE_MIN,
   // The setting that switches HR's absence-by-team report on, and the Overview's figure by team with it.
   'table.leave.absenceByTeam': LEAVE_TEAM_MIN,
+  // A table of tickets: the desk's tables, the kept ones only the desk door writes.
+  'table.desk': DESK_MIN,
+  // What only some of a desk's staff may do: assign, merge, release held mail, shared replies, reports, settings.
+  'roles.desk': DESK_MIN,
   // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
   staffAccounts: LEAVE_MIN,
   // One file builds each person's rows: the people door's import.
@@ -1039,6 +1046,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (typeof grant === 'string' && grant.startsWith('accounts:@:')) out.push({ word: 'roles.accounts', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'leave:@:report') out.push({ word: 'roles.leaveReport', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (typeof grant === 'string' && /^desk:@:(assign|merge|release|macros|reports|settings)$/.test(grant)) out.push({ word: 'roles.desk', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === LEGAL_EDIT_GRANT) out.push({ word: 'roles.legalEdit', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^texts:@:(read|reply)$/.test(grant)) out.push({ word: 'roles.texts', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
@@ -1166,6 +1174,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });
+    if (table['desk'] !== undefined) out.push({ word: 'table.desk', path: `${at}.desk` });
     if (table['removal'] !== undefined) out.push({ word: 'table.removal', path: `${at}.removal` });
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });
