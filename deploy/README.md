@@ -257,7 +257,7 @@ fly ssh console -a <name> -C 'ls -ld /data'
 3. `fly volumes snapshots create <volume-id>` works, and
    `fly deploy --image ghcr.io/mosofi/adminium:0.3.48` redeploys with
    everything kept.
-4. Passes: steps 1–3. Then `fly apps destroy <name>` (C9).
+4. Passes: steps 1–3. Then run check C9: `fly apps destroy <name>`.
 
 ### DigitalOcean 1-Click Droplet
 
@@ -283,7 +283,7 @@ subdomain you can point (for example `droplet-check.adminium.dev`).
 8. `adminium-droplet backup`, then follow the restore steps on
    [After you deploy](https://docs.adminium.dev/self-hosting/after-deploy/digitalocean-droplet/#restore):
    the `deploy_check` row and the app are still there.
-9. `reboot`: everything comes back by itself (C7). `ufw status` shows only
+9. `reboot`: everything comes back by itself, as in check C7. `ufw status` shows only
    SSH, 80 and 443.
 10. Passes: steps 1–9. Then submit the snapshot in the Vendor Portal with the
     listing text in [`digitalocean-droplet/README.md`](digitalocean-droplet/README.md),
