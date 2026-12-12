@@ -1711,7 +1711,8 @@ export default {
       "formsLimit": "表单已达到上限",
       "chatBudget": "聊天的自动回答今天已停止",
       "chatWaiting": "网站聊天正在等待人工",
-      "chatPaused": "新的网站聊天已暂停"
+      "chatPaused": "新的网站聊天已暂停",
+      "translationsFilled": "一次 AI 填写已结束"
     }
   },
   "theme": {

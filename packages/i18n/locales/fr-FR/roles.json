@@ -89,7 +89,8 @@
     "privacyPeople": "Trouver, télécharger et effacer les données d’une personne",
     "privacyRecords": "Voir ce qui est conservé et qui a ouvert quoi, et placer des gels de suppression",
     "analyticsView": "Voir les visiteurs et ce qui est compté",
-    "translationsManage": "Modifier, importer et exporter les traductions"
+    "translationsManage": "Modifier, importer et exporter les traductions",
+    "translationsAi": "Remplir les traductions avec l’IA"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",
@@ -198,5 +199,13 @@
     "refused": "Vous ne pouvez attribuer que les autorisations que vous détenez vous-même, et vous ne pouvez pas modifier un rôle qui en détient plus que vous.",
     "noTargets": "Aucun rôle que vous pouvez attribuer ne peut accueillir ces membres : ce rôle ne peut donc pas encore être supprimé.",
     "fullAccess": "« Installer et gérer les applications et les modules » équivaut à un accès complet : les applications et modules exécutent du code sur ce serveur. Ne l’accordez qu’à une personne que vous nommeriez Super Admin."
+  },
+  "aiLimit": {
+    "tokens": "tokens",
+    "bad": "Un nombre entier entre {min} et {max}, ou vide pour la valeur par défaut.",
+    "failed": "La limite n’a pas pu être enregistrée.",
+    "title": "Limite IA par exécution (tokens)",
+    "help": "Ce qu’un remplissage d’un rôle sans « Utiliser l’assistance IA » peut consommer. Il utilise la connexion par défaut. Vide signifie la valeur par défaut, {n} tokens.",
+    "none": "Aucun rôle ne remplit les traductions avec l’IA sans « Utiliser l’assistance IA » : un rôle qui a les deux choisit son propre plafond."
   }
 }

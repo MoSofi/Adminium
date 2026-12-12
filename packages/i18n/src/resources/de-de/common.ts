@@ -1711,7 +1711,8 @@ export default {
       "formsLimit": "Ein Formular hat sein Limit erreicht",
       "chatBudget": "Die automatischen Antworten eines Chats sind für heute beendet",
       "chatWaiting": "Ein Website-Chat wartet auf eine Person",
-      "chatPaused": "Neue Website-Chats wurden pausiert"
+      "chatPaused": "Neue Website-Chats wurden pausiert",
+      "translationsFilled": "Eine Füllung mit KI ist beendet"
     }
   },
   "theme": {

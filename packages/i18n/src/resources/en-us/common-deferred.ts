@@ -1758,7 +1758,8 @@ export default {
       "formsLimit": "A form hit its limit",
       "chatBudget": "A chat’s automatic answers stopped for the day",
       "chatWaiting": "A website chat is waiting for a person",
-      "chatPaused": "New website chats were paused"
+      "chatPaused": "New website chats were paused",
+      "translationsFilled": "A fill with AI ended"
     }
   },
   "desktop": {

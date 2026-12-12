@@ -1701,7 +1701,8 @@
       "formsLimit": "表單已達到上限",
       "chatBudget": "聊天的自動回答今天已停止",
       "chatWaiting": "網站聊天正在等待真人",
-      "chatPaused": "新的網站聊天已暫停"
+      "chatPaused": "新的網站聊天已暫停",
+      "translationsFilled": "一次 AI 填寫已結束"
     }
   },
   "theme": {

@@ -1711,7 +1711,8 @@ export default {
       "formsLimit": "En formular har nået sin grænse",
       "chatBudget": "En chats automatiske svar er stoppet for i dag",
       "chatWaiting": "En chat på hjemmesiden venter på en person",
-      "chatPaused": "Nye chats på hjemmesiden blev sat på pause"
+      "chatPaused": "Nye chats på hjemmesiden blev sat på pause",
+      "translationsFilled": "En udfyldning med AI er afsluttet"
     }
   },
   "theme": {

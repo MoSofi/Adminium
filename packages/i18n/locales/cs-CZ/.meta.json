@@ -8819,6 +8819,10 @@
     "status": "mt",
     "srcHash": "08581d27e4c9"
   },
+  "common.notifications.event.translationsFilled": {
+    "status": "mt",
+    "srcHash": "74a91e6baa08"
+  },
   "common.onboarding.completeBody": {
     "srcHash": "5d26b21da40a",
     "status": "mt"
@@ -29883,6 +29887,30 @@
     "status": "mt",
     "srcHash": "d3f4cb898fbe"
   },
+  "roles.aiLimit.bad": {
+    "status": "mt",
+    "srcHash": "7e89504699e3"
+  },
+  "roles.aiLimit.failed": {
+    "status": "mt",
+    "srcHash": "6d7b1a6f726a"
+  },
+  "roles.aiLimit.help": {
+    "status": "mt",
+    "srcHash": "721fafe77b71"
+  },
+  "roles.aiLimit.none": {
+    "status": "mt",
+    "srcHash": "46c72c8b1bfd"
+  },
+  "roles.aiLimit.title": {
+    "status": "mt",
+    "srcHash": "7596a525d4c0"
+  },
+  "roles.aiLimit.tokens": {
+    "status": "mt",
+    "srcHash": "3391436a4e72"
+  },
   "roles.apps.every": {
     "status": "mt",
     "srcHash": "73972ff23c05"
@@ -30246,6 +30274,10 @@
   "roles.permission.textsReply": {
     "status": "mt",
     "srcHash": "e97b1091d544"
+  },
+  "roles.permission.translationsAi": {
+    "status": "mt",
+    "srcHash": "7a16966d8acc"
   },
   "roles.permission.translationsManage": {
     "status": "mt",
@@ -55467,9 +55499,17 @@
     "status": "mt",
     "srcHash": "f8bf96f57480"
   },
+  "studio.translations.added.bodyAi": {
+    "status": "mt",
+    "srcHash": "0a6c58b368be"
+  },
   "studio.translations.added.dismiss": {
     "status": "mt",
     "srcHash": "70afe9eff3f2"
+  },
+  "studio.translations.added.fill": {
+    "status": "mt",
+    "srcHash": "caaa2b984747"
   },
   "studio.translations.added.fit": {
     "status": "mt",
@@ -55486,6 +55526,106 @@
   "studio.translations.addedHere": {
     "status": "mt",
     "srcHash": "dcd470bb4c98"
+  },
+  "studio.translations.ai.failed.cutOff": {
+    "status": "mt",
+    "srcHash": "b3f7c7f29f24"
+  },
+  "studio.translations.ai.failed.declined": {
+    "status": "mt",
+    "srcHash": "fc3f91d2b755"
+  },
+  "studio.translations.ai.failed.leftOut": {
+    "status": "mt",
+    "srcHash": "a558c1772391"
+  },
+  "studio.translations.ai.fill": {
+    "status": "mt",
+    "srcHash": "7a1f89a8023f"
+  },
+  "studio.translations.ai.fillMenu": {
+    "status": "mt",
+    "srcHash": "03705714267a"
+  },
+  "studio.translations.ai.noModel": {
+    "status": "mt",
+    "srcHash": "477aafb8eebe"
+  },
+  "studio.translations.ai.off.ask": {
+    "status": "mt",
+    "srcHash": "b131c27ed91a"
+  },
+  "studio.translations.ai.off.network": {
+    "status": "mt",
+    "srcHash": "e36d22ff851e"
+  },
+  "studio.translations.ai.off.none": {
+    "status": "mt",
+    "srcHash": "2e5c2046411d"
+  },
+  "studio.translations.ai.off.setUp": {
+    "status": "mt",
+    "srcHash": "4749e5f47d1b"
+  },
+  "studio.translations.ai.off.title": {
+    "status": "mt",
+    "srcHash": "c2373af4c579"
+  },
+  "studio.translations.ai.priceNote": {
+    "status": "mt",
+    "srcHash": "bd0a0a4317c7"
+  },
+  "studio.translations.ai.provider.compatible": {
+    "status": "mt",
+    "srcHash": "56929bcd68b8"
+  },
+  "studio.translations.ai.provider.managed": {
+    "status": "mt",
+    "srcHash": "035bb95b835f"
+  },
+  "studio.translations.ai.underCent": {
+    "status": "mt",
+    "srcHash": "cf62af85b80e"
+  },
+  "studio.translations.ai.why.braces": {
+    "status": "mt",
+    "srcHash": "d696d3419133"
+  },
+  "studio.translations.ai.why.email": {
+    "status": "mt",
+    "srcHash": "fb8f5682b09d"
+  },
+  "studio.translations.ai.why.empty": {
+    "status": "mt",
+    "srcHash": "29ef29a477cd"
+  },
+  "studio.translations.ai.why.formEmpty": {
+    "status": "mt",
+    "srcHash": "913ddde7cbde"
+  },
+  "studio.translations.ai.why.forms": {
+    "status": "mt",
+    "srcHash": "6cee0985f6e7"
+  },
+  "studio.translations.ai.why.long": {
+    "status": "mt",
+    "srcHash": "5be4c3d3658c"
+  },
+  "studio.translations.ai.why.markup": {
+    "status": "mt",
+    "srcHash": "5bdf7a2dd8c7"
+  },
+  "studio.translations.ai.why.missing": {
+    "status": "mt",
+    "srcHash": "991cd225a687"
+  },
+  "studio.translations.ai.why.number": {
+    "status": "mt",
+    "srcHash": "aef692a34625"
+  },
+  "studio.translations.ai.why.url": {
+    "status": "mt",
+    "srcHash": "2f47852d8440"
   },
   "studio.translations.approved": {
     "status": "mt",
@@ -55611,6 +55751,10 @@
     "status": "mt",
     "srcHash": "fd8e45bac7d3"
   },
+  "studio.translations.col.drafts": {
+    "status": "mt",
+    "srcHash": "b24bed9c2a75"
+  },
   "studio.translations.col.language": {
     "status": "mt",
     "srcHash": "89b86ab0e66f"
@@ -55686,6 +55830,34 @@
   "studio.translations.dir.rtlShort": {
     "status": "mt",
     "srcHash": "92f4ad9ddc0a"
+  },
+  "studio.translations.drafts.hidden": {
+    "status": "mt",
+    "srcHash": "7c8a9844816d"
+  },
+  "studio.translations.drafts.label": {
+    "status": "mt",
+    "srcHash": "5ba01e3a99e1"
+  },
+  "studio.translations.drafts.none": {
+    "status": "mt",
+    "srcHash": "55e532e866d9"
+  },
+  "studio.translations.drafts.note": {
+    "status": "mt",
+    "srcHash": "00bdf3ae238e"
+  },
+  "studio.translations.drafts.noteTitle": {
+    "status": "mt",
+    "srcHash": "e72df04eff5b"
+  },
+  "studio.translations.drafts.on": {
+    "status": "mt",
+    "srcHash": "4b086e3f2a47"
+  },
+  "studio.translations.drafts.source": {
+    "status": "mt",
+    "srcHash": "875292d5b91a"
   },
   "studio.translations.ed.allParts": {
     "status": "mt",
@@ -55846,6 +56018,214 @@
   "studio.translations.failed": {
     "status": "mt",
     "srcHash": "348527a6cea0"
+  },
+  "studio.translations.fill.about": {
+    "status": "mt",
+    "srcHash": "6b21fb791ac0"
+  },
+  "studio.translations.fill.allowance": {
+    "status": "mt",
+    "srcHash": "7840f65ab462"
+  },
+  "studio.translations.fill.allowanceShort": {
+    "status": "mt",
+    "srcHash": "32b5fe1bc1f9"
+  },
+  "studio.translations.fill.batches": {
+    "status": "mt",
+    "srcHash": "ebb593d8e2ef"
+  },
+  "studio.translations.fill.capBad": {
+    "status": "mt",
+    "srcHash": "327319f6b90d"
+  },
+  "studio.translations.fill.capHelp": {
+    "status": "mt",
+    "srcHash": "11767aae3bdb"
+  },
+  "studio.translations.fill.capHelpLimit": {
+    "status": "mt",
+    "srcHash": "29b9a9595c71"
+  },
+  "studio.translations.fill.capLabel": {
+    "status": "mt",
+    "srcHash": "a51df222aece"
+  },
+  "studio.translations.fill.connection": {
+    "status": "mt",
+    "srcHash": "6512ee1541e9"
+  },
+  "studio.translations.fill.draftsHidden": {
+    "status": "mt",
+    "srcHash": "31d6473c1036"
+  },
+  "studio.translations.fill.draftsShown": {
+    "status": "mt",
+    "srcHash": "0de6a519c8a8"
+  },
+  "studio.translations.fill.estimate": {
+    "status": "mt",
+    "srcHash": "2352230ae436"
+  },
+  "studio.translations.fill.everyInstall": {
+    "status": "mt",
+    "srcHash": "abd3c102e67f"
+  },
+  "studio.translations.fill.foot": {
+    "status": "mt",
+    "srcHash": "f4094f383533"
+  },
+  "studio.translations.fill.in": {
+    "status": "mt",
+    "srcHash": "2b08a1fa4bef"
+  },
+  "studio.translations.fill.inNote": {
+    "status": "mt",
+    "srcHash": "8eedba27dd36"
+  },
+  "studio.translations.fill.leftAlone": {
+    "status": "mt",
+    "srcHash": "ef0d829c07ea"
+  },
+  "studio.translations.fill.line": {
+    "status": "mt",
+    "srcHash": "73580cad92fc"
+  },
+  "studio.translations.fill.lineNone": {
+    "status": "mt",
+    "srcHash": "f1a79553c08e"
+  },
+  "studio.translations.fill.lineWhy": {
+    "status": "mt",
+    "srcHash": "53bb94fcdb3a"
+  },
+  "studio.translations.fill.listed": {
+    "status": "mt",
+    "srcHash": "45c00ffc48f8"
+  },
+  "studio.translations.fill.model": {
+    "status": "src",
+    "srcHash": "68c2cc7f0cea"
+  },
+  "studio.translations.fill.noPrice": {
+    "status": "mt",
+    "srcHash": "5ba7f1b6fb09"
+  },
+  "studio.translations.fill.out": {
+    "status": "mt",
+    "srcHash": "4727fe223a13"
+  },
+  "studio.translations.fill.outNote": {
+    "status": "mt",
+    "srcHash": "1fc76f4fa54d"
+  },
+  "studio.translations.fill.overLimit": {
+    "status": "mt",
+    "srcHash": "763957fa2020"
+  },
+  "studio.translations.fill.package": {
+    "status": "mt",
+    "srcHash": "7431e3df243c"
+  },
+  "studio.translations.fill.room": {
+    "status": "mt",
+    "srcHash": "b185aff0b192"
+  },
+  "studio.translations.fill.roomShort": {
+    "status": "mt",
+    "srcHash": "f69e3c02d5fd"
+  },
+  "studio.translations.fill.source.env": {
+    "status": "mt",
+    "srcHash": "b6ee4ab2849d"
+  },
+  "studio.translations.fill.source.saved": {
+    "status": "mt",
+    "srcHash": "ab14ecab59df"
+  },
+  "studio.translations.fill.start": {
+    "status": "mt",
+    "srcHash": "2628c8f74320"
+  },
+  "studio.translations.fill.sub": {
+    "status": "mt",
+    "srcHash": "29890a3590e8"
+  },
+  "studio.translations.fill.terms.addKeep": {
+    "status": "mt",
+    "srcHash": "811a8fe53410"
+  },
+  "studio.translations.fill.terms.addMap": {
+    "status": "mt",
+    "srcHash": "8636fffb18f6"
+  },
+  "studio.translations.fill.terms.becomes": {
+    "status": "mt",
+    "srcHash": "4e58ac78738f"
+  },
+  "studio.translations.fill.terms.done": {
+    "status": "mt",
+    "srcHash": "e9b450d14bc2"
+  },
+  "studio.translations.fill.terms.edit": {
+    "status": "mt",
+    "srcHash": "be01d17fd1ba"
+  },
+  "studio.translations.fill.terms.from": {
+    "status": "mt",
+    "srcHash": "649df08a448e"
+  },
+  "studio.translations.fill.terms.keepLabel": {
+    "status": "mt",
+    "srcHash": "5fc591411ef7"
+  },
+  "studio.translations.fill.terms.kept": {
+    "status": "mt",
+    "srcHash": "1f9646707685"
+  },
+  "studio.translations.fill.terms.none": {
+    "status": "mt",
+    "srcHash": "8173cf5519ec"
+  },
+  "studio.translations.fill.terms.remove": {
+    "status": "mt",
+    "srcHash": "746a6fcb2277"
+  },
+  "studio.translations.fill.terms.title": {
+    "status": "mt",
+    "srcHash": "49341ada8bae"
+  },
+  "studio.translations.fill.thinking": {
+    "status": "mt",
+    "srcHash": "9869998e99e4"
+  },
+  "studio.translations.fill.title": {
+    "status": "mt",
+    "srcHash": "a2b518c6b431"
+  },
+  "studio.translations.fill.tokens": {
+    "status": "mt",
+    "srcHash": "3391436a4e72"
+  },
+  "studio.translations.fill.tokensOnly": {
+    "status": "mt",
+    "srcHash": "87605ffba32a"
+  },
+  "studio.translations.fill.untranslated": {
+    "status": "mt",
+    "srcHash": "4c5d56105dc2"
+  },
+  "studio.translations.fill.untranslatedOf": {
+    "status": "mt",
+    "srcHash": "f7b47058c6d8"
+  },
+  "studio.translations.fill.what": {
+    "status": "mt",
+    "srcHash": "79d1c059dea4"
+  },
+  "studio.translations.fill.words": {
+    "status": "mt",
+    "srcHash": "d26d55c7f815"
   },
   "studio.translations.filter.ai": {
     "status": "mt",
@@ -56215,6 +56595,178 @@
     "status": "mt",
     "srcHash": "980eb6b4ab1a"
   },
+  "studio.translations.run.approve": {
+    "status": "mt",
+    "srcHash": "bf5bb5f0e03a"
+  },
+  "studio.translations.run.batch": {
+    "status": "mt",
+    "srcHash": "8bf1ef5668b1"
+  },
+  "studio.translations.run.batchOf": {
+    "status": "mt",
+    "srcHash": "c4d58e345eee"
+  },
+  "studio.translations.run.cancel": {
+    "status": "mt",
+    "srcHash": "83dc24e1476b"
+  },
+  "studio.translations.run.cancelled": {
+    "status": "mt",
+    "srcHash": "87f95ba8c9a6"
+  },
+  "studio.translations.run.dismiss": {
+    "status": "mt",
+    "srcHash": "43deaeb14c92"
+  },
+  "studio.translations.run.done": {
+    "status": "mt",
+    "srcHash": "f52011218a86"
+  },
+  "studio.translations.run.doneNeeds": {
+    "status": "mt",
+    "srcHash": "ce6245c2b416"
+  },
+  "studio.translations.run.failed": {
+    "status": "mt",
+    "srcHash": "09fef5d8d9a3"
+  },
+  "studio.translations.run.failedHelp": {
+    "status": "mt",
+    "srcHash": "b66746d10f80"
+  },
+  "studio.translations.run.failedTitle": {
+    "status": "mt",
+    "srcHash": "8f06dff3f2fd"
+  },
+  "studio.translations.run.failedTitleN": {
+    "status": "mt",
+    "srcHash": "1038f2e8bc14"
+  },
+  "studio.translations.run.filling": {
+    "status": "mt",
+    "srcHash": "24a0656fa96e"
+  },
+  "studio.translations.run.help": {
+    "status": "mt",
+    "srcHash": "00132d8abadc"
+  },
+  "studio.translations.run.needYou": {
+    "status": "mt",
+    "srcHash": "5489792ef58e"
+  },
+  "studio.translations.run.needsHelp": {
+    "status": "mt",
+    "srcHash": "ad8d360fdf7a"
+  },
+  "studio.translations.run.needsTitle": {
+    "status": "mt",
+    "srcHash": "41135fbe86ba"
+  },
+  "studio.translations.run.newCap": {
+    "status": "mt",
+    "srcHash": "ae2e85f2c63e"
+  },
+  "studio.translations.run.of": {
+    "status": "mt",
+    "srcHash": "eb52ef4d7c6c"
+  },
+  "studio.translations.run.pause": {
+    "status": "mt",
+    "srcHash": "781961bc81c2"
+  },
+  "studio.translations.run.paused": {
+    "status": "mt",
+    "srcHash": "3cebffad0ca9"
+  },
+  "studio.translations.run.pausedChip": {
+    "status": "mt",
+    "srcHash": "c7dfb6f1d9c5"
+  },
+  "studio.translations.run.progress": {
+    "status": "mt",
+    "srcHash": "df507b40b3a5"
+  },
+  "studio.translations.run.reserved": {
+    "status": "mt",
+    "srcHash": "66dc44227aa6"
+  },
+  "studio.translations.run.resume": {
+    "status": "mt",
+    "srcHash": "b3bd0b5a7049"
+  },
+  "studio.translations.run.retry": {
+    "status": "mt",
+    "srcHash": "7bed21d949c1"
+  },
+  "studio.translations.run.spent": {
+    "status": "mt",
+    "srcHash": "950ab0a18963"
+  },
+  "studio.translations.run.spentShort": {
+    "status": "mt",
+    "srcHash": "c0d3c936adcd"
+  },
+  "studio.translations.run.startedAt": {
+    "status": "mt",
+    "srcHash": "b09647a9805a"
+  },
+  "studio.translations.run.startedBy": {
+    "status": "mt",
+    "srcHash": "1e485e6cc48c"
+  },
+  "studio.translations.run.stoppedAllowance": {
+    "status": "mt",
+    "srcHash": "b0c7fbab1dc2"
+  },
+  "studio.translations.run.stoppedCap": {
+    "status": "mt",
+    "srcHash": "f33b3ffbe231"
+  },
+  "studio.translations.run.stoppedRoom": {
+    "status": "mt",
+    "srcHash": "28468810bd35"
+  },
+  "studio.translations.run.stopsAt": {
+    "status": "mt",
+    "srcHash": "16ecd855d81a"
+  },
+  "studio.translations.run.suggest": {
+    "status": "mt",
+    "srcHash": "7ae6557c81db"
+  },
+  "studio.translations.run.suggested": {
+    "status": "mt",
+    "srcHash": "bcacb08bd3c4"
+  },
+  "studio.translations.run.took": {
+    "status": "mt",
+    "srcHash": "3989a0ae5c94"
+  },
+  "studio.translations.run.undo": {
+    "status": "mt",
+    "srcHash": "6fac2948989a"
+  },
+  "studio.translations.run.use": {
+    "status": "mt",
+    "srcHash": "1d4d43cc6f3a"
+  },
+  "studio.translations.run.waiting": {
+    "status": "mt",
+    "srcHash": "f1a91fa5ec92"
+  },
+  "studio.translations.run.write": {
+    "status": "mt",
+    "srcHash": "2c8f94d3d70a"
+  },
+  "studio.translations.run.written": {
+    "status": "mt",
+    "srcHash": "4f5f2a395a39"
+  },
+  "studio.translations.run.writtenDraft": {
+    "status": "mt",
+    "srcHash": "db5e340dd624"
+  },
   "studio.translations.search": {
     "status": "mt",
     "srcHash": "043983943564"
@@ -56414,6 +56966,70 @@
   "studio.translations.transfer.to": {
     "status": "mt",
     "srcHash": "ae79ea1e9c63"
+  },
+  "studio.translations.undo.done": {
+    "status": "mt",
+    "srcHash": "7bade2b7eedb"
+  },
+  "studio.translations.undo.first": {
+    "status": "mt",
+    "srcHash": "916a78d701de"
+  },
+  "studio.translations.undo.keep": {
+    "status": "mt",
+    "srcHash": "1ae86be30029"
+  },
+  "studio.translations.undo.kept": {
+    "status": "mt",
+    "srcHash": "fe0140d47135"
+  },
+  "studio.translations.undo.removes": {
+    "status": "mt",
+    "srcHash": "12c60b44b6aa"
+  },
+  "studio.translations.undo.removesN": {
+    "status": "mt",
+    "srcHash": "b2d467f043a9"
+  },
+  "studio.translations.undo.run": {
+    "status": "mt",
+    "srcHash": "30530ffbf2e9"
+  },
+  "studio.translations.undo.skips": {
+    "status": "mt",
+    "srcHash": "8bd65f999b04"
+  },
+  "studio.translations.undo.skipsN": {
+    "status": "mt",
+    "srcHash": "b4875a7cccca"
+  },
+  "studio.translations.undo.skipsWhy": {
+    "status": "mt",
+    "srcHash": "69bb0cd58eb9"
+  },
+  "studio.translations.undo.stops": {
+    "status": "mt",
+    "srcHash": "434c7dd7eeb4"
+  },
+  "studio.translations.undo.then": {
+    "status": "mt",
+    "srcHash": "b7d93209feaa"
+  },
+  "studio.translations.undo.thenN": {
+    "status": "mt",
+    "srcHash": "a359157bea7f"
+  },
+  "studio.translations.undo.title": {
+    "status": "mt",
+    "srcHash": "3cd653fc09a9"
+  },
+  "studio.translations.undo.tokens": {
+    "status": "mt",
+    "srcHash": "238ef904bc1f"
+  },
+  "studio.translations.undo.written": {
+    "status": "mt",
+    "srcHash": "c70187af4701"
   },
   "studio.translations.words": {
     "status": "mt",

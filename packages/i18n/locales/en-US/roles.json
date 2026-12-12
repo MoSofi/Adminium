@@ -89,7 +89,8 @@
     "privacyPeople": "Find, download and erase a person’s data",
     "privacyRecords": "See what is kept and who opened what, and place holds",
     "analyticsView": "See visitors and what is counted",
-    "translationsManage": "Edit, import and export translations"
+    "translationsManage": "Edit, import and export translations",
+    "translationsAi": "Fill translations with AI"
   },
   "rename": {
     "failed": "Could not rename the role",
@@ -198,5 +199,13 @@
     "refused": "You can give only permissions you hold yourself, and cannot change a role that holds more than you do.",
     "noTargets": "There is no role you can give that these members could move to, so this role cannot be deleted yet.",
     "fullAccess": "“Install and manage apps and add-ons” equals full access: apps and add-ons run code on this server. Give it only to somebody you would make a Super Admin."
+  },
+  "aiLimit": {
+    "tokens": "tokens",
+    "bad": "A whole number from {min} to {max}, or empty for the default.",
+    "failed": "The limit could not be saved.",
+    "title": "AI limit per run (tokens)",
+    "help": "What one fill of a role without “Run AI assist” may spend. It uses the default connection. Empty means the default, {n} tokens.",
+    "none": "No role fills translations with AI without “Run AI assist”: a role with both chooses its own cap."
   }
 }

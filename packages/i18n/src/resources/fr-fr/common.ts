@@ -1711,7 +1711,8 @@ export default {
       "formsLimit": "Un formulaire a atteint sa limite",
       "chatBudget": "Les réponses automatiques d’un chat sont arrêtées pour la journée",
       "chatWaiting": "Un chat du site attend une personne",
-      "chatPaused": "Les nouveaux chats du site ont été mis en pause"
+      "chatPaused": "Les nouveaux chats du site ont été mis en pause",
+      "translationsFilled": "Un remplissage avec l’IA est terminé"
     }
   },
   "theme": {

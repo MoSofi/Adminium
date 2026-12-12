@@ -1711,7 +1711,8 @@ export default {
       "formsLimit": "Formulář dosáhl svého limitu",
       "chatBudget": "Automatické odpovědi chatu jsou pro dnešek zastavené",
       "chatWaiting": "Chat na webu čeká na člověka",
-      "chatPaused": "Nové chaty na webu byly pozastaveny"
+      "chatPaused": "Nové chaty na webu byly pozastaveny",
+      "translationsFilled": "Vyplnění pomocí AI skončilo"
     }
   },
   "theme": {

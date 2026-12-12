@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4615 entries. */
+/** `namespace:key` — 4635 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -2146,6 +2146,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'roles:permission.storageManage',
   'roles:permission.textsRead',
   'roles:permission.textsReply',
+  'roles:permission.translationsAi',
   'roles:permission.translationsManage',
   'roles:permission.usersManage',
   'roles:rename.failed',
@@ -3887,6 +3888,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:translations.copy.done',
   'studio:translations.copy.sub',
   'studio:translations.copy.title',
+  'studio:translations.drafts.label',
   'studio:translations.ed.list',
   'studio:translations.ed.searchIn',
   'studio:translations.ed.show',
@@ -3900,6 +3902,15 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:translations.empty.untranslated',
   'studio:translations.empty.unused',
   'studio:translations.failed',
+  'studio:translations.fill.estimate',
+  'studio:translations.fill.source.env',
+  'studio:translations.fill.source.saved',
+  'studio:translations.fill.terms.addKeep',
+  'studio:translations.fill.terms.addMap',
+  'studio:translations.fill.terms.becomes',
+  'studio:translations.fill.terms.kept',
+  'studio:translations.fill.terms.remove',
+  'studio:translations.fill.title',
   'studio:translations.filter.ai',
   'studio:translations.filter.changed',
   'studio:translations.filter.locked',
@@ -3919,6 +3930,12 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:translations.row.select',
   'studio:translations.row.untranslatedCustomers',
   'studio:translations.row.untranslatedPeople',
+  'studio:translations.run.cancelled',
+  'studio:translations.run.dismiss',
+  'studio:translations.run.done',
+  'studio:translations.run.doneNeeds',
+  'studio:translations.run.failedTitle',
+  'studio:translations.run.progress',
   'studio:translations.search',
   'studio:translations.site.languages',
   'studio:translations.subtitle',
@@ -3934,6 +3951,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:translations.transfer.importSub',
   'studio:translations.transfer.importTitle',
   'studio:translations.transfer.imported',
+  'studio:translations.undo.done',
+  'studio:translations.undo.title',
+  'studio:translations.undo.written',
   'studio:uninstall.close',
   'studio:uninstall.failed',
   'studio:uninstall.instance',

@@ -99,7 +99,8 @@ export default {
     "privacyPeople": "查找、下载并删除某人的数据",
     "privacyRecords": "查看保留内容和打开记录,并设置删除保留",
     "analyticsView": "查看访客及统计内容",
-    "translationsManage": "编辑、导入和导出翻译"
+    "translationsManage": "编辑、导入和导出翻译",
+    "translationsAi": "用 AI 填写翻译"
   },
   "rename": {
     "failed": "无法重命名该角色",
@@ -208,5 +209,13 @@ export default {
     "refused": "你只能授予自己拥有的权限，也不能更改权限比你多的角色。",
     "noTargets": "没有你可以授予、并能让这些成员转入的角色，因此暂时无法删除此角色。",
     "fullAccess": "“安装并管理应用和插件”等同于完全访问权限：应用和插件会在此服务器上运行代码。只应授予你愿意设为超级管理员的人。"
+  },
+  "aiLimit": {
+    "tokens": "个 token",
+    "bad": "{min} 到 {max} 之间的整数，留空则使用默认值。",
+    "failed": "无法保存上限。",
+    "title": "每次运行的 AI 上限（token）",
+    "help": "没有“运行 AI 辅助”的角色单次填写最多可用的量。它使用默认连接。留空表示默认值 {n} 个 token。",
+    "none": "没有角色在不具备“运行 AI 辅助”的情况下用 AI 填写翻译：两者都有的角色自己选择上限。"
   }
 } as const;
