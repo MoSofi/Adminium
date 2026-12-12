@@ -230,12 +230,7 @@ describe('the translation editor\u2019s own chrome is translated in every locale
   // `ar-EG` and marked `mt` — which has happened here before (eight aria-label
   // keys shipped as literal English) — so this asserts the text actually moved.
   const SURFACE_KEYS = [
-    'settings.translations.title',
-    'settings.translations.subtitle',
-    'settings.translations.warning',
-    'settings.translations.editor.heading',
     'settings.translations.locales.heading',
-    'settings.translations.valueLabel',
     'settings.translations.locale.intlHelp',
   ] as const;
 

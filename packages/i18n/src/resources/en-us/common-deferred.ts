@@ -1891,38 +1891,6 @@ export default {
       "saveFailed": "Could not save this change."
     },
     "translations": {
-      "title": "Languages & translations",
-      "subtitle": "Change any wording in Adminium, choose which languages people can pick, and add languages of your own.",
-      "warning": "Error messages and sign-in text are editable too. Those are what people read when something goes wrong, so change them carefully.",
-      "editor": {
-        "heading": "Edit translations"
-      },
-      "localeLabel": "Language",
-      "groupLabel": "Area",
-      "allAreas": "All areas",
-      "stateLabel": "Show",
-      "state": {
-        "all": "Everything",
-        "overridden": "Customised only",
-        "untranslated": "Untranslated only",
-        "stale": "English changed since"
-      },
-      "searchLabel": "Search",
-      "searchPlaceholder": "Key or English text",
-      "loading": "Loading strings…",
-      "noMatches": "No strings match those filters.",
-      "count": "{total, plural, one {# string} other {# strings}}",
-      "badge": {
-        "custom": "Customised",
-        "stale": "English changed",
-        "a11y": "Accessible name"
-      },
-      "sourceLabel": "English source",
-      "valueLabel": "Translation",
-      "save": "Save",
-      "saved": "Translation saved",
-      "resetAction": "Reset to built-in",
-      "reset": "Reset to the built-in text",
       "locales": {
         "heading": "Available languages",
         "help": "Turn a language off to remove it from every language picker. Anyone already using it keeps it until they choose another."
@@ -1954,18 +1922,9 @@ export default {
         "intlHelp": "Formatting rules decide how numbers, dates and plurals behave. Pick the closest language that already has them — it does not have to match your language code."
       },
       "legal": {
-        "heading": "Legal words",
-        "help": "The legal kit’s words, locked in its 8 languages. In another language, written once for every app.",
         "lockedIn": "Locked in {language}.",
         "lockedWhy": "These are the legal kit’s words, checked for each of its 8 languages. They can’t be changed here; a legal-kit release changes them, and the apps read them from the kit.",
-        "searchPlaceholder": "English, the word, or its id",
-        "count": "{n, plural, one {# word} other {# words}}",
-        "listLabel": "Legal words in {language}",
-        "lockedChip": "Locked · legal kit",
-        "unwritten": "Not written yet: customers read the English.",
         "write": "Write it…",
-        "change": "Change it…",
-        "more": "Show more",
         "writeTitle": "Write a locked word in {language}",
         "wording": "Legal wording",
         "why": "This is the law’s wording. The legal kit ships it checked in 8 languages; {language} isn’t one of them, so you write it once and say you answer for it.",

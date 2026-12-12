@@ -536,38 +536,6 @@ export default {
       "saveFailed": "Impossible d’enregistrer cette modification."
     },
     "translations": {
-      "title": "Langues et traductions",
-      "subtitle": "Modifiez n’importe quelle formulation d’Adminium, choisissez les langues proposées et ajoutez les vôtres.",
-      "warning": "Les messages d’erreur et les textes de connexion sont modifiables eux aussi. Ce sont eux que l’on lit quand quelque chose ne va pas : modifiez-les avec précaution.",
-      "editor": {
-        "heading": "Modifier les traductions"
-      },
-      "localeLabel": "Langue",
-      "groupLabel": "Section",
-      "allAreas": "Toutes les sections",
-      "stateLabel": "Afficher",
-      "state": {
-        "all": "Tout",
-        "overridden": "Personnalisés uniquement",
-        "untranslated": "Non traduits uniquement",
-        "stale": "Anglais modifié depuis"
-      },
-      "searchLabel": "Rechercher",
-      "searchPlaceholder": "Clé ou texte anglais",
-      "loading": "Chargement des textes…",
-      "noMatches": "Aucun texte ne correspond à ces filtres.",
-      "count": "{total, plural, one {# texte} other {# textes}}",
-      "badge": {
-        "custom": "Personnalisé",
-        "stale": "Anglais modifié",
-        "a11y": "Nom accessible"
-      },
-      "sourceLabel": "Source anglaise",
-      "valueLabel": "Traduction",
-      "save": "Enregistrer",
-      "saved": "Traduction enregistrée",
-      "resetAction": "Rétablir le texte d’origine",
-      "reset": "Texte d’origine rétabli",
       "locales": {
         "heading": "Langues disponibles",
         "help": "Désactivez une langue pour la retirer de tous les sélecteurs de langue. Les personnes qui l’utilisent déjà la conservent jusqu’à ce qu’elles en choisissent une autre."
@@ -599,18 +567,9 @@ export default {
         "intlHelp": "Les règles de format déterminent le comportement des nombres, des dates et des pluriels. Choisissez la langue la plus proche qui les possède déjà — elle n’a pas à correspondre à votre code de langue."
       },
       "legal": {
-        "heading": "Textes juridiques",
-        "help": "Les textes du kit juridique, verrouillés dans ses 8 langues. Dans une autre langue, écrits une fois pour toutes les apps.",
         "lockedIn": "Verrouillé en {language}.",
         "lockedWhy": "Ce sont les textes du kit juridique, vérifiés pour chacune de ses 8 langues. On ne peut pas les modifier ici ; une version du kit juridique les modifie, et les apps les lisent depuis le kit.",
-        "searchPlaceholder": "Anglais, le texte ou son identifiant",
-        "count": "{n, plural, one {# texte} other {# textes}}",
-        "listLabel": "Textes juridiques en {language}",
-        "lockedChip": "Verrouillé · kit juridique",
-        "unwritten": "Pas encore écrit : les clients lisent l’anglais.",
         "write": "L’écrire…",
-        "change": "Le modifier…",
-        "more": "Afficher plus",
         "writeTitle": "Écrire un texte verrouillé en {language}",
         "wording": "Formulation juridique",
         "why": "C’est la formulation de la loi. Le kit juridique la fournit vérifiée en 8 langues ; {language} n’en fait pas partie, vous l’écrivez donc une fois et déclarez en répondre.",

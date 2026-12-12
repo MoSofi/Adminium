@@ -526,38 +526,6 @@
       "saveFailed": "Tuto změnu se nepodařilo uložit."
     },
     "translations": {
-      "title": "Jazyky a překlady",
-      "subtitle": "Změňte v Adminiu jakoukoli formulaci, vyberte, které jazyky si lidé mohou zvolit, a přidejte vlastní.",
-      "warning": "Upravovat lze i chybové hlášky a texty přihlášení. Právě ty lidé čtou, když se něco pokazí, takže je měňte obezřetně.",
-      "editor": {
-        "heading": "Upravit překlady"
-      },
-      "localeLabel": "Jazyk",
-      "groupLabel": "Oblast",
-      "allAreas": "Všechny oblasti",
-      "stateLabel": "Zobrazit",
-      "state": {
-        "all": "Vše",
-        "overridden": "Jen upravené",
-        "untranslated": "Jen nepřeložené",
-        "stale": "Angličtina se od té doby změnila"
-      },
-      "searchLabel": "Hledat",
-      "searchPlaceholder": "Klíč nebo anglický text",
-      "loading": "Načítání textů…",
-      "noMatches": "Těmto filtrům neodpovídají žádné texty.",
-      "count": "{total, plural, one {# text} few {# texty} many {# textu} other {# textů}}",
-      "badge": {
-        "custom": "Upraveno",
-        "stale": "Angličtina se změnila",
-        "a11y": "Přístupný název"
-      },
-      "sourceLabel": "Anglický originál",
-      "valueLabel": "Překlad",
-      "save": "Uložit",
-      "saved": "Překlad uložen",
-      "resetAction": "Obnovit vestavěný text",
-      "reset": "Vestavěný text obnoven",
       "locales": {
         "heading": "Dostupné jazyky",
         "help": "Vypnutím jazyka jej odeberete ze všech nabídek jazyků. Komu je už nastavený, tomu zůstane, dokud si nezvolí jiný."
@@ -589,18 +557,9 @@
         "intlHelp": "Pravidla formátování určují, jak se chovají čísla, data a množná čísla. Vyberte nejbližší jazyk, který je už má — nemusí odpovídat vašemu kódu jazyka."
       },
       "legal": {
-        "heading": "Právní texty",
-        "help": "Texty právní sady, zamčené v jejích 8 jazycích. V jiném jazyce se píší jednou pro všechny aplikace.",
         "lockedIn": "Zamčeno v jazyce {language}.",
         "lockedWhy": "Toto jsou texty právní sady, zkontrolované pro každý z jejích 8 jazyků. Zde je změnit nelze; mění je nová verze právní sady a aplikace je čtou ze sady.",
-        "searchPlaceholder": "Angličtina, text nebo jeho id",
-        "count": "{n, plural, one {# text} few {# texty} many {# textu} other {# textů}}",
-        "listLabel": "Právní texty v jazyce {language}",
-        "lockedChip": "Zamčeno · právní sada",
-        "unwritten": "Zatím nenapsáno: zákazníci čtou angličtinu.",
         "write": "Napsat…",
-        "change": "Změnit…",
-        "more": "Zobrazit další",
         "writeTitle": "Napsat zamčený text v jazyce {language}",
         "wording": "Právní znění",
         "why": "Toto je znění zákona. Právní sada ho dodává zkontrolované v 8 jazycích; {language} mezi ně nepatří, takže ho napíšete jednou a prohlásíte, že za něj odpovídáte.",

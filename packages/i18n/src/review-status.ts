@@ -46,13 +46,13 @@ export interface LocaleReview extends ReviewCoverage {
 
 /** GENERATED — see the module docblock. `en_US` is the source and never tracked. */
 export const REVIEW_STATUS: Record<TrackedLocaleId, LocaleReview> = {
-  de_DE: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  fr_FR: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  cs_CZ: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  da_DK: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  zh_CN: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  zh_TW: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
-  ar_EG: { tracked: 16600, reviewed: 0, mt: 16412, outdated: 188, shipReady: false },
+  de_DE: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  fr_FR: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  cs_CZ: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  da_DK: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  zh_CN: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  zh_TW: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
+  ar_EG: { tracked: 16565, reviewed: 0, mt: 16377, outdated: 188, shipReady: false },
 };
 
 /**

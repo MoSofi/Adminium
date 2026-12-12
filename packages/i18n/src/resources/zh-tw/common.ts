@@ -536,38 +536,6 @@ export default {
       "saveFailed": "無法儲存此變更。"
     },
     "translations": {
-      "title": "語言與翻譯",
-      "subtitle": "修改 Adminium 中的任何文字，決定使用者可以選哪些語言，並加入你自己的語言。",
-      "warning": "錯誤訊息與登入文字同樣可以編輯。出狀況時使用者讀到的正是這些內容，請謹慎修改。",
-      "editor": {
-        "heading": "編輯翻譯"
-      },
-      "localeLabel": "語言",
-      "groupLabel": "區域",
-      "allAreas": "所有區域",
-      "stateLabel": "顯示",
-      "state": {
-        "all": "全部",
-        "overridden": "僅已自訂",
-        "untranslated": "僅未翻譯",
-        "stale": "之後英文有變更"
-      },
-      "searchLabel": "搜尋",
-      "searchPlaceholder": "鍵名或英文原文",
-      "loading": "正在載入文字…",
-      "noMatches": "沒有符合這些篩選條件的文字。",
-      "count": "{total, plural, other {# 則文字}}",
-      "badge": {
-        "custom": "已自訂",
-        "stale": "英文已變更",
-        "a11y": "無障礙名稱"
-      },
-      "sourceLabel": "英文原文",
-      "valueLabel": "翻譯",
-      "save": "儲存",
-      "saved": "翻譯已儲存",
-      "resetAction": "還原為內建文字",
-      "reset": "已還原為內建文字",
       "locales": {
         "heading": "可用語言",
         "help": "關閉某個語言後，它會從所有語言選單中消失。已經在使用的人會繼續沿用，直到自己改選其他語言。"
@@ -599,18 +567,9 @@ export default {
         "intlHelp": "格式規則決定數字、日期與複數的呈現方式。請挑選最接近且已具備這些規則的語言——它不必和你的語言代碼一致。"
       },
       "legal": {
-        "heading": "法律文字",
-        "help": "法律套件的文字，在其 8 種語言中鎖定。在其他語言中，為所有應用程式只寫一次。",
         "lockedIn": "{language}中已鎖定。",
         "lockedWhy": "這些是法律套件的文字，已針對其 8 種語言逐一核對。無法在此變更；法律套件的新版本會變更它們，應用程式從套件中讀取。",
-        "searchPlaceholder": "英文、文字或其 ID",
-        "count": "{n, plural, other {# 則文字}}",
-        "listLabel": "{language}的法律文字",
-        "lockedChip": "已鎖定 · 法律套件",
-        "unwritten": "尚未撰寫：客戶看到英文。",
         "write": "撰寫…",
-        "change": "變更…",
-        "more": "顯示更多",
         "writeTitle": "以{language}撰寫鎖定文字",
         "wording": "法律措辭",
         "why": "這是法律的措辭。法律套件以 8 種語言提供經核對的版本；{language}不在其中，因此由你撰寫一次，並聲明你對此負責。",

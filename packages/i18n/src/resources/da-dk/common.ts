@@ -536,38 +536,6 @@ export default {
       "saveFailed": "Denne ændring kunne ikke gemmes."
     },
     "translations": {
-      "title": "Sprog og oversættelser",
-      "subtitle": "Ret enhver formulering i Adminium, vælg hvilke sprog folk kan vælge, og tilføj dine egne.",
-      "warning": "Fejlmeddelelser og login-tekster kan også redigeres. Det er dem, folk læser, når noget går galt, så ret dem med omtanke.",
-      "editor": {
-        "heading": "Rediger oversættelser"
-      },
-      "localeLabel": "Sprog",
-      "groupLabel": "Område",
-      "allAreas": "Alle områder",
-      "stateLabel": "Vis",
-      "state": {
-        "all": "Alt",
-        "overridden": "Kun tilpassede",
-        "untranslated": "Kun uoversatte",
-        "stale": "Engelsk ændret siden"
-      },
-      "searchLabel": "Søg",
-      "searchPlaceholder": "Nøgle eller engelsk tekst",
-      "loading": "Indlæser tekster…",
-      "noMatches": "Ingen tekster matcher de filtre.",
-      "count": "{total, plural, one {# tekst} other {# tekster}}",
-      "badge": {
-        "custom": "Tilpasset",
-        "stale": "Engelsk ændret",
-        "a11y": "Tilgængeligt navn"
-      },
-      "sourceLabel": "Engelsk original",
-      "valueLabel": "Oversættelse",
-      "save": "Gem",
-      "saved": "Oversættelse gemt",
-      "resetAction": "Nulstil til indbygget",
-      "reset": "Nulstillet til den indbyggede tekst",
       "locales": {
         "heading": "Tilgængelige sprog",
         "help": "Slå et sprog fra for at fjerne det fra alle sprogvælgere. De, der allerede bruger det, beholder det, indtil de vælger et andet."
@@ -599,18 +567,9 @@ export default {
         "intlHelp": "Formatregler afgør, hvordan tal, datoer og flertalsformer opfører sig. Vælg det nærmeste sprog, der allerede har dem — det behøver ikke at matche din sprogkode."
       },
       "legal": {
-        "heading": "Juridiske tekster",
-        "help": "Det juridiske sæts tekster, låst på dets 8 sprog. På et andet sprog skrevet én gang for alle apps.",
         "lockedIn": "Låst på {language}.",
         "lockedWhy": "Det er det juridiske sæts tekster, kontrolleret for hvert af dets 8 sprog. De kan ikke ændres her; en ny udgave af det juridiske sæt ændrer dem, og apps læser dem fra sættet.",
-        "searchPlaceholder": "Engelsk, teksten eller dens id",
-        "count": "{n, plural, one {# tekst} other {# tekster}}",
-        "listLabel": "Juridiske tekster på {language}",
-        "lockedChip": "Låst · juridisk sæt",
-        "unwritten": "Ikke skrevet endnu: kunderne læser den engelske.",
         "write": "Skriv den…",
-        "change": "Ret den…",
-        "more": "Vis flere",
         "writeTitle": "Skriv en låst tekst på {language}",
         "wording": "Juridisk ordlyd",
         "why": "Det er lovens ordlyd. Det juridiske sæt leverer den kontrolleret på 8 sprog; {language} er ikke et af dem, så du skriver den én gang og står inde for den.",
