@@ -789,3 +789,12 @@ import { kitWordsIn } from '@adminiumjs/legal-kit';
 
 const email = kitWordsIn('email', tag, await staff.translations('legal', tag));
 ```
+
+`kitWordsIn` names a set by its id, so a bundle that calls it carries every set the kit has (about 45 KB gzip). In a
+side, hand the one set over instead with `kitSetIn`, and the bundle carries only that set:
+
+```tsx
+import { kitSetIn, LEGAL_EMAIL_WORDS } from '@adminiumjs/legal-kit';
+
+const email = kitSetIn(LEGAL_EMAIL_WORDS, 'email', tag, await staff.translations('legal', tag));
+```
