@@ -50,7 +50,7 @@ import {
 } from '@adminium/engine';
 import { sha256Hex } from '@adminium/engine';
 import type { MetaDb, StepOutcome } from '@adminium/meta';
-import { overridesRepo, schemaChangesRepo } from '@adminium/meta';
+import { overridesRepo, permissionsRepo, schemaChangesRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import { ConflictError, ForbiddenError, ValidationFailedError } from '../errors.js';
@@ -1057,6 +1057,12 @@ export async function applySchemaEdit(input: ApplyServiceInput): Promise<ApplyRe
       if (gone) await overrides.delete(row.id);
     }
   }
+  /*
+   * And every role's grant on a dropped table. A table's id is its schema and
+   * name, so a grant left behind would open the next table made under that
+   * name (an app installed again) for a role nobody gave it to.
+   */
+  for (const table of droppedTables) await permissionsRepo(input.meta).revokeAllForResource('table', `${input.connectionId}/${table}`);
 
   if (input.actual.dialect === 'mysql') await fillNowOnMysql(input, outcomes);
 

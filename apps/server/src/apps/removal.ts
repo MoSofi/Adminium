@@ -26,7 +26,20 @@
  * applied while the question waits.
  */
 
-import { addOnSettingsRef, SHIPPING_ACTIONS, appShippingPermission, matrixRowsFromGrants } from '../rbac/permissions.js';
+import {
+  ACCOUNT_ACTIONS,
+  addOnSettingsRef,
+  appAccountsPermission,
+  appLeaveReportPermission,
+  appLegalPermission,
+  appPeoplePermission,
+  appRefundPermission,
+  appShippingPermission,
+  appTextsPermission,
+  matrixRowsFromGrants,
+  SHIPPING_ACTIONS,
+  TEXT_ACTIONS,
+} from '../rbac/permissions.js';
 import type { Manifest, RequiredColumn } from '@adminium/manifest';
 import type { DatabaseModel } from '@adminium/engine';
 import {
@@ -469,9 +482,25 @@ export function createRemovals(deps: RemovalDeps) {
      */
     await permissionsRepo(deps.meta).revokeAllForResource('app', list.address);
     await permissionsRepo(deps.meta).revokeAllForResource('app', addOnSettingsRef(list.address));
-    for (const action of SHIPPING_ACTIONS) {
-      const right = matrixRowsFromGrants([appShippingPermission(list.address, action)]).rows[0];
-      if (right !== undefined) await permissionsRepo(deps.meta).revokeAllForResource('app', right.resourceRef);
+    // The rights keyed by the install: its labels, conversations, staff, leave report and legal texts.
+    const installRights = [
+      ...SHIPPING_ACTIONS.map((action) => appShippingPermission(list.address, action)),
+      ...TEXT_ACTIONS.map((action) => appTextsPermission(list.address, action)),
+      appPeoplePermission(list.address),
+      appLeaveReportPermission(list.address),
+      appLegalPermission(list.address),
+    ];
+    /*
+     * The rights keyed by the app, not the install (`payments:<key>:refund`,
+     * `accounts:<key>:…`): one string for every install of the key, so they go
+     * with the LAST one. While another install stays, a role keeps what was
+     * given it for that one; once none does, a later install of the key must
+     * not open them for roles nobody gave them to.
+     */
+    const lastOfKey = !(await manifestsRepo(deps.meta, deps.credentialCrypto).listByKey(list.key)).some((one) => one.row.id !== list.installId);
+    const keyRights = lastOfKey ? [appRefundPermission(list.key), ...ACCOUNT_ACTIONS.map((action) => appAccountsPermission(list.key, action))] : [];
+    for (const right of matrixRowsFromGrants([...installRights, ...keyRights]).rows) {
+      await permissionsRepo(deps.meta).revokeAllForResource(right.resourceKind, right.resourceRef);
     }
     /*
      * 4. The column rules it wrote, while they are still as it wrote them.
