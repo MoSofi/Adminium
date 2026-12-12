@@ -292,8 +292,8 @@ for (const engine of META_ENGINES) {
       expect(body.cap.tokens).toBe(body.cap.suggested);
       expect(body.cap.overspend).toBeGreaterThan(8_000);
 
-      // Another model: tokens only.
-      const other = (await send('POST', '/api/v1/i18n/fill/estimate', { ...FILL, terms: { keep: ['Marrow Lane'], map: [{ from: 'basket', to: 'koszyk' }] }, model: 'claude-opus-5-5' })).json() as { price: unknown; tokensIn: number };
+      // A model with no listed price: tokens only.
+      const other = (await send('POST', '/api/v1/i18n/fill/estimate', { ...FILL, terms: { keep: ['Marrow Lane'], map: [{ from: 'basket', to: 'koszyk' }] }, model: 'claude-unlisted-model' })).json() as { price: unknown; tokensIn: number };
       expect(other.price).toBeNull();
       expect(other.tokensIn).toBe(body.tokensIn);
 
