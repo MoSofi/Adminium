@@ -5,7 +5,8 @@
  * - The head (in the top bar): the package, its kind and version, its installs,
  *   its words per part.
  * - Languages: per language its counts and the room left for edits ("x of y
- *   KB"), Open, and a ⋯ menu with Import (the core's words) and Export. The
+ *   KB"), Open, and a ⋯ menu with Import (the core's words), Export and Export
+ *   for Adminium. The
  *   core's languages also take Copy from….
  * - Installs: every install, then each business with its own edits, "Copy to
  *   every install" and Open.
@@ -17,7 +18,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CircleAlert, CopyPlus, Download, ExternalLink, FileLock2, History, Layers, Mail, MessageSquareText, MoreHorizontal, Sparkles, Store, Upload } from 'lucide-react';
+import { CircleAlert, CopyPlus, Download, ExternalLink, FileLock2, History, Layers, Mail, MessageSquareText, MoreHorizontal, PackageCheck, Sparkles, Store, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Spinner, buttonVariants, cn } from '@adminium/ui';
 
@@ -28,6 +29,7 @@ import { PageActions } from '../../shell/PageActionsProvider.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { CARD, Chip, EmptyState, HEAD_CELL, PLACE, WrittenBar, editorAddress, kb, longDate, num, partName, SOURCE_TAG } from './atoms.js';
 import { CopyToEveryInstallDialog } from './CopyToEveryInstall.js';
+import { exportAddress, exportsWords } from './ExportPage.js';
 import { CopyFromDialog, exportToFile, ImportDialog } from './TransferDialogs.js';
 import { NoConnectionBanner, useFillGate } from './ai.js';
 import { FillDialog } from './FillDialog.js';
@@ -193,6 +195,11 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
                       <DropdownMenuItem icon={<Download />} onSelect={() => exportOne(asLanguage(one))}>
                         {t('studio:translations.export', 'Export')}
                       </DropdownMenuItem>
+                      {exportsWords(scope) ? (
+                        <DropdownMenuItem icon={<PackageCheck />} onSelect={() => void navigate({ to: exportAddress(scope, one.tag) as never })} data-testid="export-menu">
+                          {t('studio:translations.xp.menu', 'Export for Adminium…')}
+                        </DropdownMenuItem>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </span>

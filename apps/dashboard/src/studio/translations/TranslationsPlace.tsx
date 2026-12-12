@@ -10,13 +10,15 @@
  * - `/studio/translations/<scope>`: a package's page; a site's is
  *   `site:<key>`, read from the matrix, since a site has no words here;
  * - `/studio/translations/<scope>/<tag>`: the word editor of one package in one
- *   language (`?install=&part=&q=&state=`).
+ *   language (`?install=&part=&q=&state=`);
+ * - `/studio/translations/<scope>/<tag>/export`: Export for Adminium, that
+ *   package's changed words in that language as a file to send back.
  *
  * Whoever lacks `translations.manage` reads a refusal that names the grant, with
  * no controls and no people named; the server refuses every read regardless.
  */
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useLocation, useParams, useSearch } from '@tanstack/react-router';
 import { ArrowLeft, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { buttonVariants, cn } from '@adminium/ui';
@@ -27,6 +29,7 @@ import { t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { CARD, EmptyState, PLACE } from './atoms.js';
+import { ExportPage, exportsWords } from './ExportPage.js';
 import { LanguagesTab } from './LanguagesTab.js';
 import { PackagePage } from './PackagePage.js';
 import { PackagesTab } from './PackagesTab.js';
@@ -100,12 +103,14 @@ export function TranslationsPlace(): ReactNode {
   useCommonWords();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const params = useParams({ strict: false }) as { scope?: string; tag?: string };
+  const exporting = useLocation().pathname.endsWith('/export');
   if (!holdsSystemAction(bootstrap, 'translations.manage')) return <Refusal />;
   const scope = params.scope === undefined ? undefined : safeDecode(params.scope);
   const tag = params.tag === undefined ? undefined : safeDecode(params.tag);
 
   let body: ReactNode;
-  if (scope !== undefined && tag !== undefined) body = <WordEditor key={`${scope}/${tag}`} scope={scope} tag={tag} />;
+  if (scope !== undefined && tag !== undefined && exporting && exportsWords(scope)) body = <ExportPage key={`${scope}/${tag}/export`} scope={scope} tag={tag} />;
+  else if (scope !== undefined && tag !== undefined) body = <WordEditor key={`${scope}/${tag}`} scope={scope} tag={tag} />;
   else if (scope?.startsWith('site:') === true) body = <SitePage siteKey={scope.slice('site:'.length)} />;
   else if (scope !== undefined) body = <PackagePage key={scope} scope={scope} />;
   else body = <PlaceTabs />;

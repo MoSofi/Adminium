@@ -407,6 +407,76 @@ export async function approveDrafts(input: { scope: string; install: string; loc
   return api.post<{ ok: true; version: number; approved: number }>('/api/v1/i18n/approve', input);
 }
 
+// --- Export for Adminium -------------------------------------------------------
+
+export type ExportFlagKind = 'business' | 'legal' | 'person' | 'email' | 'url' | 'price' | 'phone';
+export type ExportOrigin = 'person' | 'ai' | 'import' | 'accepted';
+
+export interface ExportFlag {
+  kind: ExportFlagKind;
+  /** The fragment: `text.slice(start, end)`. */
+  start: number;
+  end: number;
+  text: string;
+  /** The name it matched, when the server knows it. */
+  source: string | null;
+}
+
+export interface ExportCandidate {
+  part: string;
+  key: string;
+  english: string;
+  text: string;
+  origin: ExportOrigin;
+  approved: boolean;
+  by: { id: string; name: string | null } | null;
+  at: number;
+  flags: ExportFlag[];
+  ticked: boolean;
+  why: 'flagged' | 'imported' | 'ai-draft' | null;
+}
+
+export interface ExportPreview {
+  preview: true;
+  package: { kind: 'core' | 'app' | 'addon'; key: string; name: string; version: string };
+  language: { tag: string; locale: string; name: string; dir: 'ltr' | 'rtl' };
+  fileName: string;
+  counts: { differ: number; ticked: number; flagged: number; imported: number; aiDrafts: number };
+  items: ExportCandidate[];
+  never: {
+    locked: number;
+    renames: number;
+    templates: number;
+    ownInstall: { words: number; installs: { install: string; name: string | null; words: number }[] };
+    instance: number;
+    sites: number;
+  };
+}
+
+/** `adminium-words/1`: what the saved file holds. */
+export interface AdminiumWordsFile {
+  format: 'adminium-words/1';
+  package: { kind: 'core' | 'app' | 'addon'; key: string; version: string };
+  language: string;
+  fluent: boolean;
+  entries: { part: string; key: string; text: string; origin: ExportOrigin; english: string }[];
+}
+
+export interface ExportResult {
+  preview: false;
+  fileName: string;
+  words: number;
+  file: AdminiumWordsFile;
+}
+
+export async function previewExportForAdminium(scope: string, locale: string): Promise<ExportPreview> {
+  return api.post<ExportPreview>('/api/v1/i18n/export-for-adminium?preview=1', { scope, locale });
+}
+
+export async function exportForAdminium(input: { scope: string; locale: string; keys: { part: string; key: string }[]; fluent: boolean }): Promise<ExportResult> {
+  return api.post<ExportResult>('/api/v1/i18n/export-for-adminium', input);
+}
+
 // --- export, import, copy from another language -----------------------------
 
 export interface WordsFile {

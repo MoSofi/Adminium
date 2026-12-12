@@ -21,10 +21,10 @@
  * and its budget; "Still right" and approving work on it as on any package.
  */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Archive, CircleCheck, CircleDashed, History, List, Lock, Scale, Search, SearchX, Sparkles, type LucideIcon } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Archive, CircleCheck, CircleDashed, History, List, Lock, PackageCheck, Scale, Search, SearchX, Sparkles, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, Select, Spinner, cn } from '@adminium/ui';
+import { Button, Select, Spinner, buttonVariants, cn } from '@adminium/ui';
 import type { Namespace } from '@adminium/i18n';
 
 import {
@@ -51,6 +51,7 @@ import { PageActions } from '../../shell/PageActionsProvider.js';
 import { FillButton, NoConnectionBanner, useFillGate } from './ai.js';
 import { CARD, Chip, EmptyState, HEAD_CELL, num, packageAddress, partName, shortDate, SOURCE_TAG } from './atoms.js';
 import { CopyToEveryInstallDialog } from './CopyToEveryInstall.js';
+import { exportAddress, exportsWords } from './ExportPage.js';
 import { FillDialog } from './FillDialog.js';
 import { packageQuery } from './PackagePage.js';
 import { pluralCategories } from './plural.js';
@@ -313,6 +314,12 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
           )
         }
       >
+        {exportsWords(scope) && tag !== SOURCE_TAG ? (
+          <Link to={exportAddress(scope, tag) as never} className={cn(buttonVariants({ variant: 'secondary', size: 'md' }), 'gap-[7px]')} data-testid="export-open">
+            <PackageCheck aria-hidden="true" className="size-[15px]" />
+            {t('studio:translations.xp.title', 'Export for Adminium')}
+          </Link>
+        ) : null}
         {fills ? <FillButton gate={gate} onOpen={() => setFilling(true)} /> : null}
       </PageActions>
       {fills ? <NoConnectionBanner gate={gate} /> : null}

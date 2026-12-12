@@ -11,7 +11,8 @@
  * - `/studio/privacy` → privacy notice, a person's data, how long things are kept
  * - `/studio/legal` → the legal texts each app's customers read, per install, and its business identity
  * - `/studio/translations` → every package's words per language, a package's
- *   page (`/$scope`) and its word editor (`/$scope/$tag`). LAZY, one chunk.
+ *   page (`/$scope`), its word editor (`/$scope/$tag`) and Export for Adminium
+ *   (`/$scope/$tag/export`). LAZY, one chunk.
  * - `/studio/settings/project`       → the project folder this server runs, its
  *   hooks and actions (super admins). LAZY like its siblings.
  * - `/studio/settings/export`        → Export everything: one file with the whole
@@ -825,6 +826,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: TranslationsRouteComponent,
   });
 
+  const translationsExportRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope/$tag/export',
+    component: TranslationsRouteComponent,
+  });
+
   const textsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/texts',
@@ -862,6 +869,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     translationsRoute,
     translationsPackageRoute,
     translationsEditorRoute,
+    translationsExportRoute,
     publicApiRoute,
     hostedAppsRoute,
     appSettingsRoute,
