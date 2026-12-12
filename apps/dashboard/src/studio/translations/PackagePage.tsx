@@ -17,7 +17,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CircleAlert, CopyPlus, Download, ExternalLink, FileLock2, History, Layers, Mail, MessageSquareText, MoreHorizontal, Store, Upload } from 'lucide-react';
+import { CircleAlert, CopyPlus, Download, ExternalLink, FileLock2, History, Layers, Mail, MessageSquareText, MoreHorizontal, Sparkles, Store, Upload } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Spinner, buttonVariants, cn } from '@adminium/ui';
 
@@ -29,6 +29,8 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { CARD, Chip, EmptyState, HEAD_CELL, PLACE, WrittenBar, editorAddress, kb, longDate, num, partName, SOURCE_TAG } from './atoms.js';
 import { CopyToEveryInstallDialog } from './CopyToEveryInstall.js';
 import { CopyFromDialog, exportToFile, ImportDialog } from './TransferDialogs.js';
+import { NoConnectionBanner, useFillGate } from './ai.js';
+import { FillDialog } from './FillDialog.js';
 
 export const packageKey = (scope: string) => ['i18n', 'packages', scope] as const;
 
@@ -86,8 +88,12 @@ function asLanguage(one: PackagePageData['languages'][number]): PackageLanguage 
 
 function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }): ReactNode {
   const toasts = useAppToasts();
-  const [dialog, setDialog] = useState<{ kind: 'import'; locale: string } | { kind: 'copy' } | null>(null);
+  const navigate = useNavigate();
+  const gate = useFillGate();
+  const [dialog, setDialog] = useState<{ kind: 'import'; locale: string } | { kind: 'copy' } | { kind: 'fill'; tag: string; name: string } | null>(null);
   const core = scope === 'workspace';
+  // The legal kit's words are locked: never filled.
+  const fills = gate.may && data.package.kind !== 'kit';
   const english = data.package.shippedLanguages[0] ?? SOURCE_TAG;
   const rows = data.languages.filter((one) => one.tag !== english && one.tag !== SOURCE_TAG);
   const exportOne = (language: PackageLanguage) =>
@@ -174,6 +180,11 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="leading-[normal]">
+                      {fills ? (
+                        <DropdownMenuItem icon={<Sparkles />} disabled={gate.off} onSelect={() => setDialog({ kind: 'fill', tag: one.tag, name: one.name })} data-testid="fill-menu">
+                          {t('studio:translations.ai.fillMenu', 'Fill with AI…')}
+                        </DropdownMenuItem>
+                      ) : null}
                       {core ? (
                         <DropdownMenuItem icon={<Upload />} onSelect={() => setDialog({ kind: 'import', locale: one.locale })}>
                           {t('studio:translations.import', 'Import')}
@@ -192,6 +203,22 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
       </div>
       {dialog?.kind === 'import' ? <ImportDialog languages={rows.map(asLanguage)} locale={dialog.locale} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'copy' ? <CopyFromDialog languages={rows.map(asLanguage)} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'fill' ? (
+        <FillDialog
+          targets={[{ scope, name: data.package.name, version: data.package.version }]}
+          install=""
+          installName={null}
+          tag={dialog.tag}
+          languageName={dialog.name}
+          gate={gate}
+          onClose={() => setDialog(null)}
+          onStarted={() => {
+            const tag = dialog.tag;
+            setDialog(null);
+            void navigate({ to: editorAddress(scope, tag) as never });
+          }}
+        />
+      ) : null}
     </section>
   );
 }
@@ -352,6 +379,11 @@ function NoWords({ summary }: { summary: PackageSummary }): ReactNode {
   );
 }
 
+/** With no AI connection, why the languages' Fill with AI is off. */
+function FillOff(): ReactNode {
+  return <NoConnectionBanner gate={useFillGate()} />;
+}
+
 export function PackagePage({ scope }: { scope: string }): ReactNode {
   const page = useQuery(packageQuery(scope));
   const data = page.data;
@@ -381,6 +413,7 @@ export function PackagePage({ scope }: { scope: string }): ReactNode {
   return (
     <div className="flex flex-col gap-4" data-testid="translations-package">
       <Head data={data} />
+      {summary.kind === 'kit' ? null : <FillOff />}
       <LanguagesCard data={data} scope={scope} />
       {summary.kind === 'app' && data.installs.length > 1 ? <InstallsCard data={data} scope={scope} /> : null}
       {data.templates === null ? null : <TemplatesCard templates={data.templates} name={summary.name} />}

@@ -48,10 +48,13 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { LockedWordDialog } from '../../settings/LockedWordDialog.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
-import { CARD, Chip, EmptyState, HEAD_CELL, num, packageAddress, partName, shortDate } from './atoms.js';
+import { FillButton, NoConnectionBanner, useFillGate } from './ai.js';
+import { CARD, Chip, EmptyState, HEAD_CELL, num, packageAddress, partName, shortDate, SOURCE_TAG } from './atoms.js';
 import { CopyToEveryInstallDialog } from './CopyToEveryInstall.js';
+import { FillDialog } from './FillDialog.js';
 import { packageQuery } from './PackagePage.js';
 import { pluralCategories } from './plural.js';
+import { RunCard } from './RunCard.js';
 import { WordRow, type RowActions, type RowContext } from './WordRow.js';
 
 const PAGE = 50;
@@ -175,7 +178,9 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [locking, setLocking] = useState<{ word: LockedWord; data: LockedWords } | null>(null);
   const [copying, setCopying] = useState<{ install: string; word: { part: string; key: string } } | null>(null);
+  const [filling, setFilling] = useState(false);
   const pkg = useQuery(packageQuery(scope));
+  const gate = useFillGate();
 
   const go = (next: Partial<EditorSearch>) => {
     const merged = { ...search, ...next };
@@ -286,6 +291,8 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
     .filter((bit): bit is string => bit !== null)
     .join(' · ');
 
+  // The legal kit's words are never filled; the source language has nothing to fill.
+  const fills = scope !== KIT && !lockedLanguage && tag !== SOURCE_TAG && gate.may;
   const shown = items.length;
   const total = first?.total ?? 0;
   const counts = first?.counts;
@@ -305,7 +312,24 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
             <Chip tone="accent">{t('studio:translations.chip.addedHere', 'Added here')}</Chip>
           )
         }
-      />
+      >
+        {fills ? <FillButton gate={gate} onOpen={() => setFilling(true)} /> : null}
+      </PageActions>
+      {fills ? <NoConnectionBanner gate={gate} /> : null}
+      {fills ? (
+        <RunCard
+          scope={scope}
+          install={search.install}
+          tag={tag}
+          languageName={languageName}
+          packageName={packageName}
+          gate={gate}
+          onWrite={(key) => {
+            setTyped(key);
+            go({ q: key, part: '', state: 'all' });
+          }}
+        />
+      ) : null}
       {lockedLanguage ? (
         <div role="note" className="flex items-start gap-2.5 rounded-[12px] border border-info/25 bg-info-soft-solid px-3.5 py-3 text-[12.5px] leading-[1.5] text-fg" data-testid="translations-locked-language">
           <Scale aria-hidden="true" className="mt-px size-4 shrink-0 text-info" />
@@ -506,6 +530,18 @@ export function WordEditor({ scope, tag }: { scope: string; tag: string }): Reac
           }}
         />
       )}
+      {filling ? (
+        <FillDialog
+          targets={[{ scope, name: packageName, version: data?.package.version ?? null }]}
+          install={search.install}
+          installName={search.install === '' ? null : (installs.find((one) => one.install === search.install)?.name ?? search.install)}
+          tag={tag}
+          languageName={languageName}
+          gate={gate}
+          onClose={() => setFilling(false)}
+          onStarted={() => setFilling(false)}
+        />
+      ) : null}
       {copying === null || first === undefined ? null : (
         <CopyToEveryInstallDialog
           scope={scope}

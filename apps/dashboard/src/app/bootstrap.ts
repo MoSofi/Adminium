@@ -478,7 +478,8 @@ export type SystemAction =
   | 'privacy.people'
   | 'privacy.records'
   | 'analytics.view'
-  | 'translations.manage';
+  | 'translations.manage'
+  | 'translations.ai';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it

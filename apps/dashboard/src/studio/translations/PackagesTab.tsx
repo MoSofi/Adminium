@@ -12,16 +12,18 @@
  * dismissed.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { ArrowRight, ChevronRight, CircleAlert, Download, FileLock2, PenTool, Search, Upload, X } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArrowRight, ChevronRight, CircleAlert, Download, FileLock2, PenTool, Search, Sparkles, Upload, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Button, Select, Spinner, cn } from '@adminium/ui';
 
 import { fetchManifest, fetchPackages, type LanguageCounts, type PackageGroupKind, type PackageLanguage, type PackagesMatrix, type PackageSummary } from '../../api/i18n.js';
 import { t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
-import { CellCounts, COUNT_ICON, KIND_ICON, LINK, WrittenBar, cellLabel, longDate, num, packageAddress, siteScope, SOURCE_TAG } from './atoms.js';
+import { CellCounts, COUNT_ICON, KIND_ICON, LINK, WrittenBar, cellLabel, editorAddress, longDate, num, packageAddress, siteScope, SOURCE_TAG } from './atoms.js';
 import { ExportDialog, ImportDialog } from './TransferDialogs.js';
+import { useFillGate } from './ai.js';
+import { FillDialog, type FillTarget } from './FillDialog.js';
 
 export const PACKAGES_KEY = ['i18n', 'packages'] as const;
 
@@ -62,19 +64,52 @@ function markSeen(tag: string): void {
 function NewLanguageBanner({ matrix }: { matrix: PackagesMatrix }): ReactNode {
   const manifest = useQuery({ queryKey: ['i18n', 'manifest'], queryFn: fetchManifest, staleTime: 30_000 });
   const [seen, setSeen] = useState(seenLanguages);
+  const [filling, setFilling] = useState(false);
+  const gate = useFillGate();
+  const navigate = useNavigate();
   const added = (manifest.data?.locales ?? []).find((entry) => !entry.builtin && entry.enabled && !seen.includes(entry.tag));
   if (added === undefined) return null;
   const language = matrix.languages.find((one) => one.tag === added.tag)?.name ?? added.native;
   const count = matrix.languages.length;
+  // The packages a fill can write, apps first: the legal kit is locked and a site's words live in the site.
+  const order: PackageGroupKind[] = ['app', 'addon', 'skin', 'core'];
+  const targets: FillTarget[] = order.flatMap((kind) =>
+    (matrix.groups.find((group) => group.kind === kind)?.packages ?? [])
+      .filter((row) => row.status === 'ok' && row.scope !== null && row.kind !== 'kit')
+      .map((row) => ({ scope: row.scope ?? '', name: row.name, version: row.version })),
+  );
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-[12px] border border-accent/25 bg-accent-soft-solid px-3.5 py-3 text-[12.5px] leading-[1.5] text-fg" data-testid="translations-new-language">
       <p className="min-w-[260px] flex-1">
         <strong>{t('studio:translations.added.title', '{language} was added, so every package now has a {language} column.', { language })}</strong>{' '}
-        {t('studio:translations.added.body', 'It starts with nothing written. A person writes it, one package and language at a time.')}{' '}
+        {gate.may
+          ? t('studio:translations.added.bodyAi', 'It starts with nothing written. A person or Fill with AI writes it, one package and language at a time.')
+          : t('studio:translations.added.body', 'It starts with nothing written. A person writes it, one package and language at a time.')}{' '}
         {count <= SKIN_LANGUAGES
           ? t('studio:translations.added.fit', 'Skins and sites take your languages up to their limit of 16; all {count} fit.', { count })
           : t('studio:translations.added.leftOut', 'Skins and sites take your languages up to their limit of 16; {count} are left out of them.', { count: count - SKIN_LANGUAGES })}
       </p>
+      {gate.may && targets.length > 0 ? (
+        <Button variant="secondary" size="md" className="gap-[7px]" disabled={gate.off} onClick={() => setFilling(true)} data-testid="fill-new-language">
+          <Sparkles aria-hidden="true" className="size-[15px]" />
+          {t('studio:translations.added.fill', 'Fill {language} with AI…', { language })}
+        </Button>
+      ) : null}
+      {filling ? (
+        <FillDialog
+          targets={targets}
+          install=""
+          installName={null}
+          tag={added.tag}
+          languageName={language}
+          gate={gate}
+          onClose={() => setFilling(false)}
+          onStarted={(run) => {
+            setFilling(false);
+            void navigate({ to: editorAddress(run.scope, added.tag) as never });
+          }}
+        />
+      ) : null}
       <Button
         variant="ghost"
         size="sm"

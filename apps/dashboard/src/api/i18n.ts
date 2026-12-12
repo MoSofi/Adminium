@@ -452,3 +452,230 @@ export interface CopyWordsResult {
 export async function copyWordsFrom(locale: string, input: { from: string; overwrite: boolean }): Promise<CopyWordsResult> {
   return api.post<CopyWordsResult>(`/api/v1/i18n/copy/${encodeURIComponent(locale)}`, input);
 }
+
+// --- Fill with AI: `/i18n/fill`, `/i18n/runs`, `/i18n/ai` ---------------------
+// SYNC NOTE: mirrors the fill schemas in `apps/server/src/routes/i18n/schema.ts`.
+
+export interface FillTerms {
+  /** Kept as they are, untranslated. */
+  keep: string[];
+  /** Always translated one way. */
+  map: { from: string; to: string }[];
+}
+
+export interface FillBody {
+  scope: string;
+  install?: string;
+  /** A tag or the store's form. */
+  locale: string;
+  /** The parts to fill; every part when left out. */
+  parts?: string[];
+  terms?: FillTerms;
+  /** Needs "Run AI assist", as do `model` and a cap past the person's limit. */
+  connectionId?: string;
+  model?: string;
+  capTokens?: number;
+}
+
+/** A listed model's price: "about $0.62 · Claude Fable 5.2 list price on <date>". */
+export interface AboutPrice {
+  usd: number;
+  model: string;
+  name: string;
+  inPerMillion: number;
+  outPerMillion: number;
+  /** `YYYY-MM-DD`. */
+  listPriceOn: string;
+}
+
+export type NoAiConnection = 'no-provider' | 'network-disabled';
+
+export interface FillEstimate {
+  scope: string;
+  install: string;
+  locale: string;
+  tag: string;
+  language: string;
+  connection: { id: string; provider: string; model: string | null; operator: boolean } | null;
+  /** Why no AI can be called here, or null. */
+  noConnection: string | null;
+  mayChoose: boolean;
+  /** The per-run limit of a person who may not choose; null for one who may. */
+  limit: number | null;
+  /** The untranslated words per part, before the parts are picked. */
+  parts: { part: string; words: number }[];
+  leftAlone: { locked: number; drafts: number; people: number; shipped: number };
+  terms: FillTerms;
+  words: number;
+  batches: number;
+  tokensIn: number;
+  tokensOut: number;
+  /** The room the model is given to think, at most, across the batches. */
+  thinking: number;
+  /** Only for a listed model. */
+  price: AboutPrice | null;
+  /** `overspend`: the largest batch's reservation, by which a run may pass its cap. */
+  cap: { tokens: number; suggested: number; overspend: number; overLimit: boolean };
+  checks: {
+    room: { ok: boolean; usedBytes: number; budgetBytes: number; expectedBytes: number };
+    allowance: { ok: boolean; operator: boolean; left: number | null };
+    drafts: { shown: boolean };
+  };
+}
+
+export type FillRunStatus = 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'failed' | 'undone';
+
+export interface FillNeed {
+  part: string;
+  key: string;
+  english: string;
+  /** The AI's text, not written. */
+  text: string;
+  problems: string[];
+  suggestion: { text: string; problems: string[]; at: number } | null;
+  /** Somebody wrote the word since. */
+  resolved: boolean;
+}
+
+export interface FillRun {
+  id: string;
+  scope: string;
+  install: string;
+  locale: string;
+  tag: string;
+  status: FillRunStatus;
+  /** Why a paused run stopped by itself; null when a person paused it. */
+  stopped: 'cap' | 'allowance' | 'room' | null;
+  connectionId: string | null;
+  model: string | null;
+  capTokens: number;
+  reservedTokens: number;
+  spentIn: number;
+  spentOut: number;
+  price: AboutPrice | null;
+  parts: string[];
+  terms: FillTerms;
+  total: number;
+  written: number;
+  left: number;
+  skipped: number;
+  batches: number;
+  /** Its drafts nobody approved yet. */
+  drafts: number;
+  needYou: FillNeed[];
+  failed: { part: string; key: string; why: string }[];
+  waitUntil: number | null;
+  error: string | null;
+  undone: { at: number; removed: number; approvedKept: number; personKept: number } | null;
+  startedBy: { id: string; name: string | null } | null;
+  createdAt: number;
+  updatedAt: number;
+  finishedAt: number | null;
+}
+
+export interface FillSuggestion {
+  part: string;
+  key: string;
+  english: string;
+  text: string;
+  problems: string[];
+}
+
+export interface AiTranslationState {
+  connection: { id: string; provider: string; model: string | null } | null;
+  noConnection: string | null;
+  /** Holds "Fill translations with AI". */
+  mayFill: boolean;
+  /** Holds "Run AI assist" too: may choose the connection, the model and the cap. */
+  mayChoose: boolean;
+  limit: number | null;
+  languages: { locale: string; tag: string; showDrafts: boolean; hiddenDrafts: number }[];
+}
+
+export interface AiRunLimits {
+  /** What a role with no limit of its own may spend in one run. */
+  default: number;
+  roles: { id: string; name: string; slug: string; tokens: number | null; fills: boolean; chooses: boolean }[];
+}
+
+const runPath = (id: string): string => `/api/v1/i18n/runs/${encodeURIComponent(id)}`;
+
+export async function estimateFill(body: FillBody): Promise<FillEstimate> {
+  return api.post<FillEstimate>('/api/v1/i18n/fill/estimate', body);
+}
+
+export async function startFill(body: FillBody): Promise<FillRun> {
+  return api.post<FillRun>('/api/v1/i18n/fill', body);
+}
+
+/** A language's runs of a package, the newest first. */
+export async function fetchRuns(query: { scope: string; install: string; locale: string }): Promise<{ items: FillRun[] }> {
+  return api.get<{ items: FillRun[] }>(`/api/v1/i18n/runs?${new URLSearchParams(query).toString()}`);
+}
+
+export async function fetchRun(id: string): Promise<FillRun> {
+  return api.get<FillRun>(runPath(id));
+}
+
+/** After the batch in hand. */
+export async function pauseRun(id: string): Promise<FillRun> {
+  return api.post<FillRun>(`${runPath(id)}/pause`);
+}
+
+export async function resumeRun(id: string, capTokens?: number): Promise<FillRun> {
+  return api.post<FillRun>(`${runPath(id)}/resume`, capTokens === undefined ? {} : { capTokens });
+}
+
+/** Stops for good; its drafts stay. */
+export async function cancelRun(id: string): Promise<FillRun> {
+  return api.post<FillRun>(`${runPath(id)}/cancel`);
+}
+
+/** Stops it first, then takes its drafts away, but not approved ones nor a person's. */
+export async function undoRun(id: string): Promise<FillRun & { stoppedFirst: boolean }> {
+  return api.post<FillRun & { stoppedFirst: boolean }>(`${runPath(id)}/undo`);
+}
+
+/** "Suggest again": writes nothing. */
+export async function suggestAgain(id: string, input: { part: string; key: string; rejected?: string; reason?: string }): Promise<FillSuggestion> {
+  return api.post<FillSuggestion>(`${runPath(id)}/suggest`, input);
+}
+
+/** "Try these again": every failed word, or the named ones. */
+export async function retryRun(id: string, keys?: { part: string; key: string }[]): Promise<FillRun> {
+  return api.post<FillRun>(`${runPath(id)}/retry`, keys === undefined ? {} : { keys });
+}
+
+export async function fetchAiTranslationState(): Promise<AiTranslationState> {
+  return api.get<AiTranslationState>('/api/v1/i18n/ai');
+}
+
+/** "Show AI drafts to customers" for one language. */
+export async function putAiDrafts(input: { locale: string; show: boolean }): Promise<{ ok: true; locale: string; show: boolean; hiddenDrafts: number; version: number }> {
+  return api.put<{ ok: true; locale: string; show: boolean; hiddenDrafts: number; version: number }>('/api/v1/i18n/ai/drafts', input);
+}
+
+export async function fetchAiRunLimits(): Promise<AiRunLimits> {
+  return api.get<AiRunLimits>('/api/v1/i18n/ai/limits');
+}
+
+/** `null` clears the role's own limit. */
+export async function putAiRunLimit(roleId: string, tokens: number | null): Promise<AiRunLimits> {
+  return api.put<AiRunLimits>(`/api/v1/i18n/ai/limits/${encodeURIComponent(roleId)}`, { tokens });
+}
+
+/** The AI connections a fill may choose from (`GET /llm/connections`, "Run AI assist" only). */
+export interface AiConnectionChoice {
+  id: string;
+  provider: string;
+  source: 'database' | 'environment';
+  model: string | null;
+}
+
+export async function fetchAiConnections(): Promise<{ connections: AiConnectionChoice[] }> {
+  return api.get<{ connections: AiConnectionChoice[] }>('/api/v1/llm/connections');
+}
+
+export async function fetchAiModels(connectionId: string): Promise<{ models: { id: string; label: string }[] }> {
+  return api.get<{ models: { id: string; label: string }[] }>(`/api/v1/llm/connections/${encodeURIComponent(connectionId)}/models`);
+}
