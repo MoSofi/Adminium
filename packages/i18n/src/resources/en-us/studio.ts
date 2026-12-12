@@ -976,6 +976,15 @@ export default {
       },
       "legalGrants": {
         "title": "A role can write the legal texts"
+      },
+      "deskGrants": {
+        "title": "Some roles can do more at the desk",
+        "assign": "{roles} can hand tickets to other people at the desk.",
+        "merge": "{roles} can merge tickets and undo a merge.",
+        "release": "{roles} can let held mail through to the desk.",
+        "macros": "{roles} can edit the desk’s saved replies.",
+        "reports": "{roles} can read the desk’s reports.",
+        "settings": "{roles} can change the desk’s settings."
       }
     },
     "installed": {

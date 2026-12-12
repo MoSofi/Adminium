@@ -66,7 +66,7 @@ import { PublicAccessInstallCard, publicAccessBlocked } from './PublicAccessInst
 import { AppsRoleTablesWiderCard, RoleTablesUpdateCard } from './RoleTablesList.js';
 
 /** The grants a new version's roles are given that the running one's were not: the update asks before it gives them. */
-export function grantsAddedOf(plan: AppInstallPlan): { privacy: NonNullable<AppInstallPlan['privacyGrants']>; addOn: NonNullable<AppInstallPlan['addOnGrants']>; refund: NonNullable<AppInstallPlan['refundGrants']>; people: NonNullable<AppInstallPlan['peopleGrants']>; leaveReport: NonNullable<AppInstallPlan['leaveReportGrants']>; legal: NonNullable<AppInstallPlan['legalGrants']>; shipping: NonNullable<AppInstallPlan['shippingGrants']> } {
+export function grantsAddedOf(plan: AppInstallPlan): { privacy: NonNullable<AppInstallPlan['privacyGrants']>; addOn: NonNullable<AppInstallPlan['addOnGrants']>; refund: NonNullable<AppInstallPlan['refundGrants']>; people: NonNullable<AppInstallPlan['peopleGrants']>; leaveReport: NonNullable<AppInstallPlan['leaveReportGrants']>; legal: NonNullable<AppInstallPlan['legalGrants']>; shipping: NonNullable<AppInstallPlan['shippingGrants']>; desk: NonNullable<AppInstallPlan['deskGrants']> } {
   return {
     privacy: (plan.privacyGrants ?? []).filter((grant) => grant.added === true),
     addOn: (plan.addOnGrants ?? []).filter((grant) => grant.added === true),
@@ -75,12 +75,13 @@ export function grantsAddedOf(plan: AppInstallPlan): { privacy: NonNullable<AppI
     leaveReport: (plan.leaveReportGrants ?? []).filter((grant) => grant.added === true),
     legal: (plan.legalGrants ?? []).filter((grant) => grant.added === true),
     shipping: (plan.shippingGrants ?? []).filter((grant) => grant.added === true),
+    desk: (plan.deskGrants ?? []).filter((grant) => grant.added === true),
   };
 }
 
 export const asksGrants = (plan: AppInstallPlan): boolean => {
   const added = grantsAddedOf(plan);
-  return added.privacy.length > 0 || added.addOn.length > 0 || added.refund.length > 0 || added.people.length > 0 || added.leaveReport.length > 0 || added.legal.length > 0 || added.shipping.length > 0;
+  return added.privacy.length > 0 || added.addOn.length > 0 || added.refund.length > 0 || added.people.length > 0 || added.leaveReport.length > 0 || added.legal.length > 0 || added.shipping.length > 0 || added.desk.length > 0;
 };
 
 /** What a new version's roles hold more of add-ons' tables than the running one's: the update asks before it gives it. */
@@ -523,7 +524,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
           {access === null ? null : <PublicAccessInstallCard access={access} checked={allowPublic} onChange={setAllowPublic} />}
           <RoleTablesUpdateCard entries={wider} />
           <AppsRoleTablesWiderCard entries={wider} />
-          <RoleGrantsAddedCard privacy={grants.privacy} addOn={grants.addOn} refund={grants.refund} people={grants.people} leaveReport={grants.leaveReport} legal={grants.legal} shipping={grants.shipping} />
+          <RoleGrantsAddedCard privacy={grants.privacy} addOn={grants.addOn} refund={grants.refund} people={grants.people} leaveReport={grants.leaveReport} legal={grants.legal} shipping={grants.shipping} desk={grants.desk} />
           {download.error === null ? null : (
             <Alert tone="danger" title={t('studio:hostedApps.error', 'Something went wrong')}>
               {download.error.message}

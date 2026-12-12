@@ -976,6 +976,15 @@ export default {
       },
       "legalGrants": {
         "title": "Un rôle peut rédiger les textes juridiques"
+      },
+      "deskGrants": {
+        "title": "Certains rôles peuvent en faire plus au service client",
+        "assign": "{roles} peuvent confier des tickets à d’autres personnes du service client.",
+        "merge": "{roles} peuvent fusionner des tickets et annuler une fusion.",
+        "release": "{roles} peuvent laisser passer vers le service client les e-mails retenus.",
+        "macros": "{roles} peuvent modifier les réponses enregistrées du service client.",
+        "reports": "{roles} peuvent lire les rapports du service client.",
+        "settings": "{roles} peuvent modifier les réglages du service client."
       }
     },
     "installed": {
