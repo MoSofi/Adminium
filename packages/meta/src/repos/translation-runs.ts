@@ -21,7 +21,8 @@ import { newId } from '../ids.js';
 import type { AdminiumTranslationRunsTable } from '../schema/tables.js';
 import { affected, packJson, readJsonOrNull } from './util.js';
 
-export const TRANSLATION_RUN_STATUSES = ['queued', 'running', 'paused', 'done', 'cancelled', 'failed'] as const;
+/** `undone`: a person undid it: what it wrote and nobody approved or changed is gone, and it writes no more. */
+export const TRANSLATION_RUN_STATUSES = ['queued', 'running', 'paused', 'done', 'cancelled', 'failed', 'undone'] as const;
 export type TranslationRunStatus = (typeof TRANSLATION_RUN_STATUSES)[number];
 /** A run that may still write: a batch may be in hand or queued. */
 export const OPEN_RUN_STATUSES: readonly TranslationRunStatus[] = ['queued', 'running'];
