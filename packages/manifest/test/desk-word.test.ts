@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { DESK_DECIDED, DESK_MIN, DESK_NEVER_PUBLIC, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
-import { deskManifest, deskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './desk-fixture.js';
+import { deskManifest, deskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './ticket-desk-fixture.js';
 
 const messages = (document: Doc): string[] => {
   const result = validateManifest(document);

@@ -1,129 +1,133 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/**
- * The smallest app with a valid `desk` word, built from the fixed shape so it
- * can never drift from it: each test breaks one thing.
- */
-import {
-  DESK_COLUMNS,
-  DESK_INITIAL,
-  DESK_KEPT_KEYS,
-  DESK_MIN,
-  DESK_MOVES,
-  DESK_SETUP_COLUMNS,
-  DESK_SETUP_KEYS,
-  DESK_STATES,
-  DESK_TICKET_COLUMNS,
-  DESK_UNIQUE_COLUMNS,
-  DESK_UNIQUE_SETS,
-  type DeskColumnKind,
-  type DeskKeptKey,
-  type DeskSetupKey,
-  type DeskTableKey,
-} from '../src/desk-shape.js';
+import { ADD_ON_INSTALL_FLOOR } from '../src/index.js';
 
-export type Doc = Record<string, unknown>;
+const pk = { ref: 'id', type: 'int', role: 'pk' } as const;
+const IDENTITY = { manifestVersion: 1, publisher: { id: 'adminium', name: 'Adminium' }, license: 'MIT', compatibility: { minAdminiumVersion: ADD_ON_INSTALL_FLOOR } } as const;
 
-const SNAKE: Record<DeskTableKey, string> = {
-  agents: 'agents',
-  teams: 'teams',
-  teamMembers: 'team_members',
-  inboxes: 'inboxes',
-  topics: 'topics',
-  tags: 'tags',
-  macros: 'macros',
-  rules: 'routing_rules',
-  targets: 'sla_targets',
-  hours: 'hours',
-  spans: 'hour_spans',
-  closures: 'closed_days',
-  settings: 'desk_settings',
-  messages: 'ticket_messages',
-  notes: 'ticket_notes',
-  events: 'ticket_events',
-  people: 'ticket_people',
-  files: 'ticket_files',
-  noteFiles: 'ticket_note_files',
-  chatLines: 'ticket_chat_lines',
-  ticketTags: 'ticket_tags',
-  clocks: 'ticket_clocks',
-  mergeMoves: 'ticket_merge_moves',
-  held: 'held_mail',
-  customers: 'customers',
-  emails: 'customer_emails',
-};
-export const refOf = (key: DeskTableKey): string => SNAKE[key];
+/** The four forms a record page's button takes, on a card. */
+export const CARD_ACTIONS = [
+  { id: 'activate', label: { 'en-US': 'Activate', 'de-DE': 'Aktivieren' }, move: { to: 'active' }, tone: 'primary', confirm: 'Activate this card?', set: { activated_at: { now: true } }, ask: ['note'] },
+  { id: 'send-again', label: 'Send again', set: { resent_at: { now: true }, resends: 1 }, in: ['active'], tone: 'neutral', confirm: { 'en-US': 'Send it once more?' }, ask: ['recipient_email'] },
+  { id: 'find', label: 'Open at the desk', link: { addOnPage: 'desk-look-up', param: 'card' }, in: ['active', 'closed'], tone: 'neutral' },
+  { id: 'top-up', label: 'Top up', child: { table: 'card_actions', via: 'card_id', form: ['amount', 'note'] }, set: { action: 'top_up' }, in: ['active'], tone: 'primary', confirm: 'Add this to the card?' },
+] as const;
 
-function column(ref: string, kind: DeskColumnKind): Doc {
-  if (ref === 'id') return { ref, type: 'int', role: 'pk' };
-  switch (kind) {
-    case 'key':
-      return { ref, type: 'text', maxLength: 36, nullable: true };
-    case 'staff':
-      return { ref, type: 'text', maxLength: 36, nullable: true, rules: { staff: true } };
-    case 'day':
-      return { ref, type: 'date', nullable: true };
-    case 'int':
-    case 'flag':
-      return { ref, type: 'int', nullable: true };
-    case 'word':
-      return { ref, type: 'text', maxLength: 40, nullable: true };
-    case 'text':
-      // A message's text runs long: an unbounded text column.
-      return ref === 'body' ? { ref, type: 'text', nullable: true } : { ref, type: 'text', maxLength: 191, nullable: true };
-    case 'time':
-      return { ref, type: 'timestamptz', nullable: true };
-    case 'json':
-      return { ref, type: 'json', nullable: true };
-  }
-}
+export const BULK = {
+  id: 'reissue',
+  label: 'Reissue',
+  child: { table: 'card_actions', via: 'card_id', form: ['note'] },
+  set: { action: 'reissue' },
+  where: { column: 'status', eq: 'active' },
+  confirm: { title: 'Reissue {count} cards?', body: { 'en-US': 'Each of the {count} gets a new action.' }, columns: ['label', 'balance'] },
+  done: '{count} reissued',
+} as const;
 
-function kept(key: DeskKeptKey): Doc {
-  const single = new Set(DESK_UNIQUE_COLUMNS[key] ?? []);
-  const columns = Object.entries(DESK_COLUMNS[key]).map(([ref, kind]) => {
-    const made = column(ref, kind as DeskColumnKind);
-    return single.has(ref) ? { ...made, unique: true } : made;
-  });
-  const unique = DESK_UNIQUE_SETS[key];
-  return { ref: refOf(key), columns, ...(unique === undefined ? {} : { unique }) };
-}
+export const LOOK_UP = {
+  kinds: [
+    { id: 'gift-card', table: 'cards', code: 'code', prefix: 'GC-', where: [{ column: 'kind', eq: 'gift' }], show: ['label', 'status', 'balance'], rows: { table: 'card_actions', via: 'card_id', columns: ['action', 'amount', 'note'] } },
+    { id: 'pass', table: 'cards', code: 'code', prefix: 'PS-', where: [{ column: 'kind', in: ['pass', 'pack'] }], show: ['label', 'status'] },
+    { id: 'word', table: 'words', code: 'word', show: ['active'] },
+  ],
+  address: { table: 'cards', column: 'owner_email', show: ['kind', 'status', 'balance'] },
+} as const;
 
-function setup(key: DeskSetupKey): Doc {
-  const wanted: Record<string, DeskColumnKind> = { ...(key === 'teamMembers' ? { id: 'key' } : {}), ...DESK_SETUP_COLUMNS[key] };
-  return { ref: refOf(key), columns: Object.entries(wanted).map(([ref, kind]) => column(ref, kind)) };
-}
+/** An add-on whose cards have buttons, tab words, a bulk action and a look-up. */
+export const DESK = {
+  ...IDENTITY,
+  kind: 'add-on',
+  key: 'desk',
+  name: 'Desk kit',
+  version: '1.0.0',
+  description: { key: 'desk.description', fallback: 'Cards at a desk.' },
+  categories: ['data'],
+  addOn: {
+    attaches: [{ app: '*', range: '*' }],
+    connect: { kind: 'none' },
+    hostApi: 1,
+    pages: [{ ref: 'desk-look-up', title: { key: 'desk.lookUp', fallback: 'Look up' }, icon: 'search', client: 'pages/look-up.js' }],
+    lookUp: LOOK_UP,
+  },
+  requiredSchema: {
+    prefixed: true,
+    tables: [
+      {
+        ref: 'cards',
+        states: {
+          column: 'status',
+          initial: 'draft',
+          moves: { draft: ['active'], active: ['closed', { to: 'spent', planned: true }] },
+          actions: CARD_ACTIONS,
+        },
+        columns: [
+          pk,
+          { ref: 'status', type: 'enum', enum: ['draft', 'active', 'closed', 'spent'], default: 'draft' },
+          { ref: 'kind', type: 'enum', enum: ['gift', 'pass', 'pack'], default: 'gift' },
+          { ref: 'code', type: 'text', maxLength: 16, rules: { code: { length: 12, prefix: 'GC-' } } },
+          { ref: 'label', type: 'text', maxLength: 8, nullable: true, rules: { codeLast4: { of: 'code' } } },
+          { ref: 'pin', type: 'text', maxLength: 16, nullable: true, rules: { code: { length: 16, hiddenFromStaff: true } } },
+          { ref: 'balance', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'owner_email', type: 'text', maxLength: 200, nullable: true, rules: { normalize: 'email' } },
+          { ref: 'recipient_email', type: 'text', maxLength: 200, nullable: true },
+          { ref: 'note', type: 'text', maxLength: 200, nullable: true },
+          { ref: 'resends', type: 'int', default: 0 },
+          { ref: 'activated_at', type: 'timestamptz', nullable: true },
+          { ref: 'resent_at', type: 'timestamptz', nullable: true },
+        ],
+      },
+      {
+        ref: 'card_actions',
+        columns: [
+          pk,
+          { ref: 'card_id', type: 'fk', references: 'cards' },
+          { ref: 'action', type: 'enum', enum: ['top_up', 'reissue'], default: 'top_up' },
+          { ref: 'amount', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'note', type: 'text', maxLength: 200, nullable: true },
+        ],
+      },
+      {
+        ref: 'words',
+        columns: [pk, { ref: 'word', type: 'text', maxLength: 40, unique: true }, { ref: 'active', type: 'bool', default: true }],
+      },
+    ],
+  },
+  pages: [
+    {
+      ref: 'desk-cards',
+      template: 'page-crud',
+      title: { key: 'desk.cards', fallback: 'Cards' },
+      nav: { group: 'manage', icon: 'gift', order: 1 },
+      bindings: { main: 'cards' },
+      config: {
+        tabs: { card_actions: { empty: 'Nothing done yet', emptyBody: { 'en-US': 'A top up shows here.' }, noNew: true } },
+        filters: [{ column: 'status', control: 'any-of', label: 'State' }, { column: 'kind' }, { column: 'activated_at' }, { column: 'balance', control: 'number-range' }],
+        bulk: [BULK],
+      },
+    },
+  ],
+} as const;
 
-export const ticketTable = (): Doc => ({
-  ref: 'tickets',
-  columns: Object.entries(DESK_TICKET_COLUMNS).map(([ref, kind]) => {
-    if (ref === 'state') return { ref, type: 'enum', enum: [...DESK_STATES], default: DESK_INITIAL };
-    if (ref === 'code') return { ref, type: 'text', maxLength: 20, nullable: true, unique: true };
-    return column(ref, kind as DeskColumnKind);
-  }),
-  states: { column: 'state', initial: DESK_INITIAL, moves: Object.fromEntries(DESK_STATES.map((state) => [state, [...DESK_MOVES[state]]])) },
-  desk: { version: 1, tables: Object.fromEntries([...DESK_SETUP_KEYS, ...DESK_KEPT_KEYS].map((key) => [key, refOf(key)])) },
-});
-
-export const deskTables = (): Doc[] => [ticketTable(), ...DESK_SETUP_KEYS.map(setup), ...DESK_KEPT_KEYS.map(kept)];
-
-export const STAFF_ROLE = { key: 'agent', name: 'Agent', permissions: ['table:@tickets:read', 'table:@ticket_messages:read', 'table:@tags:create', 'table:@tags:update', 'page:@desk-tickets:view', 'desk:@:assign'] };
-
-export function deskManifest(over: { tables?: Doc[]; roles?: unknown[]; extra?: Doc; floor?: string } = {}): Doc {
-  return {
-    kind: 'app',
-    manifestVersion: 1,
-    key: 'helpdesk',
-    name: 'Help desk',
-    version: '0.1.0',
-    publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
-    description: { key: 'mft.helpdesk.desc', fallback: 'Tickets.' },
-    categories: ['operations'],
-    compatibility: { minAdminiumVersion: over.floor ?? DESK_MIN, engines: ['postgres', 'mysql', 'sqlite'] },
-    navGroups: [{ key: 'desk', label: { 'en-US': 'Desk' }, order: 1 }],
-    requiredSchema: { prefixed: true, tables: over.tables ?? deskTables() },
-    roles: over.roles ?? [STAFF_ROLE],
-    pages: [{ ref: 'desk-tickets', template: 'page-crud', title: { key: 't.tickets', fallback: 'Tickets' }, nav: { group: 'desk', icon: 'list', order: 1 }, bindings: { rows: 'tickets' } }],
-    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
-    ...(over.extra ?? {}),
-  };
-}
+/** An app whose roles reach the kit's tables, with two links on its overview. */
+export const DESK_HOST = {
+  ...IDENTITY,
+  kind: 'app',
+  key: 'desk-host',
+  name: 'Desk host',
+  version: '0.3.0',
+  description: { key: 'host.description', fallback: 'A shop with a desk.' },
+  categories: ['commerce'],
+  pages: [{ ref: 'sales', template: 'page-crud', title: { key: 't', fallback: 'Sales' }, nav: { group: 'manage', icon: 'list', order: 1 }, bindings: { main: 'sales' } }],
+  frontends: [{ side: 'staff', kind: 'none' }],
+  addOns: { suggests: [{ key: 'desk', range: '>=1.0.0', reason: { 'en-US': 'Cards.' } }] },
+  requiredSchema: { prefixed: true, tables: [{ ref: 'sales', columns: [pk, { ref: 'total', type: 'decimal', scale: 2, default: 0 }] }] },
+  roles: [
+    {
+      key: 'cashier',
+      name: 'Cashier',
+      permissions: ['table:@sales:read'],
+      tables: [
+        { addOn: 'desk', table: 'cards', actions: ['read', 'update'], limit: { readable: ['id', 'label', 'status'], writable: ['status'], writableValues: { status: ['closed'] } } },
+        { addOn: 'desk', table: 'card_actions', actions: ['read', 'create'], limit: { creatable: ['card_id', 'amount'] } },
+      ],
+    },
+  ],
+} as const;

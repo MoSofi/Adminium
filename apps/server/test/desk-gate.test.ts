@@ -11,7 +11,7 @@ import { overridesRepo } from '@adminium/meta';
 import { DESK_KEPT_KEYS, DESK_SETUP_KEYS } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deskManifest, refOf } from '../../../packages/manifest/test/desk-fixture.js';
+import { deskManifest, refOf } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { WriteContext, WriteOrigin } from '../src/crud/write-context.js';
 import { refuseDeskWrite, type DeskGateTarget } from '../src/desk/gate.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
