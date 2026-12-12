@@ -86,7 +86,7 @@ describe('parseGrant / parsePermission', () => {
     expect(SYSTEM_ACTION_KEYS).toContain('jobs.manage');
   });
 
-  it('keeps the three reserved deferred keys in the grammar but out of every offered list', () => {
+  it('keeps the reserved deferred keys in the grammar but out of every offered list', () => {
     // The reservation contract (meta RESERVED_SYSTEM_ACTION_KEYS): the keys
     // stay parseable — stored grants for them must keep round-tripping — but
     // no surface that OFFERS permissions may list them, because nothing in v1

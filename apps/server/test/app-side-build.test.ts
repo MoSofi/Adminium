@@ -103,7 +103,7 @@ describe.skipIf(!ready)('building a side', () => {
   });
 
   it('writes surface.json from nav.json, in the shape the server reads', async () => {
-    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'jobs', path: '', label: 'Jobs', icon: 'wrench' }, { id: 'done', path: 'done', label: 'Done', labels: { 'de-DE': 'Erledigt' } }]));
+    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'jobs', path: '', label: 'Jobs', icon: 'wrench' }, { id: 'done', path: 'done', label: 'Done', labels: { 'de-DE': 'Erledigt' }, requires: 'table:@jobs:update' }]));
     const built = await build({ name: 'Repairs' });
     const manifest = parseSurfaceManifest(readFileSync(join(built.dir, 'surface.json'), 'utf8'));
     expect(manifest).toMatchObject({
@@ -111,10 +111,16 @@ describe.skipIf(!ready)('building a side', () => {
       appLabels: { 'en-US': 'Repairs' },
       nav: [
         { id: 'jobs', path: '', icon: 'wrench', labels: { 'en-US': 'Jobs' } },
-        { id: 'done', path: 'done', labels: { 'en-US': 'Done', 'de-DE': 'Erledigt' } },
+        { id: 'done', path: 'done', requires: 'table:@jobs:update', labels: { 'en-US': 'Done', 'de-DE': 'Erledigt' } },
       ],
     });
     expect(built.inputs).toHaveProperty('apps/repairs/staff/nav.json');
+  });
+
+  it('keeps a row that asks for one of the app’s roles or a column write (0.3.91)', async () => {
+    put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'look', path: 'look', label: 'Look', requires: 'role:@manager' }, { id: 'state', path: 'state', label: 'State', requires: 'column:@jobs.status:update' }]));
+    const manifest = parseSurfaceManifest(readFileSync(join((await build()).dir, 'surface.json'), 'utf8'));
+    expect(manifest?.nav.map((item) => item.requires)).toEqual(['role:@manager', 'column:@jobs.status:update']);
   });
 
   it('writes no surface.json without a nav.json, and refuses a nav it cannot use', async () => {
@@ -123,6 +129,10 @@ describe.skipIf(!ready)('building a side', () => {
     await expect(build()).rejects.toThrow(/nav\.json\[0\] needs a "path" that does not start with "\/"/);
     put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A' }, { id: 'a', path: 'b', label: 'B' }]));
     await expect(build()).rejects.toThrow(/the id "a" is used twice/);
+    for (const bad of ['system:apps:manage', 'role:manager', 'role:@Manager', 'column:@jobs:update', 'column:@jobs.status:delete', 'column:@jobs.status']) {
+      put('apps/repairs/staff/nav.json', JSON.stringify([{ id: 'a', path: '', label: 'A', requires: bad }]));
+      await expect(build(), bad).rejects.toThrow(/"requires" is one of the app's table rights/);
+    }
   });
 
   it('copies public/ as it is', async () => {
@@ -326,7 +336,7 @@ describe.skipIf(!ready)('what the build brings and what it keeps out', () => {
     expect(css.split('h1{')).toHaveLength(2);
   });
 
-  it('loads a side that follows its site template as theme, template, design.css, with none of Adminium’s look, and its .ttf, .otf and .eot fonts', async () => {
+  it('loads a side that follows its HTML site as theme, template, design.css, with none of Adminium’s look, and its .ttf, .otf and .eot fonts', async () => {
     put('apps/repairs/look.json', JSON.stringify({ skill: 'clean', templateSides: ['staff'] }));
     put('apps/repairs/staff/src/main.tsx', MAIN.replace("import './app.css';\n", ''));
     put('apps/repairs/staff/src/theme.css', ':root { --accent: #a04e26; }\n');
@@ -524,7 +534,7 @@ describe.skipIf(!ready || tailwindFolder() === null)('Tailwind in a side', () =>
     expect(cssOf((await build()).dir)).not.toContain('md\\:p-8');
   });
 
-  it('gives a side that follows its site template no Tailwind, even in a project that has it', async () => {
+  it('gives a side that follows its HTML site no Tailwind, even in a project that has it', async () => {
     withTailwind();
     put('apps/repairs/look.json', JSON.stringify({ skill: 'clean', templateSides: ['staff'] }));
     put('apps/repairs/staff/src/main.tsx', SCREEN);

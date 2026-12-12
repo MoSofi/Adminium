@@ -189,6 +189,13 @@ const STEPS = [
     why: 'every reply the scripted model gives the e2e specs is a valid reply under the real contract',
     tier: 'full',
   },
+  {
+    // After the build: the kit's browser suite loads the kit's `dist/`. CI runs it in Chromium only, as here.
+    id: 'skin-kit-browser',
+    cmd: 'pnpm --filter @adminium/skin-kit test:browser',
+    why: "the skin kit's browser suite (CSS filter, slot frames, the contract-button lock) in Chromium",
+    tier: 'full',
+  },
   { id: 'check-offline-assets', cmd: 'pnpm run check-offline-assets', why: 'no remote URL in the shipped bundles outside the reviewed allowlist', tier: 'full' },
   { id: 'check-email-block-vocab', cmd: 'pnpm run check-email-block-vocab', why: 'the email block vocabulary matches canvas and renderer', tier: 'full' },
   { id: 'check-invoice-money-fixture', cmd: 'pnpm run check-invoice-money-fixture', why: 'the invoice money fixture is current', tier: 'full' },
@@ -320,6 +327,7 @@ function driftGuard() {
     if (NOT_COVERED.some((n) => n.match.test(cmd))) continue;
     // Multi-line shell (the MinIO block) arrives as its first line only.
     if (/^pnpm turbo run build$/.test(cmd)) continue; // subsumed by the `turbo` step
+    if (/^pnpm turbo run build --filter=@adminium\/skin-kit\.\.\.$/.test(cmd)) continue; // subsumed by the `build` step
     unknown.push(cmd);
   }
   return unknown;

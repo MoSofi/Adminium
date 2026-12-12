@@ -124,7 +124,7 @@ export default {
       "line": "Nový projekt můžete vytvořit ve složce uvnitř ní.",
       "another": "Vybrat jinou složku",
       "make": "Vytvořit zde nový projekt",
-      "template": "Tato složka obsahuje šablonu webu. Nový projekt se vytvoří uvnitř a šablona se do něj zkopíruje. Vlastní soubory této složky se nezmění."
+      "template": "Tato složka obsahuje HTML web. Nový projekt se vytvoří uvnitř a web se do něj zkopíruje. Vlastní soubory této složky se nezmění."
     }
   },
   "key": {
@@ -183,7 +183,11 @@ export default {
       "line": "Naposledy byl otevřen v Adminiu ‹{last}›. Tento počítač má ‹{here}›.",
       "lineUnknown": "Naposledy byl otevřen v novějším Adminiu. Tento počítač má ‹{here}›.",
       "update": "Aktualizovat Adminium",
-      "looking": "Hledá se novější Adminium. Až se najde, nabídne se zde.",
+      "checking": "Hledá se novější Adminium. Odpověď se otevře ve vlastním okně.",
+      "downloading": "Stahuje se novější Adminium… {percent} %",
+      "ready": "Novější Adminium je stažené. Restartujte, abyste ho mohli začít používat.",
+      "restart": "Restartovat nyní",
+      "failed": "Novější Adminium se nepodařilo stáhnout. Zkuste to znovu, nebo ho získejte na adminium.dev.",
       "cannot": "Tato kopie Adminia se sama neaktualizuje. Nejnovější získáte na adminium.dev."
     },
     "running": {
@@ -265,7 +269,13 @@ export default {
     "updateRestart": "Restartovat nyní",
     "updateErrorTitle": "Aktualizace se nepodařilo zkontrolovat",
     "updateErrorDetail": "Zkontrolujte připojení k internetu a zkuste to znovu.",
-    "updateDownloadFailedTitle": "Aktualizaci se nepodařilo stáhnout"
+    "updateDownloadFailedTitle": "Aktualizaci se nepodařilo stáhnout",
+    "remixTitle": "Remixovat {template} od {author}?",
+    "remixDetail": "Zveřejnil(a) {author}, zkontrolováno a schváleno Adminiem. Remix je vaše vlastní kopie v tomto projektu.",
+    "remixYes": "Remixovat",
+    "remixNo": "Zrušit",
+    "remixFailedTitle": "Šablonu se nepodařilo otevřít",
+    "remixOpenProject": "Otevřete projekt v Adminium Designeru a pak odkaz otevřete znovu."
   },
   "export": {
     "pick": "Otevřít projekt",

@@ -46,7 +46,7 @@ describe('GET /api/v1/system/info', () => {
     expect(res.json()).toEqual({
       version: APP_VERSION,
       // Adminium Designer: off unless the server was started by `adminium design`.
-      designer: { mode: 'off', link: false, preview: false, startPrompt: false, startPromptWaitsUntil: null },
+      designer: { mode: 'off', link: false, preview: false, startPrompt: false, startPromptWaitsUntil: null, startTemplate: false },
       node: process.version,
       dialect: null,
       // The desktop feature flags. `smtpConfigured` is false because a server
@@ -55,6 +55,7 @@ describe('GET /api/v1/system/info', () => {
       runtime: 'self-host',
       smtpConfigured: false,
       networkFeaturesAllowed: true,
+      sites: false,
       // The LAN chip. False here for the same reason `runtime` is 'self-host':
       // the flag is env-derived, and only the Electron shell binds `0.0.0.0`
       // (applies the toggle by re-forking the child). This stays an
@@ -77,6 +78,8 @@ describe('GET /api/v1/system/info', () => {
       trial: { on: false, endsAt: null, daysLeft: null, upgradeUrl: null },
       // No user database: this server is not an operator project.
       ownDatabase: null,
+      // Uploads are not held for an operator's check on an ordinary server.
+      packageReview: false,
       // Nothing switched off by an operator on an ordinary server.
       offByOperator: {
         sqliteSources: { allowed: true, reason: null },

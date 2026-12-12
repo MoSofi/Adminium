@@ -38,7 +38,7 @@ import type { FastifyRequest } from 'fastify';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import { writeRefused } from '../connections/privileges.js';
 import type { SnapshotView } from '../crud/identifiers.js';
-import { readerWords } from '../i18n/bcp47.js';
+import { keyedFallback } from '../i18n/label-for.js';
 import { installReachOf } from '../installs/reach.js';
 import { installManifest } from '../lead-sources/call.js';
 import { companiesTablesOn } from './companies.js';
@@ -169,7 +169,7 @@ export async function recordActionsFor(deps: RecordActionsDeps, asker: RecordAct
           table: await refOf(),
           // Named before any of the add-on's code runs, in the reader's language where the add-on wrote it.
           // (The manifest's rules give a fill that names a kind its words and icon.)
-          label: readerWords(fill.labels, asker.locale ?? 'en-US') ?? fill.label?.fallback ?? key,
+          label: keyedFallback(fill.labels, asker.locale ?? 'en-US') ?? fill.label?.fallback ?? key,
           labelKey: fill.label?.key ?? '',
           icon: fill.icon ?? 'square-mouse-pointer',
           client: fill.client,

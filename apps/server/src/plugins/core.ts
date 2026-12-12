@@ -398,6 +398,13 @@ export const RATE_BUCKETS = {
   // Generous, as the forms door's, and a bucket of its own so a page's
   // traffic never spends the budget a form's sender needs.
   'pages-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
+  // The site door (`/x/sites/api/`): a site's pages read their rows, by network address, in a bucket of
+  // its own so a site's traffic never spends a landing page's or a form's. Each site is also held to a
+  // ceiling of its own across every address (`routes/sites-door/`).
+  'sites-door': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
+  // A site page's "seen" (`/x/sites/api/<app>/seen`): one small write a page shown again, by network,
+  // in a bucket of its own so counting never spends what a site's reads need.
+  'sites-seen': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
   // A mail service's notices: a few addresses, bursts after a send. The service's own proof is the gate.
   'mail-notice': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // A provider calling back with texts and delivery reports: a few addresses, bursts after a send. Its signature is the gate.
@@ -433,6 +440,10 @@ export const RATE_BUCKETS = {
   // minute leaves room for an office behind one address and stops a script
   // making visitors.
   'x-consent': { max: 30, timeWindowMs: 60_000, keyBy: 'ip' },
+  // What a page said it showed, and what its script measured (`POST /x/m`), by network address: a
+  // screen change each, and one measure per page left. 120 a minute leaves room for an office clicking through an
+  // app; the signed "yes" is the real gate.
+  'x-measure': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
   // The Object page (`/m/o/`): a found person's link, by network address. Its own budget, so a campaign's burst of
   // unsubscribes never spends it; the signed link is the gate, and a press twice changes nothing.
   'object-page': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },

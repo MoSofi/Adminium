@@ -36,6 +36,7 @@ import { WriteControl, type PageCrudBulkAction } from '@adminium/widgets';
 
 import { api, ApiError } from '../app/api.js';
 import { bootstrapQuery, type BootstrapData } from '../app/bootstrap.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { useAppToasts } from './toasts.js';
 
@@ -119,6 +120,8 @@ export function useProjectActions(
   table: string | null | undefined,
   onRefresh?: () => void,
 ): ProjectActionsForTable {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   const queryClient = useQueryClient();
   const toasts = useAppToasts();
   // A server that runs no project folder says so in its bootstrap (no `project`), and has no `/project` routes to ask.
@@ -248,6 +251,8 @@ export function ProjectActionButtons({
   actions: ProjectActionsForTable;
   id: string | number;
 }) {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   return (
     <>
       {actions.record.map((action) => (
@@ -276,6 +281,8 @@ export function ProjectActionMenu({
   actions: ProjectActionsForTable;
   id: string | number;
 }) {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   if (actions.record.length === 0) return null;
   return (
     <DropdownMenu>

@@ -16,11 +16,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { MetaDb } from '@adminium/meta';
+import type { SiteDocument, SitePrimitive } from '@adminium/site';
 
 import type { AppInstallService, InstallActor, InstallHost } from '../apps/install-service.js';
-import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
+import { AppError, ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { AiConnections, ConnectionId } from '../llm/connections.js';
 import { rebuildApps } from '../project/build.js';
+import { appBuildDir } from '../project/apps/build-apps.js';
 import { checkApp } from '../project/apps/check-app.js';
 import { dashboardPageLine, designIssues } from '../project/apps/design-check.js';
 import { builtInStylesDir, findDesignSkill, listDesignSkills, type DesignSkill } from '../project/apps/design-skills.js';
@@ -31,7 +33,7 @@ import type { ProjectApps } from '../project/apps/project-apps.js';
 import { sideCallIssues, sideCallLines } from '../project/apps/side-calls.js';
 import { outsidePictureLines, outsidePictures } from '../project/apps/side-pictures.js';
 import { appKeyProblem, DEFAULT_LOOK, nameFromKey, scaffoldApp } from '../project/apps/scaffold-app.js';
-import { APPS_DIR } from '../project/apps/read-app.js';
+import { appDir, APPS_DIR } from '../project/apps/read-app.js';
 import { findProject } from '../project/locate.js';
 import { personLog, type DesignerEvent, type DesignerEventBody, type EventLog } from './events.js';
 import { appJsonProblem, groupFiles, hashOf, isAppJson, isLookFile, isText, listEditable, saveLabel, searchText, withLineEnds, FILES_SAVED_MAX, SEARCH_FILE_HITS_MAX, SEARCH_HITS_MAX, type FileGroup, type SearchHit, type SearchOptions } from './files.js';
@@ -41,10 +43,23 @@ import type { PictureDialog } from './picture-dialog.js';
 import { UNSPLASH_HOST } from './pictures.js';
 import { readSpots, SPOTS_FILE, spotScreens, spotsFileProblem, type SpotScreen } from './spots.js';
 import { currentSnapshot, outsideChanges, pageTables, readApplied, withApproved, writeApplied } from './outside-check.js';
-import { approvedAll, readTemplatePlan } from './site/template-plan.js';
+import { approvedAll, readHtmlPlan } from './html-import/plan.js';
 import { HAND_EDITS_MAX, noCardRefusal } from './write-guard.js';
 import { cleanSight, createSights, sightText } from './sight.js';
 import { createDesignerRunner, type Actor, type BusyKind, type DesignerLimits, type DesignerRunner, type PipelineResult, type TurnHandle } from './runner.js';
+import { patchSkinTokens } from './skin/edit.js';
+import { createSkinJail } from './skin/jail.js';
+import { copyingLook, lookOf as builtInLookOf, writeLookCopy, type LookCopy } from './skin/copy-look.js';
+import { packSkin, skinAuthor, skinAware, skinPipeline, skinState, startSkin, type PackedSkinReply, type SkinStart, type SkinState } from './skin/session.js';
+import { skinRenderedReports } from './skin/rendered.js';
+import { writeBlankSite } from './site/blank.js';
+import { readRemix, remixKey, remixKeyProblem, RemixRefused, writeRemix, type PreparedRemix, type RemixCard, type RemixDeps } from '../templates/remix.js';
+import { isSiteSession, siteAware, type SiteStart } from './site/session.js';
+import { checkSite } from './site/check.js';
+import { siteFormEntry, siteTableFile, withFormEntry } from './site/form-entry.js';
+import { siteRenderedReports, type SiteRenderedReport } from './site/rendered.js';
+import { appFolderMark, mirrorSiteFiles, publishedRev, publishedStamp, publishWorkingSite, readWorkingSite, saveSite, selectedNote, siteEntryTables, siteOpsEvent, type SiteSaveRefusal } from './site/save.js';
+import { publishedSite, sitesEnabled, workingFile } from '../sites/document.js';
 import { createSessionStore, DESIGNER_TARGETS, type DesignerSession, type DesignerTarget, type SessionStore } from './session-store.js';
 import type { DesignerTool } from './tool-types.js';
 import type { Versions } from './versions.js';
@@ -103,6 +118,49 @@ export interface DesignerHost {
    * things take effect (`operator-scope.ts`). A turn on the person's own key is not held.
    */
   operatorScope?: boolean;
+  /** The skin contract an app's served customer build speaks, or null: what a skin session is held to. Absent: no skin sessions. */
+  skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+  /** The skins installed here a skin session can start from. */
+  skinSources?: import('./skin/sources.js').SkinSources;
+  /** Whether the shop's pages can read their data in a skin's preview: the public API on, off, or not served here. */
+  publicApiState?: () => Promise<'on' | 'off' | 'unserved'>;
+  /** The apps installed on this server (marketplace ones included), each once: a skin is made for one that takes one. */
+  installedApps?: () => Promise<{ key: string; name: string }[]>;
+  /** What strangers get may have changed (a site published): the operator's events look again. Absent: nobody is told. */
+  publicChanged?: () => void;
+  /**
+   * Remixing a site template (`templates/remix.ts`): the catalog's templates, the keys either catalog lists, and the
+   * add-ons' names. Absent: this Designer remixes nothing.
+   */
+  remix?: Omit<RemixDeps, 'root'>;
+}
+
+/** What a remix is started from: a template the catalog lists, by key and version. */
+export interface RemixStartInput {
+  template: { key: string; version: string };
+  /** The model the site session starts with; the server's default when left out. */
+  connectionId?: string | undefined;
+  model?: string | undefined;
+}
+
+/** The person's answer to the Remix card. */
+export type RemixAnswer =
+  | { accept: false }
+  | {
+      accept: true;
+      /** The remix's name and key; the card's when left out. */
+      name?: string | undefined;
+      appKey?: string | undefined;
+      /** The add-ons of the card to install with it: the rest are only suggested. */
+      addOns?: readonly string[] | undefined;
+    };
+
+/** What a remix the person said yes to became: its app, whether the server applied it, and why not. */
+export interface RemixMade {
+  session: DesignerSession;
+  appKey: string;
+  applied: boolean;
+  problems: string[];
 }
 
 /** What the picture dialog draws: the app's spots and rows, where pictures may come from, and the mode. */
@@ -139,6 +197,11 @@ export interface CreateSessionInput {
   effort?: RunEffort | undefined;
   /** A style picked at the start: a design skill's key. */
   style?: string | undefined;
+  /** A skin, not an app: `skin` says which app it is for and what it is called (`skin/session.ts`). */
+  kind?: 'skin' | 'site' | undefined;
+  skin?: SkinStart | undefined;
+  /** A site (`site/session.ts`): a new one by its name, or a site app of the folder by its key. Only on a server that has sites. */
+  site?: SiteStart | undefined;
 }
 
 export interface Designer {
@@ -162,6 +225,51 @@ export interface Designer {
    * and a version named for the files. No model is called.
    */
   saveFiles(sessionId: string, files: readonly SavedFile[], by: Actor): Promise<SaveResult>;
+  /**
+   * Begin a remix of a catalog template (`templates/remix.ts`): the catalog is asked now, the package reviewed here, and
+   * a site session made that waits on the Remix card. Nothing of the site is written: the key it names is the one the
+   * card suggests. 404 `SITES_OFF`, `NO_TEMPLATES`, `TEMPLATE_NOT_LISTED`; 422 `TEMPLATE_PACKAGE`, `TEMPLATE_REVIEW`.
+   */
+  startRemix(input: RemixStartInput, by: Actor): Promise<DesignerSession>;
+  /** The Remix card of a session that waits on it. 409 `REMIX_ANSWERED` once it was answered. */
+  remixCard(sessionId: string): Promise<RemixCard>;
+  /**
+   * The person's answer to the Remix card. No: the session goes, and nothing was ever written. Yes: the template is
+   * asked of the catalog again (one withdrawn since is refused), written as the person's own app, applied (its sample
+   * rows go in with no rule run about them), and the session works on it. 409 `KEY` for a key that can't be the
+   * remix's, `REMIX_ANSWERED`; 422 `NAME`.
+   */
+  answerRemix(sessionId: string, answer: RemixAnswer, by: Actor): Promise<RemixMade | { declined: true }>;
+  /** A site session's working copy, as the canvas opens it: the document and its revision, and the published copy's revision (null: never published). */
+  siteDocument(sessionId: string): { rev: number; document: SiteDocument; published: { rev: number } | null };
+  /** A site session's app, and the tables its site entries open, as its folder says them (applied or not). */
+  siteEntries(sessionId: string): { appKey: string; entries: string[] };
+  /**
+   * The person's canvas saves a burst of the document's operations (`site/save.ts`): all or none, against the
+   * revision it was made on. Written at once and saved as one version; nothing is checked, built or applied, since a
+   * document change moves nothing of the manifest. 409 while a turn runs (one writer at a time).
+   */
+  saveSiteOps(sessionId: string, save: { baseRev: number; ops: readonly unknown[]; undo?: boolean | undefined }, by: Actor): Promise<SiteOpsResult>;
+  /** What the canvas saw as it drew the working copy (`site/rendered.ts`): kept in memory, read by the next turn and `check_site`. */
+  siteRendered(sessionId: string, report: Omit<SiteRenderedReport, 'at'>): void;
+  /**
+   * Publish the working copy at revision `rev`: what visitors get from then on (`site/.published/site.json`, written
+   * whole through a file beside it). 409 `SITE_REV` when `rev` is not the working copy's; 422 `SITE_CHECK` with the
+   * verdict while anything blocks it (`site/check.ts`), and nothing is written.
+   */
+  publishSite(sessionId: string, input: { rev: number }, by: Actor): Promise<{ published: { rev: number } }>;
+  /**
+   * The person's "Let the form write here": the forms entry a site's form writes through, for one table of the site's
+   * app (`site/form-entry.ts`), written and applied as the person's own act. 422 when the table's columns don't make
+   * one, or the app would not check with it (nothing is kept); 409 while anything else writes.
+   */
+  siteFormEntry(sessionId: string, input: { table: string; writable: readonly string[]; requires: readonly string[] }, by: Actor): Promise<{ applied: boolean; version: { n: number; name: string } | null }>;
+  /**
+   * What the site door serves for this session's site: the published copy where the app is served from (its build),
+   * read as the door reads it, and when it was published (null for a copy published before that was kept). 404
+   * `SITE_UNPUBLISHED` when there is none.
+   */
+  sitePublished(sessionId: string): Promise<{ rev: number; document: SiteDocument; at: string | null }>;
   /**
    * Put the folder back as version `n` was (0: before the session), and apply
    * it. With `record` that is a new version on top; without, it is "put
@@ -213,7 +321,36 @@ export interface Designer {
   buildAndApply(key: string, signal?: AbortSignal): Promise<string[]>;
   /** Whether a session on this connection is held to the operator's dashboard scope (`operator-scope.ts`). */
   scopedConnection(connectionId: string): boolean;
+  /**
+   * What a skin can be made for here (`skin/`): each installed app whose served customer build speaks a skin
+   * contract, the skins installed for it, and the skin sessions made for it.
+   */
+  skinApps(): Promise<SkinApp[]>;
+  /** A skin session's skin: its files (for the preview's draft) and the kit's review of it. */
+  skinState(sessionId: string, opts?: { catalog?: boolean }): Promise<SkinState>;
+  /** Pack a skin session's skin: the shop's own package, or a catalog submission. */
+  packSkin(sessionId: string, kind: 'private' | 'catalog', by: Actor): Promise<PackedSkinReply>;
+  /** The person's own change to a skin's colours (the panel's editor): refused while a turn changes the skin. */
+  setSkinTokens(sessionId: string, patches: { light?: Record<string, string> | undefined; dark?: Record<string, string> | undefined }, by: Actor): Promise<{ left: string[] }>;
+  /**
+   * A skin session still copying one of the app's built-in looks: the look and the contract its preview reads it
+   * against (`skin/copy-look.ts`). Null once it is copied, or for any other skin.
+   */
+  skinLookCopy(sessionId: string): Promise<{ look: import('@adminium/skin-kit').BuiltInLook; contract: import('@adminium/skin-kit').SkinContract } | null>;
+  /** Write the look's copy the person's preview read into the session's skin: refused while a turn changes the skin. */
+  copySkinLook(sessionId: string, copy: LookCopy, by: Actor): Promise<{ losses: string[] }>;
   shutdown(): Promise<void>;
+}
+
+/** An app a skin can be made for, as the Designer lists it. */
+export interface SkinApp {
+  key: string;
+  name: string;
+  contract: string;
+  installed: import('./skin/sources.js').InstalledSkin[];
+  /** The app's built-in looks, as its contract lists them: a skin can start as a copy of one. */
+  looks: { id: string; name: string; author: string }[];
+  sessions: { id: string; title: string; folder: string; updatedAt: number }[];
 }
 
 /** A file as a hand save sends it: its path, its whole text, and the hash it had when the person opened it. */
@@ -231,6 +368,17 @@ export interface SaveResult {
   files: { path: string; hash: string }[];
   /** Why it was not applied: the stage that said no, and its words. */
   problems?: { stage: 'check' | 'build' | 'apply'; lines: string[] };
+}
+
+/** The name a canvas burst's version takes after its number. */
+export const SITE_BURST_LABEL = 'Changed on the canvas';
+
+/** What a canvas burst answers: the document's revision now, the primitives as applied and their inverse, the version it made. */
+export interface SiteOpsResult {
+  rev: number;
+  applied: SitePrimitive[];
+  inverse: SitePrimitive[];
+  version: { n: number; name: string } | null;
 }
 
 /** Words that ask, beyond doubt, for a screen of the app's own: a turn that ends with none is sent back. (A phone number is no screen.) */
@@ -458,12 +606,206 @@ export function createDesigner(host: DesignerHost): Designer {
     if (name !== '' && name !== session.title && name.length <= 80) store.update(session.id, { title: name });
   };
 
-  /** A session on the operator's AI under its dashboard scope: its turns, and the person's own actions in it, are held to it. */
-  const scopedSession = (session: Pick<DesignerSession, 'connectionId'>): boolean => host.operatorScope === true && host.connections.isOperator(session.connectionId);
+  /**
+   * A session on the operator's AI under its dashboard scope: its turns, and the person's own actions in it, are held to
+   * it. Never a site session: the AI the server includes may build simple sites, which carry no code (`site/session.ts`).
+   */
+  const scopedSession = (session: Pick<DesignerSession, 'connectionId' | 'kind'>): boolean => host.operatorScope === true && !isSiteSession(session) && host.connections.isOperator(session.connectionId);
   /** The person's own action in such a session, refused as the scope refuses it in a turn. */
   const refuseScoped = (): never => {
     throw new OffByOperatorError('customerScreensOnOperatorAi', 'operator-ai-scope', SCOPE_OFF_MESSAGE);
   };
+
+  /**
+   * A site session: a new site written blank under a key made from its name, or a site app the folder holds already.
+   * Only where the host turned sites on. Not held to the operator's dashboard scope; a new site is the person's own
+   * start, so what it reaches is kept as an apply keeps it.
+   */
+  async function startSite(start: SiteStart | undefined, connectionId: string, input: CreateSessionInput, by: Actor): Promise<DesignerSession> {
+    const name = (start?.name ?? '').trim();
+    const given = start?.appKey;
+    if ((given === undefined) === (name === '')) throw new ValidationFailedError('A site session says either the new site’s name or the site it works on.', { reason: 'SITE' });
+    let appKey: string;
+    let title: string;
+    if (given !== undefined) {
+      if (appKeyProblem(given) !== null || !existsSync(join(host.root, APPS_DIR, given))) throw new NotFoundError(`There is no app "${given}" in this project.`, { appKey: given });
+      if (!existsSync(workingFile(join(host.root, APPS_DIR, given)))) throw new ConflictError(`apps/${given} has no site.`, 'CONFLICT', { reason: 'NOT_A_SITE' });
+      appKey = given;
+      const manifest = checkApp(host.root, appKey, { version: host.version }).manifest;
+      title = manifest?.name ?? nameFromKey(appKey);
+    } else {
+      if (name.length > 80) throw new ValidationFailedError('A site’s name is at most 80 characters.', { reason: 'NAME' });
+      appKey = keyFromName(host.root, name);
+      writeBlankSite(host.root, { key: appKey, name, version: host.version });
+      // The person's own start: what the new site reaches is what a turn on the operator's AI may keep reaching.
+      recordApplied(host.root, appKey);
+      title = name;
+    }
+    const session = store.create({
+      kind: 'site',
+      site: { appKey },
+      appKey,
+      title: title.slice(0, 80),
+      named: true,
+      target: 'web',
+      connectionId,
+      model: input.model,
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      createdApp: given === undefined,
+    });
+    // What the folder held as the session began: "put the files back" in its first turn returns to the blank site.
+    await host.versions?.snapshot(session).catch((error: unknown) => {
+      host.log('could not record the folder before a Designer session', error);
+    });
+    await host.audit('designer.session.created', by, { sessionId: session.id, appKey, kind: 'site', createdApp: given === undefined });
+    return session;
+  }
+
+  /** Build the folder's apps and apply them, with no turn behind it: what is wrong with `key`, or nothing. */
+  async function buildAndApply(key: string, signal?: AbortSignal): Promise<string[]> {
+    const built = await rebuildApps(project(), { version: host.version, dev: true, ...(signal === undefined ? {} : { signal }) });
+    const app = built.apps.find((candidate) => candidate.key === key);
+    if (app === undefined) return [`apps/${key} was not built.`];
+    if ((app.problems ?? []).length > 0) return app.problems ?? [];
+    const apps = host.projectApps();
+    if (apps === null) return ['This server runs no project apps.'];
+    const result = (await apps.reconcile()).find((candidate) => candidate.key === key);
+    const applied = result !== undefined && (result.state === 'installed' || result.state === 'applied' || result.state === 'unchanged');
+    return applied ? [] : [`It was not applied${result?.stage === undefined ? '' : ` (${result.stage})`}: ${result?.message ?? 'the server did not say why.'}`];
+  }
+
+  /** Remixes waiting on their card, by session: what the person was shown, read again only after a restart. */
+  const asking = new Map<string, PreparedRemix>();
+  const remixDeps = (): RemixDeps => {
+    if (host.remix === undefined) throw new NotFoundError('This Designer remixes no templates.', { reason: 'NO_TEMPLATES' });
+    return { root: host.root, ...host.remix };
+  };
+  /** The keys remixes waiting on their card suggest: another remix suggests none of them. */
+  const askedKeys = (): Set<string> => new Set([...asking.keys()].flatMap((id) => (store.read(id).site?.remix?.state === 'asking' ? [store.read(id).appKey] : [])));
+  /** A remix the template or its package refused, as the page acts on it. */
+  function remixRefusal(error: unknown): unknown {
+    if (!(error instanceof RemixRefused)) return error;
+    switch (error.reason) {
+      case 'NO_CATALOG':
+        return new NotFoundError(error.message, { reason: 'NO_TEMPLATES' });
+      case 'NOT_LISTED':
+        return new NotFoundError(error.message, { reason: 'TEMPLATE_NOT_LISTED' });
+      case 'CATALOG_OFF':
+        return new NotFoundError(error.message, { reason: 'TEMPLATES_OFF' });
+      case 'NEWER':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'REQUIRES_NEWER_ADMINIUM' });
+      case 'UNREACHABLE':
+        return new AppError(502, 'CATALOG_UNREACHABLE', error.message, { reason: 'CATALOG_UNREACHABLE' });
+      case 'REVIEW':
+        return new ValidationFailedError(error.message, { reason: 'TEMPLATE_REVIEW', findings: error.findings.map((finding) => ({ code: finding.code, where: finding.where, words: finding.words })) });
+      case 'KEY':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'KEY' });
+      case 'NAME':
+        return new ValidationFailedError(error.message, { reason: 'NAME' });
+      case 'WRITE':
+        return new ConflictError(error.message, 'CONFLICT', { reason: 'REMIX_WRITE' });
+      default:
+        return new ValidationFailedError(error.message, { reason: 'TEMPLATE_PACKAGE' });
+    }
+  }
+  async function readRemixFor(template: { key: string; version: string }, sessionId: string | null): Promise<PreparedRemix> {
+    const taken = askedKeys();
+    if (sessionId !== null) taken.delete(store.read(sessionId).appKey);
+    try {
+      return await readRemix({ kind: 'catalog', key: template.key, version: template.version }, remixDeps(), taken);
+    } catch (error) {
+      throw remixRefusal(error);
+    }
+  }
+  /** A session waiting on its Remix card; 409 once it was answered. */
+  function askingSession(sessionId: string): DesignerSession & { site: { remix: { key: string; version: string } } } {
+    const session = siteSession(sessionId);
+    const remix = session.site?.remix;
+    if (remix === undefined || remix.state !== 'asking') throw new ConflictError('This remix was already answered.', 'CONFLICT', { reason: 'REMIX_ANSWERED' });
+    return session as DesignerSession & { site: { remix: { key: string; version: string } } };
+  }
+
+  async function startRemix(input: RemixStartInput, by: Actor): Promise<DesignerSession> {
+    if (!sitesEnabled()) throw new NotFoundError('This server does not make sites.', { reason: 'SITES_OFF' });
+    remixDeps();
+    // The session is a site's like any other: on the model the person chose, else the server's own.
+    let connectionId = input.connectionId ?? '';
+    let model = input.model ?? '';
+    if (connectionId === '' || model === '') {
+      const chosen = await host.connections.default().catch(() => null);
+      connectionId = chosen?.connection.id ?? '';
+      model = chosen?.model ?? '';
+    } else if ((await host.connections.find(connectionId)) === null) throw new NotFoundError('There is no such model connection.', { connectionId });
+    const prepared = await readRemixFor(input.template, null);
+    const session = store.create({
+      kind: 'site',
+      site: { appKey: prepared.card.appKey, remix: { state: 'asking', key: prepared.from.key, version: prepared.from.version } },
+      appKey: prepared.card.appKey,
+      title: prepared.card.name.slice(0, 80),
+      named: true,
+      target: 'web',
+      connectionId,
+      model,
+      createdApp: true,
+    });
+    asking.set(session.id, prepared);
+    await host.audit('designer.remix.asked', by, { sessionId: session.id, template: prepared.from.key, version: prepared.from.version });
+    return session;
+  }
+
+  async function answerRemix(sessionId: string, answer: RemixAnswer, by: Actor): Promise<RemixMade | { declined: true }> {
+    const session = askingSession(sessionId);
+    const { key, version } = session.site.remix;
+    if (!answer.accept) {
+      asking.delete(sessionId);
+      store.remove(sessionId);
+      await host.audit('designer.remix.declined', by, { sessionId, template: key, version });
+      return { declined: true };
+    }
+    const deps = remixDeps();
+    const name = (answer.name ?? '').trim();
+    // The catalog is asked again now: a template withdrawn while the card was open is not remixed.
+    const prepared = await readRemixFor({ key, version }, sessionId);
+    const others = askedKeys();
+    others.delete(session.appKey);
+    // The key the card showed, unless it was taken since: then the next free one from the name.
+    const appKey = answer.appKey ?? ((await remixKeyProblem(session.appKey, deps, others)) === null ? session.appKey : await remixKey(name === '' ? prepared.card.name : name, deps, others));
+    if (answer.appKey !== undefined && others.has(answer.appKey)) throw new ConflictError(`Another remix waiting for its answer holds "${answer.appKey}": choose another key.`, 'CONFLICT', { reason: 'KEY' });
+    const hold = runner.hold('start', sessionId);
+    try {
+      hold.announce();
+      try {
+        await writeRemix(prepared, { appKey, name: name === '' ? prepared.card.name : name, addOns: answer.addOns ?? [] }, deps);
+      } catch (error) {
+        throw remixRefusal(error);
+      }
+      asking.delete(sessionId);
+      // The person's own start: what the remix reaches is what a turn on the operator's AI may keep reaching.
+      recordApplied(host.root, appKey);
+      const next = store.update(sessionId, { appKey, site: { appKey, remix: { state: 'done', key, version } }, title: (name === '' ? prepared.card.name : name).slice(0, 80) });
+      const problems = await buildAndApply(appKey, hold.signal);
+      if (problems.length === 0) appliedMarks.set(appKey, appFolderMark(host.root, appKey));
+      // What the folder holds as the session begins: "put the files back" in its first turn returns to the remix.
+      await host.versions?.snapshot(next).catch((error: unknown) => {
+        host.log('could not record the folder after a remix', error);
+      });
+      await host.audit('designer.remix.made', by, { sessionId, appKey, template: key, version, reviewed: prepared.from.reviewed === true, addOns: [...(answer.addOns ?? [])], applied: problems.length === 0 });
+      return { session: store.read(sessionId), appKey, applied: problems.length === 0, problems };
+    } finally {
+      hold.release();
+    }
+  }
+
+  async function remixCard(sessionId: string): Promise<RemixCard> {
+    const session = askingSession(sessionId);
+    let prepared = asking.get(sessionId);
+    if (prepared === undefined) {
+      // Read again after a restart: what the catalog says now, under the key the session holds.
+      prepared = await readRemixFor(session.site.remix, sessionId);
+      asking.set(sessionId, prepared);
+    }
+    return { ...prepared.card, appKey: session.appKey };
+  }
 
   /** Apps whose sample rows are to be added again once they are next applied. */
   const reseeds = new Set<string>();
@@ -480,6 +822,17 @@ export function createDesigner(host: DesignerHost): Designer {
   const ACCESS_WAITS =
     '- The app’s customer screens can read and save nothing yet: nobody has allowed its public access, and only a person can, on the app’s own page in Adminium (Studio → Apps → this app → “Public access”), where the server lists what would open. ' +
     'Nothing in the app’s files changes this, so change nothing for it: tell the person, in a sentence, that this is where they allow it.';
+
+  /** Each site app's folder as its last apply in this process left it, its document aside (`appFolderMark`). */
+  const appliedMarks = new Map<string, string>();
+  /**
+   * Whether all that changed in a site's app since its last apply here is its document: the rest of its folder is as
+   * that apply left it. Never before a first apply in this process (a new site's tables are made by one).
+   */
+  async function documentOnly(session: DesignerSession): Promise<boolean> {
+    const mark = appliedMarks.get(session.appKey);
+    return mark !== undefined && mark === appFolderMark(host.root, session.appKey);
+  }
 
   async function pipeline(session: DesignerSession, handle: TurnHandle, opts: { version?: boolean; askRemovals?: boolean; label?: string; saved?: readonly string[] } = {}): Promise<PipelineResult> {
     const { events, turn } = handle;
@@ -500,6 +853,19 @@ export function createDesigner(host: DesignerHost): Designer {
     if (reachRefusal(host.root, key) !== null || (scopedSession(session) && !scopedNow(host.root) && outsideReachRefusal(host.root, key) !== null)) {
       events.emit(turn, { kind: 'apply', ok: false, state: 'not-applied', stage: 'operator', message: SCOPE_LABEL });
       return { ok: false, version: null };
+    }
+
+    // A site whose only change is its document (its pages, words and theme, its faces): nothing of the manifest moved,
+    // so nothing is built or applied. The build's preview copy is brought up to date, and the version is saved.
+    if (isSiteSession(session) && (await documentOnly(session))) {
+      mirrorSiteFiles(host.root, key);
+      if (opts.version === false || host.versions == null) return { ok: true, version: null };
+      const version = await host.versions.commit(session, opts.label);
+      if (version !== null) {
+        store.update(session.id, { version: version.n });
+        events.emit(turn, { kind: 'version', n: version.n, name: version.name });
+      }
+      return { ok: true, version };
     }
 
     // In a turn: a picture the person placed is never taken off its screen without their word.
@@ -566,6 +932,8 @@ export function createDesigner(host: DesignerHost): Designer {
 
     // What the app allows now is what the next apply in a session of outside words is compared with.
     writeApplied(host.root, key, currentSnapshot(host.root, key));
+    // A site's folder as applied: a later change of its document alone needs no apply.
+    if (isSiteSession(session)) appliedMarks.set(key, appFolderMark(host.root, key));
     // And what it reaches of the public, what a turn on the operator's AI may keep reaching.
     recordApplied(host.root, key);
     // An apply that changes nothing says nothing about its pages: what the last real one said still holds.
@@ -623,7 +991,8 @@ export function createDesigner(host: DesignerHost): Designer {
   const sights = createSights();
   const SIGHT_FILE = /^the (staff|customer) page as it shows\.jpg$/;
 
-  const runner = createDesignerRunner({
+  const skinContractOf = host.skinContractOf ?? (() => Promise.resolve(null));
+  const runner = createDesignerRunner(skinAware(siteAware({
     store,
     // A session worked in while versions were off gets its folder recorded as it stands, before this turn touches it.
     beforeLaterTurn: async (session) => {
@@ -678,6 +1047,13 @@ export function createDesigner(host: DesignerHost): Designer {
     ...(host.attachments === undefined ? {} : { attachments: host.attachments }),
     ...(host.windowOf === undefined ? {} : { windowOf: host.windowOf }),
     tools: (session) => host.tools?.(session) ?? [],
+    // A node the person selected on a site's canvas: from the working copy, its words quoted (a template's fenced).
+    selectedNote: (session, selected) => {
+      if (!isSiteSession(session)) return { refused: 'not-a-site' };
+      const read = readWorkingSite(host.root, session.appKey);
+      const note = read.ok ? selectedNote(read.document, selected) : null;
+      return note === null ? { refused: 'gone' } : { note };
+    },
     prompt: async (session, messages, opts) => host.prompt?.(session, messages, opts) ?? { system: 'You are Adminium Designer.', messages },
     pipeline: (session, handle) => pipeline(session, handle),
     problems: (session) => [
@@ -687,6 +1063,13 @@ export function createDesigner(host: DesignerHost): Designer {
       // A page the server wrote with nothing in it is as unfinished as an error.
       ...(pageWarnings.get(session.appKey) ?? []).map((warning) => `- ${warning} (the page was made empty: fix it or make it a "page-crud")`),
       ...(accessWarnings.get(session.appKey) ?? []).map((warning) => `- ${warning} The customer screen is refused what access.json now grants there: change the entry so the server takes it, or tell the person what is left for them.`),
+      // A site with something that stops its Publish is unfinished too (the app's own errors are said above; the
+      // release it asks for is not the model's to change).
+      ...(isSiteSession(session)
+        ? checkSite(host.root, session.appKey, { version: host.version })
+            .blocking.filter((finding) => finding.code !== 'app' && finding.code !== 'release')
+            .map((finding) => `- the site · ${finding.where} · ${finding.words}`)
+        : []),
     ],
     advice: (session) => {
       const manifest = checkApp(host.root, session.appKey, { version: host.version }).manifest;
@@ -817,7 +1200,7 @@ export function createDesigner(host: DesignerHost): Designer {
     auditCard: (sessionId, by, detail) => host.audit('designer.card.answered', by, { sessionId, ...detail }),
     log: host.log,
     ...(host.holdCapMs === undefined ? {} : { holdCapMs: host.holdCapMs }),
-  });
+  }), { pipeline: (session, handle) => skinPipeline(host.root, session, handle, skinContractOf, { rendered: skinRenderedReports }) }));
 
   /** The turn a person's own action stands in for: no turn at all, its events marked so, and nobody to ask. */
   const outsideATurn = (session: DesignerSession, by: Actor, signal: AbortSignal, events: EventLog = personLog(runner.events(session.id))): TurnHandle => ({
@@ -827,6 +1210,34 @@ export function createDesigner(host: DesignerHost): Designer {
     signal,
     ask: () => Promise.reject(new Error('nothing is asked outside a turn')),
   });
+  /**
+   * A session whose app's folder a person's own action works on: never a skin session, whose app is a marketplace
+   * app's and is not in the folder (its skin is in `skins/`, and has actions of its own).
+   */
+  function appSession(sessionId: string): DesignerSession {
+    const session = store.read(sessionId);
+    if (session.kind === 'skin') throw new ConflictError('This is a skin’s session: its files are the skin’s, not an app’s.', 'CONFLICT', { reason: 'SKIN_SESSION' });
+    return session;
+  }
+  /** A site session, on a server that has sites; 404 for one that has none, 409 for a session that is no site's. */
+  function siteSession(sessionId: string): DesignerSession {
+    if (!sitesEnabled()) throw new NotFoundError('This server has no sites.', { reason: 'SITES_OFF' });
+    const session = store.read(sessionId);
+    if (!isSiteSession(session)) throw new ConflictError('This session is not a site’s.', 'CONFLICT', { reason: 'NOT_A_SITE' });
+    return session;
+  }
+  /**
+   * A save the document refused, as the canvas acts on it: a stale revision, or an operation whose target is gone, is a
+   * conflict naming the revision now (the canvas reloads); anything else is a bad save, with where and why.
+   */
+  function siteRefusal(refusal: SiteSaveRefusal): Error {
+    const at = { ...(refusal.rev === null ? {} : { rev: refusal.rev }), ...(refusal.op === undefined ? {} : { op: refusal.op }) };
+    if (refusal.code === 'rev') return new ConflictError('The site changed since you opened it. Reload it.', 'CONFLICT', { reason: 'SITE_REV', ...at });
+    if (refusal.code === 'gone') return new ConflictError('A part this change names is not on the site any more. Reload it.', 'CONFLICT', { reason: 'SITE_GONE', message: refusal.message, ...at });
+    if (refusal.code === 'missing') return new NotFoundError('This site has no document.', { reason: 'SITE_MISSING' });
+    if (refusal.code === 'unreadable') return new ConflictError('The site’s document does not read.', 'CONFLICT', { reason: 'SITE_UNREADABLE', ...(refusal.problems === undefined ? {} : { problems: refusal.problems }) });
+    return new ValidationFailedError(`This change was not saved: ${refusal.message}.`, { reason: 'SITE_OPS', code: refusal.code, message: refusal.message, ...at, ...(refusal.problems === undefined ? {} : { problems: refusal.problems }) });
+  }
   const jailOf = (appKey: string) => createJail(host.root, appKey);
   const editable = (appKey: string) => listEditable(host.root, appKey, { look: lookOf(appKey) !== null });
 
@@ -840,7 +1251,7 @@ export function createDesigner(host: DesignerHost): Designer {
   const needsName = (session: DesignerSession): boolean => session.createdApp && session.named !== true && session.version === null && stillBare(session.appKey);
 
   async function restore(sessionId: string, n: number, opts: { record: boolean; by: Actor }): Promise<{ version: { n: number; name: string } | null; applied: boolean }> {
-    const session = store.read(sessionId);
+    const session = appSession(sessionId);
     // The folder is taken before anything is awaited: a turn, a save or a style change cannot begin under this.
     const hold = runner.hold('restore', session.id);
     try {
@@ -897,22 +1308,22 @@ export function createDesigner(host: DesignerHost): Designer {
   const outsideAnswers = new Map<string, { turn: number; answers: Map<string, boolean> }>();
 
   /**
-   * In a session that holds words from outside (a site template, a Figma frame), what the app would
+   * In a session that holds words from outside (an HTML site, a Figma frame), what the app would
    * newly let strangers do, or its pages reach, is asked before it goes live: once a turn for each.
    * Null when nothing stands in the way; else what the model is to take out.
    */
-  /** Whether a session or its app holds words from outside: a site template or a Figma design attached, or an app built from a template. */
+  /** Whether a session or its app holds words from outside: an HTML site or a Figma design attached, or an app built from a template. */
   const holdsOutsideWords = (session: DesignerSession): boolean => {
     const files = host.attachments?.list(session.id) ?? [];
     if (files.some((entry) => entry.kind === 'site' || entry.kind === 'html' || entry.kind === 'css' || entry.source === 'figma')) return true;
-    return readTemplatePlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
+    return readHtmlPlan(host.root, session.appKey) !== null || (readLook(host.root, session.appKey)?.templateSides ?? []).length > 0;
   };
 
   /** Changes said in a line for the model: the first twelve, and how many more. */
   const changeLines = (changes: readonly { line: string }[]): string => `${changes.slice(0, 12).map((change) => change.line).join('; ')}${changes.length > 12 ? `; and ${String(changes.length - 12)} more` : ''}`;
 
   /**
-   * In a session that holds words from outside (a site template, a Figma frame), what the app would
+   * In a session that holds words from outside (an HTML site, a Figma frame), what the app would
    * newly let strangers do, or its pages reach, is asked before it goes live: once a turn for each.
    * Outside a turn nothing can be asked, so a change not yet allowed keeps the app from being applied.
    * Null when nothing stands in the way; else what is to be taken out.
@@ -921,7 +1332,7 @@ export function createDesigner(host: DesignerHost): Designer {
     if (!holdsOutsideWords(session)) return null;
     const key = session.appKey;
     // What the person approved on the template's plan is not asked again: only what goes beyond it.
-    const plan = readTemplatePlan(host.root, key);
+    const plan = readHtmlPlan(host.root, key);
     const now = currentSnapshot(host.root, key);
     const changes = outsideChanges(host.root, key, withApproved(readApplied(host.root, key), now, plan === null ? undefined : approvedAll(plan), pageTables(host.root, key)), now);
     if (changes.length === 0) return null;
@@ -1006,7 +1417,7 @@ export function createDesigner(host: DesignerHost): Designer {
     pipeline,
     needsName,
     async nameApp(sessionId, given) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const name = given.replace(/\s+/g, ' ').trim();
       if (name === '' || name.length > 40 || name.split(' ').length > 4) throw new ValidationFailedError('A name is one to four words, 40 characters at most: what the business would call it.', { reason: 'NAME' });
       if (!needsName(session)) throw new ConflictError('The app already has its name and its files: its key stays as it is.', 'CONFLICT', { reason: 'ALREADY_NAMED' });
@@ -1029,7 +1440,12 @@ export function createDesigner(host: DesignerHost): Designer {
       await host.audit('designer.app.named', null, { sessionId: session.id, appKey: key, was: session.appKey });
       return { key, name };
     },
+    startRemix,
+    remixCard,
+    answerRemix,
     async createSession(input, by) {
+      // Said before anything else: a server without sites has no such thing to start.
+      if (input.kind === 'site' && !sitesEnabled()) throw new ValidationFailedError('This server does not make sites.', { reason: 'SITES_OFF' });
       if (!(DESIGNER_TARGETS as readonly string[]).includes(input.target)) {
         throw new ValidationFailedError('Choose what to build for: auto, dashboard or web.', { reason: 'TARGET' });
       }
@@ -1049,6 +1465,27 @@ export function createDesigner(host: DesignerHost): Designer {
         throw new ConflictError(`This model cannot build: ${verdict.message}`, 'CONFLICT', { reason: 'MODEL_CANNOT_BUILD', why: verdict.reason });
       }
 
+      if (input.kind === 'skin') {
+        if (input.skin === undefined) throw new ValidationFailedError('A skin session says which app the skin is for and what it is called.', { reason: 'SKIN' });
+        // A skin is what customers see: never on the operator's AI held to dashboards.
+        if (host.operatorScope === true && host.connections.isOperator(connection.id)) refuseScoped();
+        const skin = await startSkin(host.root, input.skin, skinContractOf, by, host.skinSources);
+        const session = store.create({
+          kind: 'skin',
+          skin,
+          appKey: skin.app,
+          title: input.skin.name.trim().slice(0, 80),
+          named: true,
+          target: 'web',
+          connectionId: connection.id,
+          model: input.model,
+          ...(input.effort === undefined ? {} : { effort: input.effort }),
+          createdApp: false,
+        });
+        await host.audit('designer.session.created', by, { sessionId: session.id, appKey: skin.app, kind: 'skin', skin: skin.folder });
+        return session;
+      }
+      if (input.kind === 'site') return startSite(input.site, connection.id, input, by);
       let appKey = input.appKey;
       let createdApp = false;
       if (appKey === undefined) {
@@ -1088,11 +1525,13 @@ export function createDesigner(host: DesignerHost): Designer {
     },
     restore,
     async listFiles(sessionId) {
-      const session = store.read(sessionId);
+      // A skin session's files are drawn by its own panel.
+      if (store.read(sessionId).kind === 'skin') return { groups: [], busy: runner.busy()?.kind ?? null, version: null };
+      const session = appSession(sessionId);
       return { groups: groupFiles(await editable(session.appKey)), busy: runner.busy()?.kind ?? null, version: session.version };
     },
     async readFile(sessionId, path) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const listed = (await editable(session.appKey)).find((file) => file.path === path);
       // Not there and not allowed are one answer: the list is the only thing a path is held against.
       if (listed === undefined) throw new NotFoundError('That is not a file of this app that can be opened here.', { path: path.slice(0, 300) });
@@ -1102,7 +1541,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return { path, content: bytes.toString('utf8'), hash: await hashOf(bytes) };
     },
     async searchFiles(sessionId, query, opts) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const jail = jailOf(session.appKey);
       const files: { path: string; hash: string; hits: SearchHit[] }[] = [];
       let more = false;
@@ -1132,7 +1571,7 @@ export function createDesigner(host: DesignerHost): Designer {
     async saveFiles(sessionId, files, by) {
       // A hand save is an upload of files: not while the operator keeps uploads to the Designer off (`trial/own-code.ts`).
       refuseOwnCode('designerUploads');
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       const key = session.appKey;
       if (files.length === 0 || files.length > FILES_SAVED_MAX) throw new ValidationFailedError(`A save holds 1 to ${String(FILES_SAVED_MAX)} files.`, { reason: 'FILES' });
       if (new Set(files.map((file) => file.path)).size !== files.length) throw new ValidationFailedError('A save names each file once.', { reason: 'FILES' });
@@ -1142,7 +1581,7 @@ export function createDesigner(host: DesignerHost): Designer {
         // An app that still waits for its name is moved to another folder when it gets one: nothing is saved into it before.
         if (needsName(session)) throw new ConflictError('The app has no name yet. Send the Designer a message first.', 'CONFLICT', { reason: 'APP_UNNAMED' });
 
-        // A session on the operator's AI builds dashboards: a customer side, the phone app or a site template is not saved from it.
+        // A session on the operator's AI builds dashboards: a customer side, the phone app or an HTML site is not saved from it.
         if (scopedSession(session) && files.some((file) => customerFacingPath(file.path))) refuseScoped();
 
         // 1. The list, made now: a path that is not on it is not saved, and neither is anything else of this save.
@@ -1295,6 +1734,105 @@ export function createDesigner(host: DesignerHost): Designer {
         hold.release();
       }
     },
+    siteDocument(sessionId) {
+      const session = siteSession(sessionId);
+      const read = readWorkingSite(host.root, session.appKey);
+      if (!read.ok) throw siteRefusal(read);
+      return { rev: read.document.rev, document: read.document, published: publishedRev(host.root, session.appKey) };
+    },
+    siteEntries(sessionId) {
+      const session = siteSession(sessionId);
+      return { appKey: session.appKey, entries: siteEntryTables(host.root, session.appKey) };
+    },
+    async saveSiteOps(sessionId, save, by) {
+      const session = siteSession(sessionId);
+      if (save.ops.length === 0) throw new ValidationFailedError('A save holds at least one operation.', { reason: 'SITE_OPS', code: 'save' });
+      // One writer at a time: refused at once while a turn runs or anything else holds the folder. Never announced: a
+      // burst is short, and the pages are told what it changed by the `site-ops` event.
+      const hold = runner.hold('site', session.id);
+      try {
+        const saved = saveSite(host.root, session.appKey, { baseRev: save.baseRev, ops: save.ops }, { writer: 'person', ...(save.undo === true ? { undo: true } : {}) });
+        if (!saved.ok) throw siteRefusal(saved);
+        // One version per burst. A document change moves nothing of the manifest: no check, no build, no apply.
+        const version =
+          (await host.versions?.commit(store.read(session.id), SITE_BURST_LABEL).catch((error: unknown) => {
+            host.log('could not record a version of a site change', error);
+            return null;
+          })) ?? null;
+        if (version !== null) store.update(session.id, { version: version.n });
+        personLog(runner.events(session.id)).emit(store.read(session.id).turns, siteOpsEvent(saved, { ai: false, version }));
+        await host.audit('designer.site.saved', by, { sessionId, appKey: session.appKey, rev: saved.rev, ops: saved.applied.length, version: version?.n ?? null, undo: save.undo === true });
+        return { rev: saved.rev, applied: saved.applied, inverse: saved.inverse, version };
+      } finally {
+        hold.release();
+      }
+    },
+    siteRendered(sessionId, report) {
+      const session = siteSession(sessionId);
+      siteRenderedReports.put(session.id, { at: Date.now(), ...report });
+    },
+    async publishSite(sessionId, input, by) {
+      const session = siteSession(sessionId);
+      // One writer at a time: a turn or a save cannot change the working copy while it is checked and copied.
+      const hold = runner.hold('site', session.id);
+      try {
+        const read = readWorkingSite(host.root, session.appKey);
+        if (!read.ok) throw siteRefusal(read);
+        const rev = read.document.rev;
+        if (input.rev !== rev) throw new ConflictError('The site changed since you looked. Check it again before you publish.', 'CONFLICT', { reason: 'SITE_REV', rev });
+        const verdict = checkSite(host.root, session.appKey, { version: host.version });
+        if (verdict.rev !== rev) throw new ConflictError('The site changed since you looked. Check it again before you publish.', 'CONFLICT', { reason: 'SITE_REV', ...(verdict.rev === null ? {} : { rev: verdict.rev }) });
+        if (verdict.blocking.length > 0) throw new ValidationFailedError('The site can’t be published yet: some things must be fixed first.', { reason: 'SITE_CHECK', rev, blocking: verdict.blocking, advice: verdict.advice });
+        publishWorkingSite(host.root, session.appKey, { rev, at: new Date() });
+        personLog(runner.events(session.id)).emit(store.read(session.id).turns, { kind: 'site-published', rev });
+        await host.audit('designer.site.published', by, { sessionId, appKey: session.appKey, rev });
+        host.publicChanged?.();
+        return { published: { rev } };
+      } finally {
+        hold.release();
+      }
+    },
+    async siteFormEntry(sessionId, input, by) {
+      const session = siteSession(sessionId);
+      const key = session.appKey;
+      const table = siteTableFile(host.root, key, input.table);
+      if (table === null) throw new NotFoundError('This site’s app has no such table.', { reason: 'SITE_TABLE', table: input.table });
+      const made = siteFormEntry(table, input.writable, input.requires);
+      if (!made.ok) throw new ValidationFailedError(made.problem, { reason: 'SITE_FORM_ENTRY' });
+      const hold = runner.hold('site', session.id);
+      try {
+        hold.announce();
+        const access = join(appDir(host.root, key), 'manifest', 'access.json');
+        const was = existsSync(access) ? readFileSync(access) : null;
+        const errorsOf = (): Set<string> => new Set(checkApp(host.root, key, { version: host.version }).findings.filter((finding) => finding.level === 'error').map((finding) => `${finding.file} · ${finding.path} · ${finding.message}`));
+        const before = errorsOf();
+        let current: unknown = null;
+        try {
+          current = was === null ? null : (JSON.parse(was.toString('utf8')) as unknown);
+        } catch {
+          throw new ConflictError('The app’s access file does not read: ask the Designer to check the app.', 'CONFLICT', { reason: 'SITE_ACCESS' });
+        }
+        writeFileSync(access, `${JSON.stringify(withFormEntry(current, made.entry), null, 2)}\n`);
+        const added = [...errorsOf()].filter((error) => !before.has(error));
+        if (added.length > 0) {
+          if (was === null) rmSync(access, { force: true });
+          else writeFileSync(access, was);
+          throw new ValidationFailedError('The app would not check with this form’s entry: nothing was changed.', { reason: 'SITE_FORM_ENTRY', errors: added.slice(0, 12) });
+        }
+        const handle = outsideATurn(store.read(session.id), by, hold.signal);
+        const verdict = await pipeline(store.read(session.id), handle, { askRemovals: false, label: `Form: writes into ${input.table}` });
+        await host.audit('designer.site.form-entry', by, { sessionId, appKey: key, table: input.table, writable: made.entry['writable'], applied: verdict.ok, version: verdict.version?.n ?? null });
+        return { applied: verdict.ok, version: verdict.version };
+      } finally {
+        hold.release();
+      }
+    },
+    async sitePublished(sessionId) {
+      const session = siteSession(sessionId);
+      const document = await publishedSite(appBuildDir(host.root, session.appKey));
+      if (document === null) throw new NotFoundError('This site is not published yet.', { reason: 'SITE_UNPUBLISHED' });
+      return { rev: document.rev, document, at: publishedStamp(host.root, session.appKey, document.rev) };
+    },
     lookOf,
     publicLook,
     reseedAfterApply: (appKey) => void reseeds.add(appKey),
@@ -1306,7 +1844,7 @@ export function createDesigner(host: DesignerHost): Designer {
     },
     styles: () => listDesignSkills(host.root, stylesDir),
     async setLook(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       // The folder is taken before anything is awaited: a turn, a save or going back cannot begin under this.
       const hold = runner.hold('style', session.id);
       try {
@@ -1335,20 +1873,73 @@ export function createDesigner(host: DesignerHost): Designer {
         hold.release();
       }
     },
-    scopedConnection: (connectionId) => scopedSession({ connectionId }),
-    async buildAndApply(key, signal) {
-      const built = await rebuildApps(project(), { version: host.version, dev: true, ...(signal === undefined ? {} : { signal }) });
-      const app = built.apps.find((candidate) => candidate.key === key);
-      if (app === undefined) return [`apps/${key} was not built.`];
-      if ((app.problems ?? []).length > 0) return app.problems ?? [];
-      const apps = host.projectApps();
-      if (apps === null) return ['This server runs no project apps.'];
-      const result = (await apps.reconcile()).find((candidate) => candidate.key === key);
-      const applied = result !== undefined && (result.state === 'installed' || result.state === 'applied' || result.state === 'unchanged');
-      return applied ? [] : [`It was not applied${result?.stage === undefined ? '' : ` (${result.stage})`}: ${result?.message ?? 'the server did not say why.'}`];
-    },
-    picturesOf(sessionId) {
+    skinState: (sessionId, opts) => skinState(host.root, store.read(sessionId), skinContractOf, { ...opts, sources: host.skinSources, publicApi: host.publicApiState }),
+    async setSkinTokens(sessionId, patches, by) {
       const session = store.read(sessionId);
+      const target = session.skin;
+      if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+      const busy = runner.busy();
+      if (busy !== null) throw new ConflictError('The skin is being changed. Try again in a moment.', 'CONFLICT', { reason: busy.kind === 'turn' ? 'TURN_RUNNING' : 'DESIGNER_BUSY', busy: busy.kind });
+      const contract = await skinContractOf(target.app).catch(() => null);
+      if (contract === null) throw new ConflictError(`${target.app} serves no skin contract here now.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT' });
+      const jail = createSkinJail(host.root, target.folder);
+      const done = patchSkinTokens(host.root, target.folder, contract, { light: patches.light ?? {}, dark: patches.dark ?? {} }, (content) => jail.write(`${jail.root}/skin.json`, content));
+      if ('refused' in done) throw new ValidationFailedError(done.refused[0] ?? 'Give the colours to change.', { reason: 'SKIN_TOKENS', problems: done.refused });
+      await host.audit('designer.skin.colours', by, { sessionId, appKey: session.appKey, tokens: [...Object.keys(patches.light ?? {}), ...Object.keys(patches.dark ?? {})] });
+      return { left: done.left.map((problem) => `${problem.path}: ${problem.message}`) };
+    },
+    async skinLookCopy(sessionId) {
+      const session = store.read(sessionId);
+      if (session.kind !== 'skin' || !copyingLook(session.skin)) return null;
+      const contract = await skinContractOf(session.skin.app).catch(() => null);
+      const look = builtInLookOf(contract, session.skin.from.look);
+      return contract === null || look === null ? null : { look, contract };
+    },
+    async copySkinLook(sessionId, copy, by) {
+      const session = store.read(sessionId);
+      const target = session.skin;
+      if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+      if (target.from.kind !== 'built-in') throw new ValidationFailedError('This skin was not started as a copy of a built-in look.', { reason: 'NOT_A_LOOK_COPY' });
+      if (!copyingLook(target)) throw new ConflictError('This look was copied already: the skin is yours to change now.', 'CONFLICT', { reason: 'LOOK_COPIED' });
+      const busy = runner.busy();
+      if (busy !== null) throw new ConflictError('The skin is being changed. Try again in a moment.', 'CONFLICT', { reason: busy.kind === 'turn' ? 'TURN_RUNNING' : 'DESIGNER_BUSY', busy: busy.kind });
+      const contract = await skinContractOf(target.app).catch(() => null);
+      if (contract === null) throw new ConflictError(`${target.app} serves no skin contract here now.`, 'CONFLICT', { reason: 'NO_SKIN_CONTRACT' });
+      const look = builtInLookOf(contract, target.from.look);
+      if (look === null) throw new ConflictError(`${target.app} no longer lists the look ${target.from.look}.`, 'CONFLICT', { reason: 'NO_SUCH_LOOK' });
+      const from = writeLookCopy(host.root, target, look, contract, copy, { author: skinAuthor(by) });
+      store.update(sessionId, { skin: { ...target, from } });
+      await host.audit('designer.skin.look-copied', by, { sessionId, appKey: session.appKey, look: look.id, files: Object.keys(copy.files).length, losses: from.losses?.length ?? 0 });
+      return { losses: from.losses ?? [] };
+    },
+    async packSkin(sessionId, kind, by) {
+      const session = store.read(sessionId);
+      const packed = await packSkin(host.root, session, kind, skinContractOf, host.skinSources);
+      await host.audit('designer.skin.packed', by, { sessionId, appKey: session.appKey, kind, key: packed.key, version: packed.version });
+      return packed;
+    },
+    async skinApps() {
+      const apps = (await host.installedApps?.().catch(() => [])) ?? [];
+      const sessions = store.list().filter((session) => session.kind === 'skin');
+      const out: SkinApp[] = [];
+      for (const app of apps) {
+        const contract = await skinContractOf(app.key).catch(() => null);
+        if (contract === null) continue;
+        out.push({
+          key: app.key,
+          name: app.name,
+          contract: contract.contract,
+          installed: (await host.skinSources?.installed(app.key).catch(() => [])) ?? [],
+          looks: (contract.looks ?? []).map((look) => ({ id: look.id, name: look.name, author: look.author })),
+          sessions: sessions.filter((session) => session.appKey === app.key).map((session) => ({ id: session.id, title: session.title, folder: session.skin?.folder ?? '', updatedAt: session.updatedAt })),
+        });
+      }
+      return out;
+    },
+    scopedConnection: (connectionId) => scopedSession({ connectionId }),
+    buildAndApply,
+    picturesOf(sessionId) {
+      const session = appSession(sessionId);
       const base = `/api/v1/designer/sessions/${session.id}`;
       const state = picturesState(host.root, session.appKey, {
         sessionId: session.id,
@@ -1366,7 +1957,7 @@ export function createDesigner(host: DesignerHost): Designer {
       };
     },
     applyPictures(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       // The same Apply sent again (a page that timed out and asked again) gets the first one's answer.
       const kept = appliedPictures.get(session.id) ?? new Map<string, Promise<PicturesApplied>>();
       appliedPictures.set(session.id, kept);
@@ -1380,7 +1971,7 @@ export function createDesigner(host: DesignerHost): Designer {
       return work;
     },
     async undoPictures(sessionId, input, by) {
-      const session = store.read(sessionId);
+      const session = appSession(sessionId);
       if (session.version !== input.from) throw new ConflictError('The app changed since these pictures were applied. Go back from the versions instead.', 'CONFLICT', { reason: 'PICTURES_CHANGED' });
       const back = await restore(session.id, input.to, { record: true, by });
       personLog(runner.events(session.id)).emit(store.read(session.id).turns, { kind: 'pictures-undone', to: input.to });

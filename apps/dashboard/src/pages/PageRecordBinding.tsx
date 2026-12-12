@@ -62,6 +62,7 @@ import {
   type FileDto,
 } from '../files/api.js';
 import { pictureChooser } from '../files/pictureChooser.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { getI18nInstance, t, useWordsRevision } from '../i18n/t.js';
 import { formatStamp } from '../team/teamApi.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
@@ -127,6 +128,8 @@ export function PageRecordBinding({
   tableLabelPlural,
   removalReason,
 }: PageTemplateProps) {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   const crud = adapters.crud;
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const queryClient = useQueryClient();

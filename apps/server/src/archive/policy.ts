@@ -57,6 +57,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_visits',
   // What each source of a lead source add-on was asked today: never set back by a file.
   'adminium_source_days',
+  // How many messages of a capped outbox producer each install let go today: never set back by a file.
+  'adminium_outbox_day_counts',
   // A carrier's rates for one order, good for an hour and sealed to this server's secret: an old one must never come back.
   'adminium_shipping_quotes',
   // A sign-in in progress and a one-time connect link: another copy of this server must not finish or open them.
@@ -66,6 +68,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_calendar_feeds',
   // Push channels: their secrets are this server's, and a copy must not answer for them.
   'adminium_calendar_channels',
+  // The server operator's verdicts on uploaded packages: never a file's word. A restore holds each package again.
+  'adminium_package_reviews',
 ];
 
 /** Staff API keys and the public API's keys. */

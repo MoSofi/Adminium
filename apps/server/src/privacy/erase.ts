@@ -14,7 +14,8 @@
  *     taken back (the public door's address watch, told the address is gone);
  *  3. their consent rows are deleted, by their rows and by the address under
  *     every key version (no log row is written for the consent column the
- *     erasure empties: it is the log that goes);
+ *     erasure empties: it is the log that goes), and so are their ticks held
+ *     for a click in a mail (`people/confirm-tick.ts`), counted apart;
  *  4. their campaign sends lose the address and the name, campaign runs'
  *     failure lists their entries, and a send's reason or a job's last error
  *     that holds the address is emptied; their downloads
@@ -68,7 +69,9 @@
  * of a table the law keeps (an invoice), the documents and payments Adminium
  * keeps, the stores kept for a set time, and the do-not-email entry.
  */
-import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+
+import { addressKey, hashAddress } from '../public-api/claim-code.js';
 import { recordKept } from '../retention/holds.js';
 
 import type { ConsentService } from '../consent/index.js';
@@ -89,6 +92,7 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import { eraseChatRows, findChatRows, type TheirRow } from './chat-transcripts.js';
 import { eraseFoundPeopleRows, findFoundPeopleRows, type FoundPersonRows } from './found-people.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { eraseCustomerActivity, findCustomerActivity } from './customer-activity.js';
 import { erasePageVisits, findPageVisits } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
 import type { AnswerFilesRemover } from '../forms/answers.js';
@@ -144,6 +148,8 @@ function onlyTheseRows(found: PersonRows, rows: readonly TheirRow[]): PersonRows
   const databases = found.databases
     .map((database) => ({
       ...database,
+      // Their own rows alone: no copy, so none reached through a parent either.
+      chainLinks: [],
       sources: database.sources
         .filter((source) => source.kind === 'people')
         .map((source) => ({ ...source, rows: source.rows.filter((row) => wanted.has(`${source.connectionId}\u0000${source.table.id}\u0000${row.key}`)) }))
@@ -223,7 +229,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -304,6 +310,8 @@ function copyLinks(rows: PersonRows): CopyLink[] {
       }
       for (const link of byLink.values()) out.push({ connectionId: source.connectionId, copyTable: link.table, via: link.via, columns: link.columns, parentTable: source.table.id, parentKeys });
     }
+    // A copy reached through a parent of theirs: removed while it linked to that parent (an order line off their order).
+    out.push(...(database.chainLinks ?? []));
   }
   return out;
 }
@@ -419,6 +427,14 @@ async function consentIds(consent: ConsentService, address: string, people: read
   return ids.size;
 }
 
+/** Their ticks held for a click in a mail: by the address, and by each of their rows, as the erasure deletes them. */
+async function heldTickIds(consent: ConsentService, address: string, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
+  const ids = new Set<string>();
+  if (byAddress) for (const one of await consent.confirmations.listFor({ address })) ids.add(one.id);
+  for (const row of people) for (const one of await consent.confirmations.listFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } })) ids.add(one.id);
+  return ids.size;
+}
+
 /** What an erasure of this address would do, and what it would leave (nothing is written). */
 export async function previewErasure(deps: EraseDeps, rawAddress: string, scope?: EraseScope): Promise<ErasePreview> {
   return previewTarget(deps, searchAddress(rawAddress), undefined, scope);
@@ -472,10 +488,16 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const texts = deps.texts === undefined ? null : await countTexts(deps, deps.texts, rows, phone, whole);
   const consent = (await consentIds(deps.consent, address, people, byAddress)) + (texts?.consentRows ?? 0);
   if (consent > 0) goes.push({ kind: 'consent', count: consent });
+  const ticks = await heldTickIds(deps.consent, address, people, byAddress);
+  if (ticks > 0) goes.push({ kind: 'consent-confirmations', count: ticks });
   const textRecords = (texts?.inboundEvents ?? 0) + (texts?.deliveries ?? 0) + (texts?.marketing ?? 0) + (texts?.conversations ?? 0);
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
-  const visits = byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0;
+  // "Pages they saw": by the address, and what they looked at signed in, by their rows.
+  const visits = (byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0) + (await findCustomerActivity(deps.meta, theirRows(rows))).length;
   if (visits > 0) goes.push({ kind: 'page-visits', count: visits });
+  // Their invitations to customer surfaces, by the address alone.
+  const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
+  if (invites > 0) goes.push({ kind: 'surface-invites', count: invites });
   const sends = (await campaignSendIds(deps.meta, address, people, byAddress)).length;
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
   // Every row of theirs, a kept one too: an order the law keeps stays, and its label is not that record.
@@ -583,10 +605,18 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
 
-  // 3. Their consent rows.
+  // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
+  let ticks = whole ? await consent.confirmations.deleteFor({ address }) : 0;
+  for (const row of people) ticks += await consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
+  if (ticks > 0) counts['consent-confirmations'] = ticks;
   let deleted = whole ? await consent.deleteForPerson({ address }) : 0;
   for (const row of people) deleted += await consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
   counts['consent'] = deleted;
+  // Invitations to a customer surface's group: the address goes off every list it was on.
+  if (whole) {
+    const invites = await surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address));
+    if (invites > 0) counts['surface-invites'] = invites;
+  }
 
   // 4. Campaign sends, downloads, files on their rows.
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());
@@ -664,6 +694,9 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     const gone = await erasePageVisits(meta, deps.secret, address);
     if (gone.visits > 0 || gone.visitors > 0) Object.assign(counts, { 'page-visits': gone.visits, visitors: gone.visitors });
   }
+  // What they looked at signed in as a customer, kept under their rows: with the rows.
+  const looks = await eraseCustomerActivity(meta, theirRows(rows));
+  if (looks > 0) counts['customer-activity'] = looks;
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
   if (deps.calendars !== undefined) {
     const told = await deps.calendars

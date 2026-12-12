@@ -16,7 +16,7 @@ the only correct install spec (`npx @adminiumjs/adminium`); the binary it
 installs is `adminium`. The unscoped npm name `adminium` is an unrelated
 third-party package, so never run `npx adminium`.
 
-On a server, add the version (`npx @adminiumjs/adminium@0.3.81 start`). Without
+On a server, add the version (`npx @adminiumjs/adminium@0.3.99 start`). Without
 one, npx installs any newer release it finds, and with no terminal attached it
 does so without asking. See
 [A VPS without Docker](/self-hosting/vps/) for a pinned install under systemd,
@@ -144,6 +144,7 @@ instance. Its pages and schema customizations are written to `pages/` and
 | `--no-git` | | Do not start a git repository |
 | `--package-manager <name>` | the one running `new` | `npm`, `pnpm`, `yarn` or `bun` |
 | `--import <folder>` | | Copy the instance in this data folder into the project first |
+| `--from <template>` | | Start as a remix of a site template: `key@x.y.z` from the templates list, or a template file (`.tgz`). It shows what the site will do and asks first. Refused with `ADMINIUM_EXPERIMENTAL_SITES=off` |
 | `--adminium <spec>` | this version | Adminium to install: a version, or a tarball path |
 
 `--database` and `--sample` are refused for an existing instance, which brings
@@ -277,6 +278,18 @@ Gives the owner [`design`](#design) made an email address and a password. Asks f
 It works once: after that the owner changes their password in the dashboard like anyone else.
 
 [`start`](#start) on a project whose owner has no password yet says so and names this command.
+
+## `pages`
+
+```
+adminium pages restore-v1 <install> [--data-dir <dir>] [--meta-url <dsn>]
+```
+
+When a Landing pages add-on's new version moved its pages to the site format, each page's version 1
+copy was kept. `restore-v1` writes them back to the install's pages (its id, as Studio › Add-ons
+shows it), keeping their dates: the way back for an install put on an older version of its add-on.
+It prints how many pages it wrote back, and the pages that are no longer there. See
+[the site format](/reference/manifest/#landing-pages).
 
 ## `install`
 
@@ -526,6 +539,293 @@ and run it again. `--plan` prints the list and writes nothing.
 It writes `<key>-<version>.tgz` (or `--out`) and prints its fingerprint. What
 travels, Check's groups and who may save what are in
 [Save as app](/guides/your-own-apps/save-as-app/).
+
+## `skin`
+
+```
+adminium skin <command> [folder] [options]
+```
+
+Works on a shop's skin: a folder holding `skin.json` (colours, faces, words
+and each slot drawn in blocks), a CSS file per slot and the OFL fonts it
+brings, for one app. See [Shop skins](/guides/shop-skins/).
+
+### `skin new`
+
+```
+adminium skin new <app> [folder] [--from <folder|key|look>] [--name <text>] [--author <text>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>]
+```
+
+Writes a skin folder for the app (default `./<app>-skin`): `skin.json`
+against the skin contract of the app's released version, a neutral palette
+that passes the contrast checks in both themes, no slot drawn yet (the app
+draws each in those colours until you redraw it), a `local-` manifest,
+`AUTHORS.txt` and `SOURCES.txt`. `--from` copies another skin folder, a
+catalog skin (`skin-<app>-<name>`, downloaded and checked against the skins
+list), or one of the app's built-in looks by its id (`skin list` names them):
+the released app is started wearing that look on a throwaway Adminium, its
+home opened in Chromium (Playwright must be installed), and its colours and
+faces read off the page; what the copy can't take (the look's own drawings,
+above all) is printed. `--from` is read in that order: a folder that exists,
+a catalog key, a look. `AUTHORS.txt` says what the skin is based on. Look at
+`skin list` first.
+
+### `skin list`
+
+```
+adminium skin list --app <key> [--json] [--version <x.y.z>] [--package <file>] [--contract <file>]
+```
+
+Lists the catalog's skins for the app, each with whether it fits the skin
+contract of the app's released version, who made it and the languages it has
+in full; then the app's built-in looks (id and name), each a start for
+`skin new <app> --from <id>`; and, run inside a project whose database opens,
+the skin packages installed there for the app (key, version, own or catalog).
+`--json` carries the looks as `looks` and, in a project, the installed ones as
+`installed`. Look here before making a new skin: install one that fits as it
+is, or start a copy from one that is close.
+
+### `skin check`
+
+```
+adminium skin check [folder] [--catalog] [--fix] [--browsers] [--json] [--app <key>] [--version <x.y.z>] [--package <file>] [--contract <file>]
+```
+
+Reviews the folder against the skin contract of the app's released version
+(read from its package), the review the Designer and the catalog run: the
+format's own checks, what each font file really is (its family and licence
+from its name table; no colour or symbol fonts), the OFL text beside each
+font and its line in `SOURCES.txt`, complete languages, invisible marks and
+promises in the words, sizes. Exits `2` when something must be fixed. The drawn
+half runs in `skin preview --review`.
+
+| Flag | Description |
+|---|---|
+| `--catalog` | Hold it to the catalog's standards: no pictures or pages, each font the upstream file `SOURCES.txt` names, 600 KB of fonts in all |
+| `--fix` | Make the repairs that need no judgement (a default language, invisible marks, a picture block), write them to the folder, and check again. A fix never adds a licence |
+| `--browsers` | Read the CSS in Chromium and WebKit (Playwright must be installed) |
+| `--json` | Print the review as JSON |
+| `--contract <file>` | Check against a `skin-contract.json` on disk, with no download |
+
+### `skin pack`
+
+```
+adminium skin pack [folder] [--catalog] [--out <dir>]
+```
+
+Reviews the folder and packs it only when nothing must be fixed. A shop's own
+package keeps the folder's `manifest.json`, or is given one with a `local-`
+key and the publisher `local`; upload it in Studio › Add-ons with the
+fingerprint written beside it. With `--catalog` it is a submission for the
+form at adminium.dev, packed without a manifest.
+
+### `skin preview`
+
+```
+adminium skin preview [folder] [--app <key>] [--version <x.y.z>] [--package <file>] [--add-ons <dir>] [--port <n>] [--review] [--shots <dir>] [--path <p>]…
+```
+
+Starts a throwaway Adminium on `127.0.0.1` with an empty SQLite database,
+installs the app's released package and its sample data, and wears the folder
+as the app's skin. The package is the version the marketplace offers (or
+`--version`), downloaded from `downloads.adminium.dev` and kept only when its
+sha512 is the marketplace's; the add-ons it requires come the same way. The
+folder is read again on every request: save a file, then reload the page.
+Nothing of yours is changed, and Ctrl-C ends it.
+
+| Flag | Description |
+|---|---|
+| `--app <key>` | The app the skin is for. Default: `skin.json`'s `of.app` |
+| `--version <x.y.z>` | The released version to show it on. Default: the one the marketplace offers |
+| `--package <file>` | An app package already on disk (`<key>-<version>.tgz`), in place of a download |
+| `--add-ons <dir>` | A folder of add-on packages the app needs (`<key>-<version>.tgz` with `.tgz.integrity`), in place of a download |
+| `--port <n>` | The loopback port. Default: a free one |
+| `--review` | Open each page in Chromium and run the kit's drawn review (hosts readable and uncovered, every word shown and readable, axe), print what to fix, and stop. Exits `2` when something must be fixed |
+| `--shots <dir>` | Write a phone and a desktop shot of each page, light and dark, and stop |
+| `--path <p>` | A customer page to review or shoot, under the customer side (repeat it). Default: its home |
+| `--json` | With `--review`: print the findings as JSON |
+
+`--review` and `--shots` need Playwright where the command runs
+(`npm i -D playwright && npx playwright install chromium`).
+
+## `words`
+
+```
+adminium words <command> [folder] [options]
+```
+
+Works on a package's words: the `translations/` folder of an app or an
+add-on, with `index.json` and one file per part and language. See
+[A package's words](/guides/package-words/).
+
+### `words check`
+
+```
+adminium words check [folder] [--json]
+```
+
+Reads the folder as a server reads it: `index.json`, then every part in every
+language it lists. It refuses a key a server cannot store (dotted words of
+letters, digits, `_` and `-`, at most 120 characters, no two that differ only
+by case), a word whose key the English lacks, a language missing words unless
+it is listed as partial, a placeholder the English does not have, and plural
+forms the folder's form does not allow. Run it in the package folder, or name
+the package folder or its `translations/` folder. A server uses a package's
+words only when this finds no error, and `adminium app pack` packs no folder
+with one.
+
+| Flag | Description |
+|---|---|
+| `--json` | Print what was found as JSON |
+
+Exits `2` when it finds an error.
+
+### `words pull`
+
+```
+adminium words pull <language> [folder] --from <url> [--scope <scope>] [--install <key>]
+```
+
+Writes the words people changed on a server for this package in one language
+into its files: a pulled word replaces the file's, every other word stays. A
+language the folder did not have is added to `index.json` and listed as
+partial. The server is not changed. It needs `ADMINIUM_API_KEY`, in the
+environment or the folder's `.env`, with a role that may edit translations.
+
+| Flag | Description |
+|---|---|
+| `--from <url>` | The server the words were changed on |
+| `--scope <scope>` | Whose words: `app:<key>` or `addon:<key>`. Default: read from the folder's `manifest.json` |
+| `--install <key>` | One install's words (`shop~b`). Default: the words every install shares |
+
+### `words accept`
+
+```
+adminium words accept <file> [--repo <checkout>] [--force] [--reviewed]
+```
+
+Writes a file a server saved with
+[**Export for Adminium**](/guides/translations/#export-for-adminium) (format
+`adminium-words/1`, named `<package>-<version>.<language>.adminium-words.json`)
+into the package's own repository, for a signed-off pull request:
+
+- the core's words go into `packages/i18n/locales/<language>/<part>.json`, and
+  each word's status into that language's `.meta.json`, with `srcHash` made
+  from the English the sender translated, so a word written against older
+  English shows as outdated there;
+- an app's or an add-on's go into `translations/<part>/<language>.json`, and
+  their status into `translations/status/<language>.json`
+  (`{ "<part>": { "<key>": { "status", "srcHash" } } }`).
+
+A word whose key the repository no longer has is dropped and named. A word
+marked `reviewed` is never overwritten silently: the command prints the
+repository's English, the English the sender translated, the repository's word
+and the sender's, and leaves it unless `--force`. A word that fails the
+package's checks (placeholders, plural forms) is skipped and named. A language
+the repository does not have yet is not added: the file is parked in
+`packages/i18n/incoming/<language>/` (the engine) or
+`translations-incoming/<language>/` (a package), for whoever adds the
+language.
+
+Accepted words are marked `contributed`: a person wrote them, but one sender
+is not a review, even one who ticked that they speak the language fluently.
+`reviewed` comes only from a second person: `--reviewed` is for the pull
+request's sign-off.
+
+| Flag | Description |
+|---|---|
+| `--repo <checkout>` | The repository: the engine's, an app's or an add-on's. Default: the current folder |
+| `--force` | Write over words marked reviewed too, after reading the three-way view |
+| `--reviewed` | Mark the accepted words reviewed: the sign-off of a second person |
+
+Exits `3` when the file had words and none was written, and `2` when the
+accepted words leave the folder with an error `adminium words check` finds.
+
+## `template`
+
+```
+adminium template <command> [folder|name] [options]
+```
+
+Works on a site template: a site to start from, as data (an app's tables and
+pages, its site, made-up sample rows and pictures), which a remix copies into
+a new app of someone's own. Nothing in a template runs. A template folder
+holds the template's `manifest.json` (an add-on in the `template` category,
+MIT) beside `app/`, `site/`, `seeds/` and `assets/pictures/`. A name in
+place of a folder is one under the project's `templates/`. `template
+preview` refuses where sites are switched off
+(`ADMINIUM_EXPERIMENTAL_SITES=off`).
+
+### `template new`
+
+```
+adminium template new <app> [folder] [--from <key|file>] [--key <key>] [--name <text>] [--author <text>] [--version <x.y.z>] [--yes]
+```
+
+Copies a site app of the project into a template folder (default
+`templates/<app>`): its manifest parts, its site's working copy and fonts,
+its sample rows and its pictures, as files. No row of a database, nothing that
+runs and not the published copy; what was left out is printed, and the folder
+is reviewed once. The key defaults to `template-<app>`, the version to
+`1.0.0`. The folder is a copy: make a new one when the app has changed.
+`--from` starts from another template (a catalog key, `key@x.y.z` for one
+version, or a template file): it is remixed into a new site app first, named
+`<app>` or after the template, once you say yes to what its site will show,
+take in and send (`--yes` says it for you). `--author` names who makes it
+(the publisher's name); `--author Adminium` is Adminium's own publisher, and
+any other name that reads as Adminium's is refused.
+
+### `template list`
+
+```
+adminium template list [--json]
+```
+
+Lists the project's template folders (key, version, name, and the app each
+was made from), what the Designer published as templates, and the catalog's
+templates. Where the catalog can't be read, the templates that came with this
+Adminium (`ADMINIUM_BUNDLED_TEMPLATES`) are listed in its place, and said so.
+
+### `template check`
+
+```
+adminium template check [folder|name] [--catalog [--confirm-own]] [--json]
+```
+
+Reviews the folder as the package it would be, the review its pack, every
+remix and the catalog's reviewer run: only an app's parts, its site, sample
+rows and pictures; no code, no keys; sample addresses and phone numbers only
+ones kept for examples; pictures credited under a licence a template takes,
+fonts under the OFL. Exits `2` when something must be fixed. `--catalog`
+holds it to the catalog's standards (fonts as their upstream files, pictures
+cleaned and described, words checked), and flags each picture marked `own`
+until `--confirm-own` says you took or made each yourself, without AI, and may
+share it under the template's licence.
+
+### `template pack`
+
+```
+adminium template pack [folder|name] [--catalog [--confirm-own]] [--out <dir>]
+```
+
+Cleans the pictures (what a camera wrote beside them, a place or a device, is
+taken out), reviews the folder and packs it only when nothing must be fixed,
+into `<key>-<version>.tgz` with its fingerprint beside it (default: the
+folder above the template). With `--catalog` it is held to the catalog's
+standards first.
+
+### `template preview`
+
+```
+adminium template preview [folder|name] [--port <n>] [--add-ons <dir>]
+```
+
+Reviews the folder, then starts a throwaway Adminium on `127.0.0.1` with an
+empty SQLite database and sites on, installs the template's app with its site
+published, and loads its sample rows. Its forms draw under a stand-in privacy
+notice, "Template preview (not a real business)", at an address that leads
+nowhere: only the throwaway server has it. Nothing of yours is changed; Ctrl-C
+ends it. Run it again to see a change.
 
 ## `workspace`
 

@@ -153,6 +153,7 @@ export default {
     "invoices": "Rechnungen",
     "reportBuilder": "Berichts-Builder",
     "automations": "Automatisierungen",
+    "translations": "Übersetzungen",
     "workflowLogs": "Ablaufprotokolle",
     "notificationSettings": "Benachrichtigungseinstellungen",
     "scheduledReports": "Geplante Berichte",
@@ -181,7 +182,9 @@ export default {
     "teams": "Teams",
     "otherDatabases": "Weitere Datenbanken",
     "recordKeeping": "Aufbewahrung",
-    "texts": "SMS"
+    "texts": "SMS",
+    "legalTexts": "Rechtstexte",
+    "analytics": "Analysen"
   },
   "apps": {
     "frame": {
@@ -191,6 +194,7 @@ export default {
   "topbar": {
     "search": "Suchen…",
     "notifications": "Benachrichtigungen",
+    "notificationsUnread": "Benachrichtigungen, {count} ungelesen",
     "notificationsLoading": "Benachrichtigungen werden geladen",
     "notificationsError": "Benachrichtigungen konnten nicht geladen werden.",
     "notificationsEmpty": "Alles erledigt.",
@@ -532,38 +536,6 @@ export default {
       "saveFailed": "Diese Änderung konnte nicht gespeichert werden."
     },
     "translations": {
-      "title": "Sprachen & Übersetzungen",
-      "subtitle": "Ändern Sie jede Formulierung in Adminium, legen Sie fest, welche Sprachen zur Auswahl stehen, und fügen Sie eigene hinzu.",
-      "warning": "Fehlermeldungen und Anmeldetexte lassen sich ebenfalls bearbeiten. Genau die liest man, wenn etwas schiefgeht — ändern Sie sie also mit Bedacht.",
-      "editor": {
-        "heading": "Übersetzungen bearbeiten"
-      },
-      "localeLabel": "Sprache",
-      "groupLabel": "Bereich",
-      "allAreas": "Alle Bereiche",
-      "stateLabel": "Anzeigen",
-      "state": {
-        "all": "Alles",
-        "overridden": "Nur angepasste",
-        "untranslated": "Nur unübersetzte",
-        "stale": "Englisch seitdem geändert"
-      },
-      "searchLabel": "Suchen",
-      "searchPlaceholder": "Schlüssel oder englischer Text",
-      "loading": "Texte werden geladen…",
-      "noMatches": "Keine Texte entsprechen diesen Filtern.",
-      "count": "{total, plural, one {# Text} other {# Texte}}",
-      "badge": {
-        "custom": "Angepasst",
-        "stale": "Englisch geändert",
-        "a11y": "Barrierefreier Name"
-      },
-      "sourceLabel": "Englisches Original",
-      "valueLabel": "Übersetzung",
-      "save": "Speichern",
-      "saved": "Übersetzung gespeichert",
-      "resetAction": "Auf eingebauten Text zurücksetzen",
-      "reset": "Auf den eingebauten Text zurückgesetzt",
       "locales": {
         "heading": "Verfügbare Sprachen",
         "help": "Schalten Sie eine Sprache aus, um sie aus allen Sprachauswahlen zu entfernen. Wer sie bereits nutzt, behält sie, bis er eine andere wählt."
@@ -593,6 +565,28 @@ export default {
         "arabic": "Arabisch",
         "cjk": "Chinesisch / Japanisch / Koreanisch",
         "intlHelp": "Die Formatierungsregeln bestimmen, wie Zahlen, Datumsangaben und Pluralformen behandelt werden. Wählen Sie die nächstliegende Sprache, die sie bereits hat — sie muss nicht zu Ihrem Sprachcode passen."
+      },
+      "legal": {
+        "lockedIn": "Gesperrt auf {language}.",
+        "lockedWhy": "Das sind die Texte des Rechtsbausteins, für jede seiner 8 Sprachen geprüft. Hier lassen sie sich nicht ändern; eine neue Version des Rechtsbausteins ändert sie, und die Apps lesen sie aus dem Baustein.",
+        "write": "Schreiben…",
+        "writeTitle": "Gesperrten Text auf {language} schreiben",
+        "wording": "Rechtlicher Wortlaut",
+        "why": "Das ist der Wortlaut des Gesetzes. Der Rechtsbaustein liefert ihn geprüft in 8 Sprachen; {language} gehört nicht dazu, also schreiben Sie ihn einmal und erklären, dass Sie dafür einstehen.",
+        "english": "Englisch",
+        "model": "die Vorlage",
+        "checked": "geprüft",
+        "whyLocked": "Warum gesperrt",
+        "whyLockedText": "Was ein Unternehmen seinen Kunden sagen muss, in am Gesetz geprüften Worten.",
+        "never": "Mit KI füllen schreibt nie gesperrte Texte, und Export für Adminium bietet sie nie an.",
+        "type": "Diesen Satz zur Bestätigung eingeben",
+        "copy": "Satz kopieren",
+        "matches": "Stimmt überein. Speichern ist an.",
+        "notYet": "Stimmt noch nicht überein. Speichern bleibt aus, bis er passt.",
+        "audit": "Im Audit-Log gespeichert, mit Ihrem Namen, der Zeit, dem Satz und dem Text.",
+        "cancel": "Abbrechen",
+        "save": "Gesperrten Text speichern",
+        "saved": "Gesperrter Text gespeichert"
       }
     }
   },
@@ -1014,7 +1008,56 @@ export default {
         "flagKey": "Schlüsselspalte",
         "flagValue": "An/Aus-Spalte"
       },
-      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen."
+      "roleColumnsRequired": "Füllen Sie jede erforderliche Spalte aus und lassen Sie keine Lücke vor einer bereits gefüllten Spalte — diese Spalten werden der Reihe nach gelesen.",
+      "readKind": "Was gelesen wird",
+      "kind": {
+        "query": "Zeilen der Tabelle",
+        "cohort": "Wer wiederkommt (eine Kohorte)",
+        "funnel": "Wie weit Zeilen kommen (ein Trichter)"
+      },
+      "lossyPeriodBody": "Der feste Zeitraum wird hier nicht angezeigt und geht beim Speichern verloren.",
+      "sectionCohort": "Wer wiederkommt",
+      "cohort": {
+        "first": "Erstes Datum",
+        "firstHelper": "Jede Zeile gehört zur Gruppe der Woche oder des Monats dieses Datums.",
+        "firstRequired": "Wählen Sie das Datum, an dem jede Zeile beginnt.",
+        "returns": "Kommt wieder in",
+        "returnsHelper": "Eine Tabelle mit einer Spalte, die auf diese Zeilen verweist.",
+        "noReturns": "Keine Tabelle verweist auf diese.",
+        "returnsRequired": "Wählen Sie die Tabelle, in der Zeilen wiederkommen.",
+        "returnsPlaceholder": "Tabelle wählen …",
+        "link": "Verknüpft über",
+        "linkRequired": "Wählen Sie die Spalte, die auf diese Tabelle verweist.",
+        "returnsDate": "Datum der Wiederkehr",
+        "returnsDateRequired": "Wählen Sie das Datum, an dem eine Zeile wiederkam.",
+        "unit": "Gruppieren nach",
+        "periods": "Angezeigte Zeiträume",
+        "periodsHelper": "2 bis 12, der aktuelle eingeschlossen.",
+        "value": "Jede Zelle zeigt",
+        "percent": "Den Anteil der Gruppe",
+        "count": "Wie viele wiederkamen"
+      },
+      "sectionFunnel": "Wie weit Zeilen kommen",
+      "funnel": {
+        "by": "Schritte",
+        "byStages": "Die Stufen einer Auswahlspalte",
+        "byDates": "Datumsspalten, der Reihe nach",
+        "stageColumn": "Auswahlspalte",
+        "noChoices": "Diese Tabelle hat keine Auswahlspalte.",
+        "stageColumnRequired": "Wählen Sie eine Auswahlspalte.",
+        "steps": "Schritte, der Reihe nach",
+        "stepsHelper": "Eine Zeile auf einem späteren Schritt zählt bei jedem Schritt davor mit.",
+        "stepsRequired": "Wählen Sie 2 bis 12 Schritte.",
+        "dates": "Eine Zeile hat einen Schritt erreicht, wenn ihr Datum und jedes davor ausgefüllt sind.",
+        "step": "Schritt {n}",
+        "removeStep": "Schritt {n} entfernen",
+        "addStep": "Schritt hinzufügen",
+        "datesRequired": "Wählen Sie 2 bis 6 verschiedene Datumsspalten, ohne leeren Schritt.",
+        "follows": "Nur Zeilen im Zeitraum des Boards",
+        "on": "Zeitraum gelesen auf",
+        "onFirst": "Das Datum des ersten Schritts",
+        "onRequired": "Wählen Sie das Datum, auf dem der Zeitraum gelesen wird."
+      }
     }
   },
   "setup": {
@@ -1146,8 +1189,11 @@ export default {
         "toast": {
           "available": "Eine neue Version von Adminium ist verfügbar",
           "view": "Anzeigen",
+          "downloading": "Das Update wird im Hintergrund heruntergeladen",
           "downloaded": "Update installationsbereit",
-          "restart": "Jetzt neu starten"
+          "downloadedBody": "Starten Sie Adminium neu, um das Update abzuschließen.",
+          "restart": "Jetzt neu starten",
+          "failed": "Das Update konnte nicht heruntergeladen werden"
         }
       },
       "legal": {
@@ -1181,6 +1227,10 @@ export default {
       "title": "Online stellen",
       "body": "Diese Installation unter einer eigenen öffentlichen Adresse betreiben.",
       "cta": "Online stellen…"
+    },
+    "countryCredit": {
+      "before": "Länder der Besucher:",
+      "after": "({licence}), Daten vom {month}."
     }
   },
   "changelog": {
@@ -1661,7 +1711,8 @@ export default {
       "formsLimit": "Ein Formular hat sein Limit erreicht",
       "chatBudget": "Die automatischen Antworten eines Chats sind für heute beendet",
       "chatWaiting": "Ein Website-Chat wartet auf eine Person",
-      "chatPaused": "Neue Website-Chats wurden pausiert"
+      "chatPaused": "Neue Website-Chats wurden pausiert",
+      "translationsFilled": "Eine Füllung mit KI ist beendet"
     }
   },
   "theme": {
@@ -2272,6 +2323,10 @@ export default {
     "sizeCapLimit": "Limit {limit} MB",
     "sizeCapReadOnly": "Schreibgeschützt: Die Datenbank liegt über dem Limit des Tests",
     "packageUploads": "Der Betreiber installiert Add-ons und Apps in dieser Installation nur aus dem Katalog, daher sind Uploads ausgeschaltet.",
+    "serverCodeUploads": "Diese Installation nimmt nur hochgeladene Pakete ohne Servercode an. Dieses Paket hat einen Teil, der auf dem Server laufen würde.",
+    "uploadLimit": "Diese Installation nimmt {limit} Paket-Uploads pro Tag an, und sie sind aufgebraucht. Versuchen Sie es später erneut.",
+    "packageUnderReview": "Der Betreiber prüft dieses Paket. Es kann installiert werden, sobald die Prüfung bestanden ist; das dauert meist nur wenige Minuten.",
+    "packageRefused": "Die Prüfung des Betreibers hat dieses Paket abgelehnt: {reason}",
     "designerUploads": "Der Betreiber hat Uploads in den Designer für diese Installation ausgeschaltet.",
     "designerCode": "Der Betreiber hat eigenen Code für diese Installation ausgeschaltet: Der Designer baut nur aus Einstellungen.",
     "ownBuilds": "Der Betreiber hat eigene Builds für diese Installation ausgeschaltet.",
@@ -2313,6 +2368,247 @@ export default {
       "noDatabase": "die Datenbank existiert nicht",
       "noPermission": "diese Anmeldung darf sie nicht lesen",
       "empty": "sie hat keine Tabellen"
+    }
+  },
+  "analytics": {
+    "title": "Analysen",
+    "subtitle": "Zahlen aus Ihren Tabellen und von Ihren Besuchern, an einem Ort.",
+    "tab": {
+      "overview": "Übersicht",
+      "boards": "Boards",
+      "visitors": "Besucher"
+    },
+    "period": {
+      "menu": "Zeitraum",
+      "today": "Heute",
+      "days7": "7 Tage",
+      "days30": "30 Tage",
+      "month": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "custom": "Eigener…",
+      "customShort": "Eigener",
+      "zoneNote": "„Dieser Monat“ wird in der Zeitzone des Unternehmens gezählt ({zone}).",
+      "applies": "Gilt für {n} von {m} Zahlen"
+    },
+    "compare": {
+      "label": "Vergleichen mit:",
+      "menu": "Vergleichen mit",
+      "prior": "Vorheriger Zeitraum",
+      "year": "Gleicher Zeitraum im Vorjahr",
+      "note": "Eine Zahl ohne Daten im Vergleichszeitraum zeigt keine Änderung statt +100 %."
+    },
+    "custom": {
+      "title": "Eigener Zeitraum",
+      "from": "Von",
+      "to": "Bis",
+      "note": "Bis zu {n} Tage.",
+      "apply": "Übernehmen",
+      "order": "Der erste Tag muss vor dem letzten liegen.",
+      "future": "Wählen Sie Tage bis heute.",
+      "long": "Wählen Sie höchstens {n} Tage."
+    },
+    "reach": {
+      "title": "Besucher erreichen diesen Server noch nicht",
+      "body": "Dieser Server hat keine öffentliche Adresse, die Besucher öffnen können, daher wird nichts gezählt. Sobald er eine hat, erscheinen Besuche hier innerhalb einer Minute.",
+      "check": "Erreichen Besucher Ihre öffentlichen Seiten?",
+      "desktopTitle": "Dieser Computer stellt keine öffentlichen Seiten bereit",
+      "desktopBody": "Adminium Desktop läuft nur auf diesem Computer, daher kann niemand von außen ihn besuchen und nichts wird gezählt. Bringen Sie Ihre App auf einen Server, um Besucher zu zählen. Ihre Boards und Zahlen funktionieren wie gewohnt.",
+      "desktopLink": "So ziehen Sie auf einen Server um"
+    },
+    "overview": {
+      "connection": "Verbindung",
+      "automatic": "Ein automatisches Board aus Ihren Tabellen",
+      "savedNote": "Als Board gespeichert",
+      "firstEdit": "Ihre erste Änderung speichert es als Board",
+      "edit": "Board bearbeiten",
+      "saveFailed": "Das Board konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "visitorsTitle": "Besucher",
+      "visitorsWhere": "Ihre Website und Ihr Shop",
+      "vsPrior": "ggü. dem vorherigen Zeitraum",
+      "vsYear": "ggü. dem gleichen Zeitraum im Vorjahr",
+      "allVisitors": "Alle Besucher",
+      "allTime": "Gesamter Zeitraum (fest)",
+      "fixedMonths": "Letzte {n} Monate (fest)",
+      "fixedDays": "Letzte {n} Tage (fest)",
+      "fixedOwn": "Eigener Zeitraum (fest)",
+      "dayOne": {
+        "title": "Die Zählung hat heute begonnen.",
+        "body": "Besuche erscheinen hier, sobald Menschen Ihre Website und Ihren Shop öffnen.",
+        "link": "Ihre öffentlichen Seiten"
+      },
+      "reachable": "Besucher erreichen diesen Server",
+      "off": {
+        "title": "Die Zählung ist aus.",
+        "ask": "Bitten Sie die Personen, die sich um den Datenschutz kümmern, sie einzuschalten.",
+        "none": "Auf diesem Server wird nichts über Besucher gezählt.",
+        "turnOn": "In Tracking einschalten"
+      },
+      "held": "Einige Zahlen sind ausgeblendet, weil Sie nur einige Zeilen lesen dürfen.",
+      "nothing": {
+        "title": "Noch keine Zahlen",
+        "body": "Sobald eine Datenbank mit Tabellen verbunden ist, die Sie lesen dürfen, erscheinen ihre Zahlen hier."
+      },
+      "none": {
+        "title": "Hier gibt es noch nichts zu zählen",
+        "body": "Diese Datenbank hat keine Tabelle mit Datumsangaben, aus der sich Zahlen zeichnen lassen. Boards, die Sie erstellen, erscheinen im Tab Boards."
+      }
+    },
+    "boards": {
+      "figure": "1 Zahl",
+      "figures": "{n} Zahlen",
+      "fromApp": "Aus der App {app}",
+      "savedFromOverview": "Aus der Übersicht gespeichert am {date}",
+      "edited": "Bearbeitet {when}",
+      "editedBy": "Bearbeitet {when} von {name}",
+      "more": "{name}: mehr",
+      "open": "Öffnen",
+      "edit": "Im Builder bearbeiten",
+      "toPages": "Nach Seiten verschieben",
+      "toAnalytics": "Nach Analysen verschieben",
+      "history": "Verlauf",
+      "inAnalytics": "Analysen",
+      "inPages": "Seiten",
+      "madeHere": "Hier erstellt",
+      "fromApps": "Aus Apps",
+      "all": "Alle",
+      "show": "Anzeigen",
+      "new": "Neues Board",
+      "newNote": "Es öffnet sich im Builder und liegt in Analysen.",
+      "name": "Name",
+      "newFailed": "Das Board konnte nicht erstellt werden. Versuchen Sie es erneut.",
+      "make": "Board erstellen",
+      "none": "Noch keine Boards",
+      "noneBody": "Ein Board ist eine Seite mit Zahlen Ihrer Wahl. Erstellen Sie eines im Builder, oder bearbeiten Sie die Übersicht – dann wird sie als Ihr erstes Board gespeichert.",
+      "countOne": "1 Board, das Sie öffnen dürfen",
+      "count": "{n} Boards, die Sie öffnen dürfen",
+      "note": "Ein Board ist eine Dashboard-Seite. Es erscheint an einer Stelle in der Seitenleiste: unter Analysen oder Seiten.",
+      "moveFailed": "Das Board konnte nicht verschoben werden. Versuchen Sie es erneut."
+    },
+    "board": {
+      "gone": "Dieses Board gibt es nicht",
+      "goneBody": "Es wurde entfernt, oder Sie dürfen es nicht öffnen.",
+      "back": "Alle Boards",
+      "breadcrumb": "Brotkrumen",
+      "edit": "Bearbeiten",
+      "menu": "Board-Menü",
+      "asPage": "Als Seite öffnen",
+      "share": "Teilen…",
+      "duplicate": "Duplizieren",
+      "copyName": "{name} (Kopie)",
+      "shareButton": "Teilen"
+    },
+    "history": {
+      "title": "Verlauf · letzte 10 Versionen",
+      "made": "Hat das Board erstellt",
+      "period": "Hat den Zeitraum geändert",
+      "added": "Hat „{title}“ hinzugefügt",
+      "removed": "Hat „{title}“ entfernt",
+      "movedOne": "Hat „{title}“ verschoben",
+      "moved": "Hat {n} Zahlen verschoben",
+      "changedOne": "Hat „{title}“ geändert",
+      "changed": "Hat das Board geändert",
+      "someone": "Jemand, der nicht mehr da ist",
+      "milo": "Milo, auf Bitte von {name}",
+      "none": "Noch keine Versionen. Jede Änderung am Board wird hier aufbewahrt, die letzten 10.",
+      "restore": "Wiederherstellen",
+      "restored": "Zurückgesetzt",
+      "refused": "Das lässt sich nicht zurücksetzen: Das Board wurde seitdem geändert.",
+      "note": "Eine Version öffnen zeigt sie; „Wiederherstellen“ holt sie als neue Version zurück.",
+      "now": "Jetzt",
+      "preview": "Diese Version: {list}",
+      "restoredVersion": "Eine frühere Version zurückgeholt"
+    },
+    "alert": {
+      "title": "Benachrichtige mich",
+      "onOverview": "{figure} · in der Übersicht",
+      "onBoard": "{figure} · auf {board}",
+      "when": "Sag mir Bescheid, wenn",
+      "is": "ist",
+      "direction": "Richtung",
+      "above": "über",
+      "below": "unter",
+      "change": "sich ändert um %",
+      "line": "Grenze",
+      "checked": "Geprüft alle",
+      "often": "Wie oft",
+      "every15": "15 Minuten",
+      "everyHour": "Stunde",
+      "everyDay": "Tag",
+      "by": "Benachrichtige mich per",
+      "notice": "Mitteilung in Adminium",
+      "email": "E-Mail an {email}",
+      "ruleAbove": "Sie löst bei jedem Überschreiten einmal aus und wartet dann, bis die Zahl wieder unter {line} liegt. Höchstens 10 Benachrichtigungen am Tag.",
+      "ruleBelow": "Sie löst bei jedem Überschreiten einmal aus und wartet dann, bis die Zahl wieder über {line} liegt. Höchstens 10 Benachrichtigungen am Tag.",
+      "ruleChange": "Sie löst jedes Mal einmal aus, wenn sich die Zahl gegenüber dem Vorzeitraum um {line} % oder mehr ändert, und wartet dann, bis sie wieder darunter liegt. Höchstens 10 Benachrichtigungen am Tag.",
+      "failed": "Die Benachrichtigung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+      "savedIn": "In Ihrem Namen gespeichert: Analysen › Ihre Benachrichtigungen",
+      "save": "Benachrichtigung speichern"
+    },
+    "email": {
+      "title": "Wöchentlich per E-Mail senden",
+      "from": "{board} · über Teilen",
+      "every": "Jeden",
+      "at": "Um",
+      "period": "Zeitraum in der E-Mail",
+      "sevenDays": "Die 7 Tage davor",
+      "thirtyDays": "Die 30 Tage davor",
+      "monthBefore": "Der Monat davor",
+      "recipients": "Empfänger · nur Mitarbeitende mit Konto",
+      "add": "Person hinzufügen",
+      "addPlaceholder": "Person hinzufügen…",
+      "matches": "Gefundene Personen",
+      "remove": "{name} entfernen",
+      "all": "Sieht alle {count} Zahlen",
+      "some": "{name} sieht {shown} von {count} Zahlen — {left} brauchen Tabellen, die {name} nicht lesen darf",
+      "none": "{name} darf keine der {count} Zahlen lesen: wird nicht gesendet",
+      "noBoard": "{name} kann dieses Board nicht öffnen",
+      "gone": "{name} hat kein aktives Konto: wird nicht gesendet",
+      "shareWith": "Board mit {name} teilen",
+      "preview": "Vorschau",
+      "previewAs": "Vorschau als {name}",
+      "mayNot": "Nur wer geplante Berichte verwaltet, kann eine Board-E-Mail starten.",
+      "note": "Jede Person erhält die Zahlen, die ihr eigener Zugriff erlaubt, bei jedem Versand neu ermittelt. Wer den Zugriff verliert, wird übersprungen, und Sie erfahren es im Ausführungsprotokoll.",
+      "theirFigures": "Ihre Zahlen werden beim Versand mit ihrem eigenen Zugriff gelesen.",
+      "leftOut": "Für Sie ausgelassen: {list}. Sie brauchen Tabellen, die Sie nicht lesen dürfen.",
+      "openBoard": "Board öffnen",
+      "failed": "Die E-Mail konnte nicht gestartet werden. Versuchen Sie es erneut.",
+      "listed": "Erscheint in geplanten Berichten als „Board · {board}“.",
+      "reportName": "Board · {board}",
+      "start": "Versand starten"
+    },
+    "addTo": {
+      "title": "Zu einem Board hinzufügen",
+      "which": "Welches Board",
+      "new": "Ein neues Board",
+      "none": "Es gibt kein Board, das Sie ändern dürfen, und Sie dürfen keines erstellen.",
+      "add": "Zum Board hinzufügen",
+      "done": "Unten auf dem Board hinzugefügt.",
+      "open": "Board öffnen",
+      "close": "Fertig",
+      "failed": "Die Zahl konnte nicht hinzugefügt werden. Versuchen Sie es erneut."
+    },
+    "alerts": {
+      "title": "Ihre Benachrichtigungen",
+      "subtitle": "In Ihrem Namen gespeichert. Jede liest ihre Zahl mit Ihren Rechten.",
+      "above": "Über {line}",
+      "below": "Unter {line}",
+      "change": "Ändert sich um {line} %",
+      "every15": "alle 15 Minuten geprüft",
+      "everyHour": "stündlich geprüft",
+      "everyDay": "täglich um 09:00 geprüft",
+      "byBoth": "Mitteilung in Adminium und E-Mail",
+      "byEmail": "E-Mail",
+      "byNotice": "Mitteilung in Adminium",
+      "pausedLostRead": "Pausiert: Sie können diese Zahl nicht mehr lesen",
+      "pausedFailures": "Pausiert: Sie konnte dreimal hintereinander nicht gelesen werden",
+      "paused": "Pausiert",
+      "loadFailed": "Ihre Benachrichtigungen konnten nicht geladen werden. Versuchen Sie es erneut.",
+      "none": "Noch keine Benachrichtigungen. Wählen Sie im ⋯-Menü einer Zahl „Benachrichtige mich“, um eine einzurichten.",
+      "never": "Hat Sie noch nicht benachrichtigt",
+      "lastFired": "Zuletzt benachrichtigt: {when}",
+      "deleteLabel": "Benachrichtigung „{figure}“ löschen",
+      "delete": "Löschen",
+      "deleteFailed": "Die Benachrichtigung konnte nicht gelöscht werden. Versuchen Sie es erneut."
     }
   }
 } as const;

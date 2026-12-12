@@ -4,11 +4,16 @@
  * which questions are shown ("show if", the vocabulary's own
  * `visibleQuestions`), what goes to the server, and the check run before
  * Send (the vocabulary's own `checkAnswer`: the server runs it again, and
- * the page never decides).
+ * the page never decides). The check is loaded at the first Send
+ * ({@link loadCheck}), off the page's first load: nothing is checked before.
  */
 import type { Form, FormDefinition, FormQuestion } from '@adminium/add-on-contracts/forms';
-// The check alone, which reaches no schema: the page carries none of the schemas' weight.
-import { checkAnswer, visibleQuestions, WHOLE_ANSWER } from '@adminium/add-on-contracts/forms/check';
+import type { checkAnswer as CheckAnswer, WHOLE_ANSWER as WholeAnswer } from '@adminium/add-on-contracts/forms/check';
+// "Show if" alone, which reaches no schema and no check: the page draws its questions with nothing more.
+import { visibleQuestions } from '@adminium/add-on-contracts/forms/visible';
+
+/** The key a refusal of the whole answer is kept under: the vocabulary's own. */
+export const WHOLE_ANSWER: typeof WholeAnswer = '*';
 
 /** One question's value as the page keeps it: text as typed, picks, a score, a tick, a file question's taken ids. */
 export type Held = string | string[] | number | boolean | undefined;
@@ -69,10 +74,20 @@ export function hiddenQuery(definition: FormDefinition, query: URLSearchParams |
   return out;
 }
 
-/** The check before Send: each question's refusal by its id, and the whole answer's under `*`. */
-export function checkBeforeSend(form: Form, values: HeldValues, ctx: { language: string; today: string; query: Record<string, string> }): Record<string, string> {
-  const checked = checkAnswer(form, answerValues(form, values), ctx);
-  return checked.ok ? {} : checked.errors;
+let check: typeof CheckAnswer | null = null;
+
+/** Loads the vocabulary's check, once: at the first Send, before {@link checkBeforeSend} runs. */
+export async function loadCheck(): Promise<void> {
+  if (check === null) check = (await import('@adminium/add-on-contracts/forms/check')).checkAnswer;
 }
 
-export { WHOLE_ANSWER };
+/**
+ * The check before Send: each question's refusal by its id, and the whole
+ * answer's under `*`. Nothing is refused until the check is loaded (only a
+ * Send asks, after {@link loadCheck}); the server checks every answer anyway.
+ */
+export function checkBeforeSend(form: Form, values: HeldValues, ctx: { language: string; today: string; query: Record<string, string> }): Record<string, string> {
+  if (check === null) return {};
+  const checked = check(form, answerValues(form, values), ctx);
+  return checked.ok ? {} : checked.errors;
+}

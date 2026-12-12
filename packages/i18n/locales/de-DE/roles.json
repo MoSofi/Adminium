@@ -87,7 +87,10 @@
     "shippingManage": "Versand einrichten",
     "privacyManage": "Daten einer Person finden, herunterladen und verwalten",
     "privacyPeople": "Daten einer Person finden, herunterladen und löschen",
-    "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen"
+    "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen",
+    "analyticsView": "Besucher sehen und was gezählt wird",
+    "translationsManage": "Übersetzungen bearbeiten, importieren und exportieren",
+    "translationsAi": "Übersetzungen mit KI füllen"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",
@@ -196,5 +199,13 @@
     "refused": "Sie können nur Berechtigungen vergeben, die Sie selbst haben, und keine Rolle ändern, die mehr Berechtigungen hat als Sie.",
     "noTargets": "Es gibt keine Rolle, die Sie vergeben können und zu der diese Mitglieder wechseln könnten. Diese Rolle kann daher noch nicht gelöscht werden.",
     "fullAccess": "„Apps und Add-ons installieren und verwalten“ entspricht Vollzugriff: Apps und Add-ons führen Code auf diesem Server aus. Vergeben Sie dies nur an jemanden, den Sie auch zum Super Admin machen würden."
+  },
+  "aiLimit": {
+    "tokens": "Tokens",
+    "bad": "Eine ganze Zahl von {min} bis {max}, oder leer für den Standard.",
+    "failed": "Das Limit konnte nicht gespeichert werden.",
+    "title": "KI-Limit pro Lauf (Tokens)",
+    "help": "Was eine Füllung einer Rolle ohne „KI-Assistenz ausführen“ verbrauchen darf. Sie nutzt die Standardverbindung. Leer bedeutet den Standard, {n} Tokens.",
+    "none": "Keine Rolle füllt Übersetzungen mit KI ohne „KI-Assistenz ausführen“: Eine Rolle mit beidem wählt ihre eigene Obergrenze."
   }
 }

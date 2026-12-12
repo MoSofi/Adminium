@@ -128,6 +128,10 @@ const SWEEP: Record<PolicyQuestion, BothWays> = {
     refused: p('trial-own-code-routes.test.ts', 'are refused with OFF_BY_OPERATOR before the body is read, and /system/info says why'),
     allowed: p('trial-own-code-routes.test.ts', 'reach the upload itself, and /system/info says they are taken'),
   },
+  serverCodeUploads: {
+    refused: p('package-review.test.ts', 'and deciding code, and keeps none of them'),
+    allowed: p('add-on-routes.test.ts', 'takes a package whose code would decide inside a save only when its bytes are vouched for'),
+  },
   designerUploads: {
     refused: p('trial-own-code-routes.test.ts', 'refuses a site’s zip, a style of one’s own, a hand save and "Start with an app", each with its code'),
     allowed: p('trial-own-code-routes.test.ts', 'takes the uploads past the operator’s word, and tells the model nothing of it'),

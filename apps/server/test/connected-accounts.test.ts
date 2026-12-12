@@ -17,6 +17,7 @@ import {
   permissionsRepo,
   rolesRepo,
   settingsRepo,
+  translationsRepo,
   usersRepo,
   type MetaTableDump,
   type User,
@@ -492,6 +493,22 @@ for (const [dialect, reachable] of LEGS) {
         expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'");
         expect(page.headers['cache-control']).toBe('no-store');
         expect(page.headers['referrer-policy']).toBe('no-referrer');
+      }
+    });
+
+    it("names the reader's language the server offers, with the words people changed for the page", async () => {
+      const token = await linkFor('marco');
+      // Asked without languages, as before: nothing more is said.
+      expect((await door('open', { token })).json()).not.toHaveProperty('language');
+      await translationsRepo(h.meta).upsert({ scope: 'workspace', locale: 'de_DE', namespace: 'xConnect', key: 'start.connect', value: 'Jetzt verbinden' });
+      try {
+        const german = (await door('open', { token, languages: ['de-AT', 'en'] })).json() as Record<string, unknown>;
+        expect(german['language']).toBe('de-DE');
+        expect(german['i18n']).toEqual({ words: { xConnect: { 'start.connect': 'Jetzt verbinden' } } });
+        // A language the server does not have: English.
+        expect((await door('open', { token, languages: ['ja-JP'] })).json()).toMatchObject({ language: 'en-US' });
+      } finally {
+        await translationsRepo(h.meta).removeLocale('de_DE');
       }
     });
 

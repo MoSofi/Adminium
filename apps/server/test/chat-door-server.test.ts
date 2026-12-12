@@ -31,7 +31,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { chatAiTallyRepo, formMarksRepo, paymentSettingsRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { chatAiTallyRepo, formMarksRepo, localesRepo, paymentSettingsRepo, settingsRepo, translationsRepo, usersRepo } from '@adminium/meta';
 
 import { chatAddOn } from '../../../packages/manifest/test/chat-fixture.js';
 import { recordDeciderTrust } from '../src/add-ons/decider-trust.js';
@@ -247,6 +247,32 @@ describe.each(LEGS)('the chat door — %s', (dialect, available) => {
     });
     // A language the chat does not offer: the default.
     expect(((await call('GET', '/x/chat/api/live-chat/config?lang=fr-FR')).json() as Doc).language).toBe('en-US');
+  });
+
+  it.skipIf(!available)("config: a language this server added, once it has it, with the words people changed for the window", async () => {
+    await settle('live-chat', { hours: null, welcome: { 'en-US': 'Hi, how can we help?', 'pl-PL': 'Dzień dobry!' }, outside_words: { 'en-US': 'We are away.' } });
+    const locales = localesRepo(h.meta);
+    try {
+      // Not a language of this server's: the window does not offer it.
+      const before = (await call('GET', '/x/chat/api/live-chat/config?lang=pl-PL')).json() as Doc;
+      expect(before).toMatchObject({ language: 'en-US', languages: ['en-US'] });
+      expect(before['i18n']).toBeUndefined();
+
+      await locales.upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'], sortOrder: 20 });
+      await translationsRepo(h.meta).upsertMany([
+        { scope: 'workspace', locale: 'pl_PL', namespace: 'xChat', key: 'send', value: 'Wyślij' },
+        // The form page's words are not the window's.
+        { scope: 'workspace', locale: 'pl_PL', namespace: 'xConnect', key: 'title', value: 'Połącz' },
+      ]);
+      const after = (await call('GET', '/x/chat/api/live-chat/config?lang=pl-PL')).json() as Doc;
+      expect(after).toMatchObject({ language: 'pl-PL', welcome: 'Dzień dobry!' });
+      expect(after['languages']).toEqual(expect.arrayContaining(['en-US', 'pl-PL']));
+      expect(after['i18n'].words).toEqual({ xChat: { send: 'Wyślij' } });
+      expect(after['i18n'].languages).toContainEqual(expect.objectContaining({ tag: 'pl-PL', name: 'Polski' }));
+    } finally {
+      await locales.remove('pl_PL');
+      await translationsRepo(h.meta).removeLocale('pl_PL');
+    }
   });
 
   it.skipIf(!available)('"automatic" is what really runs: on, in hours, a day of tokens, AI usable', async () => {

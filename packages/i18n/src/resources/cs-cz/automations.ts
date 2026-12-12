@@ -179,7 +179,8 @@ export default {
       "daily": "Denně v {time}",
       "weekly": "Týdně v {day} v {time}",
       "monthly": "Měsíčně {day}. dne v {time}",
-      "sub": "Spouštěč · {event}"
+      "sub": "Spouštěč · {event}",
+      "figure": "Když {figure} překročí hranici"
     },
     "document": {
       "summary": "Vytvoří dokument"
@@ -379,11 +380,24 @@ export default {
       "recordCreated": "Záznam je vytvořen",
       "recordUpdated": "Záznam je aktualizován",
       "recordDeleted": "Záznam je smazán",
-      "schedule": "Podle plánu"
+      "schedule": "Podle plánu",
+      "figure": "Číslo překročí hranici"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "Hledat tabulky…",
-    "tableEmpty": "Žádná odpovídající tabulka"
+    "tableEmpty": "Žádná odpovídající tabulka",
+    "figure": {
+      "board": "Nástěnka",
+      "pickBoard": "Vyberte nástěnku",
+      "card": "Číslo",
+      "pick": "Vyberte číslo",
+      "none": "Tato nástěnka nemá žádná samostatná čísla",
+      "direction": "Směr",
+      "above": "nad",
+      "below": "pod",
+      "change": "změní o %",
+      "line": "Hranice"
+    }
   },
   "logs": {
     "title": "Protokoly postupů",

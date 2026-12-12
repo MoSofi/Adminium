@@ -25,9 +25,28 @@ export type { I18nInstance };
 
 let instance: I18nInstance | null = null;
 
+/**
+ * Told of every instance that is put in place, before anything reads it. The
+ * override layer replaces the instance rather than patching it (`setup.ts`), so
+ * words added to the store at run time — an add-on's own (`add-ons/messages.ts`)
+ * — exist only in the instance they were added to and have to be added again to
+ * each new one, or the next override change leaves them behind.
+ */
+const instanceListeners = new Set<(i18n: I18nInstance) => void>();
+
 /** Wired once by `initDashboardI18n()`; exported for tests. */
 export function setI18nInstance(i18n: I18nInstance | null): void {
   instance = i18n;
+  if (i18n === null) return;
+  for (const listener of instanceListeners) listener(i18n);
+}
+
+/** Runs `listener` on every instance put in place from now on; returns the way to stop. */
+export function onI18nInstance(listener: (i18n: I18nInstance) => void): () => void {
+  instanceListeners.add(listener);
+  return () => {
+    instanceListeners.delete(listener);
+  };
 }
 
 export function getI18nInstance(): I18nInstance | null {

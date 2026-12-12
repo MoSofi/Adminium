@@ -312,6 +312,8 @@ describe('the variables a folder does not decide', () => {
     'ADMINIUM_DEPLOY_LINK',
     'ADMINIUM_SCHEDULER',
     'ADMINIUM_PRESENCE',
+    'ADMINIUM_EXPERIMENTAL_SITES',
+    'ADMINIUM_SITES',
   ];
 
   it('holds each operator setting once', () => {

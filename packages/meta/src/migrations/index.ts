@@ -152,6 +152,27 @@ import { up as up0151 } from './0151_holds.js';
 import { up as up0152 } from './0152_sweep_runs.js';
 import { up as up0153 } from './0153_record_periods.js';
 import { up as up0154 } from './0154_audit_short_keep.js';
+import { up as up0155 } from './0155_consent_confirmations.js';
+import { up as up0156 } from './0156_package_reviews.js';
+import { up as up0157 } from './0157_customer_surfaces.js';
+import { up as up0158 } from './0158_row_surfaces.js';
+import { up as up0159 } from './0159_app_forks.js';
+import { up as up0160 } from './0160_texts_per_install.js';
+import { up as up0161 } from './0161_legal_texts.js';
+import { up as up0162 } from './0162_landing_v1.js';
+import { up as up0163 } from './0163_figure_alerts.js';
+import { up as up0164 } from './0164_insights.js';
+import { up as up0165 } from './0165_view_facets.js';
+import { up as up0166 } from './0166_board_email.js';
+import { up as up0167 } from './0167_board_changes.js';
+import { up as up0168 } from './0168_view_ledger.js';
+import { up as up0169 } from './0169_view_visitors.js';
+import { up as up0170 } from './0170_view_months.js';
+import { up as up0171 } from './0171_customer_activity.js';
+import { up as up0172 } from './0172_page_place.js';
+import { up as up0173 } from './0173_translation_packages.js';
+import { up as up0174 } from './0174_translations_grant_carry.js';
+import { up as up0175 } from './0175_translation_fill.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -291,4 +312,25 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0152_sweep_runs', up: up0152 },
   { name: '0153_record_periods', up: up0153 },
   { name: '0154_audit_short_keep', up: up0154 },
+  { name: '0155_consent_confirmations', up: up0155 },
+  { name: '0156_package_reviews', up: up0156 },
+  { name: '0157_customer_surfaces', up: up0157 },
+  { name: '0158_row_surfaces', up: up0158 },
+  { name: '0159_app_forks', up: up0159 },
+  { name: '0160_texts_per_install', up: up0160 },
+  { name: '0161_legal_texts', up: up0161 },
+  { name: '0162_landing_v1', up: up0162 },
+  { name: '0163_figure_alerts', up: up0163 },
+  { name: '0164_insights', up: up0164 },
+  { name: '0165_view_facets', up: up0165 },
+  { name: '0166_board_email', up: up0166 },
+  { name: '0167_board_changes', up: up0167 },
+  { name: '0168_view_ledger', up: up0168 },
+  { name: '0169_view_visitors', up: up0169 },
+  { name: '0170_view_months', up: up0170 },
+  { name: '0171_customer_activity', up: up0171 },
+  { name: '0172_page_place', up: up0172 },
+  { name: '0173_translation_packages', up: up0173 },
+  { name: '0174_translations_grant_carry', up: up0174 },
+  { name: '0175_translation_fill', up: up0175 },
 ];

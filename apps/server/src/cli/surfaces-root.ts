@@ -24,7 +24,7 @@
  * API-only boot — never a crash.
  */
 
-import { pickLabel } from '../i18n/bcp47.js';
+import { labelIn, type LabelEdits } from '../i18n/label-for.js';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -54,6 +54,13 @@ export interface SurfaceNavItem {
   icon?: string;
   /** A lens within the side — renders as its own sidebar row. */
   persona?: string;
+  /**
+   * The app's right a reader must hold to be offered the row
+   * (`table:@settings:update`, from 0.3.91 also `role:@manager` or
+   * `column:@settings.theme:update`), as `routes/bootstrap/nav-requires.ts`
+   * reads it; absent, everybody who may open the staff screens is.
+   */
+  requires?: string;
   labels: Record<string, string>;
 }
 
@@ -84,10 +91,26 @@ export interface HostedSurface {
    * schema that throws.
    */
   manifest: SurfaceManifest | null;
+  /**
+   * A site's customer side: `root` is the app's `site/` folder, and the page
+   * sent is the stranger's bundle drawing the site's published copy.
+   */
+  site?: true;
 }
 
 /** The shape version this server understands. A newer file is ignored. */
 export const SURFACE_JSON_VERSION = 1;
+
+/**
+ * The rights a nav row may ask for (`requires`), as a manifest role grants
+ * them: one of the app's own table rights, or its staff screens; from 0.3.91
+ * also one of the app's roles (`role:@manager`) or a write of one column
+ * (`column:@settings.theme:update`, `:create`). Read per install by
+ * `routes/bootstrap/nav-requires.ts`. Groups: 1-2 the table form, 3 the role
+ * key, 4-6 the column form's table, column and action.
+ */
+export const NAV_REQUIRES_RE =
+  /^(?:app:@:staff|table:@([a-z][a-z0-9_]{0,62}):(read|create|update|delete)|role:@([a-z][a-z0-9-]{0,62})|column:@([a-z][a-z0-9_]{0,62})\.([A-Za-z_][A-Za-z0-9_$-]{0,62}):(create|update))$/;
 
 /**
  * Parse a `surface.json` that a build wrote, or return null.
@@ -141,6 +164,8 @@ export function parseSurfaceManifest(raw: string): SurfaceManifest | null {
       labels,
       ...(typeof item['icon'] === 'string' ? { icon: item['icon'] } : {}),
       ...(typeof item['persona'] === 'string' ? { persona: item['persona'] } : {}),
+      // Kept as written, whatever it says: one this server cannot read hides the row (nav-requires.ts).
+      ...(typeof item['requires'] === 'string' ? { requires: item['requires'] } : item['requires'] === undefined ? {} : { requires: '' }),
     });
   }
   return { v: SURFACE_JSON_VERSION, appLabels, nav };
@@ -153,8 +178,8 @@ export function parseSurfaceManifest(raw: string): SurfaceManifest | null {
  * and a `surface.json` is keyed `de-DE`; looking one up with the other missed
  * every time, so every hosted-app label came out in English.
  */
-export function resolveLabel(labels: Record<string, string>, locale: string): string {
-  return pickLabel(labels, locale) ?? '';
+export function resolveLabel(labels: Record<string, string>, locale: string, edits: LabelEdits, id?: string): string {
+  return labelIn(edits, labels, locale, id) ?? '';
 }
 
 /** Root of the hosted-surface URL space. Free of any dashboard route. */

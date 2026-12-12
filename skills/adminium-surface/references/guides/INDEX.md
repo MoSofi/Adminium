@@ -8,25 +8,32 @@
 | `references/guides/building-a-side--the-folder.md` | The folder | 1269 |
 | `references/guides/building-a-side--the-look.md` | The look | 2448 |
 | `references/guides/building-a-side--the-two-sides-are-not-alike.md` | The two sides are not alike | 792 |
-| `references/guides/building-a-side--a-staff-side.md` | A staff side | 6033 |
+| `references/guides/building-a-side--a-staff-side.md` | A staff side | 4249 |
+| `references/guides/building-a-side--a-staff-side--the-person-s-language-and-look.md` | A staff side — The person's language and look | 1833 |
+| `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
+| `references/guides/building-a-side--a-staff-side--the-copy-s-landing-pages.md` | A staff side — The copy's Landing pages | 3206 |
+| `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 3575 |
 | `references/guides/building-a-side--a-customer-side.md` | A customer side | 5128 |
+| `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 6298 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
+| `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 5704 |
+| `references/guides/building-a-side--moving-a-copy-to-the-site-page-format.md` | Moving a copy to the site page format | 2051 |
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
 | `references/guides/building-a-side--looking-at-a-side-without-adminium.md` | Looking at a side without Adminium | 1224 |
 | `references/guides/building-a-side--what-a-served-screen-may-not-load.md` | What a served screen may not load | 783 |
-| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 481 |
-| `references/guides/from-a-template--overview.md` | A website template as a working app | 1487 |
-| `references/guides/from-a-template--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1663 |
-| `references/guides/from-a-template--the-feature-report-before-the-build.md` | The feature report, before the build | 6128 |
-| `references/guides/from-a-template--the-side-s-folder.md` | The side's folder | 2628 |
-| `references/guides/from-a-template--pages-become-addresses.md` | Pages become addresses | 3285 |
-| `references/guides/from-a-template--the-stylesheets.md` | The stylesheets | 1760 |
-| `references/guides/from-a-template--scripts-become-react.md` | Scripts become React | 1871 |
-| `references/guides/from-a-template--repeated-content-becomes-tables.md` | Repeated content becomes tables | 2293 |
-| `references/guides/from-a-template--forms-become-limited-public-creates.md` | Forms become limited public creates | 1484 |
-| `references/guides/from-a-template--a-cart-becomes-an-order.md` | A cart becomes an order | 2735 |
-| `references/guides/from-a-template--before-you-say-it-works.md` | Before you say it works | 913 |
+| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 2777 |
+| `references/guides/from-an-html-site--overview.md` | An HTML site as a working app | 1482 |
+| `references/guides/from-an-html-site--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1664 |
+| `references/guides/from-an-html-site--the-feature-report-before-the-build.md` | The feature report, before the build | 6158 |
+| `references/guides/from-an-html-site--the-side-s-folder.md` | The side's folder | 2645 |
+| `references/guides/from-an-html-site--pages-become-addresses.md` | Pages become addresses | 3291 |
+| `references/guides/from-an-html-site--the-stylesheets.md` | The stylesheets | 1761 |
+| `references/guides/from-an-html-site--scripts-become-react.md` | Scripts become React | 1872 |
+| `references/guides/from-an-html-site--repeated-content-becomes-tables.md` | Repeated content becomes tables | 2296 |
+| `references/guides/from-an-html-site--forms-become-limited-public-creates.md` | Forms become limited public creates | 1482 |
+| `references/guides/from-an-html-site--a-cart-becomes-an-order.md` | A cart becomes an order | 2733 |
+| `references/guides/from-an-html-site--before-you-say-it-works.md` | Before you say it works | 910 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
 | `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2035 |
@@ -61,31 +68,17 @@
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
 | `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
+| `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
+| `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
+| `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 3100 |
+| `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
-| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2120 |
+| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |
 | `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
 | `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
 | `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
 | `references/guides/public-pictures--caching.md` | Caching | 1121 |
-| `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
-| `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
-| `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |
-| `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
-| `references/guides/public-assets--the-kinds.md` | The kinds | 2312 |
-| `references/guides/public-assets--declaring-them.md` | Declaring them | 2058 |
-| `references/guides/public-assets--what-a-page-loads.md` | What a page loads | 1371 |
-| `references/guides/public-assets--when-an-asset-is-served.md` | When an asset is served | 790 |
-| `references/guides/public-assets--sizes.md` | Sizes | 709 |
-| `references/guides/public-assets--headers.md` | Headers | 1079 |
-| `references/guides/public-assets--cleaned-svg.md` | Cleaned SVG | 2573 |
-| `references/guides/guest-uploads--overview.md` | Guests' uploads | 564 |
-| `references/guides/guest-uploads--declaring-it.md` | Declaring it | 1710 |
-| `references/guides/guest-uploads--sending-the-file.md` | Sending the file | 2230 |
-| `references/guides/guest-uploads--when-a-file-is-refused.md` | When a file is refused | 1046 |
-| `references/guides/guest-uploads--tiff-and-svg.md` | TIFF and SVG | 629 |
-| `references/guides/guest-uploads--the-owner-s-limits.md` | The owner's limits | 1052 |
-| `references/guides/guest-uploads--related.md` | Related | 476 |
-| `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
-| `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |
 
 More: `references/guides/INDEX-2.md`

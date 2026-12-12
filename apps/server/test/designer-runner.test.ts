@@ -527,7 +527,7 @@ describe('a Designer turn', () => {
     expect(ended[0]).not.toHaveProperty('detail');
     expect(ended[1]).toMatchObject({ tool: 'write_file', ended: 'error', detail: 'That is not valid JSON, and nothing was written: line 3.' });
     // A first line that only opens a list brings the list with it: "The plan does not read:" alone says nothing (seen 2026-11-26).
-    expect(whyOf('The plan does not read:\n- tables.0.table: a ref: lower-case letters, digits and _\n- forms.0.writable: Required\nFix it and call use_site again with the whole plan.')).toBe(
+    expect(whyOf('The plan does not read:\n- tables.0.table: a ref: lower-case letters, digits and _\n- forms.0.writable: Required\nFix it and call use_html_site again with the whole plan.')).toBe(
       'The plan does not read:\n- tables.0.table: a ref: lower-case letters, digits and _\n- forms.0.writable: Required',
     );
     expect(whyOf(`The plan does not match the template:\n${['a', 'b', 'c', 'd', 'e'].map((name) => `- There is no form "${name}" in what was found.`).join('\n')}\nFix it.`)).toBe(

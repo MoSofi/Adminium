@@ -23,6 +23,8 @@ export {
   bucketUnitSchema,
   capacityCountsSchema,
   countsJoinSchema,
+  DESCRIPTOR_VERSION,
+  descriptorTooNew,
   filterGroupSchema,
   filterNodeSchema,
   filterSchema,

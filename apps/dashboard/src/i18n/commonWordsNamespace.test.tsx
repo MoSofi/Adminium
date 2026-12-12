@@ -97,7 +97,10 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'pages/sizeCapNotice.tsx': ['trial/ReadOnlyChip.tsx'],
   // Five page templates' words (`board`, `calendar`, `scheduler`, `chat`, `planning`): each binding is fetched with its page.
   'pages/PageBoardBinding.tsx': [],
-  'pages/PageCalendarBinding.tsx': [],
+  // The calendar's create dialog says a failed save in the notification settings' words (`settings`).
+  'pages/PageCalendarBinding.tsx': ['pages/planning/PlanningCreateDialog.tsx'],
+  // Studio › Translations (`settings`): the place waits, and draws the languages screen and the locked-word dialog.
+  'studio/translations/TranslationsPlace.tsx': ['settings/LocaleManager.tsx', 'settings/LockedWordDialog.tsx', 'studio/translations/WordEditor.tsx'],
   'pages/PageChatBinding.tsx': [],
   'pages/PageSchedulerBinding.tsx': [],
   'pages/planning/PlanningRecordDrawer.tsx': [],
@@ -125,10 +128,36 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   // Two sign-in screens (`slipCode`, `confirmPerson`), each a lazy route of its own.
   'auth/SlipCodePage.tsx': [],
   'auth/ConfirmPersonPage.tsx': [],
+  // A page's saved views and project actions (`views`, `projectAction`): each binding, the switcher and the actions wait.
+  'pages/PageCrudBinding.tsx': [],
+  'pages/PageRecordBinding.tsx': [],
+  'pages/projectActions.tsx': [],
+  'pages/views/ViewSwitcher.tsx': [],
+  // The Analytics place (`analytics`): the lazy place and everything it draws.
+  'analytics/AnalyticsPlace.tsx': [
+    'analytics/AddToBoard.tsx',
+    'analytics/AlertMe.tsx',
+    'analytics/BoardHistory.tsx',
+    'analytics/BoardView.tsx',
+    'analytics/Boards.tsx',
+    'analytics/EmailWeekly.tsx',
+    'analytics/Overview.tsx',
+    'analytics/PeriodControl.tsx',
+    'analytics/PlaceEmpty.tsx',
+    'analytics/YourAlerts.tsx',
+    'analytics/addToBoardMenu.tsx',
+    'analytics/boardWords.ts',
+    'analytics/figureMenu.tsx',
+  ],
+  // The Visitors tab's cards: each one's "Add to a board".
+  'analytics/visitors/VisitorsView.tsx': ['analytics/addToBoardMenu.tsx'],
+  // A board page outside the place: its figures' ⋯ menu and the Alert me it opens.
+  'pages/PageDashboardBinding.tsx': ['analytics/figureMenu.tsx', 'analytics/AlertMe.tsx'],
   'pages/dashboard-builder/DashboardBuilder.tsx': [
     'pages/dashboard-builder/BuilderGrid.tsx',
     'pages/dashboard-builder/ConfigInspector.tsx',
     'pages/dashboard-builder/BindingEditor.tsx',
+    'pages/dashboard-builder/CohortFunnelForms.tsx',
     'pages/dashboard-builder/WidgetPalette.tsx',
   ],
 };
@@ -221,7 +250,9 @@ describe('the modules that read a deferred group of common', () => {
   it('name only keys the catalogue has', () => {
     // `audit.read` is spelled like a key of the `audit` group and is a permission's name (the router, the sidebar);
     // `chat.budget`, `chat.waiting`, `chat.paused` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
-    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed']);
+    // `settings.manage` is a permission's name; `settings.defaults.updated` and `settings.branding.updated` are realtime events.
+    // `analytics.view` is a permission's name (the rail, the bootstrap, the place's own gate).
+    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated', 'analytics.view']);
     const missing = sourceFiles(SRC).flatMap((file) => keysIn(file).filter((key) => !notWords.has(key) && catalogued(key) === undefined).map((key) => `${relative(SRC, file)}: ${key}`));
     expect(missing).toEqual([]);
   });

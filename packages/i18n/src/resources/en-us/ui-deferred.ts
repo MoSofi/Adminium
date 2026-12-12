@@ -1121,6 +1121,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "No footer",
         "emptyBody": "Legal text, address and unsubscribe copy go here."
+      },
+      "visitorTiles": {
+        "description": "What visitors did over the page’s period, as one card: views, visitors, forms sent and product views.",
+        "views": "Views",
+        "visitors": "Visitors",
+        "formsSent": "Forms sent",
+        "productViews": "Product views",
+        "about": "About",
+        "estimateLabel": "Why an estimate",
+        "estimateTitle": "An estimate",
+        "estimateBody": "Different visitors are counted once a day, without a cookie, so this number is close but not exact. A person who comes back on another day counts again that day.",
+        "none": "No visits yet",
+        "leftOut": "Product views of rows you can read only some of are left out."
       }
     },
     "media": {
@@ -1515,6 +1528,10 @@ export default {
       "switchedOff": {
         "title": "Switched off",
         "body": "The absence by team report is switched off. It can be switched on in Settings."
+      },
+      "tooNew": {
+        "title": "Update to see this figure",
+        "body": "This figure was saved by a newer version of Adminium. Reload the page; if it stays, the server needs an update."
       }
     },
     "files": {
@@ -1551,6 +1568,11 @@ export default {
         "refused": "The photo was not kept: {reason}",
         "removed": "Photo {n} taken out."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "templates": {

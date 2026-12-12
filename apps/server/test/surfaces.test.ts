@@ -23,6 +23,7 @@ import {
 } from '../src/cli/surfaces-root.js';
 import { buildAppSections, buildHostedApps } from '../src/routes/bootstrap/handlers.js';
 import { makeEnv } from './helpers.js';
+import { NO_EDITS } from '../src/i18n/label-for.js';
 
 const DASH_HTML = '<!doctype html><html><body data-app="dashboard"></body></html>';
 const STAFF_HTML = '<!doctype html><html><body data-app="clients-staff"></body></html>';
@@ -204,6 +205,15 @@ describe('surface.json — the build-emitted nav contract', () => {
     expect(parsed?.nav[1]?.path).toBe('');
   });
 
+  it('keeps the right a row asks for as written; one that is no string hides the row', () => {
+    const withRight = { ...ok, nav: [{ ...ok.nav[0], requires: 'table:@settings:update' }, { ...ok.nav[1], requires: 42 }] };
+    const parsed = parseSurfaceManifest(JSON.stringify(withRight));
+    expect(parsed?.nav[0]?.requires).toBe('table:@settings:update');
+    // Not a string: kept as an empty right, which nobody holds.
+    expect(parsed?.nav[1]?.requires).toBe('');
+    expect(parseSurfaceManifest(JSON.stringify(ok))?.nav[0]).not.toHaveProperty('requires');
+  });
+
   it('returns null — never throws — for everything a bad file can be', () => {
     /*
      * Each of these is a real state a file on disk reaches: an interrupted
@@ -237,14 +247,14 @@ describe('surface.json — the build-emitted nav contract', () => {
 
   it('resolves a label to the session locale, falling back to en-US', () => {
     const labels = { 'en-US': 'Home', 'de-DE': 'Start' };
-    expect(resolveLabel(labels, 'de-DE')).toBe('Start');
+    expect(resolveLabel(labels, 'de-DE', NO_EDITS)).toBe('Start');
     // A locale the app does not ship must not render blank.
-    expect(resolveLabel(labels, 'cs-CZ')).toBe('Home');
-    expect(resolveLabel({ 'cs-CZ': 'Přehled' }, 'de-DE')).toBe('Přehled');
+    expect(resolveLabel(labels, 'cs-CZ', NO_EDITS)).toBe('Home');
+    expect(resolveLabel({ 'cs-CZ': 'Přehled' }, 'de-DE', NO_EDITS)).toBe('Přehled');
     // The spelling a user's preference is actually stored in:
     // it missed every key and fell back to English for every reader.
-    expect(resolveLabel(labels, 'de_DE')).toBe('Start');
-    expect(resolveLabel(labels, 'de_AT')).toBe('Start');
+    expect(resolveLabel(labels, 'de_DE', NO_EDITS)).toBe('Start');
+    expect(resolveLabel(labels, 'de_AT', NO_EDITS)).toBe('Start');
   });
 
   it('is discovered and attached, and is null when absent', async () => {
@@ -304,6 +314,16 @@ describe('bootstrap hostedApps', () => {
     expect(buildHostedApps([staffSurface(MANIFEST)], settings, 'de-DE')[0]?.items[0]?.label).toBe(
       'Start',
     );
+  });
+
+  it("reads the nav and the app's name as somebody here changed them, in that language", () => {
+    const edits = new Map([['clients', { scope: 'app:clients', install: 'clients', locale: 'de_DE', words: new Map([['Home', 'Übersicht'], ['Outline', 'Gliederung']]) }]]);
+    const [app] = buildHostedApps([staffSurface(MANIFEST)], NONE, 'de-DE', edits);
+    expect(app?.label).toBe('Gliederung');
+    expect(app?.items[0]?.label).toBe('Übersicht');
+    // A word the package split by where it sits is read at that place first.
+    const split = new Map([['clients', { scope: 'app:clients', install: 'clients', locale: 'de_DE', words: new Map([['Home', 'Übersicht'], ['Home#nav:home', 'Startseite']]) }]]);
+    expect(buildHostedApps([staffSurface(MANIFEST)], NONE, 'de-DE', split)[0]?.items[0]?.label).toBe('Startseite');
   });
 
   it('resolves labels to the session locale', () => {
@@ -391,6 +411,26 @@ describe('bootstrap hostedApps', () => {
         protocol: 'https',
       }),
     ).toEqual([]);
+  });
+
+  it("leaves out of an external staff entry the rows its reader is not offered", () => {
+    const settings = { apps: { clients: { staff: 'external' as const } }, domains: {}, statuses: {} };
+    const two = { ...MANIFEST, nav: [...MANIFEST.nav, { id: 'skin', path: 'skin', requires: 'table:@settings:update', labels: { 'en-US': 'Skin' } }] };
+    const build = (hiddenNav?: ReadonlyMap<string, ReadonlySet<string>>) =>
+      buildAppSections({
+        apps: [{ key: 'clients', version: '2.0.0', name: 'Clients', navGroups: [] }],
+        appItems: new Map(),
+        hosted: [],
+        surfaces: [staffSurface(two)],
+        settings,
+        locale: 'en-US',
+        protocol: 'https',
+        ...(hiddenNav === undefined ? {} : { hiddenNav }),
+      })[0]?.staff;
+    expect(build()?.items.map((item) => item.id)).toEqual(['home', 'skin']);
+    expect(build(new Map([['clients', new Set(['skin'])]]))?.items.map((item) => item.id)).toEqual(['home']);
+    // Another install's hidden rows are not this one's.
+    expect(build(new Map([['clients~b', new Set(['skin'])]]))?.items.map((item) => item.id)).toEqual(['home', 'skin']);
   });
 
   it('offers no staff entry to someone who may not open the staff screens', () => {

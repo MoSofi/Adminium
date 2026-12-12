@@ -32,12 +32,13 @@
 import type { RecordClass } from '@adminium/manifest';
 import { LOCALES } from '@adminium/i18n';
 import { createServerI18n } from '@adminium/i18n/server';
-import { appTablesRepo, recordPeriodsRepo, roleNameFor, rolesRepo, settingsRepo, type InstalledManifest, type MetaDb, type Role } from '@adminium/meta';
+import { appTablesRepo, recordPeriodsRepo, rolesRepo, settingsRepo, type InstalledManifest, type MetaDb, type Role } from '@adminium/meta';
 
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { NotFoundError } from '../errors.js';
-import { pickLabel, readerWords, sameLanguage } from '../i18n/bcp47.js';
+import { labelEdits, type LabelEdits, labelFor, labelIn, ownLanguageLabel, packageScope, roleNamesFor } from '../i18n/label-for.js';
+import { grantKeyOf } from '../installs/resolve.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
 import { readLimitOf } from '../rbac/read-limits.js';
@@ -187,10 +188,10 @@ export type StatementWord = keyof typeof WORDS;
 /** The keys of {@link WORDS}: what the tests check in each language. */
 export const STATEMENT_WORDS = Object.keys(WORDS) as readonly StatementWord[];
 
-/** The words a manifest gives in several languages, or one string, in the reader's language. */
-function wordsOf(value: unknown, locale: string): string | undefined {
-  if (typeof value === 'string') return value;
-  if (value !== null && typeof value === 'object') return pickLabel(value as Record<string, string>, locale);
+/** The words a manifest gives in several languages, or one string, in the reader's language: the edit people made first. */
+function wordsOf(value: unknown, locale: string, edits: LabelEdits): string | undefined {
+  if (typeof value === 'string') return labelFor(edits, value, value);
+  if (value !== null && typeof value === 'object') return labelIn(edits, value as Record<string, string>, locale);
   return undefined;
 }
 
@@ -210,11 +211,15 @@ function firstSaid(sources: readonly Said[]): string | undefined {
  * taken as its English; a map is in the reader's language when it carries
  * their tag or another region of their language.
  */
-function manifestSaid(value: unknown, locale: string, english: boolean): Said {
-  if (typeof value === 'string') return { theirs: english ? value : undefined, any: value };
+function manifestSaid(value: unknown, locale: string, english: boolean, edits: LabelEdits): Said {
+  // An edit people made here is in the reader's language: it is what they read.
+  if (typeof value === 'string') {
+    const edited = labelFor(edits, value, undefined);
+    return { theirs: edited ?? (english ? value : undefined), any: edited ?? value };
+  }
   if (value === null || typeof value !== 'object') return { theirs: undefined, any: undefined };
   const labels = value as Record<string, string>;
-  return { theirs: readerWords(labels, locale), any: pickLabel(labels, locale) };
+  return { theirs: ownLanguageLabel(edits, labels, locale), any: labelIn(edits, labels, locale) };
 }
 
 /**
@@ -259,6 +264,7 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
   if (connectionId === null) throw new NotFoundError('This app keeps no records on a database.');
   const appKey = install.row.manifestKey;
   const document = install.document as ManifestShape;
+  const edits = await labelEdits(meta, packageScope('app', appKey), grantKeyOf(install.row), locale);
   const tag = locale.replace(/_/g, '-');
   const { t } = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const say = (key: StatementWord, vars: Record<string, unknown> = {}): string => t(WORDS[key], vars);
@@ -267,9 +273,11 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
 
   // Every role, with what it holds now. The Super Admin is the fixed sentence, not a reader.
   const roles: { role: Role; set: PermissionSet; name: string }[] = [];
-  for (const role of await rolesRepo(meta).list()) {
+  const everyRole = await rolesRepo(meta).list();
+  const roleNames = await roleNamesFor(meta, everyRole, locale);
+  for (const role of everyRole) {
     if (role.slug === SUPER_ADMIN_SLUG) continue;
-    roles.push({ role, set: await resolveForRoles(meta, [role]), name: roleNameFor(role, (names) => sameLanguage(names, locale)) });
+    roles.push({ role, set: await resolveForRoles(meta, [role]), name: roleNames.get(role.id) ?? role.name });
   }
   const holding = (...permissions: string[]) => roles.filter((one) => permissions.some((permission) => permissionSetAllows(one.set, permission))).map((one) => ({ role: one.role.slug, name: one.name }));
 
@@ -295,8 +303,8 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
       firstSaid([
         storeSaid(theirs?.labelPlural, theirsInEnglish?.labelPlural, english),
         storeSaid(theirs?.label, theirsInEnglish?.label, english),
-        manifestSaid(declared?.labelPlural, locale, english),
-        manifestSaid(declared?.label, locale, english),
+        manifestSaid(declared?.labelPlural, locale, english, edits),
+        manifestSaid(declared?.label, locale, english, edits),
       ]) ?? ref
     );
   };
@@ -305,7 +313,7 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
     const declared = manifestTables.get(ref)?.columns?.find((one) => one.ref === column);
     const theirs = linked(view, id)?.table.columns.find((one) => one.name === column)?.label;
     const theirsInEnglish = linked(inEnglish, id)?.table.columns.find((one) => one.name === column)?.label;
-    return firstSaid([storeSaid(theirs, theirsInEnglish, english), manifestSaid(declared?.label, locale, english)]) ?? column;
+    return firstSaid([storeSaid(theirs, theirsInEnglish, english), manifestSaid(declared?.label, locale, english, edits)]) ?? column;
   };
   /** The label of the column a class's period runs from: the last step of `from`, on the table it leads to. */
   const fromColumnLabel = (startRef: string, from: readonly string[]): string => {
@@ -333,8 +341,8 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
     const empties = (entry.empties ?? []).map((ref) => columnLabel(first, real[first] ?? null, ref));
     classes.push({
       key: entry.key,
-      label: pickLabel(entry.label, locale) ?? entry.key,
-      what: entry.what === undefined ? null : (pickLabel(entry.what, locale) ?? null),
+      label: labelIn(edits, entry.label, locale) ?? entry.key,
+      what: entry.what === undefined ? null : (labelIn(edits, entry.what, locale) ?? null),
       tables: [...entry.tables],
       keep,
       changed: changed !== null,
@@ -431,7 +439,7 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
     app: appKey,
     installId: install.row.id,
     connectionId,
-    name: wordsOf(document.name, locale) ?? appKey,
+    name: wordsOf(document.name, locale, edits) ?? appKey,
     locale: tag,
     at,
     classes,

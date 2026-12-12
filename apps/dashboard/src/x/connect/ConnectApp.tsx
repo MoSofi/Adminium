@@ -16,14 +16,17 @@
  * change is read out once, and focus goes to the new heading after a press.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useT } from '@adminium/i18n/react';
+import { useI18n, useT } from '@adminium/i18n/react';
 import { CalendarPlus, CalendarX2, Check, CircleSlash, EyeOff, Link2Off, RotateCcw, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 import type { XBusiness } from '../api.js';
 import { Icon, MailLink } from '../FormBody.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { completeSignIn, forgetToken, openLink, startSignIn, takeReturn, takeToken, type ConnectOpened, type ConnectOutcome } from './api.js';
-export { addConnectWords } from './words.js';
+import { addConnectWords } from './words.js';
+import { applyDirection } from '../XApp.js';
+import { takeWords } from '../words.js';
+export { addConnectWords };
 import './connect.css';
 
 type View =
@@ -59,6 +62,7 @@ function viewOf(answer: ConnectOutcome): View {
 
 export function ConnectApp(): ReactNode {
   const t = useT();
+  const i18n = useI18n();
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [opened, setOpened] = useState<ConnectOpened | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -78,7 +82,12 @@ export function ConnectApp(): ReactNode {
     void (async () => {
       try {
         // Read before the answer is handed in: a successful connect spends the link.
-        const link = token.current === null ? null : await openLink(token.current);
+        const link = token.current === null ? null : await openLink(token.current, navigator.languages ?? [navigator.language]);
+        // The page in the reader's language the server offers, with the words people changed, before it is drawn.
+        if (link?.language !== undefined) {
+          await addConnectWords(i18n, link.language);
+          applyDirection(await takeWords(i18n, link.language, link.i18n));
+        }
         setOpened(link);
         if (window.location.pathname === '/x/connect/back') {
           if (back === null) {

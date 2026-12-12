@@ -1,5 +1,659 @@
 # @adminium/server
 
+## 0.4.0-rc.1
+
+### Patch Changes
+
+- **A guide to Studio › Translations, and add-on panels that show changed words.** The docs gain "Translations on your server", for the people who run a server: where every package's words are, editing them per install or for every install, Fill with AI and its permission, and Export for Adminium with `adminium words accept`; TRANSLATING.md covers the core's words, sign-off and sent-back words. The refusal screen now names the permission as Settings › Roles does ("Edit, import and export translations"), and the saved-file page says `words accept` shows all four versions. Bundles add-ons 1.0.44: the row actions, settings panels and editors of Barcode Labels, Holiday Calendars, Invoices, Personalizer, Shipping, Canva Import and Design Studio now show a word changed in Studio › Translations, and their words in a language the server added; Inventory's words live in a `translations/` folder.
+- @adminium/adapter-mysql@0.4.0-rc.1
+  - @adminium/adapter-postgres@0.4.0-rc.1
+  - @adminium/adapter-sqlite@0.4.0-rc.1
+  - @adminium/add-on-contracts@0.4.0-rc.1
+  - @adminium/engine@0.4.0-rc.1
+  - @adminium/i18n@0.4.0-rc.1
+  - @adminium/legal-kit@0.4.0-rc.1
+  - @adminium/llm@0.4.0-rc.1
+  - @adminium/manifest@0.4.0-rc.1
+  - @adminium/meta@0.4.0-rc.1
+  - @adminium/schema-import@0.4.0-rc.1
+  - @adminium/site@0.4.0-rc.1
+  - @adminium/skin-kit@0.4.0-rc.1
+
+## 0.4.0-rc.0
+
+### Minor Changes
+
+- **Studio › Translations, Fill with AI, and Export for Adminium.** Every package's words now live in one place, Studio › Translations: the core, the legal words, apps, add-ons, skins and sites, with how much of each is written per language, what is untranslated, whose English changed under an edit, what a model drafted and what is locked. Open a package and a language to edit its words beside the English, per install or for every install, with search over the English and the translated words, plural forms per language, "Still right" for a kept edit whose English changed, reset, and copy to every install. **Fill with AI** fills a language's missing words as drafts through the server's AI connection: an estimate first (tokens, and an about-price for listed models), a cap, a run you can pause, cancel, approve or undo, checks on every word, and one notice when it ends; customers see a draft only once a person approves it, or once "Show AI drafts to customers" is on for that language. A role may fill with AI without choosing the connection, up to a per-run limit. **Export for Adminium** saves a file of the words you changed in one package and language, with private details flagged and left unticked, for `adminium words accept` to write into a repository. The old Settings › Translations address opens the new place. Bundles add-ons 1.0.43.
+
+### Patch Changes
+
+- @adminium/adapter-mysql@0.4.0-rc.0
+  - @adminium/adapter-postgres@0.4.0-rc.0
+  - @adminium/adapter-sqlite@0.4.0-rc.0
+  - @adminium/add-on-contracts@0.4.0-rc.0
+  - @adminium/engine@0.4.0-rc.0
+  - @adminium/i18n@0.4.0-rc.0
+  - @adminium/legal-kit@0.4.0-rc.0
+  - @adminium/llm@0.4.0-rc.0
+  - @adminium/manifest@0.4.0-rc.0
+  - @adminium/meta@0.4.0-rc.0
+  - @adminium/schema-import@0.4.0-rc.0
+  - @adminium/site@0.4.0-rc.0
+  - @adminium/skin-kit@0.4.0-rc.0
+
+## 0.3.99
+
+### Patch Changes
+
+- **Your words, everywhere, in your languages.** The words people change in Translations now reach every screen a package draws: an app's screens, its e-mails and texts, an add-on's pages, a skin and a site. A server's own languages (Settings › Languages) reach them too: apps, skins and sites name the server's list, and a form, the live chat, a landing page, the calendar connect page and the pay page offer it, with the words you changed for them (approved ones only, never a model's draft nobody approved). A form and a chat may be written in any of the server's languages; the forms contract takes any language tag (`FORM_LANGUAGE_TAG`, `isFormLanguage`). The legal kit's words and a package's `locked` words stay as shipped in their languages; in a language the kit does not ship, a person may write each one once, answering for the wording (`GET`/`PUT /api/v1/i18n/locked`), and apps read them from `_words/legal/<tag>.json`. A `translations.manage` grant decides who may change words; packages may carry a `translations/` folder the server checks and pulls from. Bundles add-ons 1.0.42.
+- @adminium/adapter-mysql@0.3.99
+  - @adminium/adapter-postgres@0.3.99
+  - @adminium/adapter-sqlite@0.3.99
+  - @adminium/add-on-contracts@0.3.99
+  - @adminium/engine@0.3.99
+  - @adminium/i18n@0.3.99
+  - @adminium/legal-kit@0.3.99
+  - @adminium/llm@0.3.99
+  - @adminium/manifest@0.3.99
+  - @adminium/meta@0.3.99
+  - @adminium/schema-import@0.3.99
+  - @adminium/site@0.3.99
+  - @adminium/skin-kit@0.3.99
+
+## 0.3.98
+
+### Patch Changes
+
+- **Analytics: boards, visitors and what is counted.** A new Analytics place holds an automatic Overview drawn from your schema and the boards you build: cards from any table, cohorts and funnels, a board history you can restore from, alerts on a figure ("changes by n %") with their own channel, and a board e-mail on the period you pick. Milo can put a figure on a board and explains each change he makes. The Visitors tab shows page views, product views (rows an app marks `counted`), site pages, app screens and marked clicks, with countries from the built-in DB-IP Lite table (no request leaves the server). Server settings › Privacy & public pages › Tracking sets what is counted and asks first where the law says so; visitors get a banner on forms, landing pages, sites and apps' own screens, and can say no at any time. Apps call `pageSeen` from `@adminiumjs/public-client` and draw the banner with `@adminiumjs/skin-kit/visits`; add-ons may read visit counts as funnel steps through `/api/v1/landing/<addOn>/visits` (floor 0.3.98).
+- @adminium/adapter-mysql@0.3.98
+  - @adminium/adapter-postgres@0.3.98
+  - @adminium/adapter-sqlite@0.3.98
+  - @adminium/add-on-contracts@0.3.98
+  - @adminium/engine@0.3.98
+  - @adminium/i18n@0.3.98
+  - @adminium/legal-kit@0.3.98
+  - @adminium/llm@0.3.98
+  - @adminium/manifest@0.3.98
+  - @adminium/meta@0.3.98
+  - @adminium/schema-import@0.3.98
+  - @adminium/site@0.3.98
+  - @adminium/skin-kit@0.3.98
+
+## 0.3.97
+
+### Patch Changes
+
+- 23135ed: **The Docker image and the desktop app carry the 1.0.40 add-ons.** The add-ons that come with Adminium, ready to install or update to without reaching the marketplace, move from 1.0.38 to 1.0.40. Among them is the Landing pages version that keeps its pages in the site format (it needs 0.3.96), so a server that can't reach adminium.dev gets the same Landing pages as one that can. The adminium-template skill also says plainly that a release may carry no templates of its own.
+- @adminium/adapter-mysql@0.3.97
+  - @adminium/adapter-postgres@0.3.97
+  - @adminium/adapter-sqlite@0.3.97
+  - @adminium/add-on-contracts@0.3.97
+  - @adminium/engine@0.3.97
+  - @adminium/i18n@0.3.97
+  - @adminium/legal-kit@0.3.97
+  - @adminium/llm@0.3.97
+  - @adminium/manifest@0.3.97
+  - @adminium/meta@0.3.97
+  - @adminium/schema-import@0.3.97
+  - @adminium/site@0.3.97
+  - @adminium/skin-kit@0.3.97
+
+## 0.3.96
+
+### Patch Changes
+
+- 2ba2300: **Sites, the canvas and templates are on.** From this release a server has sites, the Designer's canvas and site templates unless it starts with `ADMINIUM_EXPERIMENTAL_SITES=off`, and Landing pages move to the site format. **Back up first:** there is no way back to 0.3.95 after this update. Its Adminium database migrations run forward only, and an add-on only ever moves up.
+  
+  **What you see after updating:**
+  
+  - **After the engine update alone,** Landing pages keep working at `/x/pages/`, drawn in the site format, and the Landing pages editor keeps saving. **Each app not yet updated for the site format shows no Landing pages in its shop** until it updates; it keeps its skin, and the skin's own pages still show. Studio names what still reads or writes pages in version 1.
+  - **After the Landing pages add-on updates** to its version that keeps its pages in the site format (it needs 0.3.96), its stored pages are rewritten in the site format with their publish and edit dates kept, and a version 1 copy of each is kept in the Adminium database. Its editor is the canvas.
+  - **After each app's update,** its shop shows the pages again.
+  - Update the engine, then the apps, then the Landing pages add-on, in one sitting, so no shop is without its pages for long.
+  - **No going back.** If the switch must be undone, a later release puts the kept version 1 pages back with `adminium pages restore-v1 <install>`. `ADMINIUM_EXPERIMENTAL_SITES=off` gives back 0.3.95's Landing pages only while the add-on has not moved them: once it has, those pages are neither shown nor published while sites are off. The server says so in its log when it starts with sites off.
+  
+  **New in sites:**
+  
+  - **A site in more than one language.** A language added to a site gets its own copy of the site's words, and the canvas edits the site in each language it lists, one chip per language.
+  - **More for visitors.** A site shows the app's settings it names (opening hours, an address, a phone number), prices as money in the page's language and currency, dates as the page's language writes them, and icons by name. A theme with dark colours follows the visitor's device into dark and back. Site forms take phone numbers, a booking request has labels of its own, and a price list keeps its groups in the order the app lists them.
+  - **Forms that can write.** When a site's form has nowhere to write, the Designer adds the app's forms entry for its table, and a Publish refused for that reason offers the same fix on the canvas. The Designer can also give a site's tables sample rows, add settings the business fills in Studio, and label each field of a booking request.
+  - **Your own pictures are credited to you.** A picture you uploaded is credited as your own in the site's picture credits.
+  - **Start an instance from a template.** `ADMINIUM_DESIGNER_START_TEMPLATE=template-<name>` (or `template-<name>@x.y.z`) makes the Designer offer that catalog template's Remix card once, at the end of the first-run wizard; nothing is written before the owner says yes. A server with sites off says at boot that the template is not offered.
+  - **Templates from another catalog.** `ADMINIUM_TEMPLATES_CATALOG_URL` and `ADMINIUM_TEMPLATES_DOWNLOAD_URL` point the templates list and downloads at a staging or local catalog (https, or http to the loopback on a test or development server only).
+  - **Templates can come with Adminium.** The Docker image and the desktop app can carry Adminium's launch site templates (0.3.96 carries none yet; they come with a later release). While the templates list on adminium.dev can't be read (network features off, or the site out of reach), the ones carried are listed and remixed in its place, each checked against the fingerprint built into the server, and Studio › Templates says they came with Adminium. With the online list switched off in Studio, none is shown. `ADMINIUM_BUNDLED_TEMPLATES` names the folder they are read from.
+  - **`adminium template` and `adminium new --from` are in `adminium --help`.** `adminium template preview` draws the site again, with the dashboard build that draws it, and its forms show under a stand-in privacy notice ("Template preview (not a real business)"). A new **adminium-template** skill and a guide to site templates help agents and people make one.
+  - **Pictures you made, and Adminium's name, in a template.** A catalog template's check and pack flag each picture marked `own` until you confirm, in the Designer or with `--confirm-own`, that you took or made it yourself and may share it. Only Adminium publishes as Adminium: `template new --author Adminium` gives Adminium's own publisher, and any other name that reads as Adminium's is refused.
+  - **Landing pages in the site format.** A Landing pages add-on may set `addOn.landing.format: 2` in its manifest (it needs Adminium 0.3.96) to keep its pages in the site format. When an install updates to such a version, its stored pages move to the site format, and a version 1 copy of each is kept; `adminium pages restore-v1 <install>` writes them back. Studio names what still reads or writes pages in version 1, and the Designer has a recipe to move a copy of an app to the new format. Add-ons can read the format from `@adminium/add-on-contracts/site`.
+  
+  **Also in this release:**
+  
+  - **Skin kit 1.3.** A skin's pages may be written in the site format (`pages.format`), and the kit draws a shop's pages in either format. For an app whose skin contract reads kit 1.3, `adminium skin pack` and a copy of a built-in look write the skin's pages in the site format.
+  - **`adminium skin check` reads a skin's CSS in the browsers you have installed.** It used to read it only with `--browsers`; now it uses whichever of Chromium and WebKit Playwright has installed, so what a shopper's browser would leave out is listed by default. `--browsers` still asks for both, and now says which browser build to install when one is missing. The check keeps `rem` and `em` widths and says why a rule was left out.
+  - **A page drawn inside a page that already has its main region adds no second one,** so a screen reader finds one main landmark.
+  - **The chat's language button is named by the language code it shows,** so a screen reader reads what is on it.
+  - **One new table in the Adminium database,** `adminium_landing_v1`, where moved Landing pages keep their version 1 copies.
+  - **A Landing page moved to the site format looks as it did.** At `/x/pages/` it keeps version 1's column, typeface, feature icons, quote and questions, and in a shop skin kit 0.3.96 keeps kit 1.2's tinted hero panel and its questions as a list of cards.
+  - **The canvas's top bar fits beside the dashboard's menu down to a tablet's width.** Its labels give way to icons, so Publish stays in view, and the dashboard's header names the page being edited, not "Home".
+- Updated dependencies [2ba2300]
+- Updated dependencies [2ba2300]
+  - @adminium/site@0.3.96
+  - @adminium/skin-kit@0.3.96
+  - @adminium/add-on-contracts@0.3.96
+  - @adminium/manifest@0.3.96
+  - @adminium/meta@0.3.96
+  - @adminium/i18n@0.3.96
+  - @adminium/legal-kit@0.3.96
+  - @adminium/engine@0.3.96
+  - @adminium/llm@0.3.96
+  - @adminium/adapter-mysql@0.3.96
+  - @adminium/adapter-postgres@0.3.96
+  - @adminium/adapter-sqlite@0.3.96
+  - @adminium/schema-import@0.3.96
+
+## 0.3.95
+
+### Patch Changes
+
+- 169a527: **Sites and site templates, as an experiment you switch on.** Everything below about sites and templates is off unless the server starts with `ADMINIUM_EXPERIMENTAL_SITES=true`. With the switch off, Adminium behaves as 0.3.94 did, apart from the changes listed under "With the switch off" at the end.
+  
+  - **A site is an app with pages for visitors.** The Designer can start one blank (a contact page with its own inbox) or from a template, and it keeps the site's pages in a new site format (`@adminium/site`): pages, words in each language, a theme, and the rows and forms the site shows.
+  - **Edit a site on a canvas.** Desktop, tablet and phone frames side by side; click to select, type on the page to change its words, drag and insert sections, swap pictures, and set style, links, pages and the theme in the side panels. Undo and redo work per writer, so undoing your change never takes back the assistant's. The assistant works in the same canvas and marks what it changed until you have looked at it.
+  - **Ask before a site shows more.** When a change would let anyone see a table, more of its columns, or more of its rows, the Designer asks first and says what would become public.
+  - **Publish a site.** Publish copies the site you edited into the one visitors see, after a check of its words, links, pictures and forms. Visitors get the published copy at the app's address, with its rows read through a read-only door (its own rate limit, a short cache, never a personal column) and its forms sent through the app's own forms rules. A site form may take one reply address. Studio shows what each site shows and who can reach it. The published copy is kept out of the app's versions, so restoring a version never changes what visitors see. `ADMINIUM_SITES=false` closes every site to visitors.
+  - **Templates.** Publish a site as a template from the canvas (check, describe, pack, then download or submit it to the catalog), browse the catalog in Studio › Templates, and remix a template into a new site, in the Designer, in Studio, with `adminium new <folder> --from <key@version>`, or from an `adminium://template/…` link the desktop app now opens. The templates list has its own switch in Studio.
+  - **For app authors.** From Adminium 0.3.95 an app's public access key named `site` is reserved for what the app's site shows, and a manifest may carry a `remix` credit naming the template it came from.
+  
+  **With the switch off:**
+  
+  - **HTML sites keep working under a clearer name.** What the Designer called a "site template" (a folder with a page at its top) is now an "HTML site": `adminium new --from-html <folder>` takes it, and the old `--site-template` still works. They still sit in the project's `site-templates/` folder; the Designer's route that lists them moved from `/api/v1/designer/site-templates` to `/api/v1/designer/html-sites`.
+  - **Template packages are refused where an add-on or app is installed,** and keys starting with `template-` are refused in the add-on and app feeds and at upload, so a template can never be installed by mistake.
+  - **The dashboard loads less before its first screen:** the settings words load with the settings screens, and a form's answer check loads at its first Send.
+- Updated dependencies [169a527]
+  - @adminium/site@0.3.95
+  - @adminium/manifest@0.3.95
+  - @adminium/add-on-contracts@0.3.95
+  - @adminium/meta@0.3.95
+  - @adminium/i18n@0.3.95
+  - @adminium/legal-kit@0.3.95
+  - @adminium/engine@0.3.95
+  - @adminium/llm@0.3.95
+  - @adminium/adapter-mysql@0.3.95
+  - @adminium/adapter-postgres@0.3.95
+  - @adminium/adapter-sqlite@0.3.95
+  - @adminium/schema-import@0.3.95
+  - @adminium/skin-kit@0.3.95
+
+## 0.3.94
+
+### Patch Changes
+
+- b586767: **Copying an app's built-in look, and the drawn review, now work on every released app.**
+  
+  - **The app's own look copies.** `adminium skin new <app> --from <look>` refused the first look an app lists when the shop left its page unmarked for its own look, which seven apps do. A page with no look named now counts as wearing the app's own look.
+  - **A shop that keeps a live connection open loads.** `skin new --from` and `skin preview --review` waited for a page's network to go quiet and timed out on a shop whose live connection never closes, such as the Sales CRM's. They now wait for the page to load, and for a quiet network for a few seconds at most.
+  - **A host the app shows only at some widths passes the review.** A menu button an app shows on a phone, and hides on a desktop where its navigation shows, failed `skin preview --review` as "doesn't read where the skin put it". A host that takes no room now counts as off when another host of its group in the contract's `requiredHosts` reads in the same slot.
+  - **Optical-size fonts match their names.** A font file that calls itself "DM Sans 9pt" or "Bricolage Grotesque 96pt ExtraBold" now matches the family "DM Sans" or "Bricolage Grotesque".
+  - **A copy names where its fonts came from as still to fix.** A copied look's fonts come from a throwaway address. `skin new --from` now says their upstream addresses in `SOURCES.txt` are the author's to fill in.
+  - **An app's customer side loads in a preview when it rests on a suggested add-on.** `skin new --from` and `skin preview` installed only the add-ons an app requires, so the Sales CRM's shared-link pages had no public endpoints and its Editorial and Ledger looks never applied. The throwaway preview now also installs the add-ons the app suggests that the marketplace offers, ticked as the install check ticks them.
+- Updated dependencies [b586767]
+  - @adminium/skin-kit@0.3.94
+  - @adminium/adapter-mysql@0.3.94
+  - @adminium/adapter-postgres@0.3.94
+  - @adminium/adapter-sqlite@0.3.94
+  - @adminium/add-on-contracts@0.3.94
+  - @adminium/engine@0.3.94
+  - @adminium/i18n@0.3.94
+  - @adminium/legal-kit@0.3.94
+  - @adminium/llm@0.3.94
+  - @adminium/manifest@0.3.94
+  - @adminium/meta@0.3.94
+  - @adminium/schema-import@0.3.94
+
+## 0.3.93
+
+### Patch Changes
+
+- 1ee3d6e: **A font listed in `SOURCES.txt` as a file inside its npm tarball is checked against it.** The kit read the `#` in `<tarball url>#package/files/<file>.woff2` as the start of a comment, and the CLI looked for `package/files/…` among entries that drop npm's `package/` folder, so `adminium skin check --catalog` called every such font "couldn't be fetched". A comment now starts a line or follows a space, and the file is found either way.
+- d157de7: **The Designer's skin mode can start a skin as a copy of one of the app's built-in looks.**
+  
+  - **"A copy of <look> (built in)"** is offered in "Make a skin" for each look the app's skin contract lists, and says first what a copy can't take: the look's drawings stay in the app.
+  - **Read in your own preview:** while the skin is still the blank it started as, only your framed preview is served the shop wearing the look (no skin over it, allowed in production because no other visitor or page sees it). The preview reads its colours and faces with the kit's `readBuiltInSkin` and hands them to the Designer.
+  - **Checked before it is written:** the server takes only a copy of that look for that contract, no slot drawn, fonts as `use_font` takes them (OFL in the file's name table, an OFL text beside each family, never a face the app owns), every file within the kit's caps. It writes `skin.json`, the faces, `AUTHORS.txt` ("Based on …") and `SOURCES.txt`, audits it, and refuses while a turn runs. The preview then wears the skin again.
+  - **What the copy could not take** is named in the skin's panel, and told to the model.
+  - **Kit:** `readBuiltInSkin` runs in the page itself too (it is in `@adminium/skin-kit/testing/dom`), and leaves out a file over the kit's caps, saying so.
+- 4261400: **The Designer's skin mode, after a run with real models.**
+  
+  - **The look check stays current during a turn:** the preview reloads after each file-writing step, and `check_skin` waits briefly for the browser's report, so it no longer says "of an earlier version".
+  - **Fonts:** `delete_file` can remove font files no face uses; `use_font` removes a replaced family's files, keeps one OFL text per family, and accepts a font whose name table carries its weight ("Archivo SemiBold").
+  - **AUTHORS.txt** names the person by display name, never by e-mail address.
+  - **With the shop's public API off,** the preview says why it's empty and links to the setting.
+  - **No more 409** from the pictures request on a skin session.
+  - **Clearer words for the model:** `cls` is one string of class names; the prop path in the prompt is an example.
+- 21408d7: **The kit's contract diff sees kit 1.2's fit rules, a label may name the page title, and the served skin carries its name.**
+  
+  - **`diffContracts` / `assertAdditive`** now compare a title's `heading`, a slot's `together` groups, the app's `derived` shares and `contractRadius`. Adding a heading or a group, or mixing a derived token differently, refuses skins that fitted, so it is breaking, except in the one release that moves a contract onto kit 1.2 (no skin could have been checked against them before). Taking one away is additive; the contract button's corner never changes a skin's fit.
+  - **A title's heading** holds only a block's `text`: a section's `label` or a picture's `alt` may name the title too (an accessible name, not a second title on the page).
+  - **The served config's skin entry has `name`** (skin.json's own), so an app's Skin pane can say what is worn without fetching skin.json. The kit's `readSkinConfig` keeps it.
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- 7b82525: **The Designer makes skins.** A skin is a shop's own look for an app it runs here: its colours, faces, words and the layout of its header, home sections, cards and footer. Until now a skin was made by hand or with `adminium skin new`; now the Designer makes one with you.
+  
+  - **Make a skin** from the Designer's home, for any installed app whose shop takes a skin. Start from a blank on the app's own look, from a copy of a skin installed on this server (its AUTHORS.txt keeps whose it was), or from the next version of your shop's own skin.
+  - **A skin session is its own kind of session.** It is told only what a skin is and the app's skin contract, so it sends about 3,000 tokens with each request where an app session sends about 15,700. It writes only the skin's folder (`skins/<name>/`), never the app.
+  - **Its tools:** colours with a contrast check on every change, OFL fonts brought in from Google's catalogue with their licence and source lines, each part of the shop drawn and checked against the contract before it is written, each part's CSS, and the skin's own words per language.
+  - **The preview** shows your shop wearing the skin as it is after each step, for you alone, "Preview, not live yet". A shop on its own domain opens in a tab.
+  - **The panel** shows the colours, faces, languages and which parts the skin draws, and the check: each finding with **Fix it**. Then **Use on this shop**, **Download package**, or **Submit to the catalog** once the catalog's check passes.
+  - **Skins that already fit are offered first.** Before a new look is made, the Designer shows the skins installed here and the catalog's that fit the shop, so a skin that already exists costs none of your AI. A "Start with an app" copy is offered the skins of the app it was copied from.
+  - **Using a skin on a shop makes it that shop's choice.** Before, a shop that already had a skin kept wearing the first one attached, and a second "Use on…" changed nothing visible. Now the skin last used on a shop is what its pages set to "Same as the install" wear; a page with a skin of its own keeps it, and the every-install switch still comes first. The surfaces page names that skin: "Same as the install (Harbour)".
+  - **Studio › Add-ons › Skins:** Install asks which shops to use the skin on, and an update says what changed and which shops it changes.
+- 061257a: **Milo uses Claude's own tool calls.** Milo used to ask every model to write its tool calls as JSON text. Claude models sometimes wrote their own tool syntax instead, and once Claude Sonnet 5.5 repeated it until it had used 8,000 tokens on a single reply. On an Anthropic model, Milo now offers its tools as real tools of the API. A call arrives as a call, and a call written as JSON is still read as before. After a tool result, Claude often answers in plain words; on a page that drafts nothing, those words are now taken as the answer instead of being sent back for a repair. In a live run of nine questions on Claude Sonnet 5.5, this left no unreadable replies (three before) and no stray tool syntax. The slowest answer dropped from 46 s to 28 s, and the output tokens halved. Other providers are asked exactly as before.
+- 1831cfe: **The operator can show a held skin inside its own admin page.** A new setting, `ADMINIUM_OPERATOR_ORIGIN`, names the operator's admin page. That one origin may frame a held package's preview on `ADMINIUM_PREVIEW_ORIGIN`, so the person who checks the package sees the shop wearing it before they pass or refuse it. Only that app's customer pages, asked with the preview's cookie, may be framed there; the Designer's preview and every other page keep their framing as before. A preview ticket spent inside a frame now gets a cookie that works there (`SameSite=None; Secure; Partitioned`). Unset, nothing changes.
+- 65b3967: **A skin can start as a copy of an app's built-in look.**
+  
+  - **The skin contract may list the app's built-in looks:** `looks: [{ id, name, author }]`, in the order the app offers them. Listing them needs no new contract version.
+  - **`adminium skin new <app> --from <look id>`** starts the released app on a throwaway Adminium wearing that look, opens its home in Chromium, and writes its colours and faces as a skin folder with a local manifest. What the copy can't take (the look's own drawings, above all) is printed. An id that is no look names the looks the app has. `--from` is read in order: a folder that exists, a catalog key, a look.
+  - **`adminium skin list --app <key>`** also lists the app's built-in looks and, run inside a project, the skins installed there for the app (own or catalog). `--json` carries both.
+- 3078b20: **Skins can be previewed, fetched from the catalog and chosen for every install.** `adminium skin preview <folder>` installs the released app with its sample data on a throwaway loopback server and wears the folder as its skin, read again on every save; `--review` and `--shots` run the kit's drawn review and take phone and desktop shots in Chromium. A staff preview of a live shop can now wear a stored skin package or a draft staged in memory (`PUT …/customer-surfaces/:surface/skin-draft`), in that one browser only, with the preview bar. The server reads the skins list at `/api/v1/marketplace/skins` behind the add-on catalogue's switches, and a skin's download is checked against that list alone (`GET /api/v1/add-ons/skins`). `POST /api/v1/add-ons/skins/:key/use` puts a skin on chosen installs, and `PUT /api/v1/add-ons/skins/every-install/:appKey` makes every install of an app wear it on the surfaces that follow their install (the served config says `set: "server"`).
+- Updated dependencies [d157de7]
+- Updated dependencies [4261400]
+- Updated dependencies [21408d7]
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [4520bd8]
+- Updated dependencies [65b3967]
+- Updated dependencies [3078b20]
+- Updated dependencies [3078b20]
+  - @adminium/skin-kit@0.3.93
+  - @adminium/llm@0.3.93
+  - @adminium/i18n@0.3.93
+  - @adminium/meta@0.3.93
+  - @adminium/engine@0.3.93
+  - @adminium/adapter-mysql@0.3.93
+  - @adminium/adapter-postgres@0.3.93
+  - @adminium/adapter-sqlite@0.3.93
+  - @adminium/schema-import@0.3.93
+  - @adminium/add-on-contracts@0.3.93
+  - @adminium/legal-kit@0.3.93
+  - @adminium/manifest@0.3.93
+
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- 7b82525: **The Designer makes skins.** A skin is a shop's own look for an app it runs here: its colours, faces, words and the layout of its header, home sections, cards and footer. Until now a skin was made by hand or with `adminium skin new`; now the Designer makes one with you.
+  
+  - **Make a skin** from the Designer's home, for any installed app whose shop takes a skin. Start from a blank on the app's own look, from a copy of a skin installed on this server (its AUTHORS.txt keeps whose it was), or from the next version of your shop's own skin.
+  - **A skin session is its own kind of session.** It is told only what a skin is and the app's skin contract, so it sends about 3,000 tokens with each request where an app session sends about 15,700. It writes only the skin's folder (`skins/<name>/`), never the app.
+  - **Its tools:** colours with a contrast check on every change, OFL fonts brought in from Google's catalogue with their licence and source lines, each part of the shop drawn and checked against the contract before it is written, each part's CSS, and the skin's own words per language.
+  - **The preview** shows your shop wearing the skin as it is after each step, for you alone, "Preview, not live yet". A shop on its own domain opens in a tab.
+  - **The panel** shows the colours, faces, languages and which parts the skin draws, and the check: each finding with **Fix it**. Then **Use on this shop**, **Download package**, or **Submit to the catalog** once the catalog's check passes.
+  - **Skins that already fit are offered first.** Before a new look is made, the Designer shows the skins installed here and the catalog's that fit the shop, so a skin that already exists costs none of your AI. A "Start with an app" copy is offered the skins of the app it was copied from.
+  - **Using a skin on a shop makes it that shop's choice.** Before, a shop that already had a skin kept wearing the first one attached, and a second "Use on…" changed nothing visible. Now the skin last used on a shop is what its pages set to "Same as the install" wear; a page with a skin of its own keeps it, and the every-install switch still comes first. The surfaces page names that skin: "Same as the install (Harbour)".
+  - **Studio › Add-ons › Skins:** Install asks which shops to use the skin on, and an update says what changed and which shops it changes.
+- 061257a: **Milo uses Claude's own tool calls.** Milo used to ask every model to write its tool calls as JSON text. Claude models sometimes wrote their own tool syntax instead, and once Claude Sonnet 5.5 repeated it until it had used 8,000 tokens on a single reply. On an Anthropic model, Milo now offers its tools as real tools of the API. A call arrives as a call, and a call written as JSON is still read as before. After a tool result, Claude often answers in plain words; on a page that drafts nothing, those words are now taken as the answer instead of being sent back for a repair. In a live run of nine questions on Claude Sonnet 5.5, this left no unreadable replies (three before) and no stray tool syntax. The slowest answer dropped from 46 s to 28 s, and the output tokens halved. Other providers are asked exactly as before.
+- 03e6fa4: **The operator can show a held skin inside its own admin page.** A new setting, `ADMINIUM_OPERATOR_ORIGIN`, names the operator's admin page. That one origin may frame a held package's preview on `ADMINIUM_PREVIEW_ORIGIN`, so the person who checks the package sees the shop wearing it before they pass or refuse it. Only that app's customer pages, asked with the preview's cookie, may be framed there; the Designer's preview and every other page keep their framing as before. A preview ticket spent inside a frame now gets a cookie that works there (`SameSite=None; Secure; Partitioned`). Unset, nothing changes.
+- 3e30139: **A skin can start as a copy of an app's built-in look.**
+  
+  - **The skin contract may list the app's built-in looks:** `looks: [{ id, name, author }]`, in the order the app offers them. Listing them needs no new contract version.
+  - **`adminium skin new <app> --from <look id>`** starts the released app on a throwaway Adminium wearing that look, opens its home in Chromium, and writes its colours and faces as a skin folder with a local manifest. What the copy can't take (the look's own drawings, above all) is printed. An id that is no look names the looks the app has. `--from` is read in order: a folder that exists, a catalog key, a look.
+  - **`adminium skin list --app <key>`** also lists the app's built-in looks and, run inside a project, the skins installed there for the app (own or catalog). `--json` carries both.
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [3e30139]
+  - @adminium/llm@0.3.93-rc.1
+  - @adminium/i18n@0.3.93-rc.1
+  - @adminium/meta@0.3.93-rc.1
+  - @adminium/skin-kit@0.3.93-rc.1
+  - @adminium/engine@0.3.93-rc.1
+  - @adminium/adapter-mysql@0.3.93-rc.1
+  - @adminium/adapter-postgres@0.3.93-rc.1
+  - @adminium/adapter-sqlite@0.3.93-rc.1
+  - @adminium/schema-import@0.3.93-rc.1
+  - @adminium/add-on-contracts@0.3.93-rc.1
+  - @adminium/legal-kit@0.3.93-rc.1
+  - @adminium/manifest@0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- 8db33fc: **Skins can be previewed, fetched from the catalog and chosen for every install.** `adminium skin preview <folder>` installs the released app with its sample data on a throwaway loopback server and wears the folder as its skin, read again on every save; `--review` and `--shots` run the kit's drawn review and take phone and desktop shots in Chromium. A staff preview of a live shop can now wear a stored skin package or a draft staged in memory (`PUT …/customer-surfaces/:surface/skin-draft`), in that one browser only, with the preview bar. The server reads the skins list at `/api/v1/marketplace/skins` behind the add-on catalogue's switches, and a skin's download is checked against that list alone (`GET /api/v1/add-ons/skins`). `POST /api/v1/add-ons/skins/:key/use` puts a skin on chosen installs, and `PUT /api/v1/add-ons/skins/every-install/:appKey` makes every install of an app wear it on the surfaces that follow their install (the served config says `set: "server"`).
+- Updated dependencies [4520bd8]
+- Updated dependencies [8db33fc]
+- Updated dependencies [8db33fc]
+  - @adminium/i18n@0.3.93-rc.0
+  - @adminium/skin-kit@0.3.93-rc.0
+  - @adminium/meta@0.3.93-rc.0
+  - @adminium/engine@0.3.93-rc.0
+  - @adminium/llm@0.3.93-rc.0
+  - @adminium/adapter-mysql@0.3.93-rc.0
+  - @adminium/adapter-postgres@0.3.93-rc.0
+  - @adminium/adapter-sqlite@0.3.93-rc.0
+  - @adminium/schema-import@0.3.93-rc.0
+  - @adminium/add-on-contracts@0.3.93-rc.0
+  - @adminium/legal-kit@0.3.93-rc.0
+  - @adminium/manifest@0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- 83dc64d: **A customer accepting an order under the legal texts it already holds is now stamped as accepted.** A quote staff made takes the newest texts with no acceptance time; when the customer then accepts it and the texts have not changed, their change names that same version. It used to be dropped as a repeat, so `terms_accepted_at` stayed empty for the most common acceptance. The first such change by the customer now stamps it (not assumed); the version is kept, and a time already stamped never moves.
+- 371c659: **An app update no longer stops at its derived-columns step when the database gives it up in a lock race.** The update fills the columns Adminium works out for the rows already there in one transaction, beside the live app's own writes; when Postgres or MySQL gave that transaction up (a deadlock) the update stopped with "Update it again to finish". The fill is rolled back whole and lands the same result however often it runs, so it now runs again, up to three times, and the update finishes on its own.
+- Updated dependencies [cc14ddf]
+- Updated dependencies [7fe6627]
+  - @adminium/legal-kit@0.3.92
+  - @adminium/skin-kit@0.3.92
+  - @adminium/adapter-mysql@0.3.92
+  - @adminium/adapter-postgres@0.3.92
+  - @adminium/adapter-sqlite@0.3.92
+  - @adminium/add-on-contracts@0.3.92
+  - @adminium/engine@0.3.92
+  - @adminium/i18n@0.3.92
+  - @adminium/llm@0.3.92
+  - @adminium/manifest@0.3.92
+  - @adminium/meta@0.3.92
+  - @adminium/schema-import@0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- a0508b7: **A staff screen's row can be offered to one of the app's roles, or to whoever may write one column.** A staff side's `nav.json` row may now name in `requires` one of the roles its manifest declares (`role:@manager`), offered to whoever holds that role on that install and to Super Admin, or a write of one column (`column:@settings.theme:update`, or `:create`), offered to whoever holds the table right with that column among what their role may write: a role whose `limits` name `writable` (`creatable`) without it does not hold it. So an app can keep its Skin row from a box office that holds the same table rights as a manager. A role, table or column the install does not have offers the row to nobody. A server of 0.3.89 or 0.3.90 offers such a row to nobody, so an app naming one asks for 0.3.91.
+- a0508b7: **The customer surface's gate, written once, and who a session is signed in as.** `@adminiumjs/public-client/gate` carries what each app wrote in its own `gate.ts`: the served surface (`surfaceOf`), the served config with its closed answer (`readSurfaceConfig`), the gate as a small store every surface refusal moves (`createGate`, the client's new `onSurfaceRefused` option, `listenForSurface` for a page's own fetches), the screen drawn (`drawnView`, `OPEN_PAST_GATE`) and the safe leave to another surface (`leaveForHome`). Apps that keep their own `gate.ts` keep working. `GET /public/session`, a sign-in door, answers the session held (its level, its surface and the address it proved), so a page on a surface for invited customers can say who is signed in; the client asks it with `signedInAs()`.
+- a0508b7: **An in-site page is served with its own head, a gated surface names no pages, and a skin refused for an old app says what to do.** For an app whose skin contract names `pages.prefix`, a live Landing page's own address in the shop is served with the page's title, description and a canonical link to its `/x/pages/` address, so a link preview or a crawler reads the page, not the site. A customer surface open only to signed-in or invited customers, or switched off, leaves `pages` out of its config and answers its `_pages/` reads with 404, so a stranger can't read its page list (members don't see Landing pages there either: those reads can't tell a member from a stranger). Attaching a skin to an app whose build takes none now reads "Event Ticketing 0.2.7 takes no skin: update the app first."
+- 49f2304: **An app's staff side can list its own Landing pages, drafts included, and open one in the editor.** `GET /api/v1/apps/<key>/landing-pages` (the side module's `staff.landingPages()`) answers, to anybody who may open that copy's staff screens, every page of each Landing pages add-on attached to that copy on its database: its add-on, key, name, address, state (draft, live, off), language and when it was changed and published, never its content. Each page and each add-on carries `href`, the dashboard path of the Landing pages editor on it (`/add-ons/pages/pages/page/<key>`), or null for a reader who could not open it there. A reader held to some pages, or a pages table kept private or read-logged, is told of none. An older server has no such route.
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+  - @adminium/legal-kit@0.3.91
+  - @adminium/manifest@0.3.91
+  - @adminium/skin-kit@0.3.91
+  - @adminium/adapter-mysql@0.3.91
+  - @adminium/adapter-postgres@0.3.91
+  - @adminium/adapter-sqlite@0.3.91
+  - @adminium/add-on-contracts@0.3.91
+  - @adminium/engine@0.3.91
+  - @adminium/i18n@0.3.91
+  - @adminium/llm@0.3.91
+  - @adminium/meta@0.3.91
+  - @adminium/schema-import@0.3.91
+
+## 0.3.90
+
+### Patch Changes
+
+- d5d8675: **A customer address can be "coming soon".** Each customer surface (an install's customer side, or one of its surfaces) now has three states in Studio: live, coming soon, closed. While it is coming soon, every public door of the address (its domains, its `/apps/<key>/customer/` address, the install's pay pages, the public API asked from anywhere else) answers a plain page drawn by Adminium with the business's name, the server's logo, the owner's message, the opening day and links to the legal notice and privacy texts it serves from the legal-text store; the app's own pages are not loaded. Anything that is not a page load gets `404 SURFACE_COMING_SOON`; everything is `no-store` and `noindex`. Inbound payment webhooks, a checkout already begun, staff test payments, the mail door and sign-in callbacks keep working, and the operator's hold, a trial's end and anything switched off win as before. **Preview the site** gives a person with the app's staff access a one-use link that opens the shop on that one domain, for that one surface, for at most four hours, with a bar saying it is a preview and that orders placed are real; it ends on sign-out or when the access is taken away. The state lives in a setting of its own (`surfaces.comingSoon`), so a server older than 0.3.90 simply serves the address live.
+- Updated dependencies [d5d8675]
+  - @adminium/meta@0.3.90
+  - @adminium/i18n@0.3.90
+  - @adminium/engine@0.3.90
+  - @adminium/llm@0.3.90
+  - @adminium/adapter-mysql@0.3.90
+  - @adminium/adapter-postgres@0.3.90
+  - @adminium/adapter-sqlite@0.3.90
+  - @adminium/schema-import@0.3.90
+  - @adminium/add-on-contracts@0.3.90
+  - @adminium/legal-kit@0.3.90
+  - @adminium/manifest@0.3.90
+  - @adminium/skin-kit@0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- acdc867: **A customer's change can be accepted under newer legal texts.** A table that records the legal texts an order or a booking was placed under took a version only when the row was made. Now a customer's own change, through a public door, may name a newer version: a change of dates that makes a new duty to pay is then recorded under the texts the page showed, taken as on a create (the newest, or the one it replaced for two hours) and stamped with the moment again. A version older than the one the row keeps is still refused (`409 LEGAL_VERSION_FIXED`), staff, rules and imports still never change it, and naming the same version again changes nothing.
+- fbf75c8: **An app's staff screen can be offered only to the roles that use it.** A row of a staff side's `nav.json` (and its `surface.json`) may name the right it needs, `requires`: one of the app's own table rights (`table:@settings:update`) or `app:@:staff`. The sidebar, the search and the app's own entry then offer the row only to someone who holds that right on that install; a row naming a right no install can grant is offered to nobody. The screen still opens by its address. `adminium app build` refuses a `requires` it cannot read. A server before this ignores the field.
+- Updated dependencies [ceeebf5]
+  - @adminium/skin-kit@0.3.89
+  - @adminium/adapter-mysql@0.3.89
+  - @adminium/adapter-postgres@0.3.89
+  - @adminium/adapter-sqlite@0.3.89
+  - @adminium/add-on-contracts@0.3.89
+  - @adminium/engine@0.3.89
+  - @adminium/i18n@0.3.89
+  - @adminium/llm@0.3.89
+  - @adminium/manifest@0.3.89
+  - @adminium/meta@0.3.89
+  - @adminium/schema-import@0.3.89
+
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/adapter-mysql@0.3.88
+  - @adminium/adapter-postgres@0.3.88
+  - @adminium/adapter-sqlite@0.3.88
+  - @adminium/add-on-contracts@0.3.88
+  - @adminium/engine@0.3.88
+  - @adminium/i18n@0.3.88
+  - @adminium/llm@0.3.88
+  - @adminium/manifest@0.3.88
+  - @adminium/meta@0.3.88
+  - @adminium/schema-import@0.3.88
+  - @adminium/skin-kit@0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- 65f3972: **An app update can make a column optional again.** When a new version of an app lets a column of its own table be empty that the version before required (often asked for only on a condition, `requiredWhen`), the update now makes the column nullable in your database before it writes the new rules, and the update's review lists it as "may be left empty again". It changes no value and loses nothing; an update never makes a column required. Before, such an update stopped with "is never empty already" (the Online Shop's optional order email, updating from 0.2.27 or earlier), and running it again failed the same way: run it again now and it finishes.
+- 665f428: **A table with a before hook judges a change on what the writer saw again.** On a table whose writes run through a before hook (every table that records the legal texts an order was placed under, an outbox, a project hook), the state a screen loaded and the columns a form showed were lost on the way to the database. So an undo of a status move (packed back to paid) was refused as if it named no state, and a stale screen's move or a form that loaded a value someone has changed since was made instead of refused. Both now behave as they do on a table without a hook.
+- 3d3a602: **A shop outside the EU is no longer told it lacks EU-only legal texts.** The legal kit's EU switch (`eu_on`) is 1 while the EU parts show and empty while they do not, and Adminium read that empty value as "not said", so it counted the terms and withdrawal information as needed for a business with a country outside the EU. An empty value of a column Adminium works out itself (a formula, like `eu_on`) now reads as "off"; an empty yes/no the owner fills in still reads as "not said". No country set still shows the EU parts. The legal kit adds `euLegalSwitch()` for the manifest's `legal.eu` and `EU_SWITCH_FLOOR` (0.3.87).
+- 71f5419: **An app's earlier legal texts are copied after its starting rows.** An update that brings a table of legal-text versions together with its first rows now copies them into Adminium: the copy used to run before the rows were written, found the table empty, and was never tried again. A copy that finds nothing now runs again on the next update, as long as the install has no version of its texts in Adminium yet.
+- Updated dependencies [65f3972]
+- Updated dependencies [0caebe5]
+- Updated dependencies [0caebe5]
+  - @adminium/manifest@0.3.87
+  - @adminium/i18n@0.3.87
+  - @adminium/skin-kit@0.3.87
+  - @adminium/engine@0.3.87
+  - @adminium/llm@0.3.87
+  - @adminium/adapter-mysql@0.3.87
+  - @adminium/adapter-postgres@0.3.87
+  - @adminium/adapter-sqlite@0.3.87
+  - @adminium/schema-import@0.3.87
+  - @adminium/add-on-contracts@0.3.87
+  - @adminium/meta@0.3.87
+
+## 0.3.86
+
+### Patch Changes
+
+- 1209b32: A staff save sent with a price check (`expect`) that no longer matched, on a
+  table priced by an add-on's `adjust` and by someone whose role reaches only some
+  rows, never answered on SQLite, and every request after it waited behind it.
+  Adminium read the order back to say the new price through the database's outer
+  handle while the save's own transaction still held the write lock. It now reads
+  it inside that transaction, and answers 409 `PRICE_CHANGED` at once.
+- a9aa51d: **A staff side knows the person's language and light or dark look, and a screens-only sign-in lands on its screens.** The staff side's `surface-config.json` already carried the signed-in person's `locale` and `dir`; it now carries their `theme` too (`system`, `light` or `dark`, the server's when they chose none), so a staff side opened on its own, outside the dashboard, can follow it. The side SDK's staff session (`@adminiumjs/adminium/side`) gains `locale` (a BCP 47 tag such as `de-DE`), `dir` and `theme`, and `savePrefs({ locale?, theme? })`, which saves the person's own choice through `PATCH /api/v1/me/prefs` with the session's CSRF token and answers what is now in force; someone who opens only an app's screens may save their own. And someone whose every role opens only an app's screens, signing in with nowhere named to go, is now taken straight to their screens (or the app's own staff address) from the sign-in and the two-step page, instead of through a dashboard that only sent them on.
+- 772990b: **Legal texts kept by Adminium, per app install.** An app's legal notice, privacy notice, terms and withdrawal information can now live in Adminium instead of in each app's own settings. Each install of an app keeps its own texts, so a server that runs one shop per database gives every shop its own legal notice and its own business details. Beside them the server keeps a set of its own for the legal notice and the privacy notice, which an install uses only when its owner switches "use this server's text" on; terms and withdrawal information are always the install's own. A new install starts with no texts: it never shows another business's legal notice.
+  
+  Texts are written as drafts and published as numbered versions. One number covers every text of an install ("Publish as version 4"), numbers never skip, and a published version is never changed or deleted, so an order can name the exact terms it was placed under. When the server publishes a new legal notice, every install that uses it gets its next version at the same moment. Uninstalling an app keeps its versions (they are no longer shown anywhere), and an archive carries them.
+  
+  Each install also has a business identity: name, address, e-mail, phone, the person responsible, VAT ID, register and, for regulated trades, the title, chamber, awarding state and where the rules can be read. While the owner has not written one, the business name and address the app's own settings hold are used, read live; never another install's.
+  
+  For app makers, a new manifest block `legal` (read from Adminium 0.3.86) names the texts an app shows, which of them are needed only while it sells to consumers in the EU, the setting that says so, and the settings columns that hold the business name, address and e-mail. An app that carries it has its texts readable through the new public read `GET /public/legal` (and `GET /public/legal/versions/:number`) on every customer surface, including one that is switched off or open to signed-in customers only. A new role grant `legal:@:edit` lets an app's own role (a shop owner) write and publish its own install's texts and business, and nobody else's; the server's own set needs the privacy permission. Updating an app to a version that gives a role this grant asks first.
+  
+  Staff routes under `/api/v1/legal` serve the overview of every install and kind, drafts, publishing, history, the "use the server's text" switch, the business identity, and one answer for "which needed texts are still empty". The pay page and the payment e-mails of an install's records now name that install's own business; a partner's shop on a shared server never borrows the server's name. Order e-mails use the business name written in Studio before the app's own settings name. An install's own pages (`/pages/`) may show once the install has its own published privacy notice and business name, even while the server's privacy notice is not set. Meta wave `0161_legal_texts` adds the tables.
+  
+  **An order keeps the legal texts it was placed under.** A new column rule `legalVersion` (with optional `acceptedAt` and `assumed` columns) lets an app record, on an order or a booking, which version of its install's texts the customer was shown. The customer's page sends the version number it showed; Adminium keeps that version's id, and only for the install's newest version or the one it replaced less than two hours ago, so a tab left open through a publish still works and an old or another shop's version is refused (`409 LEGAL_VERSION_MOVED`, with the newest number). An order sent without a version (a page opened before the update) takes the newest one and is marked as assumed; this release accepts such orders, and a later one will refuse them. Orders made by staff, rules or imports take the newest version without an acceptance time. The version is written once and never changed.
+  
+  **Each install says what it takes.** `surface-config.json` and `/public/config` now carry `legal: {scope, version, legalVersion}` for an app that keeps its texts with Adminium. On a server that runs one app for several businesses, one customer build serves every install, so a build sends the order's version only where its own install's config says it takes one: an install not updated yet keeps taking orders as before. Update every copy of an app back to back.
+  
+  **Order e-mails print the accepted texts.** Templates can read `{{order.legal.terms}}`, `.privacy`, `.withdrawal_info`, `.legal_notice`, `.version` and `.accepted_at` for any row with a `legalVersion` column: always the version the order was placed under, never one published later. An order without a version prints nothing there; an order whose version this install does not hold prints a line saying the business keeps the texts and sends a copy on request. Mails of an app with a `legal` block also read `{{legal.<kind>}}`, `{{legal.version}}` and `{{legal.business.name|address|email|phone}}`.
+  
+  **Edited e-mails keep their legal lines.** A template's new `mustCarry` names blocks every copy must carry. When an operator's edited copy drops one, or changes what it reads, the app's own block is added at the end of the sent mail, in the copy's language. The stored copy is left as the operator wrote it.
+  
+  **Earlier legal texts are copied in once.** `legal.import` names where an earlier version of an app kept its texts: columns of its settings row, which become version 1, or a table of numbered versions, copied with the same numbers, dates and publishers so old orders keep their record. An optional `identity` copies the business name, address and e-mail from columns the earlier version kept, while Studio has none. The copy runs on the install or update that brings it, once per install (a marker remembers it), skips empty texts, can be run again without making anything twice, and never stops an update: a failure is logged, remembered and tried again on the next update. If the owner already published texts in Studio, the old texts become drafts instead, and a draft the owner is writing is kept.
+  
+  **A daily cap on a message.** An outbox producer's new `dailyCap` limits how many messages of that kind one install sends per day (on the venue's clock), for messages anyone can trigger by typing an address, such as a withdrawal receipt. Past the cap the message is still recorded, held with "Not sent: the daily limit for this message is reached", and goes once staff release it. The visitor's answer is the same either way.
+- Updated dependencies [772990b]
+- Updated dependencies [772990b]
+- Updated dependencies [1f285b7]
+  - @adminium/meta@0.3.86
+  - @adminium/manifest@0.3.86
+  - @adminium/i18n@0.3.86
+  - @adminium/skin-kit@0.3.86
+  - @adminium/engine@0.3.86
+  - @adminium/llm@0.3.86
+  - @adminium/adapter-mysql@0.3.86
+  - @adminium/adapter-postgres@0.3.86
+  - @adminium/adapter-sqlite@0.3.86
+  - @adminium/schema-import@0.3.86
+  - @adminium/add-on-contracts@0.3.86
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- 772990b: **Legal texts kept by Adminium, per app install.** An app's legal notice, privacy notice, terms and withdrawal information can now live in Adminium instead of in each app's own settings. Each install of an app keeps its own texts, so a server that runs one shop per database gives every shop its own legal notice and its own business details. Beside them the server keeps a set of its own for the legal notice and the privacy notice, which an install uses only when its owner switches "use this server's text" on; terms and withdrawal information are always the install's own. A new install starts with no texts: it never shows another business's legal notice.
+  
+  Texts are written as drafts and published as numbered versions. One number covers every text of an install ("Publish as version 4"), numbers never skip, and a published version is never changed or deleted, so an order can name the exact terms it was placed under. When the server publishes a new legal notice, every install that uses it gets its next version at the same moment. Uninstalling an app keeps its versions (they are no longer shown anywhere), and an archive carries them.
+  
+  Each install also has a business identity: name, address, e-mail, phone, the person responsible, VAT ID, register and, for regulated trades, the title, chamber, awarding state and where the rules can be read. While the owner has not written one, the business name and address the app's own settings hold are used, read live; never another install's.
+  
+  For app makers, a new manifest block `legal` (read from Adminium 0.3.86) names the texts an app shows, which of them are needed only while it sells to consumers in the EU, the setting that says so, and the settings columns that hold the business name, address and e-mail. An app that carries it has its texts readable through the new public read `GET /public/legal` (and `GET /public/legal/versions/:number`) on every customer surface, including one that is switched off or open to signed-in customers only. A new role grant `legal:@:edit` lets an app's own role (a shop owner) write and publish its own install's texts and business, and nobody else's; the server's own set needs the privacy permission. Updating an app to a version that gives a role this grant asks first.
+  
+  Staff routes under `/api/v1/legal` serve the overview of every install and kind, drafts, publishing, history, the "use the server's text" switch, the business identity, and one answer for "which needed texts are still empty". The pay page and the payment e-mails of an install's records now name that install's own business; a partner's shop on a shared server never borrows the server's name. Order e-mails use the business name written in Studio before the app's own settings name. An install's own pages (`/pages/`) may show once the install has its own published privacy notice and business name, even while the server's privacy notice is not set. Meta wave `0161_legal_texts` adds the tables.
+  
+  **An order keeps the legal texts it was placed under.** A new column rule `legalVersion` (with optional `acceptedAt` and `assumed` columns) lets an app record, on an order or a booking, which version of its install's texts the customer was shown. The customer's page sends the version number it showed; Adminium keeps that version's id, and only for the install's newest version or the one it replaced less than two hours ago, so a tab left open through a publish still works and an old or another shop's version is refused (`409 LEGAL_VERSION_MOVED`, with the newest number). An order sent without a version (a page opened before the update) takes the newest one and is marked as assumed; this release accepts such orders, and a later one will refuse them. Orders made by staff, rules or imports take the newest version without an acceptance time. The version is written once and never changed.
+  
+  **Each install says what it takes.** `surface-config.json` and `/public/config` now carry `legal: {scope, version, legalVersion}` for an app that keeps its texts with Adminium. On a server that runs one app for several businesses, one customer build serves every install, so a build sends the order's version only where its own install's config says it takes one: an install not updated yet keeps taking orders as before. Update every copy of an app back to back.
+  
+  **Order e-mails print the accepted texts.** Templates can read `{{order.legal.terms}}`, `.privacy`, `.withdrawal_info`, `.legal_notice`, `.version` and `.accepted_at` for any row with a `legalVersion` column: always the version the order was placed under, never one published later. An order without a version prints nothing there; an order whose version this install does not hold prints a line saying the business keeps the texts and sends a copy on request. Mails of an app with a `legal` block also read `{{legal.<kind>}}`, `{{legal.version}}` and `{{legal.business.name|address|email|phone}}`.
+  
+  **Edited e-mails keep their legal lines.** A template's new `mustCarry` names blocks every copy must carry. When an operator's edited copy drops one, or changes what it reads, the app's own block is added at the end of the sent mail, in the copy's language. The stored copy is left as the operator wrote it.
+  
+  **Earlier legal texts are copied in once.** `legal.import` names where an earlier version of an app kept its texts: columns of its settings row, which become version 1, or a table of numbered versions, copied with the same numbers, dates and publishers so old orders keep their record. An optional `identity` copies the business name, address and e-mail from columns the earlier version kept, while Studio has none. The copy runs on the install or update that brings it, once per install (a marker remembers it), skips empty texts, can be run again without making anything twice, and never stops an update: a failure is logged, remembered and tried again on the next update. If the owner already published texts in Studio, the old texts become drafts instead, and a draft the owner is writing is kept.
+  
+  **A daily cap on a message.** An outbox producer's new `dailyCap` limits how many messages of that kind one install sends per day (on the venue's clock), for messages anyone can trigger by typing an address, such as a withdrawal receipt. Past the cap the message is still recorded, held with "Not sent: the daily limit for this message is reached", and goes once staff release it. The visitor's answer is the same either way.
+- Updated dependencies [772990b]
+- Updated dependencies [772990b]
+- Updated dependencies [1f285b7]
+  - @adminium/meta@0.3.86-rc.0
+  - @adminium/manifest@0.3.86-rc.0
+  - @adminium/i18n@0.3.86-rc.0
+  - @adminium/skin-kit@0.3.86-rc.0
+  - @adminium/engine@0.3.86-rc.0
+  - @adminium/llm@0.3.86-rc.0
+  - @adminium/adapter-mysql@0.3.86-rc.0
+  - @adminium/adapter-postgres@0.3.86-rc.0
+  - @adminium/adapter-sqlite@0.3.86-rc.0
+  - @adminium/schema-import@0.3.86-rc.0
+  - @adminium/add-on-contracts@0.3.86-rc.0
+
+## 0.3.85
+
+### Patch Changes
+
+- 893ac86: **A new row that leaves its side of a `linkable.same` pair out is judged as it will be stored.** A link whose named row must hold what the written row holds (`linkable.same`) compared the linked row with the values the write sent, merged with the stored row. A create that left its own column out therefore matched nothing and was refused `not-allowed`, though the database fills that column with its default. The Online Shop's orders pair `offer_id` with `pickup` (default false): an order made by CSV import or through the API without `pickup` named a parcel offer and was refused. A create now takes the column's literal database default for a pair it does not send, the way a `requiredWhen` rule already reads the other column's default. A change still reads the row as stored, and a column with no literal default (a clock, an expression, none) is judged as before. On SQLite, PostgreSQL and MySQL, on every door: a form, the API, an import and a rule's write.
+- @adminium/adapter-mysql@0.3.85
+  - @adminium/adapter-postgres@0.3.85
+  - @adminium/adapter-sqlite@0.3.85
+  - @adminium/add-on-contracts@0.3.85
+  - @adminium/engine@0.3.85
+  - @adminium/i18n@0.3.85
+  - @adminium/llm@0.3.85
+  - @adminium/manifest@0.3.85
+  - @adminium/meta@0.3.85
+  - @adminium/schema-import@0.3.85
+  - @adminium/skin-kit@0.3.85
+
+## 0.3.84
+
+### Patch Changes
+
+- 1a8a134: **`ws` 8.23** (a root override) for the advisory on unbounded pong frames, which reaches the realtime socket.
+- ec63c14: **One app installed for several businesses: each owner reaches their own customers alone.** The same app may be installed once per database, and a server can run one shop per database, each its own business (`shop` and `shop~b`). An app role's `privacy:@:people` reached every install of the app's key, so the owner of one shop could find, download and erase another shop's customers. It now reaches the install whose role gives it: a privacy scope is a set of installs (the role's install), the people tables, copies, outboxes and reviews read are that install's, and a role of an app whose install is gone reaches nothing. A role made on the Team page that carries `privacy.people`, and `privacy.manage`, still reach the whole workspace.
+  
+  Customers' texts followed the app key as well: a role with `texts:@:read` read every install's conversations. A text, its conversation, its delivery, a record's text consent and the "replies read" switch now name their app by the install's grant key, as shipping's grants do: the bare key for the install that owns the bare addresses, `<key>~<slug>` for a later one. An app role is given `texts:<grant key>:read|reply`. Meta wave `0160_texts_per_install` moves a later install's role grants, deliveries (by the database their report goes back to), conversations (by their record's database, else by the deliveries they carry) and replies switch to its own key; anything it cannot tell apart stays with the bare install. On a server with one install of each app nothing changes. The three columns that hold the key grow from 64 to 120 characters on PostgreSQL and MySQL. A role made on the Team page that was given `texts:<key>:read` by hand now reads the bare install's conversations; a later install's are `texts:<key>~<slug>:read`. Studio's "Replies by app" lists each install, a later one as "Shop · b". The texts console's deliveries list for a desk with `privacy.people` follows the same installs.
+  
+  The app's refund right (`payments:<key>:refund`) and connected-account rights (`accounts:<key>:…`) keep their key: every refund and every connected-account route asks first for the record's table grant on its own database, which an install's role holds on its own database alone. A test now holds that on SQLite, PostgreSQL and MySQL with two installs of one app.
+- Updated dependencies [ec63c14]
+  - @adminium/meta@0.3.84
+  - @adminium/adapter-mysql@0.3.84
+  - @adminium/adapter-postgres@0.3.84
+  - @adminium/adapter-sqlite@0.3.84
+  - @adminium/add-on-contracts@0.3.84
+  - @adminium/engine@0.3.84
+  - @adminium/i18n@0.3.84
+  - @adminium/llm@0.3.84
+  - @adminium/manifest@0.3.84
+  - @adminium/schema-import@0.3.84
+  - @adminium/skin-kit@0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- 9fd829a: **A confirmation mail goes only while the page its button opens can open.** The pages a confirmation mail links to (a public tick held for its click, `/m/s/`; a marketing text yes, `/m/t/`; a form's sign-up, `/m/c/`) open only while the server is reachable from outside: network features on, not the desktop app, and a public address that is `https` and not `localhost`, a loopback, private or `.local` address. The mails were sent on a looser rule (any public address and a mail server), so a server with an `http://` or loopback public address, or network features off, mailed a link that said "This page isn't available", and the yes waited for a click nobody could give. Every confirmation mail now asks the mail door's own rule first. A held tick that cannot be mailed is dropped as before for a server with no mail server: nothing is logged, its column stays off, nothing is mailed later, and the person can tick again once the page opens (the job's outcome is `not-reachable`, with a warning in the server log). A staff request to confirm marketing texts answers `not-reachable` (`POST /sms/marketing/consent/confirm-request`), and the console says why. A form's sign-up was never affected: the form itself is served on the same facts, so it is shut whenever the confirm page would be. The app install check's `NO_EMAIL_CONFIRM` now reads the same rule and says why in a new `reason` (`no-mail-server`, `not-set`, `not-https`, `this-computer`, `private-network`, `dot-local`, `network-off`, `desktop`), and Studio words each one.
+
+- 1fd528d: **A closed customer surface can take a cancellation, and a sign-in link opened on the wrong address is no longer spent.** On a customer surface that is switched off (or whose host names a surface that is gone), an app that keeps entries open on every surface (`everySurface`) now gets two more answers there. `GET /public/config` answers with only those entries, the shop's zone and currency, and no sign-in or documents, so the closed page can draw its legal pages. Every config now also marks such an entry `everySurface: true` (the reply used to drop the mark). `GET /public/challenge?purpose=write` answers when one of those entries asks for the human check ("Cancel a contract"), and the proof it hands out is marked, inside its signature, so it is spent only on an entry kept open everywhere; any other purpose is still refused with `SURFACE_CLOSED`. The write check a signed-in or invited-only surface gives a visitor it keeps out is marked the same way. A shop that keeps nothing open everywhere answers neither, as before. `POST /public/claim/link/verify` with a link for another surface of the same install, opened on this surface's address, no longer spends the link or opens a session that would not work there: it answers `409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address) and `params.surface`, so the page takes the same link to `<home>/c#<token>`. The code from the same e-mail, typed on the wrong surface's address, is handled the same way: the right code is not used up and opens no session, and the same `409 SURFACE_ELSEWHERE` sends the page to `home` to type it there. Both are decided on the link alone, before its person is read, so a decoy's link or code answers exactly as a real one does; a surface with no address to send anyone to opens the link or code where it is used, as before. `@adminium/public-client` now knows `SURFACE_CLOSED`, `SURFACE_SIGN_IN_REQUIRED`, `SURFACE_NOT_MEMBER`, `SURFACE_ELSEWHERE` and `SURFACE_INVITE_REFUSED`, which it used to report as `PUBLIC_UPSTREAM_UNAVAILABLE`, each with its status and `params.surface`. `openLink` now answers `{ surface, home }` on success instead of `true` (still `false` for a used link, so `if (!opened)` keeps working; a check for `=== true` must change), and throws `SURFACE_ELSEWHERE` with `error.elsewhere` holding `{ surface, home }`; `verifyLinkCode` throws the same.
+
+- a83594a: **A person's copy can be reached through its row's parents.** On a table of the app's own, a people copy's `via` may now be a chain of two or three links instead of one: `"via": ["order_id", "customer_id"]` makes an order line the customer's because its order is, and `["return_id", "order_id", "customer_id"]` reaches a return's line through the return and its order. With `"evenIfKept": true` such a copy goes when the person is forgotten even from a table the law keeps, so the words a buyer had printed on an item leave their kept orders while the price, the quantity and the order itself stay. The row is theirs only when its chain leads to one of their rows: a guest's order, a line with no order and another customer's order are never reached, and only the chained copies of the row go, never its other columns. The privacy search, the download, the erasure's preview and the erasure read the chain the same way, so the preview counts exactly the rows the erasure empties; the audit log, a line removed from their order and "delete my details" lose the copy too. The manifest check refuses a chain whose links do not lead from table to table to the person, that passes a table twice or the person's table before its end, and an add-on's copy written as a chain. Needs Adminium 0.3.83 (`people.copyThroughParents`).
+- 59601f8: **Several customer surfaces on one install.** One install of an app can now answer as several shops: the open shop, a trade shop for invited buyers, a members' shop for signed-in customers. They share the app, its data and its one customer key; each has its own domains with a primary one for e-mail links, its own audience (everyone, signed-in customers, or an invited list), its own skin package, and its own switch. The audience is checked on the customer's session on every request, so taking someone off a list shuts the surface to them at once; a session works only on the surface it was opened on; a sign-in on a surface that is not open lasts two weeks from its last use. An entry marked `everySurface` (a shop's legal pages, "Cancel a contract") stays open on every surface, a closed one too. The app's page in Studio gains a **Customer surfaces** card. `surface-config.json` tells the app which surface it was served for (`surface`). An install that never adds a surface works exactly as before. A customer key revoked no longer falls back to a shared link's key: the shop answers `SURFACE_CLOSED`. An install may now hold more than one skin package (each surface picks one; the first attached stays the install's). Inviting an address to a surface's group sends it an invitation (a new built-in e-mail, `surface-invite`, in the inviter's language) with a link to that surface's primary domain; continuing it makes the person's customer record when the shop has none. Mail about a row made on a surface (an order on the trade shop) links to that surface's primary domain. A privacy search lists an address's invitations, and an erasure removes them.
+- fda3413: **Uploads the server's operator checks before they are served.** With `ADMINIUM_PACKAGE_REVIEW=operator` (off by default, so an ordinary server is unchanged), a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (`GET /api/v1/operator/packages`, `POST …/packages/<id>/verdict` naming the package's `sha512`). A held version cannot be installed or updated to, so the version that is live stays live; an installed package with no verdict (restored from an archive, put back after a redeploy, installed before the switch) is not drawn for visitors, and its dashboard code reaches only the installation's admins. Each held package is told to the operator in a signed `package.uploaded` event, and a held skin can be looked at through a one-use preview ticket on `ADMINIUM_PREVIEW_ORIGIN` only. Under trial mode and the hosted profile, uploads without server code are allowed while the switch is on; a package with a part that would run on the server is refused with `SERVER_CODE_NOT_ALLOWED`, and uploads are capped per day (`ADMINIUM_PACKAGE_UPLOADS_PER_DAY`, 10 by default, `UPLOAD_LIMIT_REACHED`). An installed add-on whose bytes are the release the catalogue publishes is never held (a catalogue add-on installed before downloads recorded their hash), and a kept copy of passed bytes is passed with them, so a redeploy that puts a package back from its copy serves it at once. Studio says on an installed add-on that it is held, and tells the admin of an upload the operator refused, with the operator's words. The public content the operator reads lists the skin packages attached to customer sides with their files. Verdicts are never archived.
+- 1994601: **An own copy of an installed app.** On a self-hosted server or the desktop app, a Super Admin can make an app from the catalogue their own, in two kinds. **The whole app, detached in place**: the same install, key, tables and data, recorded with who made the copy, when and from which version (on the install, in its Activity and in the audit log). From then on no update is offered for it, from the catalogue or a file on the server, a download of it is refused (`FORKED`), the publisher's own file is refused (`PUBLISHER_CHANGED`) while the owner's own file (publisher `local`) installs over it, the app can't be installed on a second database, and an archive and its restore keep it detached. "Make it editable here" works on a detached copy whose file carries `source/`, as on any install, and the folder made from a detached copy names the publisher `local`. **The customer screens only**: the owner's own build, uploaded as an `npm pack` tarball of `customer/` and checked like a package (only files a browser loads, nothing hidden, no `node_modules`, 20 MB packed), is served for that install in place of the app's customer bundle, under the same address, domains and headers; the rest of the app keeps its updates. Both are refused under trial mode and the hosted profile (`OFF_BY_OPERATOR`, `ownBuilds`), for anyone but a Super Admin, and while the app is on more than one database; the owner types the app's name to accept. Studio warns first (a skin is offered before either), shows "Your own copy of {app} {version} · takes no updates", and lists what the publisher released since, with each release's line and its security fixes marked, read from a new optional `changes` list on the catalogue's app items. New routes: `GET`/`POST /api/v1/apps/{key}/fork` and `POST /api/v1/apps/{key}/fork/customer-build`. Meta migration `0159_app_forks` adds `adminium_manifests.fork`.
+- 3a89173: **A public consent tick can wait for a click in an e-mail (double opt-in).** In Germany a newsletter yes counts only once the person confirms it from their mailbox. An app's public entry now asks for that with `publicAccess[].consent.confirm`: `true` always, or `"by-country"` where the business is in the EU or the EEA: by the shop country set on the pay page, else by the database's time zone, else always. A tick that waits logs nothing and keeps its column off (a create writes it off; a change keeps a yes that is already there), so no `onCreate` mail or rule takes it for a yes. A moment later Adminium mails the person its own Sign-up confirmation in the language they ticked in, with one button to a new page of the mail door (`/m/s/<token>`). Opening the link changes nothing; pressing Confirm adds the yes to the consent log with the time it was confirmed and the tick's own wording, version, network address and browser, takes the address off the do-not-email list, then sets the person's consent column and the tick's own column, each as a change of its row, so an outbox `onChange` producer (a welcome mail) and rules fire after the click. One mail a day per address (shared with a form's sign-ups), ten an hour per network address, none to a person whose confirmed yes already stands; the link works for 30 days, a newer mail retires it, and a person's ticks (waiting or confirmed, with the address and browser of the tick and of the click) are listed in their data download, counted in the erasure preview and deleted by the erasure. The public write answers the same for any address. An app whose tick waits for a mail this server cannot send yet is warned on install (`NO_EMAIL_CONFIRM`). New meta table `adminium_consent_confirmations` (migration 0155).
+- d4bd5c0: **An app update can retire a column and turn its values into links.** A table of an app may list `retired` columns: ones the app no longer declares and the database still keeps. The update that first retires one makes it optional (Postgres drops NOT NULL, MySQL modifies the column, SQLite rebuilds the table), so new rows are no longer refused for leaving it out. With a `link`, it also writes the declared rows into the linked table while that table is empty, named in the language of the person who runs the update, and links each existing row to the row whose key column holds its old value. A value that names no row is left unlinked; a link already set is never moved; running the update again writes and links nothing twice; a fresh install never runs the step. The manifest check refuses a column the table still declares, a link that is not a nullable link of the table, a key column that may find two rows, rows that do not carry their key, and `retired` on an add-on.
+- 852f900: **An app's sample rows for an add-on may name the app's own starting rows.** A row of the file an app ships for an add-on (`sampleData.addOns`) that names one of the app's `seeds` rows by its label (`{"@ref": "<label>"}`) is now filed under that row, as the app's own sample file already could. Before, the row was left out without a word. A starting row the operator deleted since is not there to name: the row that names it is left out, and the rest still go in.
+- 2003ed4: **A shop can show your Landing pages inside itself.** An app's customer side can now read the live pages of the Landing pages add-on attached to its own install, as data, beside its skin: `surface-config.json` names the folder (`pages: { base, list }`) while such an add-on is switched on there, the list says each live page's address, title and language, and a page answers exactly the skin kit's page document (`{ v, title, description, language, picture?, blocks }`, which the kit's `PageView` takes as it is read): each picture at its address in the shop's own folder (served as the pages door serves them), each link to another page by that page's address among the install's live pages. A draft, a page switched off, another database's page or an address nobody has answers one same 404, and nothing is shown until the privacy notice is set. Inside the shop a page has no form: a Form block and the buttons to it are left out, and such a page stays at its own address under `/x/pages/`. The skin kit speaks vocabulary 1.1: `PageView` draws a page in the app's tokens, in its own language and direction (text as text, links only through the app's router, pictures only from the addresses the server gives, its look in `@adminiumjs/skin-kit/page.css`), an app's contract can say where it shows pages (`pages: { prefix: "/p/" }`), and a skin written for kit 1.1 can carry pages of its own in the same blocks (`pages` in `skin.json`), never at an address a route, a screen, a legal page or a sign-in goes by. A skin must now also fit the kit its app's contract was built with; skins written for kit 1.0 keep fitting.
+- 6f611ad: **An app's update takes off a unique set its new version no longer declares.** When the installed version kept a set of columns unique together (`unique: [["order_id", "variant_id"]]`) and the new version leaves it out, the update now drops that rule from the app's own table, so the table accepts what the new version writes, as a fresh install would. The check step says so before anything runs. Only a set the installed version declared and the table still keeps comes off: never a rule the operator made, a column's own `unique`, a code's, a numbering's or the key, and never on a table the app took over or shares under a shape. On MySQL, a plain index on the set's linked column is made first, because MySQL keeps a foreign key's index and would refuse the drop. On SQLite the table is rebuilt without the rule, every other index kept.
+- Updated dependencies [a83594a]
+- Updated dependencies [59601f8]
+- Updated dependencies [fda3413]
+- Updated dependencies [1994601]
+- Updated dependencies [3a89173]
+- Updated dependencies [d4bd5c0]
+- Updated dependencies [2003ed4]
+- Updated dependencies [6f611ad]
+  - @adminium/manifest@0.3.83
+  - @adminium/meta@0.3.83
+  - @adminium/i18n@0.3.83
+  - @adminium/skin-kit@0.3.83
+  - @adminium/engine@0.3.83
+  - @adminium/adapter-mysql@0.3.83
+  - @adminium/adapter-postgres@0.3.83
+  - @adminium/adapter-sqlite@0.3.83
+  - @adminium/llm@0.3.83
+  - @adminium/schema-import@0.3.83
+  - @adminium/add-on-contracts@0.3.83
+
+## 0.3.82
+
+### Patch Changes
+
+- a9a1a05: **A shop can wear its own skin.** A skin package is an add-on with a `skin` block: data, never code. Its `skin.json` holds the shop's colours, faces and a layout for each part of the shop the app opens to skins (header, home sections, product card, footer…), built from a fixed set of blocks, with CSS per part that the shopper's browser keeps inside that part. It carries no script and no input field. An app's customer side says which skin contract it speaks (`frontends[].skin.contract`) and ships that contract's data as `skin-contract.json`. Attached to one install of the app (each database's shop its own), the skin is served to that install's shoppers only while it is switched on, its contract fits the build being served, and its data passes the checks; otherwise the shop shows its own look, and Studio says on the package's row which shop wears it and, for one that doesn't, where and why. Its files are served beside the shop, on the shop's own domain too, typed by extension and never sniffed. A full instance archive now carries add-ons made here (archive format 2) and puts them back checked. The checks, the loader and the renderer are the new MIT package `@adminiumjs/skin-kit`, which skin authors can install to check a skin before they upload it.
+- e006d3c: **An add-on you upload is `local`, with a key that starts `local-`.** A file can claim any name, so an upload that said it came from Adminium could take a catalogue add-on's key. From this release an uploaded add-on carries the publisher `local` and a `local-…` key, and runs nothing inside Adminium (no contract it provides, no event's server half). An upload under another publisher's name is taken only when Adminium vouches for those very bytes (the build's own, the catalogue's, or a developer's key on a test or development server), or when it puts back the version already installed after a redeploy lost its files. A catalogue download that claims `local` is refused. An add-on uploaded before this release keeps working, and Studio says on its row how to upload it again. App harnesses that upload an add-on of their own name it in `ADMINIUM_ADD_ON_DEV_TRUST`, as they already do for one that provides a contract.
+- Updated dependencies [a9a1a05]
+- Updated dependencies [e006d3c]
+  - @adminium/manifest@0.3.82
+  - @adminium/add-on-contracts@0.3.82
+  - @adminium/skin-kit@0.3.82
+  - @adminium/i18n@0.3.82
+  - @adminium/engine@0.3.82
+  - @adminium/llm@0.3.82
+  - @adminium/adapter-mysql@0.3.82
+  - @adminium/adapter-postgres@0.3.82
+  - @adminium/adapter-sqlite@0.3.82
+  - @adminium/schema-import@0.3.82
+  - @adminium/meta@0.3.82
+
 ## 0.3.81
 
 ### Patch Changes

@@ -126,6 +126,24 @@ describe('AboutPage', () => {
   });
 });
 
+describe('AboutPage — the country table’s credit', () => {
+  it('credits DB-IP with a link, its licence and the data’s month, when the server places visitors', async () => {
+    await renderAbout(makeAbout({ countryTable: { month: '2026-11', credit: { text: 'IP Geolocation by DB-IP', href: 'https://db-ip.com', licence: 'CC BY 4.0' } } }));
+    const credit = await screen.findByTestId('about-country-credit');
+    const link = screen.getByRole('link', { name: 'IP Geolocation by DB-IP' });
+    expect(credit.contains(link)).toBe(true);
+    expect(link.getAttribute('href')).toBe('https://db-ip.com');
+    expect(credit.textContent).toContain('CC BY 4.0');
+    expect(credit.textContent).toContain('2026-11');
+  });
+
+  it('says nothing of it on a server with no table, or an older one', async () => {
+    await renderAbout(makeAbout({ countryTable: null }));
+    await screen.findByRole('heading', { name: 'About Adminium' });
+    expect(screen.queryByTestId('about-country-credit')).toBeNull();
+  });
+});
+
 describe('AboutPage — "Put this online"', () => {
   it('links adminium.dev/deploy in a new tab', async () => {
     deployLink = true;

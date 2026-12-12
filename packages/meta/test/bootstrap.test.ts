@@ -43,9 +43,12 @@ for (const dialect of TEST_DIALECTS) {
       expect(await settings.get('system.configVersion')).toBe(1);
       // Behavioral settings stay unset — registry defaults only. The fourth
       // key is the role-seed ledger: what the seed has already given, so a
-      // later revocation is not undone at the next boot.
+      // later revocation is not undone at the next boot. The one behavioral
+      // exception is what is counted: written once, so a fresh
+      // install counts the full Counts while an updated one keeps its own.
       const overrides = await settings.overrides();
       expect(Object.keys(overrides).sort()).toEqual([
+        'analytics.tracking',
         'system.bootstrappedAt',
         'system.configVersion',
         'system.instanceId',
@@ -81,6 +84,8 @@ for (const dialect of TEST_DIALECTS) {
           'llm.run',
           'project.read',
           'assistant.use',
+          'translations.manage',
+          'translations.ai',
         ].sort(),
       );
       // Admin invites people and reads the trail; GRANTING roles stays

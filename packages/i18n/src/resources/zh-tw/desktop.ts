@@ -124,7 +124,7 @@ export default {
       "line": "你可以在其中的資料夾裡建立新專案。",
       "another": "選擇其他資料夾",
       "make": "在此處建立新專案",
-      "template": "此資料夾包含網站範本。新專案會建在其中，範本會被複製進去。此資料夾本身的檔案不會變更。"
+      "template": "此資料夾包含 HTML 網站。新專案會建在其中，網站會被複製進去。此資料夾本身的檔案不會變更。"
     }
   },
   "key": {
@@ -183,7 +183,11 @@ export default {
       "line": "它上次是用 Adminium ‹{last}› 開啟的。這台電腦上是 ‹{here}›。",
       "lineUnknown": "它上次是用較新版本的 Adminium 開啟的。這台電腦上是 ‹{here}›。",
       "update": "更新 Adminium",
-      "looking": "正在尋找較新版本的 Adminium。找到後會在此處提供。",
+      "checking": "正在尋找較新版本的 Adminium。結果會在獨立的視窗中顯示。",
+      "downloading": "正在下載較新版本的 Adminium… {percent}%",
+      "ready": "較新版本的 Adminium 已下載。重新啟動即可開始使用。",
+      "restart": "立即重新啟動",
+      "failed": "無法下載較新版本的 Adminium。請再試一次，或從 adminium.dev 取得。",
       "cannot": "此 Adminium 副本不會自行更新。請從 adminium.dev 取得最新版本。"
     },
     "running": {
@@ -265,7 +269,13 @@ export default {
     "updateRestart": "立即重新啟動",
     "updateErrorTitle": "無法檢查更新",
     "updateErrorDetail": "請檢查網路連線後再試一次。",
-    "updateDownloadFailedTitle": "無法下載更新"
+    "updateDownloadFailedTitle": "無法下載更新",
+    "remixTitle": "要重混 {author} 的 {template} 嗎？",
+    "remixDetail": "由 {author} 發布，經 Adminium 審核並核准。重混是你在此專案中的一份自己的副本。",
+    "remixYes": "重混",
+    "remixNo": "取消",
+    "remixFailedTitle": "無法開啟該範本",
+    "remixOpenProject": "請在 Adminium Designer 中開啟一個專案，然後再次開啟該連結。"
   },
   "export": {
     "pick": "開啟專案",

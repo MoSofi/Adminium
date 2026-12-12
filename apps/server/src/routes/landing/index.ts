@@ -38,7 +38,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
-import { audited } from '../../audit/coverage.js';
+import { audited, auditExempt } from '../../audit/coverage.js';
 import { isRowLimited } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -50,10 +50,14 @@ import type { FileStore } from '../../files/store.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';
 import type { LandingAddOn, LandingCatalog, PageRow } from '../../landing/catalog.js';
 import { canonicalAddress, pageAddresses, pagesHostsByName } from '../../landing/hosts.js';
+import { createOldPageReaders, pageFormatNotes, type OldPageReaders } from '../../landing/format-notes.js';
 import { landingInstallOf } from '../../landing/install-of.js';
 import { keepPagePicture, LANDING_PICTURE_KIND, pagePictureOf, PagePictureRefused, PICTURE_REFUSED_WORDS } from '../../landing/pictures.js';
 import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { privacyNoticeReady } from '../../privacy/business.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
+import { sitesEnabled } from '../../sites/document.js';
+import { servedContract } from '../../skins/state.js';
 import { isLandingSlug } from '@adminium/add-on-contracts/landing';
 import { pictureHeaders, PICTURE_MAX_BYTES, PICTURE_PIPELINE, readCapped, type PictureMime } from '../../public-api/picture.js';
 
@@ -67,6 +71,8 @@ export interface LandingStaffDeps extends FileReadRuleDeps {
   privateFile?: ((file: StoredFile) => Promise<'secret' | 'personal' | null>) | undefined;
   /** The facts the reach answer reads (the doors' own). */
   reach: FormsReachFacts;
+  /** The sides that read pages the old way, as the shop pages heard them (`landing/format-notes.ts`). */
+  oldPageReaders?: OldPageReaders | undefined;
   now?: () => number;
 }
 
@@ -94,6 +100,15 @@ const pageAddress = z.object({
   url: z.string(),
   /** Whether that host's `/` goes to this page. */
   home: z.boolean(),
+});
+
+export const pageFormatReply = z.object({
+  data: z.object({
+    /** Landing pages add-ons whose installed version writes version 1: update each. */
+    addOns: z.array(z.object({ key: z.string(), name: z.string(), installId: z.string(), version: z.string(), connectionId: z.string().nullable() })),
+    /** Apps whose customer side reads pages the old way: update each, or rebuild a copy (`copy`). */
+    apps: z.array(z.object({ key: z.string(), name: z.string(), installId: z.string(), address: z.string(), copy: z.boolean(), why: z.enum(['contract', 'asked']) })),
+  }),
 });
 
 export const landingStatusReply = z.object({
@@ -337,6 +352,39 @@ export function landingStaffRoutes(deps: LandingStaffDeps): FastifyPluginAsyncZo
             page,
           },
         };
+      },
+    );
+
+    /*
+     * On a server with sites: the landing pages add-ons still writing version
+     * 1, and the apps whose customer side still reads pages the old way (each
+     * to update, or a copy to rebuild), for Studio and the canvas to name.
+     */
+    app.get(
+      '/landing/page-format',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        config: { audit: auditExempt('read-only list of what still reads or writes version 1 pages') },
+        schema: {
+          tags: ['landing'],
+          summary: 'What still reads or writes landing pages in version 1',
+          description:
+            'On a server with sites: each landing pages add-on whose installed version writes version 1, and each app whose customer side reads pages the old way (its skin contract, or a read since the server started), a copy of this server’s own named as one to rebuild. 404 on a server without sites.',
+          response: { 200: pageFormatReply },
+        },
+      },
+      async () => {
+        if (!sitesEnabled()) throw new NotFoundError('Nothing is served at this address.');
+        const data = await pageFormatNotes({
+          meta,
+          readers: deps.oldPageReaders ?? createOldPageReaders(),
+          pagesOf: async (appKey) => {
+            const surface = app.surfaceForUrl(`/apps/${appKey}/customer/`);
+            if (surface === null || surface.side !== 'customer') return null;
+            return (await servedContract(surface.root))?.contract.pages ?? null;
+          },
+        });
+        return { data };
       },
     );
   };

@@ -55,7 +55,7 @@ const source = (): Record<string, string> => {
 };
 
 interface MetaEntry {
-  status: 'mt' | 'reviewed';
+  status: 'mt' | 'contributed' | 'reviewed';
   srcHash: string;
 }
 
@@ -88,7 +88,9 @@ describe('translation review status', () => {
       // untranslated; only one of them can be told apart from a translation
       // that legitimately coincides with its source, which is why the absent
       // form is now allowed. Also not a quality tier.
-      expect(['mt', 'src', 'reviewed', 'deferred'], `${tag}:${key}`).toContain(entry.status);
+      // `contributed` joined with `adminium words accept`: a person on a
+      // server wrote it and sent it back. Human, but not a sign-off.
+      expect(['mt', 'src', 'contributed', 'reviewed', 'deferred'], `${tag}:${key}`).toContain(entry.status);
       // `outdated` is DERIVED (srcHash vs the live English), never stored —
       // storing it loses what the translator actually read.
       expect(entry.srcHash, `${tag}:${key}`).toMatch(/^[0-9a-f]{12}$/);

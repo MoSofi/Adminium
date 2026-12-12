@@ -389,3 +389,15 @@ export function compileQuickSearch(
 
 /** Re-exported for routes that need the masked-column rejection directly. */
 export { ForbiddenError };
+
+/** Every column a parsed filter names, including nested and/or branches. */
+export function collectFilterColumns(filter: unknown, out: string[] = []): string[] {
+  if (filter === null || typeof filter !== 'object') return out;
+  const node = filter as Record<string, unknown>;
+  if (typeof node['column'] === 'string') out.push(node['column']);
+  for (const branch of ['and', 'or']) {
+    const arr = node[branch];
+    if (Array.isArray(arr)) for (const child of arr) collectFilterColumns(child, out);
+  }
+  return out;
+}

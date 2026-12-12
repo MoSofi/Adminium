@@ -54,12 +54,13 @@ const dashboardDist = join(repoRoot, 'apps', 'dashboard', 'dist');
  * skipped. See `tests/onboarding.spec.ts`.
  */
 const FIRST_RUN = process.env.E2E_FIRST_RUN === '1';
-// The specs upload add-ons built here (the invoicing spec's `e2e-invoices` draws documents). A package that provides a
-// contract loads only from one Adminium vouches for, so this server names them as a developer's own: read from the
+// The specs upload add-ons built here (the invoicing spec's `e2e-invoices` draws documents, the rule-step spec's
+// `e2e-surveys`, the role-tables spec's `e2e-stock`). A package that provides a contract loads only from one Adminium vouches for, and an upload under a
+// name that is not `local-…` is taken only when vouched for, so this server names them as a developer's own: read from the
 // environment at each upload, and only while NODE_ENV says test or development (the server refuses to boot with the
 // list and no NODE_ENV). Keys a run already set are kept; a NODE_ENV the run set is kept too.
 process.env.NODE_ENV ??= 'test';
-process.env.ADMINIUM_ADD_ON_DEV_TRUST = [process.env.ADMINIUM_ADD_ON_DEV_TRUST, 'e2e-invoices']
+process.env.ADMINIUM_ADD_ON_DEV_TRUST = [process.env.ADMINIUM_ADD_ON_DEV_TRUST, 'e2e-invoices', 'e2e-surveys', 'e2e-stock']
   .filter((key) => key !== undefined && key !== '')
   .join(',');
 const ENGINE = process.env.E2E_ENGINE ?? 'sqlite';
@@ -313,6 +314,10 @@ try {
       // driven end to end. Registration serves nothing on its
       // own: `publicApi.enabled` still defaults to off.
       ADMINIUM_PUBLIC_API_ORIGINS: process.env.E2E_PUBLIC_API_ORIGINS ?? 'self',
+      // Sites follow the product's default (on) unless a run says: an app's
+      // contract suite boots this server and sets E2E_EXPERIMENTAL_SITES to
+      // `false` for its "without sites" legs.
+      ...(process.env.E2E_EXPERIMENTAL_SITES === undefined ? {} : { ADMINIUM_EXPERIMENTAL_SITES: process.env.E2E_EXPERIMENTAL_SITES }),
     },
     { port: PORT, host: HOST, dataDir: tempDir },
   );
@@ -337,10 +342,10 @@ try {
   }
 
   // A test run asks adminium.dev for nothing. From 0.3.16 a new install lists what adminium.dev
-  // offers; here both lists start OFF, as on a server that was there before, so no page under test
+  // offers; here the lists start OFF, as on a server that was there before, so no page under test
   // starts a call out and the live list never decides what a page shows. The specs that need a
   // list switch it on themselves, over one they seeded.
-  for (const key of ['addOns.catalogEnabled', 'apps.catalogEnabled']) {
+  for (const key of ['addOns.catalogEnabled', 'apps.catalogEnabled', 'templates.catalogEnabled']) {
     await settingsRepo(runtime.metaStore.meta).set(key, false, { updatedBy: null, at: Date.now() });
   }
 

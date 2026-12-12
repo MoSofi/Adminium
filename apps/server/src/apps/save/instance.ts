@@ -24,6 +24,8 @@ import type { ConvertContext, ConvertPart } from './types.js';
 
 const KIND = 'instance';
 const SCOPE = 'workspace';
+/** The words a saved app carries: typed, imported, or taken into a release. */
+const SAVED_ORIGINS = ['person', 'import', 'accepted'] as const;
 
 /** The settings the look reads, each into its field of `branding`. */
 const BRANDING_SETTINGS = {
@@ -73,7 +75,8 @@ export const convertInstance: ConvertPart = async (ctx) => {
   }
 
   // The words somebody changed. A blank one is a word left out on purpose, and travels as one.
-  const words = await meta.db.selectFrom('adminium_translations').select(['locale', 'namespace', 'key', 'value']).where('scope', '=', SCOPE).orderBy('locale').orderBy('namespace').orderBy('key').execute();
+  // Only words a person stands behind: not a model's drafts, and not words another saved app brought.
+  const words = await meta.db.selectFrom('adminium_translations').select(['locale', 'namespace', 'key', 'value']).where('scope', '=', SCOPE).where('install', '=', '').where('origin', 'in', [...SAVED_ORIGINS]).orderBy('locale').orderBy('namespace').orderBy('key').execute();
   const wording = words
     .map((word) => ({ locale: word.locale, namespace: word.namespace, key: word.key, value: word.value }))
     .filter((word) => {

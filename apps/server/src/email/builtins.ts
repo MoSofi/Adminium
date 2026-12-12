@@ -135,6 +135,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    * guest side, and the same sign-in as a code for another device.
    */
   'sign-in-link',
+  // An address invited to a customer surface's group: a link that signs them in there, making their customer record if need be.
+  'surface-invite',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -175,6 +177,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    * that asks them to reply, because a provider reads YES as an opt-in.
    */
   'text-marketing-confirm',
+  /* A board's figures, to each staff recipient as they may read them. */
+  'board-email',
 ] as const;
 
 export type BuiltinEmailTemplateKey = (typeof BUILTIN_EMAIL_TEMPLATE_KEYS)[number];
@@ -215,6 +219,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'email-change-confirm': ['appName', 'name', 'email', 'currentEmail', 'confirmUrl', 'expiresInHours'],
   'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
+  'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -240,6 +245,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'chat-reply': ['business', 'reply', 'postal'],
   'connect-link': ['business', 'name', 'link', 'days'],
   'account-connected': ['business', 'name', 'provider', 'account'],
+  'board-email': ['appName', 'name', 'board', 'sender', 'figures', 'leftOutLine', 'boardUrl'],
   /*
    * `greeting` is a whole sentence (`signUpConfirmLines`' greeting); `phone`
    * is the number masked to its last digits (`+49 ••• 34`), never whole.
@@ -293,6 +299,7 @@ const VAR = {
   phoneLine: '{{phoneLine}}',
   contactLine: '{{contactLine}}',
   link: '{{link}}',
+  surfaceName: '{{surfaceName}}',
   days: '{{days}}',
   provider: '{{provider}}',
   account: '{{account}}',
@@ -313,6 +320,11 @@ const VAR = {
   purposeLine: '{{purposeLine}}',
   postal: '{{postal}}',
   reply: '{{reply}}',
+  board: '{{board}}',
+  sender: '{{sender}}',
+  figures: '{{figures}}',
+  leftOutLine: '{{leftOutLine}}',
+  boardUrl: '{{boardUrl}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -856,6 +868,35 @@ function signInLinkTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /**
+ * An invitation to a customer surface open to a group: the button signs the
+ * person in on that surface's own domain, as a sign-in link does, and makes
+ * their customer record there when the shop has none yet.
+ */
+function surfaceInviteTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'surface-invite',
+    name: t('email:surfaceInvite.name', { defaultValue: 'Invitation to a shop' }),
+    subject: t('email:surfaceInvite.subject', { surfaceName: VAR.surfaceName, defaultValue: 'You’re invited to {surfaceName}' }),
+    preheader: t('email:surfaceInvite.preheader', { days: VAR.days, defaultValue: 'The link works once, for {days} days.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:surfaceInvite.heading', { surfaceName: VAR.surfaceName, defaultValue: 'You’re invited to {surfaceName}' })),
+      paragraph(
+        'intro',
+        t('email:surfaceInvite.intro', {
+          appName: VAR.appName,
+          days: VAR.days,
+          defaultValue: '{appName} has opened this shop to you. Press the button to sign in. The link works once, for {days} days.',
+        }),
+      ),
+      button(t('email:surfaceInvite.action', { defaultValue: 'Open the shop' }), VAR.link),
+      paragraph('notice', t('email:surfaceInvite.notice', { defaultValue: 'If you weren’t expecting this, you can ignore this email.' })),
+    ],
+    footer: t('email:surfaceInvite.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+/**
  * The sentences the two payment emails fill per send, in the recipient's
  * language: each is a whole sentence or nothing, and the renderer drops a
  * paragraph that fills to nothing. `due` and `left` arrive already written
@@ -1077,6 +1118,34 @@ function textMarketingConfirmTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /** Told at the address on file, so a connection made by someone else does not go unnoticed. */
+/**
+ * A board's figures, for one staff member: one line a figure as THEY may read
+ * it (`figures`, written per send in their way of writing numbers), and one
+ * line naming the ones they may not (`leftOutLine`, empty when none). The
+ * sender set it up; the footer says who, so the reader knows whom to ask.
+ */
+function boardEmailTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'board-email',
+    name: t('email:boardEmail.name', { defaultValue: 'Board email' }),
+    subject: t('email:boardEmail.subject', { board: VAR.board, defaultValue: '{board}: the figures' }),
+    preheader: t('email:boardEmail.preheader', { board: VAR.board, appName: VAR.appName, defaultValue: 'The figures of {board} in {appName}, as you may see them' }),
+    category: 'transactional',
+    blocks: [
+      heading(VAR.board),
+      paragraph('intro', t('email:boardEmail.intro', { name: VAR.name, board: VAR.board, defaultValue: 'Hi {name}, here are the figures of {board}.' })),
+      paragraph('figures', VAR.figures),
+      paragraph('leftOut', VAR.leftOutLine),
+      button(t('email:boardEmail.button', { defaultValue: 'Open the board' }), VAR.boardUrl),
+    ],
+    footer: t('email:boardEmail.footer', {
+      sender: VAR.sender,
+      appName: VAR.appName,
+      defaultValue: 'You are receiving this because {sender} set {appName} to email you this board. Ask them to stop it.',
+    }),
+  };
+}
+
 function accountConnectedTemplate(t: Translate): BuiltinEmailTemplate {
   return {
     key: 'account-connected',
@@ -1104,6 +1173,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     emailChangeConfirmTemplate(t),
     personLinkConfirmTemplate(t),
     signInLinkTemplate(t),
+    surfaceInviteTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),
@@ -1111,6 +1181,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     chatReplyTemplate(t),
     connectLinkTemplate(t),
     accountConnectedTemplate(t),
+    boardEmailTemplate(t),
     textMarketingConfirmTemplate(t),
   ];
 }
@@ -1206,6 +1277,50 @@ export async function seedBuiltinEmailTemplatesIfChanged(meta: MetaDb, build: st
   await seedBuiltinEmailTemplates(meta, at);
   await settings.set('email.builtinsSeededFor', stamp, { at });
   return true;
+}
+
+/**
+ * The built-in e-mails drawn again a while after their words were edited.
+ *
+ * The seed runs at start, stamped by the release and the words' version, so an
+ * edit to a word an e-mail uses reached the e-mail only on the next restart.
+ * Each `request()` (one per write to the `email` words) pushes the run back by
+ * `delayMs`, so a batch or an import seeds once, after it. A run that fails is
+ * reported and dropped: the next start seeds anyway, its stamp having moved.
+ */
+export function builtinEmailReseeder(
+  meta: MetaDb,
+  build: string | null,
+  opts: { delayMs?: number; onError?: (error: unknown) => void; seed?: () => Promise<unknown> } = {},
+): { request(): void; flush(): Promise<void>; stop(): void } {
+  const delayMs = opts.delayMs ?? 10_000;
+  const seed = opts.seed ?? (() => seedBuiltinEmailTemplatesIfChanged(meta, build));
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let running: Promise<void> = Promise.resolve();
+  const run = (): Promise<void> => {
+    timer = null;
+    running = running.then(() => seed().then(() => undefined)).catch((error: unknown) => opts.onError?.(error));
+    return running;
+  };
+  return {
+    request(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => void run(), delayMs);
+      timer.unref?.();
+    },
+    async flush(): Promise<void> {
+      if (timer !== null) {
+        clearTimeout(timer);
+        await run();
+        return;
+      }
+      await running;
+    },
+    stop(): void {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
 }
 
 /** How many `(built-in key, compiled locale)` rows exist, archived or edited ones included. */

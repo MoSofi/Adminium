@@ -22,8 +22,26 @@ import type { Namespace } from '@adminium/i18n';
 import { isFixedKey, sourceMessage } from '@adminium/i18n/editing';
 
 /** One exported locale file. */
+/** The core's words: the one scope the store had before packages had words of their own. */
+export const CORE_SCOPE = 'workspace';
+
+/** Whose words a file holds. */
+export interface TranslationPackage {
+  kind: 'core' | 'app' | 'add-on' | 'skin' | 'kit';
+  key: string;
+  version: string;
+}
+
+/**
+ * Format 2 says whose words these are: the store's scope and the package. A
+ * file of one package's words can never land in another's (`parseImport`).
+ * Format 1 files carried neither and were always the core's; they still import
+ * as such.
+ */
 export interface TranslationExport {
-  formatVersion: 1;
+  formatVersion: 2;
+  scope: string;
+  package: TranslationPackage;
   locale: string;
   exportedKeys: number;
   /** `namespace` → dotted key → message. */
@@ -44,10 +62,11 @@ export function isSensitive(namespace: string, key: string): boolean {
 export function buildExport(
   locale: string,
   rows: readonly { namespace: string; key: string; value: string }[],
+  whose: { scope: string; package: TranslationPackage },
 ): TranslationExport {
   const entries: Record<string, Record<string, string>> = {};
   for (const row of rows) (entries[row.namespace] ??= {})[row.key] = row.value;
-  return { formatVersion: 1, locale, exportedKeys: rows.length, entries };
+  return { formatVersion: 2, scope: whose.scope, package: whose.package, locale, exportedKeys: rows.length, entries };
 }
 
 export interface ParsedImport {
@@ -60,6 +79,8 @@ export interface ParsedImport {
 
 export interface ParseImportOptions {
   namespaces: readonly Namespace[];
+  /** The scope being imported into: a format 2 file of another scope is refused whole. */
+  scope: string;
   /** Without this, sensitive entries are refused rather than written. */
   includeSensitive?: boolean | undefined;
 }
@@ -80,13 +101,19 @@ export function parseImport(payload: unknown, opts: ParseImportOptions): ParsedI
   if (typeof payload !== 'object' || payload === null) {
     return { items, rejected: [{ namespace: '-', key: '-', reason: 'Not a translation file.' }], sensitiveCount };
   }
-  const doc = payload as Partial<TranslationExport>;
-  if (doc.formatVersion !== 1 || typeof doc.entries !== 'object' || doc.entries === null) {
+  const doc = payload as Partial<Omit<TranslationExport, 'formatVersion'>> & { formatVersion?: unknown };
+  if ((doc.formatVersion !== 1 && doc.formatVersion !== 2) || typeof doc.entries !== 'object' || doc.entries === null) {
     return {
       items,
       rejected: [{ namespace: '-', key: '-', reason: 'Unsupported translation file version.' }],
       sensitiveCount,
     };
+  }
+  // A format 1 file never said whose words it held, and the core was the only one with any.
+  const scope = doc.formatVersion === 1 ? CORE_SCOPE : doc.scope;
+  if (scope !== opts.scope) {
+    const whose = doc.package === undefined ? `"${String(scope)}"` : `${doc.package.kind} "${doc.package.key}"`;
+    return { items, rejected: [{ namespace: '-', key: '-', reason: `This file holds the words of ${whose}, not of these words.` }], sensitiveCount };
   }
 
   for (const [namespace, byKey] of Object.entries(doc.entries)) {

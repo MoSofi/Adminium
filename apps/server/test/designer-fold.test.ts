@@ -7,7 +7,7 @@
 import type { RunBlock, RunMessage } from '@adminium/llm';
 import { describe, expect, it } from 'vitest';
 
-import { FOLD_KEEP_LAST, FOLD_KEEP_REFERENCES, FOLDED_MARK, foldSpent } from '../src/designer/fold.js';
+import { FOLD_KEEP_LAST, FOLD_KEEP_REFERENCES, FOLD_REFERENCE_CHARS, FOLDED_MARK, foldSpent } from '../src/designer/fold.js';
 
 const LONG = (word: string): string => `${word} `.repeat(400);
 let n = 0;
@@ -65,12 +65,37 @@ describe('the fold', () => {
     expect(resultOf(folded, 3)).toBe(LONG('error two'));
   });
 
-  it('keeps the newest reference pages whole and cuts the older ones', () => {
-    const reads = Array.from({ length: FOLD_KEEP_REFERENCES + 2 }, (_, i) => step('read_reference', { name: `page-${String(i)}.md` }, LONG(`page${String(i)}`))).flat();
+  it('keeps the newest reference pages whole and cuts the older ones once they no longer fit', () => {
+    // Pages so large that only the always-kept newest few fit: the two oldest are cut.
+    const BIG = (word: string): string => `${word} `.repeat(Math.ceil(FOLD_REFERENCE_CHARS / 6));
+    const reads = Array.from({ length: FOLD_KEEP_REFERENCES + 2 }, (_, i) => step('read_reference', { name: `page-${String(i)}.md` }, BIG(`page${String(i)}`))).flat();
     const folded = foldSpent([...reads, ...filler()]);
     expect(resultOf(folded, 1)).toContain('read_reference gives it again');
     expect(resultOf(folded, 3)).toContain('read_reference gives it again');
-    for (let i = 2; i < FOLD_KEEP_REFERENCES + 2; i += 1) expect(resultOf(folded, i * 2 + 1)).toBe(LONG(`page${String(i)}`));
+    for (let i = 2; i < FOLD_KEEP_REFERENCES + 2; i += 1) expect(resultOf(folded, i * 2 + 1)).toBe(BIG(`page${String(i)}`));
+  });
+
+  /*
+   * Live 2026-12-06: with only the newest four reads kept, Claude Fable 5.2 read 38 distinct pages 470 times in
+   * one build, each one cut almost as soon as it was read. Pages that fit stay whole, however many reads ago.
+   */
+  it('keeps every distinct page that fits, not only the newest four', () => {
+    const reads = Array.from({ length: 10 }, (_, i) => step('read_reference', { name: `adminium-app/references/page-${String(i)}.md` }, LONG(`page${String(i)}`))).flat();
+    const folded = foldSpent([...reads, ...filler()]);
+    for (let i = 0; i < 10; i += 1) expect(resultOf(folded, i * 2 + 1)).toBe(LONG(`page${String(i)}`));
+  });
+
+  it('cuts the older copy of a page read again, and says the later copy is whole', () => {
+    const messages = [
+      ...step('read_reference', { name: 'adminium-app/references/manifest/pages.md' }, LONG('pages')),
+      ...step('read_reference', { name: 'adminium-app/references/manifest/tables.md' }, LONG('tables')),
+      ...step('read_reference', { name: 'skills/adminium-app/references/manifest/pages.md' }, LONG('pages')),
+      ...filler(),
+    ];
+    const folded = foldSpent(messages);
+    expect(resultOf(folded, 1)).toContain('it was read again later, and that copy is kept whole');
+    expect(resultOf(folded, 3)).toBe(LONG('tables'));
+    expect(resultOf(folded, 5)).toBe(LONG('pages'));
   });
 
   it('cuts a failed edit’s copy of the file once the file was read or changed again', () => {

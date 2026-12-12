@@ -121,6 +121,69 @@ async function readConfig(base: string, doFetch: Fetch): Promise<{ status: numbe
   }
 }
 
+/**
+ * The parts of an app's words: what its staff screens say, its customer pages, both, and its manifest's labels;
+ * and `legal`, the legal kit's words written on the server in a language the kit does not ship (by its ids, for
+ * `kitWordsIn` of `@adminiumjs/legal-kit`).
+ */
+export type WordsPart = 'staff' | 'customer' | 'shared' | 'manifest' | 'legal';
+
+/** One language the Adminium the app is installed on offers: its tag, its name in itself, its direction, its plural forms. */
+export interface SideLanguage {
+  /** BCP 47 (`de-DE`), as `translations(part, tag)` takes it. */
+  tag: string;
+  /** Its name in itself (`Deutsch`). */
+  name: string;
+  dir: 'ltr' | 'rtl';
+  /** The plural categories its words take (`one`, `few`, `other`…). */
+  plurals: string[];
+}
+
+/** The languages the config names, or null when it names none: the app's own then stand. */
+function languagesOf(doc: Record<string, unknown>): SideLanguage[] | null {
+  const listed = doc['languages'];
+  if (!Array.isArray(listed)) return null;
+  const out: SideLanguage[] = [];
+  for (const one of listed) {
+    const entry = record(one);
+    const tag = text(entry['tag']);
+    if (tag === null) continue;
+    const plurals = Array.isArray(entry['plurals']) ? entry['plurals'].filter((p): p is string => typeof p === 'string') : [];
+    out.push({ tag, name: text(entry['name']) ?? tag, dir: entry['dir'] === 'rtl' ? 'rtl' : 'ltr', plurals: plurals.length > 0 ? plurals : ['other'] });
+  }
+  return out;
+}
+
+/**
+ * The words people changed for this app, read from the folder the config names
+ * (`translations: { v, base }`). Each part and language is asked once per page;
+ * none when the server names no folder (an older Adminium), the part is not one
+ * this side is served, or the ask fails: the app's own words then stand.
+ */
+function wordsReaderOf(doc: Record<string, unknown>, doFetch: Fetch): (part: WordsPart, tag: string) => Promise<Record<string, string>> {
+  const named = record(doc['translations']);
+  const base = text(named['base']);
+  const version = typeof named['v'] === 'number' ? named['v'] : null;
+  const asked = new Map<string, Promise<Record<string, string>>>();
+  return (part, tag) => {
+    if (base === null) return Promise.resolve({});
+    const at = `${part}/${tag}`;
+    let held = asked.get(at);
+    if (held === undefined) {
+      held = (async () => {
+        try {
+          const response = await doFetch(`${base}${encodeURIComponent(part)}/${encodeURIComponent(tag)}.json${version === null ? '' : `?v=${version}`}`, { credentials: 'same-origin' });
+          return response.ok ? strings(await response.json()) : {};
+        } catch {
+          return {};
+        }
+      })();
+      asked.set(at, held);
+    }
+    return held;
+  };
+}
+
 // ── running from the project folder ──────────────────────────────────────────
 
 /**
@@ -727,6 +790,26 @@ export interface Listed {
   total: number | null;
 }
 
+/** A person's light or dark look: `system` follows the device. */
+export type StaffTheme = 'system' | 'light' | 'dark';
+
+/** The signed-in person's language, its direction and their look, as Adminium holds them. */
+export interface StaffPrefs {
+  /** A BCP 47 tag: `de-DE`, `ar-EG`. */
+  locale: string;
+  dir: 'ltr' | 'rtl';
+  theme: StaffTheme;
+}
+
+/**
+ * A change to the person's own language or look. Absent leaves it as it is; `null` goes back to the workspace's.
+ * `locale` is a language Adminium has, as a BCP 47 tag (`de-DE`) or as Adminium writes it (`de_DE`).
+ */
+export interface StaffPrefsChange {
+  locale?: string | null;
+  theme?: StaffTheme | null;
+}
+
 export interface StaffSession {
   /** `demo` holds its rows in memory: nothing is saved. */
   mode: 'hosted' | 'demo';
@@ -734,6 +817,24 @@ export interface StaffSession {
   /** The app's tables: the short name the manifest gives each → its real name in the database. */
   tables: Record<string, string>;
   user: { id: string; name: string; email: string } | null;
+  /**
+   * The language the signed-in person chose in Adminium (the server's when they chose none), as a BCP 47
+   * tag: `de-DE`. `en-US` when the server did not say.
+   */
+  locale: string;
+  /** The direction of that language: `rtl` for Arabic. */
+  dir: 'ltr' | 'rtl';
+  /**
+   * The person's light or dark look in Adminium (the server's when they chose none). `system` follows the
+   * device (`prefers-color-scheme`). `system` when the server did not say.
+   */
+  theme: StaffTheme;
+  /**
+   * Save the person's own language or look, as the dashboard's settings do, and answer what is now in force.
+   * The session's `locale`, `dir` and `theme` follow. Draw the screens again from the answer: nothing else
+   * is told. In `demo` it is only remembered on the page.
+   */
+  savePrefs(change: StaffPrefsChange): Promise<StaffPrefs>;
   /** What the operator named this app, when they renamed it. */
   appName: string | null;
   /** The app's settings values. */
@@ -757,6 +858,25 @@ export interface StaffSession {
    * switch flipped since the page opened shows. Empty in `demo`.
    */
   rules(): Promise<AppRule[]>;
+  /**
+   * This copy's own Landing pages, every state (draft, live, off), from Adminium 0.3.91: for a screen that
+   * lists them or links into the Landing pages editor (`href`, a dashboard path; null for a reader who cannot
+   * open it there). Asked of the server each time. Empty in `demo`.
+   */
+  landingPages(): Promise<StaffLandingPages>;
+  /**
+   * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
+   * 0.3.99: a map of the app's own keys to what was written there, to read over the app's words. Empty when
+   * nobody changed any, on an older Adminium and in `demo`. A staff screen is served the `staff`, `shared` and
+   * `manifest` parts, and `legal`.
+   */
+  translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
+  /**
+   * The languages this Adminium offers, in its order, from Adminium 0.3.99: a language made there or switched
+   * off changes the list. Null when it names none (the shipped eight, an older Adminium, `demo`): offer the
+   * app's own languages then.
+   */
+  languages: SideLanguage[] | null;
 }
 
 /** One rule the app ships: its key in the manifest, its name in the reader's language, and its switch. */
@@ -764,6 +884,30 @@ export interface AppRule {
   key: string;
   name: string;
   on: boolean;
+}
+
+/** This copy's Landing pages (`GET /api/v1/apps/<key>/landing-pages`). */
+export interface StaffLandingPages {
+  /** The landing pages add-ons attached to this copy; `href` is the editor's list in the dashboard. */
+  addOns: { key: string; address: string; name: string; href: string | null }[];
+  pages: StaffLandingPage[];
+}
+
+/** One page: never its content. */
+export interface StaffLandingPage {
+  addOn: string;
+  key: string;
+  title: string;
+  /** Its address (`_pages/<address>` on the customer side); null when it has none. */
+  address: string | null;
+  /** `draft`, `live` or `off`. */
+  state: string;
+  language: string | null;
+  /** Milliseconds since the epoch. */
+  updatedAt: number | null;
+  publishedAt: number | null;
+  /** The Landing pages editor on this page, a dashboard path; null when the reader cannot open it there. */
+  href: string | null;
 }
 
 export interface ConnectOptions {
@@ -774,9 +918,25 @@ export interface ConnectOptions {
 }
 
 const CSRF_HEADER = 'x-adminium-csrf';
+/** Where a person's own preferences are saved: allowed to someone who opens only an app's screens. */
+const PREFS_ROUTE = '/api/v1/me/prefs';
 /** Names the copy of the app a call comes from (`installId` in the served config). */
 const INSTALL_HEADER = 'x-adminium-install';
 const PAGE_MAX = 200;
+
+const themeOf = (value: unknown): StaffTheme => (value === 'light' || value === 'dark' ? value : 'system');
+const dirOf = (value: unknown): 'ltr' | 'rtl' => (value === 'rtl' ? 'rtl' : 'ltr');
+/** The preferences a document carries (the config, or a saved answer's `resolved`), with a tag for the locale. */
+function prefsOf(doc: Record<string, unknown>): StaffPrefs {
+  return { locale: (text(doc['locale']) ?? 'en-US').replace(/_/g, '-'), dir: dirOf(doc['dir']), theme: themeOf(doc['theme']) };
+}
+/** The body `PATCH /api/v1/me/prefs` takes: a locale as Adminium writes it (`de_DE`). */
+function prefsBody(change: StaffPrefsChange): Record<string, string | null> {
+  return {
+    ...(change.locale === undefined ? {} : { locale: change.locale === null ? null : change.locale.replace(/-/g, '_') }),
+    ...(change.theme === undefined ? {} : { theme: change.theme }),
+  };
+}
 
 async function errorOf(response: Response): Promise<SideError> {
   let body: unknown = null;
@@ -851,11 +1011,17 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
     return (await response.json()) as unknown;
   }
 
-  return {
+  const session: StaffSession = {
     mode: 'hosted',
     connectionId,
     tables,
     user: text(user['id']) === null ? null : { id: String(user['id']), name: text(user['name']) ?? '', email: text(user['email']) ?? '' },
+    ...prefsOf(doc),
+    async savePrefs(change) {
+      const saved = prefsOf(record(record(record(await mutate('PATCH', PREFS_ROUTE, prefsBody(change)))['data'])['resolved']));
+      Object.assign(session, saved);
+      return saved;
+    },
     appName: text(doc['appName']),
     settings: record(doc['settings']),
     modules: Object.fromEntries(Object.entries(record(doc['modules'])).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')),
@@ -896,7 +1062,29 @@ export async function connectStaff(options: ConnectOptions = {}): Promise<StaffS
         return { key: text(rule['key']) ?? '', name: text(rule['name']) ?? '', on: rule['on'] === true };
       });
     },
+    translations: wordsReaderOf(doc, doFetch),
+    languages: languagesOf(doc),
+    async landingPages() {
+      const data = record(record(await read(`/api/v1/apps/${encodeURIComponent(APP_KEY)}/landing-pages`))['data']);
+      const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
+      const at = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+      return {
+        addOns: list(data['addOns']).map((one) => ({ key: text(one['key']) ?? '', address: text(one['address']) ?? '', name: text(one['name']) ?? '', href: text(one['href']) })),
+        pages: list(data['pages']).map((one) => ({
+          addOn: text(one['addOn']) ?? '',
+          key: text(one['key']) ?? '',
+          title: text(one['title']) ?? '',
+          address: text(one['address']),
+          state: text(one['state']) ?? 'draft',
+          language: text(one['language']),
+          updatedAt: at(one['updatedAt']),
+          publishedAt: at(one['publishedAt']),
+          href: text(one['href']),
+        })),
+      };
+    },
   };
+  return session;
 }
 
 /**
@@ -914,11 +1102,25 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     if (row === undefined) throw new SideError(en('That record is not there.'), 'NOT_FOUND', 404);
     return row;
   };
-  return {
+  const session: StaffSession = {
     mode: 'demo',
     connectionId: null,
     tables: Object.fromEntries([...held.keys()].map((name) => [name, name])),
     user: null,
+    locale: 'en-US',
+    dir: 'ltr',
+    theme: 'system',
+    // Nothing behind it to save to: the page remembers it until it is closed.
+    savePrefs: async (change) => {
+      const locale = change.locale === undefined ? session.locale : (change.locale ?? 'en-US').replace(/_/g, '-');
+      const saved: StaffPrefs = {
+        locale,
+        dir: change.locale === undefined ? session.dir : /^ar(-|$)/.test(locale) ? 'rtl' : 'ltr',
+        theme: change.theme === undefined ? session.theme : (change.theme ?? 'system'),
+      };
+      Object.assign(session, saved);
+      return saved;
+    },
     appName: null,
     settings: {},
     modules: {},
@@ -945,7 +1147,12 @@ export function demoStaff(tables: Record<string, readonly Row[]>): StaffSession 
     },
     // No Adminium behind it: no rule runs.
     rules: async () => [],
+    // No Adminium behind it: no pages add-on either.
+    landingPages: async () => ({ addOns: [], pages: [] }),
+    translations: async () => ({}),
+    languages: null,
   };
+  return session;
 }
 
 /** An ISO-8601 duration (`PT19M`, `P2D`, `P1W`) in milliseconds, or null. */
@@ -1024,6 +1231,14 @@ export interface CustomerConfig {
   tables: Record<string, string>;
   appName: string | null;
   settings: Record<string, unknown>;
+  /**
+   * The words people changed for this app in Adminium, one part in one language (`de-DE`), from Adminium
+   * 0.3.99: the `customer` and `shared` parts, and `legal`, as a map of the app's own keys to what was written
+   * there. Empty when nobody changed any, on an older Adminium, and with a key of your own.
+   */
+  translations(part: WordsPart, tag: string): Promise<Record<string, string>>;
+  /** The languages this Adminium offers, in its order (see `StaffSession.languages`); null with a key of your own. */
+  languages: SideLanguage[] | null;
 }
 
 /**
@@ -1033,7 +1248,7 @@ export interface CustomerConfig {
  */
 export async function connectCustomer(options: ConnectOptions & { baseUrl?: string; publishableKey?: string } = {}): Promise<CustomerConfig> {
   if (text(options.baseUrl) !== null && text(options.publishableKey) !== null) {
-    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {} };
+    return { baseUrl: options.baseUrl as string, publishableKey: options.publishableKey as string, tables: {}, appName: null, settings: {}, translations: async () => ({}), languages: null };
   }
   const doFetch: Fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const { status, doc } = await readConfig(mountBase(options.pathname, APP_KEY, 'customer'), doFetch);
@@ -1055,6 +1270,8 @@ export async function connectCustomer(options: ConnectOptions & { baseUrl?: stri
     tables: strings(doc['tables']),
     appName: text(doc['appName']),
     settings: record(doc['settings']),
+    translations: wordsReaderOf(doc, doFetch),
+    languages: languagesOf(doc),
   };
 }
 
@@ -1297,7 +1514,8 @@ function plainLine(value: unknown): string {
  * its own, and follows the `path` of an `adminium:host:init` or
  * `adminium:host:set` without saying it back. Paths there have no slash in
  * front, as `nav.json` writes them. The theme and locale those messages also
- * carry are not acted on.
+ * carry are not acted on: a screen reads the person's own from its session
+ * (`locale`, `dir`, `theme`), framed or not.
  *
  * In a bundle `adminium dev` built, inside a frame, either side also says
  * where it is (`adminium:side-location`: the path and the page's title) on

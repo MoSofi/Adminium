@@ -1249,6 +1249,19 @@
       "blockEmailFooter": {
         "emptyTitle": "没有页脚",
         "emptyBody": "法律条款、地址和退订信息放在这里。"
+      },
+      "visitorTiles": {
+        "description": "页面时段内访客的活动，汇总在一张卡片上：浏览量、访客、已提交表单和商品浏览量。",
+        "views": "浏览量",
+        "visitors": "访客",
+        "formsSent": "已提交表单",
+        "productViews": "商品浏览量",
+        "about": "约",
+        "estimateLabel": "为什么是估计值",
+        "estimateTitle": "估计值",
+        "estimateBody": "不同访客每天计一次，不使用 Cookie，所以这个数字接近但不精确。在另一天再来的人会在那天再计一次。",
+        "none": "暂无访问",
+        "leftOut": "你只能读取部分行的商品浏览量未计入。"
       }
     },
     "media": {
@@ -1643,6 +1656,10 @@
       "switchedOff": {
         "title": "已关闭",
         "body": "按团队统计缺勤的报告已关闭。可在“设置”中开启。"
+      },
+      "tooNew": {
+        "title": "请更新以查看此数据",
+        "body": "此数据由更新版本的 Adminium 保存。请重新加载页面；如果提示仍在，服务器需要更新。"
       }
     },
     "files": {
@@ -1679,6 +1696,11 @@
         "refused": "照片未被保留：{reason}",
         "removed": "照片 {n} 已移除。"
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

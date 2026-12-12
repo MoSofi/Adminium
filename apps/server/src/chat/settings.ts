@@ -16,7 +16,7 @@
  * this runtime does not know) is read as not set, never as an error: a broken
  * settings row makes the chat quieter, not unavailable.
  */
-import { FORM_LANGUAGES, type FormLanguage, type Words } from '@adminium/add-on-contracts/forms';
+import { FORM_LANGUAGES, isFormLanguage, type FormLanguage, type Words } from '@adminium/add-on-contracts/forms';
 import { CHAT_THEMES } from '@adminium/manifest';
 import { z } from 'zod';
 
@@ -67,7 +67,6 @@ export const CHAT_SETTINGS_DEFAULTS: ChatSettings = {
   theme: 'light',
 };
 
-const LANGUAGES: ReadonlySet<string> = new Set(FORM_LANGUAGES);
 const tellSchema = z.array(z.object({ kind: z.enum(['role', 'person']), id: z.string().min(1).max(191) })).max(50);
 
 /** A boolean as each engine hands one back: `true`, `1`, `'1'`, `'true'`. */
@@ -87,7 +86,7 @@ export function wordsOf(value: unknown): Words | null {
   if (read === null || typeof read !== 'object' || Array.isArray(read)) return null;
   const out: Words = {};
   for (const [language, text] of Object.entries(read as Record<string, unknown>)) {
-    if (LANGUAGES.has(language) && typeof text === 'string' && text.trim() !== '') out[language as FormLanguage] = text;
+    if (isFormLanguage(language) && typeof text === 'string' && text.trim() !== '') out[language] = text;
   }
   return Object.keys(out).length === 0 ? null : out;
 }
@@ -115,20 +114,20 @@ export function readChatSettings(row: Record<string, unknown> | null | undefined
   };
 }
 
-/** The workspace's default language as a chat names languages (`en_US` → `en-US`); English when it is not one of the eight. */
-export function chatLanguageOf(locale: string | null | undefined): FormLanguage {
-  const tag = String(locale ?? '').replace('_', '-');
-  return LANGUAGES.has(tag) ? (tag as FormLanguage) : 'en-US';
+/** The workspace's default language as a chat names languages (`en_US` → `en-US`); English when the server does not offer it. */
+export function chatLanguageOf(locale: string | null | undefined, offered: readonly string[] = FORM_LANGUAGES): FormLanguage {
+  const tag = String(locale ?? '').replaceAll('_', '-');
+  return offered.includes(tag) ? tag : 'en-US';
 }
 
 /**
  * The languages a chat's window offers: its default language and every
- * language the owner wrote its welcome or outside-hours words in, in the
- * product's order.
+ * language the owner wrote its welcome or outside-hours words in that the
+ * server offers, in the server's order (`offeredLanguages`).
  */
-export function chatLanguages(settings: Pick<ChatSettings, 'welcome' | 'outsideWords'>, defaultLanguage: FormLanguage): FormLanguage[] {
+export function chatLanguages(settings: Pick<ChatSettings, 'welcome' | 'outsideWords'>, defaultLanguage: FormLanguage, offered: readonly string[] = FORM_LANGUAGES): FormLanguage[] {
   const written = new Set<string>([defaultLanguage, ...Object.keys(settings.welcome ?? {}), ...Object.keys(settings.outsideWords ?? {})]);
-  return FORM_LANGUAGES.filter((language) => written.has(language));
+  return offered.filter((language) => written.has(language));
 }
 
 /** The language a visitor's window uses: the one asked for when the chat offers it, else the default. */

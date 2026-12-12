@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "comment": "The launch templates bundled in the image and the desktop app, so \"Start from a template\" is never empty offline. Exact pins only, written by update-templates-pins.mjs: --releases from the templates repository's RELEASES.json at the release round, --local from locally packed packages before it (\"published\": false bundles none).",
+  "published": false,
+  "templates": []
+}

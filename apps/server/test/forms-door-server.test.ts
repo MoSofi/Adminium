@@ -30,7 +30,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { formDefinitionSchema } from '@adminium/add-on-contracts/forms';
-import { paymentSettingsRepo, settingsRepo } from '@adminium/meta';
+import { localesRepo, paymentSettingsRepo, settingsRepo, translationsRepo } from '@adminium/meta';
 
 import { formsAddOn } from '../../../packages/manifest/test/forms-fixture.js';
 import { recordDeciderTrust } from '../src/add-ons/decider-trust.js';
@@ -135,6 +135,50 @@ describe.each(LEGS)('the forms door on the real server — %s', (dialect, availa
     await composed?.app.close();
     await h?.close();
     await rm(root, { recursive: true, force: true });
+  });
+
+  it.skipIf(!available)("serves a form in a language this server added, with the words people changed, once the server has it", async () => {
+    // Every word in English and Polish: a form written in a language the product does not ship.
+    const polish = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map(polish)
+        : typeof value === 'object' && value !== null
+          ? typeof (value as Record<string, unknown>)['en-US'] === 'string'
+            ? { 'en-US': (value as Record<string, string>)['en-US'], 'pl-PL': `${(value as Record<string, string>)['en-US']} (PL)` }
+            : Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, polish(inner)]))
+          : value;
+    const definition = { ...(polish(SHOWROOM) as object), languages: ['en-US', 'pl-PL'] };
+    expect(formDefinitionSchema.safeParse(definition).success).toBe(true);
+    await insert('frm_polish', 'polish-visit', 'form', 'live', published(definition, SHOWROOM_SETTINGS));
+    const locales = localesRepo(h.meta);
+    try {
+      // Not a language of this server's yet: drawn in the form's own default, and Polish is not offered.
+      const before = (await get('/x/forms/api/polish-visit?lang=pl-PL', { 'accept-language': 'pl-PL' })).json() as Doc;
+      expect(before.form.language).toBe('en-US');
+      expect(before.form.languages).toEqual(['en-US']);
+      expect(before.i18n).toBeUndefined();
+
+      await locales.upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'], sortOrder: 20 });
+      await translationsRepo(h.meta).upsertMany([
+        { scope: 'workspace', locale: 'pl_PL', namespace: 'x', key: 'ending.offline', value: 'Nie można otworzyć tej strony.' },
+        // A model's draft nobody approved never reaches a stranger.
+        { scope: 'workspace', locale: 'pl_PL', namespace: 'x', key: 'ending.offlineBody', value: 'Szkic modelu.', origin: 'ai' },
+      ]);
+      const after = (await get('/x/forms/api/polish-visit', { 'accept-language': 'pl-PL, en;q=0.5' })).json() as Doc;
+      expect(after.form.language).toBe('pl-PL');
+      expect(after.form.languages).toEqual(['en-US', 'pl-PL']);
+      expect(after.form.definition.title).toEqual({ 'pl-PL': 'Book a showroom visit (PL)' });
+      expect(after.i18n.words).toEqual({ x: { 'ending.offline': 'Nie można otworzyć tej strony.' } });
+      expect(after.i18n.languages).toContainEqual({ tag: 'pl-PL', name: 'Polski', dir: 'ltr', plurals: ['one', 'few', 'many', 'other'] });
+      // A form in the shipped languages lists only its own, now in the server's order; the words are its language's.
+      const german = (await get('/x/forms/api/showroom-visit?lang=de-DE')).json() as Doc;
+      const order = (after.i18n.languages as { tag: string }[]).map((one) => one.tag);
+      expect(german.form.languages).toEqual(order.filter((tag) => ['en-US', 'de-DE', 'ar-EG'].includes(tag)));
+      expect(german.i18n.words).toBeUndefined();
+    } finally {
+      await locales.remove('pl_PL');
+      await translationsRepo(h.meta).removeLocale('pl_PL');
+    }
   });
 
   it.skipIf(!available)('serves a live form: its page, and what a stranger is shown of it, with the public API never opened', async () => {

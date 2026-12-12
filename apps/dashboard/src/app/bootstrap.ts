@@ -147,6 +147,10 @@ export interface NavItem {
   addOnPage?: { key: string; ref: string };
   /** An app's page its manifest keeps off the sidebar: it opens by its address and is found by search, and the rail leaves it out. */
   offRail?: true;
+  /** A page of figures (`page-dashboard`): a board, listed in the Analytics place. */
+  board?: true;
+  /** Kept in the Analytics place (its Boards, or a database's Overview) rather than in the rail. */
+  place?: 'analytics' | 'overview';
   /**
    * An entry of an app's section that is not a page: where it opens. It has no
    * slug. `document` is an address the dashboard does not draw (a staff side
@@ -305,6 +309,8 @@ export interface BootstrapData {
    * from an older server, which is read as none.
    */
   textApps?: { app: string; may: 'read' | 'reply' }[] | undefined;
+  /** The app installs whose legal texts this person writes through an app role (`legal:<install>:edit`). */
+  legalApps?: string[] | undefined;
   /**
    * Whether this person could export from at least one table, or manages
    * everyone's exports: the menu offers "Data exports" unless this is false.
@@ -470,7 +476,10 @@ export type SystemAction =
   | 'texts.reply'
   | 'privacy.manage'
   | 'privacy.people'
-  | 'privacy.records';
+  | 'privacy.records'
+  | 'analytics.view'
+  | 'translations.manage'
+  | 'translations.ai';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it
@@ -485,9 +494,10 @@ export type SystemAction =
  * Admin role is not seeded with it, and a server that sends no list has none.
  * Nor does `sms.manage`: its key spends the business's money. Nor do the
  * texts keys: a customer's text can say anything, and only the Super Admin
- * holds them unless they are granted on purpose.
+ * holds them unless they are granted on purpose. Nor does `analytics.view`: no
+ * built-in role but the Super Admin is seeded with it.
  */
-const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records']);
+const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records', 'analytics.view']);
 
 export function holdsSystemAction(bootstrap: BootstrapData, action: SystemAction): boolean {
   if (bootstrap.systemActions === undefined) {
@@ -555,6 +565,11 @@ export function appPagesOf(bootstrap: BootstrapData): NavItem[] {
 /** The add-on rail rows and groups, never undefined — see the field's note. */
 export function addOnNavOf(bootstrap: BootstrapData): AddOnNav {
   return bootstrap.addOnNav ?? { groups: [], pages: [] };
+}
+
+/** Whether this person may open any board: the Analytics place is offered to them. */
+export function hasBoard(bootstrap: BootstrapData): boolean {
+  return [...flattenNav(bootstrap.nav), ...appPagesOf(bootstrap), ...hiddenPagesOf(bootstrap)].some((item) => item.board === true);
 }
 
 /** The hidden pages, never undefined — see the field's note. */

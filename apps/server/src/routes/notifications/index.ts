@@ -78,6 +78,8 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   // A form's new answer, and a form that hit its limit (`forms/mail.ts`).
   'forms.answer',
   'forms.limit',
+  // A fill of a language with AI that ended or stopped by itself, to the person who started it (`translations/fill/service.ts`).
+  'translations.filled',
 ];
 
 /**

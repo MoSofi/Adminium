@@ -7,8 +7,7 @@
  *
  * THE SHELL is the `/x/` shell every stranger's page has (`../Shell.tsx`):
  * the business's logo and name over the page, the fixed footer under it
- * (its legal name, where to write, the privacy notice, and "Cookie choice" at
- * "Per visitor"). No language menu: a page is written in one language, and
+ * (its legal name, where to write, the privacy notice). No language menu: a page is written in one language, and
  * the page is drawn in it, its direction with it. Light only, as its owner
  * sees it in the editor.
  *
@@ -24,43 +23,45 @@
  *  - a link to another page, by the address the door gave (null while that
  *    page is not live).
  *
- * THE BANNER, at "Per visitor", is the visitor banner every `/x/` page
- * mounts (`../banner/VisitorBanner.tsx`), docked under the page the same way
- * as on a form's page.
+ * VISIT COUNTING is the slot every `/x/` page mounts after its footer
+ * (`../banner/VisitCountingSlot.tsx`), as on a form's page, its banner docked
+ * under the page; never in a preview.
  *
  * WHILE IT LOADS, the header and footer frames and three quiet blocks, with
  * "Loading the page…" said once. A page that is not there, a draft, one
  * switched off: "This page isn't available." A page that cannot be reached
  * says so, with "Try again".
  */
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { RotateCcw, SearchX, TriangleAlert } from 'lucide-react';
+import type { LandingPage } from '@adminium/add-on-contracts/landing';
 import { LandingPageView } from '@adminium/add-on-contracts/landing/render';
 import '@adminium/add-on-contracts/landing/landing.css';
 
 import type { XBusiness } from '../api.js';
+import { VisitCountingSlot } from '../banner/VisitCountingSlot.js';
 import { Icon, MailLink } from '../FormBody.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
-import { xLocaleFor } from '../words.js';
+import { takeWords } from '../words.js';
 import { ACCENTS } from '../XApp.js';
-import { fetchLandingPage, type XLandingPage } from './api.js';
+import { fetchLandingPage, isSiteFormat, type XLandingPage } from './api.js';
 import { FormBlock } from './FormBlock.js';
 import { featureIcon } from './icons.js';
 import { PagePicture } from './Picture.js';
 import './pages.css';
 
-const VisitorBanner = lazy(() => import('../banner/VisitorBanner.js'));
+// A page in the site format (a format 2 install's, or any page on a server with sites) draws with the site renderer.
+const LandingSite = lazy(() => import('./LandingSite.js'));
 
 const NOBODY: XBusiness = { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
 
 type Live = Extract<XLandingPage, { state: 'live' }>;
 
 /** The page as a stranger is shown it: every Form block whose form is left out goes too. */
-function shownPage(data: Live): Live['page'] {
-  return { ...data.page, blocks: data.page.blocks.filter((block) => block.kind !== 'form' || (data.forms[block.addOn]?.[block.form] ?? null) !== null) };
+function shownPage(page: LandingPage, forms: Live['forms']): LandingPage {
+  return { ...page, blocks: page.blocks.filter((block) => block.kind !== 'form' || (forms[block.addOn]?.[block.form] ?? null) !== null) };
 }
 
 export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }> }): ReactNode {
@@ -69,8 +70,9 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
   const [data, setData] = useState<XLandingPage | null>(null);
   const [failed, setFailed] = useState(false);
   const [live, setLive] = useState('');
+  // Visit counting's banner docks the page above it.
   const [docked, setDocked] = useState(false);
-  const [reopen, setReopen] = useState(0);
+  const root = useRef<HTMLDivElement | null>(null);
 
   async function load(): Promise<void> {
     setFailed(false);
@@ -79,10 +81,11 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
       if (next.state === 'live') {
         // The engine's few words (the footer's, a form's) in the page's own language; the page itself is its owner's.
-        await switchLocale(i18n, xLocaleFor(next.language, []));
+        await takeWords(i18n, next.language, next.i18n);
         document.documentElement.lang = next.language;
         document.documentElement.dir = next.dir;
-        document.title = next.page.title;
+        // A site-format page's title is its words', set where it is drawn.
+        if (!isSiteFormat(next.page)) document.title = next.page.title;
       } else if (next.business.name !== '') {
         document.title = next.business.name;
       }
@@ -99,15 +102,22 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
 
   const business = data?.business ?? NOBODY;
   const page = data?.state === 'live' ? data : null;
-  // Never in a preview: the server says nothing of it there.
-  const visitor = page !== null && page.preview !== true ? page.visitor : undefined;
 
   let body: ReactNode;
-  if (page !== null) {
+  if (page !== null && isSiteFormat(page.page)) {
+    body = (
+      <main className="xp-main">
+        <Suspense fallback={null}>
+          <LandingSite data={page} document={page.page} business={business} query={route.query} say={setLive} />
+        </Suspense>
+      </main>
+    );
+  } else if (page !== null && !isSiteFormat(page.page)) {
+    const v1 = page.page;
     body = (
       <main className="xp-main">
         <LandingPageView
-          page={shownPage(page)}
+          page={shownPage(v1, page.forms)}
           language={page.language}
           dir={page.dir}
           mode="stranger"
@@ -175,19 +185,15 @@ export function LandingApp({ route }: { route: Extract<XRoute, { kind: 'page' }>
   }
 
   return (
-    <div className="x-page xp-page" data-docked={docked ? '' : undefined}>
+    <div className="x-page xp-page" data-docked={docked ? '' : undefined} ref={root}>
       <div role="status" aria-live="polite" className="x-sr">
         {live}
       </div>
       <XHeader business={business} />
-      {visitor === undefined ? null : (
-        <Suspense fallback={null}>
-          <VisitorBanner visitor={visitor} privacyNotice={business.privacyNotice} reopen={reopen} onDocked={setDocked} />
-        </Suspense>
-      )}
       <div className="x-scroll">
         {body}
-        <XFooter business={business} onCookieChoice={visitor === undefined ? undefined : () => setReopen((n) => n + 1)} />
+        <XFooter business={business} />
+        {page !== null && page.preview !== true ? <VisitCountingSlot door="pages" page={route.slug} language={page.language} privacyNotice={business.privacyNotice} onDocked={setDocked} bandHost={() => root.current} /> : null}
       </div>
     </div>
   );

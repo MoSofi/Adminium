@@ -36,6 +36,13 @@ import { WidgetHost } from '../../frame/WidgetHost.js';
 import { buildRegistry } from '../../registry/index.js';
 import type { WidgetDefinition } from '../../registry/types.js';
 
+/** The one day cell of a calendar grid for an ISO day (its name is the long date, so it is found by `data-date`). */
+function dayCell(iso: string, root: ParentNode = document): HTMLElement {
+  const found = root.querySelectorAll<HTMLElement>(`[role="gridcell"][data-date="${iso}"]`);
+  if (found.length !== 1) throw new Error(`expected one day cell for ${iso}, found ${String(found.length)}`);
+  return found[0] as HTMLElement;
+}
+
 const stable = (value: unknown): string => JSON.stringify(value);
 
 describe('calendar-lib — month grid + locale week start', () => {
@@ -93,7 +100,7 @@ describe('calendar-month', () => {
       { id: 3, date: '2026-07-10', title: 'C', category: 'deadline' },
     ];
     render(<CalendarMonth events={events} year={2026} month={6} today="2026-07-15" maxChipsPerDay={2} locale="en-US" />);
-    const today = screen.getByLabelText('2026-07-15');
+    const today = dayCell('2026-07-15');
     expect(today.getAttribute('aria-current')).toBe('date');
     // 3 events on the 10th, max 2 chips → "+1 more" overflow.
     expect(screen.getByText(/\+.*more/)).toBeTruthy();
@@ -145,7 +152,7 @@ describe('calendar-month', () => {
         onEvent={() => {}}
       />,
     );
-    expect(screen.getByLabelText(todayIso).getAttribute('aria-current')).toBe('date');
+    expect(dayCell(todayIso).getAttribute('aria-current')).toBe('date');
   });
 });
 

@@ -268,7 +268,7 @@ describe('the chat window: not ready, and the launcher', () => {
     door.reply = config({ languages: ['en-US', 'de-DE', 'ar-EG'] });
     await show();
     const panel = await openPanel();
-    await userEvent.click(within(panel).getByRole('button', { name: 'Language: English' }));
+    await userEvent.click(within(panel).getByRole('button', { name: /^Language: English/ }));
     expect(screen.getByRole('list', { name: 'Language' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('list', { name: 'Language' })).toBeNull();
@@ -742,7 +742,7 @@ describe('languages, direction, theme and the phone sheet', () => {
     door.reply = config({ languages: ['en-US', 'de-DE', 'ar-EG'] });
     await show();
     panel = await openPanel();
-    const button = within(panel).getByRole('button', { name: 'Language: English' });
+    const button = within(panel).getByRole('button', { name: /^Language: English/ });
     expect(button).toHaveTextContent('EN');
     expect(button).toHaveAttribute('aria-haspopup', 'true');
     await userEvent.click(button);
@@ -759,10 +759,10 @@ describe('languages, direction, theme and the phone sheet', () => {
     const panel = await openPanel();
     await say('Hallo');
     await screen.findByText('Hallo');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Language: English' }));
+    await userEvent.click(within(panel).getByRole('button', { name: /^Language: English/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Deutsch' }));
     expect(await screen.findByRole('textbox', { name: 'Nachricht schreiben…' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sprache: Deutsch' })).toHaveTextContent('DE');
+    expect(screen.getByRole('button', { name: /^Sprache: Deutsch/ })).toHaveTextContent('DE');
     expect(door.detailsSent).toEqual([{ language: 'de-DE' }]);
   });
 

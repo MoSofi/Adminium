@@ -84,7 +84,7 @@ describe('why found people are kept', () => {
   it('is one plain sentence: a version holding a link is left out', () => {
     expect(plainSentence('To offer your studio drawing boards.')).toBe(true);
     for (const text of ['See https://www.meridian.example/offer', 'Visit www.meridian.example', 'Write to sales@meridian.example', 'Go to meridian.com today']) expect(plainSentence(text), text).toBe(false);
-    expect(purposeOf(JSON.stringify({ 'en-US': 'To offer drawing boards.', 'fr-FR': 'Voir https://x.example', 'xx-YY': 'Nope' }))).toEqual({ 'en-US': 'To offer drawing boards.' });
+    expect(purposeOf(JSON.stringify({ 'en-US': 'To offer drawing boards.', 'fr-FR': 'Voir https://x.example', 'not a tag': 'Nope' }))).toEqual({ 'en-US': 'To offer drawing boards.' });
     expect(purposeOf({ 'de-DE': '   ' })).toEqual({});
   });
 });

@@ -22,8 +22,11 @@ import { assertNotPrivate } from '../../crud/row-limit.js';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  BOARD_EMAIL_PERIOD_DEFAULT,
   pagesRepo,
   scheduledReportsRepo,
+  usersRepo,
+  type ReportBoardOptions,
   type MetaDb,
   type Page,
   type ScheduledReport,
@@ -31,7 +34,7 @@ import {
 import { z } from 'zod';
 
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
-import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { AppError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { ScheduleError, nextRunAtOf } from '../../schedule/next-run.js';
 import {
   scheduledReportIdParams,
@@ -41,8 +44,13 @@ import {
   scheduledReportsListQuery,
   scheduledReportsListReply,
   scheduledReportsPatchBody,
+  boardEmailPreviewBody,
+  boardEmailPreviewReply,
   type ScheduledReportView,
 } from './schema.js';
+import type { ConnectionManager } from '../../connections/manager.js';
+import { assertBoardEmailSize, boardEmailFigures, boardForRecipient, defaultBoardSchedule, emailPeriodDays } from '../../jobs/board-email.js';
+import { businessZone } from '../../notifications/notify.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
 /**
@@ -56,6 +64,8 @@ export const REPORTS_MANAGE_PERMISSION = 'system:reports:manage';
 export interface ScheduledReportsRoutesDeps {
   meta: MetaDb;
   now?: (() => number) | undefined;
+  /** For a board email's preview: reads each recipient's figures. Absent, the preview route answers 503. */
+  manager?: ConnectionManager | undefined;
 }
 
 /** The page-envelope slice a report snapshots (mirrors jobs/report-run.ts). */
@@ -95,6 +105,8 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
       schedule: row.schedule,
       recipients: row.recipients,
       format: row.format,
+      kind: row.kind,
+      boardOptions: row.boardOptions,
       enabled: row.enabled,
       lastRunAt: row.lastRunAt,
       nextRunAt: row.nextRunAt,
@@ -136,6 +148,35 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
     }
   }
 
+  /**
+   * A board email: the caller may open the board, it has number cards (the
+   * ones `boardOptions` names exist), the recipients are people of this
+   * server, and a run stays under its reads. Returns the cards.
+   */
+  async function assertBoardEmail(request: FastifyRequest, page: Page, recipients: readonly string[], options: ReportBoardOptions | null): Promise<ReturnType<typeof boardEmailFigures>> {
+    const envelope = page.config as { kind?: unknown } | null;
+    if (envelope === null || typeof envelope !== 'object' || envelope.kind !== 'dashboard') {
+      throw new ValidationFailedError('A board email is of a board: this page is not one.', { pageId: page.id });
+    }
+    if (!(await request.can(`page:${page.id}:view`)) && !(await request.can('system:pages:manage'))) {
+      throw new ForbiddenError('You do not have access to this page.', 'PAGE_FORBIDDEN');
+    }
+    const figures = boardEmailFigures(page.config, options);
+    const unknown = (options?.figures ?? []).filter((id) => !figures.some((figure) => figure.id === id));
+    if (unknown.length > 0) throw new ValidationFailedError('These are not number cards of the board.', { figures: unknown });
+    if (figures.length === 0) throw new ValidationFailedError('This board has no number cards to email.', { pageId: page.id });
+    const people = [...new Set(recipients)];
+    if (people.length === 0) throw new ValidationFailedError('A board email goes to at least one person.', { recipients });
+    const missing: string[] = [];
+    for (const id of people) {
+      const user = await usersRepo(meta).findById(id);
+      if (user === null || user.status === 'sample') missing.push(id);
+    }
+    if (missing.length > 0) throw new ValidationFailedError('A board email goes to people of this server: these are not.', { recipients: missing });
+    assertBoardEmailSize(people.length, figures.length);
+    return figures;
+  }
+
   /** croner evaluation with the 422 on unusable time/timezone fields. */
   function nextRunOrThrow(schedule: ScheduledReport['schedule'], from: number): number | null {
     try {
@@ -173,22 +214,34 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
       async (request, reply) => {
         await requireManage(request);
         const userId = requireUserId(request);
-        const { pageId, name, schedule, recipients, format, enabled } = request.body;
+        const { pageId, name, recipients, format, enabled, kind } = request.body;
+        const boardOptions = request.body.boardOptions ?? null;
         const page = await pages.findById(pageId);
         if (page === null) {
           throw new ValidationFailedError(`Page ${pageId} does not exist.`, { pageId });
         }
         // A report over a page of a part of its app that is switched off would never be sent: refused, as the page is.
         await assertPagePartOn(meta, page);
-        await requireExportGrantForPage(request, page);
+        if (kind === 'table' && request.body.schedule === undefined) throw new ValidationFailedError('A report needs a schedule.', { schedule: null });
+        if (kind === 'board') await assertBoardEmail(request, page, recipients, boardOptions);
+        else await requireExportGrantForPage(request, page);
+        // A board email goes out in the business's zone: a day and time picked without one take it.
+        const schedule =
+          request.body.schedule === undefined
+            ? await defaultBoardSchedule(meta)
+            : kind === 'board' && request.body.schedule.timezone === ''
+              ? { ...request.body.schedule, timezone: (await defaultBoardSchedule(meta)).timezone }
+              : request.body.schedule;
         const at = now();
         const row = await reports.create(
           {
             pageId,
             name,
             schedule,
-            recipients,
+            recipients: kind === 'board' ? [...new Set(recipients)] : recipients,
             format,
+            kind,
+            boardOptions: kind === 'board' ? boardOptions : null,
             enabled,
             nextRunAt: enabled ? nextRunOrThrow(schedule, at) : null,
             createdBy: userId,
@@ -198,7 +251,7 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
         await app.rbac.audit(request, {
           category: 'export',
           action: 'report.schedule',
-          changes: { after: { reportId: row.id, pageId, name, enabled } },
+          changes: { after: { reportId: row.id, pageId, name, enabled, kind } },
         });
         return reply.status(201).send({ data: await toView(row, page) });
       },
@@ -220,7 +273,7 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
           throw new NotFoundError(`Scheduled report ${request.params.id} not found.`);
         }
         const patch = request.body;
-        if (patch.pageId !== undefined) {
+        if (patch.pageId !== undefined && existing.kind === 'table') {
           const nextPage = await pages.findById(patch.pageId);
           if (nextPage === null) {
             throw new ValidationFailedError(`Page ${patch.pageId} does not exist.`, {
@@ -231,6 +284,14 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
           // Retargeting a schedule is scheduling: same export-grant guard.
           await requireExportGrantForPage(request, nextPage);
         }
+        if (existing.kind === 'board' && (patch.pageId !== undefined || patch.recipients !== undefined || patch.boardOptions !== undefined)) {
+          const boardPage = await pages.findById(patch.pageId ?? existing.pageId);
+          if (boardPage === null) throw new ValidationFailedError(`Page ${patch.pageId ?? existing.pageId} does not exist.`, { pageId: patch.pageId ?? existing.pageId });
+          await assertBoardEmail(request, boardPage, patch.recipients ?? existing.recipients, patch.boardOptions === undefined ? existing.boardOptions : patch.boardOptions);
+        }
+        if (existing.kind !== 'board' && patch.boardOptions !== undefined && patch.boardOptions !== null) {
+          throw new ValidationFailedError('Only a board email has board options.', { kind: existing.kind });
+        }
         const at = now();
         // Schedule/enable changes recompute next_run_at; disable parks it.
         const enabled = patch.enabled ?? existing.enabled;
@@ -240,7 +301,7 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
           : patch.schedule !== undefined || patch.enabled === true
             ? nextRunOrThrow(schedule, at)
             : existing.nextRunAt;
-        const row = await reports.update(existing.id, { ...patch, nextRunAt }, at);
+        const row = await reports.update(existing.id, { ...patch, ...(patch.recipients !== undefined && existing.kind === 'board' ? { recipients: [...new Set(patch.recipients)] } : {}), nextRunAt }, at);
         if (row === null) throw new NotFoundError(`Scheduled report ${existing.id} not found.`);
         await app.rbac.audit(request, {
           category: 'export',
@@ -251,6 +312,42 @@ export function scheduledReportsRoutes(deps: ScheduledReportsRoutesDeps): Fastif
           },
         });
         return { data: await toView(row) };
+      },
+    );
+
+    /*
+     * What a board email would carry to each person: which cards
+     * each will see and which are left out, read under THEIR grants, before
+     * anything is saved. The figures themselves only in the asker's own row:
+     * another person's figures are theirs to read, not the asker's.
+     */
+    app.post(
+      '/scheduled-reports/board-preview',
+      { schema: { body: boardEmailPreviewBody, response: { 200: boardEmailPreviewReply } } },
+      async (request) => {
+        await requireManage(request);
+        const asker = requireUserId(request);
+        if (deps.manager === undefined) throw new AppError(503, 'PREVIEW_UNAVAILABLE', 'The board email preview is not available on this server.');
+        const page = await pages.findById(request.body.pageId);
+        if (page === null) throw new ValidationFailedError(`Page ${request.body.pageId} does not exist.`, { pageId: request.body.pageId });
+        await assertPagePartOn(meta, page);
+        const figures = await assertBoardEmail(request, page, request.body.recipients, request.body.boardOptions ?? null);
+        const at = new Date(now());
+        const recipients = [];
+        for (const userId of [...new Set(request.body.recipients)]) {
+          const board = await boardForRecipient(meta, deps.manager, page, figures, userId, at, request.body.boardOptions?.period ?? undefined);
+          const state = board.skipped === 'gone' ? 'gone' : board.skipped === 'board' ? 'no-board' : board.leftOut.length === 0 ? 'all' : board.figures.length === 0 ? 'none' : 'some';
+          recipients.push({
+            userId,
+            name: board.name,
+            state: state as 'all' | 'some' | 'none' | 'no-board' | 'gone',
+            shown: board.figures.map((figure) => figure.id),
+            leftOut: board.leftOut.map((figure) => figure.id),
+            ...(userId === asker ? { values: Object.fromEntries(board.figures.map((figure) => [figure.id, { value: figure.value, deltaPct: figure.deltaPct }])) } : {}),
+          });
+        }
+        const days = emailPeriodDays(request.body.boardOptions?.period ?? BOARD_EMAIL_PERIOD_DEFAULT, at, await businessZone(meta));
+        return { data: { pageId: page.id, figures: figures.map((figure) => ({ id: figure.id, title: figure.title })), days, recipients } };
       },
     );
 

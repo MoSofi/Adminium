@@ -75,7 +75,6 @@ import {
   readAppModules,
   automationsRepo,
   rolesRepo,
-  roleNameFor,
   realTableOf,
   type AppTableRecord,
   shippingBookingsRepo,
@@ -99,6 +98,7 @@ import {
   type UnavailableApp,
 } from '../../apps/catalog.js';
 import { addOnsHereFor, asInstalledHere, partsLeftOut, planModulesOf, planWholeOf, tickedByDefault } from '../../apps/app-modules.js';
+import { forkOf, heldPublisherOf, isDetached } from '../../apps/forks.js';
 import { surfacesOfInstalled } from '../../apps/installed.js';
 import { afterInstallView, rightOf as afterInstallRightOf } from '../../apps/after-install-view.js';
 import { INSTANCE_EVENTS, carriesInstance, instanceValuesNow, undoInstance } from '../../apps/manifest-instance.js';
@@ -117,7 +117,8 @@ import { CATALOG_REFRESH_KIND } from '../../jobs/add-on-acquire.js';
 import { forgetClosedDoors, loadAppParts, roleIsOffered, switchOf } from '../../rbac/app-parts.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
-import { pickLabel, sameLanguage } from '../../i18n/bcp47.js';
+import { NO_PACKAGE_REVIEWS, reviewDto } from '../../add-ons/package-review.js';
+import { labelEdits, labelFor, labelIn, packageScope, roleNamesFor } from '../../i18n/label-for.js';
 import { forgetAppSurfaceSettings, instancesOf, NO_SURFACE_SETTINGS, sideOffOf } from '../../surfaces/settings.js';
 import { publicOriginHostOf, validateDomainEntries, validateInstanceEntries } from '../../surfaces/validate.js';
 import { normalizeHost } from '../../security/csrf.js';
@@ -203,6 +204,7 @@ import {
   uploadAppQuery,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { refuseTemplateUpload } from '../../templates/upload-refusal.js';
 
 /**
  * 32 MB, the add-on upload's limit.
@@ -323,6 +325,9 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
   }): Promise<z.infer<typeof stagedAppReply>> {
     // The catalogue and the image's bundle only, while the operator keeps uploads off (`trial/own-code.ts`).
     refuseOwnCode('packageUploads');
+    const reviews = deps.packageReviews ?? NO_PACKAGE_REVIEWS;
+    // Each upload the operator checks costs the check: a day's are capped.
+    await reviews.refuseOverCap();
     const { body, asserted, userId, userLabel } = input;
     const source = input.source ?? 'upload';
 
@@ -338,7 +343,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
      * assignment made inside a callback, and would read a `let` as never
      * assigned on every line below this call.
      */
-    const read: { manifest?: Manifest } = {};
+    const read: { manifest?: Manifest; puttingBack?: boolean } = {};
     // What is installed, read BEFORE the stage: `identify` runs inside it
     // and cannot wait on the meta store.
     const installedRows = await manifests.list('app');
@@ -346,7 +351,22 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
     const copiesByKey = new Map<string, Awaited<ReturnType<typeof copiesOf>>>();
     for (const keyed of new Set(installedRows.map((installed) => installed.row.manifestKey))) copiesByKey.set(keyed, await copiesOf(keyed));
     const installedVersions = new Map(installedRows.map((installed) => [installed.row.manifestKey, installed.row.version]));
-    const installedPublishers = new Map(installedRows.map((installed) => [installed.row.manifestKey, publisherIdOf(installed.document)]));
+    // While the operator checks uploads, the bytes of each installed version.
+    const installedBytes = new Map<string, string | null>();
+    if (reviews.on) for (const one of installedRows) installedBytes.set(`${one.row.manifestKey}@${one.row.version}`, await reviews.integrityOf('app', one.row.manifestKey, one.row.version));
+    // A detached copy's publisher is `local`: the owner's own (`apps/forks.ts`).
+    const installedPublishers = new Map(installedRows.map((installed) => [installed.row.manifestKey, heldPublisherOf(installed)]));
+    /*
+     * Detached copies, by key, with the version each runs when its files are
+     * not on this server: a restore from an export, or a wiped volume. Its
+     * publisher's package of exactly that version puts the files back; the
+     * record keeps it detached, so this re-attaches nothing.
+     */
+    const detachedKeys = new Set(installedRows.filter((installed) => isDetached(installed)).map((installed) => installed.row.manifestKey));
+    const missingDetached = new Map<string, string>();
+    for (const installed of installedRows) {
+      if (isDetached(installed) && !(await files.has(installed.row.manifestKey, installed.row.version))) missingDetached.set(installed.row.manifestKey, installed.row.version);
+    }
     // Keys an install runs from the project folder, as well as the folders the build lists: a copy made editable here is the folder's at once.
     const folderKeys = new Set(installedRows.filter((installed) => installed.row.source === FOLDER_SOURCE).map((installed) => installed.row.manifestKey));
     // The keys the cached catalogue lists, when there is one: a self-made
@@ -380,6 +400,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         identify: (bytes, paths) => {
           // A workspace file is uploaded on its own route, which reads it one app at a time.
           if (paths.includes(WORKSPACE_FILE)) throw workspaceFileRefusal(bytes, serverVersion);
+          // A template is remixed in the Designer, never uploaded as an app.
+          refuseTemplateUpload(bytes);
           const manifest = appManifestFrom(bytes, null);
           read.manifest = manifest;
           if (asserted.key !== undefined && asserted.key !== manifest.key) {
@@ -429,13 +451,16 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             );
           }
           // Only against a row that is there: with none, there is nobody to take over from.
-          const changed = installedPublishers.has(manifest.key)
+          const puttingBack = missingDetached.get(manifest.key) === manifest.version;
+          read.puttingBack = puttingBack;
+          const changed = installedPublishers.has(manifest.key) && !puttingBack
             ? publisherChangeRefusal(manifest, installedPublishers.get(manifest.key) ?? null)
             : null;
           if (changed !== null) throw changed;
-          // Another version of this key already in the store (bundled, downloaded, uploaded) decides whose key it is.
+          // Another version of this key already in the store (bundled, downloaded, uploaded) decides whose key it is,
+          // except for a detached copy: the store holds the publisher's file it started from, and the owner's go over it.
           const stagedPublisher = stagedPublishers.get(manifest.key);
-          if (stagedPublisher !== undefined && stagedPublisher !== manifest.publisher.id) {
+          if (!detachedKeys.has(manifest.key) && stagedPublisher !== undefined && stagedPublisher !== manifest.publisher.id) {
             throw new ValidationFailedError(
               `A package of "${manifest.key}" from the publisher "${stagedPublisher}" is already on this server, and this one says ` +
                 `"${manifest.publisher.id}". Discard that package first, or give this app another key.`,
@@ -453,6 +478,15 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const otherApp = lineageRefusal(manifest, copies) ?? olderVersionRefusal(manifest, copies);
           if (otherApp !== null) throw otherApp;
           const installedVersion = installedVersions.get(manifest.key);
+          // Other bytes under the live version would replace it before the operator's check: a new version, then.
+          const live = installedBytes.get(`${manifest.key}@${manifest.version}`);
+          if (live !== undefined && live !== asserted.expectedSha512) {
+            throw new AppError(409, 'CONFLICT', `"${manifest.key}" ${manifest.version} is installed with other bytes. Give the new bundle a new version, so the installed one stays live while it is checked.`, {
+              reason: 'VERSION_INSTALLED',
+              key: manifest.key,
+              version: manifest.version,
+            });
+          }
           if (installedVersion !== undefined && installedVersion !== manifest.version) {
             const refused = updateRefusal(manifest, installedVersion);
             if (refused !== null) throw refused;
@@ -515,14 +549,20 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       userLabel,
     );
 
+    // A detached copy's lost files, put back: served again at once, as they were.
+    if (read.puttingBack === true) await deps.installed.refresh();
+
     // Where it goes: nowhere yet, over every copy, or onto a database without one.
     const copies = copiesByKey.get(key) ?? [];
     const taken = new Set(copies.map((copy) => copy.connectionId));
     const databasesFree = (await connectionsRepo(deps.meta, deps.credentialCrypto).list()).filter((connection) => !taken.has(connection.id)).length;
     const route: 'install' | 'update' | 'install-another' = copies.length === 0 ? 'install' : copies.some((copy) => compareSemver(version, copy.version) > 0) ? 'update' : 'install-another';
+    // Held for the operator's check where it is on: a row, told to the operator, or the pass the same bytes had.
+    const review = await reviews.recordUpload({ kind: 'app', key, version, sha512: staged.tree.integrity, userId });
     return {
       key,
       version,
+      ...(review === null ? {} : { review: reviewDto(review) }),
       // Always set here: `identify` ran, or the stage above threw.
       name: read.manifest?.name ?? key,
       ...(read.manifest === undefined ? {} : { publisher: { id: read.manifest.publisher.id, name: read.manifest.publisher.name } }),
@@ -657,6 +697,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               };
             }),
             ...(phoneOf(installed.document) ? { phone: true as const } : {}),
+            ...(surfaces.some((surface) => surface.site === true) ? { site: true as const } : {}),
             ...(publisherOf(installed.document) === null ? {} : { publisher: publisherOf(installed.document)! }),
             // No side served, unless the app declares none: that one is whole.
             // …while its package is still here: one whose files are gone is missing like any other.
@@ -735,6 +776,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           userPrefsRepo(deps.meta).resolve(request.user?.id ?? null),
         ]);
         const installedByKey = new Map(rows.map((m) => [m.row.manifestKey, m.row.version]));
+        // A remix of a template is the person's own copy: a catalog app published later under its key is no update of it.
+        const remixes = new Set(rows.filter((m) => (m.document as { remix?: unknown } | null)?.remix !== undefined).map((m) => m.row.manifestKey));
         const locale = prefs.locale;
         /*
          * OFF MEANS NOTHING IS OFFERED FROM THE CACHE. A cache written while
@@ -772,6 +815,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const listed = feed.get(key);
           if (
             !online ||
+            remixes.has(key) ||
             listed === undefined ||
             compareSemver(listed.version, installedVersion) <= 0
           ) {
@@ -1038,11 +1082,25 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         }
 
         apps.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        /*
+         * AN OWN COPY IS OFFERED NOTHING: a detached app takes no update from
+         * its publisher, from disk or from the catalogue, nor is it told of a
+         * release a newer Adminium could take. One whose customer screens
+         * are the owner's build keeps its updates (the build stays served).
+         */
+        const forkedByKey = new Map<string, 'app' | 'customer'>();
+        for (const installed of rows) {
+          const fork = forkOf(installed);
+          if (fork?.app !== undefined) forkedByKey.set(installed.row.manifestKey, 'app');
+          else if (fork?.customer !== undefined && !forkedByKey.has(installed.row.manifestKey)) forkedByKey.set(installed.row.manifestKey, 'customer');
+        }
         // A status row per copy, one per database.
         const withCopies = [];
         for (const entry of apps) {
           const copies = entry.installed ? await copiesOf(entry.key) : [];
-          withCopies.push({ ...entry, installs: copies.map(({ document: _document, ...copy }) => copy) });
+          const forked = entry.installed ? (forkedByKey.get(entry.key) ?? null) : null;
+          const offers = forked === 'app' ? { updateTo: null, updateStaged: false, needsNewerAdminium: null, cannotUpdate: null } : {};
+          withCopies.push({ ...entry, ...offers, ...(forked === null ? {} : { forked }), installs: copies.map(({ document: _document, ...copy }) => copy) });
         }
         return {
           apps: withCopies,
@@ -1128,6 +1186,10 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             `"${key}" is an app of this project (apps/${key}/). A package of it would never be served.`,
             { reason: 'KEY_IN_PROJECT' },
           );
+        }
+        // A detached copy takes nothing from the catalogue again: a download would only sit in the store.
+        if ((await manifests.listByKey(key)).some((installed) => installed.row.kind === 'app' && isDetached(installed))) {
+          throw new ConflictError(`"${key}" here is your own copy, which takes no update from the catalogue.`, 'CONFLICT', { reason: 'FORKED' });
         }
         if (deps.catalog === undefined || !(await deps.catalog.isEnabled())) {
           throw new ValidationFailedError(
@@ -2131,6 +2193,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       const made = new Set((installed.requiredSchema?.tables ?? []).map((table) => table.ref));
       const addOnNames = new Map((await manifests.list('add-on')).map((m) => [m.row.manifestKey, (m.document as { name?: string } | null)?.name ?? m.row.manifestKey]));
       const appRoles = await rolesRepo(deps.meta).listForInstall(row.row.id);
+      const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
+      const roleNames = await roleNamesFor(deps.meta, appRoles, locale);
       const members = new Map<string, number>();
       for (const role of appRoles) members.set(role.id, (await rolesRepo(deps.meta).usersInRole(role.id)).length);
       const rules = (await automationsRepo(deps.meta).listManagedBy(key, row.row.connectionId)).filter((rule) => rule.enabled);
@@ -2140,7 +2204,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
           const tables = (declared.requiredSchema?.tables ?? []).filter((table) => 'module' in table && table.module === module.id);
           return {
             id: module.id,
-            label: pickLabel(module.label, locale) ?? module.id,
+            label: labelIn(edits, module.label, locale, `part:${module.id}`) ?? module.id,
             default: module.default,
             switch: switchOf(state.modules!, module.id),
             on: !state.off.has(module.id),
@@ -2152,7 +2216,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             rules: rules.filter((rule) => rule.module === module.id).length,
             roles: appRoles
               .filter((role) => role.modules?.includes(module.id) === true)
-              .map((role) => ({ slug: role.slug, name: roleNameFor(role, (names) => sameLanguage(names, locale)), members: members.get(role.id) ?? 0 })),
+              .map((role) => ({ slug: role.slug, name: roleNames.get(role.id) ?? role.name, members: members.get(role.id) ?? 0 })),
           };
         }),
       };
@@ -2190,6 +2254,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         const module = document?.kind === 'app' ? (document.modules ?? []).find((one) => one.id === request.params.part) : undefined;
         if (document === null || module === undefined) throw new NotFoundError(`"${key}" has no part "${request.params.part}".`);
         const connectionId = row.row.connectionId;
+        const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
         const names = connectionId === null ? {} : await appTablesRepo(deps.meta).realNames(connectionId, key);
         const snapshot = connectionId === null ? null : await snapshotsRepo(deps.meta).latest(connectionId);
         const model = (snapshot?.schema ?? null) as DatabaseModel | null;
@@ -2219,7 +2284,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               .executeTakeFirst();
             const rows = Number((counted as { n?: unknown } | undefined)?.n ?? 0);
             const label = table.labelPlural ?? table.label;
-            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? label : (pickLabel(label, locale) ?? table.ref), rows });
+            if (rows > 0) open.push({ table: table.ref, label: label === undefined ? table.ref : typeof label === 'string' ? (labelFor(edits, label, label, `table:${table.ref}`) ?? label) : (labelIn(edits, label, locale, `table:${table.ref}`) ?? table.ref), rows });
           }
         }
         // The people every one of whose roles is of this part alone, or of parts already off.
@@ -2240,7 +2305,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         }
         return {
           id: module.id,
-          label: pickLabel(module.label, locale) ?? module.id,
+          label: labelIn(edits, module.label, locale, `part:${module.id}`) ?? module.id,
           open,
           rules: (await automationsRepo(deps.meta).listManagedBy(key, connectionId)).filter((rule) => rule.enabled && rule.module === module.id).length,
           pages: (document.pages ?? []).filter((page) => page.module === module.id).length,
@@ -2302,13 +2367,14 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         if (shipped.length === 0) return { rules: [] };
         const locale = await readerLocale(request);
         const parts = (await loadAppParts(deps.meta, [key])).get(row.row.id);
+        const edits = await labelEdits(deps.meta, packageScope('app', key), grantKeyOf(row.row), locale);
         const stored = new Map((await automationsRepo(deps.meta).listManagedBy(key, row.row.connectionId)).map((rule) => [rule.templateKey, rule] as const));
         return {
           rules: shipped
             .filter((rule) => rule.module === undefined || parts === undefined || !parts.off.has(rule.module))
             .map((rule) => ({
               key: rule.key,
-              name: typeof rule.name === 'string' ? rule.name : (pickLabel(rule.name, locale) ?? rule.key),
+              name: (typeof rule.name === 'string' ? labelFor(edits, rule.name, rule.name, `rule:${rule.key}`) : labelIn(edits, rule.name, locale, `rule:${rule.key}`)) ?? rule.key,
               on: stored.get(rule.key)?.enabled === true,
             })),
         };
@@ -2655,6 +2721,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
          * list shows and the operator can discard.
          */
         await manifests.uninstall(row.row.id);
+        // The owner's own customer build goes with its install: the row that named it is gone.
+        await deps.forkBuilds?.prune(row.row.id).catch((error: unknown) => request.log.warn({ err: error, key }, 'app uninstalled, but its own customer build was not removed'));
         /*
          * A failed file removal no longer fails the uninstall:
          * the row is already gone, and answering 500 here left the operator

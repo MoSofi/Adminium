@@ -152,6 +152,8 @@ declare module 'fastify' {
     formsFiles: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A landing pages or forms table written: what the pages door keeps of a page is read again (`landing/catalog.ts`); decorated by compose. Never throws. */
     landingDoor: { onRecordEvent(event: RecordWriteEvent): void };
+    /** A table a site reads written: what the site door keeps of it is read again (`sites/read-cache.ts`); decorated by compose. Never throws. */
+    sitesDoor: { onRecordEvent(event: RecordWriteEvent): void };
     /** A record that stopped being payable ends its open pay pages (`payments/row-left.ts`); decorated by compose. Never throws. */
     payableRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A row of an app's refund table that sends money back is asked for (`payments/app-refunds.ts`); decorated by compose. Never throws. */
@@ -259,6 +261,8 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
       // What is kept is read again within its own time anyway.
     }
   }
+  // A table a site reads, written by any door: the site door reads it again. Never waits, never throws.
+  if (app.hasDecorator('sitesDoor')) app.sitesDoor.onRecordEvent(event);
   // A form's answer removed, by any door: the files a stranger sent with it go too. Never throws.
   if (event.action === 'delete' && app.hasDecorator('formsFiles')) await app.formsFiles.onRecordEvent(event);
   // A record that stopped being payable: its open pay pages are ended, by a job. Never throws.

@@ -40,7 +40,21 @@ const ai = {
   },
 };
 const warn = (fields: Record<string, unknown>, message: string) => warned.push({ fields, message });
-const textReply = (text: string) => () => new Response(JSON.stringify({ content: [{ type: 'text', text }], usage: { input_tokens: 40, output_tokens: 12 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+/** The provider's reply as the Messages API streams it (the client asks for a stream). */
+const textReply = (text: string) => () =>
+  new Response(
+    [
+      { type: 'message_start', message: { usage: { input_tokens: 40, output_tokens: 1 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 12 } },
+      { type: 'message_stop' },
+    ]
+      .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      .join(''),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+  );
 
 beforeEach(async () => {
   meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });

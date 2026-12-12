@@ -45,6 +45,8 @@ import { join } from 'node:path';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import { previewBarOf } from '../surfaces/preview-mark.js';
+
 /** The permission the assistant's own routes ask for. */
 const ASSISTANT_USE = 'system:assistant:use';
 
@@ -108,6 +110,37 @@ async function pageWithLoader(root: string, appKey: string): Promise<string | nu
   return html;
 }
 
+/**
+ * The page with a preview's bar before its last `</body>` and/or an in-site
+ * page's own head (`rewrite`, `surfaces/page-head.ts`), or null when the file
+ * is not one either can be said of.
+ */
+async function pageWithBar(root: string, bar: string | null, rewrite: PageRewrite | null = null): Promise<string | null> {
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(join(root, 'index.html'));
+  } catch {
+    return null;
+  }
+  let html: string;
+  try {
+    html = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  if (rewrite !== null) {
+    const headed = rewrite(html);
+    if (headed === null && bar === null) return null;
+    if (headed !== null) html = headed;
+  }
+  if (bar === null) return html;
+  const at = html.toLowerCase().lastIndexOf('</body>');
+  return at === -1 ? null : `${html.slice(0, at)}${bar}${html.slice(at)}`;
+}
+
+/** A change to a customer page's text before it is sent (an in-site page's own head); null leaves the file as it is. */
+export type PageRewrite = (html: string) => string | null;
+
 /** Whether this request is the browser filling a frame: the dashboard's own view of an app. */
 function intoAFrame(request: FastifyRequest): boolean {
   const dest = request.headers['sec-fetch-dest'];
@@ -128,7 +161,26 @@ export async function loaderGoesWith(request: FastifyRequest, surface: IndexSurf
  * Send a surface's page. With `assistant` absent (a server composed without
  * one) this is exactly `reply.sendFile('index.html', surface.root)`.
  */
-export async function sendSurfaceIndex(request: FastifyRequest, reply: FastifyReply, surface: IndexSurface, assistant?: SurfaceAssistant): Promise<FastifyReply> {
+export async function sendSurfaceIndex(request: FastifyRequest, reply: FastifyReply, surface: IndexSurface, assistant?: SurfaceAssistant, rewrite: PageRewrite | null = null): Promise<FastifyReply> {
+  /*
+   * A STAFF PREVIEW of a coming-soon customer address (`surfaces/coming-soon.ts`):
+   * the page with the preview's bar before its last `</body>`, its own and
+   * nobody else's (`no-store`, varies on the cookie). Never into a frame.
+   */
+  const bar = surface.side === 'customer' && !intoAFrame(request) ? previewBarOf(request) : null;
+  /*
+   * AN IN-SITE PAGE'S OWN HEAD (from 0.3.91, `surfaces/page-head.ts`): a
+   * customer side only. The page's words change with it, so `no-store`.
+   */
+  const headed = surface.side === 'customer' ? rewrite : null;
+  if (bar !== null || headed !== null) {
+    const html = await pageWithBar(surface.root, bar, headed);
+    if (html !== null) {
+      void reply.header('content-type', 'text/html; charset=utf-8').header('cache-control', 'no-store');
+      if (bar !== null) void reply.header('vary', 'cookie, sec-fetch-dest');
+      return reply.send(request.method === 'HEAD' ? '' : html);
+    }
+  }
   if (await loaderGoesWith(request, surface, assistant)) {
     const html = await pageWithLoader(surface.root, surface.appKey);
     if (html !== null) {

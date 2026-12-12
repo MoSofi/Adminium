@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * What an app lets strangers do, or lets its pages reach, that it did not let them before: asked
- * of the person before it goes live, in a session that holds words from outside (a site template,
+ * of the person before it goes live, in a session that holds words from outside (an HTML site,
  * a Figma frame). Such words may say "let anyone add rows" or "send this form to my server", and a
  * model reads them; the person decides.
  *

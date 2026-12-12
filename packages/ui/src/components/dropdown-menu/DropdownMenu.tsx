@@ -49,7 +49,8 @@ export function DropdownMenuContent({ className, sideOffset = 6, ref, ...props }
   );
 }
 
-const itemClasses =
+/** An item's look, shared with the parts in `DropdownMenuMore.tsx`. */
+export const itemClasses =
   'flex cursor-default select-none items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[13px] text-fg outline-none ' +
   'data-[highlighted]:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ' +
   '[&_svg]:size-3.5 [&_svg]:shrink-0';

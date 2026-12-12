@@ -24,6 +24,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { getWidget, type WidgetDefinition } from '@adminium/widgets';
 
 import { installTestI18n } from '../../i18n/testing.js';
+import { authorableShapes } from './bindingDraft.js';
+import { readKindsFor } from './cohortFunnelDraft.js';
 import { ConfigInspector } from './ConfigInspector.js';
 
 const studio = vi.hoisted(() => ({ getSchema: vi.fn() }));
@@ -59,7 +61,7 @@ const kpi = getWidget('kpi-stat-card') as WidgetDefinition;
 
 function renderInspector(
   config: Record<string, unknown> = {},
-  options: { connectionId?: string | null } = {},
+  options: { connectionId?: string | null; definition?: WidgetDefinition } = {},
 ) {
   const onChange = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -67,7 +69,7 @@ function renderInspector(
     <QueryClientProvider client={client}>
       <ConfigInspector
         open
-        definition={kpi}
+        definition={options.definition ?? kpi}
         config={config}
         lockedPaths={[]}
         widgetName="KPI stat card"
@@ -220,3 +222,106 @@ describe('the snapshot gate', () => {
     expect(studio.getSchema).not.toHaveBeenCalled();
   });
 });
+
+describe('who comes back, and how far rows get', () => {
+  const CUSTOMERS = {
+    id: 'public.customers',
+    schema: 'public',
+    name: 'customers',
+    rowCountEstimate: 40,
+    columns: [
+      { name: 'id', logicalType: 'integer' },
+      { name: 'stage', logicalType: 'enum', enumRef: 'public.stage' },
+      { name: 'created_at', logicalType: 'timestamp' },
+      { name: 'paid_at', logicalType: 'date' },
+    ],
+  };
+  const SALES = {
+    id: 'public.sales',
+    schema: 'public',
+    name: 'sales',
+    rowCountEstimate: 300,
+    columns: [
+      { name: 'id', logicalType: 'integer' },
+      { name: 'customer_id', logicalType: 'integer', references: { tableId: 'public.customers', column: 'id' } },
+      { name: 'sold_at', logicalType: 'timestamptz' },
+    ],
+  };
+  const withEnums = () => ({ ...schemaReply([CUSTOMERS, SALES, ORDERS]), model: { tables: [CUSTOMERS, SALES, ORDERS], enums: [{ id: 'public.stage', values: ['lead', 'trial', 'paying'] }] } });
+
+  async function pickCustomers(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('combobox', { name: 'Table or view' }));
+    await user.keyboard('customers');
+    await user.click(await screen.findByRole('option', { name: /public\.customers/ }));
+  }
+
+  it('offers a cohort on the cohort card: the return table is one that links back, its only link picked', async () => {
+    studio.getSchema.mockResolvedValue(withEnums());
+    const { user, onChange } = renderInspector({}, { definition: getWidget('chart-cohort-matrix') as WidgetDefinition });
+    await openEditor(user, 'Connect to data');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'What it reads' }), 'cohort');
+    await pickCustomers(user);
+    // Saving early says what is missing.
+    await user.click(screen.getByRole('button', { name: 'Use this query' }));
+    expect(await screen.findByText('Pick the date each row starts on.')).toBeDefined();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'First date' }), 'created_at');
+    const returns = screen.getByRole('combobox', { name: /Comes back in/ });
+    expect([...(returns as HTMLSelectElement).options].map((option) => option.value)).toEqual(['', 'public.sales']);
+    await user.selectOptions(returns, 'public.sales');
+    expect((screen.getByRole('combobox', { name: 'Linked by' }) as HTMLSelectElement).value).toBe('customer_id');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Date it came back' }), 'sold_at');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'week');
+    await user.click(screen.getByRole('button', { name: 'Use this query' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0]?.[0]).toEqual({
+      binding: {
+        v: 2,
+        kind: 'cohort',
+        connectionId: 'conn_1',
+        source: { schema: 'public', name: 'customers', type: 'table' },
+        shape: 'matrix',
+        cohort: { first: 'created_at', returns: { table: 'public.sales', link: 'customer_id', date: 'sold_at' }, unit: 'week', periods: 12, value: 'percent' },
+      },
+    });
+  });
+
+  it('offers a funnel on the funnel card: a choice column\'s stages in order, over the board\'s period', async () => {
+    studio.getSchema.mockResolvedValue(withEnums());
+    const { user, onChange } = renderInspector({}, { definition: getWidget('chart-funnel') as WidgetDefinition });
+    await openEditor(user, 'Connect to data');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'What it reads' }), 'funnel');
+    await pickCustomers(user);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Choice column' }), 'stage');
+    // Every choice is a step until one is taken out.
+    const steps = screen.getAllByRole('checkbox').filter((box) => box.closest('ol') !== null);
+    expect(steps.map((box) => box.getAttribute('aria-checked') ?? String((box as HTMLInputElement).checked))).toEqual(['true', 'true', 'true']);
+    await user.click(steps[1]!);
+    await user.click(screen.getByRole('checkbox', { name: /board’s period/ }));
+    await user.click(screen.getByRole('button', { name: 'Use this query' }));
+    expect(await screen.findByText('Pick the date the period is read on.')).toBeDefined();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Period read on' }), 'created_at');
+    await user.click(screen.getByRole('button', { name: 'Use this query' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls[0]?.[0]).toMatchObject({
+      binding: { v: 2, kind: 'funnel', shape: 'categorical', funnel: { stages: { column: 'stage', steps: ['lead', 'paying'] }, param: 'period', on: 'created_at' } },
+    });
+  });
+
+  it('opens a stored funnel as a funnel, and names it in the row', async () => {
+    studio.getSchema.mockResolvedValue(withEnums());
+    const { user } = renderInspector(
+      { binding: { v: 2, kind: 'funnel', connectionId: 'conn_1', source: { schema: 'public', name: 'customers', type: 'table' }, shape: 'categorical', funnel: { dates: ['created_at', 'paid_at'] } } },
+      { definition: getWidget('chart-funnel') as WidgetDefinition },
+    );
+    expect(screen.getByText('How far rows get (a funnel)')).toBeDefined();
+    await openEditor(user, 'Edit query');
+    expect((screen.getByRole('combobox', { name: 'What it reads' }) as HTMLSelectElement).value).toBe('funnel');
+    expect((screen.getByRole('combobox', { name: 'Step 2' }) as HTMLSelectElement).value).toBe('paid_at');
+    // A card that draws one number is offered no cohort and no funnel.
+    expect(readKindsOfKpi()).toEqual(['table-query']);
+  });
+});
+
+function readKindsOfKpi(): string[] {
+  return readKindsFor(authorableShapes(kpi.dataContract));
+}

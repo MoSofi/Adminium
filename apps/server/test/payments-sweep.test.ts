@@ -130,6 +130,8 @@ describe('the safety sweep', () => {
   });
 
   it('keeps looking attempts up hourly once its reads are past the slow share', async () => {
+    // Mid-month: the runs go 75 minutes on, and a new month would reset the reads (and the slowing).
+    clock = Date.parse('2026-06-15T12:00:00.000Z');
     const attemptId = await started();
     const month = new Date(clock).toISOString().slice(0, 7);
     await paymentSettingsRepo(meta).set(sweepDocName('demo', 'test'), sweepStateSchema, { cursor: null, lastRunAt: clock, month, reads: 9_000, caughtAt: null, slowed: true, lastLookupAt: clock }, clock);

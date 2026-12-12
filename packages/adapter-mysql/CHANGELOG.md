@@ -1,5 +1,144 @@
 # @adminium/adapter-mysql
 
+## 0.4.0-rc.1
+
+### Patch Changes
+
+- @adminium/engine@0.4.0-rc.1
+
+## 0.4.0-rc.0
+
+### Patch Changes
+
+- @adminium/engine@0.4.0-rc.0
+
+## 0.3.99
+
+### Patch Changes
+
+- @adminium/engine@0.3.99
+
+## 0.3.98
+
+### Patch Changes
+
+- @adminium/engine@0.3.98
+
+## 0.3.97
+
+### Patch Changes
+
+- @adminium/engine@0.3.97
+
+## 0.3.96
+
+### Patch Changes
+
+- @adminium/engine@0.3.96
+
+## 0.3.95
+
+### Patch Changes
+
+- @adminium/engine@0.3.95
+
+## 0.3.94
+
+### Patch Changes
+
+- @adminium/engine@0.3.94
+
+## 0.3.93
+
+### Patch Changes
+
+- @adminium/engine@0.3.93
+
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- @adminium/engine@0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- @adminium/engine@0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- @adminium/engine@0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- @adminium/engine@0.3.91
+
+## 0.3.90
+
+### Patch Changes
+
+- @adminium/engine@0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- @adminium/engine@0.3.89
+
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/engine@0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- @adminium/engine@0.3.87
+
+## 0.3.86
+
+### Patch Changes
+
+- @adminium/engine@0.3.86
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- @adminium/engine@0.3.86-rc.0
+
+## 0.3.85
+
+### Patch Changes
+
+- @adminium/engine@0.3.85
+
+## 0.3.84
+
+### Patch Changes
+
+- @adminium/engine@0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- Updated dependencies [6f611ad]
+  - @adminium/engine@0.3.83
+
+## 0.3.82
+
+### Patch Changes
+
+- @adminium/engine@0.3.82
+
 ## 0.3.81
 
 ### Patch Changes

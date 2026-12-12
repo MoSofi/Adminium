@@ -4,83 +4,83 @@
   "addOns": [
     {
       "key": "barcode-labels",
-      "version": "1.0.38",
-      "integrity": "sha512-Okzm5BjgREK2p2Q7GINKEvvg1/OMWmmfmZkqQfVSIx6vYfxLUp/tU5j0u6xiz/xVh6XHVsww+Lvz9oRbTkZdlQ=="
+      "version": "1.0.44",
+      "integrity": "sha512-tqmx4a+aDTbgeyTH+D+IfcN0/c3OwjiBh0rU7iPESG5Th4nSFx9XseINOtY+8H9qUSp1Jpz0jmauv8fLzCTWZA=="
     },
     {
       "key": "customiser",
-      "version": "1.0.38",
-      "integrity": "sha512-mH4nrdGPw2OgM0mdPuMVgKkiIL28UKVoPoQcFK6k1jXEE8vmtlAJzudrD5aTjvucorBI+91inv9nghBgPacdEg=="
+      "version": "1.0.44",
+      "integrity": "sha512-ss9fFDm3zMd1OXvjGhO64mOW2TjGyuNkenVcUMoUIS91jkM5M5/zg0anTOu4RarQnwU/DCKn0u4zUuTc+lDk/w=="
     },
     {
       "key": "design-studio",
-      "version": "1.0.38",
-      "integrity": "sha512-pA8cmqVnbSM2ZVTVuIGhoUpGtueV+Dmoi3Oes/Qyjg4EnfawrbDvijaPiGlu66O4Yq5qsfIkGil4njgmuzJNLg=="
+      "version": "1.0.44",
+      "integrity": "sha512-9buo9hxQOpi2jry8bi8R+49tgAhU5gTsecZBSNWs1WmmR7PIj54O1KiaYUwxYzevSpkyhGN0yAlkB4XfOBdTEw=="
     },
     {
       "key": "forms",
-      "version": "1.0.38",
-      "integrity": "sha512-17TREdh9V0UMK8xCsrD61LhPYPoMmLmFVIjI7b6dcp0QWygb/GXqD4x5TzUPMxtdLJZLKN9qJS+iV5TXdxgSwA=="
+      "version": "1.0.44",
+      "integrity": "sha512-/Ewkml7CCgR169eN+0DXDlzYHA52akUV+ZNALntK1dTWcwiIkjUKH7K5Rjf2ihkpkHtyRocJWGp0aSQLOt/4RA=="
     },
     {
       "key": "holiday-calendars",
-      "version": "1.0.38",
-      "integrity": "sha512-6kET402Cgri8sB5y8THNi052k0Wq465d2/nzeBsXXCoAt8xQ3w4BhbBdayzt3yYdCJkiof4EtR2xY3qel2r7uw=="
+      "version": "1.0.44",
+      "integrity": "sha512-reuq4VAkb0rmQa+rlpaciAfC8T8vwbVO+90rIBcGMGEr4mrEKkS1pxu1f2jbmgNHAMN1BHcvuaQcopyDQGZG/g=="
     },
     {
       "key": "import-canva",
-      "version": "1.0.38",
-      "integrity": "sha512-GD+HIej4tpabFjnyJ+JqJfOUQw7R2fkLbfBVxBtGgdtEUS+dH+vl8ZmUJajWOZjpvfvkVC7Zt6W//99KId0FEg=="
+      "version": "1.0.44",
+      "integrity": "sha512-DWTD9dmySvbUpvv9YZO4u9SI8uUn/Ib/S5ivJVsrNFUH4FKX0T1Tr3vH8oqio4G2hK6oYnWoBr2ADURvTENi6w=="
     },
     {
       "key": "inventory",
-      "version": "1.0.38",
-      "integrity": "sha512-+la3ZAMOIysChbpZzA6OW2uC9nDw85zSpzkQBkStQKtp9AzFb/56wOrocygNhhKZVto9Vo6rn8TLfvulNmrmbA=="
+      "version": "1.0.44",
+      "integrity": "sha512-guEPjRij90pjXWmnnSBS8VtP7A7R+mMYDbXMqakyapiLFHASVzmIAszZ18Zh20zM5T6eMsiGgjx8E6WM4krp9Q=="
     },
     {
       "key": "invoices",
-      "version": "1.0.38",
-      "integrity": "sha512-/6svWL85OWD/aGxTXMhl5/AqLCmOLWplSvAYvswy2Bss0MNcmMUL4XEKAbD9+pPTQQ10niPCvFOu5aterN6QPA=="
+      "version": "1.0.44",
+      "integrity": "sha512-ejznvNrfjq2+VPnH4/tJ5T+VSaAJtVWUM99KnnghRBi4cLnBFuLLchAiwc7985i+CFvirGlmTiCHLDodwb53og=="
     },
     {
       "key": "live-chat",
-      "version": "1.0.38",
-      "integrity": "sha512-fSm3M1I11Kzef7AeWhdBmB9h5pjoseDZc4DsvtFsmTP6FsdCc2Cgcg46yxhu1HW777Z4JHjOOJTHRsrMm+z3yQ=="
+      "version": "1.0.44",
+      "integrity": "sha512-jFjkFrHkqsZsvw/I5h9tGluGKcnWfo2DsnQE9WbIUSBIK0ZkHu5pSteY0znYHITBCCOlcnOt3ORUS37VDoLsSw=="
     },
     {
       "key": "offers",
-      "version": "1.0.38",
-      "integrity": "sha512-bhH+uzS2B4X5j26w+OxTMRmss2nMEdiu8k3jEcgjKLMgR2wwPwVERgbrB+rCpjupPSubktpriJCoET/eXidRJQ=="
+      "version": "1.0.44",
+      "integrity": "sha512-MlP6eBkyfCtkZBsxz+8j97MmBFC6ZPXzQi8ZcSqDTxd/hlpYU0BU60tQ6chHBbAMNcezBEG6girobrIB4Okf+g=="
     },
     {
       "key": "pages",
-      "version": "1.0.38",
-      "integrity": "sha512-I9ozdD684P/FBQmIOhiSMSkBGpQtpnTNI+YwJdokoMTi2teS9vgrRKCT20HS8okE3ygtMJa4z3uc2Asbkhst8A=="
+      "version": "1.0.44",
+      "integrity": "sha512-vynCGnYCcTR+pzi1Bz6+x9DLUJ0i4qy/O6jG+cFZgf2919qejCd5exg6D32C4Zmn3lqO1Ty/ANnWMG0qaV2Gyg=="
     },
     {
       "key": "payments-paypal",
-      "version": "1.0.38",
-      "integrity": "sha512-+juV5xSlwQaoSqXq+nhLtI356R/YSdxJ9WwIDZg/t2QJPfTDkaq7s7q8dmLRpxn5Y23kb2FtscZ3UUvjOsPB6w=="
+      "version": "1.0.44",
+      "integrity": "sha512-55fQJcB7O5CGx3/yOeb5w0WU6hlV1ota3xQxsQ8yqwYfCt++Cv2w13SMwKT1Ypbs501Hg2anitVPCvX1eEZ8Iw=="
     },
     {
       "key": "payments-square",
-      "version": "1.0.38",
-      "integrity": "sha512-ruuSR2GGiS/DxQ7epuYuMVgKy5kkS3rxRNTxfymZe0NWXZ8UB/Z+rvr+HqNYKoNJm7Zv1WKJL3QjKjL7BflIhA=="
+      "version": "1.0.44",
+      "integrity": "sha512-JOdi1yM55nVmc0oMebjJySlOaZELDu1ecAJS74fJ2x3fL9qrGPVcSZ6yJwxCAj0GWDypTz77ITcLMC7S5Kgp+A=="
     },
     {
       "key": "payments-stripe",
-      "version": "1.0.38",
-      "integrity": "sha512-vCbEf2E5pGwIi6BRHYo9a8TNu0fdIHHrveADXunRNeGsbbpvZaYEDVLEFJMH7rQ8uOY2bkQQYXubAC9jsIrfwg=="
+      "version": "1.0.44",
+      "integrity": "sha512-6KvbuntMhQLOBQCYCxiU09YNcc3JJIs/wye1b15FUR6+FSzOdwQ03V9/PnCGK/hCHLHRc+uoSrJvn4gSp8TQ/Q=="
     },
     {
       "key": "personalizer",
-      "version": "1.0.38",
-      "integrity": "sha512-w+6P/1JTEkwYBoj+BK6lwt4Mzt8u5MwTt+nLI7nvGzCLxfBGKx600prUl3c4Nj0hzESQY9CAOLf+2DgRB4e7Xw=="
+      "version": "1.0.44",
+      "integrity": "sha512-DMreJcmcxhKpRejYoRZiKVhdTmtXU5fmswO0I6+IIuD4sLX579JDDG62iGunVVO/hybpr2x626gX3NLwz1ahtQ=="
     },
     {
       "key": "shipping-dhl",
-      "version": "1.0.38",
-      "integrity": "sha512-axA6LfK50XedZadErUUT1CZGxXGxVJaYPe/Jc44ld8toyybZne6pd5OhbGFcGfGXLWYXpAT9sJLtxYS+dNCmeg=="
+      "version": "1.0.44",
+      "integrity": "sha512-IQvWX+7lBVNG/ZQ+YvT/r+Ayu7ipb+ddT1pnctMbwVzIAF3tx2ImESF+IrT6lw60Sga/tluYJj6ssi51+EsSWw=="
     }
   ]
 }

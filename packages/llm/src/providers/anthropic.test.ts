@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createAnthropicClient } from './anthropic.js';
 import { ANTHROPIC_STATIC_MODELS } from './model-catalog.js';
+import { ANTHROPIC_THINKING_ROOM } from './run-anthropic.js';
 import { ProviderError } from './types.js';
 
 const KEY = 'sk-ant-secret-DO-NOT-LEAK';
@@ -35,13 +36,33 @@ function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-const OK_BODY = {
-  content: [
-    { type: 'text', text: 'Hello ' },
-    { type: 'text', text: 'world' },
-  ],
-  usage: { input_tokens: 12, output_tokens: 3 },
-};
+/**
+ * A streamed Messages reply, as the API sends it: `message_start`, each block (a `thinking` block
+ * first when `thinking` is set, as a generation-5 model sends one), `message_delta`, `message_stop`.
+ */
+function sseResponse(opts: { texts?: string[]; thinking?: boolean; stop?: string; input?: number; output?: number } = {}): Response {
+  const events: Record<string, unknown>[] = [
+    { type: 'message_start', message: { usage: { input_tokens: opts.input ?? 12, output_tokens: 1 } } },
+  ];
+  let index = 0;
+  if (opts.thinking === true) {
+    events.push({ type: 'content_block_start', index, content_block: { type: 'thinking', thinking: '' } });
+    events.push({ type: 'content_block_stop', index });
+    index += 1;
+  }
+  for (const text of opts.texts ?? []) {
+    events.push({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
+    events.push({ type: 'content_block_delta', index, delta: { type: 'text_delta', text } });
+    events.push({ type: 'content_block_stop', index });
+    index += 1;
+  }
+  events.push({ type: 'message_delta', delta: { stop_reason: opts.stop ?? 'end_turn' }, usage: { output_tokens: opts.output ?? 3 } });
+  events.push({ type: 'message_stop' });
+  const body = events.map((event) => `event: ${String(event['type'])}\ndata: ${JSON.stringify(event)}\n\n`).join('');
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
+const OK = (): Response => sseResponse({ texts: ['Hello ', 'world'] });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,8 +70,8 @@ afterEach(() => {
 });
 
 describe('createAnthropicClient.complete', () => {
-  it('POSTs /v1/messages with the exact headers and Messages body', async () => {
-    const { calls } = stubFetch(jsonResponse(OK_BODY));
+  it('POSTs /v1/messages, streamed, with the exact headers and Messages body', async () => {
+    const { calls } = stubFetch(OK);
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-sonnet-4-6' });
 
     const result = await client.complete({
@@ -75,17 +96,51 @@ describe('createAnthropicClient.complete', () => {
     const body = JSON.parse(call.init.body as string) as Record<string, unknown>;
     expect(body).toEqual({
       model: 'claude-sonnet-4-6',
+      // A generation-4 model is given exactly what was asked: it does not think unless told to.
       max_tokens: 16000,
+      stream: true,
       temperature: 0,
-      system: 'You are a data architect.',
-      messages: [{ role: 'user', content: 'schema here' }],
+      system: [{ type: 'text', text: 'You are a data architect.', cache_control: { type: 'ephemeral' } }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'schema here', cache_control: { type: 'ephemeral' } }] }],
     });
 
     expect(result).toEqual({ text: 'Hello world', usage: { inputTokens: 12, outputTokens: 3 } });
   });
 
+  /*
+   * The bug this locks (live, 2026-12-06): a generation-5 model thinks before it answers and pays
+   * for it from `max_tokens`. The chat answerer's 64 came back EMPTY on Haiku 5.5 (64 of 64 spent
+   * thinking), and enrichment's 16,000 was spent 15,093 on thinking. `maxTokens` is the answer's.
+   */
+  it('gives a generation-5 model room to think on top of the answer, and keeps only the answer', async () => {
+    const { calls } = stubFetch(() => sseResponse({ thinking: true, texts: ['{"answer":"hours"}'], output: 70 }));
+    const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-haiku-5-5' });
+
+    const result = await client.complete({
+      system: 'pick one',
+      messages: [{ role: 'user', content: 'when are you open?' }],
+      model: 'claude-haiku-5-5',
+      maxTokens: 64,
+      temperature: 0,
+    });
+
+    const body = JSON.parse(calls[0]?.init.body as string) as Record<string, unknown>;
+    expect(body['max_tokens']).toBe(64 + ANTHROPIC_THINKING_ROOM);
+    expect('temperature' in body).toBe(false);
+    expect('thinking' in body).toBe(false);
+    expect(result).toEqual({ text: '{"answer":"hours"}', usage: { inputTokens: 12, outputTokens: 70 } });
+  });
+
+  it('keeps the text of a reply cut off by its token limit (the caller decides it is truncated)', async () => {
+    stubFetch(() => sseResponse({ texts: ['{"partial":'], stop: 'max_tokens' }));
+    const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-sonnet-5-5' });
+    await expect(
+      client.complete({ system: '', messages: [{ role: 'user', content: 'x' }], model: 'claude-sonnet-5-5', maxTokens: 10, temperature: 0 }),
+    ).resolves.toMatchObject({ text: '{"partial":' });
+  });
+
   it('rejects a non-zero temperature before any request (determinism guard)', async () => {
-    const { fetchMock } = stubFetch(jsonResponse(OK_BODY));
+    const { fetchMock } = stubFetch(OK);
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-opus-4-8' });
 
     await expect(
@@ -103,13 +158,15 @@ describe('createAnthropicClient.complete', () => {
     ).rejects.toMatchObject({ name: 'ProviderError', code: 'auth', status: 401, provider: 'anthropic' });
   });
 
-  it('throws empty_response when no text content is returned', async () => {
-    stubFetch(jsonResponse({ content: [], usage: {} }));
+  it('throws empty_response when no text content is returned, saying why', async () => {
+    stubFetch(() => sseResponse({ thinking: true, stop: 'max_tokens' }));
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-opus-4-8' });
 
-    await expect(
-      client.complete({ system: '', messages: [{ role: 'user', content: 'x' }], model: 'claude-opus-4-8', maxTokens: 1, temperature: 0 }),
-    ).rejects.toMatchObject({ code: 'empty_response' });
+    const err = await client
+      .complete({ system: '', messages: [{ role: 'user', content: 'x' }], model: 'claude-opus-4-8', maxTokens: 1, temperature: 0 })
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'empty_response' });
+    expect((err as ProviderError).message).toContain('stop_reason max_tokens; blocks not kept: thinking');
   });
 });
 
@@ -120,7 +177,7 @@ describe('createAnthropicClient.complete', () => {
  */
 describe('createAnthropicClient — sampling parameters by generation', () => {
   async function bodyFor(model: string): Promise<Record<string, unknown>> {
-    const { calls } = stubFetch(jsonResponse(OK_BODY));
+    const { calls } = stubFetch(OK);
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model });
     await client.complete({
       system: 's',
@@ -227,7 +284,7 @@ describe('createAnthropicClient.listModels', () => {
  */
 describe('createAnthropicClient.test — the connectivity ping', () => {
   it('passes when the reply carries no assistant text', async () => {
-    const { calls } = stubFetch(jsonResponse({ content: [], usage: { input_tokens: 4, output_tokens: 16 } }));
+    const { calls } = stubFetch(() => sseResponse({ thinking: true, stop: 'max_tokens', input: 4, output: 16 }));
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY, model: 'claude-sonnet-5' });
 
     await expect(client.test()).resolves.toMatchObject({ ok: true, model: 'claude-sonnet-5' });
@@ -235,7 +292,8 @@ describe('createAnthropicClient.test — the connectivity ping', () => {
     const call = calls[0];
     if (!call) throw new Error('fetch not called');
     const body = JSON.parse(call.init.body as string) as Record<string, unknown>;
-    expect(body['max_tokens']).toBe(16);
+    // 16 for the answer, and the room a generation-5 model thinks in.
+    expect(body['max_tokens']).toBe(16 + ANTHROPIC_THINKING_ROOM);
     expect('temperature' in body).toBe(false);
   });
 
@@ -258,7 +316,7 @@ describe('createAnthropicClient config guards', () => {
   });
 
   it('test() requires a configured model', async () => {
-    stubFetch(jsonResponse(OK_BODY));
+    stubFetch(OK);
     const client = createAnthropicClient({ provider: 'anthropic', apiKey: KEY });
     await expect(client.test()).rejects.toMatchObject({ code: 'config' });
   });

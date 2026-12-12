@@ -82,11 +82,17 @@ describe('loadEnv — valid input', () => {
       ADMINIUM_TRIAL_EMAIL_MAX_PER_DAY: 50,
       ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY: 500,
       ADMINIUM_AI_OPERATOR_ONLY: false,
+      // Uploads are not held for an operator's check unless the operator says so; the daily cap counts only then.
+      ADMINIUM_PACKAGE_REVIEW: 'off',
+      ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 10,
       // An operator project (a trial run as a project with its config from the environment) is the operator's to switch on.
       ADMINIUM_OPERATOR_PROJECT: false,
       // Due jobs run, and the dashboard reports nobody's presence, unless an operator says otherwise.
       ADMINIUM_SCHEDULER: true,
       ADMINIUM_PRESENCE: false,
+      // Sites are on unless the operator turns them off; their doors answer unless the operator closes them.
+      ADMINIUM_EXPERIMENTAL_SITES: true,
+      ADMINIUM_SITES: true,
     });
   });
 
@@ -94,6 +100,8 @@ describe('loadEnv — valid input', () => {
     const env = loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_SCHEDULER: 'off', ADMINIUM_PRESENCE: 'on' }, makeStderr());
     expect(env.ADMINIUM_SCHEDULER).toBe(false);
     expect(env.ADMINIUM_PRESENCE).toBe(true);
+    const sites = loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_EXPERIMENTAL_SITES: 'on', ADMINIUM_SITES: 'off' }, makeStderr());
+    expect([sites.ADMINIUM_EXPERIMENTAL_SITES, sites.ADMINIUM_SITES]).toEqual([true, false]);
     expect(() => loadEnv({ ADMINIUM_SECRET: SECRET, ADMINIUM_SCHEDULER: 'paused' }, makeStderr())).toThrow();
   });
 

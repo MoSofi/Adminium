@@ -400,6 +400,28 @@ describe('GET /apps/catalog', () => {
     await app.close();
   });
 
+  it('offers no update to a remix of a template: a catalog app later published under its key is somebody else’s', async () => {
+    const app = await buildApp();
+    // Two of the person's own apps, as a folder installs them: one a remix, one not.
+    const own = (key: string, remix: boolean) =>
+      manifestsRepo(meta, { encrypt: (v) => v, decrypt: (v) => v }).install({
+        manifestKey: key,
+        version: '0.1.0',
+        kind: 'app',
+        source: 'folder',
+        document: { key, name: key, version: '0.1.0', ...(remix ? { remix: { from: { key: 'template-pizzeria', version: '1.2.0', name: 'Pizzeria', author: 'Halden Studio' } } } : {}) },
+        connectionId: CONNECTION,
+      });
+    await own('pizzeria-2', true);
+    await own('clinic', false);
+    await store.writeCatalogCache(feed(row({ key: 'pizzeria-2', version: '1.0.0' }), row({ key: 'clinic', version: '1.0.0' })), 1);
+    const apps = (await catalogOf(app)).apps as { key: string; updateTo: string | null }[];
+    expect(apps.find((one) => one.key === 'pizzeria-2')?.updateTo).toBeNull();
+    // The same app with no remix behind it is offered the catalog's release, as before.
+    expect(apps.find((one) => one.key === 'clinic')?.updateTo).toBe('1.0.0');
+    await app.close();
+  });
+
   it('prefers a staged update to a newer catalog release this server cannot take', async () => {
     const app = await buildApp('0.2.8');
     await upload(app, 'sample-desk', '1.0.0');

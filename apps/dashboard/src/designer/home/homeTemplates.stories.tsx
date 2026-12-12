@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The project's site templates on the Designer's home: one, several (one to rename, more past
+ * The project's HTML sites on the Designer's home: one, several (one to rename, more past
  * the list), and why a folder was not copied in. Dark, right-to-left and density come from the
  * Storybook globals and the VRT matrix.
  */

@@ -38,7 +38,9 @@ import { TopBar } from '../parts/TopBar.js';
 import { IgnoredEnv } from './IgnoredEnv.js';
 import { StartSheet } from './StartSheet.js';
 import { StartWithAnApp } from './StartWithAnApp.js';
+import { StartASite } from '../remix/StartASite.js';
 import { YourApps } from './YourApps.js';
+import { YourSkins } from './YourSkins.js';
 import { examplesAt, nameFromRequest } from './examples.js';
 import { StylePicker } from '../parts/styles.js';
 import { seesPage } from '../build/sight.js';
@@ -78,7 +80,7 @@ export function DesignerHome(): ReactNode {
   /** "Turn versions on" was pressed after an earlier "Not now": the card is back for this visit. */
   const [versionsReopened, setVersionsReopened] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  // A site template is an upload: refused here, and said why, while the operator keeps those off.
+  // An HTML site is an upload: refused here, and said why, while the operator keeps those off.
   const siteOff = useOwnCodeOff('designerUploads');
   const attach = useAttach({ notify: (title) => toasts.push({ variant: 'info', title }), siteOff });
   /** The project's template the person started from: in the box now. */
@@ -114,7 +116,7 @@ export function DesignerHome(): ReactNode {
       // What is sent is what the menu shows: a choice this server does not offer (Mobile, picked before the server said it is a live one) is not sent.
       const target = chosen.id;
       const base = { title: nameFromRequest(text), ...(style === null || target === 'dashboard' || target === 'mobile' ? {} : { style }), target, connectionId: model.picked.connectionId, model: model.picked.model, ...(model.effort === null ? {} : { effort: model.effort }) };
-      // With nothing to attach (no file, no site template), the session starts with its message at once.
+      // With nothing to attach (no file, no HTML site), the session starts with its message at once.
       if (attach.files.length === 0 && attach.site.current === null && made.current === null) return designerApi.createSession({ ...base, text: text.trim(), ...(seesPage() ? { sees: true } : {}) });
       // With files: the session first (they are kept in it), then the files, then the message that names them.
       // A file the server refuses, or a turn that does not start, stops here with its words: the message and the files stay
@@ -282,7 +284,9 @@ export function DesignerHome(): ReactNode {
           </div>
 
           {SHOW_START_WITH_AN_APP ? <StartWithAnApp onStart={setStarting} /> : null}
+          <StartASite model={model.picked === null ? null : { connectionId: model.picked.connectionId, model: model.picked.model }} />
           {(yourApps.data?.apps.length ?? 0) > 0 ? <YourApps apps={yourApps.data?.apps ?? []} model={model.picked} target={target} /> : null}
+          <YourSkins model={model.picked} />
         </div>
       </main>
       <StartSheet app={starting} model={model.picked} onClose={() => setStarting(null)} />

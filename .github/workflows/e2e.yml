@@ -15,7 +15,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  # The event is in the group so a late scheduled run never cancels a push run
+  # on the same branch (GitHub can start a cron hours late).
+  group: e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -63,6 +65,12 @@ jobs:
         run: pnpm turbo run e2e --filter=@adminium/e2e
         env:
           E2E_ENGINE: sqlite
+
+      # The public Landing pages at /x/pages/, version 1 and converted to the site
+      # format, on a world of their own (playwright.landing.config.ts). The step
+      # above built the dists it serves.
+      - name: Run the Landing pages e2e
+        run: pnpm --filter @adminium/e2e e2e:landing
 
       - name: Upload traces and report
         if: failure()

@@ -43,10 +43,10 @@ export interface DesignCheckOptions extends LookPlaces {
 
 const MAX_FILES = 60;
 const MAX_BYTES = 256 * 1024;
-/** The first words of a page use_site made from a template's page. */
+/** The first words of a page use_html_site made from a template's page: the tool's old name, as pages already on disk start. */
 export const CONVERTED_MARK = "// Made by Adminium Designer's use_site";
 /**
- * The class names the template's own pages use, kept by use_site in the side's `src/site/`: they are the template's,
+ * The class names the template's own pages use, kept by use_html_site in the side's `src/site/`: they are the template's,
  * styled or not as the template had them, so a template side is never asked to style one. A class added later is checked.
  */
 export const TEMPLATE_CLASSES_FILE = '.classes.json';
@@ -605,7 +605,7 @@ export async function designIssues(root: string, key: string, opts: DesignCheckO
   for (const side of sides) {
     const src = join(dir, side, 'src');
     const at = (name: string): string => appPath(key, side, 'src', name);
-    // A side that follows its site template: the template decides colours, fonts and the page's markup.
+    // A side that follows its HTML site: the template decides colours, fonts and the page's markup.
     const template = look?.templateSides?.includes(side) === true;
     const screens = sources(src, /\.(?:tsx|jsx)$/);
     const sheets = template ? [...sources(src, /\.css$/).filter((sheet) => !sheet.name.startsWith(`${SITE_DIR}/`)), ...siteSheets(join(src, SITE_DIR))] : sources(src, /\.css$/);
@@ -771,7 +771,7 @@ export async function designIssues(root: string, key: string, opts: DesignCheckO
       }
     }
 
-    // A page use_site made keeps the template's own inline styles.
+    // A page use_html_site made keeps the template's own inline styles.
     for (const screen of screens.filter((entry) => !(template && entry.text.startsWith(CONVERTED_MARK)))) {
       // A custom property passed down is not styling: `style={{ '--w': x }}` is left alone.
       const inline = [...code(screen.text).matchAll(/\bstyle\s*=\s*\{\{([^}]*)\}\}/g)].find((found) => /(^|,)\s*[a-zA-Z]+\s*:/.test(found[1] as string));

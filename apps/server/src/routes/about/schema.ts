@@ -33,6 +33,19 @@ export const aboutReply = z.object({
     /** Current preferences, so About can explain (and link to) both switches. */
     telemetry: z.object({ enabled: z.boolean() }),
     updates: z.object({ checkEnabled: z.boolean() }),
+    /**
+     * The country table this server places visitors with, and
+     * the credit its data's licence asks for where it is used; null when the
+     * server has none, or one it could not read (every country is unknown).
+     * Optional: an older server sends none.
+     */
+    countryTable: z
+      .object({
+        month: z.string(),
+        credit: z.object({ text: z.string(), href: z.string(), licence: z.string() }),
+      })
+      .nullable()
+      .optional(),
   }),
 });
 export type AboutReply = z.infer<typeof aboutReply>;

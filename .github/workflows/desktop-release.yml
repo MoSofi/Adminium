@@ -168,6 +168,14 @@ jobs:
       - name: Fetch bundled add-on set
         run: node scripts/release/fetch-add-ons-bundle.mjs apps/desktop/resources/add-ons-bundle
 
+      # The launch site templates, beside the add-on set: each pinned package of
+      # scripts/release/templates-bundle.json from downloads.adminium.dev, checked
+      # against its sha512 and its manifest, and the folder's index. buildServerEnv
+      # points ADMINIUM_BUNDLED_TEMPLATES at it, so "Start from a template" lists
+      # them with no network. A release refuses pins of packages not published yet.
+      - name: Fetch bundled site templates
+        run: node scripts/release/fetch-templates-bundle.mjs apps/desktop/resources/templates-bundle --require-published
+
       # ── The CSC_* contract, stated once for both gates below ─────────────────
       #
       # electron-builder reads ONE pair of variables for code-signing material —

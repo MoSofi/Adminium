@@ -1,0 +1,188 @@
+{
+  "app": "pos",
+  "contract": "1.1",
+  "kit": "1.2",
+  "container": "guests",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "cafe",
+      "name": "The café’s own",
+      "author": "the Point of Sale authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Point of Sale authors"
+    },
+    {
+      "id": "corner",
+      "name": "Corner",
+      "author": "the Point of Sale authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 12
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "routes": [
+    "book",
+    "manage",
+    "gift-card",
+    "legal-notice",
+    "privacy"
+  ],
+  "hosts": {},
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          }
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "page": {
+          "kind": "text"
+        },
+        "steps": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "current": {
+                "kind": "bool"
+              }
+            }
+          }
+        }
+      },
+      "words": []
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "address": {
+          "kind": "text",
+          "optional": true
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": []
+    }
+  },
+  "screens": {
+    "rules": [
+      "book",
+      "manage",
+      "balance",
+      "not-found",
+      "legal",
+      "gated"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#main"
+  ]
+}

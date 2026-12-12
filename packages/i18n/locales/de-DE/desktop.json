@@ -114,7 +114,7 @@
       "line": "Sie können in einem Ordner darin ein neues Projekt anlegen.",
       "another": "Anderen Ordner wählen",
       "make": "Hier ein neues Projekt anlegen",
-      "template": "Dieser Ordner enthält eine Website-Vorlage. Das neue Projekt wird darin angelegt, und die Vorlage wird hineinkopiert. Die eigenen Dateien dieses Ordners werden nicht geändert."
+      "template": "Dieser Ordner enthält eine HTML-Website. Das neue Projekt wird darin angelegt, und die Website wird hineinkopiert. Die eigenen Dateien dieses Ordners werden nicht geändert."
     }
   },
   "key": {
@@ -173,7 +173,11 @@
       "line": "Es wurde zuletzt mit Adminium ‹{last}› geöffnet. Dieser Computer hat ‹{here}›.",
       "lineUnknown": "Es wurde zuletzt mit einem neueren Adminium geöffnet. Dieser Computer hat ‹{here}›.",
       "update": "Adminium aktualisieren",
-      "looking": "Es wird nach einem neueren Adminium gesucht. Es wird hier angeboten, sobald es gefunden ist.",
+      "checking": "Es wird nach einem neueren Adminium gesucht. Die Antwort öffnet sich in einem eigenen Fenster.",
+      "downloading": "Das neuere Adminium wird heruntergeladen… {percent} %",
+      "ready": "Das neuere Adminium ist heruntergeladen. Starten Sie neu, um es zu verwenden.",
+      "restart": "Jetzt neu starten",
+      "failed": "Das neuere Adminium konnte nicht heruntergeladen werden. Versuchen Sie es erneut oder holen Sie es von adminium.dev.",
       "cannot": "Diese Kopie von Adminium aktualisiert sich nicht selbst. Holen Sie die neueste von adminium.dev."
     },
     "running": {
@@ -255,7 +259,13 @@
     "updateRestart": "Jetzt neu starten",
     "updateErrorTitle": "Updates konnten nicht geprüft werden",
     "updateErrorDetail": "Prüfe die Internetverbindung und versuche es erneut.",
-    "updateDownloadFailedTitle": "Das Update konnte nicht geladen werden"
+    "updateDownloadFailedTitle": "Das Update konnte nicht geladen werden",
+    "remixTitle": "{template} von {author} remixen?",
+    "remixDetail": "Veröffentlicht von {author}, von Adminium geprüft und freigegeben. Der Remix ist deine eigene Kopie in diesem Projekt.",
+    "remixYes": "Remixen",
+    "remixNo": "Abbrechen",
+    "remixFailedTitle": "Die Vorlage konnte nicht geöffnet werden",
+    "remixOpenProject": "Öffne ein Projekt in Adminium Designer und öffne den Link dann noch einmal."
   },
   "export": {
     "pick": "Projekt öffnen",

@@ -6,6 +6,10 @@
  * (`apps/server/test/start-project.test.ts`).
  */
 import { HOST_DECIDED_ENV } from '@adminium/server';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -66,6 +70,18 @@ describe('buildProjectServerEnv', () => {
   it('gives the app’s own folders as they are, so none is looked for inside the opened folder', () => {
     const env = block({ staticRoot: '/app/out/dashboard', bundledAddOnsDir: '/app/add-ons', bundledAppsDir: '/app/apps-bundle', logLevel: 'info' });
     expect(env).toMatchObject({ ADMINIUM_STATIC_ROOT: '/app/out/dashboard', ADMINIUM_BUNDLED_ADD_ONS: '/app/add-ons', ADMINIUM_BUNDLED_APPS: '/app/apps-bundle', ADMINIUM_LOG_LEVEL: 'info' });
+  });
+
+  it('gives the launch templates’ folder, absolute, only when it is there, and lets nothing inherited name one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'adminium-templates-bundle-'));
+    try {
+      expect(block({ bundledTemplatesDir: dir }).ADMINIUM_BUNDLED_TEMPLATES).toBe(resolve(dir));
+      expect(block({ bundledTemplatesDir: join(dir, 'never-fetched') })).not.toHaveProperty('ADMINIUM_BUNDLED_TEMPLATES');
+      expect(block({ inherit: { ADMINIUM_BUNDLED_TEMPLATES: '/tmp/evil-templates' } })).not.toHaveProperty('ADMINIUM_BUNDLED_TEMPLATES');
+      expect(HOST_DECIDED_ENV).toContain('ADMINIUM_BUNDLED_TEMPLATES');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('says where the app’s own programs are, and lets nothing inherited say it instead', () => {

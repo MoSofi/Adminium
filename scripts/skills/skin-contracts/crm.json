@@ -1,0 +1,200 @@
+{
+  "app": "crm",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "quote",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "own",
+      "name": "The app's own",
+      "author": "the Sales CRM authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Sales CRM authors"
+    },
+    {
+      "id": "ledger",
+      "name": "Ledger",
+      "author": "the Sales CRM authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 12
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "12px",
+  "routes": [
+    "legal-notice",
+    "privacy",
+    "terms",
+    "withdrawal",
+    "cancel"
+  ],
+  "hosts": {
+    "language": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          }
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "quote"
+      ],
+      "hosts": [
+        "language"
+      ],
+      "requiredHosts": [
+        [
+          "language"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "contact": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "email",
+        "phone"
+      ],
+      "hosts": [
+        "language"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "quote",
+      "not-found",
+      "legal",
+      "cancel",
+      "gated"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "[data-legal=\"seller\"]",
+    "main#main"
+  ]
+}

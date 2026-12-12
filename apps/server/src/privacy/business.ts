@@ -16,10 +16,24 @@
  *
  * Beside it, the privacy notice's address (https only) and the sender's
  * postal address, each null while it is not set.
+ *
+ * ─── WHERE THE INSTALL IS KNOWN ───────────────────────────────────────────
+ * One server may run one app for several businesses (a shop per database).
+ * Where a caller knows the install a stranger deals with (the pay page of an
+ * install's record, its payment mails, its order mails), the install's own
+ * business comes first: its identity in Studio › Legal texts, else the
+ * business name its own settings hold (`legal.identity`). An install with
+ * none falls back to the order above only when it is the install that owns
+ * the bare addresses, which is the server's own business; a later install's
+ * (a partner's shop) never borrows the server's name, only the host. Forms,
+ * chat, the mail door and marketing stay the server's.
  */
-import { paymentSettingsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { BARE_SLUG, paymentSettingsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
+import { identityOf, named, storedIdentityOf, type IdentityDeps } from '../legal/identity.js';
+import { legalInstallOf, shownSet } from '../legal/store.js';
+import { installsOf } from '../installs/resolve.js';
 import { payAddress } from '../payments/links.js';
 import { normalizePublicOrigin } from '../security/public-origin.js';
 
@@ -65,8 +79,16 @@ export function pickBusinessName(parts: BusinessNameParts): string {
 /**
  * The business's name, as every page a stranger sees spells it.
  * `origin` is the last fallback a caller may know better (a page's own public address).
+ * `installId`: the install the stranger deals with, when the caller knows it;
+ * `identity` lets the install's own settings be read live (Studio's alone without it).
  */
-export async function businessName(meta: MetaDb, opts: { origin?: string | null | undefined } = {}): Promise<string> {
+export async function businessName(meta: MetaDb, opts: { origin?: string | null | undefined; installId?: string | null | undefined; identity?: Omit<IdentityDeps, 'meta'> | undefined } = {}): Promise<string> {
+  if (opts.installId !== undefined && opts.installId !== null) {
+    const own = await installBusinessName(meta, opts.installId, opts.identity);
+    if (own.name !== null) return own.name;
+    // A partner's shop never speaks with the server's name: the host alone.
+    if (!own.bare) return hostOf((await payAddress(meta)) ?? (opts.origin === undefined || opts.origin === null ? null : normalizePublicOrigin(opts.origin))) ?? '';
+  }
   const settings = settingsRepo(meta);
   const page = await paymentSettingsRepo(meta).get(PAY_PAGE_SETTINGS_DOC, payPageNameSchema).catch(() => null);
   const [setting, workspace] = await Promise.all([settings.get('privacy.businessName'), settings.get('branding.appName')]);
@@ -75,6 +97,35 @@ export async function businessName(meta: MetaDb, opts: { origin?: string | null 
   if (named !== '') return named;
   const origin = (await payAddress(meta)) ?? (opts.origin === undefined || opts.origin === null ? null : normalizePublicOrigin(opts.origin));
   return pickBusinessName({ ...parts, origin });
+}
+
+/**
+ * An install's own business name, and whether it is the install that owns the
+ * bare addresses (the server's own business). `name` is null while the
+ * install has none, and for an install that is gone.
+ */
+export async function installBusinessName(meta: MetaDb, installId: string, identity?: Omit<IdentityDeps, 'meta'>): Promise<{ name: string | null; bare: boolean }> {
+  const found = await installsOf(meta).findById(installId);
+  if (found === null) return { name: null, bare: false };
+  const bare = found.row.instanceSlug === BARE_SLUG;
+  if (identity === undefined) {
+    const stored = await storedIdentityOf(meta, installId);
+    return { name: named(stored) ? stored.name.trim() : null, bare };
+  }
+  const effective = await identityOf({ meta, ...identity }, legalInstallOf(found));
+  return { name: effective === null || !named(effective.identity) ? null : effective.identity.name.trim(), bare };
+}
+
+const payPageCountrySchema = z.object({ shopCountry: z.string().regex(/^[A-Z]{2}$/).nullable().optional() }).passthrough();
+
+/**
+ * The business's own country (ISO 3166-1 alpha-2), as its owner set it: the
+ * pay page's shop country (Studio → Payments → the pay page). Null while it
+ * is not set, or not readable.
+ */
+export async function businessCountry(meta: MetaDb): Promise<string | null> {
+  const page = await paymentSettingsRepo(meta).get(PAY_PAGE_SETTINGS_DOC, payPageCountrySchema).catch(() => null);
+  return page?.shopCountry ?? null;
 }
 
 /** The privacy notice: whose it is (the setting alone, never a fallback) and where it is; each null while not set. */
@@ -94,10 +145,19 @@ export async function privacyNoticeOf(meta: MetaDb): Promise<PrivacyNotice> {
  * is set, its business name and its address both. (Today's public pages, the
  * apps' checkouts and bookings, are not asked: they were open before this
  * setting existed.)
+ *
+ * Where the install is known (an install's own pages), its own published
+ * privacy text with its own business name is ready too: a partner's shop
+ * that wrote its privacy notice in Studio › Legal texts needs nothing of the
+ * server's.
  */
-export async function privacyNoticeReady(meta: MetaDb): Promise<boolean> {
+export async function privacyNoticeReady(meta: MetaDb, installId?: string | null): Promise<boolean> {
   const notice = await privacyNoticeOf(meta);
-  return notice.businessName !== null && notice.noticeUrl !== null;
+  if (notice.businessName !== null && notice.noticeUrl !== null) return true;
+  if (installId === undefined || installId === null) return false;
+  const shown = await shownSet(meta, installId);
+  const privacy = shown?.texts.find((text) => text.kind === 'privacy');
+  return privacy !== undefined && privacy.body.trim() !== '' && (await installBusinessName(meta, installId)).name !== null;
 }
 
 /** The sender's postal address, or null while it is not set. */

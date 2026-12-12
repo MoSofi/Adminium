@@ -32,8 +32,9 @@
  * fallback here to the catalogue text.
  */
 import { useMutation, useQueries, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Plus, Rows3, ShieldCheck, Trash2 } from 'lucide-react';
+import { Plus, Rows3, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { getFormatters } from '@adminium/i18n';
 import {
   Alert,
   Button,
@@ -52,13 +53,15 @@ import {
   SegmentedControl,
   Select,
   Textarea,
+  cn,
   type PermissionGrant,
 } from '@adminium/ui';
 
+import { fetchAiRunLimits, putAiRunLimit, type AiRunLimits as AiRunLimitsData } from '../api/i18n.js';
 import { appSectionsOf, bootstrapQuery, hostedAppsOf } from '../app/bootstrap.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { PageSurface } from '../shell/PageSurface.js';
-import { t, useWordsRevision } from '../i18n/t.js';
+import { getI18nInstance, t, useWordsRevision } from '../i18n/t.js';
 import {
   DATA_ACCESS_GRANTS,
   ROLES_QUERY_KEY,
@@ -105,6 +108,9 @@ import {
   type RoleListItem,
   type ShippingRight,
 } from './rolesApi.js';
+
+/** The AI limits per role: refetched after a role's grants change, since who fills and who chooses moves with them. */
+const AI_LIMITS_KEY = ['i18n', 'ai', 'limits'] as const;
 
 function categoryLabel(category: PermissionCategory): string {
   switch (category) {
@@ -192,6 +198,12 @@ function permissionLabel(entry: GrantableCatalogEntry): string {
       return t('roles:permission.privacyPeople', 'Find, download and erase a person’s data');
     case 'system:privacy:records':
       return t('roles:permission.privacyRecords', 'See what is kept and who opened what, and place holds');
+    case 'system:analytics:view':
+      return t('roles:permission.analyticsView', 'See visitors and what is counted');
+    case 'system:translations:manage':
+      return t('roles:permission.translationsManage', 'Edit, import and export translations');
+    case 'system:translations:ai':
+      return t('roles:permission.translationsAi', 'Fill translations with AI');
     default:
       return entry.label;
   }
@@ -356,6 +368,8 @@ export function RolesPage(): ReactNode {
     onSuccess: async () => {
       setDraft(null);
       await queryClient.invalidateQueries({ queryKey: ROLES_QUERY_KEY });
+      // Which roles may fill, and choose, follows their grants.
+      void queryClient.invalidateQueries({ queryKey: AI_LIMITS_KEY });
     },
     onError: async () => {
       // Whatever DID land is now the truth; re-reading it means the remaining
@@ -509,6 +523,7 @@ export function RolesPage(): ReactNode {
                   setDraft(toggleGrant(grants, roleId, permissionKey, granted));
                 }}
               />
+              {catalogPermissions(catalog).some((entry) => entry.key === 'system:translations:ai') ? <AiRunLimits /> : null}
             </>
           )}
         </CardBody>
@@ -1238,3 +1253,108 @@ function RoleRowsTableCard(props: {
   );
 }
 
+/**
+ * "AI limit per run (tokens)", beside "Fill translations with AI".
+ *
+ * A role that may fill translations with AI but not "Run AI assist" fills on
+ * the default connection, and one run of its people may spend at most this
+ * many tokens. One number field per such role; empty means the server's
+ * default. A role holding "Run AI assist" chooses its own cap, so it has no
+ * field. Saved one role at a time, on Save or Enter.
+ */
+
+const AI_LIMIT_MIN = 1_000;
+const AI_LIMIT_MAX = 50_000_000;
+
+const aiNum = (n: number): string => getFormatters(getI18nInstance()?.language ?? 'en-US').number(n, { ctx: 'data' });
+
+function parseAiLimit(text: string): number | null | 'bad' {
+  const clean = text.replace(/[\s,._\u00a0\u202f]/g, '');
+  if (clean === '') return null;
+  const n = Number(clean);
+  return Number.isInteger(n) && n >= AI_LIMIT_MIN && n <= AI_LIMIT_MAX ? n : 'bad';
+}
+
+function LimitField({ role, fallback }: { role: AiRunLimitsData['roles'][number]; fallback: number }): ReactNode {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (tokens: number | null) => putAiRunLimit(role.id, tokens),
+    onSuccess: (next) => {
+      queryClient.setQueryData(AI_LIMITS_KEY, next);
+      setText(null);
+    },
+  });
+  const value = text ?? (role.tokens === null ? '' : String(role.tokens));
+  const parsed = parseAiLimit(value);
+  const dirty = text !== null && parsed !== role.tokens;
+  const bad = parsed === 'bad';
+  const id = `ai-limit-${role.id}`;
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !bad) save.mutate(parsed);
+      }}
+      data-role={role.id}
+    >
+      <label htmlFor={id} className="min-w-[140px] text-body-sm font-semibold text-fg">
+        {role.name}
+      </label>
+      <input
+        id={id}
+        inputMode="numeric"
+        value={value}
+        placeholder={aiNum(fallback)}
+        aria-invalid={bad}
+        aria-describedby="ai-limit-help"
+        onChange={(event) => setText(event.target.value)}
+        className={cn('h-[34px] w-[130px] rounded-[9px] border bg-surface px-2.5 font-mono text-[12.5px] text-fg outline-none focus:border-accent', bad ? 'border-danger' : 'border-border-strong')}
+        data-testid="ai-limit-input"
+      />
+      <span className="text-caption text-fg-subtle">{t('roles:aiLimit.tokens', 'tokens')}</span>
+      {dirty ? (
+        <Button type="submit" size="sm" disabled={bad} loading={save.isPending} data-testid="ai-limit-save">
+          {t('common.save', 'Save')}
+        </Button>
+      ) : null}
+      {bad ? (
+        <span role="alert" className="text-caption text-danger">
+          {t('roles:aiLimit.bad', 'A whole number from {min} to {max}, or empty for the default.', { min: aiNum(AI_LIMIT_MIN), max: aiNum(AI_LIMIT_MAX) })}
+        </span>
+      ) : null}
+      {save.isError ? (
+        <span role="alert" className="text-caption text-danger">
+          {save.error instanceof Error ? save.error.message : t('roles:aiLimit.failed', 'The limit could not be saved.')}
+        </span>
+      ) : null}
+    </form>
+  );
+}
+
+function AiRunLimits(): ReactNode {
+  const limits = useQuery({ queryKey: AI_LIMITS_KEY, queryFn: fetchAiRunLimits, retry: false });
+  const data = limits.data;
+  if (data === undefined) return null;
+  const roles = data.roles.filter((role) => role.fills && !role.chooses);
+  return (
+    <section className="mt-4 flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-2 px-4 py-3.5" aria-labelledby="ai-limit-head" data-testid="roles-ai-limits">
+      <h3 id="ai-limit-head" className="flex items-center gap-2 text-body-sm font-bold text-fg">
+        <Sparkles aria-hidden="true" className="size-4 text-info" />
+        {t('roles:aiLimit.title', 'AI limit per run (tokens)')}
+        <span className="font-semibold text-fg-muted">{`· ${t('roles:permission.translationsAi', 'Fill translations with AI')}`}</span>
+      </h3>
+      <p id="ai-limit-help" className="text-body-sm text-fg-muted">
+        {t('roles:aiLimit.help', 'What one fill of a role without “Run AI assist” may spend. It uses the default connection. Empty means the default, {n} tokens.', { n: aiNum(data.default) })}
+      </p>
+      {roles.length === 0 ? (
+        <p className="text-body-sm text-fg-subtle" data-testid="ai-limit-none">
+          {t('roles:aiLimit.none', 'No role fills translations with AI without “Run AI assist”: a role with both chooses its own cap.')}
+        </p>
+      ) : (
+        roles.map((role) => <LimitField key={role.id} role={role} fallback={data.default} />)
+      )}
+    </section>
+  );
+}

@@ -207,7 +207,12 @@ export async function runNotificationAction(
         ...(ctx.source === null ? {} : { entity: ctx.source.record }),
         actionUrl,
       },
-      { ...(ctx.hub === undefined ? {} : { hub: ctx.hub }), at: ctx.now, ...(action.urgent === true ? { urgent: true } : {}) },
+      {
+        ...(ctx.hub === undefined ? {} : { hub: ctx.hub }),
+        at: ctx.now,
+        ...(action.urgent === true ? { urgent: true } : {}),
+        ...(action.by === undefined ? {} : { channels: { inApp: action.by.notice, email: action.by.email } }),
+      },
     );
     sent += 1;
   }

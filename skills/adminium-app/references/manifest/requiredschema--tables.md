@@ -28,6 +28,7 @@
 | `switchedOff` | no | `{ "postings"?: [1–6 posting ids], "adjust"?: true }`: the table's [postings](https://docs.adminium.dev/reference/manifest/#postings) and its [price rule](https://docs.adminium.dev/reference/manifest/#a-price-an-add-on-lowers), installed but kept switched off. Each posting must be one of the table's own, and `adjust` needs the table's `adjust`. Needs Adminium 0.3.49. |
 | `name` | no | A self-made app's only: the table's real name, when it is not the ref (`Order Lines`). See [A table's real name and schema](https://docs.adminium.dev/reference/manifest/#a-tables-real-name-and-schema). Needs Adminium 0.3.49. |
 | `schema` | no | A self-made app's only: the Postgres schema the table is in (`sales`). Needs Adminium 0.3.49. |
+| `retired` | no | An app's only: 1–8 columns the app no longer declares and the table still keeps, each `{ "column", "link"? }`. The update that retires one makes it optional and, with `link`, turns its values into links; see [Retired columns](https://docs.adminium.dev/reference/manifest/#retired-columns). |
 
 `label`, `labelPlural`, `keyField` and every column `label` are installed as the operator's own
 labels would be. The operator can rename anything; a name they changed is theirs, and a later

@@ -114,7 +114,7 @@
       "line": "Vous pouvez créer un nouveau projet dans un dossier à l’intérieur.",
       "another": "Choisir un autre dossier",
       "make": "Créer un nouveau projet ici",
-      "template": "Ce dossier contient un modèle de site. Le nouveau projet est créé à l’intérieur, et le modèle y est copié. Les fichiers de ce dossier ne sont pas modifiés."
+      "template": "Ce dossier contient un site HTML. Le nouveau projet est créé à l’intérieur, et le site y est copié. Les fichiers de ce dossier ne sont pas modifiés."
     }
   },
   "key": {
@@ -173,7 +173,11 @@
       "line": "Il a été ouvert pour la dernière fois avec Adminium ‹{last}›. Cet ordinateur a ‹{here}›.",
       "lineUnknown": "Il a été ouvert pour la dernière fois avec une version plus récente d’Adminium. Cet ordinateur a ‹{here}›.",
       "update": "Mettre Adminium à jour",
-      "looking": "Recherche d’une version plus récente d’Adminium. Elle sera proposée ici une fois trouvée.",
+      "checking": "Recherche d’une version plus récente d’Adminium. La réponse s’ouvre dans une fenêtre à part.",
+      "downloading": "Téléchargement de la version plus récente d’Adminium… {percent} %",
+      "ready": "La version plus récente d’Adminium est téléchargée. Redémarrez pour commencer à l’utiliser.",
+      "restart": "Redémarrer maintenant",
+      "failed": "La version plus récente d’Adminium n’a pas pu être téléchargée. Réessayez, ou téléchargez-la sur adminium.dev.",
       "cannot": "Cette copie d’Adminium ne se met pas à jour elle-même. Téléchargez la plus récente sur adminium.dev."
     },
     "running": {
@@ -255,7 +259,13 @@
     "updateRestart": "Redémarrer maintenant",
     "updateErrorTitle": "Impossible de rechercher des mises à jour",
     "updateErrorDetail": "Vérifiez votre connexion Internet et réessayez.",
-    "updateDownloadFailedTitle": "La mise à jour n’a pas pu être téléchargée"
+    "updateDownloadFailedTitle": "La mise à jour n’a pas pu être téléchargée",
+    "remixTitle": "Remixer {template} de {author} ?",
+    "remixDetail": "Publié par {author}, vérifié et approuvé par Adminium. Le remix est votre propre copie dans ce projet.",
+    "remixYes": "Remixer",
+    "remixNo": "Annuler",
+    "remixFailedTitle": "Impossible d’ouvrir le modèle",
+    "remixOpenProject": "Ouvrez un projet dans Adminium Designer, puis ouvrez à nouveau le lien."
   },
   "export": {
     "pick": "Ouvrir un projet",

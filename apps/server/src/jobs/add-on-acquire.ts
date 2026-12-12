@@ -39,7 +39,10 @@ import {
   type CatalogClient,
   type CatalogEntry,
 } from '../add-ons/catalog.js';
+import { LOCAL_KEY_PREFIX, LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import { recordDeciderTrust } from '../add-ons/decider-trust.js';
+import { isSkinKey, SkinCatalogMiss, skinEntryFromCache } from '../skins/catalog.js';
+import { isTemplateKey, templateKeyMessage } from '../templates/keys.js';
 import type { AddOnStore } from '../add-ons/store.js';
 import { APP_VERSION } from '../version.js';
 import { JobCancelledError, type JobHandlerContext, type JobRegistry } from './registry.js';
@@ -141,6 +144,8 @@ export async function addOnEntryFromCache(
   key: string,
   version: string,
 ): Promise<CatalogEntry> {
+  // A template is resolved from the templates list only, whatever a kept add-on catalogue says.
+  if (isTemplateKey(key)) throw new AddOnCatalogError('UNKNOWN_ADD_ON', templateKeyMessage(key));
   const cached = await store.readCatalogCache();
   if (cached === null) {
     throw new AddOnCatalogError(
@@ -172,6 +177,22 @@ export async function addOnEntryFromCache(
 }
 
 /**
+ * The release a download is checked by: a catalog skin's from the skins list
+ * (`skins/catalog.ts`), anything else's from the add-on catalogue. A skin key
+ * never resolves from the add-on catalogue, and no other key from the skins
+ * list. Exported so the download route resolves it the same way.
+ */
+export async function downloadableFromCache(deps: Pick<AddOnAcquireDeps, 'meta' | 'store'>, key: string, version: string): Promise<Pick<CatalogEntry, 'key' | 'version' | 'integrity' | 'minAdminiumVersion'>> {
+  if (!isSkinKey(key)) return addOnEntryFromCache(deps.store, key, version);
+  try {
+    return await skinEntryFromCache(deps.store, key, version);
+  } catch (error) {
+    if (error instanceof SkinCatalogMiss) throw new AddOnCatalogError('UNKNOWN_ADD_ON', error.message);
+    throw error;
+  }
+}
+
+/**
  * One download of `(key, version)` into the store, checked against the cached
  * catalog's integrity: the `add-on-download` job's whole work, and what the
  * operator's reinstall (`operator/reinstall.ts`) runs for each package that is missing.
@@ -182,7 +203,7 @@ export async function downloadAddOnRelease(deps: AddOnAcquireDeps, payload: AddO
   const label = `${key}@${version}`;
 
   ctx.progress(5, { step: 'catalog', message: `Looking up ${label}` });
-  const entry = await addOnEntryFromCache(deps.store, key, version);
+  const entry = await downloadableFromCache(deps, key, version);
   /*
    * THE MINIMUM, BEFORE A BYTE IS FETCHED. The route checks it too, so the
    * page can say so at once; this checks again because the cache it reads
@@ -259,6 +280,18 @@ export async function downloadAddOnRelease(deps: AddOnAcquireDeps, payload: AddO
       payload.userId,
     );
     throw err;
+  }
+
+  /*
+   * A CATALOGUE NEVER DELIVERS A PACKAGE MADE HERE. The publisher `local` and
+   * a `local-` key are for an add-on put on this install from a file; a
+   * download that claims either is passing for one, and is taken back out of
+   * the store before anything records trust in it.
+   */
+  if (await claimsLocal(deps.store, key, version)) {
+    await deps.store.removeVersion(key, version);
+    await audit(deps, 'add-on.verify-refused', key, { version, reason: 'LOCAL_FROM_CATALOG' }, payload.userId);
+    throw new AddOnCatalogError('LOCAL_FROM_CATALOG', `${label} says it was made locally, which a catalogue download never is`);
   }
 
   // The store has just checked these bytes against the catalogue's own hash: its deciding code may run.
@@ -393,4 +426,15 @@ export async function enqueueCatalogRefresh(
     // covers the periodic tick, this covers the button racing the tick.
     dedupeKey: CATALOG_REFRESH_KIND,
   });
+}
+
+/** Does the staged package claim the publisher `local` or a `local-` key? Unreadable counts as no: install refuses that itself. */
+async function claimsLocal(store: AddOnStore, key: string, version: string): Promise<boolean> {
+  if (key.startsWith(LOCAL_KEY_PREFIX)) return true;
+  try {
+    const document = JSON.parse((await store.readFile(key, version, 'manifest.json')).toString('utf8')) as { key?: unknown; publisher?: { id?: unknown } };
+    return document.publisher?.id === LOCAL_PUBLISHER_ID || (typeof document.key === 'string' && document.key.startsWith(LOCAL_KEY_PREFIX));
+  } catch {
+    return false;
+  }
 }

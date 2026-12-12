@@ -200,7 +200,7 @@ describe('EmailCanvas', () => {
   it('Add above block i opens the picker reading Inserted above {label}; the end button says Added at the end', async () => {
     const { user } = await renderCanvas(detail({}, ALL_KINDS.slice(0, 3)));
     const second = screen.getAllByTestId('email-insert-above')[1] as HTMLElement;
-    expect(second.getAttribute('aria-label')).toBe('Insert a section above Text block');
+    expect(second.getAttribute('aria-label')).toBe('Add: Insert a section above Text block');
     await user.click(second);
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByTestId('email-picker-where').textContent).toBe('Inserted above text block');

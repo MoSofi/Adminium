@@ -73,10 +73,10 @@ let apps: YourApp[];
 let styles: DesignerStyle[] | null;
 
 let designerMode: 'local' | 'live' = 'local';
-/** The project's site templates, as the listing gives them. */
-let siteTemplates: { name: string; usable: boolean }[] = [];
+/** The project's HTML sites, as the listing gives them. */
+let htmlSites: { name: string; usable: boolean }[] = [];
 beforeEach(() => {
-  siteTemplates = [];
+  htmlSites = [];
   designerMode = 'local';
   calls = [];
   models = WITH_MODEL;
@@ -107,7 +107,7 @@ function stubFetch(): void {
       if (url === '/api/v1/designer/styles' && styles !== null) return Promise.resolve(jsonResponse(200, { styles }));
       if (url === '/api/v1/designer/apps') return Promise.resolve(jsonResponse(200, { state: 'ok', apps: [] }));
       if (url === '/api/v1/auth/design-session') return Promise.resolve(jsonResponse(200, { ok: true }));
-      if (url === '/api/v1/designer/site-templates') return Promise.resolve(jsonResponse(200, { templates: siteTemplates, more: 0, note: null }));
+      if (url === '/api/v1/designer/html-sites') return Promise.resolve(jsonResponse(200, { templates: htmlSites, more: 0, note: null }));
       if (url === `/api/v1/designer/sessions/${SESSION.id}/attachments/site-from-project`) {
         return Promise.resolve(jsonResponse(201, { attachment: { id: 'att_00000000000000000005', label: 'harbor-bakery', kind: 'site', mediaType: 'application/zip', bytes: 1, pages: 1, files: 2, leftOut: [], leftOutCount: 0 } }));
       }
@@ -175,8 +175,8 @@ describe('Designer Home with a model that cannot build', () => {
 });
 
 describe('sending from Designer Home', () => {
-  it('starts from a site template of the project: the box says so, and the session is made first, then the template, then the message that names it', async () => {
-    siteTemplates = [{ name: 'harbor-bakery', usable: true }];
+  it('starts from an HTML site of the project: the box says so, and the session is made first, then the template, then the message that names it', async () => {
+    htmlSites = [{ name: 'harbor-bakery', usable: true }];
     const router = await renderHome();
     await waitFor(() => expect(box().disabled).toBe(false));
     await userEvent.click(await screen.findByRole('button', { name: 'Start from it' }));

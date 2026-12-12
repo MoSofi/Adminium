@@ -1,0 +1,568 @@
+{
+  "app": "hotel",
+  "contract": "1.3",
+  "kit": "1.2",
+  "container": "house",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "house",
+      "name": "House",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "soft",
+      "name": "Soft",
+      "author": "the Hotel Reservations authors"
+    },
+    {
+      "id": "postcard",
+      "name": "Postcard",
+      "author": "the Hotel Reservations authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "11px",
+  "routes": [
+    "home",
+    "rooms",
+    "find",
+    "account",
+    "giftcard",
+    "legal-notice",
+    "terms",
+    "privacy"
+  ],
+  "pages": {
+    "prefix": "/pages/"
+  },
+  "icons": [
+    "app-window",
+    "arrow-left",
+    "arrow-left-right",
+    "arrow-right",
+    "badge-check",
+    "ban",
+    "bath",
+    "bed",
+    "bed-double",
+    "bed-single",
+    "beer",
+    "bell",
+    "bird",
+    "book-open",
+    "calendar",
+    "calendar-check",
+    "calendar-days",
+    "calendar-plus",
+    "calendar-range",
+    "calendar-search",
+    "calendar-x",
+    "car",
+    "car-front",
+    "check",
+    "chevron-down",
+    "chevron-up",
+    "circle",
+    "circle-alert",
+    "circle-check",
+    "clock",
+    "clock-alert",
+    "coffee",
+    "concierge-bell",
+    "copy",
+    "croissant",
+    "dog",
+    "door-closed",
+    "door-open",
+    "ellipsis",
+    "file-x",
+    "flask-conical",
+    "footprints",
+    "gift",
+    "globe",
+    "grid-3x3",
+    "hourglass",
+    "house",
+    "info",
+    "key-round",
+    "lamp-desk",
+    "languages",
+    "layout-dashboard",
+    "link",
+    "list",
+    "loader-circle",
+    "lock",
+    "log-in",
+    "log-out",
+    "mail",
+    "mail-open",
+    "map-pin",
+    "menu",
+    "message-square-text",
+    "monitor-smartphone",
+    "moon",
+    "notebook-pen",
+    "pencil",
+    "pencil-line",
+    "phone",
+    "plus",
+    "printer",
+    "receipt-text",
+    "refresh-cw",
+    "rotate-ccw",
+    "sandwich",
+    "scale",
+    "search",
+    "shield-check",
+    "shirt",
+    "shower-head",
+    "sofa",
+    "sparkles",
+    "spray-can",
+    "square-pen",
+    "sun",
+    "sunrise",
+    "tag",
+    "timer-off",
+    "train-front",
+    "trash-2",
+    "trees",
+    "triangle-alert",
+    "undo-2",
+    "unplug",
+    "user-round",
+    "user-x",
+    "wallet",
+    "washing-machine",
+    "waves",
+    "wifi",
+    "wifi-off",
+    "wine",
+    "wrench",
+    "x"
+  ],
+  "hosts": {
+    "nav": {},
+    "theme": {},
+    "account": {},
+    "check": {},
+    "language": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "hosts": [
+        "nav",
+        "theme",
+        "account",
+        "check"
+      ],
+      "requiredHosts": [
+        [
+          "nav"
+        ],
+        [
+          "theme"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text"
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          },
+          "optional": true
+        },
+        "social": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      "hosts": [
+        "language",
+        "theme"
+      ],
+      "requiredHosts": [
+        [
+          "language"
+        ]
+      ]
+    },
+    "home.hero": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "sub": {
+          "kind": "text"
+        },
+        "mark": {
+          "kind": "text"
+        },
+        "since": {
+          "kind": "figure",
+          "optional": true
+        }
+      },
+      "hosts": [
+        "check"
+      ]
+    },
+    "home.story": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "kinds": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "count": {
+                "kind": "figure"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.morning": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "fromPrice": {
+          "kind": "figure",
+          "optional": true
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.visit": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "more": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.rooms": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "code": {
+                "kind": "figure"
+              },
+              "icon": {
+                "kind": "icon"
+              },
+              "sleepsLine": {
+                "kind": "text"
+              },
+              "sleeps": {
+                "kind": "text"
+              },
+              "long": {
+                "kind": "text"
+              },
+              "countLine": {
+                "kind": "text"
+              },
+              "count": {
+                "kind": "figure"
+              },
+              "floors": {
+                "kind": "text"
+              },
+              "numbers": {
+                "kind": "figure"
+              },
+              "fromPrice": {
+                "kind": "figure"
+              },
+              "fromNote": {
+                "kind": "text"
+              },
+              "has": {
+                "kind": "list",
+                "of": {
+                  "kind": "object",
+                  "props": {
+                    "label": {
+                      "kind": "text"
+                    },
+                    "icon": {
+                      "kind": "icon"
+                    }
+                  }
+                }
+              },
+              "openNote": {
+                "kind": "text",
+                "optional": true
+              }
+            }
+          }
+        },
+        "all": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title",
+        "look"
+      ]
+    },
+    "room.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            },
+            "code": {
+              "kind": "figure"
+            },
+            "icon": {
+              "kind": "icon"
+            },
+            "sleepsLine": {
+              "kind": "text"
+            },
+            "sleeps": {
+              "kind": "text"
+            },
+            "long": {
+              "kind": "text"
+            },
+            "countLine": {
+              "kind": "text"
+            },
+            "count": {
+              "kind": "figure"
+            },
+            "floors": {
+              "kind": "text"
+            },
+            "numbers": {
+              "kind": "figure"
+            },
+            "fromPrice": {
+              "kind": "figure"
+            },
+            "fromNote": {
+              "kind": "text"
+            },
+            "has": {
+              "kind": "list",
+              "of": {
+                "kind": "object",
+                "props": {
+                  "label": {
+                    "kind": "text"
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  }
+                }
+              }
+            },
+            "openNote": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "look"
+      ],
+      "reusable": true
+    }
+  },
+  "screens": {
+    "rules": [
+      "results",
+      "type",
+      "reserve",
+      "conf",
+      "signin",
+      "list",
+      "one",
+      "giftcard",
+      "legal",
+      "gate"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#wh-main"
+  ]
+}

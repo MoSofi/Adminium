@@ -8,6 +8,12 @@
 | `references/guides/public-access--origins.md` | Origins | 853 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
 | `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
+| `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
+| `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
+| `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
+| `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 3100 |
+| `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/maps--overview.md` | Maps, places and routes | 367 |
 | `references/guides/maps--what-works-with-nothing-set-up.md` | What works with nothing set up | 842 |
 | `references/guides/maps--the-map-server.md` | The map server | 1337 |
@@ -45,3 +51,12 @@
 | `references/guides/guest-uploads--tiff-and-svg.md` | TIFF and SVG | 629 |
 | `references/guides/guest-uploads--the-owner-s-limits.md` | The owner's limits | 1052 |
 | `references/guides/guest-uploads--related.md` | Related | 476 |
+| `references/guides/package-words--overview.md` | A package's words | 727 |
+| `references/guides/package-words--the-folder.md` | The folder | 1294 |
+| `references/guides/package-words--the-parts.md` | The parts | 1545 |
+| `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
+| `references/guides/package-words--check-it.md` | Check it | 440 |
+| `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1572 |
+| `references/guides/package-words--locked-words.md` | Locked words | 642 |
+| `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |
+| `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1204 |

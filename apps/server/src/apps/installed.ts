@@ -48,6 +48,7 @@ import { compareSemver } from '@adminium/manifest';
 
 import { createAppFiles, type AppFiles } from './app-files.js';
 import type { AppStore } from './store.js';
+import { SITE_FOLDER, isSiteApp } from '../sites/document.js';
 
 /** One installed app, as the meta row names it. */
 export interface InstalledAppRef {
@@ -55,6 +56,12 @@ export interface InstalledAppRef {
   version: string;
   /** The manifest row's status; an `installing` row is not served. Absent = installed. */
   status?: string;
+  /**
+   * The owner's own build of the customer side (`apps/forks.ts`): served in
+   * place of the package's `customer/`, under the same mount. Absent: the
+   * package's own.
+   */
+  customerRoot?: string;
 }
 
 /**
@@ -74,10 +81,15 @@ export function surfacesOfInstalled(files: Pick<AppFiles, 'dirFor'>, ref: Instal
 
   const found: HostedSurface[] = [];
   for (const side of SURFACE_SIDES) {
-    const root = join(dir, side);
+    const root = side === 'customer' && ref.customerRoot !== undefined ? ref.customerRoot : join(dir, side);
     // The `index.html` test, not a directory test — the same rule discovery
     // uses: an empty `customer/` must not register a mount that 404s.
-    if (!existsSync(join(root, 'index.html'))) continue;
+    if (!existsSync(join(root, 'index.html'))) {
+      // A site app's customer side has no folder of its own: the engine draws its site there.
+      if (side === 'customer' && ref.customerRoot === undefined && isSiteApp(dir))
+        found.push({ appKey: ref.key, side, root: join(dir, SITE_FOLDER), prefix: `${SURFACES_URL_ROOT}/${ref.key}/${side}`, manifest: null, site: true });
+      continue;
+    }
 
     let manifest = null;
     const manifestPath = join(root, 'surface.json');

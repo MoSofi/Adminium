@@ -36,7 +36,7 @@ import {
   type DesktopConfigPort,
 } from './index.js';
 import type { ProbeResult } from './lan.js';
-import type { MenuHandlers, MenuTranslate } from './menu.js';
+import { EN_US_MENU_LABELS, type MenuHandlers, type MenuTranslate } from './menu.js';
 import { realFolderDeps } from './projects.js';
 import type {
   CreateServerManagerOptions,
@@ -489,6 +489,97 @@ describe('extractFileArgument', () => {
     expect(extractFileArgument(['/x/Adminium', '/Users/ava/BACKUP.ZIP'])).toBe(
       '/Users/ava/BACKUP.ZIP',
     );
+  });
+
+  it('never reads an adminium: link as a file, whatever it ends with', () => {
+    expect(extractFileArgument(['Adminium.exe', '--', 'adminium://template/template-pizza@1.0.0/backup.zip'])).toBeNull();
+    expect(extractFileArgument(['Adminium.exe', 'ADMINIUM:x.sqlite', '/Users/ava/shop.db'])).toBe('/Users/ava/shop.db');
+  });
+});
+
+// ─── adminium:// template links ──────────────────────────────────────────────
+
+describe('adminium:// template links', () => {
+  const LINK = 'adminium://template/template-pizza@1.0.0';
+  /** The link ports as a recorder. The classic server is no project in the Designer, so a taken link is answered with how to open one. */
+  const links = () => {
+    const asked: string[] = [];
+    const log: string[] = [];
+    const refuse = (): Promise<never> => Promise.reject(new Error('not asked on the classic server'));
+    return {
+      asked,
+      log,
+      dep: {
+        transport: { lookup: refuse, remix: refuse },
+        ask: (options: { detail: string }) => {
+          asked.push(options.detail);
+          return Promise.resolve(0);
+        },
+        log: (line: string) => log.push(line),
+      },
+    };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('takes a Windows launch link after --, never as a file, once the app can ask', async () => {
+    const h = harness({ platform: 'win32', argv: ['C:\\Adminium\\Adminium.exe', '--', LINK] });
+    const l = links();
+    await createDesktopApp({ ...h.deps, templateLinks: l.dep }).start();
+    await settle();
+    expect(l.asked).toEqual([EN_US_MENU_LABELS['remix.openProject']]);
+    expect(h.calls.some((call) => call.startsWith('backup.restoreFrom') || call.startsWith('handleFileArgument'))).toBe(false);
+  });
+
+  it('refuses a second instance\'s link ending .zip or followed by a switch, and restores nothing', async () => {
+    const h = harness({ platform: 'linux' });
+    const l = links();
+    await createDesktopApp({ ...h.deps, templateLinks: l.dep }).start();
+    h.fireSecondInstance(['/opt/Adminium/adminium', '--', `${LINK}/backup.zip`]);
+    h.fireSecondInstance(['/opt/Adminium/adminium', '--', LINK, '--gpu-launcher=calc']);
+    h.fireSecondInstance(['/opt/Adminium/adminium', LINK]);
+    await settle();
+    expect(l.asked).toEqual([]);
+    expect(l.log.filter((line) => line.includes('refused'))).toHaveLength(3);
+    expect(h.calls.some((call) => call.startsWith('backup.restoreFrom') || call.startsWith('handleFileArgument'))).toBe(false);
+    // The one well-formed link is taken.
+    h.fireSecondInstance(['/opt/Adminium/adminium', '--', LINK]);
+    await settle();
+    expect(l.asked).toHaveLength(1);
+  });
+
+  it('holds a macOS open-url that comes before the app is ready, and asks after', async () => {
+    const h = harness();
+    const l = links();
+    const opened: { handler?: (url: string) => void } = {};
+    const app = createDesktopApp({
+      ...h.deps,
+      host: {
+        ...h.deps.host,
+        onOpenUrl: (handler) => {
+          opened.handler = handler;
+        },
+      },
+      templateLinks: l.dep,
+    });
+    const started = app.start();
+    expect(opened.handler).toBeDefined();
+    opened.handler?.(LINK);
+    opened.handler?.('adminium://template/template-pizza@1.0.0/backup.zip');
+    expect(l.asked).toEqual([]);
+    await started;
+    await settle();
+    expect(l.asked).toEqual([EN_US_MENU_LABELS['remix.openProject']]);
+    expect(l.log.some((line) => line.includes('refused'))).toBe(true);
+  });
+
+  it('drops every link when the shell gave no way to ask', async () => {
+    const h = harness({ platform: 'win32', argv: ['Adminium.exe', '--', LINK] });
+    await createDesktopApp(h.deps).start();
+    expect(h.calls.some((call) => call.startsWith('backup.restoreFrom') || call.startsWith('handleFileArgument'))).toBe(false);
+  });
+
+  it('lands the window on the new Designer session', () => {
+    expect(projectUrl({ port: 4700, mode: 'design', token: null, to: '/design/ses_1' })).toBe('http://127.0.0.1:4700/design/ses_1');
   });
 });
 
@@ -1898,7 +1989,7 @@ describe('createDesktopApp opening a project folder', () => {
   it('a build with none of the optional folders and no updater still opens the project', async () => {
     const p = projectHarness();
     const bare: DesktopBootDeps = { ...p.deps, createUpdateManager: () => null };
-    for (const name of ['staticRoot', 'bundledAddOnsDir', 'bundledAppsDir', 'projectEnv', 'projectPrograms'] as const) Reflect.deleteProperty(bare, name);
+    for (const name of ['staticRoot', 'bundledAddOnsDir', 'bundledAppsDir', 'bundledTemplatesDir', 'projectEnv', 'projectPrograms'] as const) Reflect.deleteProperty(bare, name);
     await createDesktopApp(bare).start();
     expect(p.opts[0]).not.toHaveProperty('staticRoot');
     expect(p.opts[0]).not.toHaveProperty('inheritEnv');
@@ -2009,6 +2100,27 @@ describe('createDesktopApp opening on Start', () => {
     handlers?.checkForUpdates?.();
     expect(made).toBe(1);
     expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it('"Update Adminium" on Start is answered in the same dialog as the menu check, never by a bare check', async () => {
+    const s = startHarness();
+    const check = vi.fn<AboutDialogs['checkForUpdates']>(() => Promise.resolve());
+    const bare = vi.fn(() => Promise.resolve({ status: 'none' as const }));
+    const deps: DesktopBootDeps = {
+      ...s.deps,
+      aboutDialogs: { about: () => Promise.resolve(), checkForUpdates: check },
+      createUpdateManager: (input) => {
+        const made = s.deps.createUpdateManager(input);
+        return made === null ? null : { ...made, checkForUpdates: bare };
+      },
+    };
+    void createDesktopApp(deps).start();
+    await settle();
+    expect(s.h.bridge()?.start?.()?.updateApp()).toBe(true);
+    expect(check).toHaveBeenCalledOnce();
+    // The dialog runs the check itself; the bare one, whose answer nobody on Start would see, is not called.
+    expect(bare).not.toHaveBeenCalled();
+    expect(check.mock.calls[0]?.[0].manager.checkForUpdates).toBe(bare);
   });
 
   it('File → "Open a project…" takes an export file to Start, and from an open project closes it first; never into it', async () => {

@@ -26,6 +26,7 @@ import { APPS_DIR } from '../project/apps/read-app.js';
 import { appKeyProblem } from '../project/apps/scaffold-app.js';
 import { SourceArchiveError, fetchSourceArchive, readSource, sourceArchiveUrl } from '../project/apps/source-archive.js';
 import { refuseOwnCode } from '../trial/own-code.js';
+import { keepOrigin } from './skin/offer.js';
 
 export type StartStepId = 'get' | 'make' | 'build';
 export interface StartStep {
@@ -247,6 +248,12 @@ export function createStarter(host: StarterHost): Starter {
           return fail('make', `The approval could not be kept: ${error instanceof Error ? error.message : String(error)}`);
         }
         if (commit !== null) keepCommit(host.root, app.repo, app.version, commit, host.log);
+        // Where the copy came from: the skins of that app are offered to it while its contract fits.
+        try {
+          keepOrigin(host.root, job.newKey, { app: app.key, version: app.version });
+        } catch (error) {
+          host.log('where a copy came from was not kept', error);
+        }
         unfinished.set(job.newKey, app.key);
         step('make').state = 'done';
       }

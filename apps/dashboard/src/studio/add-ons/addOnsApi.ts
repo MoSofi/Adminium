@@ -78,6 +78,12 @@ export interface AddOnDto {
    * package). Absent from an older server.
    */
   notLoaded?: { reason: string; contract: string | null }[];
+  /** Uploaded as a file under another publisher's name before uploads had to be `local`; absent otherwise. */
+  uploadedNotLocal?: true;
+  /** Held for the server operator's check: not served to visitors until it passes. Absent otherwise. */
+  review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
+  /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
+  skin?: { app: string; contract: string };
   connectionExpiresAt: number | null;
   attachments: AddOnAttachment[];
   slots: { slot: string; client: string; order: number }[];
@@ -181,6 +187,8 @@ export interface CatalogBrowse {
   onlineEnabled: boolean;
   /** The list is being fetched right now: the page reads again until it is not. */
   refreshing?: boolean;
+  /** Uploads the server's operator refused lately, with its words; their files are gone. */
+  refusedUploads?: { key: string; version: string; reason: string | null; decidedAt: number }[];
 }
 
 /** Mirrors `installPlanDto` — the consent dialog's document. */
@@ -280,6 +288,17 @@ export function connectionChoices(caught: unknown): ConnectionChoice[] | null {
     const { id, name } = (entry ?? {}) as { id?: unknown; name?: unknown };
     return typeof id === 'string' ? [{ id, name: typeof name === 'string' && name !== '' ? name : id }] : [];
   });
+}
+
+/** A skin package's state on each shop it is attached to. */
+export interface SkinState {
+  key: string;
+  wants: string;
+  shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[];
+}
+
+export function skinStateQuery(key: string) {
+  return queryOptions({ queryKey: ['add-ons', key, 'skin'], queryFn: () => api.get<SkinState>(`/api/v1/add-ons/${encodeURIComponent(key)}/skin`) });
 }
 
 /** The plan for a staged package, BEFORE anything is installed. */
@@ -439,6 +458,8 @@ export interface StagedPackage {
   integrity: string;
   /** Nobody vouches for the package: it is stored and installs, and the code it runs inside Adminium does not run. */
   providerWillNotRun?: true;
+  /** Held for the server operator's check: installable once it passes. */
+  review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
 }
 
 /**

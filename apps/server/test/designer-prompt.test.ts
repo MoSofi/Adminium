@@ -16,7 +16,9 @@ import { ASSISTANT_INPUT_TOKEN_LIMIT, estimateTokens, type RunMessage } from '@a
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDesignerTools } from '../src/designer/tools.js';
-import { ADDRESSES, appNow, asksOnlyForPhoneApp, createPrompt, toolTokens, MENTIONS_ADD_ON, MENTIONS_OWN_ROW, MENTIONS_PHONE_APP, MENTIONS_SCREENS, OWN_ROW_GUIDE, skillsFor, taskGuides, trimTranscript, WANTS_NO_SAMPLE_ROWS, WANTS_OWN_PICTURES } from '../src/designer/prompt.js';
+import { APP_LINES_MAX, offerAppTool } from '../src/designer/offer-app.js';
+import { TEMPLATE_LINES_MAX } from '../src/designer/site/prompt.js';
+import { ADDRESSES, appNow, asksOnlyForPhoneApp, createPrompt, fitOffers, toolTokens, MENTIONS_ADD_ON, MENTIONS_OWN_ROW, MENTIONS_PAGE_FORMAT, MENTIONS_PHONE_APP, MENTIONS_SCREENS, OWN_ROW_GUIDE, PAGE_FORMAT_GUIDE, skillsFor, taskGuides, trimTranscript, WANTS_NO_SAMPLE_ROWS, WANTS_OWN_PICTURES } from '../src/designer/prompt.js';
 import { scaffoldApp } from '../src/project/apps/scaffold-app.js';
 import { emptyFirstPreview, placeholderScreens, unopenedTables, unreadPersonalColumns } from '../src/designer/service.js';
 import type { DesignerSession } from '../src/designer/session-store.js';
@@ -82,6 +84,16 @@ describe('what the Designer’s model is told', () => {
     expect((await prompt(session({ target: 'web' }), nudged, { said: 'Add a page where a customer can track their order.' })).system).toContain(`===== ${OWN_ROW_GUIDE} =====`);
   });
 
+  it('puts the recipe for moving a copy to the site page format in front of the model when asked, and only then', async () => {
+    for (const asked of ['Move this copy to the new page format', 'move my copy please', 'Show my landing pages in the site format']) expect(MENTIONS_PAGE_FORMAT.test(asked), asked).toBe(true);
+    for (const asked of ['Make the page darker.', 'Add a landing page about our open day', 'copy this button']) expect(MENTIONS_PAGE_FORMAT.test(asked), asked).toBe(false);
+    const prompt = createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => 'openai-compatible' });
+    const about = await prompt(session({ target: 'web' }), [say('user', 'Move this copy to the new page format')]);
+    expect(about.system).toContain(`===== ${PAGE_FORMAT_GUIDE} =====`);
+    expect(about.system).toContain('readShopPage');
+    expect((await prompt(session({ target: 'web' }), [say('user', 'Make the buttons bigger.')])).system).not.toContain(PAGE_FORMAT_GUIDE.concat(' ====='));
+  });
+
   it('fits the smallest window with every skill a request can pull in, and leaves room to talk', async () => {
     const prompt = createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => 'openai-compatible' });
     const { system, messages } = await prompt(session({ target: 'web' }), [say('user', 'Make a repair desk, and use the Invoices add-on.')]);
@@ -124,6 +136,61 @@ describe('what the Designer’s model is told', () => {
     expect((await prompt(true)(session(), first, { tools: [] })).system).not.toContain('Ready-made apps');
     const offered: RunMessage[] = [...first, { role: 'assistant', content: [{ type: 'tool_call', id: 'c1', name: 'offer_app', input: { key: 'maker-shop' } }] }, { role: 'user', content: [{ type: 'tool_result', callId: 'c1', content: 'The person said no.' }] }];
     expect((await prompt(true)(session(), offered, { tools: [offer] })).system).not.toContain('Ready-made apps');
+  });
+
+  it('shows the site templates beside the published apps, both at their caps, and fits them into the room the smallest window leaves', async () => {
+    // As long as the catalogue lets a line be (a name of 80, a line of 160), as many as are ever shown, and more.
+    const words = (n: number, most: number): string => `${String(n)} ${'a shop that bakes bread and cakes for the street, '.repeat(6)}`.slice(0, most);
+    const apps = Array.from({ length: APP_LINES_MAX + 5 }, (_, n) => ({ key: `ready-made-app-${String(n)}`, name: words(n, 80), version: '1.0.0', line: words(n, 160), copyable: true }));
+    const templates = Array.from({ length: TEMPLATE_LINES_MAX + 5 }, (_, n) => ({ key: `template-bakery-${String(n)}`, name: words(n, 80), line: words(n, 160) }));
+    const all = createDesignerTools({ root, version: APP_VERSION, designer: () => ({ store: { messages: () => [] } }) as never, skills: createSkills(), listAddOns: async () => [], mode: 'live' }, 'repairs');
+    const offer = offerAppTool({ listApps: async () => apps, needsName: () => true, allowed: async () => true, offered: () => false });
+    const tools = [...all, offer];
+    const asked = [say('user', 'A website for my bakery, and a way to take cake orders.')];
+    const prompt = (provider: 'ollama' | 'anthropic', unnamed = true) => createPrompt({ root, version: APP_VERSION, skills: createSkills(), providerOf: async () => provider, needsName: () => unnamed, listApps: async () => apps, listTemplates: async () => templates });
+
+    // A large window: each list at its cap, every line whole; the rest are never sent.
+    const large = (await prompt('anthropic')(session(), asked, { tools })).system;
+    expect(large).toContain('===== Ready-made apps =====');
+    expect(large).toContain('===== Site templates =====');
+    expect(large.indexOf('===== Site templates =====')).toBeLessThan(large.indexOf('===== The app now ====='));
+    expect(large).toContain(`ready-made-app-${String(APP_LINES_MAX - 1)} — ${words(APP_LINES_MAX - 1, 80)}: ${words(APP_LINES_MAX - 1, 160).trimEnd()}`);
+    expect(large).not.toContain(`ready-made-app-${String(APP_LINES_MAX)} — `);
+    expect(large).toContain(`template-bakery-${String(TEMPLATE_LINES_MAX - 1)} — `);
+    expect(large).not.toContain(`template-bakery-${String(TEMPLATE_LINES_MAX)} — `);
+
+    // Ollama's: both lists are said, in the room the rest leaves, and the request still leaves room to talk.
+    const { system } = await prompt('ollama')(session(), asked, { tools });
+    expect(system).toContain('===== Ready-made apps =====');
+    expect(system).toContain('===== Site templates =====');
+    expect(system).toContain('ready-made-app-0 — ');
+    expect(system).toContain('template-bakery-0 — ');
+    expect(estimateTokens(system) + toolTokens(tools)).toBeLessThanOrEqual(ASSISTANT_INPUT_TOKEN_LIMIT.ollama - 2000 - CONVERSATION_FLOOR);
+
+    // Named already, or the offer not among the turn's tools: no list of templates either.
+    expect((await prompt('ollama', false)(session(), asked, { tools })).system).not.toContain('Site templates');
+    expect((await prompt('ollama')(session(), asked, { tools: all })).system).not.toContain('Site templates');
+  });
+
+  it('fits the offer lists: whole when there is room, then shorter words, then fewer lines, then none', () => {
+    const apps = Array.from({ length: 50 }, (_, n) => ({ key: `app-${String(n)}`, name: 'N'.repeat(80), version: '1.0.0', line: 'L'.repeat(160), copyable: false }));
+    const templates = Array.from({ length: 30 }, (_, n) => ({ key: `tpl-${String(n)}`, name: 'T'.repeat(80), line: 'W'.repeat(160) }));
+    const count = (text: string, prefix: string): number => text.split('\n').filter((line) => line.startsWith(prefix)).length;
+    const whole = fitOffers(apps, templates, 1_000_000);
+    expect([count(whole.apps, 'app-'), count(whole.templates, 'tpl-')]).toEqual([APP_LINES_MAX, TEMPLATE_LINES_MAX]);
+    expect(whole.apps).toContain(`app-0 — ${'N'.repeat(80)}: ${'L'.repeat(160)}`);
+    const room = estimateTokens(`\n\n${whole.apps}\n\n${whole.templates}`);
+    // A little less room: every line kept, its words shorter.
+    const shorter = fitOffers(apps, templates, room - 500);
+    expect([count(shorter.apps, 'app-'), count(shorter.templates, 'tpl-')]).toEqual([APP_LINES_MAX, TEMPLATE_LINES_MAX]);
+    expect(shorter.apps).not.toContain('L'.repeat(160));
+    expect(estimateTokens(`\n\n${shorter.apps}\n\n${shorter.templates}`)).toBeLessThanOrEqual(room - 500);
+    // Much less: fewer lines, from both lists.
+    const fewer = fitOffers(apps, templates, 1500);
+    expect(count(fewer.apps, 'app-')).toBeLessThan(APP_LINES_MAX);
+    expect(count(fewer.templates, 'tpl-')).toBeLessThan(TEMPLATE_LINES_MAX);
+    expect(estimateTokens(`\n\n${fewer.apps}\n\n${fewer.templates}`)).toBeLessThanOrEqual(1500);
+    expect(fitOffers(apps, templates, 10)).toEqual({ apps: '', templates: '' });
   });
 
   it('sends what comes next to the buttons, never to a list in words', async () => {

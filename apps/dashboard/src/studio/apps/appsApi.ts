@@ -132,6 +132,8 @@ export interface InstalledApp {
   sides: InstalledAppSide[];
   /** The app has a phone app for customers: served to nobody, with a key of its own. Absent otherwise, and from an older server. */
   phone?: true;
+  /** A site app: its customer side is a site drawn from its published copy. Absent otherwise, and from an older server. */
+  site?: true;
   /** Who the manifest says made it; `local` is an app made on this install. Absent from an older server. */
   publisher?: { id: string; name: string };
   /**
@@ -191,6 +193,8 @@ export interface CatalogApp {
   needsNewerAdminium: { version: string; minAdminiumVersion: string } | null;
   /** A newer release on disk that cannot update the installed version in place (its `updatesFrom` leaves it out). */
   cannotUpdate?: { version: string; updatesFrom: string } | null;
+  /** The owner's own copy: `app` takes no update at all, `customer` serves the owner's customer screens. Absent from an older server. */
+  forked?: 'app' | 'customer' | null;
   /** `coming-soon`: listed by the site, nothing to download yet. */
   availability?: 'installable' | 'coming-soon' | undefined;
   /** The catalogue's icon, as SVG path data; null when only the disk knows the row. */
@@ -579,6 +583,10 @@ export interface EditableState {
   reason?: 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
   folder: string;
   installs?: number;
+  /** The app still takes its publisher's updates: the confirm says what stops. Absent from an older server. */
+  catalog?: true;
+  /** Its customer side takes a skin package: the confirm offers one first. */
+  skins?: true;
 }
 
 export const editableKey = (key: string, install: string | null = null) => ['app-editable', key, install] as const;
@@ -596,6 +604,70 @@ export function makeEditable(key: string, install: string | null = null): Promis
 }
 
 export { packProjectApp, packedFileUrl, type PackedAppFile } from '../../apps/appFilesApi.js';
+
+// ── An own copy ─────────────────────────────────────────────────────────────
+
+/** Why an own copy is not offered. Mirrors `FORK_REFUSALS` (`routes/apps/forks.ts`). */
+export type ForkRefusal = 'OFF_BY_OPERATOR' | 'FORK_SUPER_ADMIN' | 'FORK_SEVERAL_INSTALLS' | 'FORK_OWN_APP' | 'FORK_NO_CUSTOMER_SIDE' | 'FORK_UNFINISHED' | 'ALREADY_FORKED';
+export type ForkKind = 'app' | 'customer';
+
+/** One install's own copy: what is offered, what was made, and what the publisher released since. Mirrors `forkStateReply`. */
+export interface ForkState {
+  key: string;
+  /** The words to type: the app's name. */
+  name: string;
+  version: string;
+  offer: Record<ForkKind, { allowed: boolean; reason?: ForkRefusal }>;
+  app: { at: number; byLabel: string; version: string } | null;
+  customer: {
+    at: number;
+    byLabel: string;
+    version: string;
+    build: { at: number; byLabel: string; bytes: number; files: number; integrity: string; served: boolean } | null;
+  } | null;
+  changes: { version: string; line: string | null; security: boolean }[];
+  repo: string | null;
+}
+
+export const forkKey = (key: string, install: string | null = null) => ['app-fork', key, install] as const;
+
+export function forkQuery(key: string, install: string | null = null) {
+  return queryOptions({
+    queryKey: forkKey(key, install),
+    queryFn: () => api.get<ForkState>(`/api/v1/apps/${encodeURIComponent(key)}/fork`, installOptions(install)),
+  });
+}
+
+/** Make the copy: the whole app detached in place, or its customer screens. `confirm` is the app's name, typed. */
+export function makeFork(key: string, kind: ForkKind, confirm: string, install: string | null = null) {
+  return api.post<Pick<ForkState, 'key' | 'app' | 'customer'>>(`/api/v1/apps/${encodeURIComponent(key)}/fork`, { kind, confirm }, installOptions(install));
+}
+
+/**
+ * Upload the owner's build of the customer screens: the `.tgz` `npm pack`
+ * makes of a folder holding `customer/`. A raw body, as an app's upload is,
+ * with its own CSRF header.
+ */
+export async function uploadCustomerBuild(key: string, file: File | Blob, install: string | null = null): Promise<{ key: string; integrity: string; bytes: number; files: number }> {
+  const response = await fetch(`/api/v1/apps/${encodeURIComponent(key)}/fork/customer-build`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...csrfHeaders(), ...(installOptions(install)?.headers ?? {}) },
+    body: file,
+  });
+  const body = (await response.json().catch(() => null)) as ({ key: string; integrity: string; bytes: number; files: number } & { error?: { code?: unknown; message?: unknown; details?: unknown } }) | null;
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      typeof body?.error?.code === 'string' ? body.error.code : 'UPLOAD_FAILED',
+      typeof body?.error?.message === 'string' ? body.error.message : `Upload failed with status ${String(response.status)}.`,
+      null,
+      body?.error?.details,
+    );
+  }
+  if (body === null) throw new Error('The server returned nothing.');
+  return body;
+}
 
 // ── Sample data ─────────────────────────────────────────────────────────────
 
@@ -893,7 +965,8 @@ export interface AppInstallPlan {
     opensWithoutStaff?: string[];
     /** An update's check, for an app with a phone side: its phone app has a key, would be given one, or the operator took it back. */
     phoneKey?: 'held' | 'made' | 'withheld';
-    warnings: { code: string; message: string }[];
+    /** `reason`: `NO_EMAIL_CONFIRM` only, why the confirmation mail cannot go (`no-mail-server`, `not-https`, `network-off`, …). */
+    warnings: { code: string; message: string; reason?: string }[];
     /** Making the app's key needs the API keys permission. */
     canGrant: boolean;
   };
@@ -943,6 +1016,8 @@ export interface AppInstallPlan {
   peopleGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would make the accountant's leave report (`leave:@:report`). `added`, on an update's check: as above. */
   leaveReportGrants?: { role: string; roleName: string; added?: true }[];
+  /** The roles that would write and publish the install's legal texts (`legal:@:edit`). `added`, on an update's check: as above. */
+  legalGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would hold a right on the app's own labels, one entry per role and right. */
   shippingGrants?: { role: string; roleName: string; action: 'book' | 'cancel' | 'customs'; added?: true }[];
   /**
@@ -1090,12 +1165,12 @@ export interface PlannedAppTable {
   /** From an earlier install that used the table it found rather than making it. */
   adopted?: true;
   edits: {
-    kind: 'add-column' | 'widen' | 'set-identity' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link';
+    kind: 'add-column' | 'widen' | 'set-identity' | 'drop-not-null' | 'enum-values' | 'add-unique' | 'add-index' | 'add-link' | 'drop-unique';
     column: string;
     from?: string;
     to?: string;
     values?: string[];
-    /** `add-unique`: the columns it must be unique together with. */
+    /** `add-unique`: the columns it must be unique together with; `drop-unique`: the ones it no longer is. */
     with?: string[];
     /** `add-unique` of a set, `add-index`: the rule's own name. */
     name?: string;
@@ -1352,4 +1427,21 @@ export function fetchAppPartOpen(key: string, part: string, install: string | nu
 
 export function setAppPart(key: string, part: string, on: boolean, install: string | null = null): Promise<{ parts: AppPart[] }> {
   return api.put<{ parts: AppPart[] }>(`/api/v1/apps/${encodeURIComponent(key)}/parts/${encodeURIComponent(part)}`, { on }, installOptions(install));
+}
+
+/** What Studio says of a site app (`GET /api/v1/sites/:app`): whether it is published, what anyone can see, where its forms go. */
+export interface SiteFacts {
+  published: boolean;
+  rev: number | null;
+  anyone: { table: string; columns: string[] }[];
+  formsInto: { table: string }[];
+}
+
+export const siteFactsKey = (key: string) => ['site-facts', key] as const;
+
+export function siteFactsQuery(key: string) {
+  return queryOptions({
+    queryKey: siteFactsKey(key),
+    queryFn: () => api.get<SiteFacts>(`/api/v1/sites/${encodeURIComponent(key)}`),
+  });
 }

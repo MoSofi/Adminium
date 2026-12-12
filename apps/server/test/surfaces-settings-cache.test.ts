@@ -104,4 +104,22 @@ describe('the off switch in the settings store', () => {
     await forgetAppSurfaceSettings(db, { key: 'pos', slug: '' }, null);
     expect(await settingsRepo(db).get('surfaces.apps')).toEqual({ other: { name: 'Other' } });
   });
+
+  it('takes its coming-soon pages with it on uninstall, and no other install’s', async () => {
+    const db = await freshMeta();
+    await settingsRepo(db).set('surfaces.comingSoon', { pos: { main: { message: 'Soon' } }, 'pos~b': { main: {} } });
+    await forgetAppSurfaceSettings(db, { key: 'pos', slug: '' }, null);
+    expect(await settingsRepo(db).get('surfaces.comingSoon')).toEqual({ 'pos~b': { main: {} } });
+    await forgetAppSurfaceSettings(db, { key: 'pos', slug: 'b' }, null);
+    expect(await settingsRepo(db).get('surfaces.comingSoon')).toEqual({});
+  });
+
+  it('reads coming soon in the same refresh, and a save is seen once the cache is told', async () => {
+    const db = await freshMeta();
+    const cache = createSurfaceSettings({ meta: db });
+    expect((await cache.read()).comingSoon).toEqual({});
+    await settingsRepo(db).set('surfaces.comingSoon', { pos: { main: { opensOn: '2027-01-02' } } });
+    cache.invalidate();
+    expect((await cache.read()).comingSoon).toEqual({ pos: { main: { opensOn: '2027-01-02' } } });
+  });
 });

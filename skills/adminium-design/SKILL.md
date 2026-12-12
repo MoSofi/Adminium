@@ -14,10 +14,10 @@ Adminium: do not restyle them.
 
 ## A design the person brings
 
-An HTML template, a static site or a theme the person brings is the design: keep it and its CSS
+An HTML site or a theme the person brings is the design: keep it and its CSS
 exactly. Pick no style and write no new look. This page's advice on looks, the "AI design" list
 included, is not for it; "Every screen, every time" is. Keep the author's credit. The steps:
-`references/guides/from-a-template--*.md`.
+`references/guides/from-an-html-site--*.md`.
 
 ## Start from a style and a brief
 

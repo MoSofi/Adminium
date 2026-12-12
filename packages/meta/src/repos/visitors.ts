@@ -217,6 +217,28 @@ export function visitorsRepo(meta: MetaDb) {
     },
 
     /**
+     * A place where remembering visitors was turned off: the visits of those kinds go (of those installs alone, when
+     * given: an app's door is its installs'); the visitors wait for the sweep.
+     */
+    async deleteVisitsOfKinds(kinds: readonly string[], installIds?: readonly string[]): Promise<number> {
+      if (kinds.length === 0 || installIds?.length === 0) return 0;
+      let deleted = 0;
+      for (const part of installIds === undefined ? [undefined] : chunks(installIds, IN_BATCH)) {
+        let query = db.deleteFrom(visits).where('kind', 'in', [...kinds]);
+        if (part !== undefined) query = query.where('installId', 'in', [...part]);
+        deleted += affected((await query.executeTakeFirst()).numDeletedRows);
+      }
+      return deleted;
+    },
+
+    /** The installs that have visits of these kinds. */
+    async installsWithVisits(kinds: readonly string[]): Promise<string[]> {
+      if (kinds.length === 0) return [];
+      const rows = await db.selectFrom(visits).select('installId').distinct().where('kind', 'in', [...kinds]).execute();
+      return rows.map((row) => row.installId).sort();
+    },
+
+    /**
      * The daily sweep: every visit made before `before` (epoch ms), then
      * every visitor last seen before it with no visit left.
      */

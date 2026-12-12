@@ -172,7 +172,12 @@ export function parseSpots(text: string): { spots: SpotEntry[]; problems: string
 
 /** An app's spots, in order; none when it has no `spots.json` or the file does not read. */
 export function readSpots(root: string, key: string): SpotEntry[] {
-  const file = join(appDir(root, key), ...SPOTS_FILE.split('/'));
+  return readSpotsIn(appDir(root, key));
+}
+
+/** The spots of the app whose folder this is (a project's app, or an installed one), as {@link readSpots}. */
+export function readSpotsIn(folder: string): SpotEntry[] {
+  const file = join(folder, ...SPOTS_FILE.split('/'));
   if (!existsSync(file)) return [];
   try {
     return parseSpots(readFileSync(file, 'utf8')).spots;
@@ -224,34 +229,38 @@ export function readCredits(root: string, key: string): PictureCredit[] {
   const file = join(appDir(root, key), ...CREDITS_FILE.split('/'));
   if (!existsSync(file)) return [];
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw.flatMap((entry: unknown): PictureCredit[] => {
-      if (entry === null || typeof entry !== 'object') return [];
-      const line = entry as Record<string, unknown>;
-      const text = (name: string, most: number): string => plainWords(line[name], most);
-      const https = (name: string): string => (typeof line[name] === 'string' && /^https:\/\/[^\s"'<>]{1,1000}$/.test(line[name]) ? line[name] : '');
-      const file = typeof line['file'] === 'string' ? line['file'] : '';
-      if (file === '' || file.length > 1000) return [];
-      return [
-        {
-          file,
-          title: text('title', 120),
-          creator: text('creator', 80),
-          creatorUrl: https('creatorUrl'),
-          licence: text('licence', 40),
-          licenceUrl: https('licenceUrl'),
-          source: text('source', 40),
-          page: https('page'),
-          ...(isLicenceCode(line['licenceCode']) ? { licenceCode: line['licenceCode'] } : {}),
-          // A made picture's words: kept for "make again", never drawn on a page.
-          ...(typeof line['words'] === 'string' && line['words'] !== '' ? { words: text('words', 600) } : {}),
-        },
-      ];
-    });
+    return creditsFromJson(JSON.parse(readFileSync(file, 'utf8')) as unknown);
   } catch {
     return [];
   }
+}
+
+/** A credits list as read (`CREDITS.json` parsed), cleaned line by line; none when it is not a list. */
+export function creditsFromJson(raw: unknown): PictureCredit[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry: unknown): PictureCredit[] => {
+    if (entry === null || typeof entry !== 'object') return [];
+    const line = entry as Record<string, unknown>;
+    const text = (name: string, most: number): string => plainWords(line[name], most);
+    const https = (name: string): string => (typeof line[name] === 'string' && /^https:\/\/[^\s"'<>]{1,1000}$/.test(line[name]) ? line[name] : '');
+    const file = typeof line['file'] === 'string' ? line['file'] : '';
+    if (file === '' || file.length > 1000) return [];
+    return [
+      {
+        file,
+        title: text('title', 120),
+        creator: text('creator', 80),
+        creatorUrl: https('creatorUrl'),
+        licence: text('licence', 40),
+        licenceUrl: https('licenceUrl'),
+        source: text('source', 40),
+        page: https('page'),
+        ...(isLicenceCode(line['licenceCode']) ? { licenceCode: line['licenceCode'] } : {}),
+        // A made picture's words: kept for "make again", never drawn on a page.
+        ...(typeof line['words'] === 'string' && line['words'] !== '' ? { words: text('words', 600) } : {}),
+      },
+    ];
+  });
 }
 
 export function writeCredits(root: string, key: string, credits: readonly PictureCredit[]): void {
@@ -265,9 +274,14 @@ export function writeCredits(root: string, key: string, credits: readonly Pictur
  * bytes are a PNG, JPEG, WebP or GIF. Null for anything else.
  */
 export function readPictureFile(root: string, key: string, path: unknown, under: string = PICTURES_DIR): { path: string; absolute: string; bytes: Buffer; mime: string } | null {
+  return readPictureIn(appDir(root, key), path, under);
+}
+
+/** A picture file of the app whose folder this is, read by the rules of {@link readPictureFile}. */
+export function readPictureIn(appFolder: string, path: unknown, under: string = PICTURES_DIR): { path: string; absolute: string; bytes: Buffer; mime: string } | null {
   const clean = cleanPicturePath(path);
   if (clean === null) return null;
-  const folder = join(appDir(root, key), ...under.split('/'));
+  const folder = join(appFolder, ...under.split('/'));
   const target = join(folder, ...clean.split('/'));
   try {
     if (!existsSync(target) || lstatSync(target).isSymbolicLink()) return null;
@@ -305,7 +319,7 @@ export function spotsFileProblem(root: string, key: string, text: string): strin
  *  - `spots.json` and `CREDITS.json`: the person fills spots from the picture
  *    dialog; the model names spots with `add_spots`;
  *  - `template-plan.json`: the plan the person approved;
- *  - `src/site/`: written by `use_site` alone.
+ *  - `src/site/`: written by `use_html_site` alone.
  */
 export function serverOwned(appKey: string, normal: string): string | null {
   const folded = normal.normalize('NFC').toLowerCase();
@@ -316,7 +330,7 @@ export function serverOwned(appKey: string, normal: string): string | null {
     return `${normal} is the person's: they fill the picture spots in the Pictures dialog, and the server writes it. Name a new spot with add_spots; put a picture the person attached in this message into a spot with fill_spot. Never write, edit or delete this file.`;
   }
   if (inside === 'template-plan.json') return `${normal} is the plan the person approved, written by the server. Never write, edit or delete it.`;
-  if (/(^|\/)src\/site\//.test(inside)) return `${normal} is the person's site template, as use_site wrote it: change it with use_site, never with a file tool.`;
+  if (/(^|\/)src\/site\//.test(inside)) return `${normal} is the person's HTML site, as use_html_site wrote it: change it with use_html_site, never with a file tool.`;
   return null;
 }
 

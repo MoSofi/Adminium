@@ -46,6 +46,7 @@ import {
   type MetaDb,
   TEXT_TEMPLATE_FALLBACK_LOCALE,
   textTemplatesRepo,
+  userPrefsRepo,
 } from '@adminium/meta';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
@@ -68,6 +69,7 @@ import { isAddressColumn, relatedTargets } from '../../automations/related.js';
 import { readViewForUser } from '../../crud/read-view.js';
 import { liveTemplateKeySet, templateFamilies } from '../../automations/templates.js';
 import { findStep, linkTargetOf, stepLookupOf, stepsOn } from '../../automations/add-on-steps.js';
+import { labelEdits, packageScope, withEdit } from '../../i18n/label-for.js';
 import { firstIncompleteNode, holdsAddOnStep, isOwnTable, requiredGrants, resolveRule, ruleWarnings, type RuleSteps } from '../../automations/validate.js';
 import type { AddOnInstalls } from '../../apps/table-ref.js';
 import { automationHashOf } from '../../apps/manifest-automations.js';
@@ -92,6 +94,7 @@ import {
 } from './schema.js';
 import { dayBoundsFor, DAY_MS } from './time.js';
 import type { TrialPolicy } from '../../trial/policy.js';
+import { triggerTableOf } from '../../automations/trigger-table.js';
 
 export interface AutomationsRoutesDeps {
   meta: MetaDb;
@@ -377,9 +380,9 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     });
   }
 
-  /** A schedule rule's first tick; record rules park at null. */
+  /** A schedule rule's first tick, and a figure rule's first check; record rules park at null. */
   function firstTick(trigger: Automation['trigger'], at: number): number | null {
-    return trigger.kind === 'schedule' ? nextTickFor(trigger.schedule, at) : null;
+    return trigger.kind === 'schedule' || trigger.kind === 'figure' ? nextTickFor(trigger.schedule, at) : null;
   }
 
   async function changed(): Promise<void> {
@@ -421,6 +424,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
       async (request) => {
         // Asked first: a workspace this person cannot see is not found, before any work.
         const inWorkspace = await shownInFilter(meta, request, 'email-template', request.query.workspaceId);
+        const reader = request.user === null || request.user === undefined ? 'en-US' : (await userPrefsRepo(meta).resolve(request.user.id)).locale;
         const connections = await manager.connections.list();
         const out: (typeof automationSourcesReply)['_output']['connections'] = [];
         for (const connection of connections) {
@@ -473,21 +477,23 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           }
           const steps = [];
           for (const installed of deps.installs === undefined ? [] : stepsOn(await deps.installs(), connection.id)) {
+            // The step's words as somebody here reworded them, in the reader's language.
+            const edits = await labelEdits(meta, packageScope('add-on', installed.addOn), installed.addOn, reader);
             steps.push({
               addOn: installed.addOn,
               addOnName: installed.addOnName,
               key: installed.step.key,
-              name: installed.step.name,
-              does: installed.step.does,
+              name: withEdit(edits, installed.step.name, reader),
+              does: withEdit(edits, installed.step.does, reader),
               table: installed.table,
               canCreate: installed.table !== null && (await request.can(`table:${connection.id}:${installed.table}:create`)),
               inputs: installed.step.inputs.map((input) => ({
                 key: input.key,
-                label: input.label,
+                label: withEdit(edits, input.label, reader),
                 kind: input.kind,
                 required: input.required === true,
-                ...(input.help === undefined ? {} : { help: input.help }),
-                ...(input.options === undefined ? {} : { options: input.options }),
+                ...(input.help === undefined ? {} : { help: withEdit(edits, input.help, reader) }),
+                ...(input.options === undefined ? {} : { options: input.options.map((option) => ({ ...option, label: withEdit(edits, option.label, reader), ...(option.help === undefined ? {} : { help: withEdit(edits, option.help, reader) }) })) }),
                 ...(input.table === undefined ? {} : { table: installed.inputTables[input.key] ?? null, tableKey: keyColumnOf(view, installed.inputTables[input.key] ?? null) }),
                 ...(input.table === undefined ? {} : { tableLabel: labelColumnOf(view, installed.inputTables[input.key] ?? null) }),
                 ...(input.by === undefined ? {} : { by: input.by }),
@@ -694,6 +700,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           at,
         );
         if (body.trigger !== undefined) await forgetSpellsIfChosenAnew(deps.meta, rule.id, rule.trigger, next.trigger);
+        // A figure rule changed, or switched on again after a pause, starts afresh: no side, no failures.
+        if (next.trigger.kind === 'figure' && ((body.trigger !== undefined && JSON.stringify(body.trigger) !== JSON.stringify(rule.trigger)) || (body.enabled === true && !rule.enabled))) await rules.resetFigure(rule.id);
         if (updated === null) throw new NotFoundError('No such rule.', { id: rule.id });
         await app.rbac.audit(request, {
           category: 'automation',
@@ -858,8 +866,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
     connectionId: string | null,
     chosen: string | undefined,
   ): Promise<{ ref: { connectionId: string; table: string; pk: Row; label: string } } | null> {
-    const tableId =
-      trigger.kind === 'record' ? trigger.table : (trigger.forEach?.table ?? null);
+    const tableId = triggerTableOf(trigger);
     if (tableId === null || connectionId === null) return null;
     const view = await loadSnapshotView(meta, connectionId);
     const table: ResolvedTable = view.table(tableId);

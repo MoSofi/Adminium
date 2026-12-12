@@ -452,6 +452,13 @@ export function extendedTables(
     if (table === undefined) continue;
     plain.set(table.id, [...(plain.get(table.id) ?? []), { name: entry.name, columns: [...entry.columns] }]);
   }
+  // Rules over several columns that come off, by the name the database keeps each under.
+  const unsets = new Map<string, Set<string>>();
+  for (const entry of edit.dropUniques ?? []) {
+    const table = find(entry.table);
+    if (table === undefined) continue;
+    unsets.set(table.id, (unsets.get(table.id) ?? new Set()).add(entry.name));
+  }
   // A table that only gains a link is compared against itself: the link is a relation, not a column.
   const linked = new Set<string>();
   for (const entry of edit.addForeignKeys ?? []) {
@@ -466,10 +473,10 @@ export function extendedTables(
     drops.set(table.id, [...(drops.get(table.id) ?? []), entry.column]);
   }
   const out = new Map<string, TableModel>();
-  for (const tableId of new Set([...drops.keys(), ...alters.keys(), ...adds.keys(), ...sets.keys(), ...plain.keys(), ...linked])) {
+  for (const tableId of new Set([...drops.keys(), ...alters.keys(), ...adds.keys(), ...sets.keys(), ...plain.keys(), ...linked, ...unsets.keys()])) {
     const found = actual.tables.find((t) => t.id === tableId);
     if (found === undefined) continue;
-    const table = tableWithDroppedColumns(found, drops.get(tableId) ?? []);
+    const table = tableWithDroppedColumns(withoutUniques(found, unsets.get(tableId) ?? new Set()), drops.get(tableId) ?? []);
     const uniqueAs = dialect === 'sqlite' ? 'index' : 'constraint';
     const altered = tableWithAlteredColumns(table, alters.get(tableId) ?? [], { dbTypeFor, uniqueAs });
     const added = tableWithAddedColumns(altered, adds.get(tableId) ?? [], {
@@ -481,6 +488,22 @@ export function extendedTables(
     out.set(tableId, withIndexes(withUniques(added, sets.get(tableId) ?? [], uniqueAs), plain.get(tableId) ?? []));
   }
   return out;
+}
+
+/**
+ * The table without the unique rules of these names: out of its constraints,
+ * and out of its indexes (the index Postgres and MySQL keep a constraint by,
+ * SQLite's `sqlite_autoindex_…`, or a unique index made on its own). On
+ * SQLite the rule is inline in the table, so the diff makes that a rebuild,
+ * built without it, every other index put back.
+ */
+function withoutUniques(table: TableModel, names: ReadonlySet<string>): TableModel {
+  if (names.size === 0) return table;
+  return {
+    ...table,
+    uniques: table.uniques.filter((unique) => unique.name === null || !names.has(unique.name)),
+    indexes: table.indexes.filter((index) => index.primary || !index.unique || !names.has(index.name)),
+  };
 }
 
 function indexDesired(

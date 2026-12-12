@@ -139,6 +139,17 @@ describe('assistantTurnV1 — the four moves', () => {
     if (parsed.ok) expect(parsed.turn.calls?.[0]?.step.icon).toBe(ASSISTANT_STEP_ICON_FALLBACK);
   });
 
+  it('reads a calls-only reply that leaves "say" out, instead of costing a repair round', () => {
+    // Live 2026-12-06: Sonnet 4.6 left `say` out of the first round of 6 questions of 6.
+    const { say: _said, ...withoutSay } = CALLS;
+    const parsed = parseAssistantTurn(JSON.stringify(withoutSay));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.turn.say).toBe('');
+      expect(parsed.turn.calls).toHaveLength(CALLS.calls.length);
+    }
+  });
+
   it('keeps the artefact open: the page, not this schema, owns the document format', () => {
     const odd = { ...RESULT, result: { ...RESULT.result, artefact: { anything: [1, { nested: true }] } } };
     expect(assistantTurnV1.safeParse(odd).success).toBe(true);

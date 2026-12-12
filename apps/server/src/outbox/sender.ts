@@ -119,7 +119,7 @@
  * refusal), and the sweep tries again a change that failed for another
  * reason, for a day after the send.
  */
-import { installOnConnection, installsOf } from '../installs/resolve.js';
+import { grantKeyOf, installOnConnection, installsOf } from '../installs/resolve.js';
 import { recordIsTable } from '../installs/table-id.js';
 import { guestBase as guestBaseOf, staffBase as staffBaseOf } from '../public-api/guest-base.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -153,7 +153,7 @@ import {
   type Outbox,
   type OutboxProducer,
 } from '@adminium/manifest';
-import { CUSTOMER_KEY_PURPOSE, addOnSettingsRepo, appOutboxesRepo, appTablesRepo, connectionTenantConfig, filesRepo, jobsRepo, overridesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type RecordRef } from '@adminium/meta';
+import { CUSTOMER_KEY_PURPOSE, MAIN_SURFACE, addOnSettingsRepo, rowSurfacesRepo, appOutboxesRepo, appTablesRepo, connectionTenantConfig, filesRepo, jobsRepo, overridesRepo, settingsRepo, textTemplatesRepo, usersRepo, type MetaDb, type RecordRef } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
@@ -163,6 +163,10 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant } from '../crud/capacity-guard.js';
 import { pkLabel } from '../crud/records.js';
 import { settingsRow } from '../crud/settings-row.js';
+import { storedIdentityOf } from '../legal/identity.js';
+import { installLegalVars, rowLegalVars } from '../legal/mail-vars.js';
+import { legalInstallOf, legalWordOf } from '../legal/store.js';
+import { shippedTemplateOf, withMustCarry } from './must-carry.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { rowPictures, type ReadRow } from './row-pictures.js';
 import type { Row } from '../crud/mask.js';
@@ -959,9 +963,27 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return marketingKit;
   };
 
-  /** Where an install's guest side lives: its own host, else the server's public address, else nowhere. */
-  async function guestBase(appKey: string, slug = ''): Promise<string | null> {
-    return guestBaseOf({ meta: deps.meta, hostFor: deps.hostFor }, appKey, slug);
+  /** Where an install's guest side lives: its own host, else the server's public address, else nowhere; of one customer surface, its primary host. */
+  async function guestBase(appKey: string, slug = '', surface: string = MAIN_SURFACE): Promise<string | null> {
+    return guestBaseOf({ meta: deps.meta, hostFor: deps.hostFor }, appKey, slug, surface);
+  }
+
+  /**
+   * The customer surface a message is about: the one the row its links name
+   * was made through (`adminium_row_surfaces`), the producer's own link
+   * first; surface one when none was recorded.
+   */
+  async function surfaceOfMessage(box: LiveOutbox, view: SnapshotView, outboxTable: string, row: Row, first?: string): Promise<string> {
+    const links = Object.entries(box.definition.links ?? {});
+    const ordered = [...links.filter(([, column]) => column === first), ...links.filter(([, column]) => column !== first)];
+    for (const [, column] of ordered) {
+      const value = row[column];
+      const tableId = referenced(view, outboxTable, column);
+      if (tableId === undefined || (typeof value !== 'string' && typeof value !== 'number')) continue;
+      const surface = await rowSurfacesRepo(deps.meta).surfaceOf({ connectionId: box.connectionId, tableRef: tableId, rowKey: String(value) });
+      if (surface !== null) return surface;
+    }
+    return MAIN_SURFACE;
   }
 
   /** The address slug of an outbox's install: `''` for the one with the bare addresses. */
@@ -1157,13 +1179,27 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       await put('practice', view.table(settings.table), record ?? {}, true);
       if (record !== undefined && settings.name !== undefined) practiceName = record[settings.name];
     }
+    // The install's own business as its owner wrote it in Studio › Legal texts, else its settings row's name.
+    const studioName = (await storedIdentityOf(deps.meta, box.row.manifestId))?.name?.trim();
     vars['appName'] =
-      typeof practiceName === 'string' && practiceName.trim() !== '' ? practiceName.trim() : String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+      studioName !== undefined && studioName !== ''
+        ? studioName
+        : typeof practiceName === 'string' && practiceName.trim() !== ''
+          ? practiceName.trim()
+          : String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+
+    // The legal texts each row it reads was placed under, and the install's own as published now (`legal/mail-vars.ts`).
+    for (const [prefix, { table, record }] of read) Object.assign(vars, await rowLegalVars(deps.meta, box.row.manifestId, prefix, table, record, vars, vars['appName']));
+    if (legalWordOf((await appFacts(box.row.manifestId)).manifest) !== null) {
+      const installed = await installsOf(deps.meta).findById(box.row.manifestId);
+      if (installed !== null) Object.assign(vars, await installLegalVars({ meta: deps.meta, dataFor: async () => db }, legalInstallOf(installed)));
+    }
 
     // No address to link to leaves the link out, rather than printing its placeholder.
     // The install's own addresses: a later install's guests and staff are at its slug.
     const slug = await slugOfInstall(box.row.manifestId);
-    const base = await guestBase(box.appKey, slug);
+    // The surface the row was made through: its own domain's links, never surface one's.
+    const base = await guestBase(box.appKey, slug, await surfaceOfMessage(box, view, ctx.outbox.id, row));
     const pages = box.definition.pages;
     vars['manage_url'] = base === null ? '' : `${base}${pages?.manage ?? '/'}`;
     vars['booking_url'] = base === null ? '' : `${base}${pages?.booking ?? '/'}`;
@@ -1448,7 +1484,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
    */
   async function signInLink(
     box: LiveOutbox,
-    ctx: { db: Kysely<SourceDatabase>; view: SnapshotView; now: number },
+    ctx: { db: Kysely<SourceDatabase>; view: SnapshotView; now: number; outbox: ResolvedTable },
     row: Row,
     to: string,
     addressed: Addressed | null,
@@ -1467,7 +1503,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const key = ctx.view.table(recipient.table).primaryKey[0];
     const id = key === undefined ? undefined : identity[key];
     if (key === undefined || (typeof id !== 'string' && typeof id !== 'number')) return none;
-    const base = await guestBase(box.appKey, await slugOfInstall(box.row.manifestId));
+    // The surface the message's row was made through: the link signs in there, on its own domain.
+    const surface = await surfaceOfMessage(box, ctx.view, ctx.outbox.id, row, producer?.link);
+    const base = await guestBase(box.appKey, await slugOfInstall(box.row.manifestId), surface);
     if (base === null) return none;
     const target = routeFor(box, (await appFacts(box.row.manifestId)).routes, row, producer);
     try {
@@ -1480,6 +1518,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         base,
         now: ctx.now,
         ...(target === undefined ? {} : { to: target }),
+        ...(surface === MAIN_SURFACE ? {} : { surface }),
       });
       return link === null ? none : { link, to: exact };
     } catch (error) {
@@ -1704,8 +1743,10 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const locale =
       (typeof language === 'string' && language !== '' ? negotiateLocale(language.replace(/_/g, '-')) : null) ?? (await recipientLocale(deps.meta, null));
     // The tell mail goes while its template is switched off: it is locked on while people are kept.
-    const template = tell !== null ? tell.template : await resolveEmailTemplate(deps.meta, templateKey, locale);
-    if (template === null) return { status: 'failed', error: 'The email is switched off, or has no text' };
+    const stored = tell !== null ? tell.template : await resolveEmailTemplate(deps.meta, templateKey, locale);
+    if (stored === null) return { status: 'failed', error: 'The email is switched off, or has no text' };
+    // A copy an operator edited still carries the blocks the app says every copy carries (`must-carry.ts`).
+    const template = tell !== null ? stored : withMustCarry(stored, shippedTemplateOf((await appFacts(box.row.manifestId)).manifest, templateKey, { key: box.appKey, slug: await slugOfInstall(box.row.manifestId) }), locale);
 
     // Marketing or service (the app's `outbox.classes`; an app built for an older Adminium says neither, and its mail is
     // service). Marketing mail skips the do-not-email list and those with no basis, and is refused while the sender is not
@@ -2270,8 +2311,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         messageKey: `app-outbox:${box.appKey}:${ctx.outbox.id}:${String(row[key])}`,
         claimKey: String(ctx.now),
         report: { app: box.appKey, connectionId: box.connectionId, table: ctx.outbox.id, pk: { [key]: row[key] as string | number }, sentAt: ctx.now },
-        // What the conversation with this number shows of it: never its words.
-        about: { app: box.appKey, template: ready.template },
+        // What the conversation with this number shows of it: never its words. Named by the install (`shop~b`), whose roles read it.
+        about: { app: grantKeyOf({ manifestKey: box.appKey, instanceSlug: await slugOfInstall(box.row.manifestId) }), template: ready.template },
       });
     } catch {
       deps.logger?.warn({ appKey: box.appKey, pk: row[key] }, 'an app text could not be queued');

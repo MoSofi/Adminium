@@ -179,7 +179,9 @@ describe('the shims export exactly what their lists promise', () => {
     expect(ADD_ON_APP_EXPORTS).toContain('DocumentPaymentPanel');
     // "Shown in": seven parts and three hooks, drawn by the host over the workspaces the person sees.
     for (const name of ['CurrentWorkspaceChip', 'HiddenHereNote', 'ShownInChips', 'ShownInControl', 'ShownInField', 'ShownInHeader', 'WorkspaceFilter', 'useShownInList', 'useShownInPicker', 'useShownInScope']) expect(ADD_ON_APP_EXPORTS).toContain(name);
-    expect(ADD_ON_APP_EXPORTS).toHaveLength(22);
+    // The landing canvas, drawn by the host for the Landing pages add-on.
+    expect(ADD_ON_APP_EXPORTS).toContain('LandingCanvas');
+    expect(ADD_ON_APP_EXPORTS).toHaveLength(23);
     // An older host has none: its type says so, so a page cannot render it unchecked.
     expectTypeOf<AddOnAppNamespace['DocumentPaymentPanel']>().toEqualTypeOf<ComponentType<AddOnDocumentPaymentPanelProps> | undefined>();
   });

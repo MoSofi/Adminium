@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "Aucun pied de page",
         "emptyBody": "Mentions légales, adresse et lien de désabonnement."
+      },
+      "visitorTiles": {
+        "description": "Ce que les visiteurs ont fait sur la période de la page, en une carte : vues, visiteurs, formulaires envoyés et vues de produits.",
+        "views": "Vues",
+        "visitors": "Visiteurs",
+        "formsSent": "Formulaires envoyés",
+        "productViews": "Vues de produits",
+        "about": "Environ",
+        "estimateLabel": "Pourquoi une estimation",
+        "estimateTitle": "Une estimation",
+        "estimateBody": "Les visiteurs différents sont comptés une fois par jour, sans cookie : ce nombre est proche mais pas exact. Une personne qui revient un autre jour compte de nouveau ce jour-là.",
+        "none": "Aucune visite pour l’instant",
+        "leftOut": "Les vues de produits sur des lignes dont vous ne lisez qu’une partie sont omises."
       }
     },
     "media": {
@@ -1653,6 +1666,10 @@ export default {
       "switchedOff": {
         "title": "Désactivé",
         "body": "Le rapport des absences par équipe est désactivé. Il peut être activé dans les Paramètres."
+      },
+      "tooNew": {
+        "title": "Mettez à jour pour voir ce chiffre",
+        "body": "Ce chiffre a été enregistré par une version plus récente d’Adminium. Rechargez la page ; si ce message reste, le serveur doit être mis à jour."
       }
     },
     "files": {
@@ -1689,6 +1706,11 @@ export default {
         "refused": "La photo n’a pas été gardée : {reason}",
         "removed": "Photo {n} retirée."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

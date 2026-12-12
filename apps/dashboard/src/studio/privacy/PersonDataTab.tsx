@@ -54,6 +54,7 @@ import {
   SearchX,
   Send,
   Trash2,
+  UserPlus,
   UserSearch,
   Workflow,
   type LucideIcon,
@@ -78,6 +79,7 @@ const ICONS: Record<SourceKind, LucideIcon> = {
   copy: Copy,
   outbox: Mail,
   consent: BadgeCheck,
+  'consent-confirmations': MailCheck,
   'stop-list': MailX,
   'campaign-mail': Send,
   'campaign-failures': MailWarning,
@@ -95,6 +97,7 @@ const ICONS: Record<SourceKind, LucideIcon> = {
   'chat-messages': MessageSquare,
   'chat-choices': ListChecks,
   'page-visits': Eye,
+  'surface-invites': UserPlus,
   'found-people': UserSearch,
   'found-people-mail': MailCheck,
   'found-people-fields': FileCheck2,
@@ -111,6 +114,8 @@ function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app'>): strin
   switch (source.kind) {
     case 'consent':
       return t('studio:privacy.person.kind.consent', 'Consent history');
+    case 'consent-confirmations':
+      return t('studio:privacy.person.kind.consentConfirmations', 'Sign-ups confirmed by e-mail, or waiting for it');
     case 'stop-list':
       return t('studio:privacy.person.kind.stopList', 'Do-not-email list');
     case 'campaign-mail':
@@ -143,6 +148,8 @@ function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app'>): strin
       return t('studio:privacy.sources.visits', 'Pages they saw');
     case 'reviews':
       return t('studio:privacy.person.kind.reviews', 'Reviews');
+    case 'surface-invites':
+      return t('studio:privacy.person.kind.surfaceInvites', 'Invitations to customer surfaces');
     // A chat's tables always come with their own label: their words here are a floor, never met.
     case 'people':
     case 'copy':
@@ -164,7 +171,7 @@ function countOf(source: FoundSource): { pre: string; n: string; post: string } 
   const words =
     source.kind === 'people' || source.kind === 'copy'
       ? t('studio:privacy.person.rows', '{count, plural, one {# row} other {# rows}}', { count: source.count })
-      : source.kind === 'consent'
+      : source.kind === 'consent' || source.kind === 'consent-confirmations'
         ? t('studio:privacy.person.entries', '{count, plural, one {# entry} other {# entries}}', { count: source.count })
         : source.kind === 'form-answers'
           ? t('studio:privacy.person.answers', '{count, plural, one {# answer} other {# answers}}', { count: source.count })
@@ -178,6 +185,8 @@ function countOf(source: FoundSource): { pre: string; n: string; post: string } 
                   ? t('studio:privacy.person.chatMessages', '{count, plural, one {# message} other {# messages}}', { count: source.count })
                   : source.kind === 'reviews'
                     ? t('studio:privacy.person.reviews', '{count, plural, one {# review} other {# reviews}}', { count: source.count })
+                  : source.kind === 'surface-invites'
+                    ? t('studio:privacy.person.invitations', '{count, plural, one {# invitation} other {# invitations}}', { count: source.count })
                   : source.kind === 'page-visits'
                     ? t('studio:privacy.sources.visitsCount', '{count, plural, one {# page visit} other {# page visits}}', { count: source.count })
                     : new Intl.NumberFormat(locale()).format(source.count);

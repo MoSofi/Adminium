@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { installTestI18n } from '../../i18n/testing.js';
 import type { StepRow } from '../build/turns.js';
-import { addOnStepMessage, AppOfferCard, appsPagePath, KeepSpotCard, NeedsCard, NextSteps, PictureLines, PictureNote, PicturesButton, PicturesChip, PersonMessage, SavedChip, SpotsCard, StepsBlock, StyleChip } from './chat.js';
+import { addOnStepMessage, AppOfferCard, TemplateOfferCard, appsPagePath, KeepSpotCard, NeedsCard, NextSteps, PictureLines, PictureNote, PicturesButton, PicturesChip, PersonMessage, SavedChip, SpotsCard, StepsBlock, StyleChip } from './chat.js';
 
 let restore: () => void;
 beforeAll(() => {
@@ -201,6 +201,25 @@ describe('the spots card, the keep-it card and the lines', () => {
     cleanup();
     render(<PictureNote lines={[{ kind: 'note', note: 'placeholders', count: 3 }]} />);
     expect(screen.getByText(/placeholders/).textContent).toBe('The pictures are placeholders. Choose pictures from Pictures under this message.');
+  });
+});
+
+describe('a site template offered before an app is built', () => {
+  const card = { id: 'card_2', type: 'template' as const, key: 'template-pizzeria', version: '1.2.0', name: 'Pizzeria', author: 'Halden Studio', line: 'A pizza place, with its menu.' };
+
+  it('says the template in the server’s words, and takes a remix or a no; answered, no button is left', () => {
+    const onRemix = vi.fn();
+    const onSkip = vi.fn();
+    render(<TemplateOfferCard card={card} answered={false} busy={false} onRemix={onRemix} onSkip={onSkip} />);
+    expect(screen.getByRole('group', { name: 'There is a site template for this: Pizzeria' })).not.toBeNull();
+    expect(screen.getByText('by Halden Studio')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remix Pizzeria' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Build my own' }));
+    expect([onRemix.mock.calls.length, onSkip.mock.calls.length]).toEqual([1, 1]);
+    cleanup();
+    render(<TemplateOfferCard card={card} answered accepted busy={false} onRemix={vi.fn()} onSkip={vi.fn()} />);
+    expect(screen.getByText('You chose to remix Pizzeria.')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

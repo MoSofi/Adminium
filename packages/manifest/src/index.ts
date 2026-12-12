@@ -33,6 +33,7 @@ export {
   PHONE_KIND,
   PHONE_SIDE,
   FIRST_PARTY_PUBLISHER_ID,
+  LOCAL_KEY_PREFIX,
   LOCAL_PUBLISHER_ID,
   manifestSchema,
   appManifestSchema,
@@ -71,6 +72,8 @@ export {
   formsEntriesOf,
   chatOf,
   chatEntriesOf,
+  siteEntriesOf,
+  type SiteEntry,
   landingOf,
   leadsOf,
   decidedColumnsOf,
@@ -155,6 +158,8 @@ export {
   type ValidateManifestResult,
   type ValidateManifestOptions,
   type ManifestIssue,
+  TEMPLATE_CATEGORY,
+  TEMPLATE_KEY_PREFIX,
 } from './validate.js';
 
 export { BOOKING_WEEKDAYS, bookingSchema, type BookingRule } from './booking.js';
@@ -187,6 +192,7 @@ export {
 } from './mail-class.js';
 export {
   CONSENT_PURPOSES,
+  CONFIRM_BY_COUNTRY,
   COPY_HOLDS,
   FIRST_WORD_OF_NAME,
   KEPT_BY_LAW_REASONS,
@@ -208,6 +214,9 @@ export {
   type PeopleCopy,
   type PeopleAddOnCopy,
   isAddOnCopy,
+  copyChain,
+  COPY_CHAIN_MAX,
+  COPY_CHAIN_MIN,
   LINK_PATH,
   type PeopleEntry,
   type PublicConsent,
@@ -220,6 +229,27 @@ export {
   type PublicTextConsents,
 } from './people.js';
 export { shippingIssues, shippingOrderSchema, shippingSchema, type Shipping, type ShippingAddressColumns, type ShippingOrder } from './shipping.js';
+export {
+  LEGAL_EDIT_GRANT,
+  LEGAL_FLOOR,
+  LEGAL_TEXT_KINDS,
+  LEGAL_VERSION_ID_LENGTH,
+  LEGAL_VERSION_WRITTEN_ALONE,
+  legalIdentitySourceSchema,
+  legalImportSchema,
+  legalImportSource,
+  legalIssues,
+  legalSchema,
+  legalVersionColumns,
+  legalVersionEntryIssues,
+  legalVersionRuleSchema,
+  neededLegalKinds,
+  type Legal,
+  type LegalIdentitySource,
+  type LegalImport,
+  type LegalTextKind,
+  type LegalVersionRule,
+} from './legal.js';
 export {
   CALENDAR_GOOGLE_VARIABLE,
   CALENDAR_OUTLOOK_VARIABLE,
@@ -243,6 +273,7 @@ export {
   type TextTemplateVerdict,
 } from './text-messages.js';
 export { EXPIRE_DAYS_MAX, EXPIRE_DAYS_MIN, expireIssues, expireSchema, type Expire } from './expire.js';
+export { RETIRED_MAX, RETIRED_ROWS_MAX, retiredColumnSchema, retiredIssues, retiredLinkSchema, retiredSchema, type Retired, type RetiredColumn } from './retired.js';
 export { holdersIssues, holdersSchema, type Holders } from './holders.js';
 export {
   MODULE_DEFAULTS,
@@ -321,6 +352,7 @@ export {
   ROW_PICTURE_MAX_BYTES,
   ROW_PICTURE_TYPES,
   emailTemplateSchema,
+  mustCarryIssues,
   EMAIL_ATTACHMENTS_MAX,
   EMAIL_BRAND_MARKS,
   emailTemplateAttachmentSchema,
@@ -347,6 +379,7 @@ export {
   type PageView,
   type Provenance,
 } from './saved-apps.js';
+export { plainCreditWords, remixSchema, type Remix } from './remix.js';
 export {
   REQUIRED_APPS_MAX,
   appsBlockSchema,
@@ -396,7 +429,8 @@ export {
   tableSchemaIssue,
 } from './table-names.js';
 
-export { CHAT_ENTRY_WORDS, CHAT_KEY, CHAT_KEY_FLOOR, chatKeyReserved, DOOR_KEYS, doorKeysOf, FORMS_ENTRY_WORDS, FORMS_KEY, SELF_UNLOCK_MIN_LENGTH } from './public-access.js';
+export { TEMPLATE_ACCESS_KEYS, TEMPLATE_AUTOMATION_STEPS, TEMPLATE_MANIFEST_FIELDS, templateManifestIssues, type TemplateIssue, type TemplateIssueCode } from './template-manifest.js';
+export { CHAT_ENTRY_WORDS, CHAT_KEY, CHAT_KEY_FLOOR, chatKeyReserved, COUNTED_FLOOR, COUNTED_LABEL_MAX, DOOR_KEYS, doorKeysOf, FORMS_ENTRY_WORDS, FORMS_KEY, SELF_UNLOCK_MIN_LENGTH, SITE_ENTRY_WORDS, SITE_KEY, SITE_KEY_FLOOR, SITE_PAGE_MOST, siteKeyReserved, unservedKeysOf } from './public-access.js';
 export {
   ANSWER_INVITATION_COLUMN,
   FORMS_ANSWERS_MONTHS_COLUMN,
@@ -722,7 +756,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, SMS_WORDS_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, SMS_WORDS_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,

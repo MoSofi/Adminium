@@ -29,3 +29,33 @@ node scripts/geo/build-places.mjs <a scratch directory>
 
 The script's first lines describe the file's format. It is run by hand, never
 by CI or a release: this file is committed.
+
+## The country table
+
+`country-table.bin` places a visitor's address in a country, for the region
+rules of Studio › Privacy › Tracking and the Country measure. The
+address is read, turned into a country and dropped: it is never kept. Read by
+`apps/server/src/views/geo.ts`; its format is described in
+`apps/server/src/views/geo-table.ts`.
+
+| | |
+|---|---|
+| Source | [DB-IP](https://db-ip.com) "IP to Country Lite", `dbip-country-lite-2026-12.csv.gz` |
+| Month | 2026-12 |
+| Ranges | 711,225 in the source; 366,768 IPv4 and 344,530 IPv6 kept |
+| Countries | 250 |
+| Size | 5.65 MB |
+
+### Credit
+
+[IP Geolocation by DB-IP](https://db-ip.com). The data is licensed under the
+[Creative Commons Attribution 4.0 License](https://creativecommons.org/licenses/by/4.0/).
+It was reshaped for Adminium: neighbouring ranges of one country are folded
+into one, IPv6 is kept to its first 64 bits, and ranges of no country are left out.
+
+### Making it again
+
+```sh
+pnpm --filter @adminium/server build
+node scripts/geo/build-country-table.mjs <a scratch directory> [YYYY-MM]
+```

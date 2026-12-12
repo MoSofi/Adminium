@@ -137,7 +137,7 @@ files:
   - "!node_modules/@adminium/*/{vitest.config.ts,playwright.config.ts,eslint.config.js,openapi.json,a11y-baseline.json,tsconfig.json,tsconfig.build.json,*.tsbuildinfo,CHANGELOG.md,TRANSLATIONS.md}"
   # Sources, except the two packages whose `files` name some: the tokens' (CSS
   # read at run time) and the charts' one stylesheet.
-  - "!node_modules/@adminium/{server,ui,widgets,engine,meta,manifest,llm,i18n,schema-import,add-on-contracts,public-client,adapter-sqlite,adapter-postgres,adapter-mysql}/src{,/**}"
+  - "!node_modules/@adminium/{server,ui,widgets,engine,meta,manifest,llm,i18n,schema-import,add-on-contracts,public-client,legal-kit,skin-kit,site,adapter-sqlite,adapter-postgres,adapter-mysql}/src{,/**}"
   - "!node_modules/@adminium/charts/src/**/*.{ts,tsx}"
 
 # The npm a project is installed with: real files at <resources>/npm, where
@@ -152,6 +152,26 @@ afterPack: build/after-pack.cjs
 # `after-pack.cjs` stops the build when the archive does not hold it. 0.3.31
 # shipped without it.
 beforePack: build/before-pack.cjs
+
+# "OPEN IN ADMINIUM DESIGNER": a template's page on adminium.dev opens
+# `adminium://template/<key>@<version>` (src/main/template-link.ts). A web page
+# chooses that link, so the command line it arrives on puts it after `--`, where
+# Chromium reads no switch, and the app reads it only there.
+#   macOS   — this block becomes the bundle's CFBundleURLTypes; the link comes
+#             as an `open-url` event, never on the command line.
+#   Linux   — this block adds `x-scheme-handler/adminium` to the .desktop file's
+#             MimeType; `linux.executableArgs` below makes its Exec line
+#             `adminium -- %U`.
+#   Windows — electron-builder's NSIS target registers file associations only,
+#             never `protocols` (app-builder-lib 26: NsisTarget writes no URL
+#             keys), so `build/installer.nsh` registers the scheme itself as
+#             `"Adminium.exe" -- "%1"` and removes it on uninstall.
+protocols:
+  - name: Adminium template link
+    schemes: [adminium]
+
+nsis:
+  include: build/installer.nsh
 
 mac:
   category: public.app-category.developer-tools
@@ -212,6 +232,9 @@ linux:
   # Windows derive their binary from `productName` instead, which is why only the
   # Linux leg failed. This also fixes the command users actually type.
   executableName: adminium
+  # The Exec line `adminium -- %U`: an `adminium://` link, the only thing this
+  # entry is opened with, comes after `--` (see `protocols` above).
+  executableArgs: ["--", "%U"]
 
 # THE UPDATE FEED. electron-builder writes this block verbatim into the packaged
 # app's Contents/Resources/app-update.yml (it does so even under `--publish

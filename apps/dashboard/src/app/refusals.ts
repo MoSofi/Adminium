@@ -16,8 +16,11 @@ let words: RefusalWords | null = null;
 let loader: (() => Promise<{ install: () => Promise<void> }>) | null = null;
 
 /** A refusal said in the person's words. */
+/** The operator's check of uploaded packages: its refusals are said in the person's language too. */
+const PACKAGE_CHECK_CODES: ReadonlySet<string> = new Set(['SERVER_CODE_NOT_ALLOWED', 'UPLOAD_LIMIT_REACHED', 'PACKAGE_UNDER_REVIEW']);
+
 export const isRefusal = (code: string, details: unknown): boolean =>
-  code === 'OFF_BY_OPERATOR' || (code === 'RATE_LIMITED' && (details as { scope?: unknown } | null | undefined)?.scope === 'instance');
+  code === 'OFF_BY_OPERATOR' || PACKAGE_CHECK_CODES.has(code) || (code === 'RATE_LIMITED' && (details as { scope?: unknown } | null | undefined)?.scope === 'instance');
 
 export function setRefusalWords(next: RefusalWords | null): void {
   words = next;

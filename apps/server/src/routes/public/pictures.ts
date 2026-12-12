@@ -30,7 +30,7 @@
  */
 import { withOpenDoors } from '../../rbac/app-parts.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { SHIPPING_LABEL_FILE_KIND, filesRepo, publicKeysRepo, type DsnCrypto, type MetaDb } from '@adminium/meta';
+import { filesRepo, publicKeysRepo, type DsnCrypto, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { ConnectionManager } from '../../connections/manager.js';
@@ -43,7 +43,8 @@ import { combinePredicates } from '../../public-api/claim.js';
 import { hasVisitorReach, openPublishableKey } from '../../public-api/keys.js';
 import type { PublicRateLimiter, RateDecision } from '../../public-api/limiter.js';
 import { fileIdOf } from '../../public-api/private-file.js';
-import { createPictureCache, isPictureMime, matchesTag, pictureHeaders, PICTURE_MAX_BYTES, readCapped, type PictureMime } from '../../public-api/picture.js';
+import { createPictureCache } from '../../public-api/picture.js';
+import { pictureFileFits, sendPictureFile } from '../../public-api/picture-serve.js';
 import { createPictureStore } from '../../public-api/picture-store.js';
 import { mandatoryAt } from '../../public-api/relative-filters.js';
 import type { PublicKeyResolver, ResolvedKey } from '../../public-api/resolve.js';
@@ -183,78 +184,18 @@ export function registerPictures(app: FastifyInstance, deps: PictureDeps): void 
     if (fileIdOf(value) !== fileId) return none();
     // The file as it stands now: gone, moved to another connection, not a picture by its bytes, or too big — nothing.
     const file = await filesRepo(deps.meta).findById(fileId);
-    if (
-      file === null ||
-      file.kind === SHIPPING_LABEL_FILE_KIND ||
-      file.deletedAt !== null ||
-      file.entityConnectionId !== key.connectionId ||
-      // The row the file was attached to, and no other: a column made to name another row's file shows nothing.
-      file.entityTable !== table.id ||
-      file.entityId !== pkLabel(table, pk) ||
-      !isPictureMime(file.mime)
-    ) {
-      return none();
-    }
-    if (file.sizeBytes > PICTURE_MAX_BYTES) {
-      // Saved before its column was held to the public size (or through a door that is not a person's): said in the log, never to the visitor.
-      request.log.info({ fileId, sizeBytes: file.sizeBytes, maxBytes: PICTURE_MAX_BYTES }, 'a picture too large for the public was not served');
-      return none();
-    }
-    const storage = deps.storage;
-    if (storage === undefined || kept === null) return none();
-
-    // Seen already by this browser: said so before the whole key's count, and before the picture is opened.
-    let stored = null;
-    let tag = cache.tagOf(fileId);
-    if (tag === undefined) {
-      stored = await kept.head(file).catch(() => null);
-      if (stored !== null) {
-        tag = stored.etag;
-        cache.remember(fileId, tag);
-      }
-    }
-    if (tag !== undefined && matchesTag(request.headers['if-none-match'], tag)) {
-      reply.headers(pictureHeaders({ mime: file.mime as PictureMime, etag: tag }, column));
-      return reply.code(304).send();
-    }
-    const rung = deps.limiter.hitKey(key.keyId, 'picture');
-    if (!rung.allowed) return refused(rung);
-
-    // Cleaned before: streamed from its copy beside the file.
-    stored ??= await kept.head(file).catch(() => null);
-    const streamed = stored === null ? null : await kept.open(file, stored).catch(() => null);
-    if (stored !== null && streamed !== null) {
-      reply.headers(pictureHeaders(stored, column, streamed.length));
-      return reply.send(streamed.stream);
-    }
-
-    // Never cleaned (or its copy does not read back): cleaned now, kept, and served.
-    let picture;
-    try {
-      picture = await cache.clean(fileId, request.ip, async () => {
-        const opened = await storage.open(file);
-        return { bytes: await readCapped(opened.stream, PICTURE_MAX_BYTES), mime: file.mime };
-      });
-    } catch (error) {
-      request.log.info({ fileId, reason: error instanceof Error ? error.message : String(error) }, 'a picture was not served');
-      return none();
-    }
-    if (picture === null) {
-      reply.header('Retry-After', '1');
-      return deps.fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'Busy; try again in a moment.');
-    }
-    try {
-      await kept.save(file, picture);
-    } catch (error) {
-      // Served all the same; the next visitor cleans it again and tries once more to keep it.
-      request.log.warn({ fileId, err: error }, 'a cleaned picture could not be kept');
-    }
-    if (matchesTag(request.headers['if-none-match'], picture.etag)) {
-      reply.headers(pictureHeaders(picture, column));
-      return reply.code(304).send();
-    }
-    reply.headers(pictureHeaders(picture, column, picture.bytes.length));
-    return reply.send(picture.bytes);
+    if (!pictureFileFits(file, { connectionId: key.connectionId, tableId: table.id, entityId: pkLabel(table, pk) })) return none();
+    return sendPictureFile(request, reply, file, column, { storage: deps.storage, kept, cache }, {
+      none,
+      busy: () => {
+        reply.header('Retry-After', '1');
+        return deps.fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'Busy; try again in a moment.');
+      },
+      beforeOpen: () => {
+        const rung = deps.limiter.hitKey(key.keyId, 'picture');
+        return rung.allowed ? null : refused(rung);
+      },
+    });
   };
 
   app.options('/public/pictures/:keyId/:ref/:rowId/:column/:fileId', { schema: { hide: true } }, deps.preflight);

@@ -27,6 +27,7 @@
  *   `{ state: 'closed' | 'already' | 'dead' | 'unavailable' }`    with any status: a named survey's invitation
  *                                               answered already (409), its link not working (410)
  */
+import type { ServerWords } from './words.js';
 import type { FormDefinition, FormLanguage } from '@adminium/add-on-contracts/forms';
 
 export interface XBusiness {
@@ -60,14 +61,8 @@ export interface XInvitation {
   about: string | null;
 }
 
-/** "Per visitor", as the install's own page is told it: the banner's words in the page's language, and whether this browser said yes. */
-export interface XVisitor {
-  banner: { language: string; title: string; text: string; yes: string; no: string; version: string };
-  said: 'yes' | null;
-}
-
 export type XPage =
-  | { state: 'live'; business: XBusiness; accent: string; form: XForm; today: string; frameOrigins?: string[]; invitation?: XInvitation; visitor?: XVisitor }
+  | { state: 'live'; business: XBusiness; accent: string; form: XForm; today: string; frameOrigins?: string[]; invitation?: XInvitation; i18n?: ServerWords }
   | { state: 'closed' | 'unavailable' | 'already' | 'dead'; business: XBusiness; accent: string };
 
 export interface XChallenge {

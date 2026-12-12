@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { appTablesRepo, connectionTenantConfig, overridesRepo, realTableOf, snapshotsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, connectionTenantConfig, overridesRepo, realTableOf, settingsRepo, snapshotsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import type { DatabaseModel } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';
 
@@ -56,6 +56,12 @@ import { answerTeamFigures, type ShapedTeam } from '../../widget-data/team-figur
 import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
+import { capSqliteFigure, figureLimitOf, readFigure } from '../../widget-data/time-limit.js';
+import { answerVisitorFigures } from '../../widget-data/visitor-figures.js';
+import { answerCohort } from '../../widget-data/cohorts.js';
+import { answerFunnel } from '../../widget-data/funnels.js';
+import { answerInsights } from '../../widget-data/insights.js';
+import { readsCountedTable } from '../analytics/visitors.js';
 import {
   linkFiltersBody,
   linkFiltersReply,
@@ -165,18 +171,56 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
     }
     return word;
   }
+  /** How long one figure may run on its source (`analytics.queryMs`), read once a request however many cards a batch carries. */
+  const figureLimits = new WeakMap<FastifyRequest, Promise<number>>();
+  function figureLimit(request: FastifyRequest): Promise<number> {
+    let limit = figureLimits.get(request);
+    if (limit === undefined) {
+      limit = figureLimitOf(settingsRepo(meta));
+      figureLimits.set(request, limit);
+    }
+    return limit;
+  }
   /** A person signed in, who the people list answers; an API key is nobody and is told no name. */
   const namesPeople = (request: FastifyRequest): boolean => request.user?.id !== undefined && (request.apiKeyPrincipal === null || request.apiKeyPrincipal === undefined);
 
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
+    // Whether a reader sees a kind of visitor counts whose things are rows: V0's own rule.
+    const tableKindCheck = readsCountedTable(meta, app);
     async function runDescriptor(
       request: FastifyRequest,
       descriptor: QueryDescriptor,
       params: Record<string, unknown> | undefined,
     ): Promise<QueryOutcome> {
       const connectionId = descriptor.connectionId;
+      /*
+       * What strangers saw: answered from the visitor counts, never from a
+       * source (`widget-data/visitor-figures.ts`). The connection, when the
+       * board names one, is only whose clock the period is read on.
+       */
+      if (descriptor.kind === 'visitor-figures') {
+        if (connectionId !== '') await manager.mustFind(connectionId);
+        const timezone = connectionId === '' ? 'UTC' : ((await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC');
+        const shaped = await answerVisitorFigures({ descriptor, params: params ?? {}, request, meta, tableKindCheck, timezone, now: deps.now?.() ?? new Date() });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+      /*
+       * The board's figures that moved most: which, the nightly job chose;
+       * each line is this reader's own read of that card, or no line
+       * (`widget-data/insights.ts`).
+       */
+      if (descriptor.kind === 'insights') {
+        const shaped = await answerInsights({
+          descriptor,
+          meta,
+          now: deps.now?.().getTime() ?? Date.now(),
+          canView: async (pageId) => (await request.can(`page:${pageId}:view`)) || (await request.can('system:pages:manage')),
+          read: async (figure) => (await runDescriptor(request, figure, params)).result,
+        });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
       await manager.mustFind(connectionId);
       const locale = await readerLocale(request);
       // As this person reads it: a column their role does not show is refused by name, and never a card's.
@@ -358,6 +402,55 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         return { result: result.shaped, cached: false };
       }
 
+      /*
+       * Who comes back: the source's rows by the period of their first date,
+       * and the share seen again in a return table (`widget-data/cohorts.ts`).
+       * Over the rows this reader reaches of both tables; kept until either
+       * is written to.
+       */
+      if (descriptor.kind === 'cohort') {
+        const { db, dialect } = await manager.data(connectionId);
+        const tenant = await connectionTenantConfig(deps.meta, connectionId);
+        const { shaped, tables } = await answerCohort({
+          descriptor,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          timezone: tenant?.timezone ?? undefined,
+          now: deps.now?.() ?? new Date(),
+          reach: rowsCtx,
+          canReadTable: (tableId) => request.can(`table:${connectionId}:${tableId}:read`),
+          limitMs: await figureLimit(request),
+        });
+        cache.set(key, shaped as unknown as ShapedPayload, connectionId, table.id, [...tables, ...(rowsCtx === null ? [] : [table.id, ...tables].flatMap((id) => rowTestTables(view.model, id)))]);
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
+      /*
+       * How far rows get: a choice column's stages or a run of date columns,
+       * over the rows this reader reaches (`widget-data/funnels.ts`).
+       */
+      if (descriptor.kind === 'funnel') {
+        const { db, dialect } = await manager.data(connectionId);
+        const tenant = await connectionTenantConfig(deps.meta, connectionId);
+        const shaped = await answerFunnel({
+          descriptor,
+          params: params ?? {},
+          view,
+          table,
+          db,
+          dialect,
+          timezone: tenant?.timezone ?? undefined,
+          now: deps.now?.() ?? new Date(),
+          reach: rowsCtx,
+          limitMs: await figureLimit(request),
+        });
+        cache.set(key, shaped as unknown as ShapedPayload, connectionId, table.id, rowsCtx === null ? [] : rowTestTables(view.model, table.id));
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
       // Resolved here rather than in the compiler: whether each reached table
       // may be read is a question about THIS caller. A refused lookup degrades
       // to null + `_masked` rather than failing the widget (the CRUD rule).
@@ -405,15 +498,14 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         ...(rowsCtx === null ? {} : { rowTestFor }),
       });
 
+      // A percentile read by the scan on SQLite: refused above the heavy figures' rows, as it cannot be stopped.
+      if (compiled.percentileScan !== null) await capSqliteFigure(db, [compiled.table.id]);
       const startedAt = Date.now();
-      const rows = (await compiled.query.execute()) as Row[];
-      const priorRows =
-        compiled.prior === null ? undefined : ((await compiled.prior.execute()) as Row[]);
-      let total: number | undefined;
-      if (compiled.count !== null) {
-        const countRow = (await compiled.count.executeTakeFirst()) as { total?: unknown } | undefined;
-        total = toNumber(countRow?.total);
-      }
+      // The figure's own statements under its time limit (`widget-data/time-limit.ts`): stopped, it is "took too long", and nothing is kept.
+      const read = await readFigure(db, await figureLimit(request), compiled);
+      const rows = read.rows as Row[];
+      const priorRows = read.priorRows as Row[] | undefined;
+      const total = compiled.count === null ? undefined : toNumber(read.total);
       // What each foreign-key group is called, read like a lookup: this caller's read, this caller's mask.
       const groupLabels = await groupLabelsFor({
         path: descriptor.groupLabel,

@@ -822,7 +822,7 @@ describe('projections', () => {
 describe('domainOpsTrackDefinitions', () => {
   const byId = new Map(domainOpsTrackDefinitions.map((d) => [d.id, d]));
 
-  it('registers exactly the eighteen annex ops ids', () => {
+  it('registers exactly the eighteen annex ops ids and the visitor tiles', () => {
     expect([...byId.keys()].sort()).toEqual(
       [
         'api-keys-panel',
@@ -842,6 +842,7 @@ describe('domainOpsTrackDefinitions', () => {
         'testimonial-card',
         'trust-badges',
         'uptime-segment-bar',
+        'visitor-tiles',
         'webhook-endpoints-list',
       ].sort(),
     );

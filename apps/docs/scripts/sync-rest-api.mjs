@@ -44,11 +44,21 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  analytics:
+    'What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came ' +
+    'from, about how many different visitors each day had and the months kept forever; what is counted about them ' +
+    '(read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one ' +
+    'place’s history; and what one signed-in customer looked at, under the privacy people grant',
   leave:
     'One door to leave data on an app’s leave table: a request’s card for whoever has a part in it, deciding '+
     'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+
     'sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested '+
     'requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo)',
+  legal:
+    'The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), ' +
+    'per install beside the server’s own set: every scope you may write with what each shows and whose it is, ' +
+    'drafts, publishing as the next locked version, history, using the server’s text for the legal notice or ' +
+    'the privacy notice, the business the customers deal with, and the needed texts still empty',
   chat:
     'A website chat, for staff: whether its automatic answers can call an AI service and a question tried ' +
     'on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an ' +
@@ -77,7 +87,7 @@ const DESCRIPTIONS = {
     'against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), ' +
     'rename an older install’s tables to the app’s prefix, ' +
     'change one app’s settings, switch it off and on, set its domains and instances, ' +
-    'add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest',
+    'add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them',
   assistant:
     'The page assistant — open a session on a page, ask it something, read what the turn ' +
     'came back with, and act on the draft it proposed. Every route needs the assistant ' +
@@ -144,7 +154,7 @@ const DESCRIPTIONS = {
     'towns of up to 200 addresses at once, and the legs between 2 to 50 stops: straight-line ' +
     'estimates unless routes along roads are switched on in Settings → Maps',
   healthz: 'Liveness',
-  i18n: 'Runtime translations — locales, keys, bundles, import/export, format errors',
+  i18n: 'Runtime translations — locales, keys, bundles, import/export, format errors, and every package’s words per language and install (counts, the editor, approving drafts, copying to every install), filling a language with AI (the estimate, its runs, undo, the drafts customers see, each role’s limit), and Export for Adminium (a language’s changed words of one package, as a file to send back)',
   imports: 'CSV/spreadsheet imports — upload, dry run, run, error report',
   invoices:
     'Invoice templates and invoices — the documents, their language variations, the starters, ' +
@@ -152,7 +162,7 @@ const DESCRIPTIONS = {
   landing:
     'A landing pages add-on, for staff: a page drafted by Milo on the person’s own allowance (no rows, ' +
     'every block marked, never published); the live forms a Form block may show and the live pages a ' +
-    'form may end on; the name and steps of the rule a funnel names; a page’s own pictures; and what ' +
+    'form may end on; the name and steps of the rule a funnel names; what else is counted that a funnel may take as a step (a site’s pages, a counted table’s rows, marked clicks), with its counts per day; a page’s own pictures; and what ' +
     'the editor’s page settings say (reach, notice, the pages hosts and a page’s addresses). The ' +
     'install is named as the add-on kit names it: the X-Adminium-Install header, else ?connectionId=',
   ledgers:
@@ -201,6 +211,9 @@ const DESCRIPTIONS = {
   search: 'Cross-resource search for the command palette',
   surfaces: 'Hosted app surfaces — placement in the dashboard, and attaching your own domains',
   settings: 'Instance settings — defaults, branding, email, security, telemetry',
+  sites:
+    'A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone ' +
+    'may see on it, and the tables its forms write into',
   sms:
     'Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, ' +
     'Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and ' +
@@ -216,6 +229,8 @@ const DESCRIPTIONS = {
   system: 'Version and instance information',
   users: 'People on the server — invite, suspend, delete, assign roles',
   teams: 'Teams and who leads them: a lead reaches the rows of the people in the team',
+  templates:
+    'The templates list on adminium.dev — what Adminium Designer reads of a template before it offers a remix',
   workspaces:
     'Workspaces: named groups of the server’s databases, kept by whoever manages connections. A database may be ' +
     'in several workspaces or in none, and deleting a workspace leaves its databases where they are. Save workspace makes one app per database and downloads them as one file',

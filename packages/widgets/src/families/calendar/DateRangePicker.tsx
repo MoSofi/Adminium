@@ -12,6 +12,7 @@ import {
   daysBetween,
   firstJsWeekday,
   fmtDayNumber,
+  fmtFullDate,
   fmtMonthTitle,
   isInRange,
   isoDayKey,
@@ -249,7 +250,8 @@ export function DateRangePicker({
                   type="button"
                   role="gridcell"
                   key={cell.key}
-                  aria-label={cell.key}
+                  aria-label={fmtFullDate(tag, cell.date)}
+                  data-date={cell.key}
                   aria-selected={endpoint}
                   data-part="range-day"
                   data-endpoint={endpoint ? '' : undefined}

@@ -114,7 +114,7 @@
       "line": "Du kan lave et nyt projekt i en mappe inde i den.",
       "another": "Vælg en anden mappe",
       "make": "Lav et nyt projekt her",
-      "template": "Denne mappe indeholder en webskabelon. Det nye projekt laves inde i den, og skabelonen kopieres ind. Mappens egne filer ændres ikke."
+      "template": "Denne mappe indeholder et HTML-websted. Det nye projekt laves inde i den, og webstedet kopieres ind. Mappens egne filer ændres ikke."
     }
   },
   "key": {
@@ -173,7 +173,11 @@
       "line": "Det blev sidst åbnet med Adminium ‹{last}›. Denne computer har ‹{here}›.",
       "lineUnknown": "Det blev sidst åbnet med en nyere Adminium. Denne computer har ‹{here}›.",
       "update": "Opdater Adminium",
-      "looking": "Leder efter en nyere Adminium. Den tilbydes her, når den er fundet.",
+      "checking": "Leder efter en nyere Adminium. Svaret åbner i sit eget vindue.",
+      "downloading": "Henter den nyere Adminium… {percent} %",
+      "ready": "Den nyere Adminium er hentet. Genstart for at begynde at bruge den.",
+      "restart": "Genstart nu",
+      "failed": "Den nyere Adminium kunne ikke hentes. Prøv igen, eller hent den på adminium.dev.",
       "cannot": "Denne kopi af Adminium opdaterer ikke sig selv. Hent den nyeste på adminium.dev."
     },
     "running": {
@@ -255,7 +259,13 @@
     "updateRestart": "Genstart nu",
     "updateErrorTitle": "Der kunne ikke søges efter opdateringer",
     "updateErrorDetail": "Tjek din internetforbindelse, og prøv igen.",
-    "updateDownloadFailedTitle": "Opdateringen kunne ikke hentes"
+    "updateDownloadFailedTitle": "Opdateringen kunne ikke hentes",
+    "remixTitle": "Remix {template} af {author}?",
+    "remixDetail": "Udgivet af {author}, gennemgået og godkendt af Adminium. Remixet er din egen kopi i dette projekt.",
+    "remixYes": "Remix",
+    "remixNo": "Annuller",
+    "remixFailedTitle": "Skabelonen kunne ikke åbnes",
+    "remixOpenProject": "Åbn et projekt i Adminium Designer, og åbn så linket igen."
   },
   "export": {
     "pick": "Åbn et projekt",

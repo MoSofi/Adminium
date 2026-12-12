@@ -127,6 +127,15 @@ export const PERMISSIONS = {
   privacyPeople: 'system:privacy:people',
   // Record keeping: what is kept, who opened what, and holds. Never from an app's manifest.
   privacyRecords: 'system:privacy:records',
+  // Analytics: who visited and from where (the Visitors tab, visitor figures on boards) and a read-only view of what
+  // is counted. Reads no table; changing what is counted stays `privacy.manage`.
+  analyticsView: 'system:analytics:view',
+  // Translations: editing, importing and exporting the words of the core and every package, and the file that sends
+  // them back. Apart from `settingsManage`, so a translator is given the words alone.
+  translationsManage: 'system:translations:manage',
+  // Filling a language's missing words with AI, through the default connection and up to the per-run limit an admin
+  // sets for the role. Choosing the connection or the model is `llmRun` besides.
+  translationsAi: 'system:translations:ai',
 } as const;
 
 /**
@@ -155,6 +164,12 @@ const ADD_ON_SETTINGS_REF_PREFIX = 'add-on/';
  * never the install's `system:payments:refund`, which reaches every payable.
  * Stored, like an add-on's settings grant, as an `app` row whose ref has a `/`
  * no app key can hold.
+ *
+ * Keyed by the app, not the install, and still one install's: every refund
+ * asks first for the payment's record by its database (`table:<connection>:…`,
+ * `routes/payments/refunds.ts` `reachable`, and the write guard of the row
+ * itself), which an install's role holds on its own database alone. Held by
+ * `test/partner-installs-privacy.test.ts`.
  */
 export function appRefundPermission(appKey: string): string {
   return `payments:${appKey}:refund`;
@@ -192,7 +207,10 @@ export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
 /**
  * `accounts:<appKey>:<action>`. Stored like the refund right, as an `app` row
  * whose ref holds a `/` no app key can. Concrete only: one app's accounts.
- * The row itself is still judged by the person's row limits on every route.
+ * The row itself is still judged by the person's row limits on every route,
+ * after its table's grant on its own database (`table:<connection>:…`), so a
+ * role of one install never reaches another's rows (held by
+ * `test/partner-installs-privacy.test.ts`).
  */
 export function appAccountsPermission(appKey: string, action: AccountAction): string {
   return `accounts:${appKey}:${action}`;
@@ -204,13 +222,16 @@ export const TEXT_ACTIONS = ['read', 'reply'] as const;
 export type TextAction = (typeof TEXT_ACTIONS)[number];
 
 /**
- * `texts:<appKey>:read|reply`: ONE app's conversations, as its role is given
- * them (`texts:@:reply`). Stored like the refund right, as an `app` row whose
- * ref holds a `/` no app key can. Concrete only: a conversation that belongs to
- * no app is read by the console's own keys alone.
+ * `texts:<install grant key>:read|reply`: ONE install's conversations, as its
+ * role is given them (`texts:@:reply`). Keyed by the install (`grantKeyOf`),
+ * because a text, its conversation and its delivery name their app so
+ * (`shop~b`): one shop's owner never reads another's customers. Stored like
+ * the refund right, as an `app` row whose ref holds a `/` no app key can.
+ * Concrete only: a conversation that belongs to no app is read by the
+ * console's own keys alone.
  */
-export function appTextsPermission(appKey: string, action: TextAction): string {
-  return `texts:${appKey}:${action}`;
+export function appTextsPermission(grantKey: string, action: TextAction): string {
+  return `texts:${grantKey}:${action}`;
 }
 const APP_TEXTS_REF = /^texts-(read|reply)\/(.+)$/;
 /**
@@ -235,6 +256,29 @@ export function appLeaveReportPermission(grantKey: string): string {
 }
 const APP_LEAVE_REPORT_REF_PREFIX = 'leave-report/';
 
+/**
+ * `legal:<grantKey>:edit`: write and publish one install's legal texts and
+ * the business its customers read. Stored like the refund right, as an `app`
+ * row whose ref holds a `/` no app key can. Concrete only, so no wildcard
+ * ever reaches it, and never the server's own texts.
+ */
+export function appLegalPermission(grantKey: string): string {
+  return `legal:${grantKey}:edit`;
+}
+const APP_LEGAL_REF_PREFIX = 'legal-edit/';
+
+const APP_LEGAL_GRANT = /^legal:([^:]+):edit$/;
+
+/** The installs (by grant key) whose legal texts a set of grants lets this person write. */
+export function legalAppGrants(grants: Iterable<string>): string[] {
+  const apps = new Set<string>();
+  for (const grant of grants) {
+    const match = APP_LEGAL_GRANT.exec(grant);
+    if (match !== null) apps.add(match[1]!);
+  }
+  return [...apps].sort((a, b) => a.localeCompare(b));
+}
+
 /** The matrix row ref an add-on's settings grant is stored under. */
 export function addOnSettingsRef(addOnKey: string): string {
   return `${ADD_ON_SETTINGS_REF_PREFIX}${addOnKey}`;
@@ -251,6 +295,7 @@ export type ParsedGrant =
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
@@ -265,6 +310,7 @@ export type ParsedPermission =
   | { kind: 'accounts'; appKey: string; action: AccountAction }
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
+  | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction };
 
@@ -361,6 +407,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'leave', appKey, action: 'report' };
   }
 
+  if (kind === 'legal' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's texts, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'edit') return null;
+    return { kind: 'legal', appKey, action: 'edit' };
+  }
+
   return null;
 }
 
@@ -437,6 +490,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'leave': {
       const gl = g as Extract<ParsedGrant, { kind: 'leave' }>;
       return gl.appKey === r.appKey && gl.action === r.action;
+    }
+    case 'legal': {
+      const gg = g as Extract<ParsedGrant, { kind: 'legal' }>;
+      return gg.appKey === r.appKey && gg.action === r.action;
     }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
@@ -525,6 +582,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appPeoplePermission(row.resourceRef.slice(APP_PEOPLE_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_LEAVE_REPORT_REF_PREFIX)) {
         grants.push(appLeaveReportPermission(row.resourceRef.slice(APP_LEAVE_REPORT_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_LEGAL_REF_PREFIX)) {
+        grants.push(appLegalPermission(row.resourceRef.slice(APP_LEGAL_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (row.resourceRef.startsWith(APP_REFUND_REF_PREFIX)) {
@@ -610,6 +669,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'leave') {
       appRefs.add(`${APP_LEAVE_REPORT_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'legal') {
+      appRefs.add(`${APP_LEGAL_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {

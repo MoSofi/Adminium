@@ -174,6 +174,22 @@ for (const dialect of TEST_DIALECTS) {
       expect(await tr.byteSize('de_DE', [])).toBe(0);
     });
 
+    it('counts the bytes of every word in every language, not its characters', async () => {
+      const tr = translationsRepo(meta());
+      expect(await tr.totalByteSize()).toBe(0);
+      await tr.upsertMany(
+        [
+          // 'ä' and '中' are two and three bytes in UTF-8: a character count would say 2 and 1.
+          { locale: 'de_DE', namespace: 'common', key: 'a', value: 'äb' },
+          { locale: 'zh_CN', namespace: 'ui', key: 'b', value: '中' },
+          { locale: 'da_DK', namespace: 'errors', key: 'c', value: '' },
+        ],
+        { at: T0 },
+      );
+      expect(await tr.totalByteSize()).toBe(6);
+      expect((await tr.byteSize('de_DE', ['common'])) + (await tr.byteSize('zh_CN', ['ui']))).toBe(6);
+    });
+
     it('drops every override for a locale when the locale is deleted', async () => {
       const tr = translationsRepo(meta());
       await tr.upsertMany(

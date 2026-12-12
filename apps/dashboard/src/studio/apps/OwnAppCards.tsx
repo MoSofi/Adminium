@@ -66,6 +66,7 @@ import {
   type LookGroup,
 } from './appsApi.js';
 import { CARD, CardTitle } from './appPageParts.js';
+import { WhatStops } from './ForkCards.js';
 import { useInstallId } from './installScope.js';
 
 function formatters() {
@@ -679,6 +680,8 @@ export function EditScreensCard({ appKey, appName, serverName, onNotice }: { app
                 )}
               />
             </p>
+            {/* The publisher's app takes none of their updates once it comes from the folder: said as the own-copy warning says it. */}
+            {state.catalog === true ? <WhatStops kind="app" appName={appName} skinFirst={state.skins === true} /> : null}
             {refusal === null ? null : <Alert id={refusalId} tone="danger" role="alert" title={refusal} />}
             {make.error === null ? null : <Alert tone="danger" role="alert" title={make.error.message} />}
           </ModalBody>

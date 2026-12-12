@@ -9,13 +9,14 @@
  *    (https only, checked as typed and again by the server on save).
  *  - Your websites: the sites that may show a form in a frame, and the
  *    loader line to put on them (`WebsitesTab.tsx`).
- *  - Visitor counting: Off, Counts only or Per visitor, the banner's words
- *    and when counting started (`CountingTab.tsx`).
+ *  - Tracking: what is counted about visitors, how they are asked, and how
+ *    long it is kept (`tracking/TrackingTab.tsx`). The old `?tab=counting`
+ *    address opens it.
  *  - A person's data: find everything kept about one address, download it,
  *    erase it (`PersonDataTab.tsx`).
  *  - How long we keep things: the fixed rows, the add-ons' own, and the
- *    counting rows (view counts, the pages a visitor saw), each a choice of
- *    months with a Save.
+ *    counting rows (view counts, the pages a visitor saw), which point to
+ *    Tracking › Keeping, the one place they are set.
  *
  * The first two open on "Can visitors reach your public pages?"
  * (`PublicReach.tsx`).
@@ -26,9 +27,9 @@
  */
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Clock, Lock, TriangleAlert } from 'lucide-react';
+import { Clock, Lock, Scale, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Button, Card, FormField, Input, Select, Skeleton, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '@adminium/ui';
+import { Alert, Button, Card, FormField, Input, Skeleton, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
@@ -36,7 +37,7 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
-import { PRIVACY_COUNTING_QUERY_KEY, PRIVACY_NOTICE_QUERY_KEY, keepingQuery, privacyNoticeQuery, putKeeping, putPrivacyNotice, type KeepingRow, type PeopleFoundNotice as PeopleFoundNoticeItem } from './privacyApi.js';
+import { PRIVACY_NOTICE_QUERY_KEY, keepingQuery, privacyNoticeQuery, putPrivacyNotice, type KeepingRow, type PeopleFoundNotice as PeopleFoundNoticeItem } from './privacyApi.js';
 import { noticeUrlError } from './privacyWords.js';
 import { PublicReach } from './PublicReach.js';
 
@@ -52,16 +53,18 @@ const WebsitesTabLazy = lazy(async () => {
   return { default: mod.WebsitesTab };
 });
 
-// The counting tab (the levels, the banner's words and its preview) loads when it is first opened.
-const CountingTabLazy = lazy(async () => {
-  const mod = await import('./CountingTab.js');
-  return { default: mod.CountingTab };
+// Tracking (what is counted, asking, keeping) loads when it is first opened.
+const TrackingTabLazy = lazy(async () => {
+  const mod = await import('./tracking/TrackingTab.js');
+  return { default: mod.TrackingTab };
 });
 
-const PRIVACY_TABS = ['notice', 'websites', 'counting', 'person', 'keeping'] as const;
+const PRIVACY_TABS = ['notice', 'websites', 'tracking', 'person', 'keeping'] as const;
 type PrivacyTab = (typeof PRIVACY_TABS)[number];
 
 function tabOf(value: unknown): PrivacyTab {
+  // A bookmark from before Tracking was named.
+  if (value === 'counting') return 'tracking';
   return PRIVACY_TABS.includes(value as PrivacyTab) ? (value as PrivacyTab) : 'notice';
 }
 
@@ -79,6 +82,10 @@ export function PrivacyPage(): ReactNode {
   const whole = holdsSystemAction(bootstrap, 'privacy.manage');
   const tab = whole ? tabOf(search.tab) : 'person';
   const notice = useQuery({ ...privacyNoticeQuery(), enabled: whole });
+  // The old address is rewritten, so the bar and a new bookmark say Tracking.
+  useEffect(() => {
+    if (whole && search.tab === 'counting') void navigate({ to: '/studio/privacy', search: { tab: 'tracking' } as never, replace: true });
+  }, [whole, search.tab, navigate]);
 
   return (
     <>
@@ -97,8 +104,8 @@ export function PrivacyPage(): ReactNode {
               </TabsTrigger>
             ) : null}
             {whole ? (
-              <TabsTrigger value="counting" className={TAB}>
-                {t('studio:privacy.counting.tab', 'Visitor counting')}
+              <TabsTrigger value="tracking" className={TAB}>
+                {t('studio:privacy.tracking.tab', 'Tracking')}
               </TabsTrigger>
             ) : null}
             <TabsTrigger value="person" className={TAB}>
@@ -127,7 +134,7 @@ export function PrivacyPage(): ReactNode {
             </Suspense>
           </TabsContent>
           {whole ? (
-            <TabsContent value="counting" className="pt-3.5">
+            <TabsContent value="tracking" className="pt-3.5">
               <Suspense
                 fallback={
                   <div className="flex justify-center p-10">
@@ -135,7 +142,7 @@ export function PrivacyPage(): ReactNode {
                   </div>
                 }
               >
-                <CountingTabLazy />
+                <TrackingTabLazy />
               </Suspense>
             </TabsContent>
           ) : null}
@@ -175,6 +182,7 @@ function NoticeTab(): ReactNode {
       ) : (
         <>
           <NoticeForm name={notice.data.businessName ?? ''} url={notice.data.noticeUrl ?? ''} dpo={notice.data.dpoContact ?? ''} />
+          <LegalTextsNote />
           {notice.data.peopleFound.length > 0 ? <PeopleFoundNotice items={notice.data.peopleFound} /> : null}
         </>
       )}
@@ -237,7 +245,7 @@ function NoticeForm({ name: savedName, url: savedUrl, dpo: savedDpo }: { name: s
             <h2 className="text-section text-fg">{t('studio:privacy.notice.heading', 'Privacy notice')}</h2>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4 px-[var(--card-pad)] pb-2 pt-[var(--card-pad)]">
-            <FormField label={t('studio:privacy.notice.name', 'Business name')}>
+            <FormField label={t('studio:privacy.notice.serverName', 'This server’s business name')}>
               <Input
                 value={name}
                 maxLength={120}
@@ -291,6 +299,25 @@ function NoticeForm({ name: savedName, url: savedUrl, dpo: savedDpo }: { name: s
           </div>
         </form>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * The privacy notice an app's customers read is that app's own text, written
+ * and published in Legal texts beside its other legal texts (or this
+ * server's, when the app uses it): said here, with the way there.
+ */
+function LegalTextsNote(): ReactNode {
+  return (
+    <div role="note" className="flex flex-wrap items-start gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3.5" data-testid="privacy-legal-texts">
+      <Scale aria-hidden className="mt-px size-[18px] shrink-0 text-accent" />
+      <p className="min-w-0 flex-1 text-body text-fg">
+        {t('studio:privacy.notice.legalTexts', 'The privacy notice each app’s customers read is written in Legal texts, with the app’s other legal texts and the business it names.')}
+      </p>
+      <Button asChild variant="secondary" size="sm">
+        <Link to="/studio/legal">{t('studio:legal.hub.cta', 'Open legal texts')}</Link>
+      </Button>
     </div>
   );
 }
@@ -389,16 +416,10 @@ const ADD_ON_KEEPING: Readonly<Record<string, (row: KeepingRow) => { what: strin
   'found-people': foundPeopleWords,
 };
 
-/** The rows a person may change, each a choice of months: visitor counting's two. */
-const CHANGEABLE_WORDS: Record<string, () => { what: string; why: string }> = {
-  'visitor-pages': () => ({
-    what: t('studio:privacy.keeping.visits', 'Pages a visitor saw'),
-    why: t('studio:privacy.keeping.visitsWhy', 'At Per visitor, the pages one visitor saw. Older visits are deleted each night, and all of them with the person.'),
-  }),
-  'view-counts': () => ({
-    what: t('studio:privacy.keeping.views', 'View counts'),
-    why: t('studio:privacy.keeping.viewsWhy', 'Views of your landing pages and forms, per day. Older days are deleted each night.'),
-  }),
+/** Visitor counting's two rows: set per measure in Tracking › Keeping, so here a line pointing there. */
+const TRACKING_ROWS: Record<string, () => string> = {
+  'visitor-pages': () => t('studio:privacy.keeping.visits', 'Pages a visitor saw'),
+  'view-counts': () => t('studio:privacy.keeping.views', 'View counts'),
 };
 
 function KeepingTab(): ReactNode {
@@ -409,28 +430,9 @@ function KeepingTab(): ReactNode {
 }
 
 function KeepingTable({ rows: all }: { rows: KeepingRow[] }): ReactNode {
-  const toasts = useAppToasts();
-  const queryClient = useQueryClient();
-  const [months, setMonths] = useState<Record<string, number>>(() => Object.fromEntries(all.filter((row) => !row.fixed && typeof row.keptFor === 'number').map((row) => [row.key, row.keptFor as number])));
-  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
   // Only the rows this screen knows how to word: a later server's new row waits for a later screen.
-  const rows = all.filter((row) => (row.fixed ? KEEPING_WORDS[row.key] !== undefined || ADD_ON_KEEPING[row.key] !== undefined : CHANGEABLE_WORDS[row.key] !== undefined));
-  const changes = rows.filter((row) => !row.fixed && months[row.key] !== undefined && months[row.key] !== row.keptFor);
-  const changeable = rows.some((row) => !row.fixed);
-
-  async function save(): Promise<void> {
-    setBusy(true);
-    try {
-      const next = await putKeeping(changes.map((row) => ({ key: row.key, months: months[row.key]! })));
-      queryClient.setQueryData(keepingQuery().queryKey, next);
-      void queryClient.invalidateQueries({ queryKey: PRIVACY_COUNTING_QUERY_KEY });
-      toasts.push({ variant: 'success', title: t('studio:privacy.keeping.viewsSaved', 'Saved') });
-    } catch {
-      toasts.push({ variant: 'error', title: t('studio:privacy.keeping.viewsSaveFailed', 'How long things are kept was not saved. Try again.') });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const rows = all.filter((row) => (row.fixed ? KEEPING_WORDS[row.key] !== undefined || ADD_ON_KEEPING[row.key] !== undefined : TRACKING_ROWS[row.key] !== undefined));
   const cell = 'border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-start align-top';
   return (
     <Card padded={false} className="overflow-hidden">
@@ -456,31 +458,26 @@ function KeepingTable({ rows: all }: { rows: KeepingRow[] }): ReactNode {
         </thead>
         <tbody>
           {rows.map((row) => {
-            const own = CHANGEABLE_WORDS[row.key];
-            if (!row.fixed && own !== undefined) {
-              const words = own();
+            const counting = TRACKING_ROWS[row.key];
+            if (!row.fixed && counting !== undefined) {
               return (
                 <tr key={row.key}>
                   <th scope="row" className={`${cell} font-semibold`}>
-                    {words.what}
+                    {counting()}
                   </th>
                   <td className={cell}>
-                    <Select
-                      mono
-                      wrapperClassName="w-auto min-w-[150px]"
-                      className="text-[12.5px]"
-                      value={String(months[row.key] ?? row.keptFor)}
-                      aria-label={t('studio:privacy.keeping.viewsKeptFor', 'Kept for: {what}', { what: words.what })}
-                      onChange={(event) => setMonths((all) => ({ ...all, [row.key]: Number(event.target.value) }))}
+                    <div className="font-semibold text-fg-muted">{t('studio:privacy.keeping.inTracking', 'Set per measure in Tracking › Keeping')}</div>
+                    <a
+                      href="/studio/privacy?tab=tracking&part=keeping"
+                      className="mt-0.5 inline-block text-caption font-bold text-accent hover:underline"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void navigate({ to: '/studio/privacy', search: { tab: 'tracking', part: 'keeping' } as never, replace: true });
+                      }}
                       data-testid={`privacy-keeping-${row.key}`}
                     >
-                      {row.options.map((option) => (
-                        <option key={option} value={String(option)}>
-                          {t('studio:privacy.keeping.viewsMonths', '{count, plural, one {# month} other {# months}}', { count: option })}
-                        </option>
-                      ))}
-                    </Select>
-                    <div className="mt-1 text-caption text-fg-subtle">{words.why}</div>
+                      {t('studio:privacy.keeping.openTracking', 'Open Tracking › Keeping')}
+                    </a>
                   </td>
                 </tr>
               );
@@ -505,13 +502,6 @@ function KeepingTable({ rows: all }: { rows: KeepingRow[] }): ReactNode {
           })}
         </tbody>
       </table>
-      {changeable ? (
-        <div className="flex justify-end rounded-b-lg bg-surface-2 px-[var(--card-pad)] py-3">
-          <Button disabled={changes.length === 0 || busy} loading={busy} onClick={() => void save()} data-testid="privacy-keeping-save">
-            {t('studio:privacy.keeping.viewsSave', 'Save')}
-          </Button>
-        </div>
-      ) : null}
     </Card>
   );
 }

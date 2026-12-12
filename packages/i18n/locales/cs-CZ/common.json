@@ -143,6 +143,7 @@
     "invoices": "Faktury",
     "reportBuilder": "Tvorba sestav",
     "automations": "Automatizace",
+    "translations": "Překlady",
     "workflowLogs": "Protokoly postupů",
     "notificationSettings": "Nastavení oznámení",
     "scheduledReports": "Naplánované sestavy",
@@ -171,7 +172,9 @@
     "teams": "Týmy",
     "otherDatabases": "Ostatní databáze",
     "recordKeeping": "Vedení záznamů",
-    "texts": "SMS"
+    "texts": "SMS",
+    "legalTexts": "Právní texty",
+    "analytics": "Analytika"
   },
   "apps": {
     "frame": {
@@ -181,6 +184,7 @@
   "topbar": {
     "search": "Hledat…",
     "notifications": "Oznámení",
+    "notificationsUnread": "Oznámení, nepřečtená: {count}",
     "notificationsLoading": "Načítání oznámení",
     "notificationsError": "Oznámení se nepodařilo načíst.",
     "notificationsEmpty": "Vše vyřízeno.",
@@ -522,38 +526,6 @@
       "saveFailed": "Tuto změnu se nepodařilo uložit."
     },
     "translations": {
-      "title": "Jazyky a překlady",
-      "subtitle": "Změňte v Adminiu jakoukoli formulaci, vyberte, které jazyky si lidé mohou zvolit, a přidejte vlastní.",
-      "warning": "Upravovat lze i chybové hlášky a texty přihlášení. Právě ty lidé čtou, když se něco pokazí, takže je měňte obezřetně.",
-      "editor": {
-        "heading": "Upravit překlady"
-      },
-      "localeLabel": "Jazyk",
-      "groupLabel": "Oblast",
-      "allAreas": "Všechny oblasti",
-      "stateLabel": "Zobrazit",
-      "state": {
-        "all": "Vše",
-        "overridden": "Jen upravené",
-        "untranslated": "Jen nepřeložené",
-        "stale": "Angličtina se od té doby změnila"
-      },
-      "searchLabel": "Hledat",
-      "searchPlaceholder": "Klíč nebo anglický text",
-      "loading": "Načítání textů…",
-      "noMatches": "Těmto filtrům neodpovídají žádné texty.",
-      "count": "{total, plural, one {# text} few {# texty} many {# textu} other {# textů}}",
-      "badge": {
-        "custom": "Upraveno",
-        "stale": "Angličtina se změnila",
-        "a11y": "Přístupný název"
-      },
-      "sourceLabel": "Anglický originál",
-      "valueLabel": "Překlad",
-      "save": "Uložit",
-      "saved": "Překlad uložen",
-      "resetAction": "Obnovit vestavěný text",
-      "reset": "Vestavěný text obnoven",
       "locales": {
         "heading": "Dostupné jazyky",
         "help": "Vypnutím jazyka jej odeberete ze všech nabídek jazyků. Komu je už nastavený, tomu zůstane, dokud si nezvolí jiný."
@@ -583,6 +555,28 @@
         "arabic": "Arabské",
         "cjk": "Čínské / japonské / korejské",
         "intlHelp": "Pravidla formátování určují, jak se chovají čísla, data a množná čísla. Vyberte nejbližší jazyk, který je už má — nemusí odpovídat vašemu kódu jazyka."
+      },
+      "legal": {
+        "lockedIn": "Zamčeno v jazyce {language}.",
+        "lockedWhy": "Toto jsou texty právní sady, zkontrolované pro každý z jejích 8 jazyků. Zde je změnit nelze; mění je nová verze právní sady a aplikace je čtou ze sady.",
+        "write": "Napsat…",
+        "writeTitle": "Napsat zamčený text v jazyce {language}",
+        "wording": "Právní znění",
+        "why": "Toto je znění zákona. Právní sada ho dodává zkontrolované v 8 jazycích; {language} mezi ně nepatří, takže ho napíšete jednou a prohlásíte, že za něj odpovídáte.",
+        "english": "Angličtina",
+        "model": "vzor, podle kterého psát",
+        "checked": "zkontrolováno",
+        "whyLocked": "Proč zamčeno",
+        "whyLockedText": "Co musí firma sdělit zákazníkům, slovy zkontrolovanými podle zákona.",
+        "never": "Vyplnit pomocí AI nikdy nepíše zamčené texty a Export pro Adminium je nikdy nenabízí.",
+        "type": "Pro potvrzení napište tuto větu",
+        "copy": "Kopírovat větu",
+        "matches": "Shoduje se. Uložit je zapnuto.",
+        "notYet": "Zatím se neshoduje. Uložit zůstane vypnuté, dokud se neshoduje.",
+        "audit": "Uloženo v protokolu auditu s vaším jménem, časem, větou a textem.",
+        "cancel": "Zrušit",
+        "save": "Uložit zamčený text",
+        "saved": "Zamčený text uložen"
       }
     }
   },
@@ -1004,7 +998,56 @@
         "flagKey": "Sloupec s klíčem",
         "flagValue": "Sloupec zapnuto/vypnuto"
       },
-      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí."
+      "roleColumnsRequired": "Vyplňte každý povinný sloupec a nenechávejte mezery před sloupcem, který jste vyplnili — sloupce se čtou v pořadí.",
+      "readKind": "Co se čte",
+      "kind": {
+        "query": "Řádky tabulky",
+        "cohort": "Kdo se vrací (kohorta)",
+        "funnel": "Jak daleko se řádky dostanou (trychtýř)"
+      },
+      "lossyPeriodBody": "Jeho pevné období se zde nezobrazuje a uložením se ztratí.",
+      "sectionCohort": "Kdo se vrací",
+      "cohort": {
+        "first": "První datum",
+        "firstHelper": "Každý řádek patří do skupiny týdne nebo měsíce tohoto data.",
+        "firstRequired": "Vyberte datum, kterým každý řádek začíná.",
+        "returns": "Vrací se v",
+        "returnsHelper": "Tabulka se sloupcem, který odkazuje na tyto řádky.",
+        "noReturns": "Na tuto tabulku neodkazuje žádná tabulka.",
+        "returnsRequired": "Vyberte tabulku, ve které se řádky vracejí.",
+        "returnsPlaceholder": "Vyberte tabulku…",
+        "link": "Propojeno přes",
+        "linkRequired": "Vyberte sloupec, který odkazuje na tuto tabulku.",
+        "returnsDate": "Datum návratu",
+        "returnsDateRequired": "Vyberte datum, kdy se řádek vrátil.",
+        "unit": "Seskupit po",
+        "periods": "Zobrazená období",
+        "periodsHelper": "2 až 12, včetně aktuálního.",
+        "value": "Každá buňka ukazuje",
+        "percent": "Podíl skupiny",
+        "count": "Kolik se jich vrátilo"
+      },
+      "sectionFunnel": "Jak daleko se řádky dostanou",
+      "funnel": {
+        "by": "Kroky",
+        "byStages": "Fáze sloupce s volbami",
+        "byDates": "Sloupce s datem, v pořadí",
+        "stageColumn": "Sloupec s volbami",
+        "noChoices": "Tato tabulka nemá sloupec s volbami.",
+        "stageColumnRequired": "Vyberte sloupec s volbami.",
+        "steps": "Kroky, v pořadí",
+        "stepsHelper": "Řádek v pozdějším kroku se počítá i ve všech krocích před ním.",
+        "stepsRequired": "Vyberte 2 až 12 kroků.",
+        "dates": "Řádek dosáhl kroku, když je vyplněno jeho datum i všechna předchozí.",
+        "step": "Krok {n}",
+        "removeStep": "Odebrat krok {n}",
+        "addStep": "Přidat krok",
+        "datesRequired": "Vyberte 2 až 6 různých sloupců s datem, žádný krok nenechávejte prázdný.",
+        "follows": "Jen řádky v období nástěnky",
+        "on": "Období čtené na",
+        "onFirst": "Datum prvního kroku",
+        "onRequired": "Vyberte datum, na kterém se období čte."
+      }
     }
   },
   "setup": {
@@ -1136,8 +1179,11 @@
         "toast": {
           "available": "Je dostupná nová verze Adminia",
           "view": "Zobrazit",
+          "downloading": "Aktualizace se stahuje na pozadí",
           "downloaded": "Aktualizace je připravena k instalaci",
-          "restart": "Restartovat nyní"
+          "downloadedBody": "Restartujte Adminium a dokončete aktualizaci.",
+          "restart": "Restartovat nyní",
+          "failed": "Aktualizaci se nepodařilo stáhnout"
         }
       },
       "legal": {
@@ -1171,6 +1217,10 @@
       "title": "Zveřejnit na internetu",
       "body": "Provozujte tuto instalaci na vlastní veřejné adrese.",
       "cta": "Zveřejnit na internetu…"
+    },
+    "countryCredit": {
+      "before": "Země návštěvníků:",
+      "after": "({licence}), data z {month}."
     }
   },
   "changelog": {
@@ -1651,7 +1701,8 @@
       "formsLimit": "Formulář dosáhl svého limitu",
       "chatBudget": "Automatické odpovědi chatu jsou pro dnešek zastavené",
       "chatWaiting": "Chat na webu čeká na člověka",
-      "chatPaused": "Nové chaty na webu byly pozastaveny"
+      "chatPaused": "Nové chaty na webu byly pozastaveny",
+      "translationsFilled": "Vyplnění pomocí AI skončilo"
     }
   },
   "theme": {
@@ -2262,6 +2313,10 @@
     "sizeCapLimit": "Limit {limit} MB",
     "sizeCapReadOnly": "Jen pro čtení: databáze překročila limit zkušební verze",
     "packageUploads": "Provozovatel na této instalaci instaluje doplňky a aplikace jen z katalogu, nahrávání je proto vypnuté.",
+    "serverCodeUploads": "Tato instalace přijímá jen nahrané balíčky bez serverového kódu. Tento balíček má část, která by běžela na serveru.",
+    "uploadLimit": "Tato instalace přijímá {limit} nahrání balíčků denně a ta jsou vyčerpaná. Zkuste to později.",
+    "packageUnderReview": "Provozovatel tento balíček kontroluje. Nainstalovat jej půjde, jakmile kontrolou projde; obvykle to trvá jen pár minut.",
+    "packageRefused": "Kontrola provozovatele tento balíček odmítla: {reason}",
     "designerUploads": "Provozovatel pro tuto instalaci vypnul nahrávání do Designeru.",
     "designerCode": "Provozovatel pro tuto instalaci vypnul vlastní kód: Designer staví jen z nastavení.",
     "ownBuilds": "Provozovatel pro tuto instalaci vypnul vlastní sestavení.",
@@ -2303,6 +2358,247 @@
       "noDatabase": "databáze neexistuje",
       "noPermission": "tento účet ji nesmí číst",
       "empty": "nemá žádné tabulky"
+    }
+  },
+  "analytics": {
+    "title": "Analytika",
+    "subtitle": "Čísla z vašich tabulek a od vašich návštěvníků na jednom místě.",
+    "tab": {
+      "overview": "Přehled",
+      "boards": "Nástěnky",
+      "visitors": "Návštěvníci"
+    },
+    "period": {
+      "menu": "Období",
+      "today": "Dnes",
+      "days7": "7 dní",
+      "days30": "30 dní",
+      "month": "Tento měsíc",
+      "lastMonth": "Minulý měsíc",
+      "custom": "Vlastní…",
+      "customShort": "Vlastní",
+      "zoneNote": "„Tento měsíc“ se počítá v časovém pásmu firmy ({zone}).",
+      "applies": "Platí pro {n} z {m} čísel"
+    },
+    "compare": {
+      "label": "Porovnat s:",
+      "menu": "Porovnat s",
+      "prior": "Předchozí období",
+      "year": "Stejné období loni",
+      "note": "Číslo bez údajů za srovnávané období neukazuje žádnou změnu místo +100 %."
+    },
+    "custom": {
+      "title": "Vlastní období",
+      "from": "Od",
+      "to": "Do",
+      "note": "Nejvýše {n} dní.",
+      "apply": "Použít",
+      "order": "První den musí být před posledním.",
+      "future": "Vyberte dny nejpozději do dneška.",
+      "long": "Vyberte nejvýše {n} dní."
+    },
+    "reach": {
+      "title": "Návštěvníci se k tomuto serveru zatím nedostanou",
+      "body": "Tento server nemá veřejnou adresu, kterou by návštěvníci mohli otevřít, takže se nic nepočítá. Jakmile ji mít bude, návštěvy se tu objeví do minuty.",
+      "check": "Dostanou se návštěvníci na vaše veřejné stránky?",
+      "desktopTitle": "Tento počítač neposkytuje veřejné stránky",
+      "desktopBody": "Adminium Desktop běží jen na tomto počítači, takže zvenku ho nikdo nenavštíví a nic se nepočítá. Abyste mohli počítat návštěvníky, přesuňte aplikaci na server. Vaše nástěnky a čísla fungují jako obvykle.",
+      "desktopLink": "Jak přejít na server"
+    },
+    "overview": {
+      "connection": "Připojení",
+      "automatic": "Automatická nástěnka z vašich tabulek",
+      "savedNote": "Uloženo jako nástěnka",
+      "firstEdit": "První úprava ji uloží jako nástěnku",
+      "edit": "Upravit nástěnku",
+      "saveFailed": "Nástěnku se nepodařilo uložit. Zkuste to znovu.",
+      "visitorsTitle": "Návštěvníci",
+      "visitorsWhere": "Váš web a obchod",
+      "vsPrior": "oproti předchozímu období",
+      "vsYear": "oproti stejnému období loni",
+      "allVisitors": "Všichni návštěvníci",
+      "allTime": "Celé období (pevné)",
+      "fixedMonths": "Posledních {n} měsíců (pevné)",
+      "fixedDays": "Posledních {n} dní (pevné)",
+      "fixedOwn": "Vlastní období (pevné)",
+      "dayOne": {
+        "title": "Počítání začalo dnes.",
+        "body": "Návštěvy se zde ukážou, jakmile lidé otevřou váš web a obchod.",
+        "link": "Vaše veřejné stránky"
+      },
+      "reachable": "Návštěvníci se k tomuto serveru dostanou",
+      "off": {
+        "title": "Počítání je vypnuté.",
+        "ask": "Požádejte ty, kdo mají na starosti soukromí, aby ho zapnuli.",
+        "none": "Na tomto serveru se o návštěvnících nic nepočítá.",
+        "turnOn": "Zapnout ve Sledování"
+      },
+      "held": "Některá čísla jsou skrytá, protože můžete číst jen některé řádky.",
+      "nothing": {
+        "title": "Zatím žádná čísla k zobrazení",
+        "body": "Jakmile bude připojena databáze s tabulkami, které můžete číst, její čísla se ukážou zde."
+      },
+      "none": {
+        "title": "Zatím tu není co počítat",
+        "body": "Tato databáze nemá tabulku s daty, ze které by šlo čísla vykreslit. Nástěnky, které vytvoříte, najdete na kartě Nástěnky."
+      }
+    },
+    "boards": {
+      "figure": "1 číslo",
+      "figures": "{n} čísel",
+      "fromApp": "Z aplikace {app}",
+      "savedFromOverview": "Uloženo z Přehledu {date}",
+      "edited": "Upraveno {when}",
+      "editedBy": "Upravil(a) {name} {when}",
+      "more": "{name}: další",
+      "open": "Otevřít",
+      "edit": "Upravit v editoru",
+      "toPages": "Přesunout do Stránek",
+      "toAnalytics": "Přesunout do Analytiky",
+      "history": "Historie",
+      "inAnalytics": "Analytika",
+      "inPages": "Stránky",
+      "madeHere": "Vytvořeno zde",
+      "fromApps": "Z aplikací",
+      "all": "Vše",
+      "show": "Zobrazit",
+      "new": "Nová nástěnka",
+      "newNote": "Otevře se v editoru a zůstane v Analytice.",
+      "name": "Název",
+      "newFailed": "Nástěnku se nepodařilo vytvořit. Zkuste to znovu.",
+      "make": "Vytvořit nástěnku",
+      "none": "Zatím žádné nástěnky",
+      "noneBody": "Nástěnka je stránka čísel, která si vyberete. Vytvořte ji v editoru, nebo upravte Přehled a uloží se jako vaše první nástěnka.",
+      "countOne": "1 nástěnka, kterou můžete otevřít",
+      "count": "{n} nástěnek, které můžete otevřít",
+      "note": "Nástěnka je stránka s přehledem. V postranním panelu je na jednom místě: v Analytice, nebo ve Stránkách.",
+      "moveFailed": "Nástěnku se nepodařilo přesunout. Zkuste to znovu."
+    },
+    "board": {
+      "gone": "Tato nástěnka tu není",
+      "goneBody": "Byla odstraněna, nebo ji nesmíte otevřít.",
+      "back": "Všechny nástěnky",
+      "breadcrumb": "Drobečková navigace",
+      "edit": "Upravit",
+      "menu": "Nabídka nástěnky",
+      "asPage": "Otevřít jako stránku",
+      "share": "Sdílet…",
+      "duplicate": "Duplikovat",
+      "copyName": "{name} (kopie)",
+      "shareButton": "Sdílet"
+    },
+    "history": {
+      "title": "Historie · posledních 10 verzí",
+      "made": "Vytvořil(a) nástěnku",
+      "period": "Změnil(a) období",
+      "added": "Přidal(a) „{title}“",
+      "removed": "Odebral(a) „{title}“",
+      "movedOne": "Přesunul(a) „{title}“",
+      "moved": "Přesunul(a) {n} čísel",
+      "changedOne": "Změnil(a) „{title}“",
+      "changed": "Změnil(a) nástěnku",
+      "someone": "Někdo, kdo tu už není",
+      "milo": "Milo, na žádost: {name}",
+      "none": "Zatím žádné verze. Každá změna nástěnky se zde uchovává, posledních 10.",
+      "restore": "Obnovit",
+      "restored": "Vráceno",
+      "refused": "Nelze to vrátit: nástěnka se mezitím změnila.",
+      "note": "Otevřením verze ji zobrazíte; „Obnovit“ ji vrátí jako novou verzi.",
+      "now": "Nyní",
+      "preview": "Tato verze: {list}",
+      "restoredVersion": "Vrátil dřívější verzi"
+    },
+    "alert": {
+      "title": "Upozornit mě",
+      "onOverview": "{figure} · v Přehledu",
+      "onBoard": "{figure} · na nástěnce {board}",
+      "when": "Dej mi vědět, když je",
+      "is": "je",
+      "direction": "Směr",
+      "above": "nad",
+      "below": "pod",
+      "change": "změní o %",
+      "line": "Hranice",
+      "checked": "Kontrolováno každých",
+      "often": "Jak často",
+      "every15": "15 minut",
+      "everyHour": "hodinu",
+      "everyDay": "den",
+      "by": "Dej mi vědět přes",
+      "notice": "Oznámení v Adminiu",
+      "email": "E-mail na {email}",
+      "ruleAbove": "Spustí se jednou pokaždé, když překročí hranici, a pak čeká, až číslo klesne zpět pod {line}. Nejvýše 10 upozornění denně.",
+      "ruleBelow": "Spustí se jednou pokaždé, když překročí hranici, a pak čeká, až číslo stoupne zpět nad {line}. Nejvýše 10 upozornění denně.",
+      "ruleChange": "Spustí se jednou pokaždé, když se číslo oproti předchozímu období změní o {line} % nebo více, a pak čeká, až se vrátí do tohoto rozmezí. Nejvýše 10 upozornění denně.",
+      "failed": "Upozornění se nepodařilo uložit. Zkuste to znovu.",
+      "savedIn": "Uloží se pod vaším jménem: Analytika › Vaše upozornění",
+      "save": "Uložit upozornění"
+    },
+    "email": {
+      "title": "Posílat e-mailem každý týden",
+      "from": "{board} · ze Sdílet",
+      "every": "Každý",
+      "at": "V",
+      "period": "Období v e-mailu",
+      "sevenDays": "Předchozích 7 dní",
+      "thirtyDays": "Předchozích 30 dní",
+      "monthBefore": "Předchozí měsíc",
+      "recipients": "Příjemci · pouze zaměstnanci s účtem",
+      "add": "Přidat osobu",
+      "addPlaceholder": "Přidat osobu…",
+      "matches": "Nalezené osoby",
+      "remove": "Odebrat {name}",
+      "all": "Vidí všech {count} čísel",
+      "some": "{name} uvidí {shown} z {count} čísel — {left} potřebují tabulky, které {name} nemůže číst",
+      "none": "{name} nemůže číst žádné z {count} čísel: neodešle se",
+      "noBoard": "{name} nemůže otevřít tuto nástěnku",
+      "gone": "{name} nemá aktivní účet: neodešle se",
+      "shareWith": "Sdílet nástěnku s {name}",
+      "preview": "Náhled",
+      "previewAs": "Náhled jako {name}",
+      "mayNot": "E-mail nástěnky může spustit jen ten, kdo spravuje Plánované přehledy.",
+      "note": "Každý dostane čísla, která mu dovoluje jeho vlastní přístup, a to se při každém odeslání počítá znovu. Kdo přístup ztratí, je přeskočen, a dozvíte se to v protokolu běhu.",
+      "theirFigures": "Jejich čísla se při odeslání načtou podle jejich vlastního přístupu.",
+      "leftOut": "Vynecháno pro vás: {list}. Potřebují tabulky, které nemůžete číst.",
+      "openBoard": "Otevřít nástěnku",
+      "failed": "E-mail se nepodařilo spustit. Zkuste to znovu.",
+      "listed": "Zobrazí se v Plánovaných přehledech jako „Nástěnka · {board}“.",
+      "reportName": "Nástěnka · {board}",
+      "start": "Začít posílat"
+    },
+    "addTo": {
+      "title": "Přidat na nástěnku",
+      "which": "Která nástěnka",
+      "new": "Nová nástěnka",
+      "none": "Není žádná nástěnka, kterou můžete měnit, a novou vytvořit nemůžete.",
+      "add": "Přidat na nástěnku",
+      "done": "Přidáno na konec nástěnky.",
+      "open": "Otevřít nástěnku",
+      "close": "Hotovo",
+      "failed": "Číslo se nepodařilo přidat. Zkuste to znovu."
+    },
+    "alerts": {
+      "title": "Vaše upozornění",
+      "subtitle": "Uložená pod vaším jménem. Každé čte své číslo s vašimi oprávněními.",
+      "above": "Nad {line}",
+      "below": "Pod {line}",
+      "change": "Změní se o {line} %",
+      "every15": "kontroluje se každých 15 minut",
+      "everyHour": "kontroluje se každou hodinu",
+      "everyDay": "kontroluje se každý den v 09:00",
+      "byBoth": "Oznámení v Adminiu a e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Oznámení v Adminiu",
+      "pausedLostRead": "Pozastaveno: toto číslo už číst nemůžete",
+      "pausedFailures": "Pozastaveno: třikrát po sobě se ho nepodařilo přečíst",
+      "paused": "Pozastaveno",
+      "loadFailed": "Vaše upozornění se nepodařilo načíst. Zkuste to znovu.",
+      "none": "Zatím žádná upozornění. Nastavíte ho volbou Upozornit mě v nabídce ⋯ u čísla.",
+      "never": "Zatím vás neupozornilo",
+      "lastFired": "Naposledy upozornilo {when}",
+      "deleteLabel": "Smazat upozornění „{figure}“",
+      "delete": "Smazat",
+      "deleteFailed": "Upozornění se nepodařilo smazat. Zkuste to znovu."
     }
   }
 }

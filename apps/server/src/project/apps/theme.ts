@@ -416,7 +416,7 @@ ${colourBlock(theme.dark, '    ')}
  */
 export function themeColoursCss(theme: Theme): string {
   return `/*
- * This side follows its site template: the template's stylesheets draw the page (src/site/).
+ * This side follows its HTML site: the template's stylesheets draw the page (src/site/).
  * These colour variables are for the parts the app adds. "Change the style" writes only these here.
  */
 :root {

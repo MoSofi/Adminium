@@ -121,6 +121,20 @@ describe('saving the server-wide part', () => {
     expect(unchosen.check.some((item) => item.kind === 'instance')).toBe(false);
   });
 
+  it("carries only the words a person stands behind: not a model's drafts, not words an app brought", async () => {
+    const library = memoryLibrary();
+    const h = await installHarness('sqlite', { library });
+    open.push(h);
+    await dressServer(h.meta, library);
+    const words = translationsRepo(h.meta);
+    await words.upsert({ locale: 'de_DE', namespace: 'common', key: 'common.cancel', value: 'Lieber nicht', origin: 'ai', runId: 'trr_1' });
+    await words.upsert({ locale: 'de_DE', namespace: 'common', key: 'common.close', value: 'Zu', origin: 'instance' });
+    await words.upsert({ locale: 'de_DE', namespace: 'common', key: 'common.back', value: 'Zurück, bitte', origin: 'import' });
+    const result = await convertToApp(await sourceOf(h, null), choices({ instance: true }));
+    const instance = (result.manifest as unknown as Doc)['instance'] as Doc;
+    expect((instance['wording'] as Doc[]).map((word) => word.key)).toEqual(['common.back', 'common.save', 'auth.trust']);
+  });
+
   it('leaves out a logo it cannot read, a word and an email it cannot carry, and says so', async () => {
     const library = memoryLibrary();
     const h = await installHarness('sqlite', { library });

@@ -10,7 +10,7 @@ import { canonicalHost, databaseHostListed, parseDatabaseHost, parseDsn, type Da
 import { parseDenyAddresses, parseUserHost } from '../connections/user-host.js';
 import { addressKind } from '../net/address-guard.js';
 import { NETWORK_POLICIES } from '../net/outbound-check.js';
-import { DEV_TRUST_ENV, devTrustProblem } from '../add-ons/dev-trust.js';
+import { DEV_TRUST_ENV, devTrustHonoured, devTrustProblem } from '../add-ons/dev-trust.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoProblem } from '../lead-sources/demo-seam.js';
 import { invalidTrustedProxies } from '../security/trust-proxy.js';
 import { readSecretFiles, SECRET_FILE_SUFFIX, withHeldSecrets, type SecretFileProblem } from './operator-secrets.js';
@@ -408,15 +408,19 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_DEPLOY_LINK',
   'ADMINIUM_OPERATOR_DOMAINS',
   'ADMINIUM_PREVIEW_ORIGIN',
+  'ADMINIUM_OPERATOR_ORIGIN',
   'ADMINIUM_OPERATOR_TOKEN',
   'ADMINIUM_OPERATOR_LISTEN',
   'ADMINIUM_OPERATOR_EVENTS_URL',
+  'ADMINIUM_PACKAGE_REVIEW',
+  'ADMINIUM_PACKAGE_UPLOADS_PER_DAY',
   'ADMINIUM_AI_OPERATOR_ONLY',
   'ADMINIUM_AI_OPERATOR_SCOPE',
   'ADMINIUM_AI_OPERATOR_BUDGET_TOKENS',
   'ADMINIUM_SUPABASE_CONNECT_URL',
   'ADMINIUM_DESIGNER_START_PROMPT_B64',
   'ADMINIUM_DESIGNER_START_PROMPT_FILE',
+  'ADMINIUM_DESIGNER_START_TEMPLATE',
   'ADMINIUM_OPERATOR_PROJECT',
   'ADMINIUM_YOUR_DATABASE',
   'ADMINIUM_DATABASE_USER_HOST',
@@ -429,8 +433,46 @@ const TRIAL_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('AD
 
 /** The variables this plan added: a control character in one fails the boot on any server. */
 const NEW_OPERATOR_ENV: readonly string[] = [
-  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_PROMPT|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY)/.test(name)),
+  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_(?:PROMPT|TEMPLATE)|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY)/.test(name)),
 ];
+
+/** A catalog template's key: `template-` and a name of small letters, digits and `-` (as the catalog's own). */
+const START_TEMPLATE_RE = /^(template-[a-z0-9][a-z0-9-]{0,69})(?:@((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)))?$/;
+
+/** `ADMINIUM_DESIGNER_START_TEMPLATE`'s value as `{key, version}` (version null: the one the catalog lists), or null. */
+export function parseStartTemplate(value: string): { key: string; version: string | null } | null {
+  const match = START_TEMPLATE_RE.exec(value.trim());
+  if (match === null) return null;
+  return { key: match[1]!, version: match[2] ?? null };
+}
+
+/** One templates catalog address: https, or plain http to the loopback (refused off a test or development server). */
+function templatesAddressVar() {
+  return z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(2000)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return undefined;
+        const url = parseOperatorUrl(value, { plainHttp: 'loopback' });
+        if (url === null || new URL(url).search !== '') {
+          ctx.addIssue({ code: 'custom', message: 'must be one https:// address (http:// only to 127.0.0.1 or localhost) with no name, password, query or fragment' });
+          return z.NEVER;
+        }
+        return url;
+      }),
+  );
+}
+
+/** The templates catalog's addresses set to plain http on a server that is not for tests or development. */
+export function templatesAddressProblems(raw: Readonly<Record<string, string | undefined>>): { variable: string; problem: string }[] {
+  if (devTrustHonoured(raw['NODE_ENV'])) return [];
+  return ['ADMINIUM_TEMPLATES_CATALOG_URL', 'ADMINIUM_TEMPLATES_DOWNLOAD_URL']
+    .filter((variable) => /^\s*http:/i.test(raw[variable] ?? ''))
+    .map((variable) => ({ variable, problem: 'is plain http: a local catalog is for a test or development server only (NODE_ENV=development or test). Anywhere else, give its https:// address.' }));
+}
 
 export const envSchema = z.object({
   ADMINIUM_SECRET: z
@@ -1459,6 +1501,28 @@ export const envSchema = z.object({
         return origin;
       }),
   ),
+  /*
+   * The operator's own admin page (`https://operator.example.com`), where a
+   * person checks a held package: it may frame that package's preview on
+   * ADMINIUM_PREVIEW_ORIGIN, and nothing else there (`plugins/surfaces.ts`).
+   * One origin; http only for this machine. Needs ADMINIUM_PREVIEW_ORIGIN.
+   */
+  ADMINIUM_OPERATOR_ORIGIN: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(500)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return undefined;
+        const origin = parseServerOrigin(value);
+        if (origin === null) {
+          ctx.addIssue({ code: 'custom', message: 'must be one https:// origin with no path, e.g. https://operator.example.com (http:// only for this machine)' });
+          return z.NEVER;
+        }
+        return origin;
+      }),
+  ),
   /* The operator endpoint's bearer token: 32 random bytes or more, per instance. A secret. */
   ADMINIUM_OPERATOR_TOKEN: z.preprocess(
     emptyToUndefined,
@@ -1507,6 +1571,26 @@ export const envSchema = z.object({
       }),
   ),
   /*
+   * Packages uploaded by hand, checked by the server's operator before anybody
+   * but the install's admins is served them (`add-ons/package-review.ts`).
+   * `off`: an ordinary server, nothing held. `operator`: a package no catalogue
+   * or build vouches for is held until the operator's verdict on its bytes, and
+   * under trial mode and the hosted profile uploads without server code are
+   * allowed at all only with it. Needs ADMINIUM_OPERATOR_LISTEN.
+   */
+  ADMINIUM_PACKAGE_REVIEW: z.preprocess(emptyToUndefined, z.enum(['off', 'operator']).optional().transform((value) => value ?? 'off')),
+  /* Uploads a day the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator: each one costs the check. */
+  ADMINIUM_PACKAGE_UPLOADS_PER_DAY: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: 'must be a whole number' })
+      .int('must be a whole number')
+      .min(0, 'must be 0 or more')
+      .max(1000, 'must be at most 1000')
+      .optional()
+      .transform((value) => value ?? 10),
+  ),
+  /*
    * An operator project (trial and hosted mode): the project's config is built
    * in memory from the environment (`main` = ADMINIUM_SOURCE_URL, `yours` =
    * ADMINIUM_YOUR_DATABASE), and the project folder under the data folder holds
@@ -1528,6 +1612,24 @@ export const envSchema = z.object({
    * instances to sleep and counts any request as use. Off by default: nothing is sent.
    */
   ADMINIUM_PRESENCE: booleanVar(false),
+  /*
+   * Sites (an app whose customer side is a site document the engine draws), their canvas, their templates and Landing
+   * pages in the site format. On by default since 0.3.96. Off gives back 0.3.95's pages and nothing of sites: no
+   * route, tab, start choice or CLI command of theirs shows, and Landing pages are read and written in version 1
+   * only. So off is a bridge for the time before the Landing pages add-on moves its pages to the site format: once
+   * an install's pages moved, off leaves them unserved and unpublishable. The name keeps its word "experimental" so
+   * an operator's setting still holds.
+   */
+  ADMINIUM_EXPERIMENTAL_SITES: booleanVar(true),
+  /* The operator's switch for every site's door: off, no site answers a visitor, whatever an app or project says. */
+  ADMINIUM_SITES: booleanVar(true),
+  /*
+   * Where the site templates' list is read, and their packages downloaded, when not from adminium.dev: a staging or a
+   * local catalog. https; plain http only to the loopback, and only on a test or development server
+   * ({@link testOnlyIssues}). No query: the server adds its own.
+   */
+  ADMINIUM_TEMPLATES_CATALOG_URL: templatesAddressVar(),
+  ADMINIUM_TEMPLATES_DOWNLOAD_URL: templatesAddressVar(),
   /* What operator AI may build. `dashboard` is the only scope: no customer screens on the operator's connection. */
   ADMINIUM_AI_OPERATOR_SCOPE: z.preprocess(emptyToUndefined, z.enum(['dashboard']).optional()),
   /* Tokens operator AI may spend over the instance's life, counted for every feature. */
@@ -1554,6 +1656,27 @@ export const envSchema = z.object({
           return z.NEVER;
         }
         return text;
+      }),
+  ),
+  /*
+   * The catalog template a new instance starts from (adminium.app's "Remix online"): `template-<name>`, or with
+   * `@x.y.z` for one version. Held as `{key, version}`, version null for the one the catalog lists. The Designer offers
+   * its Remix card once, at the end of the first-run wizard; nothing is written before the owner's yes.
+   */
+  ADMINIUM_DESIGNER_START_TEMPLATE: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(120)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return undefined;
+        const template = parseStartTemplate(value);
+        if (template === null) {
+          ctx.addIssue({ code: 'custom', message: 'must be a catalog template\'s key, template-<name> in small letters, digits and -, optionally with @x.y.z' });
+          return z.NEVER;
+        }
+        return template;
       }),
   ),
   /* The same prompt from a read-only mounted file: an absolute path, read once at boot. Held as the file's text. */
@@ -1630,6 +1753,11 @@ export const envSchema = z.object({
         `is ${preview}, an address this instance already answers on. The preview needs a host of its own, on a different site (another registrable domain), so that what runs in it cannot use a signed-in person's session.`,
       );
     }
+    need(
+      env.ADMINIUM_OPERATOR_ORIGIN !== undefined && env.ADMINIUM_PREVIEW_ORIGIN === undefined,
+      'ADMINIUM_OPERATOR_ORIGIN',
+      'is set, but ADMINIUM_PREVIEW_ORIGIN is not: the operator frames a held package\'s preview, which is served only on the preview\'s address. Set it as well, e.g. https://shop.preview-example.com',
+    );
     if (env.ADMINIUM_OPERATOR_PROJECT) {
       need(!env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE, 'ADMINIUM_OPERATOR_PROJECT', 'is on, but neither ADMINIUM_TRIAL_MODE nor ADMINIUM_HOSTED_MODE is: an operator project is for a trial or a hosted installation.');
     }
@@ -1668,6 +1796,11 @@ export const envSchema = z.object({
       env.ADMINIUM_OPERATOR_EVENTS_URL !== undefined && env.ADMINIUM_OPERATOR_TOKEN === undefined,
       'ADMINIUM_OPERATOR_EVENTS_URL',
       'is set, but ADMINIUM_OPERATOR_TOKEN is not: every event is signed with it. Set the token as well.',
+    );
+    need(
+      env.ADMINIUM_PACKAGE_REVIEW === 'operator' && (env.ADMINIUM_OPERATOR_LISTEN === undefined || env.ADMINIUM_OPERATOR_TOKEN === undefined),
+      'ADMINIUM_PACKAGE_REVIEW',
+      'is operator, but ADMINIUM_OPERATOR_LISTEN and ADMINIUM_OPERATOR_TOKEN are not both set: the operator gives its verdict on the operator endpoint, so without it an uploaded package would be held for ever.',
     );
     need(
       env.ADMINIUM_DESIGNER_START_PROMPT_B64 !== undefined && env.ADMINIUM_DESIGNER_START_PROMPT_FILE !== undefined,
@@ -1919,10 +2052,17 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_HOSTED_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a paid installation on the operator's server: needs ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
   ADMINIUM_OPERATOR_DOMAINS: 'CSV of the user\'s own verified domains: plain lower-case host names, e.g. shop.example.com',
   ADMINIUM_PREVIEW_ORIGIN: 'the address the Designer\'s preview is served on, on a different site from ADMINIUM_PUBLIC_ORIGIN, e.g. https://shop.preview-example.com (needs ADMINIUM_PUBLIC_ORIGIN)',
+  ADMINIUM_OPERATOR_ORIGIN: 'the operator\'s own admin page, e.g. https://operator.example.com: it may frame a held package\'s preview, and nothing else (needs ADMINIUM_PREVIEW_ORIGIN)',
   ADMINIUM_OPERATOR_TOKEN: 'the operator endpoint\'s bearer token and the key instance events are signed with, 32 random bytes or more, e.g. `openssl rand -hex 32` (needs ADMINIUM_OPERATOR_LISTEN or ADMINIUM_OPERATOR_EVENTS_URL)',
   ADMINIUM_OPERATOR_LISTEN: 'address:port of the operator listener on the operator network, e.g. 10.0.0.2:4601 (needs ADMINIUM_OPERATOR_TOKEN)',
   ADMINIUM_OPERATOR_EVENTS_URL: 'where signed instance events go: https://…, or http:// to a private address (needs ADMINIUM_OPERATOR_TOKEN)',
+  ADMINIUM_PACKAGE_REVIEW: 'off (default) or operator: a package uploaded by hand is held until the operator passes its bytes on the operator endpoint (needs ADMINIUM_OPERATOR_LISTEN)',
+  ADMINIUM_PACKAGE_UPLOADS_PER_DAY: 'uploads in 24 hours the operator checks, while ADMINIUM_PACKAGE_REVIEW=operator (default 10; 0 refuses every upload)',
   ADMINIUM_AI_OPERATOR_ONLY: `one of ${BOOLEANISH.join(', ')} (default off; on: AI runs on the operator's connection unless the user adds their own key)`,
+  ADMINIUM_EXPERIMENTAL_SITES: `one of ${BOOLEANISH.join(', ')} (default on: sites, their canvas and templates; off: Landing pages in version 1 only, and pages already moved to the site format are neither shown nor published)`,
+  ADMINIUM_SITES: `one of ${BOOLEANISH.join(', ')} (default on; off: no site answers a visitor)`,
+  ADMINIUM_TEMPLATES_CATALOG_URL: 'where the site templates list is read, default https://adminium.dev/api/v1/marketplace/templates: https://…, or http://127.0.0.1 on a test or development server only',
+  ADMINIUM_TEMPLATES_DOWNLOAD_URL: 'where site template packages are downloaded from, default https://downloads.adminium.dev: https://…, or http://127.0.0.1 on a test or development server only',
   ADMINIUM_SCHEDULER: `one of ${BOOLEANISH.join(', ')} (default on; off starts without the job scheduler and queue, so nothing due runs: an operator's check that a copy starts)`,
   ADMINIUM_PRESENCE: `one of ${BOOLEANISH.join(', ')} (default off; on: an active dashboard tab sends GET /api/v1/presence once a minute, for an operator's sleep proxy)`,
   ADMINIUM_AI_OPERATOR_SCOPE: 'dashboard: operator AI builds dashboards only (unset: no scope)',
@@ -1933,6 +2073,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_DATABASE_DENY_ADDRESSES: 'comma-separated IP addresses or CIDR ranges of the operator\'s own servers, e.g. 203.0.113.7,10.0.0.0/8',
   ADMINIUM_AI_BUILD_API_KEY: 'the operator gateway\'s key for Designer runs and the schema assistant (default: ADMINIUM_AI_COMPATIBLE_API_KEY)',
   ADMINIUM_DESIGNER_START_PROMPT_B64: `the Designer's first prompt after setup, base64, at most ${String(START_PROMPT_MAX_CHARS)} characters decoded`,
+  ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (not offered with ADMINIUM_EXPERIMENTAL_SITES=off)',
   ADMINIUM_DESIGNER_START_PROMPT_FILE: `absolute path to a read-only file holding the Designer's first prompt, at most ${String(START_PROMPT_MAX_CHARS)} characters`,
   ADMINIUM_ADD_ON_DEV_TRUST: 'developer machines only, with NODE_ENV=development or test; never with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',
   NODE_OPTIONS: 'never set with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',
@@ -1991,6 +2132,7 @@ export function testOnlyIssues(raw: Readonly<Record<string, string | undefined>>
   return problemIssues([
     ...(demo === null ? [] : [{ variable: LEAD_SOURCE_DEMO_ENV, problem: demo }]),
     ...(devTrust === null ? [] : [{ variable: DEV_TRUST_ENV, problem: devTrust }]),
+    ...templatesAddressProblems(raw),
   ]);
 }
 

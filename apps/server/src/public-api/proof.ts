@@ -16,6 +16,15 @@
  * keyed by the signed SALT, so a proof works once on every instance, whatever
  * spelling of it is sent.
  *
+ * ── EVERY SURFACE ONLY ─────────────────────────────────────────────────────
+ * A customer surface switched off (or one whose audience keeps this visitor
+ * out) still answers the entries the app keeps open everywhere: its legal
+ * pages, "Cancel a contract". A challenge handed out there is marked, inside
+ * the signed payload, as spendable ONLY on such an entry: `checkProof`
+ * refuses it to every caller that does not say the entry is one
+ * (`expect.everySurface`), so a proof solved on a closed shop opens nothing
+ * the closed shop keeps shut.
+ *
  * ── WHAT IT IS NOT ─────────────────────────────────────────────────────────
  * At sixteen bits a proof costs a laptop core a few milliseconds and a cheap
  * phone about a second: it prices out the careless script, not a determined
@@ -55,6 +64,8 @@ interface Payload {
   /** Expiry, epoch ms. */
   e: number;
   d: number;
+  /** Spendable only on an entry kept open on every customer surface. */
+  o?: 1;
 }
 
 export interface ProofChallenge {
@@ -81,9 +92,24 @@ export const PROOF_DIFFICULTY_MAX = 24;
  * {@link PROOF_DIFFICULTY} (a form's harder check); it is never lowered below
  * it, and never raised past {@link PROOF_DIFFICULTY_MAX}.
  */
-export function issueChallenge(key: Buffer, keyId: string, purpose: ProofPurpose, now: number, difficulty: number = PROOF_DIFFICULTY): ProofChallenge {
+export function issueChallenge(
+  key: Buffer,
+  keyId: string,
+  purpose: ProofPurpose,
+  now: number,
+  difficulty: number = PROOF_DIFFICULTY,
+  options: { everySurfaceOnly?: boolean } = {},
+): ProofChallenge {
   const d = Math.min(PROOF_DIFFICULTY_MAX, Math.max(PROOF_DIFFICULTY, Math.floor(difficulty)));
-  const payload: Payload = { v: 1, k: keyId, p: purpose, s: randomBytes(16).toString('base64url'), e: now + PROOF_TTL_MS, d };
+  const payload: Payload = {
+    v: 1,
+    k: keyId,
+    p: purpose,
+    s: randomBytes(16).toString('base64url'),
+    e: now + PROOF_TTL_MS,
+    d,
+    ...(options.everySurfaceOnly === true ? { o: 1 as const } : {}),
+  };
   const text = Buffer.from(JSON.stringify(payload)).toString('base64url');
   return { id: `${text}~${sign(key, text)}`, salt: payload.s, difficulty: payload.d, expiresAt: payload.e };
 }
@@ -120,6 +146,8 @@ export function checkProof(
     now: number;
     /** The least work this proof must have been asked for: a form's harder check refuses one made easier. */
     difficulty?: number;
+    /** The entry it is spent on is kept open on every customer surface: only then does a proof marked so hold. */
+    everySurface?: boolean;
   },
 ): { ok: true; spendId: string; expiresAt: number } | { ok: false } {
   if (typeof header !== 'string') return { ok: false };
@@ -136,6 +164,8 @@ export function checkProof(
     return { ok: false };
   }
   if (payload.v !== 1 || payload.k !== expect.keyId || payload.p !== expect.purpose) return { ok: false };
+  // Handed out on a closed surface: spent on an entry kept open everywhere, or on nothing.
+  if (payload.o !== undefined && (payload.o !== 1 || expect.everySurface !== true)) return { ok: false };
   if (typeof payload.e !== 'number' || payload.e <= expect.now) return { ok: false };
   // A challenge made easier than today's difficulty, or than the caller asks for, is not accepted.
   if (typeof payload.d !== 'number' || payload.d < Math.max(PROOF_DIFFICULTY, expect.difficulty ?? PROOF_DIFFICULTY) || typeof payload.s !== 'string') return { ok: false };

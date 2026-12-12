@@ -11,7 +11,7 @@
  * server that stops loses nothing but the turn that was running. Nothing
  * here ever holds a key: the transcript is messages, not requests.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -27,9 +27,76 @@ export const DESIGNER_DIR = join('.adminium', 'designer');
 export const DESIGNER_TARGETS = ['auto', 'dashboard', 'web', 'mobile'] as const;
 export type DesignerTarget = (typeof DESIGNER_TARGETS)[number];
 
+/**
+ * What a skin session makes (`kind: 'skin'`): a skin for one install of a marketplace app this server runs, as data in
+ * `skins/<folder>/` of the project. The app is never written; its served `skin-contract.json` is what the skin is
+ * held to.
+ */
+export interface SkinSessionTarget {
+  /** The skin's folder: `skins/<folder>/`. */
+  folder: string;
+  /** The app the skin is for (the session's `appKey` too). */
+  app: string;
+  /** The contract version the skin was started against: `skin.json`'s `of.contract`. */
+  contract: string;
+  /** The install whose shop the preview wears it on: its address; null on a server with one install. */
+  address: string | null;
+  /** What the skin was started from: a blank, or a copy . */
+  from: { kind: 'blank' } | BuiltInLookFrom | { kind: 'installed'; key: string; version: string } | { kind: 'catalog'; key: string; version: string } | { kind: 'own'; key: string; version: string };
+}
+
+/**
+ * A skin started as a copy of one of the app's built-in looks: a blank until the person's preview has read the look
+ * off the shop wearing it (`designer/skin/copy-look.ts`), then the copy, with what it could not take.
+ */
+export type BuiltInLookFrom = {
+  kind: 'built-in';
+  /** The look's id, one of the contract's `looks`. */
+  look: string;
+  /** Its name and who made it, as the contract says. */
+  name?: string;
+  author?: string;
+  /** Whether the copy was written; until then the preview wears the look itself. */
+  copied?: boolean;
+  /** What the copy could not take, in plain words. */
+  losses?: string[];
+};
+
+/**
+ * What a site session edits (`kind: 'site'`): an app of the project whose customer side is a site document,
+ * `apps/<appKey>/site/` (`designer/site/session.ts`).
+ */
+export interface SiteSessionTarget {
+  /** The site's app (the session's `appKey` too). */
+  appKey: string;
+  /**
+   * A remix of a site template (`templates/remix.ts`): `asking` while the Remix card waits for the person's answer
+   * (nothing is written yet, and `appKey` is the key it suggests), `done` once the remix is written.
+   */
+  remix?: SiteRemix;
+}
+
+/** The template a site session remixes, and whether the person has said yes yet. */
+export interface SiteRemix {
+  state: 'asking' | 'done';
+  /** The catalog template, by key and version. */
+  key: string;
+  version: string;
+}
+
 export interface DesignerSession {
   id: string;
-  /** The app this session builds: `apps/<appKey>/`. */
+  /**
+   * What the session makes: an app (absent, the first kind there was), a skin or a site. A skin session has its own
+   * prompt and tools, and writes only its skin's folder; a site session is an app session that writes only through
+   * typed tools. An app session pays nothing for either.
+   */
+  kind?: 'skin' | 'site';
+  /** A skin session's skin. */
+  skin?: SkinSessionTarget;
+  /** A site session's site. */
+  site?: SiteSessionTarget;
+  /** The app this session builds: `apps/<appKey>/`. A skin session's app: the marketplace app the skin is for. */
   appKey: string;
   title: string;
   target: DesignerTarget;
@@ -82,6 +149,8 @@ export interface SessionStore {
   eventsSince(id: string, after: number, limit: number): { events: DesignerEvent[]; more: boolean };
   /** The newest event's sequence number, or 0. */
   lastSeq(id: string): number;
+  /** Take a session away, its files with it: only one nothing was ever written for (a remix the person said no to). */
+  remove(id: string): void;
 }
 
 /** Each line of a JSON-lines file, skipping one a crash cut short. */
@@ -97,6 +166,39 @@ function readLines<T>(file: string): T[] {
     }
   }
   return out;
+}
+
+/**
+ * Names an older server wrote that are called otherwise now. A session written before holds them in its transcript and
+ * its events; they are read as today's names, and the files are never rewritten.
+ */
+const RENAMED_TOOLS: Readonly<Record<string, string>> = { use_site: 'use_html_site' };
+const RENAMED_CARDS: Readonly<Record<string, string>> = { 'template-plan': 'html-plan' };
+
+/** A message as it reads today: a tool call by an old name is a call by the new one. */
+export function messageOfNow(entry: { turn: number; message: RunMessage }): { turn: number; message: RunMessage } {
+  const { message } = entry;
+  if (!message.content.some((block) => block.type === 'tool_call' && RENAMED_TOOLS[block.name] !== undefined)) return entry;
+  const content = message.content.map((block) => (block.type === 'tool_call' && RENAMED_TOOLS[block.name] !== undefined ? { ...block, name: RENAMED_TOOLS[block.name] as string } : block));
+  return { turn: entry.turn, message: { ...message, content } as RunMessage };
+}
+
+/** An event as it reads today: a step of a renamed tool, a card of a renamed type and its answer, by the new names. */
+export function eventOfNow(event: DesignerEvent): DesignerEvent {
+  if (event.kind === 'step') {
+    const tool = RENAMED_TOOLS[event.tool];
+    return tool === undefined ? event : { ...event, tool };
+  }
+  if (event.kind === 'card') {
+    const type = RENAMED_CARDS[event.card.type];
+    return type === undefined ? event : ({ ...event, card: { ...event.card, type } } as DesignerEvent);
+  }
+  if (event.kind === 'card-answered' && typeof event.value === 'object' && event.value !== null) {
+    const said = (event.value as { type?: unknown }).type;
+    const type = typeof said === 'string' ? RENAMED_CARDS[said] : undefined;
+    return type === undefined ? event : { ...event, value: { ...event.value, type } };
+  }
+  return event;
 }
 
 export function createSessionStore(root: string, opts: { now?: () => number } = {}): SessionStore {
@@ -148,14 +250,16 @@ export function createSessionStore(root: string, opts: { now?: () => number } = 
       appendFileSync(join(dirOf(id), 'transcript.jsonl'), `${JSON.stringify({ turn, message })}\n`, { mode: 0o600 });
     },
     messages(id) {
-      return readLines<{ turn: number; message: RunMessage }>(join(dirOf(id), 'transcript.jsonl'));
+      return readLines<{ turn: number; message: RunMessage }>(join(dirOf(id), 'transcript.jsonl')).map(messageOfNow);
     },
     appendEvent(id, event) {
       appendFileSync(join(dirOf(id), 'events.jsonl'), `${JSON.stringify(event)}\n`, { mode: 0o600 });
       seqs.set(id, event.seq);
     },
     eventsSince(id, after, limit) {
-      const all = readLines<DesignerEvent>(join(dirOf(id), 'events.jsonl')).filter((event) => event.seq > after);
+      const all = readLines<DesignerEvent>(join(dirOf(id), 'events.jsonl'))
+        .filter((event) => event.seq > after)
+        .map(eventOfNow);
       return { events: all.slice(0, limit), more: all.length > limit };
     },
     lastSeq(id) {
@@ -165,6 +269,11 @@ export function createSessionStore(root: string, opts: { now?: () => number } = 
       const last = events.reduce((max, event) => Math.max(max, event.seq), 0);
       seqs.set(id, last);
       return last;
+    },
+    remove(id) {
+      const dir = dirOf(id);
+      seqs.delete(id);
+      rmSync(dir, { recursive: true, force: true });
     },
   };
 }

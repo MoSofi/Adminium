@@ -115,7 +115,7 @@ export function parseChannel(channel: string): ChannelDescriptor | null {
   if (prefix === 'notifications') return { kind: 'notifications', userId: rest };
   if (prefix === 'jobs') return { kind: 'jobs', jobId: rest };
   if (prefix === 'designer') return /^ds_[0-9a-z]{24}$/.test(rest) ? { kind: 'designer', sessionId: rest } : null;
-  if (prefix === 'texts') return /^[a-z0-9][a-z0-9_~-]{0,63}$/.test(rest) ? { kind: 'texts', app: rest } : null;
+  if (prefix === 'texts') return /^[a-z0-9][a-z0-9_~-]{0,119}$/.test(rest) ? { kind: 'texts', app: rest } : null;
   if (prefix === WIDGET_DATA_CHANNEL_PREFIX) {
     // `widget-data:<connectionId>:<table>` — split off the connection id; the
     // rest is the qualified table id (`schema.name`, no colons).

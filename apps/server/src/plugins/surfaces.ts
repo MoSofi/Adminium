@@ -66,6 +66,8 @@ import {
   keyStaffBinding,
   publicKeysRepo,
   readJson,
+  EVERY_INSTALL,
+  readScopeVersion,
   rolesRepo,
   sessionsRepo,
   settingsRepo,
@@ -73,7 +75,6 @@ import {
   type DsnCrypto,
   type MetaDb,
   userPrefsRepo,
-  roleNameFor,
 } from '@adminium/meta';
 
 import { embedOfDocument, type Manifest } from '@adminium/manifest';
@@ -85,10 +86,18 @@ import { settingValuesWithDefaults } from '../apps/settings-values.js';
 import { auditAuth } from '../auth/audit.js';
 import { clearSessionCookie } from '../auth/sessions.js';
 import { resolveLabel, type HostedSurface, type SurfaceSide } from '../cli/surfaces-root.js';
-import { AppError, AppUnavailableError, ForbiddenError, NotFoundError } from '../errors.js';
+import { AppError, AppUnavailableError, ForbiddenError, NotFoundError, errorEnvelope } from '../errors.js';
+import { SHOP_PAGES_FOLDER, SHOP_PAGES_LIST, type ShopPages } from '../landing/shop-pages.js';
+import { canonicalAddress, pageAddresses, pagesHostsByName } from '../landing/hosts.js';
+import { storedPublicOrigin } from '../email/door-reach.js';
+import { withPageHead } from '../surfaces/page-head.js';
 import { listedWebsitesOf } from '../forms/websites.js';
 import { MAPS_OFF } from '../geo/map-policy.js';
-import { bcp47, sameLanguage } from '../i18n/bcp47.js';
+import { bcp47 } from '../i18n/bcp47.js';
+import { instanceLanguages, type InstanceLanguage } from '../i18n/instance-languages.js';
+import { KIT_WORDS_PART } from '../translations/locks.js';
+import { KIT_LEGAL_SCOPE } from '@adminium/legal-kit';
+import { labelEdits, packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
 import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { openPublishableKey, storedPageKey } from '../public-api/keys.js';
@@ -111,8 +120,34 @@ import { rehearsalConfig } from '../payments/rehearsal-state.js';
 import { installsOf } from '../installs/resolve.js';
 import { renderMovedPage, renderNotFoundPage, renderUnavailablePage, type MovedPageInput } from '../surfaces/unavailable-page.js';
 import { asksForFrame, createSurfaceFraming } from './surface-frame.js';
-import { sendSurfaceIndex, type SurfaceAssistant } from './surface-index.js';
+import { sendSurfaceIndex, type PageRewrite, type SurfaceAssistant } from './surface-index.js';
 import { tagRoutes } from '../security/route-audience.js';
+import { customerSurfaceForHost, customerSurfaceOf, showsPagesToAnyone, surfaceConfigEntry, surfaceIdForHost, type CustomerSurface } from '../surfaces/customer-surfaces.js';
+import { devSkinPackage, withDevFolders, wornLookOf } from '../skins/dev-folder.js';
+import { skinFrameOfCookies, type SkinDrafts, type SkinFrame } from '../skins/drafts.js';
+import { withSkinFrameScript } from '../surfaces/preview-mark.js';
+import type { SkinClaim } from '../skins/claim.js';
+import { sitesEnabled } from '../sites/document.js';
+import { servedContract, skinBlockOf, skinContentType, skinEntry, skinVerdict, sriOf, type SkinConfigEntry, type SkinFiles, type SkinVerdict } from '../skins/state.js';
+import { editedSkinData, type EditedSkinData } from '../skins/words.js';
+import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } from '../add-ons/package-review.js';
+import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
+import { servedLegal } from '../legal/served.js';
+import { X_PREFIX } from '../routes/x-door/prefix.js';
+import { sitePages } from '../sites/serve.js';
+import { noteArrivalOn } from '../views/arrival.js';
+import { appDoor } from '../views/counter.js';
+
+/** The folder a shop's own skin files are served under, beside its customer mount. */
+export const SKIN_FOLDER = '_skin';
+
+/** Where a side reads the words people changed for its app (`<mount>_words/<part>/<tag>.json`). */
+export const WORDS_FOLDER = '_words';
+/** The parts of an app's words a customer side is served; a staff side is served the staff parts. */
+const CUSTOMER_WORD_PARTS = ['customer', 'shared'] as const;
+const STAFF_WORD_PARTS = ['staff', 'shared', 'manifest'] as const;
+/** The legal kit's words written here, served to both sides at `_words/legal/<tag>.json`. */
+const LEGAL_WORDS_PART = 'legal';
 
 /** Where the script-free "not available" page's Sign out posts. */
 export const SURFACE_SIGN_OUT_PATH = '/surface-sign-out';
@@ -165,6 +200,12 @@ declare module 'fastify' {
     appPaymentsState: (appKey: string, connectionId: string, request: FastifyRequest) => Promise<{ on: boolean; online: boolean; test: boolean; refund: boolean }>;
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
     customerSurfaceConfig: (appKey: string, request: FastifyRequest) => Promise<Record<string, unknown> | null>;
+    /** The live Landing pages an app's customer side shows, per install (`landing/shop-pages.ts`); decorated by compose. */
+    shopPages: ShopPages;
+    /** A shop's own skin on one install of an app, with the server's verdict on it; null when none is attached and on. */
+    /** The skin contract an app's served customer build speaks, or null. */
+    servedSkinContractOf: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+    skinStateFor: (appKey: string, hostInstall: string | null) => Promise<{ pkg: { key: string; version: string; document: unknown }; verdict: SkinVerdict; held: Held | null; preview: boolean } | null>;
     /** Send a surface's page: the one door it leaves by (`surface-index.ts`). */
     sendSurfaceIndex: (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => Promise<FastifyReply>;
     /**
@@ -232,6 +273,40 @@ export interface SurfacesPluginOptions {
    * configured by baked `VITE_` vars.
    */
   crypto?: DsnCrypto | undefined;
+  /**
+   * A shop's own skin packages' files (the add-on store). Absent ⇒ no
+   * customer config carries a skin and no skin file is served.
+   */
+  skinFiles?: (SkinFiles & { readVerifiedFile(key: string, version: string, relativePath: string): Promise<{ bytes: Buffer; sha256: string }> }) | undefined;
+  /** Skins not yet packed, held in memory for a preview to wear (`skins/drafts.ts`). */
+  skinDrafts?: SkinDrafts | undefined;
+  /** Whether a request came in on the Designer's preview name, where a skin session's frame wears its draft. */
+  onSkinFrameHost?: ((request: FastifyRequest) => boolean) | undefined;
+  /**
+   * The operator's check of uploaded packages: a held skin is left out of the
+   * config and its files are a 404, except to a preview a one-use ticket
+   * opened on the preview's address. Absent ⇒ nothing is held.
+   */
+  packageReviews?: PackageReviews | undefined;
+  /** Whether a request came in on the preview's own address (`designer/live-preview.ts`). */
+  onPreviewHost?: ((request: FastifyRequest) => boolean) | undefined;
+  /**
+   * `ADMINIUM_OPERATOR_ORIGIN`: the operator's own admin page, which may frame
+   * a held skin's preview for the person checking it, and nothing else on the
+   * preview's address. Absent ⇒ only the instance's own addresses frame it.
+   */
+  operatorOrigin?: string | null | undefined;
+}
+
+/** The value of one cookie of a request, read from its header. */
+function cookieOf(request: FastifyRequest, name: string): string | null {
+  const header = request.headers.cookie;
+  if (typeof header !== 'string') return null;
+  for (const part of header.split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return null;
 }
 
 /**
@@ -306,13 +381,8 @@ export const PAYMENT_WEBHOOK_PREFIX = '/api/v1/payments/webhook/';
 /** The mail door (`/m/u/…` unsubscribe, `/m/l/…` click links): a mail's links may be written on a customer domain. */
 export const MAIL_DOOR_PREFIX = '/m';
 
-/**
- * The pages a stranger sees (`/x/forms/<slug>`, their API, their own files
- * under `/x/assets/` and the website loader `/x/embed.js`): drawn by the
- * engine from data, served on every host a customer one included, like the
- * pay page.
- */
-export const X_PREFIX = '/x';
+/** The stranger's pages' prefix (`/x`), from its own module so the doors' headers can read it without this one. */
+export { X_PREFIX };
 
 /** Where a mail service tells of bounces and spam reports. Public by nature: each service proves its call. */
 export const MAIL_NOTICE_PREFIX = '/api/v1/email/notices/';
@@ -321,7 +391,7 @@ export const MAIL_NOTICE_PREFIX = '/api/v1/email/notices/';
 export const INBOUND_PREFIX = '/api/v1/inbound/';
 
 /** Where a provider sends a person back after a sign-in. Registered at the provider, so served on whichever host the public address is. */
-const OAUTH_CALLBACK = /^\/api\/v1\/add-ons\/[a-z][a-z0-9-]{1,79}\/oauth\/callback$/;
+export const OAUTH_CALLBACK = /^\/api\/v1\/add-ons\/[a-z][a-z0-9-]{1,79}\/oauth\/callback$/;
 
 /**
  * What a CUSTOMER-mapped host may serve beyond its own root-served surface:
@@ -341,6 +411,8 @@ export function customerHostAllows(path: string, appKey: string): boolean {
   if (path.startsWith(`${MAIL_DOOR_PREFIX}/`)) return true;
   // The pages a stranger sees: a form is often shared on the business's customer domain.
   if (path === X_PREFIX || path.startsWith(`${X_PREFIX}/`)) return true;
+  // A shop's own skin, at the root of its own domain: the files are its, the route checks the rest.
+  if (path.startsWith(`/${SKIN_FOLDER}/`)) return true;
   if (path === '/api' || path.startsWith('/api/')) return false;
   if (path === '/apps' || path.startsWith('/apps/')) {
     const own = parseSurfacePath(path);
@@ -421,7 +493,7 @@ async function sendMovedPage(
       : (negotiateLocale(request.headers['accept-language']) ?? ((await recipientLocale(meta, null)) as LocaleId));
   const i18n = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const workspace = await settingsRepo(meta).get('branding.appName');
-  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(meta, packageScope('app', surface.appKey), surface.appKey, locale, surface.side === 'customer' ? 'public' : 'staff'));
   const html = renderMovedPage({
     side: surface.side,
     appName: appNameOf(settings, surface.appKey, ownLabel === '' ? null : ownLabel),
@@ -456,7 +528,7 @@ async function sendUnavailablePage(
       ((await recipientLocale(meta, null)) as LocaleId));
   const i18n = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const workspace = await settingsRepo(meta).get('branding.appName');
-  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+  const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(meta, packageScope('app', surface.appKey), surface.appKey, locale, surface.side === 'customer' ? 'public' : 'staff'));
   const html = renderUnavailablePage({
     side: surface.side,
     reason,
@@ -623,8 +695,27 @@ async function installOfMount(meta: MetaDb, settings: SurfaceSettings, appKey: s
   return (await query.where('manifestKey', '=', appKey).where('kind', '=', 'app').where('instanceSlug', '=', addressSlug).executeTakeFirst()) ?? null;
 }
 
+/**
+ * Whether an install's app keeps anything open on every customer surface (its
+ * legal pages, kept by Adminium under `legal` or as its own entries; "Cancel
+ * a contract"): a surface switched off is then still served, so the app can
+ * draw "closed" with those pages reachable.
+ */
+async function keepsPagesOpen(meta: MetaDb, settings: SurfaceSettings, appKey: string, slug: string | null): Promise<boolean> {
+  const install = await installOfMount(meta, settings, appKey, slug);
+  if (install === null) return false;
+  const row = await meta.db.selectFrom('adminium_manifests').select('manifest').where('id', '=', install.id).executeTakeFirst();
+  const document = row === undefined ? null : readJson<{ publicAccess?: unknown; legal?: unknown }>(row.manifest);
+  // Legal texts kept by Adminium (`legal`) are open on every surface, so the page that shows them is served.
+  if (document?.legal !== undefined && document.legal !== null) return true;
+  const entries = Array.isArray(document?.publicAccess) ? (document.publicAccess as { everySurface?: unknown }[]) : [];
+  return entries.some((entry) => entry?.everySurface === true);
+}
+
 export const surfacesPlugin = fp<SurfacesPluginOptions>(
   async (app, opts) => {
+    // The add-on store's skin files, and a folder `adminium skin preview` wears (never on a real server: `skins/dev-folder.ts`).
+    const skinFiles = opts.skinFiles === undefined ? undefined : withDevFolders(opts.skinDrafts === undefined ? opts.skinFiles : opts.skinDrafts.wrap(opts.skinFiles));
     const surfaces = opts.surfaces ?? [];
     const installed = opts.installed ?? null;
 
@@ -731,9 +822,76 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       },
     });
     app.addHook('onSend', framing.onSend);
+    /*
+     * AN IN-SITE PAGE'S OWN HEAD (from 0.3.91, `surfaces/page-head.ts`): for
+     * an app whose served build's skin contract names `pages.prefix`, a path
+     * under it that names a live Landing page of this mount's install, on a
+     * surface that shows its pages to anyone. Anything else, or anything that
+     * fails on the way, sends the file as it is.
+     */
+    const inSitePageHead = async (request: FastifyRequest, surface: HostedSurface): Promise<PageRewrite | null> => {
+      if (surface.side !== 'customer' || opts.metaDb === undefined || !app.hasDecorator('shopPages') || app.surfaceSettings === null) return null;
+      try {
+        const pagesSpec = (await servedContract(surface.root))?.contract.pages;
+        const prefix = pagesSpec?.prefix;
+        if (prefix === undefined) return null;
+        // On a server with sites, only an app whose contract takes its pages in the site format shows them, so only its head is drawn.
+        if (sitesEnabled() && pagesSpec?.format !== 2) return null;
+        const settings = await app.surfaceSettings.read();
+        const path = pathOf(request.url);
+        let slug: string | null;
+        let rest: string;
+        if (path.startsWith('/apps/')) {
+          const instance = parseInstancePath(path);
+          const own = instance === null ? parseSurfacePath(path) : null;
+          const parsed = instance ?? own;
+          if (parsed === null || parsed.appKey !== surface.appKey || parsed.side !== 'customer') return null;
+          slug = instance?.slug ?? null;
+          rest = parsed.rest;
+        } else {
+          const mapping = domainMappingFor(settings, request.host, normalizeHost);
+          if (mapping === null || mapping.appKey !== surface.appKey || mapping.side !== 'customer') return null;
+          slug = mapping.instance ?? null;
+          rest = path.slice(1);
+        }
+        const under = prefix.slice(1);
+        if (!rest.startsWith(under)) return null;
+        let address: string;
+        try {
+          address = decodeURIComponent(rest.slice(under.length));
+        } catch {
+          return null;
+        }
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(address)) return null;
+        const installAddress = addressForMount(settings, surface.appKey, slug);
+        if (!showsPagesToAnyone(customerSurfaceForHost(settings, installAddress, request.host, normalizeHost))) return null;
+        const connectionId = connectionForMount(settings, surface.appKey, slug);
+        if (slug !== null && connectionId === null) return null;
+        const install = await installOfMount(opts.metaDb, settings, surface.appKey, slug);
+        if (install === null) return null;
+        const bound = connectionId ?? (slug === null ? await installConnectionOf(opts.metaDb, surface.appKey) : null);
+        const page = await app.shopPages.head({ appKey: surface.appKey, installId: install.id, connectionId: bound }, address);
+        if (page === null) return null;
+        const canonical = page.door ? (canonicalAddress(pageAddresses(pagesHostsByName(settings.pages ?? {}), await storedPublicOrigin(opts.metaDb), address))?.url ?? null) : null;
+        const siteName = appNameOverrideOf(settings, installAddress);
+        return (html) => withPageHead(html, { title: page.title, description: page.description, canonical }, siteName);
+      } catch (error) {
+        request.log.warn({ err: error }, 'an in-site page head was not worked out; the page is sent as it is');
+        return null;
+      }
+    };
+    const sites = sitePages(app);
     app.decorate('sendSurfaceIndex', async (request: FastifyRequest, reply: FastifyReply, surface: HostedSurface) => {
+      // A site's customer side: the engine draws its published site, under the strangers' pages' policy.
+      if (surface.site === true) return sites.send(request, reply, surface);
       await framing.mark(request, reply, surface);
-      return sendSurfaceIndex(request, reply, surface, opts.assistant);
+      const headed = await inSitePageHead(request, surface);
+      // The Designer's framed skin preview: its helper first, before the shop's own code (`designer/skin/frame-script.ts`).
+      const frame = surface.side === 'customer' ? skinFrameOf(request) : null;
+      // Where a customer came from, for the app's first counted read; never a Designer's framed preview.
+      if (surface.side === 'customer' && frame === null) noteArrivalOn(app, request, [appDoor(surface.appKey)]);
+      if (frame === null || frame.appKey !== surface.appKey) return sendSurfaceIndex(request, reply, surface, opts.assistant, headed);
+      return sendSurfaceIndex(request, reply, surface, opts.assistant, (html) => withSkinFrameScript(headed?.(html) ?? html, frame.parentOrigin));
     });
 
     app.decorate(
@@ -805,6 +963,22 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
             throw new AppUnavailableError(surface.appKey, availability, surface.side);
           }
         }
+        /*
+         * A CUSTOMER SURFACE THAT IS CLOSED: its host names a surface the
+         * install no longer has, or the owner switched it off and the app keeps
+         * nothing open on every surface (no legal pages to show). A page load
+         * gets the guest "isn't available" page; the app's own calls are
+         * refused by the public API.
+         */
+        if (surface.side === 'customer' && cache !== null && opts.metaDb !== undefined && isDocumentNavigation(request)) {
+          const settings = await cache.read();
+          const id = surfaceIdForHost(settings, address, request.host, normalizeHost);
+          const onSurface = id === null ? null : customerSurfaceOf(settings, address, id);
+          if (onSurface === null || (!onSurface.open && !(await keepsPagesOpen(opts.metaDb, settings, surface.appKey, slug)))) {
+            await sendUnavailablePage(opts.metaDb, surface, 'side-off', settings, request, reply);
+            return true;
+          }
+        }
         if (surface.side !== 'staff') return false;
         if (request.user !== null && request.session !== null) {
           /*
@@ -851,6 +1025,81 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
      * either, so a POST to a mapped root falls through to normal routing and
      * gets the same 404 envelope it always got.
      */
+    /**
+     * THE WORDS PEOPLE CHANGED FOR THIS APP, one part in one language:
+     * `<mount>_words/<part>/<tag>.json`, a flat map of the app's keys to what
+     * was written here, the edit for this install over the one for every
+     * install. Asked for only after the side's gate let the request in, at
+     * whichever address the config was (`surface-config.json` names the
+     * folder). A customer side reads only the parts a customer sees, and never
+     * an AI draft nobody approved; a staff side reads the staff parts. Under
+     * `?v=` naming the current version the answer is kept for good: the
+     * config names a new version as soon as a word changes.
+     */
+    async function wordsReply(
+      settings: SurfaceSettings,
+      appKey: string,
+      side: SurfaceSide,
+      slug: string | null,
+      rest: string,
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<FastifyReply | null> {
+      if (!rest.startsWith(WORDS_FOLDER + '/')) return null;
+      const missing = () => reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const named = /^_words\/([a-z]{1,16})\/([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3})\.json$/.exec(rest);
+      const parts: readonly string[] = side === 'customer' ? CUSTOMER_WORD_PARTS : STAFF_WORD_PARTS;
+      if (named === null || !(parts.includes(named[1]!) || named[1] === LEGAL_WORDS_PART) || opts.metaDb === undefined) return missing();
+      const scope = packageScope('app', appKey);
+      let words: Record<string, string>;
+      if (named[1] === LEGAL_WORDS_PART) {
+        // The legal kit's words written in a language it does not ship: one set for every app and install.
+        words = await packageWords(opts.metaDb, KIT_LEGAL_SCOPE, EVERY_INSTALL, named[2]!, [KIT_WORDS_PART], 'public');
+      } else {
+        const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+        const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+        words = await packageWords(opts.metaDb, scope, grant, named[2]!, [named[1]!], side === 'customer' ? 'public' : 'staff');
+      }
+      const asked = (request.query as { v?: unknown } | undefined)?.v;
+      const current = typeof asked === 'string' && asked === String(await wordsVersion(opts.metaDb, scope));
+      return reply
+        .header('content-type', 'application/json; charset=utf-8')
+        .header('x-content-type-options', 'nosniff')
+        .header('cache-control', current ? `${side === 'customer' ? 'public' : 'private'}, max-age=31536000, immutable` : 'no-cache')
+        .send(words);
+    }
+
+    /** This server's languages, named only when they differ from the shipped eight in their order: an app has those already. */
+    async function languagesEntry(): Promise<{ languages?: InstanceLanguage[] }> {
+      if (opts.metaDb === undefined) return {};
+      const { languages, shipped } = await instanceLanguages(opts.metaDb);
+      return shipped ? {} : { languages };
+    }
+
+    /**
+     * The version of the words an app's sides read: its own changes and the
+     * legal kit's words written here, which every app reads too. Either moving
+     * moves it.
+     */
+    async function wordsVersion(metaDb: MetaDb, scope: string): Promise<number> {
+      return (await readScopeVersion(metaDb.db, scope)) + (await readScopeVersion(metaDb.db, KIT_LEGAL_SCOPE));
+    }
+
+    /**
+     * Where the config names the words: the mount the config was asked at,
+     * either side. Not named while nobody has changed a word of the app's, nor
+     * written one of the legal kit's (both versions still 0): the side then
+     * asks for nothing.
+     */
+    async function wordsEntry(settings: SurfaceSettings, appKey: string, side: SurfaceSide, slug: string | null, request: FastifyRequest): Promise<{ translations?: { v: number; base: string } }> {
+      if (opts.metaDb === undefined) return {};
+      const v = await wordsVersion(opts.metaDb, packageScope('app', appKey));
+      if (v === 0) return {};
+      const mapped = domainMappingFor(settings, request.host, normalizeHost);
+      const mount = mapped !== null && mapped.appKey === appKey && mapped.side === side ? '/' : slug === null ? `/apps/${appKey}/${side}/` : `/apps/${appKey}/${slug}/${side}/`;
+      return { translations: { v, base: `${mount}${WORDS_FOLDER}/` } };
+    }
+
     /**
      * The `surface-config.json` document for one mount, or null when this
      * server cannot answer (no meta store wired).
@@ -909,14 +1158,18 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
          */
         const user = request.user;
         const session = request.session;
-        // The language this person chose in Adminium, and its direction: the screens speak as the rest of Adminium does to them.
+        /*
+         * The language this person chose in Adminium, its direction, and their light or dark look (`system`,
+         * `light` or `dark`, the server's when they chose none): the screens speak, and look, as the rest of
+         * Adminium does to them, also when opened on their own and not inside the dashboard.
+         */
         const prefs = user === null || opts.metaDb === undefined ? null : await userPrefsRepo(opts.metaDb).resolve(user.id);
         const signedIn =
           user === null || session === null
             ? {}
             : {
                 user: { id: user.id, name: user.name, email: user.email },
-                ...(prefs === null ? {} : { locale: bcp47(prefs.locale), dir: prefs.dir }),
+                ...(prefs === null ? {} : { locale: bcp47(prefs.locale), dir: prefs.dir, theme: prefs.theme }),
                 ...(request.server.hasDecorator('csrfTokenFor') ? { csrfToken: request.server.csrfTokenFor(session.id) } : {}),
               };
         /*
@@ -955,6 +1208,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           ...(tables === null ? {} : { tables }),
           ...(values === null ? {} : { settings: values }),
           ...(await partsOf(appKey, install?.id ?? null)),
+          ...(await wordsEntry(settings, appKey, 'staff', slug, request)),
+          ...(await languagesEntry()),
           ...(venue === null
             ? {}
             : { timezone: venue.timezone, timezoneSource: venue.timezoneSource, currency: venue.currency }),
@@ -972,13 +1227,39 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const metaDb = opts.metaDb;
       const crypto = opts.crypto;
       if (metaDb === undefined || crypto === undefined) return null;
+      /*
+       * WHICH CUSTOMER SURFACE this config is for: the host's, else surface
+       * one. A host whose surface is gone serves nothing at all — never
+       * surface one's shop in its place.
+       */
+      const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
+      const surface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
+      if (surface === null) throw new AppError(503, 'SURFACE_CLOSED', 'This shop is closed.', { appKey, ...(slug === null ? {} : { instance: slug }) });
       const keys = publicKeysRepo(metaDb);
-      // A bound instance narrows the lookup to its own database; the app's own
-      // mount keeps the "newest key for this app" rule it has always had.
+      const owner = await installOfMount(metaDb, settings, appKey, slug);
+      /*
+       * THE INSTALL'S OWN KEY, NEVER ANOTHER'S. A bound instance narrows the
+       * lookup to its own database; an install with none bound reads the keys
+       * it made itself. Only an app with no install at all (a directory
+       * surface) keeps the "newest key for this app" rule.
+       */
+      const ownKeys = owner === null ? null : (await keys.listManagedBy(appKey, owner.id)).filter((made) => made.purpose === CUSTOMER_KEY_PURPOSE && storedPageKey(made.kind));
+      const now = Date.now();
+      /*
+       * An install that made no customer key of its own may still be served
+       * one an operator bound to the app (no install named on it); never a
+       * key another install made.
+       */
+      const operatorKey = async () => {
+        const bound = await keys.newestLiveByApp(appKey, 'customer');
+        return bound !== null && (owner === null || (bound.installId ?? null) === null || bound.installId === owner.id) ? bound : null;
+      };
       const key =
-        connectionId === null
-          ? await keys.newestLiveByApp(appKey, 'customer')
-          : await keys.newestLiveByAppAndConnection(appKey, 'customer', connectionId);
+        connectionId !== null
+          ? await keys.newestLiveByAppAndConnection(appKey, 'customer', connectionId)
+          : ownKeys !== null && ownKeys.length > 0
+            ? (ownKeys.find((made) => made.revokedAt === null && (made.expiresAt === null || made.expiresAt > now)) ?? null)
+            : await operatorKey();
       const shared = await sharedLinkKeysFor(appKey, connectionId);
       /*
        * AN APP WHOSE ONLY PUBLIC DOOR IS A SHARED LINK (a quote its customer
@@ -988,7 +1269,14 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * key as its key (the first by name where there are several). That key
        * opens one row to whoever holds a link, and nothing without one.
        */
-      const linkOnly = key === null ? Object.keys(shared).sort()[0] : undefined;
+      /*
+       * Only an app that never had a customer key here is served a link's key
+       * in its place: one whose customer key was revoked is CLOSED, never
+       * opened through another key.
+       */
+      const hadCustomerKey = key !== null || (ownKeys ?? []).length > 0;
+      const linkOnly = key === null && !hadCustomerKey ? Object.keys(shared).sort()[0] : undefined;
+      if (key === null && hadCustomerKey) throw new AppError(503, 'SURFACE_CLOSED', 'This shop is closed.', { appKey, ...(slug === null ? {} : { instance: slug }) });
       if (key === null && linkOnly === undefined) {
         throw new NotFoundError('No live publishable key is bound to this surface.', {
           appKey,
@@ -1003,8 +1291,34 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const install = await installOfMount(metaDb, settings, appKey, slug);
       const values = await settingsOf(appKey, install?.id ?? null);
       const addOns = await addOnsOf(appKey, 'customer', bound, install?.id ?? null);
+      // The Designer's frame copying a built-in look: this frame alone draws the look bare, with no skin over it.
+      const frameLook = await frameLookOf(request, appKey, address);
+      const skin = frameLook !== null ? null : await skinOf(settings, appKey, install?.id ?? null, slug, request, surface);
+      const legal = await servedLegal(metaDb, install?.id ?? null);
+      // A built-in look `adminium skin new --from <look>` wears on its throwaway: the app draws it, with no skin over it.
+      const look = frameLook ?? wornLookOf(appKey);
+      // The shop's own pages, while a pages add-on serves this install: where to read them (`landing/shop-pages.ts`).
+      const pagesBase = `${mountOf(settings, appKey, slug, request)}${SHOP_PAGES_FOLDER}/`;
+      /*
+       * Never on a surface that keeps a visitor out (members-only, switched
+       * off; from 0.3.91): this document is fetched without the customer's
+       * session, so a stranger would read the page list before the site hears
+       * the gate. Its `_pages/` folder answers nothing either.
+       */
+      // On a server with sites, named only to an app that asks for pages in the site format (`?pages=2`).
+      const asksSitePages = (request.query as { pages?: unknown } | undefined)?.pages === '2';
+      const pages =
+        install !== null &&
+        (!sitesEnabled() || asksSitePages) &&
+        showsPagesToAnyone(surface) &&
+        request.server.hasDecorator('shopPages') &&
+        (await request.server.shopPages.serving({ appKey, installId: install.id, connectionId: bound }))
+          ? { base: pagesBase, list: `${pagesBase}${SHOP_PAGES_LIST}${asksSitePages && sitesEnabled() ? '?v=2' : ''}` }
+          : null;
       return {
         baseUrl: '',
+        // Which of the install's customer surfaces this is: its id names the app's own content and look for it.
+        surface: surfaceConfigEntry(settings, address, surface),
         ...(install === null ? {} : { installId: install.id, slug: install.slug }),
         publishableKey: key === null ? shared[linkOnly as string]! : openPublishableKey(crypto, key.tokenEncrypted),
         appName,
@@ -1013,11 +1327,208 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         ...(tables === null ? {} : { tables }),
         ...(values === null ? {} : { settings: values }),
         ...(await partsOf(appKey, install?.id ?? null)),
+        ...(await wordsEntry(settings, appKey, 'customer', slug, request)),
+        ...(await languagesEntry()),
         ...(await rehearsalConfig(metaDb, request)),
         ...(await frameOriginsOf(metaDb, install?.id ?? null, request)),
+        ...(skin === null ? {} : { skin }),
+        ...(look === null ? {} : { look }),
+        ...(pages === null ? {} : { pages }),
+        // What this install takes of its legal texts (`legal/served.ts`): one build serving several installs sends a version only where this says so.
+        ...(legal === null ? {} : { legal: legal.served }),
         now: new Date().toISOString(),
       };
     }
+
+    /**
+     * A SHOP'S OWN SKIN, for this install only: the one skin
+     * package attached to it and switched on, when the served build's
+     * contract fits it and its data passes the kit's checks (D3: worked out
+     * now, nothing stored). Its files are served beside this mount, so a
+     * partner's shop on its own domain reads them from that domain.
+     */
+    async function skinPackageOf(appKey: string, hostInstall: string | null, pick?: string | null): Promise<{ key: string; version: string; document: unknown; set?: 'server' } | null> {
+      const metaDb = opts.metaDb;
+      if (metaDb === undefined || hostInstall === null || pick === null) return null;
+      /*
+       * THE EVERY-INSTALL SWITCH: the server's admin chose one skin for every
+       * install of this app. A read-time override: it is worn on each surface
+       * that follows its install (no pick of its own), in place of whatever is
+       * attached there; a surface that picked something keeps it, and nothing
+       * stored changes, so switching it off brings each install's own back.
+       */
+      if (pick === undefined) {
+        const chosen = (await settingsRepo(metaDb).get('skins.everyInstall'))[appKey];
+        if (chosen !== undefined) {
+          // The package's own manifest, from the store: one version of a package is every copy's document.
+          let document: unknown = null;
+          try {
+            document = skinFiles === undefined ? null : (JSON.parse((await skinFiles.readFile(chosen.key, chosen.version, 'manifest.json')).toString('utf8')) as unknown);
+          } catch {
+            document = null;
+          }
+          if (document !== null && skinBlockOf(document) !== null) return { key: chosen.key, version: chosen.version, document, set: 'server' };
+        }
+      }
+      const rows = await metaDb.db
+        .selectFrom('adminium_manifest_attachments as a')
+        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+        .select(['m.manifestKey as key', 'm.version', 'm.manifest', 'a.createdAt'])
+        .where('a.attachedTo', '=', appKey)
+        .where('a.hostInstall', '=', hostInstall)
+        .where('a.disabledAt', 'is', null)
+        .where('m.kind', '=', 'add-on')
+        .where('m.status', '=', 'installed')
+        .orderBy('a.createdAt', 'asc')
+        .orderBy('m.manifestKey', 'asc')
+        .execute();
+      const skins = rows.map((row) => ({ key: row.key, version: row.version, document: readJson<unknown>(row.manifest) })).filter((row) => skinBlockOf(row.document) !== null);
+      /*
+       * A surface that names a package wears it while it is attached to THIS
+       * install and on; never another's in its place. One that names none
+       * wears the install's: the shop's own choice ("Use on this shop",
+       * `skins.installChoice`) while that package is attached and on here,
+       * else the skin package attached first.
+       */
+      if (pick !== undefined) return skins.find((skin) => skin.key === pick) ?? null;
+      const choice = (await settingsRepo(metaDb).get('skins.installChoice'))[hostInstall];
+      return (choice === undefined ? undefined : skins.find((skin) => skin.key === choice)) ?? skins[0] ?? null;
+    }
+
+    /**
+     * The preview a one-use ticket opened for a held skin of `appKey`: only on
+     * the preview's own address, only with its cookie, only for that app's
+     * customer side, and only while the operator is still checking the same
+     * bytes. Null anywhere else, so a held skin is never served on the
+     * install's own hosts.
+     */
+    async function skinPreviewOf(request: FastifyRequest | null, appKey: string): Promise<PreviewSession | null> {
+      const reviews = opts.packageReviews;
+      if (request === null || reviews === undefined || !reviews.on || opts.onPreviewHost?.(request) !== true) return null;
+      const token = cookieOf(request, PREVIEW_COOKIE);
+      if (token === null || token === '') return null;
+      const session = await reviews.preview(token);
+      return session !== null && session.appKey === appKey ? session : null;
+    }
+
+    /** The skin a staff preview of this address wears (a stored package, or a draft), or null. */
+    /** The Designer's framed skin preview this request belongs to (on the preview's own address, by its cookie), or null. */
+    function skinFrameOf(request: FastifyRequest): SkinFrame | null {
+      if (opts.skinDrafts === undefined || opts.onSkinFrameHost?.(request) !== true) return null;
+      return skinFrameOfCookies(opts.skinDrafts, request.headers.cookie);
+    }
+
+    /**
+     * The built-in look the Designer's frame of this address wears while it copies it (`skins/drafts.ts`), or null.
+     * Only that frame's own requests carry it, on the preview's address, and only a look the served contract lists.
+     */
+    async function frameLookOf(request: FastifyRequest, appKey: string, address: string): Promise<string | null> {
+      const frame = skinFrameOf(request);
+      const worn = frame?.look;
+      if (frame === null || worn === undefined || frame.appKey !== appKey || frame.address !== address) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      return (contract?.contract.looks ?? []).some((look) => look.id === worn) ? worn : null;
+    }
+
+    async function claimedSkin(request: FastifyRequest, address: string, surfaceId: string): Promise<SkinClaim | null> {
+      // The Designer's frame of a skin session: the person's newest draft of this address, on every surface of it.
+      const frame = skinFrameOf(request);
+      if (frame !== null && frame.address === address) {
+        const id = opts.skinDrafts?.latestOf(frame.sessionId, frame.address) ?? null;
+        if (id !== null) return { kind: 'draft', id };
+      }
+      if (!app.hasDecorator('comingSoon')) return null;
+      const claim = await app.comingSoon.previewSkinOf(request, address, surfaceId);
+      // With the operator's review on, a draft is shown only on the preview's own address.
+      if (claim?.kind === 'draft' && opts.packageReviews?.on === true && opts.onPreviewHost?.(request) !== true) return null;
+      return claim;
+    }
+
+    async function skinStateFor(appKey: string, hostInstall: string | null, request: FastifyRequest | null = null, pick?: string | null, claim: SkinClaim | null = null) {
+      const files = skinFiles;
+      if (files === undefined) return null;
+      // A built-in look worn for this run (`skins/dev-folder.ts`) is drawn bare: no skin, attached or claimed, over it.
+      if (wornLookOf(appKey) !== null) return null;
+      if (claim !== null) {
+        // A staff preview wearing a skin in place of the address's own: a stored package, or a draft.
+        let pkg: { key: string; version: string; document: unknown } | null = null;
+        if (claim.kind === 'draft') pkg = opts.skinDrafts?.packageOf(claim.id, appKey) ?? null;
+        else {
+          try {
+            pkg = { key: claim.key, version: claim.version, document: JSON.parse((await files.readFile(claim.key, claim.version, 'manifest.json')).toString('utf8')) as unknown };
+          } catch {
+            pkg = null;
+          }
+        }
+        if (pkg !== null) {
+          const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+          const contract = surface === undefined ? null : await servedContract(surface.root);
+          const verdict = await skinVerdict(files, pkg, appKey, contract);
+          return verdict === null ? null : { pkg, verdict, held: null, preview: true };
+        }
+      }
+      // A folder `adminium skin preview` wears, read from disk: in place of anything attached, on its throwaway server only.
+      const worn = devSkinPackage(appKey);
+      if (worn !== null) {
+        const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+        const contract = surface === undefined ? null : await servedContract(surface.root);
+        const verdict = await skinVerdict(files, worn, appKey, contract);
+        return verdict === null ? null : { pkg: worn, verdict, held: null, preview: true };
+      }
+      const preview = await skinPreviewOf(request, appKey);
+      let pkg = await skinPackageOf(appKey, hostInstall, pick);
+      if (preview !== null) {
+        // The held package in place of whatever is attached: what the shop would look like once it passes.
+        try {
+          pkg = { key: preview.key, version: preview.version, document: JSON.parse((await files.readFile(preview.key, preview.version, 'manifest.json')).toString('utf8')) as unknown };
+        } catch {
+          return null;
+        }
+      }
+      if (pkg === null) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      const verdict = await skinVerdict(files, pkg, appKey, contract);
+      if (verdict === null) return null;
+      const held = preview !== null ? null : ((await opts.packageReviews?.held('add-on', pkg.key, pkg.version)) ?? null);
+      return { pkg, verdict, held, preview: preview !== null };
+    }
+
+    /** Where a customer config was asked for: a shop's own domain serves at `/`, a mount under `/apps/`. */
+    function mountOf(settings: SurfaceSettings, appKey: string, slug: string | null, request: FastifyRequest): string {
+      const mapped = domainMappingFor(settings, request.host, normalizeHost);
+      return mapped !== null && mapped.appKey === appKey ? '/' : slug === null ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${slug}/customer/`;
+    }
+
+    async function skinOf(settings: SurfaceSettings, appKey: string, hostInstall: string | null, slug: string | null, request: FastifyRequest, surface: CustomerSurface): Promise<SkinConfigEntry | null> {
+      const claim = await claimedSkin(request, addressForMount(settings, appKey, slug), surface.id);
+      const state = await skinStateFor(appKey, hostInstall, request, surface.skin, claim);
+      // Held for the operator's check: the shop draws its own look until the check passes.
+      if (state === null || !state.verdict.ok || state.held !== null) return null;
+      const own = skinEntry(state.pkg, state.verdict, mountOf(settings, appKey, slug, request));
+      // A skin somebody changed a word of: its data file is the one with their words in it.
+      const edited = await editedSkinOf(settings, appKey, slug, state);
+      const entry = edited === null ? own : { ...own, data: { path: edited.path, integrity: sriOf(edited.sha256) } };
+      return (state.pkg as { set?: 'server' }).set === 'server' ? { ...entry, set: 'server' } : entry;
+    }
+
+    /** The skin's data with the words people changed for the install at this address, or null (`skins/words.ts`). */
+    async function editedSkinOf(settings: SurfaceSettings, appKey: string, slug: string | null, state: { pkg: { key: string; version: string }; verdict: SkinVerdict }): Promise<EditedSkinData | null> {
+      if (opts.metaDb === undefined || skinFiles === undefined) return null;
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      const contract = surface === undefined ? null : await servedContract(surface.root);
+      if (contract === null) return null;
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const grant = install === null || install.slug === '' ? appKey : `${appKey}~${install.slug}`;
+      return editedSkinData(opts.metaDb, skinFiles, state.pkg, state.verdict, contract.contract, grant);
+    }
+    app.decorate('skinStateFor', skinStateFor);
+    // The skin contract each app's served customer build speaks (or null): what a catalog skin's fit is judged by.
+    app.decorate('servedSkinContractOf', async (appKey: string) => {
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      return surface === undefined ? null : ((await servedContract(surface.root))?.contract ?? null);
+    });
 
 
     /**
@@ -1068,9 +1579,9 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       }
       // Each role under its name in the reader's language, while the owner has not renamed it.
       const locale = (await userPrefsRepo(metaDb).resolve(userId)).locale;
-      const roles = (await rolesRepo(metaDb).rolesForUser(userId))
-        .filter((role) => role.appKey === appKey)
-        .map((role) => ({ slug: role.slug, name: roleNameFor(role, (names) => sameLanguage(names, locale)) }));
+      const own = (await rolesRepo(metaDb).rolesForUser(userId)).filter((role) => role.appKey === appKey);
+      const ownNames = await roleNamesFor(metaDb, own, locale);
+      const roles = own.map((role) => ({ slug: role.slug, name: ownNames.get(role.id) ?? role.name }));
       return { tables: grants, roles };
     }
 
@@ -1198,6 +1709,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const out: Record<string, unknown> = {};
       for (const row of rows) {
         if (side === 'customer') {
+          // Held for the operator's check: a visitor's page is not told of it, nor handed its keys.
+          if ((await opts.packageReviews?.held('add-on', row.key, row.version)) != null) continue;
           const keys = await linkKeysOf(row.key, connectionId);
           out[row.key] = { present: true, ...(Object.keys(keys).length === 0 ? {} : { keys }) };
           continue;
@@ -1344,6 +1857,206 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       }
     });
 
+    /*
+     * A HELD SKIN'S PREVIEW TICKET, spent: on the preview's own address only
+     * (anywhere else it is no page), once. It sets the preview's cookie for
+     * that app's customer side and sends the renderer on to its first page.
+     * No session is read on that address but the preview user's, so whoever
+     * opens it is a viewer with no role. Spent inside a frame (the operator's
+     * admin page, another site), the cookie is made for that frame: a Lax one
+     * is neither kept nor sent there, and `Partitioned` keeps it to frames
+     * under that page.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET') return;
+      const path = pathOf(request.url);
+      if (!path.startsWith(`${PACKAGE_PREVIEW_PATH}/`)) return;
+      const reviews = opts.packageReviews;
+      const gone = () => reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'This preview link was used already, has expired, or is not one.', request.id));
+      if (reviews === undefined || !reviews.on || opts.onPreviewHost?.(request) !== true) return gone();
+      const ticket = path.slice(PACKAGE_PREVIEW_PATH.length + 1);
+      if (!/^[A-Za-z0-9_-]{20,100}$/.test(ticket)) return gone();
+      const opened = reviews.redeem(ticket);
+      if (opened === null) return gone();
+      const dest = request.headers['sec-fetch-dest'];
+      const framed = dest === 'iframe' || dest === 'frame';
+      // `None` needs `Secure`, which browsers allow on `localhost` over plain http too.
+      const site = framed ? 'SameSite=None; Secure; Partitioned' : `SameSite=Lax${request.protocol === 'https' ? '; Secure' : ''}`;
+      const maxAge = Math.max(1, Math.floor((opened.session.expiresAt - Date.now()) / 1000));
+      return reply
+        .code(303)
+        .header('cache-control', 'no-store')
+        .header('set-cookie', `${PREVIEW_COOKIE}=${opened.token}; Path=/apps/${opened.session.appKey}/; Max-Age=${String(maxAge)}; HttpOnly; ${site}`)
+        .header('location', opened.session.path)
+        .send();
+    });
+
+    /*
+     * THE OPERATOR'S FRAME OF A HELD SKIN'S PREVIEW. The person who checks a
+     * held package looks at it on the operator's own admin page
+     * (`ADMINIUM_OPERATOR_ORIGIN`), another site from the preview's. So a page
+     * of that app's customer side, asked on the preview's address with a
+     * preview cookie that is still good, may also be framed by that one
+     * origin. Nothing else there is: not the Designer's preview, not the staff
+     * side, not a page asked without the cookie.
+     */
+    const operatorOrigin = opts.operatorOrigin ?? null;
+    if (operatorOrigin !== null) {
+      app.addHook('onSend', async (request, reply, payload) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return payload;
+        const policy = reply.getHeader('content-security-policy');
+        if (typeof policy !== 'string' || !/frame-ancestors [^;]*/.test(policy)) return payload;
+        const customer = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer(?:\/|$)/.exec(pathOf(request.url));
+        if (customer === null || customer[2] === 'staff' || customer[2] === 'customer') return payload;
+        if ((await skinPreviewOf(request, customer[1]!)) === null) return payload;
+        reply.header('content-security-policy', policy.replace(/frame-ancestors ([^;]*)/, (_all, list: string) => `frame-ancestors ${list.trim()} ${operatorOrigin}`));
+        reply.removeHeader('x-frame-options');
+        return payload;
+      });
+    }
+
+    /*
+     * A SHOP'S OWN SKIN FILES, before any page or SPA
+     * fallback: `/apps/<key>/[<slug>/]customer/_skin/<pin>/<file>`, and
+     * `/_skin/<pin>/<file>` on a host mapped to the shop. Anonymous (a shopper
+     * has no session), and served only for the install the address belongs to,
+     * while its skin is attached, switched on and passes the server's checks,
+     * and only at the pin the config hands out. Typed by extension, never
+     * sniffed, immutable under the pin; anything else is a 404.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return;
+      if (skinFiles === undefined) return;
+      const path = pathOf(request.url);
+      let appKey: string;
+      let slug: string | null;
+      let pin: string;
+      let file: string;
+      const mounted = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer\/_skin\/([0-9A-Za-z.+-]{1,96})\/(.{1,200})$/.exec(path);
+      const rooted = mounted === null ? /^\/_skin\/([0-9A-Za-z.+-]{1,96})\/(.{1,200})$/.exec(path) : null;
+      const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+      if (mounted !== null) {
+        appKey = mounted[1]!;
+        slug = mounted[2] ?? null;
+        if (slug === 'staff' || slug === 'customer') return;
+        pin = mounted[3]!;
+        file = mounted[4]!;
+      } else if (rooted !== null) {
+        const mapping = domainMappingFor(settings, request.host, normalizeHost);
+        // Only a shop's own domain has a skin folder at its root; anywhere else it is no page either.
+        if (mapping === null || mapping.side !== 'customer') return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        appKey = mapping.appKey;
+        slug = mapping.instance ?? null;
+        pin = rooted[1]!;
+        file = rooted[2]!;
+      } else {
+        // A skin folder address that doesn't parse (a `..`, an empty file) is a 404, never the shop's page.
+        if (/^\/(?:apps\/[^/]+\/(?:[^/]+\/)?customer\/)?_skin(?:\/|$)/.test(path)) return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        return;
+      }
+      const missing = () => reply.code(404).header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      if (surface === undefined || opts.metaDb === undefined) return missing();
+      if (slug !== null && connectionForMount(settings, appKey, slug) === null) return missing();
+      if (await app.surfaceGate(surface, request, reply, slug)) return reply;
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      // The skin of the surface this host serves: a file of another surface's package is no file here.
+      const address = addressForMount(settings, appKey, slug);
+      const surfaceId = surfaceIdForHost(settings, address, request.host, normalizeHost);
+      const onSurface = surfaceId === null ? null : customerSurfaceOf(settings, address, surfaceId);
+      if (onSurface === null) return missing();
+      // A frame copying a built-in look wears no skin, so it is served no skin's files.
+      if ((await frameLookOf(request, appKey, address)) !== null) return missing();
+      const state = await skinStateFor(appKey, install?.id ?? null, request, onSurface.skin, await claimedSkin(request, address, onSurface.id));
+      const type = skinContentType(file);
+      if (state === null || !state.verdict.ok || state.held !== null || state.verdict.pin !== pin || type === null) return missing();
+      if (state.verdict.files[file] === undefined) {
+        // The data file with the words people changed, under the name the config gave it; nothing else of no package.
+        const edited = /^skin\.[0-9]{1,12}\.json$/.test(file) ? await editedSkinOf(settings, appKey, slug, state) : null;
+        if (edited === null || edited.path !== file) return missing();
+        return reply
+          .header('content-type', type)
+          .header('x-content-type-options', 'nosniff')
+          .header('cache-control', state.preview ? 'no-store' : 'public, max-age=31536000, immutable')
+          .header('cross-origin-resource-policy', 'same-origin')
+          .header('content-security-policy', "default-src 'none'; sandbox")
+          .send(edited.bytes);
+      }
+      let bytes: Buffer;
+      try {
+        bytes = (await skinFiles.readVerifiedFile(state.pkg.key, state.pkg.version, file)).bytes;
+      } catch {
+        return missing();
+      }
+      return reply
+        .header('content-type', type)
+        .header('x-content-type-options', 'nosniff')
+        // A preview's files are kept by nobody: the check may still refuse them.
+        .header('cache-control', state.preview ? 'no-store' : 'public, max-age=31536000, immutable')
+        .header('cross-origin-resource-policy', 'same-origin')
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .send(bytes);
+    });
+
+    /*
+     * A SHOP'S OWN PAGES, before any page or SPA fallback:
+     * `/apps/<key>/[<slug>/]customer/_pages/…`, and `/_pages/…` on a host
+     * mapped to the shop (`landing/shop-pages.ts`). Anonymous, behind the
+     * customer surface's own gate, and only for the install the address
+     * belongs to; anything else is a 404.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return;
+      const path = pathOf(request.url);
+      const mounted = /^\/apps\/([a-z][a-z0-9-]{1,79})\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?customer\/_pages\/(.{1,200})$/.exec(path);
+      const rooted = mounted === null ? /^\/_pages\/(.{1,200})$/.exec(path) : null;
+      if (mounted === null && rooted === null) {
+        if (/^\/(?:apps\/[^/]+\/(?:[^/]+\/)?customer\/)?_pages(?:\/|$)/.test(path)) return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        return;
+      }
+      const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+      let appKey: string;
+      let slug: string | null;
+      let rest: string;
+      let base: string;
+      if (mounted !== null) {
+        appKey = mounted[1]!;
+        slug = mounted[2] ?? null;
+        if (slug === 'staff' || slug === 'customer') return;
+        rest = mounted[3]!;
+        base = `/apps/${appKey}/${slug === null ? '' : `${slug}/`}customer/${SHOP_PAGES_FOLDER}/`;
+      } else {
+        const mapping = domainMappingFor(settings, request.host, normalizeHost);
+        // Only a shop's own domain has a pages folder at its root.
+        if (mapping === null || mapping.side !== 'customer') return reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+        appKey = mapping.appKey;
+        slug = mapping.instance ?? null;
+        rest = rooted![1]!;
+        base = `/${SHOP_PAGES_FOLDER}/`;
+      }
+      const missing = () => reply.code(404).header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
+      const surface = allSurfaces().find((s) => s.appKey === appKey && s.side === 'customer');
+      if (surface === undefined || opts.metaDb === undefined || !app.hasDecorator('shopPages')) return missing();
+      const connectionId = connectionForMount(settings, appKey, slug);
+      if (slug !== null && connectionId === null) return missing();
+      if (await app.surfaceGate(surface, request, reply, slug)) return reply;
+      /*
+       * A SURFACE THAT KEEPS A VISITOR OUT answers its folder to nobody (from
+       * 0.3.91): its config names no `pages`, and a read here carries no
+       * customer session to judge (a picture never can), so the one same 404.
+       */
+      if (!showsPagesToAnyone(customerSurfaceForHost(settings, addressForMount(settings, appKey, slug), request.host, normalizeHost))) return missing();
+      const install = await installOfMount(opts.metaDb, settings, appKey, slug);
+      const bound = connectionId ?? (slug === null ? await installConnectionOf(opts.metaDb, appKey) : null);
+      let named: string;
+      try {
+        named = decodeURIComponent(rest);
+      } catch {
+        return missing();
+      }
+      return app.shopPages.answer(request, reply, install === null ? null : { appKey, installId: install.id, connectionId: bound }, named, base);
+    });
+
     app.addHook('onRequest', async (request, reply) => {
       if (request.method !== 'GET' && request.method !== 'HEAD') return;
       const path = pathOf(request.url);
@@ -1359,6 +2072,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
        * The app cannot work out which INSTANCE a host is for — it never sees
        * the mapping — so this is the only place that answer can come from.
        */
+      if (path.startsWith(`/${WORDS_FOLDER}/`)) {
+        const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
+        const answered = await wordsReply(settings, surface.appKey, surface.side, domainMappingFor(settings, request.host, normalizeHost)?.instance ?? null, path.slice(1), request, reply);
+        if (answered !== null) return answered;
+      }
       if (path === '/surface-config.json') {
         const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
         const mapping = domainMappingFor(settings, request.host, normalizeHost);
@@ -1416,6 +2134,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       void reply.header('referrer-policy', 'no-referrer');
       if (await app.surfaceGate(surface, request, reply, parsed.slug)) return reply;
 
+      const words = await wordsReply(settings, parsed.appKey, parsed.side, parsed.slug, parsed.rest, request, reply);
+      if (words !== null) return words;
       if (parsed.rest === 'surface-config.json') {
         void reply.header('cache-control', 'no-store');
         const doc = await configFor(settings, parsed.appKey, parsed.side, parsed.slug, request);
@@ -1496,6 +2216,10 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           return reply.send({ build: opts.devBuild(parsed.appKey) });
         }
 
+        if (parsed.rest.startsWith(`${WORDS_FOLDER}/`)) {
+          const answered = await wordsReply((await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS, parsed.appKey, parsed.side, null, parsed.rest, request, reply);
+          if (answered !== null) return answered;
+        }
         if (parsed.rest === 'surface-config.json') {
           void reply.header('cache-control', 'no-store');
           const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
@@ -1562,6 +2286,15 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
             });
             void reply.header('cache-control', 'no-store');
             return doc;
+          });
+        }
+
+        // The words people changed for the app, ahead of the static wildcard: one answer at every mount.
+        if (opts.metaDb !== undefined) {
+          scope.get(`${surface.prefix}/${WORDS_FOLDER}/*`, async (request, reply) => {
+            const rest = pathOf(request.url).slice(surface.prefix.length + 1);
+            const answered = await wordsReply((await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS, surface.appKey, surface.side, null, rest, request, reply);
+            return answered ?? reply.code(404).header('cache-control', 'no-store').send(errorEnvelope('NOT_FOUND', 'Nothing is served at this address.', request.id));
           });
         }
 

@@ -1,5 +1,231 @@
 # @adminium/widgets
 
+## 0.4.0-rc.1
+
+### Patch Changes
+
+- @adminium/charts@0.4.0-rc.1
+  - @adminium/i18n@0.4.0-rc.1
+  - @adminium/tokens@0.4.0-rc.1
+  - @adminium/ui@0.4.0-rc.1
+
+## 0.4.0-rc.0
+
+### Patch Changes
+
+- @adminium/charts@0.4.0-rc.0
+  - @adminium/i18n@0.4.0-rc.0
+  - @adminium/tokens@0.4.0-rc.0
+  - @adminium/ui@0.4.0-rc.0
+
+## 0.3.99
+
+### Patch Changes
+
+- @adminium/charts@0.3.99
+  - @adminium/i18n@0.3.99
+  - @adminium/tokens@0.3.99
+  - @adminium/ui@0.3.99
+
+## 0.3.98
+
+### Patch Changes
+
+- @adminium/charts@0.3.98
+  - @adminium/i18n@0.3.98
+  - @adminium/tokens@0.3.98
+  - @adminium/ui@0.3.98
+
+## 0.3.97
+
+### Patch Changes
+
+- @adminium/charts@0.3.97
+  - @adminium/i18n@0.3.97
+  - @adminium/tokens@0.3.97
+  - @adminium/ui@0.3.97
+
+## 0.3.96
+
+### Patch Changes
+
+- Updated dependencies [2ba2300]
+  - @adminium/i18n@0.3.96
+  - @adminium/charts@0.3.96
+  - @adminium/tokens@0.3.96
+  - @adminium/ui@0.3.96
+
+## 0.3.95
+
+### Patch Changes
+
+- Updated dependencies [169a527]
+  - @adminium/i18n@0.3.95
+  - @adminium/charts@0.3.95
+  - @adminium/tokens@0.3.95
+  - @adminium/ui@0.3.95
+
+## 0.3.94
+
+### Patch Changes
+
+- @adminium/charts@0.3.94
+  - @adminium/i18n@0.3.94
+  - @adminium/tokens@0.3.94
+  - @adminium/ui@0.3.94
+
+## 0.3.93
+
+### Patch Changes
+
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [7b82525]
+- Updated dependencies [4520bd8]
+  - @adminium/i18n@0.3.93
+  - @adminium/charts@0.3.93
+  - @adminium/tokens@0.3.93
+  - @adminium/ui@0.3.93
+
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [7b82525]
+  - @adminium/i18n@0.3.93-rc.1
+  - @adminium/charts@0.3.93-rc.1
+  - @adminium/tokens@0.3.93-rc.1
+  - @adminium/ui@0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- Updated dependencies [4520bd8]
+  - @adminium/i18n@0.3.93-rc.0
+  - @adminium/charts@0.3.93-rc.0
+  - @adminium/tokens@0.3.93-rc.0
+  - @adminium/ui@0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- @adminium/charts@0.3.92
+  - @adminium/i18n@0.3.92
+  - @adminium/tokens@0.3.92
+  - @adminium/ui@0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- @adminium/charts@0.3.91
+  - @adminium/i18n@0.3.91
+  - @adminium/tokens@0.3.91
+  - @adminium/ui@0.3.91
+
+## 0.3.90
+
+### Patch Changes
+
+- Updated dependencies [d5d8675]
+  - @adminium/i18n@0.3.90
+  - @adminium/charts@0.3.90
+  - @adminium/tokens@0.3.90
+  - @adminium/ui@0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- @adminium/charts@0.3.89
+  - @adminium/i18n@0.3.89
+  - @adminium/tokens@0.3.89
+  - @adminium/ui@0.3.89
+
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/charts@0.3.88
+  - @adminium/i18n@0.3.88
+  - @adminium/tokens@0.3.88
+  - @adminium/ui@0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- Updated dependencies [65f3972]
+  - @adminium/i18n@0.3.87
+  - @adminium/charts@0.3.87
+  - @adminium/tokens@0.3.87
+  - @adminium/ui@0.3.87
+
+## 0.3.86
+
+### Patch Changes
+
+- Updated dependencies [772990b]
+  - @adminium/i18n@0.3.86
+  - @adminium/charts@0.3.86
+  - @adminium/tokens@0.3.86
+  - @adminium/ui@0.3.86
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- Updated dependencies [772990b]
+  - @adminium/i18n@0.3.86-rc.0
+  - @adminium/charts@0.3.86-rc.0
+  - @adminium/tokens@0.3.86-rc.0
+  - @adminium/ui@0.3.86-rc.0
+
+## 0.3.85
+
+### Patch Changes
+
+- @adminium/charts@0.3.85
+  - @adminium/i18n@0.3.85
+  - @adminium/tokens@0.3.85
+  - @adminium/ui@0.3.85
+
+## 0.3.84
+
+### Patch Changes
+
+- @adminium/charts@0.3.84
+  - @adminium/i18n@0.3.84
+  - @adminium/tokens@0.3.84
+  - @adminium/ui@0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- Updated dependencies [59601f8]
+- Updated dependencies [fda3413]
+- Updated dependencies [1994601]
+- Updated dependencies [3a89173]
+- Updated dependencies [6f611ad]
+  - @adminium/i18n@0.3.83
+  - @adminium/charts@0.3.83
+  - @adminium/tokens@0.3.83
+  - @adminium/ui@0.3.83
+
+## 0.3.82
+
+### Patch Changes
+
+- Updated dependencies [a9a1a05]
+- Updated dependencies [e006d3c]
+  - @adminium/i18n@0.3.82
+  - @adminium/charts@0.3.82
+  - @adminium/tokens@0.3.82
+  - @adminium/ui@0.3.82
+
 ## 0.3.81
 
 ### Patch Changes

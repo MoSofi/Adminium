@@ -189,7 +189,14 @@ export async function gather(repo) {
 
   const commands = new Map();
   for (const [name, { text }] of commandsOf(join(server, 'cli/run.ts'), 'COMMANDS')) commands.set(name, { flags: flagsIn(text), sub: new Map() });
-  for (const [name, { text }] of commandsOf(join(server, 'cli/commands/app.ts'), 'APP_COMMANDS')) commands.get('app')?.sub.set(name, flagsIn(text));
+  // The commands that hand their arguments to sub-commands, each with its own list.
+  for (const [parent, file, list] of [
+    ['app', 'cli/commands/app.ts', 'APP_COMMANDS'],
+    ['skin', 'cli/commands/skin.ts', 'SKIN_COMMANDS'],
+    ['template', 'cli/commands/template.ts', 'TEMPLATE_COMMANDS'],
+  ]) {
+    for (const [name, { text }] of commandsOf(join(server, file), list)) commands.get(parent)?.sub.set(name, flagsIn(text));
+  }
 
   const sources = [...walk(server, (name) => name.endsWith('.ts')), ...walk(join(repo, 'packages'), (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))];
   const haystack = sources.map(read).join('\n');
@@ -277,7 +284,11 @@ function selfTest() {
   };
   const facts = {
     routes: new Set(['/api/v1/public/records/{}']),
-    commands: new Map([['app', { flags: new Set(), sub: new Map([['check', new Set(['json'])]]) }], ['new', { flags: new Set(['yes']), sub: new Map() }]]),
+    commands: new Map([
+      ['app', { flags: new Set(), sub: new Map([['check', new Set(['json'])]]) }],
+      ['template', { flags: new Set(), sub: new Map([['pack', new Set(['catalog'])]]) }],
+      ['new', { flags: new Set(['yes']), sub: new Map() }],
+    ]),
     variables: new Set(['ADMINIUM_SECRET']),
     hasCode: (code) => code === 'NO_SURFACE',
     parts: new Set(['app.json', 'tables/<ref>.json']),
@@ -285,6 +296,7 @@ function selfTest() {
   };
   const good = [
     'Run `npx @adminiumjs/adminium app check <key> --json` and `npx @adminiumjs/adminium new <name> --yes`.',
+    'Then `npx @adminiumjs/adminium template pack <name> --catalog`.',
     'It calls /api/v1/public/records/:ref and reads `ADMINIUM_SECRET`; a refusal is `NO_SURFACE`.',
     'Edit manifest/app.json and manifest/tables/jobs.json. See references/guides/page--*.md.',
     "```tsx\nimport { useStaff } from '@adminiumjs/adminium/side';\n```",
@@ -296,6 +308,8 @@ function selfTest() {
     ['a route that is gone', 'Call /api/v1/public/things/:id.', 'is not in apps/server/openapi.json'],
     ['a command that is gone', 'Run `npx @adminiumjs/adminium app publish`.', 'is not a command'],
     ['a flag that is gone', 'Run `npx @adminiumjs/adminium app check --fast`.', 'there is no --fast'],
+    ['a template command that is gone', 'Run `npx @adminiumjs/adminium template publish`.', 'is not a command'],
+    ['a template flag that is gone', 'Run `npx @adminiumjs/adminium template pack --zip`.', 'there is no --zip'],
     ['a variable nothing reads', 'Set ADMINIUM_NOPE.', 'is not a variable the server reads'],
     ['a code that is gone', 'It answers `OLD_CODE`.', 'is not in the source'],
     ['a part that is not one', 'Edit manifest/acess.json.', 'is not a manifest part'],

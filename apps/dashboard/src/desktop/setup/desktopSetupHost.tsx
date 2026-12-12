@@ -38,7 +38,7 @@ import { Alert, Button, Stepper, useThemePrefs } from '@adminium/ui';
 
 import { ApiError, hasCsrfToken } from '../../app/api.js';
 import { bootstrapQuery } from '../../app/bootstrap.js';
-import { useCapabilities } from '../../app/capabilities.js';
+import { useCapabilities } from '../../app/capabilityGates.js';
 import { useCommonWords } from '../../i18n/commonWords.js';
 import { t } from '../../i18n/t.js';
 import { AuthScreenLayout } from '../../auth/AuthScreenLayout.js';

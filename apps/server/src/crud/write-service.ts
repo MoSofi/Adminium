@@ -94,6 +94,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { columnGranted, refuseUngrantedColumns } from '../connections/privileges.js';
 import { getPrincipal } from '../rbac/principal.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
+import type { LandingFormat } from '../landing/format.js';
 import { landingSlugLockName, sealLandingWrite, slugTakenRefusal } from '../landing/seal.js';
 import { applyTotals, engineReviewValues, hiddenHasReason, recountTotals, refusePersonReviewWrite, staffReviewValues, type ReviewTables } from '../reviews/tables.js';
 import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
@@ -154,11 +155,13 @@ import { isOutboxWrite } from '../outbox/context.js';
 import { releaseLinks, restoreLinks, type ReleasedLink } from '../outbox/release.js';
 import {
   claimSequences,
+  forgetCopiesThrough,
   generatedCodes,
   isUniqueViolation,
   lastFours,
   regenerateCodes,
   resolveRow,
+  sameLink,
   sequenceKey,
   type CopyMemo,
   type SequenceStore,
@@ -190,7 +193,7 @@ import { NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
 // every caller still finds them here. `WriteContext` joined them because the
 // outbox's own context (`outbox/context.ts`) is read here and names it.
 export type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
-import type { PeopleOfTable, PeopleWrite } from './write-context.js';
+import type { PeopleOfTable, PeopleWrite, PublicConsentTick } from './write-context.js';
 
 
 /**
@@ -1503,6 +1506,14 @@ export function unknownColumn(table: ResolvedTable, values: Row): string | null 
  * The values the before hooks left. The hook runner has already refused
  * unknown columns and named the hook; this is the backstop for a runner that
  * did not. A value a hook changed is spelled the way the data API spells it.
+ *
+ * What the caller carried beside the values (the state the writer saw, the
+ * columns it saw, a guard, a seal plan) is keyed by symbols, which
+ * `Object.entries` never lists: it is carried over as the caller sent it —
+ * from the values the hooks were given, never from what they left, so a hook
+ * cannot replace it — and a table with a before hook judges a write on what
+ * the writer saw exactly as a table without one does. A link a hook points
+ * at another row keeps no copy read from the row it named before.
  */
 function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row {
   const unknown = unknownColumn(target.table, changed);
@@ -1510,6 +1521,10 @@ function valuesAfterHooks(target: WriteTarget, original: Row, changed: Row): Row
     throw new HookFailedError('a project hook', `${target.table.id} has no column ${JSON.stringify(unknown)}.`);
   }
   const out: Row = {};
+  const carried = out as Record<symbol, unknown>;
+  for (const key of Object.getOwnPropertySymbols(original)) carried[key] = (original as Record<symbol, unknown>)[key];
+  const repointed = Object.keys(changed).filter((key) => changed[key] !== undefined && !sameLink(changed[key], original[key]));
+  if (repointed.length > 0) forgetCopiesThrough(out, repointed);
   for (const [key, value] of Object.entries(changed)) {
     if (value === undefined) continue;
     const column = target.table.columns.get(key);
@@ -2056,6 +2071,12 @@ export interface WriteServiceOptions {
    */
   landingPages?: ((connectionId: string, tableId: string, askedJustNow?: boolean) => Promise<boolean>) | undefined;
   /**
+   * The format the install that owns a landing pages table writes its pages
+   * in (`landing/format.ts`): at 2 the seal converts a version 1 write and
+   * holds a publish to the site format. Without it, every table is format 1.
+   */
+  landingFormat?: ((connectionId: string, tableId: string) => Promise<LandingFormat>) | undefined;
+  /**
    * Whether a table is a reviews add-on's reviews or totals (`reviews/tables.ts`):
    * a person creates neither, changes a review's state, hide reason and reply
    * alone and one at a time, and every change of a review's state moves the
@@ -2155,6 +2176,12 @@ export interface PeopleWrites {
   written?(write: PeopleWrite): Promise<void>;
   /** Whether an app's public entry draws a box for texts whose column is on this table (`people/consent-writes.ts`). */
   textBoxesOn?(target: WriteTarget): Promise<boolean>;
+  /**
+   * Whether a public tick that asks for confirmation (`consent.confirm`) is
+   * held on this database now: `true` always, `by-country` by the business's
+   * country. Without it, every tick that asks is held.
+   */
+  holdsTick?(connectionId: string, tick: PublicConsentTick): Promise<boolean>;
 }
 
 /** How many times a create whose generated code collided is tried again. */
@@ -2451,13 +2478,41 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       );
   };
 
+  /** The public ticks a write held for their confirmation: what the consent log is told of the row says so. */
+  const heldTicks = new WeakSet<PublicConsentTick>();
+
+  /**
+   * A PUBLIC TICK HELD FOR ITS CONFIRMATION (`publicAccess[].consent.confirm`).
+   * A stranger's write through the tick's own table that turns its column on
+   * writes it off instead, on every path (a create, a tree, a change, a batch),
+   * so nothing that reads the column (an outbox's `onCreate`, a rule, the
+   * declared consent column's own mirror) takes it for a yes before the person
+   * clicks the link in the mail. A change keeps a yes the row already holds:
+   * there is nothing to ask. The tick is marked held, and the consent log
+   * hears of it as one to confirm (`people/consent-writes.ts`).
+   */
+  const holdTick = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table'>, context: WriteContext, values: Row, stored: () => Promise<Row | null>): Promise<Row> => {
+    const tick = context.consentTick;
+    if (action === 'delete' || context.origin !== 'public' || tick === undefined || tick.confirm === undefined || tick.means !== 'yes' || tick.table !== target.table.id) return values;
+    if (!Object.hasOwn(values, tick.column) || booleanOf(values[tick.column]) !== true) return values;
+    if (opts.people?.holdsTick !== undefined && !(await opts.people.holdsTick(target.connectionId, tick))) return values;
+    if (action === 'update') {
+      const row = await stored();
+      if (row !== null && booleanOf(row[tick.column]) === true) return values;
+    }
+    heldTicks.add(tick);
+    return { ...values, [tick.column]: false };
+  };
+
   /**
    * A write of a landing page, sealed ({@link WriteServiceOptions.landingPages}):
    * the values it may write, with when the page was published set by the
    * engine, or its refusal. Whatever door the write came through; the
    * assistant's door is told apart by the request it carries.
    */
-  const sealLanding = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table' | 'db'>, context: WriteContext, values: Row, stored: () => Promise<Row | null>, seals?: boolean): Promise<Row> => {
+  const sealLanding = async (action: WriteAction, target: Pick<WriteTarget, 'connectionId' | 'table' | 'db'>, context: WriteContext, given: Row, stored: () => Promise<Row | null>, seals?: boolean): Promise<Row> => {
+    // Every write's given values pass here first: a public tick held for its confirmation leaves its column off.
+    const values = await holdTick(action, target, context, given, stored);
     if (action === 'delete' || !(seals ?? (await sealsLanding(action, target, context)))) return values;
     const column = target.table.columns.get('published_at');
     let judged: { slug: string; own: Row | null } | null = null;
@@ -2467,6 +2522,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       values,
       stored,
       assistant: context.request?.assistantVia != null,
+      format: (await opts.landingFormat?.(target.connectionId, target.table.id)) ?? 1,
       now: () => (column === undefined ? new Date().toISOString() : renderNow(column, new Date())),
       slugTaken: async (slug, own) => {
         judged = { slug, own };
@@ -2604,7 +2660,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /** A row written, told to the consent log (a staff change of a consent column, a public tick): after the statement, before the after hooks. */
   const toldPeople = async (action: WriteAction, target: WriteTarget, context: WriteContext, record: Row | null, before: Row | null): Promise<void> => {
     if (opts.people?.written === undefined || action === 'delete' || record === null) return;
-    await opts.people.written({ action, target, context, record, before });
+    const tick = context.consentTick;
+    const tickHeld = tick !== undefined && tick.table === target.table.id && heldTicks.has(tick);
+    await opts.people.written({ action, target, context, record, before, ...(tickHeld ? { tickHeld } : {}) });
   };
 
   const rulesOf = (target: WriteTarget): TableRules | null => {
@@ -2886,9 +2944,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (found === undefined) continue;
       let meets = rule.where.every((condition) => holds(condition, found));
       // Each pair: the named row's column holds what the written row holds, as the write leaves it. An empty side matches nothing.
+      // A create that leaves the row's side out is stored with the column's database default there, so it is judged with it.
       for (const pair of rule.same) {
         if (!meets) break;
-        const ours = await sameSideOf(target, pair, { ...(stored ?? {}), ...values });
+        const defaulted = action === 'create' && !Object.prototype.hasOwnProperty.call(values, pair.own) && pair.ownDefault !== undefined ? { [pair.own]: pair.ownDefault } : {};
+        const ours = await sameSideOf(target, pair, { ...defaulted, ...(stored ?? {}), ...values });
         const theirs = found[pair.column];
         meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && sameValue(ours, theirs);
       }
@@ -4192,8 +4252,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const event: BeforeWriteEvent = { action, target, values: { ...values }, record, context };
     await hooks.before(event);
     const out = valuesAfterHooks(target, values, event.values);
-    // What the hook judged on travels with the values to the UPDATE's own WHERE.
-    return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, event.expect) : out;
+    // What the hook judged on travels with the values to the UPDATE's own WHERE, beside what the writer saw (kept by valuesAfterHooks).
+    // Where both name a column, the writer's value stands: a hook reading the row as it is now never excuses a writer who saw it otherwise.
+    return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, { ...event.expect, ...(expectOf(out) ?? {}) }) : out;
   }
 
   async function statement<T>(run: () => Promise<T>, mapError: ((error: unknown) => never) | undefined): Promise<T> {

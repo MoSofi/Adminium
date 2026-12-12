@@ -56,6 +56,29 @@ describe('an add-on\'s landing pages', () => {
     expect(one((d) => (d['compatibility'] = { minAdminiumVersion: '0.3.64' }))).toContain('"addOn.landing" is read by Adminium 0.3.65 and later, and compatibility.minAdminiumVersion is 0.3.64');
   });
 
+  it('may say its pages are in the site format, from the release that reads it', () => {
+    const doc = changed((d) => {
+      block(d)['format'] = 2;
+      d['compatibility'] = { minAdminiumVersion: '0.3.96' };
+    });
+    expect(issuesOf(doc)).toEqual([]);
+    const result = validateManifest(doc);
+    expect(result.ok && landingOf(result.manifest)).toEqual({ pages: 'pages', funnels: 'funnels', format: 2 });
+    expect(WORD_FLOORS['addOn.landing.format']).toBe('0.3.96');
+    expect(one((d) => {
+      block(d)['format'] = 2;
+      d['compatibility'] = { minAdminiumVersion: '0.3.95' };
+    })).toContain('"addOn.landing.format" is read by Adminium 0.3.96 and later');
+    expect(one((d) => {
+      block(d)['format'] = 1;
+      d['compatibility'] = { minAdminiumVersion: '0.3.96' };
+    })).toBe('');
+    expect(one((d) => {
+      block(d)['format'] = 3;
+      d['compatibility'] = { minAdminiumVersion: '0.3.96' };
+    })).toContain('addOn.landing.format');
+  });
+
   it('is filed under marketing', () => {
     expect(issuesOf(changed((d) => (d['categories'] = ['data'])))).toEqual(['categories: an add-on that declares landing pages is filed under the "marketing" category']);
     expect(issuesOf(changed((d) => (d['categories'] = ['data', 'marketing'])))).toEqual([]);

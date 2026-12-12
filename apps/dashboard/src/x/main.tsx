@@ -26,11 +26,11 @@ function theme(): void {
 }
 
 async function start(): Promise<void> {
-  const route = routeOf(window.location.pathname, window.location.search);
+  const route = routeOf(window.location.pathname, window.location.search, document.querySelector('meta[name="adminium-site"]') !== null);
   // A frame is the website's page: its own background shows round the card, light. A chat's window
   // keeps the document light too, and paints its own theme on itself (`chat/ChatApp.tsx`).
-  // A landing page is light only, as its owner sees it in the editor.
-  if (route.frame || route.kind === 'chat' || route.kind === 'page') document.documentElement.dataset['theme'] = 'light';
+  // A landing page and a site are light only, as their owner sees them in the editor.
+  if (route.frame || route.kind === 'chat' || route.kind === 'page' || route.kind === 'site') document.documentElement.dataset['theme'] = 'light';
   else theme();
   // A landing page's language is its own: the server wrote it on the document with its direction (`x-door/head.ts`).
   const own = route.kind === 'page' && document.documentElement.hasAttribute('dir') ? document.documentElement.getAttribute('lang') : null;
@@ -40,12 +40,14 @@ async function start(): Promise<void> {
   const i18n = await initXWords(locale);
   const container = document.getElementById('x-root');
   if (container === null) return;
-  // A chat's window, a landing page and the connect page are chunks of their own: a form's page never loads any.
+  // A chat's window, a landing page, a site and the connect page are chunks of their own: a form's page never loads any.
   const page =
     route.kind === 'chat'
       ? await import('./chat/ChatApp.js').then(({ ChatApp }) => <ChatApp route={route} />)
       : route.kind === 'page'
         ? await import('./pages/LandingApp.js').then(({ LandingApp }) => <LandingApp route={route} />)
+        : route.kind === 'site'
+          ? await import('./sites/SiteApp.js').then(({ SiteApp }) => <SiteApp route={route} />)
         : route.kind === 'connect'
           ? await import('./connect/ConnectApp.js').then(async ({ ConnectApp, addConnectWords }) => {
               await addConnectWords(i18n, language.tag);

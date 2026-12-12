@@ -14,6 +14,8 @@
  */
 import type { DesignerCard } from './cards.js';
 import type { Picked } from './picked.js';
+import type { SitePrimitive } from '@adminium/site';
+
 import type { PolicyReason } from '../trial/policy.js';
 
 export type TurnOutcome = 'done' | 'stopped' | 'limit' | 'failed' | 'not-applied';
@@ -22,8 +24,14 @@ export type LimitKind = 'steps' | 'turn-tokens' | 'session-tokens';
 /** A spending mark: passing one warns the person and ends nothing. */
 export type SpendMark = 'turn-tokens' | 'session-tokens';
 
+/** What the person selected on a site's canvas: a page, and on it a node (null: the page itself). */
+export interface SiteSelected {
+  page: string;
+  node: string | null;
+}
+
 export type DesignerEventBody =
-  | { kind: 'turn-started'; text: string; /** What the person attached to the message. */ attachments?: { id: string; label: string; kind: 'image' | 'csv' | 'font' | 'doc' | 'html' | 'css' | 'site'; rows?: number; pages?: number; files?: number }[]; /** The element of the preview the message is about. */ picked?: Picked }
+  | { kind: 'turn-started'; text: string; /** What the person attached to the message. */ attachments?: { id: string; label: string; kind: 'image' | 'csv' | 'font' | 'doc' | 'html' | 'css' | 'site'; rows?: number; pages?: number; files?: number }[]; /** The element of the preview the message is about. */ picked?: Picked; /** What on a site's canvas the message is about. */ selected?: SiteSelected }
   | { kind: 'text'; delta: string }
   | {
       kind: 'step';
@@ -96,7 +104,16 @@ export type DesignerEventBody =
    * What the person can do next, as the buttons under the turn's reply (`next-steps.ts`): the last one of a turn
    * stands, and an empty one takes the buttons away.
    */
-  | { kind: 'next-steps'; steps: NextStep[] };
+  | { kind: 'next-steps'; steps: NextStep[] }
+  /**
+   * A site's working copy changed (`site/save.ts`): the primitives as applied, marks included, and what undoes them,
+   * so a canvas replays them and keeps them on that writer's undo stack. `rev` is the document's revision after them.
+   * `ai`: the Designer's tools wrote them, in a turn; set by the server from the writer, never by what it was sent.
+   * Without it, `by: 'person'`: the person's own canvas, with the version that burst was saved as.
+   */
+  | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } }
+  /** A site's working copy at revision `rev` became what visitors get (Publish, `by: 'person'`). */
+  | { kind: 'site-published'; rev: number };
 
 /**
  * A button under a reply, as `next-steps.ts` lets it stand: a request the person sends with a press; an add-on by the
@@ -107,8 +124,8 @@ export type NextStep =
   | { kind: 'add-on'; key: string; name: string; /** What it would do for this app, in the model's words: said beside the button, and sent with the press. */ text: string; /** Installed here already: the press only builds on it. */ installed: boolean }
   | { kind: 'rows'; table: string; /** The table as the person reads it ("Products"). */ name: string; /** The dashboard page that lists it, as the dashboard addresses it: `/p/<page>`. */ path: string };
 
-/** What writes the app's folder outside a turn: a hand save, a style change, going back, a copy of a published app, pictures from the dialog. */
-export type HoldKind = 'save' | 'style' | 'restore' | 'start' | 'pictures';
+/** What writes the app's folder outside a turn: a hand save, a style change, going back, a copy of a published app, pictures from the dialog, a site's canvas. */
+export type HoldKind = 'save' | 'style' | 'restore' | 'start' | 'pictures' | 'site';
 
 /**
  * `turn` is the turn an event belongs to. An event with `by: 'person'` belongs to none: a person did it from the page

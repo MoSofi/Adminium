@@ -4,8 +4,11 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 
 import { cn } from '../../lib/cn.js';
 import { IconTile, type Tone } from '../icon-tile/index.js';
+import { TOAST_DEFAULT_DURATIONS, type ToastVariant } from './toastDurations.js';
 
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading';
+export { TOAST_DEFAULT_DURATIONS };
+
+export type { ToastVariant } from './toastDurations.js';
 
 const variantTone: Record<ToastVariant, Tone> = {
   success: 'pos',
@@ -22,19 +25,6 @@ const toneBarBg: Record<Tone, string> = {
   warn: 'bg-warn',
   danger: 'bg-danger',
   info: 'bg-info',
-};
-
-/**
- * Default auto-dismiss durations in ms. The imperative queue manager
- * that actually fires dismissal is wave 2 — here the duration only
- * drives the visual `nb-toastbar` countdown.
- */
-export const TOAST_DEFAULT_DURATIONS: Record<ToastVariant, number | null> = {
-  success: 2600,
-  info: 3400,
-  warning: 4200,
-  error: 5200,
-  loading: null,
 };
 
 export interface ToastActionSpec {

@@ -16,7 +16,7 @@
  * is the caller's to know. A staff or review event names its staff member;
  * every other source names none.
  */
-import { consentLogRepo, stopListRepo, type AddressHash, type ConsentPerson, type ConsentSubject, type MetaDb, type StopEntry } from '@adminium/meta';
+import { consentConfirmationsRepo, consentLogRepo, stopListRepo, type AddressHash, type ConsentPerson, type ConsentSubject, type MetaDb, type StopEntry } from '@adminium/meta';
 import { PLAIN_RECIPIENT } from '../email/plain-address.js';
 
 import { ValidationFailedError } from '../errors.js';
@@ -73,6 +73,7 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
   const now = deps.now ?? Date.now;
   const log = consentLogRepo(meta);
   const list = stopListRepo(meta);
+  const held = consentConfirmationsRepo(meta);
   const ring = addressKeyRing(meta, secret);
 
   /** The address as kept, or null; refused when it is no address. */
@@ -187,7 +188,33 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
     },
 
     async deleteForPerson(who) {
-      return log.deleteForPerson(await subjectOf(who));
+      const subject = await subjectOf(who);
+      // A tick waiting for its click is theirs too: it goes with their log.
+      await held.deleteForPerson(subject);
+      return log.deleteForPerson(subject);
+    },
+
+    confirmations: {
+      async hold(input) {
+        const address = addressOf(input.address);
+        if (address === null) throw new ValidationFailedError('A tick held for its confirmation names an address.', { field: 'address' });
+        return held.create(
+          { person: input.person, address: await ring.hashForWrite(address), purpose: input.purpose, entry: input.entry, detail: input.detail, wording: input.wording, language: input.language, ip: input.ip, userAgent: input.userAgent },
+          input.at ?? now(),
+        );
+      },
+      byId: (id) => held.byId(id),
+      async holdsAddress(row, address) {
+        if (!looksLikeAddress(address)) return false;
+        return (await ring.hashesOf(normaliseAddress(address))).some((one) => one.hash === row.address.hash && one.version === row.address.version);
+      },
+      markSent: (id, at) => held.markSent(id, at ?? now()),
+      markConfirmed: (id, from, at) => held.markConfirmed(id, from, at ?? now()),
+      markVoid: (id) => held.markVoid(id),
+      voidOthers: (keep) => held.voidOthers(keep),
+      sweep: (before) => held.sweep(before),
+      listFor: async (who) => held.listFor(await subjectOf(who)),
+      deleteFor: async (who) => held.deleteForPerson(await subjectOf(who)),
     },
 
     async eraseDisplay(address, opts = {}) {

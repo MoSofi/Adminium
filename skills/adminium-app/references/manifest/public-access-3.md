@@ -11,8 +11,9 @@
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](https://docs.adminium.dev/reference/manifest/#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](https://docs.adminium.dev/reference/manifest/#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](https://docs.adminium.dev/reference/manifest/#codes-that-unlock-rows). |
-| `pictures` | no | 1–4 image columns any visitor may see. See [Pictures](https://docs.adminium.dev/reference/manifest/#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91). See [Pictures](https://docs.adminium.dev/reference/manifest/#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](https://docs.adminium.dev/reference/manifest/#assets). Needs Adminium 0.3.43. |
+| `everySurface` | no | `true`: the entry answers on every [customer surface](https://docs.adminium.dev/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](https://docs.adminium.dev/reference/manifest/#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |
 | `pagination` | no | A self-made app's only: `{ "defaultLimit", "maxLimit", "order"? }`, 1–200 rows a page, the default no longer than the longest, and `order` as `column.asc` or `column.desc`. Needs Adminium 0.3.49. |
@@ -77,13 +78,3 @@ A file in `files` stays private: a browser downloads it only at
 row exactly as the entry's list would (its filters, its claim, its parent), then serves the file
 that column names, from the key's own database. A row the session cannot reach, an empty column
 or a link to somewhere else serves nothing (`404`), and no other public route serves a file.
-
-An `availability` entry answers free or full and never returns a row. It is `GET` only, and the
-table must declare a [`capacity`](https://docs.adminium.dev/reference/manifest/#capacity) or a [`booking`](https://docs.adminium.dev/reference/manifest/#booking). On a capacity table it
-answers by the limit's kind; see [Availability](https://docs.adminium.dev/reference/manifest/#availability). On a booking table it answers the
-times of a day, or a strip of up to 31 days, for a kind and optionally a person; a guest is offered
-only people bookable online, and is never told who. An availability entry reads no rows, so it is
-never the parent another entry is [visible with](https://docs.adminium.dev/reference/manifest/#rows-visible-with-their-parent).
-
-The install's check step lists every endpoint it will create, and warns about anything that would
-stop the key working, such as the public API being off or no time zone set on the database.

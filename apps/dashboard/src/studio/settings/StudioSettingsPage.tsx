@@ -22,6 +22,7 @@
 import { useQuery, useQueryClient, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useActivityCount } from '../payments/activityApi.js';
+import { systemInfoQuery } from '../../app/capabilities.js';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote,
@@ -35,10 +36,12 @@ import {
   Globe2,
   HardDrive,
   Languages,
+  LayoutTemplate,
   ListChecks,
   Mail,
   MapPinned,
   MessageSquareText,
+  Scale,
   ShieldCheck,
   Sparkles,
   TriangleAlert,
@@ -69,12 +72,8 @@ import { MapsSettingsPage } from './MapsSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
 import { isLocked } from '../../settings/SetByOperator.js';
 import { DoNotEmailPage } from '../marketing/DoNotEmailPage.js';
-import {
-  BRANDING_QUERY_KEY,
-  deleteBrandingLogo,
-  uploadBrandingLogo,
-  type BrandingData,
-} from '../../app/branding.js';
+import { BRANDING_QUERY_KEY, type BrandingData } from '../../app/branding.js';
+import { deleteBrandingLogo, uploadBrandingLogo } from '../../app/brandingLogo.js';
 import { t } from '../../i18n/t.js';
 import { OnboardingEntry } from '../../onboarding/OnboardingEntry.js';
 import { projectOverviewQuery } from '../project/projectOverviewApi.js';
@@ -88,6 +87,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import type { ConnectionDto } from '../api.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
+import { LegalNeedsWarning } from '../legal/LegalNeeds.js';
 import { connectionsQuery, DeleteConnectionModal } from '../hub/ConnectionsHub.js';
 import {
   EMAIL_SETTINGS_QUERY_KEY,
@@ -1678,6 +1678,8 @@ export interface StudioSettingsPageProps {
   onOpenLists: () => void;
   /** `/studio/add-ons`. */
   onOpenAddOns: () => void;
+  /** `/studio/templates`: the templates adminium.dev lists, on a server with sites. */
+  onOpenTemplates?: (() => void) | undefined;
   /** `/studio/payments`: payment services, ways to pay, the pay page. */
   onOpenPayments?: (() => void) | undefined;
   /** `/studio/shipping`: the carrier each app ships with, its key, label size and limits. */
@@ -1696,6 +1698,8 @@ export interface StudioSettingsPageProps {
   onOpenPrivacy?: (() => void) | undefined;
   /** `/studio/privacy/records`: what is kept, holds, who opened what (`privacy.records` or `privacy.manage`). */
   onOpenRecords?: (() => void) | undefined;
+  /** `/studio/legal`: the legal texts each app's customers read, per install, and this server's own. */
+  onOpenLegal?: (() => void) | undefined;
   /** Never set on the hub: see {@link StudioSettingsOrMapsProps}. */
   maps?: undefined;
   doNotEmail?: undefined;
@@ -1761,6 +1765,7 @@ function StudioSettingsHub({
   onOpenStorage,
   onOpenLists,
   onOpenAddOns,
+  onOpenTemplates,
   onOpenDocuments,
   onOpenPayments,
   onOpenShipping,
@@ -1770,15 +1775,20 @@ function StudioSettingsHub({
   onOpenExport,
   onOpenPrivacy,
   onOpenRecords,
+  onOpenLegal,
 }: StudioSettingsPageProps): ReactNode {
   const navigate = useNavigate();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const isSuperAdmin = bootstrap.roles.includes(SUPER_ADMIN_ROLE);
   const holds = (action: Parameters<typeof holdsSystemAction>[1]) => holdsSystemAction(bootstrap, action);
+  // Templates are a site's: the row shows only on a server with sites.
+  const sites = useQuery({ ...systemInfoQuery(), enabled: onOpenTemplates !== undefined }).data?.sites === true;
   // Only a server that runs a project folder answers; the row shows only then.
   const project = useQuery({ ...projectOverviewQuery(), enabled: isSuperAdmin && onOpenProject !== undefined });
   // Payments that still need a look: the same count as the Payments page's Activity tab.
   const paymentsOpen = useActivityCount((holds('payments.manage') || holds('payments.view')) && onOpenPayments !== undefined);
+  // The legal texts' warning and row: this server's set is written under `privacy.manage`, and so is every install's.
+  const legalOpen = holds('privacy.manage') && onOpenLegal !== undefined;
 
   return (
     <PageSurface width="page" className="flex flex-col gap-4">
@@ -1797,6 +1807,9 @@ function StudioSettingsHub({
           'Identity, security and destructive actions for this server.',
         )}
       />
+
+      {/* One warning for every app that still needs a legal text: never a pause. */}
+      <LegalNeedsWarning enabled={legalOpen} />
 
       {/* The settings routes check `settings.manage`, which a role other than
           the Super Admin may hold (a marketer setting up their senders). */}
@@ -1919,6 +1932,18 @@ function StudioSettingsHub({
           />
         ) : null}
 
+        {/* Templates (/studio/templates): adminium.dev's templates, to remix in the
+            Designer. Its routes check `system:manifests:manage`, as Add-ons'. */}
+        {holds('manifests.manage') && sites && onOpenTemplates !== undefined ? (
+          <LinkRow
+            icon={<LayoutTemplate />}
+            heading={t('studio:settingsHub.templatesCard.heading', 'Templates')}
+            body={t('studio:settingsHub.templatesCard.body', 'Sites with a little back end, made with Adminium. Remix one in the Designer and make it yours.')}
+            cta={t('studio:settingsHub.templatesCard.cta', 'Open templates')}
+            onOpen={onOpenTemplates}
+          />
+        ) : null}
+
         {/* Document mappings (/studio/documents). The page had a route and no
             inbound link anywhere: an operator with the invoices add-on
             installed had to be told the address to map a table to it. Its
@@ -2000,6 +2025,16 @@ function StudioSettingsHub({
             onOpen={onOpenPrivacy}
           />
         ) : null}
+        {/* Legal texts (/studio/legal): per install, beside this server's own set. Studio › Texts (SMS) is another page. */}
+        {legalOpen ? (
+          <LinkRow
+            icon={<Scale />}
+            heading={t('studio:legal.title', 'Legal texts')}
+            body={t('studio:legal.hub.body', 'The legal notice, privacy notice, terms and withdrawal information each app’s customers read, and the business they name.')}
+            cta={t('studio:legal.hub.cta', 'Open legal texts')}
+            onOpen={onOpenLegal}
+          />
+        ) : null}
         {(holds('privacy.records') || holds('privacy.manage')) && onOpenRecords !== undefined ? (
           <LinkRow
             icon={<Archive />}
@@ -2074,10 +2109,9 @@ function StudioSettingsHub({
           />
         ) : null}
 
-        {/* Same super-admin gate and the same
-            reason: the page renders the 403 state for anyone else, so hiding
-            the cross-link keeps plain admins out of a dead end. */}
-        {isSuperAdmin ? (
+        {/* The page's own key: it renders the 403 state for anyone without it,
+            so hiding the cross-link keeps them out of a dead end. */}
+        {holds('translations.manage') ? (
           <LinkRow
             icon={<Languages />}
             heading={t('studio:settingsHub.translationsCard.heading', 'Languages & translations')}

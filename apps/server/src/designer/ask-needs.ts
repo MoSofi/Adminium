@@ -122,7 +122,7 @@ export function screenWants(root: string, appKey: string, opts: { side: AppSide;
 }
 
 /**
- * What a side that follows a site template needs: what its screens are built with, and the template's own fonts from
+ * What a side that follows an HTML site needs: what its screens are built with, and the template's own fonts from
  * Google's catalogue (it loaded them from Google; the app carries them). No Tailwind, no icon set, no helpers: the
  * template's stylesheets are its look. What the app said it does without is taken out.
  */

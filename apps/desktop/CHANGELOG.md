@@ -1,5 +1,287 @@
 # @adminium/desktop
 
+## 0.4.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @adminium/server@0.4.0-rc.1
+  - @adminium/adapter-mysql@0.4.0-rc.1
+  - @adminium/adapter-postgres@0.4.0-rc.1
+  - @adminium/adapter-sqlite@0.4.0-rc.1
+
+## 0.4.0-rc.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @adminium/server@0.4.0-rc.0
+  - @adminium/adapter-mysql@0.4.0-rc.0
+  - @adminium/adapter-postgres@0.4.0-rc.0
+  - @adminium/adapter-sqlite@0.4.0-rc.0
+
+## 0.3.99
+
+### Patch Changes
+
+- Updated dependencies
+  - @adminium/server@0.3.99
+  - @adminium/adapter-mysql@0.3.99
+  - @adminium/adapter-postgres@0.3.99
+  - @adminium/adapter-sqlite@0.3.99
+
+## 0.3.98
+
+### Patch Changes
+
+- Updated dependencies
+  - @adminium/server@0.3.98
+  - @adminium/adapter-mysql@0.3.98
+  - @adminium/adapter-postgres@0.3.98
+  - @adminium/adapter-sqlite@0.3.98
+
+## 0.3.97
+
+### Patch Changes
+
+- Updated dependencies [23135ed]
+  - @adminium/server@0.3.97
+  - @adminium/adapter-mysql@0.3.97
+  - @adminium/adapter-postgres@0.3.97
+  - @adminium/adapter-sqlite@0.3.97
+
+## 0.3.96
+
+### Patch Changes
+
+- Updated dependencies [2ba2300]
+  - @adminium/server@0.3.96
+  - @adminium/adapter-mysql@0.3.96
+  - @adminium/adapter-postgres@0.3.96
+  - @adminium/adapter-sqlite@0.3.96
+
+## 0.3.95
+
+### Patch Changes
+
+- 169a527: **Sites and site templates, as an experiment you switch on.** Everything below about sites and templates is off unless the server starts with `ADMINIUM_EXPERIMENTAL_SITES=true`. With the switch off, Adminium behaves as 0.3.94 did, apart from the changes listed under "With the switch off" at the end.
+  
+  - **A site is an app with pages for visitors.** The Designer can start one blank (a contact page with its own inbox) or from a template, and it keeps the site's pages in a new site format (`@adminium/site`): pages, words in each language, a theme, and the rows and forms the site shows.
+  - **Edit a site on a canvas.** Desktop, tablet and phone frames side by side; click to select, type on the page to change its words, drag and insert sections, swap pictures, and set style, links, pages and the theme in the side panels. Undo and redo work per writer, so undoing your change never takes back the assistant's. The assistant works in the same canvas and marks what it changed until you have looked at it.
+  - **Ask before a site shows more.** When a change would let anyone see a table, more of its columns, or more of its rows, the Designer asks first and says what would become public.
+  - **Publish a site.** Publish copies the site you edited into the one visitors see, after a check of its words, links, pictures and forms. Visitors get the published copy at the app's address, with its rows read through a read-only door (its own rate limit, a short cache, never a personal column) and its forms sent through the app's own forms rules. A site form may take one reply address. Studio shows what each site shows and who can reach it. The published copy is kept out of the app's versions, so restoring a version never changes what visitors see. `ADMINIUM_SITES=false` closes every site to visitors.
+  - **Templates.** Publish a site as a template from the canvas (check, describe, pack, then download or submit it to the catalog), browse the catalog in Studio › Templates, and remix a template into a new site, in the Designer, in Studio, with `adminium new <folder> --from <key@version>`, or from an `adminium://template/…` link the desktop app now opens. The templates list has its own switch in Studio.
+  - **For app authors.** From Adminium 0.3.95 an app's public access key named `site` is reserved for what the app's site shows, and a manifest may carry a `remix` credit naming the template it came from.
+  
+  **With the switch off:**
+  
+  - **HTML sites keep working under a clearer name.** What the Designer called a "site template" (a folder with a page at its top) is now an "HTML site": `adminium new --from-html <folder>` takes it, and the old `--site-template` still works. They still sit in the project's `site-templates/` folder; the Designer's route that lists them moved from `/api/v1/designer/site-templates` to `/api/v1/designer/html-sites`.
+  - **Template packages are refused where an add-on or app is installed,** and keys starting with `template-` are refused in the add-on and app feeds and at upload, so a template can never be installed by mistake.
+  - **The dashboard loads less before its first screen:** the settings words load with the settings screens, and a form's answer check loads at its first Send.
+- Updated dependencies [169a527]
+  - @adminium/server@0.3.95
+  - @adminium/adapter-mysql@0.3.95
+  - @adminium/adapter-postgres@0.3.95
+  - @adminium/adapter-sqlite@0.3.95
+
+## 0.3.94
+
+### Patch Changes
+
+- Updated dependencies [b586767]
+  - @adminium/server@0.3.94
+  - @adminium/adapter-mysql@0.3.94
+  - @adminium/adapter-postgres@0.3.94
+  - @adminium/adapter-sqlite@0.3.94
+
+## 0.3.93
+
+### Patch Changes
+
+- 4520bd8: **"Update Adminium" on the Start screen always gives an answer.** A project folder written by a newer Adminium offers "Update Adminium" on the Start screen. Clicking it started a check and said a newer version would be offered there, but nothing on the Start screen listened, so nothing came. It now opens the same dialog as Help → "Check for Updates…": you're up to date, the check failed, or a newer version to download. While it downloads, the notice behind the dialog shows the percent. Then it offers "Restart now", or says the download failed so you can try again.
+- 4520bd8: **The Start screen uses more of a wide window.** Its column grows to 1040 px, up from 640 px, and still narrows with a smaller window. Recent projects now show their whole path. The four cards under "What would you like to do?" look alike: "Build an app" is no longer drawn as if it were already chosen, because each card is the button. Each card puts its title beside its icon, in a larger size, with the description underneath.
+- d7232fe: **The desktop app says when an update is downloading.** Clicking "Download and Install" used to close the dialog and go quiet until the download finished. Now a toast shows at the click, "Downloading the update in the background", with the percent as it comes down. It then turns into "Update ready to install" with a "Restart now" button, or into "The update could not be downloaded" with a short reason. It is one toast that changes as the download goes on, whether the download was started from the menu or from the About page. The main process sends a new `downloading` update event at the click, and a failed download's reason is cut to its first line.
+- Updated dependencies [d157de7]
+- Updated dependencies [4261400]
+- Updated dependencies [21408d7]
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [061257a]
+- Updated dependencies [1831cfe]
+- Updated dependencies [65b3967]
+- Updated dependencies [3078b20]
+  - @adminium/server@0.3.93
+  - @adminium/adapter-mysql@0.3.93
+  - @adminium/adapter-postgres@0.3.93
+  - @adminium/adapter-sqlite@0.3.93
+
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- Updated dependencies [2d5a0dc]
+- Updated dependencies [29743a6]
+- Updated dependencies [7b82525]
+- Updated dependencies [061257a]
+- Updated dependencies [03e6fa4]
+- Updated dependencies [3e30139]
+  - @adminium/server@0.3.93-rc.1
+  - @adminium/adapter-mysql@0.3.93-rc.1
+  - @adminium/adapter-postgres@0.3.93-rc.1
+  - @adminium/adapter-sqlite@0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- 4520bd8: **"Update Adminium" on the Start screen always gives an answer.** A project folder written by a newer Adminium offers "Update Adminium" on the Start screen. Clicking it started a check and said a newer version would be offered there, but nothing on the Start screen listened, so nothing came. It now opens the same dialog as Help → "Check for Updates…": you're up to date, the check failed, or a newer version to download. While it downloads, the notice behind the dialog shows the percent. Then it offers "Restart now", or says the download failed so you can try again.
+- 4520bd8: **The Start screen uses more of a wide window.** Its column grows to 1040 px, up from 640 px, and still narrows with a smaller window. Recent projects now show their whole path. The four cards under "What would you like to do?" look alike: "Build an app" is no longer drawn as if it were already chosen, because each card is the button. Each card puts its title beside its icon, in a larger size, with the description underneath.
+- d7232fe: **The desktop app says when an update is downloading.** Clicking "Download and Install" used to close the dialog and go quiet until the download finished. Now a toast shows at the click, "Downloading the update in the background", with the percent as it comes down. It then turns into "Update ready to install" with a "Restart now" button, or into "The update could not be downloaded" with a short reason. It is one toast that changes as the download goes on, whether the download was started from the menu or from the About page. The main process sends a new `downloading` update event at the click, and a failed download's reason is cut to its first line.
+- Updated dependencies [8db33fc]
+  - @adminium/server@0.3.93-rc.0
+  - @adminium/adapter-mysql@0.3.93-rc.0
+  - @adminium/adapter-postgres@0.3.93-rc.0
+  - @adminium/adapter-sqlite@0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- Updated dependencies [83dc64d]
+- Updated dependencies [371c659]
+  - @adminium/server@0.3.92
+  - @adminium/adapter-mysql@0.3.92
+  - @adminium/adapter-postgres@0.3.92
+  - @adminium/adapter-sqlite@0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+- Updated dependencies [a0508b7]
+- Updated dependencies [49f2304]
+  - @adminium/server@0.3.91
+  - @adminium/adapter-mysql@0.3.91
+  - @adminium/adapter-postgres@0.3.91
+  - @adminium/adapter-sqlite@0.3.91
+
+## 0.3.90
+
+### Patch Changes
+
+- Updated dependencies [d5d8675]
+  - @adminium/server@0.3.90
+  - @adminium/adapter-mysql@0.3.90
+  - @adminium/adapter-postgres@0.3.90
+  - @adminium/adapter-sqlite@0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- Updated dependencies [acdc867]
+- Updated dependencies [fbf75c8]
+  - @adminium/server@0.3.89
+  - @adminium/adapter-mysql@0.3.89
+  - @adminium/adapter-postgres@0.3.89
+  - @adminium/adapter-sqlite@0.3.89
+
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/server@0.3.88
+  - @adminium/adapter-mysql@0.3.88
+  - @adminium/adapter-postgres@0.3.88
+  - @adminium/adapter-sqlite@0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- Updated dependencies [65f3972]
+- Updated dependencies [665f428]
+- Updated dependencies [3d3a602]
+- Updated dependencies [71f5419]
+  - @adminium/server@0.3.87
+  - @adminium/adapter-mysql@0.3.87
+  - @adminium/adapter-postgres@0.3.87
+  - @adminium/adapter-sqlite@0.3.87
+
+## 0.3.86
+
+### Patch Changes
+
+- Updated dependencies [1209b32]
+- Updated dependencies [a9aa51d]
+- Updated dependencies [772990b]
+  - @adminium/server@0.3.86
+  - @adminium/adapter-mysql@0.3.86
+  - @adminium/adapter-postgres@0.3.86
+  - @adminium/adapter-sqlite@0.3.86
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- Updated dependencies [772990b]
+  - @adminium/server@0.3.86-rc.0
+  - @adminium/adapter-mysql@0.3.86-rc.0
+  - @adminium/adapter-postgres@0.3.86-rc.0
+  - @adminium/adapter-sqlite@0.3.86-rc.0
+
+## 0.3.85
+
+### Patch Changes
+
+- Updated dependencies [893ac86]
+  - @adminium/server@0.3.85
+  - @adminium/adapter-mysql@0.3.85
+  - @adminium/adapter-postgres@0.3.85
+  - @adminium/adapter-sqlite@0.3.85
+
+## 0.3.84
+
+### Patch Changes
+
+- Updated dependencies [ec63c14]
+  - @adminium/server@0.3.84
+  - @adminium/adapter-mysql@0.3.84
+  - @adminium/adapter-postgres@0.3.84
+  - @adminium/adapter-sqlite@0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- Updated dependencies [a83594a]
+- Updated dependencies [59601f8]
+- Updated dependencies [fda3413]
+- Updated dependencies [1994601]
+- Updated dependencies [3a89173]
+- Updated dependencies [d4bd5c0]
+- Updated dependencies [852f900]
+- Updated dependencies [2003ed4]
+- Updated dependencies [6f611ad]
+  - @adminium/server@0.3.83
+  - @adminium/adapter-mysql@0.3.83
+  - @adminium/adapter-postgres@0.3.83
+  - @adminium/adapter-sqlite@0.3.83
+
+## 0.3.82
+
+### Patch Changes
+
+- Updated dependencies [a9a1a05]
+- Updated dependencies [e006d3c]
+  - @adminium/server@0.3.82
+  - @adminium/adapter-mysql@0.3.82
+  - @adminium/adapter-postgres@0.3.82
+  - @adminium/adapter-sqlite@0.3.82
+
 ## 0.3.81
 
 ### Patch Changes

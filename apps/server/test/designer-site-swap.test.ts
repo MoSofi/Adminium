@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A side's copy of its site template is changed whole. A crash at each step of the swap leaves the
+ * A side's copy of its HTML site is changed whole. A crash at each step of the swap leaves the
  * old copy or the new one, never half of either, and the next swap or build can tell which.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

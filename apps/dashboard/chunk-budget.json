@@ -1,8 +1,8 @@
 {
   "entryJsGzBytes": 261005,
   "targetGzBytes": 358400,
-  "codeTabJsGzBytes": 161801,
-  "codeTabNote": "The Designer's code editor, one chunk loaded when its Code tab is first opened: 155,874 bytes gz measured on 2026-10-08 (CodeMirror 6 with the language objects alone and the Lezer Markdown parser; the tab's own code is about 5 KiB of it), plus 2,048 bytes of minifier headroom. A ratchet like entryJsGzBytes: it may only go down. Raised once, on 2026-10-12 and by the owner’s word, from 157,922 to 161,801: the tab gained its search (the find bar, the all-files field and its results, the marks in the editor), which measured 159,753 bytes gz with no new package in the chunk’s source map, plus the same 2,048 bytes of headroom.",
+  "codeTabJsGzBytes": 146093,
+  "codeTabNote": "The Designer's code editor, one chunk loaded when its Code tab is first opened: 155,874 bytes gz measured on 2026-10-08 (CodeMirror 6 with the language objects alone and the Lezer Markdown parser; the tab's own code is about 5 KiB of it), plus 2,048 bytes of minifier headroom. A ratchet like entryJsGzBytes: it may only go down. Raised once, on 2026-10-12 and by the owner’s word, from 157,922 to 161,801: the tab gained its search (the find bar, the all-files field and its results, the marks in the editor), which measured 159,753 bytes gz with no new package in the chunk’s source map, plus the same 2,048 bytes of headroom. Lowered on 2026-12-09 from 161,801 to 146,093: the CSS and Markdown parsers left the chunk for two of their own, fetched with the first stylesheet or Markdown note opened (`code/languages.ts`), which measured 144,045 bytes gz, down from 161,723 on the same tree, plus the same 2,048 bytes of headroom.",
   "note": "Ratchet for scripts/check-entry-budget.mjs. entryJsGzBytes pins the current entry weight and may only go DOWN; targetGzBytes is the 350 KiB v1.0 budget from RELEASE-GATE.md. `history` is newest-first: it replaced a chain of loweredOn/previousLoweredOn/previouslyLoweredOn/priorLoweredOn keys that had run out of adjectives, and no key beyond the two numbers above and codeTabJsGzBytes is read by anything.",
   "loweredOn": {
     "when": "2026-09-09",
@@ -24,6 +24,30 @@
     "whatIsStillThere": "zod is 74.2 KiB raw in the entry, reachable from the boot path through `api/pages.ts` and `api/widgetData.ts` -> @adminium/engine/config. Deferring it MEASURED 22,082 gz bytes — by far the largest remaining lever — and was deliberately not taken here: it makes `parsePageDocument` async and touches the page-document reader's never-crash rules, which is a correctness change, not a bundle change. Recorded so the next pass does not have to re-measure it."
   },
   "history": [
+    {
+      "when": "2026-12-10",
+      "by": "drawing the toasts from their own chunk, fetched when the browser is first idle and drawn from the first toast on (the queue stays in the entry), and taking out of the entry what only later screens read: the Analytics place's address check, the menu's choice-list and submenu parts, the list's filters, the step-up and password-reset requests, the capability gates and the logo upload",
+      "from": 261005,
+      "measured": "259,240 bytes (253.2 KiB gz), down from 262,704 measured on the same tree before the moves: 3,464 bytes gz out of the entry. The ratchet is NOT lowered (it stays 261,005): the margin is 1,765 bytes, under the 2,000 the ratchet is lowered by.",
+      "why": "The Analytics place, its Visitors tab and their menus had put the entry 1,699 bytes over the ratchet (the deferred-key gate, failing first, had hidden it). Attributed through the entry's source map before (`5e2b57c4d`, 259,743) and after: the route's `search.ts` -> `period.ts` +3,457 raw (a bundler keeps a module whole, so the period's grammar came with the check); `DropdownMenu.js` +1,158 raw (the choice-list item and the submenu, now `DropdownMenuMore.tsx`); `Toast.js` 2,608 raw, drawn only once something is toasted (`toastDurations.ts` keeps the queue's defaults apart). Then, by the same whole-module rule, eager modules whose other exports only later screens import: `linkFilters.ts` and `listView.ts` (the renderer reads only `listViewMemory.ts`), `authApi.ts` (`authFlows.ts`), `capabilities.ts` (`capabilityGates.ts`), `branding.ts` (`brandingLogo.ts`). Left in: radix's submenu code (+670 raw, the widgets' Download menu draws it) and 16 namespace loaders in `lazy.js` (+1,040 raw).",
+      "cost": "One chunk more on the first idle moment (the toasts' view); a toast queued before it lands waits in the queue with its time held, and is drawn and announced when it does. The \"Notifications\" region now appears with the first toast."
+    },
+    {
+      "when": "2026-12-09",
+      "by": "loading the `projectAction` and `views` groups of `common` (a page's project actions and saved views, read only by the page screens) with those screens, in `en-us/common-deferred`",
+      "from": 261005,
+      "measured": "259,743 bytes (253.7 KiB gz), down from 260,027 measured on the same tree without the move: 284 bytes gz out of the entry. The ratchet is NOT lowered (it stays 261,005): the margin is 1,262 bytes, and lowering it would put a local build under the 1,024 it keeps against CI's own measurement.",
+      "why": "The 2026-12-08 margin of 977 bytes, after the release's last commits, was under the 1,024 a local build keeps. Attributed through the entry's source map before and after: `en-us/common.js` 12,915 -> 12,024 raw; `namespaces.js` +24, `deferred-counts.js` +25; nothing else moved. The readers are PageCrudBinding, PageRecordBinding, ViewSwitcher and projectActions, each now waiting with `useCommonWords()`; the server reads neither group (`views.layout.items` in its page saver is a config path, not a key).",
+      "cost": "The words come in the chunk the other deferred groups of `common` already share, fetched once just after the first paint; no new request."
+    },
+    {
+      "when": "2026-12-08",
+      "by": "loading the `settings` group of `common` (the server defaults, the notification settings and the languages and translations screens, all lazy) with its screens, in `en-us/common-deferred`",
+      "from": 261005,
+      "measured": "259,853 bytes (253.8 KiB gz), down from 261,006 measured on the same tree without the move: 1,153 bytes gz out of the entry. The ratchet is NOT lowered (it stays 261,005): the margin is 1,152 bytes, and lowering it at all would put a local build under the 1,024 it keeps against CI's own measurement.",
+      "why": "The site canvas work left the entry 1 byte over the ratchet (router.tsx +35 raw for the lazy preload list, the icon resolver +4). Attributed through the entry's source map before and after: `en-us/common.js` 16,179 -> 12,915 raw; `deferred-counts.js` +12, `namespaces.js` +11, `router.tsx` +4 (chunk names); nothing else moved. The group's readers are TranslationsPage (now waiting with `useCommonWords()`), GlobalDefaultsPage and PageSettingsBinding (already waiting), and PlanningCreateDialog, drawn only by PageCalendarBinding, which waits; the server reads none. `settings.manage`, `settings.defaults.updated` and `settings.branding.updated` stay in the entry as permission and event names, not keys.",
+      "cost": "The settings words come in the chunk the other deferred groups of `common` already share, fetched once just after the first paint; no new request."
+    },
     {
       "when": "2026-10-25",
       "by": "loading the page document's reader, and with it zod, with the first page document (`src/api/pageDocument.ts`) instead of in the entry",

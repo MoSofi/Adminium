@@ -31,22 +31,23 @@
  * ({@link framedPageOf}): each door passes its own, so a new door's page is
  * framed only when it is listed, and only with `?frame=1`.
  */
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
-import { X_PREFIX } from '../../plugins/surfaces.js';
+import { X_PREFIX } from './prefix.js';
 
 /**
  * The policy every answer of a door carries, for the origin it was asked
  * on. `framers` are the origins that may frame this answer: none, unless it
  * is a page drawn for a frame and the owner listed websites.
  */
-export function xContentPolicy(origin: string, framers: readonly string[] = []): string {
+export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean } = {}): string {
   const assets = `${origin}${X_PREFIX}/assets/`;
   return [
     "default-src 'none'",
     `script-src ${assets}`,
     `style-src ${assets}`,
-    `font-src ${assets}`,
+    // A site's page also loads the faces its published copy lists, from its door's one fonts path.
+    opts.siteFonts === true ? `font-src ${assets} ${origin}${X_PREFIX}/sites/fonts/` : `font-src ${assets}`,
     // Pictures from this host only: no bundle draws a `data:` picture, and a page's own pictures are served under `/x/`.
     "img-src 'self'",
     // Every call the pages make is under the doors' own prefix: never the dashboard's API.
@@ -91,6 +92,25 @@ function originOf(request: FastifyRequest): string {
 }
 
 /**
+ * The `/x/` headers on one answer: the page policy (unless the answer is a
+ * file with its own), the opener and referrer rules, `nosniff`, `noindex`
+ * unless indexable, no `x-frame-options`, and `no-store` but for the bundle's
+ * own files. Shared by every door's hook and by the site branch of the
+ * surfaces' page reply, which sets them from its own plugin's hook.
+ */
+export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean }): void {
+  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true }));
+  void reply.header('cross-origin-opener-policy', 'same-origin');
+  void reply.header('referrer-policy', 'no-referrer');
+  void reply.header('x-content-type-options', 'nosniff');
+  // Kept when the server already said more (trial mode's `noindex, nofollow`, `trial/public-pages.ts`).
+  if (reply.getHeader('x-robots-tag') === undefined && !opts.indexable) void reply.header('x-robots-tag', 'noindex');
+  // The policy's frame-ancestors decides who may frame a page; the dashboard's own header would refuse every website.
+  reply.removeHeader('x-frame-options');
+  if (!opts.own && !request.url.startsWith(`${X_PREFIX}/assets/`) && !request.url.startsWith(`${X_PREFIX}/embed.js`)) void reply.header('cache-control', 'no-store');
+}
+
+/**
  * Add the door headers' hook to `app`, the door's own plugin instance: it
  * covers every answer that plugin gives, its errors and 404s included.
  */
@@ -98,19 +118,9 @@ export function xDoorHeaders(app: FastifyInstance, options: XDoorHeaderOptions):
   app.addHook('onSend', async (request, reply, payload) => {
     const own = options.ownHeaders?.(request) === true;
     // A file with its own policy (a picture's: nothing runs, sandboxed) keeps it; every other answer gets the page's.
-    if (!own) {
-      // A preview is framed by the builder on this host, and by nobody else.
-      const framers = options.previewing(request) ? ["'self'"] : options.framed(request) ? await options.websites() : [];
-      void reply.header('content-security-policy', xContentPolicy(originOf(request), framers));
-    }
-    void reply.header('cross-origin-opener-policy', 'same-origin');
-    void reply.header('referrer-policy', 'no-referrer');
-    void reply.header('x-content-type-options', 'nosniff');
-    // Kept when the server already said more (trial mode's `noindex, nofollow`, `trial/public-pages.ts`).
-    if (reply.getHeader('x-robots-tag') === undefined && options.indexable?.(request) !== true) void reply.header('x-robots-tag', 'noindex');
-    // The policy's frame-ancestors decides who may frame a page; the dashboard's own header would refuse every website.
-    reply.removeHeader('x-frame-options');
-    if (!own && !request.url.startsWith(`${X_PREFIX}/assets/`) && !request.url.startsWith(`${X_PREFIX}/embed.js`)) void reply.header('cache-control', 'no-store');
+    // A preview is framed by the builder on this host, and by nobody else.
+    const framers = own ? [] : options.previewing(request) ? ["'self'"] : options.framed(request) ? await options.websites() : [];
+    applyXHeaders(request, reply, { own, framers, indexable: options.indexable?.(request) === true });
     return payload;
   });
 }

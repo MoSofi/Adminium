@@ -14,6 +14,8 @@ import type { PolicyReason } from '../trial/policy.js';
 export interface Actor {
   id: string | null;
   label: string;
+  /** The person's display name, when they gave one: what a skin's AUTHORS.txt says (the label is their e-mail). */
+  name?: string;
 }
 
 /** What the pipeline and the tools see of a running turn. */
@@ -106,6 +108,7 @@ export const DESIGNER_TOOL_NAMES = [
   'list_add_ons',
   'get_add_on',
   'offer_app',
+  'offer_template',
   'name_app',
   'add_side',
   'add_ui_part',
@@ -125,6 +128,6 @@ export const DESIGNER_TOOL_NAMES = [
   'request_package',
   'make_pictures',
   'read_figma',
-  'use_site',
+  'use_html_site',
   'allow_picture_site',
 ] as const;

@@ -529,5 +529,31 @@ export default {
   "leftOut": {
     "title": "我省略了什么，以及原因",
     "nothing": "没有。"
+  },
+  "board": {
+    "region": "Milo 所做的更改",
+    "changed": "看板已更改",
+    "made": "我创建了看板“{board}”。",
+    "did": "{change}，在 {board}。",
+    "madeDetail": "撤销会再次移除该看板。",
+    "addedDetail": "添加了 1 个数字。其他内容未移动。",
+    "undo": "撤销",
+    "lasts": "撤销可在 24 小时内使用",
+    "undone": "已撤销",
+    "refused": "无法撤销：看板此后已更改。",
+    "openHistory": "打开历史记录",
+    "failed": "撤销未成功。请重试。",
+    "added": "我已将“{title}”添加到 {board}。",
+    "change": {
+      "made": "创建了看板",
+      "restoredVersion": "恢复了较早的版本",
+      "period": "更改了时间段",
+      "added": "添加了“{title}”",
+      "removed": "移除了“{title}”",
+      "movedOne": "移动了“{title}”",
+      "moved": "移动了 {n} 个数字",
+      "changedOne": "更改了“{title}”",
+      "changed": "更改了看板"
+    }
   }
 } as const;

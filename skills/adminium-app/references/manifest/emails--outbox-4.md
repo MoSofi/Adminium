@@ -2,6 +2,13 @@
 
 # Manifest spec: Emails — outbox
 
+`where` is one condition on the source row: `{ "column", "eq" }`, `{ "column", "in": [values] }`
+or `{ "column", "isNull": true|false }`, exactly one of the three. `before.lead` is
+`{ "via", "table", "column", "fallback"?, "max" }`: the number of hours before, read from `column`
+(an `int`) of the row that `via` points at, else from the settings `fallback`, and never more
+than `max` hours (1–336). `max` is also how far ahead Adminium looks. A reminder is queued with
+its moment in `columns.due`.
+
 A source row produces each kind once, unless its producer says `repeat` or `repeatBy`. A reminder
 is produced again only when its moment moves; a batched message, once its window has closed. An
 undo of a change is heard by the producers of `"changed": true` alone, so the dates it puts back are

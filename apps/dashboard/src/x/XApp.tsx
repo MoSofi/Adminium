@@ -14,10 +14,10 @@
  * never decides), the summary over Send and focus to the first question to
  * fix, a trap field no person sees, and Send solving the human check first.
  *
- * PER VISITOR. Where the server says "Per visitor" asks on this page (its
- * own page, never a frame), the visitor banner's chunk is loaded and docked
- * under the page (`banner/VisitorBanner.tsx`), and the footer gains "Cookie
- * choice", which opens it again.
+ * VISIT COUNTING. On its own page (never a frame, never the builder's
+ * preview), the page mounts the visit counting slot after its footer
+ * (`banner/VisitCountingSlot.tsx`): the banner, the Choose sheet and the
+ * "Visit counting" panel, each only where the server says so.
  *
  * A NAMED SURVEY is drawn for its invitation's link (`?t=`), which every call
  * carries: greeted by the invitee's first name once sent, with what it is
@@ -31,8 +31,7 @@
  * control they used, focus goes to the new card's heading. Nothing moves
  * focus on load.
  */
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { Ban, Check, ChevronDown, CircleCheck, Globe, Link2Off, RotateCcw, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
 
@@ -40,13 +39,12 @@ import { fetchForm, type XBusiness, type XPage } from './api.js';
 import { FormBody, Icon, MailLink, sentWords, type Ending } from './FormBody.js';
 import type { FrameLink } from './frame.js';
 import type { XRoute } from './route.js';
+import { VisitCountingSlot } from './banner/VisitCountingSlot.js';
 import { XFooter, XHeader } from './Shell.js';
-import { languageOfTag, X_LANGUAGES, type XLanguage } from './words.js';
+import { languageOfTag, takeWords, xLanguages, type XLanguage } from './words.js';
 
 export { monogram } from './Shell.js';
 
-/** The visitor banner: its own chunk, fetched only where "Per visitor" asks on this page (`banner/VisitorBanner.tsx`). */
-const VisitorBanner = lazy(() => import('./banner/VisitorBanner.js'));
 
 /** The accents an install may have: anything else is the default. */
 export const ACCENTS = new Set(['indigo', 'blue', 'teal', 'violet', 'rose', 'red', 'orange', 'black']);
@@ -65,14 +63,13 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   const frame = route.frame;
   // The builder's look at a draft: drawn whole, and nothing is sent from it.
   const preview = route.kind === 'form' && route.preview === true;
+  // Visit counting's banner docks the page above it.
+  const [docked, setDocked] = useState(false);
   const [page, setPage] = useState<XPage | null>(null);
   const [language, setLanguage] = useState<XLanguage>(() => languageOfTag(document.documentElement.lang || 'en-US'));
   const [ending, setEnding] = useState<Ending | null>(null);
   const [live, setLive] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
-  // "Per visitor": the banner's band docks the page above it; "Cookie choice" opens it again.
-  const [docked, setDocked] = useState(false);
-  const [reopen, setReopen] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const languageButton = useRef<HTMLButtonElement | null>(null);
@@ -82,7 +79,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
 
   const form = page?.state === 'live' ? page.form : null;
   // Never in a frame or a preview: the server says nothing of it there, and the page asks nothing either.
-  const visitor = page?.state === 'live' && !frame && !preview ? page.visitor : undefined;
+  const counted = page?.state === 'live' && !frame && !preview;
   const business: XBusiness = page?.business ?? { name: '', legalName: null, email: null, privacyNotice: null, hasLogo: false };
   const tag = language.tag;
 
@@ -94,11 +91,11 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
     }
     try {
       const next = await fetchForm(route.slug, { lang, frame, token: route.token, preview: route.preview });
+      // The engine's words follow the language the form is drawn in, with the words people changed, before it is drawn.
+      if (next.state === 'live') await chooseWords(await takeWords(i18n, next.form.language, next.i18n));
       setPage(next);
       setEnding(next.state === 'live' ? null : { kind: next.state });
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
-      // The engine's words follow the language the form is drawn in.
-      if (next.state === 'live' && next.form.language !== tag) await chooseWords(languageOfTag(next.form.language));
     } catch {
       setEnding({ kind: 'offline' });
     }
@@ -156,7 +153,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   }, [menuOpen]);
 
   async function chooseWords(next: XLanguage): Promise<void> {
-    await switchLocale(i18n, next.id);
+    if (i18n.language !== next.tag) await i18n.changeLanguage(next.tag);
     applyDirection(next);
     setLanguage(next);
   }
@@ -220,7 +217,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   }, [ending, tag]);
 
   // ── The language menu: the form's languages (all eight with no form), each named in itself ─
-  const choices = form === null ? X_LANGUAGES : X_LANGUAGES.filter((one) => form.languages.includes(one.tag as never));
+  const choices = form === null ? xLanguages() : xLanguages().filter((one) => form.languages.includes(one.tag));
   const menu =
     frame || choices.length < 2 ? null : (
       <>
@@ -319,14 +316,10 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
         {live}
       </div>
       {frame ? null : <XHeader business={business}>{menu}</XHeader>}
-      {visitor === undefined ? null : (
-        <Suspense fallback={null}>
-          <VisitorBanner visitor={visitor} privacyNotice={business.privacyNotice} reopen={reopen} onDocked={setDocked} />
-        </Suspense>
-      )}
       <div className="x-scroll">
         <main className="x-main">{body}</main>
-        {frame ? null : <XFooter business={business} onCookieChoice={visitor === undefined ? undefined : () => setReopen((n) => n + 1)} />}
+        {frame ? null : <XFooter business={business} />}
+        {counted ? <VisitCountingSlot door="forms" language={language.tag} privacyNotice={business.privacyNotice} onDocked={setDocked} bandHost={() => rootRef.current} /> : null}
       </div>
     </div>
   );

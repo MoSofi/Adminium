@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { measureMysql, measurePostgres, type TableMemo, type TablePeaks } from '../src/trial/size-cap.js';
 import { PG_HOST, PG_PORT, pgAvailable, psql } from './connections-helpers.js';
+import { socketsClosed } from './pg-pool-closed.js';
 
 const MB = 1024 * 1024;
 
@@ -41,7 +42,12 @@ describe.skipIf(!pgAvailable())('the measure on a live Postgres', { timeout: 120
   const url = `postgres://${user}@${PG_HOST}:${PG_PORT}/${database}`;
   let db: Kysely<never>;
   let pgModule: typeof import('pg');
-  const open = (dsn: string): Kysely<never> => new Kysely<never>({ dialect: new PostgresDialect({ pool: new pgModule.default.Pool({ connectionString: dsn, max: 2 }) }) });
+  const closings: (() => Promise<void>)[] = [];
+  const open = (dsn: string): Kysely<never> => {
+    const pool = new pgModule.default.Pool({ connectionString: dsn, max: 2 });
+    closings.push(socketsClosed(pool));
+    return new Kysely<never>({ dialect: new PostgresDialect({ pool }) });
+  };
   const one = (text: string): number => Number(psql(database, text).trim());
 
   beforeAll(async () => {
@@ -51,6 +57,7 @@ describe.skipIf(!pgAvailable())('the measure on a live Postgres', { timeout: 120
   });
   afterAll(async () => {
     await db.destroy();
+    for (const closed of closings) await closed();
     psql('postgres', `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
   });
   // Each test starts from an empty database, whatever the one before left.

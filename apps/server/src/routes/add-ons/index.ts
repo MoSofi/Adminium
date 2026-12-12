@@ -64,6 +64,8 @@
 
 import { PAYMENT_PROVIDER_CONTRACT, SLOT_REGISTRY, sourceConsentLines } from '@adminium/add-on-contracts';
 import {
+  LOCAL_KEY_PREFIX,
+  LOCAL_PUBLISHER_ID,
   compareSemver,
   installsLikeAnApp,
   isAddOnManifest,
@@ -82,6 +84,7 @@ import {
   userPrefsRepo,
   type InstalledManifest,
   type MetaDb,
+  type PackageReview,
   jobsRepo,
 } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -108,6 +111,10 @@ import {
   pickLocalized,
   type CatalogClient,
 } from '../../add-ons/catalog.js';
+import { fitProblem, KIT_VERSION } from '@adminium/skin-kit';
+import { readSkinsCache, writeSkinsCache } from '../../skins/catalog.js';
+import { refuseTemplateUpload } from '../../templates/upload-refusal.js';
+import { customerSurfacesOf } from '../../surfaces/customer-surfaces.js';
 import { addOnHttpClientFor } from '../../add-ons/egress.js';
 import {
   addOnManifestFromStore,
@@ -121,10 +128,13 @@ import {
   updateAddOn,
   upgradeAddOn,
   type Actor,
+  type AddOnInstallerDeps,
   DASHBOARD_HOST,
 } from '../../add-ons/install.js';
 import { DECIDER_CONTRACTS, deciderTrusted } from '../../add-ons/decide.js';
+import { heldDto, NO_PACKAGE_REVIEWS, reviewDto, type PackageReviews } from '../../add-ons/package-review.js';
 import { trustSources } from '../../add-ons/decider-trust.js';
+import { servedContract, skinBlockOf, skinVerdict } from '../../skins/state.js';
 import type { InstallCore } from '../../add-ons/install-core.js';
 import { needsByAddOn, needsOf, type AppNeed } from '../../add-ons/needs.js';
 import {
@@ -134,13 +144,13 @@ import {
   type OAuthConnect,
   type OAuthFlowStore,
 } from '../../add-ons/oauth.js';
-import { VOUCHED_CONTRACTS, type AddOnRuntimeState } from '../../add-ons/runtime.js';
+import { VOUCHED_CONTRACTS, packageVouched, type AddOnRuntimeState } from '../../add-ons/runtime.js';
 import type { AddOnSchemaTarget } from '../../add-ons/schema-target.js';
 import { packageIsInStore } from '../../add-ons/store.js';
 import type { AddOnStore, StagedPackage } from '../../add-ons/store.js';
 import { refusalReason, uploadRefusalMessage } from '../../add-ons/upload-refusal.js';
 import {
-  addOnEntryFromCache,
+  downloadableFromCache,
   enqueueAddOnDownload,
   CATALOG_REFRESH_KIND,
   enqueueCatalogRefresh,
@@ -152,7 +162,7 @@ import { policyOf } from '../../trial/refuse.js';
 import { settingValueIssues } from '../../apps/settings-values.js';
 import { addOnSettingsGrantHeld } from '../../rbac/add-on-grant.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { refuseOwnCode, refuseOwnCodeHook } from '../../trial/own-code.js';
+import { refuseOwnCode, refuseOwnCodeHook, refuseServerParts } from '../../trial/own-code.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { APP_VERSION } from '../../version.js';
 import { isRetiredAddOn } from '../../add-ons/retired.js';
@@ -179,6 +189,13 @@ import {
   downloadAddOnBody,
   downloadAddOnReply,
   refreshCatalogReply,
+  skinsQuery,
+  skinsReply,
+  everyInstallBody,
+  everyInstallParams,
+  everyInstallReply,
+  useSkinBody,
+  useSkinReply,
   stagedPackageReply,
   stagedParams,
   startOAuthBody,
@@ -204,6 +221,7 @@ import {
   addOnSettingsReply,
   attachAddOnBody,
   attachAddOnReply,
+  skinStateReply,
 } from './schema.js';
 
 /** Sideload cap: the largest first-party dist is ~300 KB (own sizing). */
@@ -258,10 +276,14 @@ export interface AddOnRoutesDeps {
    * at all; absent, the routes behave as they did before.
    */
   rebuildRuntime?: (() => Promise<void>) | undefined;
+  /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /** Installing an add-on "like an app": the app install service, bound late (`add-ons/install-core.ts`). */
   core?: (() => InstallCore | null) | undefined;
   /** Tests only: the words this server refuses a manifest for (`AddOnInstallerDeps.unbuiltWords`). */
   unbuiltWords?: Readonly<Record<string, string>> | undefined;
+  /** A landing pages add-on's stored pages, moved to the format its new version writes (`AddOnInstallerDeps.movePages`). */
+  movePages?: AddOnInstallerDeps['movePages'];
   /**
    * The add-on runtime as it stands, read AFTER a rebuild: connecting an add-on
    * to an installed app makes the app's documents that add-on draws, and only
@@ -343,6 +365,10 @@ function uploadedManifest(bytes: Buffer, serverVersion: string): AddOnManifest {
       { reason: 'MANIFEST_MISSING' },
     );
   }
+  // A template is remixed in the Designer, never uploaded as an add-on: said as that, before any other rule.
+  refuseTemplateUpload(document);
+  // A part that would run on the server, where the operator takes uploads without one only: said as that, before any other rule.
+  refuseServerParts((document as { addOn?: unknown } | null)?.addOn, DECIDER_CONTRACTS);
   const result = validateManifest(document);
   if (!result.ok) {
     // A NEWER ADD-ON, NOT A BROKEN ONE: a manifest using a field this server
@@ -406,6 +432,7 @@ function requiredByError(key: string, requiring: readonly AppNeed[], verb: 'remo
 
 export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
+  const reviews = deps.packageReviews ?? NO_PACKAGE_REVIEWS;
   /** Connection names, for a refusal that lists a key's installs. */
   const connectionNames = async (): Promise<Map<string, string>> =>
     new Map((await deps.meta.db.selectFrom('adminium_connections').select(['id', 'name']).execute()).map((row) => [row.id, row.name]));
@@ -511,6 +538,18 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
   }
 
   /** One file of an installed package, re-hashed against the pin recorded when it was unpacked. */
+  /**
+   * An add-on held for the operator's check (installed before the check was
+   * switched on, restored, or put back): its code reaches only the install's
+   * admins, who may look at it before the check passes. Anyone else is told
+   * it is not there.
+   */
+  async function refuseHeldCode(request: FastifyRequest, key: string, version: string): Promise<void> {
+    if ((await reviews.held('add-on', key, version)) === null) return;
+    if (typeof request.can === 'function' && (await request.can(PERMISSIONS.manifestsManage))) return;
+    throw new NotFoundError(`"${key}" is being checked by the server's operator.`, { reason: 'PACKAGE_UNDER_REVIEW' });
+  }
+
   async function sendBundle(reply: FastifyReply, key: string, version: string, file: string, askedPin?: string): Promise<FastifyReply> {
     let bytes: Buffer;
     let sha256: string;
@@ -764,6 +803,21 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       })),
       // What the last load left out of this add-on's code, so the page says it rather than only the server's log.
       notLoaded: (deps.runtime?.()?.problems ?? []).filter((problem) => problem.addOnKey === manifest.key).map((problem) => ({ reason: problem.reason, contract: problem.contract ?? null })),
+      // An upload from before O18 under another publisher's name, with bytes nobody vouches for: kept, and said.
+      // (A catalogue download records its hash since 0.3.18 and the build's own are pinned, so an unvouched one came from a file.)
+      ...(manifest.publisher.id !== LOCAL_PUBLISHER_ID &&
+      !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
+        ? { uploadedNotLocal: true as const }
+        : {}),
+      // Held for the server operator's check: visitors are not served it, and its code reaches only this server's admins.
+      ...(await (async () => {
+        const held = await reviews.held('add-on', manifest.key, installed.row.version);
+        return held === null ? {} : { review: heldDto(held) };
+      })()),
+      ...((): { skin?: { app: string; contract: string } } => {
+        const skin = skinBlockOf(installed.document);
+        return skin === null ? {} : { skin: { app: skin.of.app, contract: skin.of.contract } };
+      })(),
       connectionExpiresAt: credential?.expiresAt ?? null,
       attachments: installed.attachments.map((a) => ({
         attachedTo: a.attachedTo,
@@ -849,8 +903,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     credentialCrypto: deps.credentialCrypto,
     schemaTarget: deps.schemaTarget,
     rebuildRuntime: deps.rebuildRuntime,
+    packageReviews: reviews,
     core: deps.core,
     unbuiltWords: deps.unbuiltWords,
+    movePages: deps.movePages,
   };
 
   /** The connect block of an oauth2 manifest, narrowed. */
@@ -901,9 +957,22 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     expectedIntegrity: string,
     userId: string | null,
     userLabel: string,
-  ): Promise<{ staged: StagedPackage; name: string }> {
+  ): Promise<{ staged: StagedPackage; name: string; review: PackageReview | null }> {
     // The catalogue and the image's bundle only, while the operator keeps uploads off (`trial/own-code.ts`).
     refuseOwnCode('packageUploads');
+    // Each upload the operator checks costs the check: a day's are capped.
+    await reviews.refuseOverCap();
+    // Read before the unpack: `identify` is synchronous, and decides before a byte is written.
+    const trust = await trustSources(deps.meta);
+    const installedVersions = new Set((await manifests.list('add-on')).map((one) => `${one.row.manifestKey}@${one.row.version}`));
+    // While the operator checks uploads, the bytes of each installed version: other bytes under it would replace what is live.
+    const installedBytes = new Map<string, string | null>();
+    if (reviews.on) {
+      for (const id of installedVersions) {
+        const at = id.lastIndexOf('@');
+        installedBytes.set(id, await reviews.integrityOf('add-on', id.slice(0, at), id.slice(at + 1)));
+      }
+    }
     // An object, not a `let`: TypeScript cannot see an assignment made inside
     // the callback, and would read a `let` as never assigned below it.
     const read: { manifest?: AddOnManifest } = {};
@@ -943,6 +1012,20 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
            * is the correction to give them; "this needs a newer Adminium" is
            * only true of a package they meant to send.
            */
+          /*
+           * OTHER BYTES UNDER A VERSION THAT IS LIVE. The store would replace the
+           * installed tree in place, so what visitors are served would change
+           * before the operator's check. While uploads are checked, a new
+           * package takes a new version; the same bytes (a put-back) still pass.
+           */
+          const live = installedBytes.get(`${manifest.key}@${manifest.version}`);
+          if (live !== undefined && live !== expectedIntegrity) {
+            throw new AppError(409, 'CONFLICT', `"${manifest.key}" ${manifest.version} is installed with other bytes. Give the new package a new version, so the installed one stays live while it is checked.`, {
+              reason: 'VERSION_INSTALLED',
+              key: manifest.key,
+              version: manifest.version,
+            });
+          }
           const minimum = manifest.compatibility.minAdminiumVersion;
           if (!meetsMinimum(minimum, serverVersion)) {
             throw new ValidationFailedError(
@@ -950,6 +1033,28 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
                 `server is ${serverVersion}. Upgrade Adminium before uploading it.`,
               { reason: 'REQUIRES_NEWER_ADMINIUM', minAdminiumVersion: minimum, serverVersion },
             );
+          }
+          /*
+           * AN UPLOAD IS `local`, WITH A `local-` KEY. A file can claim
+           * any key and any publisher, so an upload that says `adminium` could
+           * take a catalogue add-on's key. It keeps that identity only when
+           * Adminium vouches for these very bytes (the build's own, the
+           * catalogue's, or a developer's key outside production), or when it
+           * is a version installed here being put back after a redeploy lost
+           * its files, so what was installed keeps working. Decided here,
+           * before a byte is written: a refused upload replaces nothing.
+           */
+          if (manifest.publisher.id !== LOCAL_PUBLISHER_ID) {
+            const vouched = deciderTrusted({ key: manifest.key, version: manifest.version, integrity: expectedIntegrity }, trust);
+            const putBack = installedVersions.has(`${manifest.key}@${manifest.version}`);
+            if (!vouched && !putBack) {
+              throw new ValidationFailedError(
+                `"${manifest.key}" says its publisher is "${manifest.publisher.id}", and Adminium can't vouch for these bytes. ` +
+                  `An add-on you upload carries the publisher "${LOCAL_PUBLISHER_ID}" and a key that starts "${LOCAL_KEY_PREFIX}" ` +
+                  `(for example "${LOCAL_KEY_PREFIX}${manifest.key.replace(/^local-/, '')}"); a catalogue add-on installs from the catalogue.`,
+                { reason: 'UPLOAD_NOT_LOCAL', key: manifest.key, version: manifest.version },
+              );
+            }
           }
           return { key: manifest.key, version: manifest.version };
         },
@@ -995,8 +1100,10 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         },
       },
     });
+    // Held for the operator's check where it is on: a row, told to the operator, or the pass the same bytes had.
+    const review = await reviews.recordUpload({ kind: 'add-on', key: staged.key, version: staged.version, sha512: staged.tree.integrity, userId });
     // Always set here: `identify` ran, or the stage above threw.
-    return { staged, name: read.manifest?.name ?? staged.key };
+    return { staged, name: read.manifest?.name ?? staged.key, review };
   }
 
   return async (app) => {
@@ -1322,6 +1429,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           onlineEnabled: online,
           // The list is being asked for now (the server just started, or someone pressed "Check for newer"): the page reads again.
           refreshing: online && (await jobsRepo(deps.meta).active(CATALOG_REFRESH_KIND)) !== null,
+          // Uploads the server's operator refused lately, with its words: the page tells the admin why they are gone.
+          ...(reviews.on ? { refusedUploads: (await reviews.recentRefusals()).filter((one) => one.kind === 'add-on').map(({ key, version, reason, decidedAt }) => ({ key, version, reason, decidedAt })) } : {}),
         };
       },
     );
@@ -1367,6 +1476,179 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
          */
         const allowed = deps.catalog?.networkFeaturesAllowed() ?? false;
         return { onlineEnabled: enabled && allowed, vetoed: enabled && !allowed };
+      },
+    );
+
+    /*
+     * THE SKINS CATALOG (`skins/catalog.ts`): what Studio's Skins view lists.
+     * Fetched when someone opens Skins (`?refresh=true`) or when no list is
+     * kept, behind the add-on catalogue's own switches; the kept list is what
+     * a skin's download is checked against. `?app=` keeps the skins for those
+     * apps; the list kept is always the whole one.
+     */
+    app.get(
+      '/add-ons/skins',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        schema: { querystring: skinsQuery, response: { 200: skinsReply } },
+      },
+      async (request) => {
+        const apps = (request.query.app ?? '').split(',').map((a) => a.trim()).filter((a) => a !== '');
+        const online = (await deps.catalog?.isEnabled()) ?? false;
+        let catalog = await readSkinsCache(deps.store);
+        let refusal: string | null = null;
+        if (online && deps.catalog?.fetchSkins !== undefined && (request.query.refresh === 'true' || catalog === null)) {
+          try {
+            catalog = await deps.catalog.fetchSkins([]);
+            await writeSkinsCache(deps.store, catalog);
+          } catch (error) {
+            refusal = error instanceof AddOnCatalogError ? error.reason : 'UNKNOWN';
+          }
+        }
+        const forApps = <T extends { app: unknown }>(rows: readonly T[], appOf: (row: T) => string) => (apps.length === 0 ? [...rows] : rows.filter((row) => apps.includes(appOf(row))));
+        // Each app's installs (shops), and the database each reads: which shops have a skin is read from its copies there.
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const installsOf = (appKey: string) => Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort();
+        // Each skin's fit against what this server serves (one build per app, N16), and what of it is installed here.
+        const speaks = new Map<string, Awaited<ReturnType<typeof request.server.servedSkinContractOf>>>();
+        const skins = [];
+        for (const skin of forApps(catalog?.skins ?? [], (s) => s.app.key)) {
+          if (!speaks.has(skin.app.key)) speaks.set(skin.app.key, request.server.hasDecorator('servedSkinContractOf') ? await request.server.servedSkinContractOf(skin.app.key) : null);
+          const contract = speaks.get(skin.app.key) ?? null;
+          const why: 'NO_APP' | 'CONTRACT' | null = contract === null ? 'NO_APP' : (fitProblem("the skin's contract", contract.contract, skin.app.contract) === null && fitProblem('the kit', KIT_VERSION, contract.kit) === null ? null : 'CONTRACT');
+          const copies = (await manifests.listByKey(skin.key)).filter((one) => one.row.status === 'installed');
+          const installed = [...new Set(copies.map((one) => one.row.version))];
+          // A shop has it when its database holds a copy (one database: every shop of the app does).
+          const shops = copies.length === 0 ? [] : installsOf(skin.app.key).filter((address) => {
+            const connectionId = current?.installs?.[address]?.connectionId ?? null;
+            return connectionId === null || copies.some((one) => one.row.connectionId === connectionId);
+          });
+          skins.push({ ...skin, fit: { fits: why === null, speaks: contract?.contract ?? null, why }, installed, shops });
+        }
+        return {
+          online,
+          fetchedAt: catalog?.fetchedAt ?? null,
+          refusal,
+          skins,
+          withdrawn: forApps(catalog?.withdrawn ?? [], (w) => w.app),
+          everyInstall: await settingsRepo(deps.meta).get('skins.everyInstall'),
+          installs: Object.fromEntries([...new Set([...skins.map((skin) => skin.app.key), ...apps])].map((appKey) => [appKey, installsOf(appKey)])),
+        };
+      },
+    );
+
+    /*
+     * "USE ON…": a skin package on chosen installs of its app, in one call.
+     * Skins install per database, so for each install it is installed into
+     * that install's database where it isn't yet, then attached there, and it
+     * becomes that install's own choice (`skins.installChoice`): what its
+     * surfaces set to "Same as the install" wear. A surface's own pick stays
+     * the surfaces page's (`PUT …/customer-surfaces`).
+     * The package must be staged (uploaded, or downloaded from the catalog).
+     */
+    app.post(
+      '/add-ons/skins/:key/use',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: addOnKeyParams, body: useSkinBody, response: { 200: useSkinReply } },
+      },
+      async (request) => {
+        const { key } = request.params;
+        const { version } = request.body;
+        let document: unknown = null;
+        try {
+          document = JSON.parse((await deps.store.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown;
+        } catch {
+          // key-wide: one version of a package is every copy's document.
+          document = (await manifests.listByKey(key)).find((one) => one.row.version === version)?.document ?? null;
+        }
+        const block = document === null ? null : skinBlockOf(document);
+        if (block === null) throw new NotFoundError(`No skin package ${key}@${version} is on this server: download or upload it first.`, { key, version });
+        const appKey = block.of.app;
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const results: { address: string; change: 'installed' | 'attached' | 'enabled' | 'unchanged' }[] = [];
+        const addresses = request.body.installs === 'all' ? Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort() : request.body.installs;
+        for (const address of addresses) {
+          if (address !== appKey && !address.startsWith(`${appKey}~`)) throw new ValidationFailedError(`${address} is not an install of ${appKey}, which ${key} is for.`, { reason: 'OTHER_APP', address });
+          const install = current?.installs?.[address];
+          if (install === undefined) throw new NotFoundError(`${address} is not installed here.`, { address });
+          const connectionId = install.connectionId ?? undefined;
+          const present = (await manifests.listByKey(key)).find((one) => one.row.status === 'installed' && (connectionId === undefined || one.row.connectionId === connectionId));
+          if (present === undefined) {
+            await installAddOn(installer, { key, version, attachTo: [appKey], connectionId, actor: actorOf(request), host: { log: request.log } });
+            results.push({ address, change: 'installed' });
+          } else {
+            const { change } = await attachAddOn(installer, { key, host: appKey, connectionId, actor: actorOf(request) });
+            results.push({ address, change: change ?? 'unchanged' });
+          }
+        }
+        // It is each shop's own choice now: its surfaces that follow the shop wear it, whatever was attached before.
+        const choices = await settingsRepo(deps.meta).get('skins.installChoice');
+        const next = { ...choices };
+        for (const address of addresses) {
+          const installId = current?.installs?.[address]?.id;
+          if (installId !== undefined) next[installId] = key;
+        }
+        await settingsRepo(deps.meta).set('skins.installChoice', next, { updatedBy: request.user?.id ?? null, at: Date.now() });
+        return { key, version, app: appKey, installs: results };
+      },
+    );
+
+    /*
+     * THE EVERY-INSTALL SWITCH: one skin worn by every install of an app, on
+     * each surface that follows its install; a surface with its own pick
+     * keeps it (`skinPackageOf` reads it at serve time; nothing stored per
+     * install changes). Needs both manifests and settings: it changes every
+     * partner's shop. The reply and the audit entry list exactly what it
+     * changes: the installs, and the surfaces it does not reach.
+     */
+    app.put(
+      '/add-ons/skins/every-install/:appKey',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        config: { audit: audited('rbac') },
+        schema: { params: everyInstallParams, body: everyInstallBody, response: { 200: everyInstallReply } },
+      },
+      async (request) => {
+        if (!(await request.can(PERMISSIONS.settingsManage))) throw new ForbiddenError('Choosing a skin for every install also needs the server settings permission.', 'FORBIDDEN', { reason: 'NO_SETTINGS_ACCESS' });
+        const { appKey } = request.params;
+        const settings = settingsRepo(deps.meta);
+        const all = await settings.get('skins.everyInstall');
+        const before = all[appKey] ?? null;
+        const next = { ...all };
+        if (request.body.skin === null) delete next[appKey];
+        else {
+          const { key, version } = request.body.skin;
+          const installedSomewhere = (await manifests.listByKey(key)).some((one) => one.row.version === version && one.row.status === 'installed' && one.row.kind === 'add-on');
+          let document: unknown = null;
+          try {
+            document = JSON.parse((await deps.store.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown;
+          } catch {
+            document = null;
+          }
+          const block = !installedSomewhere || document === null ? null : skinBlockOf(document);
+          if (block === null || block.of.app !== appKey) throw new NotFoundError(`No installed skin ${key}@${version} for ${appKey} is on this server.`, { key, version });
+          next[appKey] = { key, version };
+        }
+        await settings.set('skins.everyInstall', next, { updatedBy: request.user?.id ?? null, at: Date.now() });
+        // What it reaches: each install of the app, and each surface; one with its own pick keeps it.
+        const surfaceSettings = request.server.hasDecorator('surfaceSettings') ? (request.server.surfaceSettings ?? undefined) : undefined;
+        surfaceSettings?.invalidate?.();
+        const current = surfaceSettings === undefined ? null : await surfaceSettings.read();
+        const addresses = Object.keys(current?.installs ?? {}).filter((address) => address === appKey || address.startsWith(`${appKey}~`)).sort();
+        const installs = addresses.map((address) => {
+          const surfaces = current === null ? [] : customerSurfacesOf(current, address);
+          return {
+            address,
+            follows: surfaces.filter((surface) => surface.skin === undefined).map((surface) => surface.id),
+            keeps: surfaces.filter((surface) => surface.skin !== undefined).map((surface) => ({ id: surface.id, skin: surface.skin ?? null })),
+          };
+        });
+        await app.rbac.audit(request, { category: 'system', action: 'skins.every-install', changes: { before: { appKey, skin: before }, after: { appKey, skin: next[appKey] ?? null, installs } } });
+        return { appKey, skin: next[appKey] ?? null, installs };
       },
     );
 
@@ -1419,7 +1701,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
          */
         let entry;
         try {
-          entry = await addOnEntryFromCache(deps.store, key, version);
+          entry = await downloadableFromCache({ meta: deps.meta, store: deps.store }, key, version);
         } catch (error) {
           if (error instanceof AddOnCatalogError) {
             throw new ValidationFailedError(error.message, { code: error.reason });
@@ -1488,20 +1770,13 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           );
         }
         const { key, version, expectedSha512 } = request.query;
-        const { staged, name } = await stageUpload(
+        const { staged, name, review } = await stageUpload(
           { key, version },
           new Uint8Array(body),
           expectedSha512,
           request.user?.id ?? null,
           request.user?.email ?? 'unknown',
         );
-        /*
-         * The INSTALLED version, uploaded again, is how an operator puts back
-         * files the data directory lost (a redeploy on a host with no disk).
-         * The files are served again at once; a server half only loads on a
-         * rebuild, so rebuild here rather than leave it off until something
-         * unrelated triggers one.
-         */
         // key-wide: whether this version is the one installed, on any database (one version per server).
         const installed = (await manifests.listByKey(staged.key)).find((one) => one.row.version === staged.version) ?? null;
         if (installed !== null && installed.row.version === staged.version) {
@@ -1524,6 +1799,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           integrity: staged.tree.integrity,
           // Any other code nobody vouches for: stored and installable, and said in the reply, as the plan says it.
           ...(untrusted === 'runs' ? { providerWillNotRun: true as const } : {}),
+          // Held for the operator's check: installable once it passes.
+          ...(review === null ? {} : { review: reviewDto(review) }),
         };
       },
     );
@@ -1748,6 +2025,47 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /*
+     * A SHOP'S OWN SKIN PACKAGE, per shop it is attached to: whether that shop wears it, and when it doesn't,
+     * why, with the place in the package and the reason, as the server works
+     * it out each time the shop's config is served.
+     */
+    app.get(
+      '/add-ons/:key/skin',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.manifestsManage),
+        schema: { params: addOnKeyParams, response: { 200: skinStateReply } },
+      },
+      async (request) => {
+        const copies = (await manifests.listByKey(request.params.key)).filter((one) => one.row.kind === 'add-on');
+        if (copies.length === 0) throw new NotFoundError(`"${request.params.key}" is not installed.`);
+        const shops: { app: string; hostInstall: string; slug: string; connectionId: string | null; enabled: boolean; wears: boolean; speaks: string | null; problems: { path: string; message: string }[] }[] = [];
+        let wants: string | null = null;
+        for (const copy of copies) {
+          const block = skinBlockOf(copy.document);
+          if (block === null) throw new NotFoundError(`"${request.params.key}" is not a skin package.`);
+          wants = block.of.contract;
+          for (const attachment of copy.attachments) {
+            const surface = app.surfaceForUrl(`/apps/${attachment.attachedTo}/customer/`);
+            const contract = surface === null || surface.side !== 'customer' ? null : await servedContract(surface.root);
+            const verdict = await skinVerdict(deps.store, { key: copy.row.manifestKey, version: copy.row.version, document: copy.document }, attachment.attachedTo, contract);
+            const host = attachment.hostInstall === '' ? null : await manifests.findById(attachment.hostInstall);
+            shops.push({
+              app: attachment.attachedTo,
+              hostInstall: attachment.hostInstall,
+              slug: host?.row.instanceSlug ?? '',
+              connectionId: copy.row.scopeKey === SERVER_SCOPE ? null : copy.row.scopeKey,
+              enabled: attachment.disabledAt === null,
+              wears: attachment.disabledAt === null && verdict?.ok === true,
+              speaks: verdict?.speaks ?? null,
+              problems: verdict?.problems ?? [],
+            });
+          }
+        }
+        return { key: request.params.key, wants: wants ?? '', shops };
+      },
+    );
+
     app.get(
       '/add-ons/:key/plan',
       {
@@ -1900,6 +2218,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (set !== null && set.screensOnly !== null && !staffSlotFilesOf(manifest).has(file)) {
           throw new ForbiddenError(`"${file}" of "${key}" fills nothing on your app's screens.`, 'FORBIDDEN', { addOn: key });
         }
+        await refuseHeldCode(request, key, installed.version);
         return sendBundle(reply, key, installed.version, file, request.query.v);
       },
     );
@@ -1931,6 +2250,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
+        await refuseHeldCode(request, key, installed.version);
         return sendBundle(reply, key, installed.version, page.client);
       },
     );
@@ -1969,6 +2289,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         // A plain path below the page's folder: no step up, no empty or dot step, no back-slash; and a kind a page draws with.
         const plain = asked.split('/').every((step) => step !== '' && step !== '.' && step !== '..' && !step.includes('\\'));
         if (!plain || type === undefined) throw new NotFoundError(`"${key}" ships no file "${asked}" for the page "${ref}".`);
+        await refuseHeldCode(request, key, installed.version);
         let bytes: Buffer;
         try {
           ({ bytes } = await deps.store.readVerifiedFile(key, installed.version, `${folder}${asked}`));
@@ -2021,6 +2342,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (!(await can(`table:${connection}:${table}:read`)) || !(await deps.panels.rowReached(request, connection, table, row))) throw missing();
         // (2) and (3): a grant on the panel's table, and the panel's own permission.
         if (!(await panelOpen(can, connection, on))) throw new ForbiddenError(`You may not open the panel "${id}".`, 'FORBIDDEN', { panel: id });
+        await refuseHeldCode(request, key, on.version);
         return sendBundle(reply, key, on.version, on.panel.client);
       },
     );
@@ -2615,6 +2937,11 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const requiring = needs.filter((need) => need.need === 'requires');
         if (requiring.length > 0) throw requiredByError(key, requiring, 'removed');
         const features = needs.filter((need) => need.need === 'feature');
+        // The skin the server chose for every install of an app keeps its last copy: switch it off first.
+        const chosenFor = Object.entries(await settingsRepo(deps.meta).get('skins.everyInstall')).filter(([, chosen]) => chosen.key === key).map(([appKey]) => appKey);
+        if (chosenFor.length > 0 && (await manifests.listByKey(key)).filter((one) => one.row.status === 'installed').length <= 1) {
+          throw new AppError(409, 'SKIN_FOR_EVERY_INSTALL', `"${key}" is the skin every install of ${chosenFor.join(', ')} wears. Switch "Use on every install" off in Skins first.`, { apps: chosenFor });
+        }
 
         /*
          * The shared removal. For an add-on that keeps tables of its own:

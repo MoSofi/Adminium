@@ -45,6 +45,7 @@ import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
 import { resolveFiles, uploadFile } from '../files/api.js';
 import { pictureChooser } from '../files/pictureChooser.js';
 import { listKeysOf, useListOptions } from '../api/optionLists.js';
+import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { parseColumns, parseDefaultSort, projectionParamsOf, withFactSpecs, withFkDisplay, withLookups } from './columnSpecs.js';
@@ -52,7 +53,8 @@ import { useManifestBulkActions } from './ManifestBulkAction.js';
 import { ProjectActionMenu, projectBulkActions, useProjectActions } from './projectActions.js';
 import { useAppToasts } from './toasts.js';
 import { linkPiecesOf, searchWithout, useLinkFilters, usePageSearch, withLinkWhere } from './linkFilters.js';
-import { listViewOf, rememberListView } from './listView.js';
+import { listViewOf } from './listView.js';
+import { rememberListView } from './listViewMemory.js';
 import { childFactsOf } from './formChildren.js';
 import { stateFactsQuery } from './recordLocks.js';
 import type { PageTemplateProps } from './template-types.js';
@@ -95,6 +97,8 @@ export function PageCrudBinding({
   /** The table as one record: the `page-settings` template bound to a table (see `PageSettingsBinding`). */
   oneRecord?: boolean | undefined;
 }) {
+  // Its words are a group of `common` that comes after the first paint.
+  useCommonWords();
   // Read from the cache, never fetched here: the shell loads the bootstrap
   // before any page renders, and a page must not suspend on it.
   const bootstrap = useQueryClient().getQueryData(bootstrapQuery().queryKey);

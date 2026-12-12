@@ -27,6 +27,7 @@ import { buildProject } from '../src/project/build.js';
 import { APP_VERSION } from '../src/version.js';
 import { asProject } from './app-project-helpers.js';
 import { makeEnv } from './helpers.js';
+import { png } from './picture-images.js';
 import { fakePictures, type FakePictures } from './picture-sources-fake.js';
 import { makeInstall, type Install } from './project-fixtures.js';
 
@@ -112,6 +113,8 @@ export interface Client {
   made: MakeRequest[];
   call: (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) => Promise<{ status: number; body: Record<string, unknown>; raw: Buffer; headers: Record<string, unknown> }>;
   session: () => Promise<string>;
+  /** The owner's session cookie, for a request `call` does not make (raw bytes). */
+  owner: string;
 }
 
 async function server(opts: { keys?: boolean } = {}): Promise<Client> {
@@ -162,6 +165,7 @@ async function server(opts: { keys?: boolean } = {}): Promise<Client> {
     fake,
     made,
     call,
+    owner,
     session: async () => {
       const made = await call('POST', '/api/v1/designer/sessions', { name: 'Crispy Bites', target: 'web', connectionId: 'env:ollama', model: 'fake' });
       expect(made.status, JSON.stringify(made.body)).toBe(201);
@@ -566,6 +570,38 @@ describe('Apply', { timeout: 180_000 }, () => {
     const after = JSON.parse(app.disk('seeds/sample.json')) as { assets: Record<string, { file: string }> };
     expect(after.assets['picture-items-2']?.file).toMatch(/^seeds\/pictures\/items-2-/);
     expect(after.assets['picture-items-2']?.file).not.toBe(after.assets['picture-items-1']?.file);
+  });
+
+  it('credits a picture the person uploaded as their own, in a spot or on a row, and a row’s copy of a credited file with that file’s credit', async () => {
+    const app = await withApp();
+    const opened = await app.state();
+    const uploaded = await composed!.app.inject({
+      method: 'POST',
+      url: `/api/v1/designer/sessions/${app.id}/attachments?filename=${encodeURIComponent('our-oven.png')}`,
+      headers: { host: HOST, 'content-type': 'application/octet-stream', cookie: app.owner },
+      payload: png({ width: 40, height: 30 }).clean,
+    });
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    const id = (JSON.parse(uploaded.body) as { attachment: { id: string } }).attachment.id;
+    const applied = await app.apply([
+      { spot: 'team', version: versionOf(opened, 'team'), from: { attachment: id }, alt: 'Our oven at noon' },
+      { row: { table: 'items', row: 1 }, version: opened.tables[0]?.rows[0]?.version, from: { attachment: id } },
+    ]);
+    expect(applied.body, JSON.stringify(applied.body)).toMatchObject({ results: [{ state: 'applied' }, { state: 'applied' }], applied: true });
+    const credits = JSON.parse(app.disk('assets/pictures/CREDITS.json')) as { file: string; title: string; licence: string; licenceCode: string; source: string }[];
+    const spots = JSON.parse(app.disk('assets/pictures/spots.json')) as Record<string, { file: string }>;
+    const bundle = JSON.parse(app.disk('seeds/sample.json')) as { assets: Record<string, { file: string }> };
+    expect(credits).toEqual([
+      expect.objectContaining({ file: `assets/pictures/${spots['team']!.file}`, title: 'Our oven at noon', licence: 'Your own picture', licenceCode: 'own', source: 'Uploaded' }),
+      expect.objectContaining({ file: bundle.assets['picture-items-1']!.file, title: 'our-oven.png', licenceCode: 'own' }),
+    ]);
+    // A copy for a row of a picture already in the app carries that picture's credit.
+    const state = await app.state();
+    const copied = await app.apply([{ row: { table: 'items', row: 2 }, version: state.tables[0]?.rows[1]?.version, from: { file: spots['team']!.file } }]);
+    expect(copied.body).toMatchObject({ results: [{ state: 'applied' }] });
+    const after = JSON.parse(app.disk('assets/pictures/CREDITS.json')) as { file: string; title: string; licenceCode: string }[];
+    const second = (JSON.parse(app.disk('seeds/sample.json')) as { assets: Record<string, { file: string }> }).assets['picture-items-2']!.file;
+    expect(after.find((line) => line.file === second)).toMatchObject({ title: 'Our oven at noon', licenceCode: 'own' });
   });
 
   it('keeps what a design does with pictures, chosen in its footer, with the pictures it saves, or alone', async () => {

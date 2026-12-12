@@ -482,6 +482,10 @@ export const publicEndpointDefinitionSchema = z
     held_by: columnSchema.optional(),
     /** A date column: until that day a held row is not shown yet. */
     held_from: columnSchema.optional(),
+    /** Open on every customer surface of the app, a closed one too (`publicAccess.everySurface`). */
+    every_surface: z.literal(true).optional(),
+    /** A look at one row is counted for the Visitors tab, under this name (`publicAccess.counted`). */
+    counted: z.string().min(1).max(40).optional(),
     /* ── a create with its child rows ─────────────────────────────────────── */
     /** The rows a create carries, by the name the wire uses (see `endpointChildSchema`). */
     children: childMap(endpointChildSchema).optional(),
@@ -672,6 +676,8 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.app_column !== undefined) out['app_column'] = def.app_column;
   if (def.held_by !== undefined) out['held_by'] = def.held_by;
   if (def.held_from !== undefined) out['held_from'] = def.held_from;
+  if (def.every_surface !== undefined) out['every_surface'] = def.every_surface;
+  if (def.counted !== undefined) out['counted'] = def.counted;
   if (def.children !== undefined) out['children'] = orderedChildren(def.children);
   if (def.agrees !== undefined) out['agrees'] = def.agrees.map(orderedAgree);
   if (def.dry_run !== undefined) out['dry_run'] = def.dry_run;
@@ -1115,6 +1121,8 @@ export function definitionToResource(
   }
   if (def.pictures !== undefined) resource.pictures = [...def.pictures];
   if (def.assets !== undefined) resource.assets = [...def.assets];
+  if (def.every_surface === true) resource.everySurface = true;
+  if (def.counted !== undefined) resource.counted = def.counted;
   return resource;
 }
 

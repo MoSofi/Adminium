@@ -1,0 +1,733 @@
+{
+  "app": "bookings",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "lumen",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono",
+    "IBM Plex Sans Arabic",
+    "Noto Sans Arabic"
+  ],
+  "looks": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "author": "the Bookings authors"
+    },
+    {
+      "id": "soft",
+      "name": "Soft",
+      "author": "the Bookings authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Bookings authors"
+    },
+    {
+      "id": "arch",
+      "name": "Arch",
+      "author": "the Bookings authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "routes": [
+    "home",
+    "book",
+    "reviews",
+    "gift-cards",
+    "packs",
+    "find",
+    "sign-in",
+    "account",
+    "help",
+    "policy",
+    "privacy",
+    "terms",
+    "legal-notice",
+    "withdrawal",
+    "withdraw"
+  ],
+  "pages": {
+    "prefix": "/pages/"
+  },
+  "icons": [
+    "activity",
+    "arrow-left",
+    "arrow-right",
+    "badge-check",
+    "bell",
+    "bell-ring",
+    "calendar-check",
+    "calendar-clock",
+    "calendar-days",
+    "calendar-off",
+    "calendar-plus",
+    "calendar-x",
+    "check",
+    "chevron-left",
+    "chevron-right",
+    "circle-alert",
+    "circle-check",
+    "circle-x",
+    "clock",
+    "cloud-off",
+    "coffee",
+    "external-link",
+    "file-text",
+    "file-x",
+    "flower-2",
+    "gift",
+    "hand",
+    "heart",
+    "hourglass",
+    "info",
+    "link-2-off",
+    "loader-circle",
+    "lock",
+    "log-in",
+    "log-out",
+    "map-pin",
+    "menu",
+    "moon",
+    "package",
+    "printer",
+    "rotate-ccw",
+    "scissors",
+    "sparkles",
+    "star",
+    "sun",
+    "sunrise",
+    "sunset",
+    "timer-off",
+    "trash-2",
+    "user",
+    "users",
+    "x"
+  ],
+  "hosts": {
+    "nav": {},
+    "theme": {},
+    "account": {},
+    "book": {},
+    "menu": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "hosts": [
+        "nav",
+        "theme",
+        "account",
+        "book",
+        "menu"
+      ],
+      "requiredHosts": [
+        [
+          "nav",
+          "menu"
+        ],
+        [
+          "book",
+          "menu"
+        ],
+        [
+          "account",
+          "menu"
+        ],
+        [
+          "theme"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            }
+          }
+        },
+        "address": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "hours": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "day": {
+                "kind": "text"
+              },
+              "time": {
+                "kind": "figure",
+                "optional": true
+              }
+            }
+          }
+        },
+        "email": {
+          "kind": "target",
+          "optional": true
+        },
+        "emailText": {
+          "kind": "text"
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "contact": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          },
+          "optional": true
+        },
+        "social": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "hours",
+        "contact",
+        "closed",
+        "nav"
+      ]
+    },
+    "home.hero": {
+      "props": {
+        "name": {
+          "kind": "text"
+        },
+        "lead": {
+          "kind": "text"
+        },
+        "emphasis": {
+          "kind": "text",
+          "optional": true
+        },
+        "tagline": {
+          "kind": "text",
+          "optional": true
+        },
+        "address": {
+          "kind": "text"
+        },
+        "today": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "book",
+        "services"
+      ]
+    },
+    "home.services": {
+      "props": {
+        "groups": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "icon": {
+                "kind": "icon"
+              },
+              "items": {
+                "kind": "list",
+                "of": {
+                  "kind": "object",
+                  "props": {
+                    "name": {
+                      "kind": "text"
+                    },
+                    "to": {
+                      "kind": "route"
+                    },
+                    "label": {
+                      "kind": "text"
+                    },
+                    "blurb": {
+                      "kind": "text",
+                      "optional": true
+                    },
+                    "duration": {
+                      "kind": "figure"
+                    },
+                    "price": {
+                      "kind": "figure"
+                    },
+                    "online": {
+                      "kind": "text",
+                      "optional": true
+                    },
+                    "icon": {
+                      "kind": "icon"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "packs": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "title",
+        "sub"
+      ]
+    },
+    "service.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            },
+            "label": {
+              "kind": "text"
+            },
+            "blurb": {
+              "kind": "text",
+              "optional": true
+            },
+            "duration": {
+              "kind": "figure"
+            },
+            "price": {
+              "kind": "figure"
+            },
+            "online": {
+              "kind": "text",
+              "optional": true
+            },
+            "icon": {
+              "kind": "icon"
+            }
+          }
+        }
+      },
+      "words": [
+        "book"
+      ],
+      "reusable": true
+    },
+    "home.team": {
+      "props": {
+        "people": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "role": {
+                "kind": "text"
+              },
+              "does": {
+                "kind": "text"
+              },
+              "initials": {
+                "kind": "text"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.visit": {
+      "props": {
+        "name": {
+          "kind": "text"
+        },
+        "address": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "hours": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "day": {
+                "kind": "text"
+              },
+              "time": {
+                "kind": "figure",
+                "optional": true
+              },
+              "today": {
+                "kind": "bool"
+              }
+            }
+          }
+        },
+        "email": {
+          "kind": "target",
+          "optional": true
+        },
+        "emailText": {
+          "kind": "text"
+        },
+        "directions": {
+          "kind": "target"
+        },
+        "notes": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "icon": {
+                "kind": "icon"
+              },
+              "text": {
+                "kind": "text"
+              }
+            }
+          }
+        },
+        "policy": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title",
+        "hours",
+        "today",
+        "closed",
+        "directions",
+        "goodToKnow"
+      ]
+    },
+    "home.reviews": {
+      "props": {
+        "average": {
+          "kind": "figure"
+        },
+        "rating": {
+          "kind": "text"
+        },
+        "ratingLabel": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "text"
+        },
+        "bars": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "stars": {
+                "kind": "text"
+              },
+              "count": {
+                "kind": "figure"
+              },
+              "share": {
+                "kind": "figure"
+              }
+            }
+          }
+        },
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "stars": {
+                "kind": "text"
+              },
+              "starsLabel": {
+                "kind": "text"
+              },
+              "body": {
+                "kind": "text",
+                "optional": true
+              },
+              "what": {
+                "kind": "text"
+              },
+              "when": {
+                "kind": "figure"
+              },
+              "reply": {
+                "kind": "object",
+                "props": {
+                  "from": {
+                    "kind": "text"
+                  },
+                  "text": {
+                    "kind": "text"
+                  }
+                },
+                "optional": true
+              },
+              "where": {
+                "kind": "enum",
+                "values": [
+                  "home",
+                  "list"
+                ]
+              }
+            }
+          }
+        },
+        "all": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "review.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "stars": {
+              "kind": "text"
+            },
+            "starsLabel": {
+              "kind": "text"
+            },
+            "body": {
+              "kind": "text",
+              "optional": true
+            },
+            "what": {
+              "kind": "text"
+            },
+            "when": {
+              "kind": "figure"
+            },
+            "reply": {
+              "kind": "object",
+              "props": {
+                "from": {
+                  "kind": "text"
+                },
+                "text": {
+                  "kind": "text"
+                }
+              },
+              "optional": true
+            },
+            "where": {
+              "kind": "enum",
+              "values": [
+                "home",
+                "list"
+              ]
+            }
+          }
+        }
+      },
+      "reusable": true
+    },
+    "page.text": {
+      "props": {
+        "title": {
+          "kind": "text",
+          "heading": 1
+        },
+        "intro": {
+          "kind": "text",
+          "optional": true
+        },
+        "body": {
+          "kind": "rich"
+        },
+        "email": {
+          "kind": "target",
+          "optional": true
+        },
+        "emailText": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "questions"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "book",
+      "booking",
+      "paid",
+      "find",
+      "sign-in",
+      "account",
+      "review",
+      "gift-cards",
+      "packs",
+      "policy",
+      "privacy",
+      "terms",
+      "legal-notice",
+      "withdrawal",
+      "withdraw",
+      "expired",
+      "gate",
+      "not-found"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#lm-main"
+  ]
+}

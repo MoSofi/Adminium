@@ -15,7 +15,7 @@ import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter,
 
 import { findRanges, type FindRange, type FindSpec } from './find.js';
 
-import { languageFor } from './languages.js';
+import { languageFor, languageToLoad } from './languages.js';
 import { editorLook, FOUND_AT_CLASS, FOUND_CLASS, HELD_CLASS } from './theme.js';
 
 export interface CodeEditorEvents {
@@ -93,7 +93,9 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
   const states = new Map<string, EditorState>();
   const hold = new Compartment();
   const name = new Compartment();
+  const lang = new Compartment();
   let current: string | null = null;
+  let gone = false;
   let held = false;
   let label = '';
   let looking: FindSpec | null = null;
@@ -119,7 +121,7 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
           ...defaultKeymap,
           ...historyKeymap,
         ]),
-        languageFor(path),
+        lang.of(languageFor(path)),
         editorLook,
         hold.of(holdValue()),
         name.of(nameValue()),
@@ -133,6 +135,23 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
     });
 
   const view = new EditorView({ parent });
+
+  /** A file whose language is fetched is drawn in it once it arrives, as it is then, wherever it is kept. */
+  const whenLanguage = (path: string): void => {
+    void languageToLoad(path)?.then(
+      (language) => {
+        if (gone) return;
+        const effects = lang.reconfigure(language);
+        // The view takes the file's state whole, as `show` does: its text, selection and undo travel in it.
+        if (path === current) view.setState(view.state.update({ effects }).state);
+        else {
+          const state = states.get(path);
+          if (state !== undefined) states.set(path, state.update({ effects }).state);
+        }
+      },
+      () => undefined,
+    );
+  };
 
   /** The view's state is the file's newest: kept before another is shown. */
   const keep = (): void => {
@@ -151,7 +170,9 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
   return {
     open: (path, text) => {
       if (path === current) return;
-      show(path, states.get(path) ?? stateFor(path, text));
+      const kept = states.get(path);
+      show(path, kept ?? stateFor(path, text));
+      if (kept === undefined) whenLanguage(path);
     },
     shown: () => current,
     text: (path) => (path === current ? view.state : states.get(path))?.doc.toString() ?? null,
@@ -174,6 +195,7 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
         current = null;
         show(path, fresh);
       } else states.set(path, fresh);
+      whenLanguage(path);
     },
     forget: (path) => {
       states.delete(path);
@@ -212,6 +234,9 @@ export function createCodeEditor(parent: HTMLElement, events: CodeEditorEvents):
       return text.includes('\n') ? '' : text;
     },
     focus: () => view.focus(),
-    destroy: () => view.destroy(),
+    destroy: () => {
+      gone = true;
+      view.destroy();
+    },
   };
 }

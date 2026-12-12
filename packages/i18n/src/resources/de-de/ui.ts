@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "Keine Fußzeile",
         "emptyBody": "Rechtstexte, Adresse und Abmeldelink gehören hierher."
+      },
+      "visitorTiles": {
+        "description": "Was Besucher im Zeitraum der Seite getan haben, auf einer Karte: Aufrufe, Besucher, gesendete Formulare und Produktaufrufe.",
+        "views": "Aufrufe",
+        "visitors": "Besucher",
+        "formsSent": "Gesendete Formulare",
+        "productViews": "Produktaufrufe",
+        "about": "Etwa",
+        "estimateLabel": "Warum eine Schätzung",
+        "estimateTitle": "Eine Schätzung",
+        "estimateBody": "Verschiedene Besucher werden einmal am Tag gezählt, ohne Cookie, daher ist diese Zahl nah dran, aber nicht genau. Wer an einem anderen Tag wiederkommt, zählt an diesem Tag erneut.",
+        "none": "Noch keine Besuche",
+        "leftOut": "Produktaufrufe von Zeilen, von denen Sie nur einige lesen dürfen, sind ausgelassen."
       }
     },
     "media": {
@@ -1653,6 +1666,10 @@ export default {
       "switchedOff": {
         "title": "Ausgeschaltet",
         "body": "Der Bericht „Abwesenheit nach Team“ ist ausgeschaltet. Er kann in den Einstellungen eingeschaltet werden."
+      },
+      "tooNew": {
+        "title": "Aktualisieren, um diese Kennzahl zu sehen",
+        "body": "Diese Kennzahl wurde von einer neueren Version von Adminium gespeichert. Laden Sie die Seite neu; bleibt der Hinweis, braucht der Server ein Update."
       }
     },
     "files": {
@@ -1689,6 +1706,11 @@ export default {
         "refused": "Das Foto wurde nicht übernommen: {reason}",
         "removed": "Foto {n} entfernt."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

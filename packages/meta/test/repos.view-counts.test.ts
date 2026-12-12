@@ -153,6 +153,21 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.counts()).toEqual({ visitors: 0, visits: 0 });
     });
 
+    it('names the installs with visits of some kinds, and deletes those kinds of those installs alone', async () => {
+      const repo = visitorsRepo(meta());
+      await repo.create({ id: A, host: 'h', saidYesAt: T0, wordingVersion: 'w1' });
+      const at = (installId: string, kind: string, n: number) => ({ visitorId: A, installId, kind, thing: 'book', at: T0 + n });
+      await repo.addVisits([at('mf_shop', 'app-screen', 1), at('mf_shop', 'row-view', 2), at('mf_desk', 'app-screen', 3), visit(A, T0 + 4)]);
+      expect(await repo.installsWithVisits(['app-screen', 'row-view'])).toEqual(['mf_desk', 'mf_shop']);
+      expect(await repo.installsWithVisits([])).toEqual([]);
+      expect(await repo.deleteVisitsOfKinds(['app-screen', 'row-view'], [])).toBe(0);
+      expect(await repo.deleteVisitsOfKinds(['app-screen', 'row-view'], ['mf_shop'])).toBe(2);
+      expect(await repo.installsWithVisits(['app-screen', 'row-view'])).toEqual(['mf_desk']);
+      // Without installs: every install's visits of those kinds.
+      expect(await repo.deleteVisitsOfKinds(['app-screen'])).toBe(1);
+      expect(await repo.counts()).toEqual({ visitors: 1, visits: 1 });
+    });
+
     it('sweeps visits past their months, then visitors with none left who were not seen since', async () => {
       const repo = visitorsRepo(meta());
       await repo.create({ id: A, host: 'h', saidYesAt: T0, wordingVersion: 'w1' });
@@ -208,8 +223,9 @@ for (const dialect of TEST_DIALECTS) {
       await expect(settings.set('privacy.banner', { 'xx-XX': { yes: 'Ja' } } as never)).rejects.toThrow(/privacy.banner/);
       await expect(settings.set('privacy.banner', { 'en-US': { yes: 'y'.repeat(31) } })).rejects.toThrow(/privacy.banner/);
       await expect(settings.set('privacy.banner', { 'en-US': { maybe: 'y' } } as never)).rejects.toThrow(/privacy.banner/);
-      // The level, the months and the words are the owner's configuration; when counting started is this instance's.
-      expect(['privacy.tracking', 'privacy.viewCountsMonths', 'privacy.visitsMonths', 'privacy.banner', 'privacy.countingSince'].map((key) => SETTINGS_REGISTRY[key as 'privacy.banner'].portable === true)).toEqual([true, true, true, true, false]);
+      // The words are the owner's configuration; what is counted is this instance's (`analytics.tracking`), and the
+      // level and the months are its mirror, so an import never writes them; nor when counting started.
+      expect(['privacy.tracking', 'privacy.viewCountsMonths', 'privacy.visitsMonths', 'privacy.banner', 'privacy.countingSince', 'analytics.tracking'].map((key) => SETTINGS_REGISTRY[key as 'privacy.banner'].portable === true)).toEqual([false, false, false, true, false, false]);
     });
   });
 

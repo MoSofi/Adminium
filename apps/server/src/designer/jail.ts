@@ -60,24 +60,50 @@ export interface Jail {
 /** Folded for comparison: one Unicode spelling, one case. */
 const fold = (segment: string): string => segment.normalize('NFC').toLowerCase();
 
+/**
+ * A project-relative path's parts, or a `JailError` when it is not plainly one: absolute, `..`, a hidden name, a
+ * short name, node_modules. Shared by every jail (the app's here, a skin's in `skin/jail.ts`).
+ */
+export function plainSegments(path: string): string[] {
+  if (typeof path !== 'string' || path.length === 0) throw new JailError('A path is needed.');
+  if (path.length > MAX_PATH) throw new JailError(`A path is at most ${String(MAX_PATH)} characters.`);
+  if (path.includes('\\') || path.includes('\0')) throw new JailError('A path uses "/" and nothing else to separate its parts.');
+  if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) throw new JailError('A path is relative to the project folder.');
+  const segments = path.replace(/\/+$/, '').split('/');
+  for (const segment of segments) {
+    if (segment === '' || segment === '.' || segment === '..') throw new JailError(`"${path}" is not a plain path.`);
+    if (segment.startsWith('.')) throw new JailError(`"${path}": names starting with "." are never read or written here.`);
+    if (fold(segment) === 'node_modules') throw new JailError(`"${path}": node_modules is not part of the app.`);
+    // A short name (`VITECO~1.TS`) is a second spelling of another file on some disks.
+    if (segment.includes('~')) throw new JailError(`"${path}": a name with "~" is never read or written here.`);
+  }
+  return segments;
+}
+
+/** Every folder from the project (`realRoot`) down to (not including) the last segment must be a real folder, no link. */
+export function checkPlainParents(realRoot: string, segments: readonly string[], create: boolean): void {
+  let current = realRoot;
+  for (const segment of segments.slice(0, -1)) {
+    current = join(current, segment);
+    if (!existsSync(current)) {
+      if (!create) return;
+      mkdirSync(current);
+    }
+    const stat = lstatSync(current);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new JailError(`"${segments.join('/')}" goes through something that is not a plain folder.`);
+  }
+  // The deepest folder that exists resolves to where it says it is.
+  const deepest = join(realRoot, ...segments.slice(0, -1));
+  if (existsSync(deepest) && realpathSync(deepest) !== deepest) throw new JailError(`"${segments.join('/')}" does not lead where it says.`);
+}
+
 export function createJail(root: string, appKey: string): Jail {
   if (!APP_KEY_PATTERN.test(appKey)) throw new JailError(`"${appKey}" is not an app key.`);
   const realRoot = realpathSync(root);
   const roots: string[][] = [['apps', appKey], ['hooks'], ['actions']];
 
   function segmentsOf(path: string): string[] {
-    if (typeof path !== 'string' || path.length === 0) throw new JailError('A path is needed.');
-    if (path.length > MAX_PATH) throw new JailError(`A path is at most ${String(MAX_PATH)} characters.`);
-    if (path.includes('\\') || path.includes('\0')) throw new JailError('A path uses "/" and nothing else to separate its parts.');
-    if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) throw new JailError('A path is relative to the project folder.');
-    const segments = path.replace(/\/+$/, '').split('/');
-    for (const segment of segments) {
-      if (segment === '' || segment === '.' || segment === '..') throw new JailError(`"${path}" is not a plain path.`);
-      if (segment.startsWith('.')) throw new JailError(`"${path}": names starting with "." are never read or written here.`);
-      if (fold(segment) === 'node_modules') throw new JailError(`"${path}": node_modules is not part of the app.`);
-      // A short name (`VITECO~1.TS`) is a second spelling of another file on some disks.
-      if (segment.includes('~')) throw new JailError(`"${path}": a name with "~" is never read or written here.`);
-    }
+    const segments = plainSegments(path);
     // The root a path is under, by its folded spelling; rewritten to the root's real one.
     const folded = segments.map(fold);
     const under = roots.find((rootSegments) => rootSegments.every((part, index) => folded[index] === fold(part)));
@@ -92,22 +118,9 @@ export function createJail(root: string, appKey: string): Jail {
     return [...under, ...segments.slice(under.length).map((segment) => segment.normalize('NFC'))];
   }
 
-  /** Every folder from the project down to (not including) the last segment must be a real folder, no link. */
-  function checkParents(segments: readonly string[], create: boolean): void {
-    let current = realRoot;
-    for (const segment of segments.slice(0, -1)) {
-      current = join(current, segment);
-      if (!existsSync(current)) {
-        if (!create) return;
-        mkdirSync(current);
-      }
-      const stat = lstatSync(current);
-      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new JailError(`"${segments.join('/')}" goes through something that is not a plain folder.`);
-    }
-    // The deepest folder that exists resolves to where it says it is.
-    const deepest = join(realRoot, ...segments.slice(0, -1));
-    if (existsSync(deepest) && realpathSync(deepest) !== deepest) throw new JailError(`"${segments.join('/')}" does not lead where it says.`);
-  }
+  const checkParents = (segments: readonly string[], create: boolean): void => {
+    checkPlainParents(realRoot, segments, create);
+  };
 
   function resolve(path: string, mode: 'read' | 'write' | 'delete' | 'list'): string {
     const segments = segmentsOf(path);
@@ -202,7 +215,7 @@ export function isCodeWrite(root: string, appKey: string, normal: string, conten
   return why !== null && why !== 'phone-file';
 }
 
-function isLink(path: string): boolean {
+export function isLink(path: string): boolean {
   try {
     return lstatSync(path).isSymbolicLink();
   } catch {

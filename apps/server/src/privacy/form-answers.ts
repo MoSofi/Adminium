@@ -128,7 +128,7 @@ export async function findFormRows(deps: FormRowsDeps, address: string, limit?: 
 }
 
 /** A question's label in a language, else in the form's own; its id when it has neither. */
-function labelIn(label: Readonly<Record<string, string>> | undefined, language: string, fallback: string, id: string): string {
+function labelIn(label: Readonly<Partial<Record<string, string>>> | undefined, language: string, fallback: string, id: string): string {
   return label?.[language] ?? label?.[fallback] ?? id;
 }
 

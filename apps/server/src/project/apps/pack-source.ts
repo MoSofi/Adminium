@@ -20,8 +20,9 @@
  *    `lint-staged`, `simple-git-hooks`). One that does not read as JSON is
  *    left out rather than carried as it is.
  *
- * `seeds/` is not repeated under `source/`: the package carries it at its
- * root already, byte for byte, and a copy takes it from there.
+ * `seeds/` and `translations/` are not repeated under `source/`: the package
+ * carries them at its root already, byte for byte, and a copy takes them from
+ * there.
  */
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +32,10 @@ export const SOURCE_DIR = 'source';
 
 /** The app folder's sample data, carried once, at the package's root. */
 export const SEEDS_DIR = 'seeds';
+/** The app's words, carried once, at the package's root (`translations/folder.ts`). */
+export const WORDS_DIR = 'translations';
+/** The folders a package carries at its root and not again under `source/`. */
+export const ROOT_CARRIED_DIRS: readonly string[] = [SEEDS_DIR, WORDS_DIR];
 
 /** The fields of a `package.json` something runs. */
 export const RUNNING_PACKAGE_FIELDS = ['scripts', 'bin', 'gypfile', 'husky', 'lint-staged', 'simple-git-hooks'] as const;
@@ -84,14 +89,15 @@ export interface SourceFile {
 /**
  * One file as the source carries it: as it is, rewritten (a `package.json`),
  * or null when it stays out. `path` is relative to the app folder. `seeds/`
- * stays out of `source/` (the package has it at its root), unless `seeds` is
- * set: a copy into a folder takes it from there, under the same rules.
+ * and `translations/` stay out of `source/` (the package has them at its
+ * root), unless `atRoot` is set: a copy into a folder takes them from there,
+ * under the same rules.
  */
-export function sourceFileOf(path: string, bytes: Uint8Array, opts: { seeds?: boolean } = {}): Uint8Array | null {
+export function sourceFileOf(path: string, bytes: Uint8Array, opts: { atRoot?: boolean } = {}): Uint8Array | null {
   const segments = path.split('/');
   const name = segments[segments.length - 1] ?? '';
   if (segments.slice(0, -1).some((segment) => folderLeftOut(segment) !== null)) return null;
-  if (segments[0] === SEEDS_DIR && opts.seeds !== true) return null;
+  if (ROOT_CARRIED_DIRS.includes(segments[0] ?? '') && opts.atRoot !== true) return null;
   if (fileLeftOut(name) !== null) return null;
   if (name === 'package.json') {
     const stripped = strippedPackageJson(Buffer.from(bytes).toString('utf8'));

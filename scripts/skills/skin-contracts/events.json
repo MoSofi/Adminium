@@ -1,0 +1,1032 @@
+{
+  "app": "events",
+  "contract": "1.3",
+  "kit": "1.2",
+  "container": "venue",
+  "reservedFaces": [
+    "Manrope",
+    "Segoe UI",
+    "Noto Sans",
+    "Noto Sans Arabic",
+    "PingFang SC",
+    "Microsoft YaHei",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "venue",
+      "name": "Venue",
+      "author": "the Event Ticketing authors"
+    },
+    {
+      "id": "poster",
+      "name": "Poster",
+      "author": "the Event Ticketing authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Event Ticketing authors"
+    },
+    {
+      "id": "afterhours",
+      "name": "Afterhours",
+      "author": "the Event Ticketing authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "13px",
+  "routes": [
+    "home",
+    "festival",
+    "tickets",
+    "getting-there",
+    "accessibility",
+    "policies",
+    "legal-notice",
+    "terms",
+    "privacy",
+    "withdrawal",
+    "cancel"
+  ],
+  "pages": {
+    "prefix": "/pages/"
+  },
+  "icons": [
+    "accessibility",
+    "arrow-down",
+    "arrow-left",
+    "arrow-right",
+    "arrow-up",
+    "badge-check",
+    "badge-percent",
+    "ban",
+    "banknote",
+    "bell",
+    "bike",
+    "bus",
+    "calendar-clock",
+    "calendar-days",
+    "calendar-plus",
+    "calendar-range",
+    "calendar-x",
+    "chart-line",
+    "check",
+    "chevron-down",
+    "chevron-left",
+    "chevron-right",
+    "chevron-up",
+    "circle",
+    "circle-alert",
+    "circle-check",
+    "circle-check-big",
+    "camera-off",
+    "circle-dot",
+    "circle-pause",
+    "circle-x",
+    "clipboard-paste",
+    "clock",
+    "cloud-off",
+    "copy",
+    "credit-card",
+    "disc",
+    "door-closed",
+    "door-open",
+    "download",
+    "ellipsis",
+    "eye",
+    "fast-forward",
+    "file-down",
+    "forward",
+    "gauge",
+    "gift",
+    "history",
+    "hourglass",
+    "house",
+    "id-card",
+    "info",
+    "key",
+    "key-round",
+    "landmark",
+    "link",
+    "list",
+    "list-checks",
+    "list-ordered",
+    "list-plus",
+    "list-x",
+    "lock",
+    "log-in",
+    "log-out",
+    "mail",
+    "mail-open",
+    "map-pin",
+    "maximize-2",
+    "minus",
+    "monitor",
+    "monitor-off",
+    "moon",
+    "navigation",
+    "octagon-alert",
+    "party-popper",
+    "pen-line",
+    "plus",
+    "qr-code",
+    "receipt-text",
+    "refresh-cw",
+    "loader-circle",
+    "flask-conical",
+    "repeat",
+    "rotate-ccw",
+    "rotate-cw",
+    "scan-line",
+    "search",
+    "send",
+    "settings",
+    "share-2",
+    "shield-alert",
+    "shield-check",
+    "shirt",
+    "shopping-bag",
+    "shuffle",
+    "smartphone",
+    "square-pen",
+    "star",
+    "sticky-note",
+    "store",
+    "sun",
+    "tent",
+    "ticket",
+    "ticket-check",
+    "ticket-percent",
+    "ticket-x",
+    "timer",
+    "timer-off",
+    "trash-2",
+    "triangle-alert",
+    "undo-2",
+    "unplug",
+    "upload",
+    "user-minus",
+    "user-pen",
+    "user-plus",
+    "user-round",
+    "user-x",
+    "users",
+    "wallet",
+    "wand-sparkles",
+    "wifi",
+    "wifi-off",
+    "x",
+    "zap"
+  ],
+  "hosts": {
+    "nav": {
+      "mayBeOff": true
+    },
+    "theme": {},
+    "account": {
+      "mayBeOff": true
+    },
+    "remind": {
+      "mayBeOff": true
+    }
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "hosts": [
+        "nav",
+        "theme",
+        "account"
+      ],
+      "requiredHosts": [
+        [
+          "nav"
+        ],
+        [
+          "theme"
+        ],
+        [
+          "account"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "address": {
+          "kind": "text"
+        },
+        "rooms": {
+          "kind": "text"
+        },
+        "contact": {
+          "kind": "object",
+          "props": {
+            "email": {
+              "kind": "figure"
+            },
+            "href": {
+              "kind": "target"
+            }
+          }
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "line": {
+          "kind": "text"
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "next": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "date": {
+              "kind": "figure"
+            },
+            "to": {
+              "kind": "route"
+            }
+          },
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          },
+          "optional": true
+        },
+        "social": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      "hosts": [
+        "theme"
+      ]
+    },
+    "home.hero": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "eyebrow": {
+          "kind": "text"
+        },
+        "doorsIn": {
+          "kind": "figure"
+        },
+        "support": {
+          "kind": "text"
+        },
+        "when": {
+          "kind": "figure"
+        },
+        "date": {
+          "kind": "object",
+          "props": {
+            "dow": {
+              "kind": "figure"
+            },
+            "day": {
+              "kind": "figure"
+            },
+            "month": {
+              "kind": "figure"
+            },
+            "line": {
+              "kind": "figure"
+            },
+            "short": {
+              "kind": "figure"
+            },
+            "time": {
+              "kind": "figure"
+            }
+          }
+        },
+        "room": {
+          "kind": "text"
+        },
+        "age": {
+          "kind": "text"
+        },
+        "availability": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "text": {
+                "kind": "figure"
+              },
+              "tone": {
+                "kind": "enum",
+                "values": [
+                  "fg",
+                  "warn",
+                  "danger"
+                ]
+              }
+            }
+          }
+        },
+        "cta": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        },
+        "about": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        },
+        "picture": {
+          "kind": "image",
+          "optional": true
+        }
+      }
+    },
+    "home.week": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "date": {
+                "kind": "object",
+                "props": {
+                  "dow": {
+                    "kind": "figure"
+                  },
+                  "day": {
+                    "kind": "figure"
+                  },
+                  "month": {
+                    "kind": "figure"
+                  },
+                  "line": {
+                    "kind": "figure"
+                  },
+                  "short": {
+                    "kind": "figure"
+                  },
+                  "time": {
+                    "kind": "figure"
+                  }
+                }
+              },
+              "support": {
+                "kind": "text"
+              },
+              "room": {
+                "kind": "text"
+              },
+              "age": {
+                "kind": "text"
+              },
+              "price": {
+                "kind": "figure"
+              },
+              "status": {
+                "kind": "object",
+                "props": {
+                  "tone": {
+                    "kind": "enum",
+                    "values": [
+                      "pos",
+                      "warn",
+                      "danger",
+                      "info",
+                      "accent",
+                      "muted"
+                    ]
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  },
+                  "label": {
+                    "kind": "text"
+                  },
+                  "state": {
+                    "kind": "enum",
+                    "values": [
+                      "on-sale",
+                      "few-left",
+                      "free",
+                      "soon",
+                      "sold-out",
+                      "waitlist",
+                      "at-the-door",
+                      "closed",
+                      "postponed",
+                      "cancelled",
+                      "past",
+                      "checking"
+                    ]
+                  }
+                }
+              },
+              "countdown": {
+                "kind": "figure",
+                "optional": true
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              }
+            }
+          }
+        },
+        "aside": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.soon": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "date": {
+                "kind": "object",
+                "props": {
+                  "dow": {
+                    "kind": "figure"
+                  },
+                  "day": {
+                    "kind": "figure"
+                  },
+                  "month": {
+                    "kind": "figure"
+                  },
+                  "line": {
+                    "kind": "figure"
+                  },
+                  "short": {
+                    "kind": "figure"
+                  },
+                  "time": {
+                    "kind": "figure"
+                  }
+                }
+              },
+              "support": {
+                "kind": "text"
+              },
+              "room": {
+                "kind": "text"
+              },
+              "age": {
+                "kind": "text"
+              },
+              "price": {
+                "kind": "figure"
+              },
+              "status": {
+                "kind": "object",
+                "props": {
+                  "tone": {
+                    "kind": "enum",
+                    "values": [
+                      "pos",
+                      "warn",
+                      "danger",
+                      "info",
+                      "accent",
+                      "muted"
+                    ]
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  },
+                  "label": {
+                    "kind": "text"
+                  },
+                  "state": {
+                    "kind": "enum",
+                    "values": [
+                      "on-sale",
+                      "few-left",
+                      "free",
+                      "soon",
+                      "sold-out",
+                      "waitlist",
+                      "at-the-door",
+                      "closed",
+                      "postponed",
+                      "cancelled",
+                      "past",
+                      "checking"
+                    ]
+                  }
+                }
+              },
+              "countdown": {
+                "kind": "figure",
+                "optional": true
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              }
+            }
+          }
+        },
+        "aside": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "title",
+        "aside",
+        "remind"
+      ]
+    },
+    "home.coming": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "date": {
+                "kind": "object",
+                "props": {
+                  "dow": {
+                    "kind": "figure"
+                  },
+                  "day": {
+                    "kind": "figure"
+                  },
+                  "month": {
+                    "kind": "figure"
+                  },
+                  "line": {
+                    "kind": "figure"
+                  },
+                  "short": {
+                    "kind": "figure"
+                  },
+                  "time": {
+                    "kind": "figure"
+                  }
+                }
+              },
+              "support": {
+                "kind": "text"
+              },
+              "room": {
+                "kind": "text"
+              },
+              "age": {
+                "kind": "text"
+              },
+              "price": {
+                "kind": "figure"
+              },
+              "status": {
+                "kind": "object",
+                "props": {
+                  "tone": {
+                    "kind": "enum",
+                    "values": [
+                      "pos",
+                      "warn",
+                      "danger",
+                      "info",
+                      "accent",
+                      "muted"
+                    ]
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  },
+                  "label": {
+                    "kind": "text"
+                  },
+                  "state": {
+                    "kind": "enum",
+                    "values": [
+                      "on-sale",
+                      "few-left",
+                      "free",
+                      "soon",
+                      "sold-out",
+                      "waitlist",
+                      "at-the-door",
+                      "closed",
+                      "postponed",
+                      "cancelled",
+                      "past",
+                      "checking"
+                    ]
+                  }
+                }
+              },
+              "countdown": {
+                "kind": "figure",
+                "optional": true
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              }
+            }
+          }
+        },
+        "aside": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.announced": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "date": {
+                "kind": "object",
+                "props": {
+                  "dow": {
+                    "kind": "figure"
+                  },
+                  "day": {
+                    "kind": "figure"
+                  },
+                  "month": {
+                    "kind": "figure"
+                  },
+                  "line": {
+                    "kind": "figure"
+                  },
+                  "short": {
+                    "kind": "figure"
+                  },
+                  "time": {
+                    "kind": "figure"
+                  }
+                }
+              },
+              "support": {
+                "kind": "text"
+              },
+              "room": {
+                "kind": "text"
+              },
+              "age": {
+                "kind": "text"
+              },
+              "price": {
+                "kind": "figure"
+              },
+              "status": {
+                "kind": "object",
+                "props": {
+                  "tone": {
+                    "kind": "enum",
+                    "values": [
+                      "pos",
+                      "warn",
+                      "danger",
+                      "info",
+                      "accent",
+                      "muted"
+                    ]
+                  },
+                  "icon": {
+                    "kind": "icon"
+                  },
+                  "label": {
+                    "kind": "text"
+                  },
+                  "state": {
+                    "kind": "enum",
+                    "values": [
+                      "on-sale",
+                      "few-left",
+                      "free",
+                      "soon",
+                      "sold-out",
+                      "waitlist",
+                      "at-the-door",
+                      "closed",
+                      "postponed",
+                      "cancelled",
+                      "past",
+                      "checking"
+                    ]
+                  }
+                }
+              },
+              "countdown": {
+                "kind": "figure",
+                "optional": true
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              }
+            }
+          }
+        },
+        "aside": {
+          "kind": "text"
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "show.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            },
+            "date": {
+              "kind": "object",
+              "props": {
+                "dow": {
+                  "kind": "figure"
+                },
+                "day": {
+                  "kind": "figure"
+                },
+                "month": {
+                  "kind": "figure"
+                },
+                "line": {
+                  "kind": "figure"
+                },
+                "short": {
+                  "kind": "figure"
+                },
+                "time": {
+                  "kind": "figure"
+                }
+              }
+            },
+            "support": {
+              "kind": "text"
+            },
+            "room": {
+              "kind": "text"
+            },
+            "age": {
+              "kind": "text"
+            },
+            "price": {
+              "kind": "figure"
+            },
+            "status": {
+              "kind": "object",
+              "props": {
+                "tone": {
+                  "kind": "enum",
+                  "values": [
+                    "pos",
+                    "warn",
+                    "danger",
+                    "info",
+                    "accent",
+                    "muted"
+                  ]
+                },
+                "icon": {
+                  "kind": "icon"
+                },
+                "label": {
+                  "kind": "text"
+                },
+                "state": {
+                  "kind": "enum",
+                  "values": [
+                    "on-sale",
+                    "few-left",
+                    "free",
+                    "soon",
+                    "sold-out",
+                    "waitlist",
+                    "at-the-door",
+                    "closed",
+                    "postponed",
+                    "cancelled",
+                    "past",
+                    "checking"
+                  ]
+                }
+              }
+            },
+            "countdown": {
+              "kind": "figure",
+              "optional": true
+            },
+            "picture": {
+              "kind": "image",
+              "optional": true
+            }
+          }
+        },
+        "list": {
+          "kind": "enum",
+          "values": [
+            "week",
+            "soon",
+            "coming",
+            "announced"
+          ]
+        }
+      },
+      "words": [
+        "remind"
+      ],
+      "hosts": [
+        "remind"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "event",
+      "checkout",
+      "going",
+      "signin",
+      "tickets",
+      "friend",
+      "offer",
+      "confirm",
+      "legal",
+      "cancel",
+      "gate"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#wv-main"
+  ]
+}

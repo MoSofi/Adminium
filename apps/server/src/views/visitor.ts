@@ -42,13 +42,15 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 import { localeFromTag } from '@adminium/i18n';
 import { createServerI18n } from '@adminium/i18n/server';
-import { BANNER_LOCALES, settingsRepo, visitorsRepo, type BannerLocale, type MetaDb } from '@adminium/meta';
+import { BANNER_LOCALES, oldLevelOf, settingsRepo, visitorsRepo, type BannerLocale, type MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { deriveKey } from '../config/secrets.js';
 import { storedPublicOrigin } from '../email/door-reach.js';
 import { loadOverrideMap } from '../i18n/server-i18n.js';
 import { normalizeHost } from '../security/csrf.js';
+import { addressOfMapping, customerSurfaceOf } from '../surfaces/customer-surfaces.js';
+import type { SurfaceSettings } from '../surfaces/settings.js';
 import type { TrackingLevel } from './level.js';
 
 /** The cookie's name on an https address, and on a plain-http one. */
@@ -203,21 +205,37 @@ function cookieAttributes(request: Pick<FastifyRequest, 'protocol'>, maxAge: num
     : `Path=${VISITOR_COOKIE_PATH_PLAIN}; Max-Age=${String(maxAge)}; HttpOnly; SameSite=Lax`;
 }
 
+/** The visitor cookie's `Set-Cookie` value for a cookie's value. */
+export function setVisitorCookieValue(request: Pick<FastifyRequest, 'protocol'>, value: string): string {
+  return `${visitorCookieName(request)}=${value}; ${cookieAttributes(request, VISITOR_COOKIE_MAX_AGE_S)}`;
+}
+
+/** Adds a `Set-Cookie` without dropping one the reply already sets (the choice cookie may go with it). */
+export function appendCookie(reply: FastifyReply, cookie: string): void {
+  const held = typeof reply.getHeader === 'function' ? reply.getHeader('set-cookie') : undefined;
+  if (held === undefined) {
+    void reply.header('set-cookie', cookie);
+    return;
+  }
+  void reply.header('set-cookie', [...(Array.isArray(held) ? held.map(String) : [String(held)]), cookie]);
+}
+
 /** Sets the visitor's cookie on a reply. */
 export function setVisitorCookie(request: Pick<FastifyRequest, 'protocol'>, reply: FastifyReply, value: string): void {
-  void reply.header('set-cookie', `${visitorCookieName(request)}=${value}; ${cookieAttributes(request, VISITOR_COOKIE_MAX_AGE_S)}`);
+  appendCookie(reply, setVisitorCookieValue(request, value));
 }
 
 /** Clears the visitor's cookie. */
 export function clearVisitorCookie(request: Pick<FastifyRequest, 'protocol'>, reply: FastifyReply): void {
-  void reply.header('set-cookie', `${visitorCookieName(request)}=; ${cookieAttributes(request, 0)}`);
+  appendCookie(reply, `${visitorCookieName(request)}=; ${cookieAttributes(request, 0)}`);
 }
 
 /**
  * Whether the request is on one of the install's own addresses: the public
  * address's host, or a host mapped to the add-on pages. Anything else (a
  * host an app's side is mapped to, a name the server merely answers on) is
- * no page of Adminium's own, and asks nothing.
+ * no page of Adminium's own, and asks nothing here; an app's customer side
+ * asks on its own host with its own banner ({@link appSurfaceHost}).
  */
 export async function ownPagesHost(meta: MetaDb, request: Pick<FastifyRequest, 'host'>): Promise<boolean> {
   const host = normalizeHost(request.host);
@@ -225,6 +243,24 @@ export async function ownPagesHost(meta: MetaDb, request: Pick<FastifyRequest, '
   if (origin !== null && normalizeHost(new URL(origin).host) === host) return true;
   const pageHosts = await settingsRepo(meta).get('surfaces.pageHosts');
   return Object.keys(pageHosts).some((mapped) => normalizeHost(mapped) === host);
+}
+
+/**
+ * Whether the request is on a host mapped to a customer surface of the app a
+ * door names (`app:<key>`, or `site:<key>` for a site app, whose site is its
+ * customer side), a surface the install still has: where that app's own
+ * customer side or site asks its visitors (`POST /x/choice`), and so where a
+ * yes to being remembered may make the visitor cookie. Any other door, and a
+ * host the server merely answers on, is not.
+ */
+export function appSurfaceHost(settings: SurfaceSettings | null | undefined, door: string, host: string | undefined): boolean {
+  const shape = door.startsWith('app:') ? 'app:' : door.startsWith('site:') ? 'site:' : null;
+  if (settings === null || settings === undefined || shape === null || host === undefined || host === '') return false;
+  const key = door.slice(shape.length);
+  const wanted = normalizeHost(host);
+  return Object.entries(settings.domains).some(
+    ([mapped, target]) => target.side === 'customer' && target.appKey === key && normalizeHost(mapped) === wanted && customerSurfaceOf(settings, addressOfMapping(settings, target), target.surface) !== null,
+  );
 }
 
 /** The banner's language for a page's language tag: that one of the eight, else English. */
@@ -272,8 +308,12 @@ export async function bannerWords(meta: MetaDb, language: BannerLocale): Promise
  * that ended (going down deleted every visitor) and names nobody.
  */
 export async function visitorSince(meta: MetaDb): Promise<number | null> {
+  const tracking = await settingsRepo(meta).get('analytics.tracking');
+  if (oldLevelOf(tracking) !== 'visitor') return null;
+  // When remembering visitors was last turned on; a server updated from the old level dates it by that level's row.
+  const since = tracking.signals.perVisitor.on ? tracking.signals.perVisitor.since : null;
+  if (since !== null) return since;
   const row = await meta.db.selectFrom('adminium_settings').select('updatedAt').where('key', '=', 'privacy.tracking').executeTakeFirst();
-  if ((await settingsRepo(meta).get('privacy.tracking')) !== 'visitor') return null;
   return row === undefined ? 0 : Number(row.updatedAt);
 }
 

@@ -47,7 +47,7 @@ file. Every file is 8 KB or less.
 | `references/guides/take-payments--who-may-do-what.md` | Who may do what | 1001 |
 | `references/guides/take-payments--set-it-up.md` | Set it up | 5140 |
 | `references/guides/take-payments--on-a-record.md` | On a record | 1326 |
-| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4111 |
+| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4181 |
 | `references/guides/take-payments--when-a-payment-arrives.md` | When a payment arrives | 1712 |
 | `references/guides/take-payments--refunds.md` | Refunds | 1351 |
 | `references/guides/take-payments--disputes.md` | Disputes | 1354 |
@@ -91,16 +91,20 @@ file. Every file is 8 KB or less.
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
 | `references/cli/project-files.md` | Project files | 1899 |
-| `references/cli/new.md` | `new` | 3070 |
+| `references/cli/new.md` | `new` | 3295 |
 | `references/cli/dev.md` | `dev` | 3010 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |
 | `references/cli/owner.md` | `owner` | 645 |
+| `references/cli/pages.md` | `pages` | 663 |
 | `references/cli/install.md` | `install` | 1170 |
 | `references/cli/folder-facts.md` | `folder-facts` | 595 |
 | `references/cli/build.md` | `build` | 1221 |
 | `references/cli/check.md` | `check` | 1558 |
 | `references/cli/app.md` | `app` | 7528 |
+| `references/cli/skin.md` | `skin` | 5673 |
+| `references/cli/words.md` | `words` | 4114 |
+| `references/cli/template.md` | `template` | 3827 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |

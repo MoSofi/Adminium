@@ -27,6 +27,7 @@
  * explicitly: the app's row may not exist yet for the target to infer it from,
  * and "the only connection" is the wrong answer on an instance with two.
  */
+import { NO_PACKAGE_REVIEWS, type PackageReviews } from './package-review.js';
 import { pagesAreGated } from './page-gate.js';
 import {
   compareSemver,
@@ -55,6 +56,7 @@ import { needsOf } from './needs.js';
 import type { AddOnSchemaTarget } from './schema-target.js';
 import type { AddOnStore } from './store.js';
 import { APP_VERSION } from '../version.js';
+import { fitProblem } from '@adminium/skin-kit';
 
 /** The host a stock deployment's own pages hang off — the dashboard's rail. */
 export const DASHBOARD_HOST = 'dashboard';
@@ -76,6 +78,8 @@ export interface AddOnInstallerDeps {
   credentialCrypto: { encrypt(v: string): string; decrypt(v: string): string };
   schemaTarget?: AddOnSchemaTarget | undefined;
   rebuildRuntime?: (() => Promise<void>) | undefined;
+  /** The operator's check of uploaded packages; absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /**
    * Tests only: the words this server refuses a manifest for. Production
    * reads the server's own list (`crud/unbuilt-rules.ts`).
@@ -89,6 +93,12 @@ export interface AddOnInstallerDeps {
   core?: (() => InstallCore | null) | undefined;
   /** A reviews add-on's totals, worked out again from its published reviews once it is installed or updated (`reviews/recount.ts`). */
   recountReviews?: ((connectionId: string, addOnKey: string) => Promise<void>) | undefined;
+  /**
+   * A landing pages add-on's stored pages, moved to the format the version
+   * writes (`landing/move-pages.ts`): the `data` stage of an update and of an
+   * install over kept tables. Absent, nothing moves.
+   */
+  movePages?: ((install: { id: string; key: string; connectionId: string; manifest: AddOnManifest }, actor: { id: string | null; label: string; kind?: 'user' | 'system' | undefined }) => Promise<unknown>) | undefined;
 }
 
 /** Who did it, for the audit rows. */
@@ -110,11 +120,15 @@ export interface HostApp {
   /** The table refs its manifest declares, or null when it is not an app. */
   tables: readonly string[] | null;
   connectionId: string | null;
+  /** The skin contract its customer side speaks; null when it takes none, absent when unknown. */
+  skinContract?: string | null;
+  /** Its name as its manifest says it, for refusals an owner reads; absent when unknown. */
+  name?: string | null;
 }
 
 /** Why an add-on may not be mounted on a host. */
 export interface HostProblem {
-  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE';
+  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE' | 'SKIN_CONTRACT';
   table: string;
   message: string;
 }
@@ -248,12 +262,32 @@ export async function hostsFor(
 /** An installed app row as a host. */
 export function hostOfApp(row: InstalledManifest): HostApp {
   const document = row.document as Manifest | null;
+  const frontends = (document as { frontends?: readonly { side: string; skin?: { contract?: unknown } }[] } | null)?.frontends ?? [];
+  const customer = frontends.find((frontend) => frontend.side === 'customer');
   return {
     key: row.row.manifestKey,
     version: row.row.version,
     tables: (document?.requiredSchema?.tables ?? []).map((table) => table.ref),
     connectionId: row.row.connectionId,
+    skinContract: typeof customer?.skin?.contract === 'string' ? customer.skin.contract : null,
+    name: nameOfManifest(document),
   };
+}
+
+/** A manifest's name as an owner reads it: the text, or its US English (else first) wording. */
+function nameOfManifest(document: unknown): string | null {
+  const name = (document as { name?: unknown } | null)?.name;
+  if (typeof name === 'string') return name.trim() === '' ? null : name.trim();
+  if (name === null || typeof name !== 'object') return null;
+  const words = name as Record<string, unknown>;
+  const one = typeof words['en-US'] === 'string' ? words['en-US'] : Object.values(words).find((v): v is string => typeof v === 'string');
+  return typeof one === 'string' && one.trim() !== '' ? one.trim() : null;
+}
+
+/** Why a skin can't go on an app whose served build speaks no skin contract: the app and its version, and what to do. */
+export function takesNoSkin(host: Pick<HostApp, 'key' | 'version' | 'name'>): string {
+  const app = [host.name ?? host.key, host.version ?? ''].filter((part) => part !== '').join(' ');
+  return `${app} takes no skin: update the app first.`;
 }
 
 /** The hosts to attach at install: the ones asked for, and the dashboard when the add-on has pages. */
@@ -316,6 +350,12 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
     }
     const outOfRange = attachRangeRefusal(manifest, host);
     if (outOfRange !== null) problems.push({ code: 'ADD_ON_RANGE', table: host.key, message: outOfRange });
+    // A skin fits the contract the app's customer side speaks: same major, minor no higher.
+    const skin = (manifest.addOn as { skin?: { of: { contract: string } } }).skin;
+    if (skin !== undefined && host.skinContract !== undefined) {
+      const misfit = host.skinContract === null ? takesNoSkin(host) : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
+      if (misfit !== null) problems.push({ code: 'SKIN_CONTRACT', table: host.key, message: misfit });
+    }
   }
   return problems;
 }
@@ -596,6 +636,8 @@ export async function installAddOn(
 ): Promise<{ installed: InstalledManifest; plan: InstallPlanDto; created: string[]; reused?: string[]; connectionId?: string | null; written?: Readonly<Record<string, unknown>> }> {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
   const { key, version } = input;
+  // Uploaded bytes the server's operator has not passed are not installed (`package-review.ts`).
+  await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('add-on', key, version);
 
   // Read once to learn the hosts it adds; the document is then checked
   // against those hosts' tables.
@@ -748,7 +790,7 @@ async function installLikeAnApp(
   await refuseUnlessMayOpen(input.actor, input.publicAccess, key);
 
   const records = appTablesRepo(deps.meta);
-  let stage: 'tables' | 'writers' | 'seeds' | 'finish' = 'tables';
+  let stage: 'tables' | 'writers' | 'seeds' | 'data' | 'finish' = 'tables';
   const created: string[] = [];
   let reused: string[] = [];
   let written: Readonly<Record<string, unknown>> = {};
@@ -830,6 +872,9 @@ async function installLikeAnApp(
       });
       written = { ...written, seeds: seeded.written, seedsKept: seeded.kept };
     }
+    // Pages kept from before (an install over kept tables) move to the format this version writes.
+    stage = 'data';
+    await deps.movePages?.({ id: row.row.id, key, connectionId, manifest }, { id: input.actor.id, label: input.actor.label, kind: input.actor.kind });
     stage = 'finish';
     await manifests.setStatus(row.row.id, 'installed');
     // Loaded before any save is let back in: the next one runs this version's code.
@@ -1164,6 +1209,8 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
   const { key } = input;
   const target = await updateTarget(deps, input);
   const { manifests, from, to, manifest, attachedTo, hosts, resumed } = target;
+  // Uploaded bytes the server's operator has not passed: the version that is live stays live. A resumed update already moved.
+  if (!resumed) await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('add-on', key, to);
   const likeApp = installsLikeAnApp(manifest);
   /*
    * WHAT THE VERSION GIVES APPS' ROLES MORE OF ITS TABLES (`appGrants`
@@ -1246,7 +1293,7 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
     can: input.actor.can ?? (() => Promise.resolve(true)),
   };
   const where: InstallHost = input.host ?? { log: { info: () => undefined, warn: () => undefined } };
-  let stage: 'tables' | 'writers' | 'seeds' | 'finish' = 'tables';
+  let stage: 'tables' | 'writers' | 'seeds' | 'data' | 'finish' = 'tables';
   const created: string[] = [];
   let reused: string[] = [];
   let written: Readonly<Record<string, unknown>> = {};
@@ -1308,6 +1355,9 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
       });
       written = { ...written, seeds: seeded.written, seedsKept: seeded.kept };
     }
+    // Its stored pages move to the format this version writes, before the version does: a stop is taken up again.
+    stage = 'data';
+    await deps.movePages?.({ id: installed.row.id, key, connectionId, manifest }, { id: input.actor.id, label: input.actor.label, kind: input.actor.kind });
     // The version moves last: everything it needs is there, and until now a stop could be taken up from the top.
     stage = 'finish';
     await manifests.setVersion(installed.row.id, { version: to, document: manifest });

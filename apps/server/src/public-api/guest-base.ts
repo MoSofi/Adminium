@@ -14,6 +14,7 @@
  */
 import { publicKeysRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 
+import { MAIN_SURFACE, primaryHostIn } from '../surfaces/customer-surfaces.js';
 import type { DomainMapping } from '../surfaces/settings.js';
 
 export interface GuestBaseDeps {
@@ -27,16 +28,17 @@ export interface GuestBaseDeps {
 
 /**
  * The host mapped to an app's customer side, in a domain map: the bare
- * install's (no instance), or a later install's (its slug is its instance).
+ * install's (no instance), or a later install's (its slug is its instance);
+ * of one customer surface (surface one when not named), its primary host.
  */
-export function customerHostIn(domains: Readonly<Record<string, DomainMapping>>, appKey: string, slug = ''): string | undefined {
-  return Object.entries(domains).find(([, target]) => target.appKey === appKey && target.side === 'customer' && (target.instance ?? '') === slug)?.[0];
+export function customerHostIn(domains: Readonly<Record<string, DomainMapping>>, appKey: string, slug = '', surface: string = MAIN_SURFACE): string | undefined {
+  return primaryHostIn(domains, appKey, slug, surface);
 }
 
 /** The mapped customer host, read from the stored domain map. */
-async function storedCustomerHost(meta: MetaDb, appKey: string, slug = ''): Promise<string | undefined> {
+async function storedCustomerHost(meta: MetaDb, appKey: string, slug = '', surface: string = MAIN_SURFACE): Promise<string | undefined> {
   const domains = (await settingsRepo(meta).get('surfaces.domains')) as Record<string, DomainMapping> | null | undefined;
-  return domains === null || domains === undefined ? undefined : customerHostIn(domains, appKey, slug);
+  return domains === null || domains === undefined ? undefined : customerHostIn(domains, appKey, slug, surface);
 }
 
 /**
@@ -45,9 +47,19 @@ async function storedCustomerHost(meta: MetaDb, appKey: string, slug = ''): Prom
  * (`/apps/<key>/<slug>/customer`): a mail about a kiln row never links
  * into fernhill's.
  */
-export async function guestBase(deps: GuestBaseDeps, appKey: string, slug = ''): Promise<string | null> {
-  const host = slug === '' ? await (deps.hostFor ?? ((key: string) => storedCustomerHost(deps.meta, key)))(appKey) : await storedCustomerHost(deps.meta, appKey, slug);
+export async function guestBase(deps: GuestBaseDeps, appKey: string, slug = '', surface: string = MAIN_SURFACE): Promise<string | null> {
+  // Another surface's links go to its own primary host: never surface one's, whatever the cache holds for it.
+  const host =
+    slug === '' && surface === MAIN_SURFACE
+      ? await (deps.hostFor ?? ((key: string) => storedCustomerHost(deps.meta, key)))(appKey)
+      : await storedCustomerHost(deps.meta, appKey, slug, surface);
   if (host !== undefined) return `https://${host}`;
+  /*
+   * A surface other than surface one with no host of its own has no address:
+   * its people are never sent to surface one's shop, which may be open to
+   * people they are not, or closed to them.
+   */
+  if (surface !== MAIN_SURFACE) return null;
   const origin = await settingsRepo(deps.meta).get('system.publicOrigin');
   return typeof origin === 'string' && origin !== '' ? `${origin.replace(/\/+$/, '')}/apps/${appKey}/${slug === '' ? '' : `${slug}/`}customer` : null;
 }
@@ -105,7 +117,7 @@ export async function hasPublicOrigin(meta: MetaDb): Promise<boolean> {
  * Else the app's install on the key's database. Null for an operator's own
  * key, and when neither has an address.
  */
-export async function guestBaseOfKey(deps: GuestBaseDeps, key: { keyId: string; managedBy: string | null; connectionId: string }): Promise<string | null> {
+export async function guestBaseOfKey(deps: GuestBaseDeps, key: { keyId: string; managedBy: string | null; connectionId: string }, surface: string = MAIN_SURFACE): Promise<string | null> {
   if (key.managedBy === null) return null;
   const installId = (await publicKeysRepo(deps.meta).findById(key.keyId))?.installId ?? null;
   if (installId !== null) {
@@ -116,7 +128,8 @@ export async function guestBaseOfKey(deps: GuestBaseDeps, key: { keyId: string; 
       .where('manifestKey', '=', key.managedBy)
       .where('kind', '=', 'app')
       .executeTakeFirst();
-    if (own !== undefined) return guestBase(deps, key.managedBy, own.instanceSlug);
+    if (own !== undefined) return guestBase(deps, key.managedBy, own.instanceSlug, surface);
   }
-  return guestBaseOn(deps, key.managedBy, key.connectionId);
+  const slug = await installSlugOn(deps.meta, key.managedBy, key.connectionId);
+  return slug === null ? null : await guestBase(deps, key.managedBy, slug, surface);
 }

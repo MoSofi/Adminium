@@ -36,6 +36,8 @@ import {
   type AllowedVocabularies,
   type LlmKeyCrypto,
   type LocaleCode,
+  type ProviderClient,
+  type ProviderId,
   type RequestedSection,
   type Sampling,
 } from '@adminium/llm';
@@ -268,6 +270,23 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
   // explicit dep stays as the test seam it always was, and now wins over it.
   const allowedIcons = deps.allowedIcons ?? allowed.icons;
 
+  /**
+   * The client Settings → AI tests and lists models with: the saved provider, or, with none saved,
+   * the connection the rest of the server is already using (one from the environment). Before
+   * 2026-12-06 only the saved one counted, so a server configured by its environment alone (the
+   * Docker and hosted shape) answered "No LLM provider is configured" to Test while Milo worked.
+   */
+  async function clientForSettings(): Promise<{ client: ProviderClient; provider: ProviderId; model: string }> {
+    try {
+      return await resolveProviderClient(settings, keyCrypto, deps.createClient, policy, deps.strictNetwork === true);
+    } catch (error) {
+      if (!(error instanceof ProviderNotConfiguredError) || connections === undefined) throw error;
+      const chosen = await connections.default();
+      if (chosen === null) throw error;
+      return connections.client(chosen.connection.id, chosen.model);
+    }
+  }
+
   async function loadModelForRun(run: LlmRun): Promise<DatabaseModel> {
     const snapshot = await snapshots.findById(run.snapshotId);
     if (snapshot === null) {
@@ -397,7 +416,7 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
       { preHandler: guard, schema: { response: { 200: llmConfigTestReply } } },
       async () => {
         try {
-          const resolved = await resolveProviderClient(settings, keyCrypto, deps.createClient, policy, deps.strictNetwork === true);
+          const resolved = await clientForSettings();
           const ping = await resolved.client.test();
           return { ok: true as const, model: ping.model, latencyMs: ping.latencyMs, error: null };
         } catch (error) {
@@ -424,9 +443,9 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         // The SAVED provider, model, address and key, exactly as a real turn resolves them:
         // nothing of the request chooses where the key is sent.
-        let resolved: Awaited<ReturnType<typeof resolveProviderClient>>;
+        let resolved: Awaited<ReturnType<typeof clientForSettings>>;
         try {
-          resolved = await resolveProviderClient(settings, keyCrypto, deps.createClient, policy, deps.strictNetwork === true);
+          resolved = await clientForSettings();
         } catch (error) {
           if (error instanceof ProviderNotConfiguredError) throw new ConflictError(error.message, 'CONFLICT');
           if (error instanceof ProviderError) {
@@ -452,7 +471,7 @@ export function llmRoutes(deps: LlmRoutesDeps): FastifyPluginAsyncZod {
       { preHandler: guard, schema: { response: { 200: llmModelsReply } } },
       async () => {
         try {
-          const resolved = await resolveProviderClient(settings, keyCrypto, deps.createClient, policy, deps.strictNetwork === true);
+          const resolved = await clientForSettings();
           const models = await resolved.client.listModels();
           return { models, source: 'live' as const };
         } catch (error) {

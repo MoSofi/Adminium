@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -221,7 +221,56 @@ export default {
         "flagKey": "Key column",
         "flagValue": "On/off column"
       },
-      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order."
+      "roleColumnsRequired": "Fill every required column, and leave no gaps before one you filled — these columns are read in order.",
+      "readKind": "What it reads",
+      "kind": {
+        "query": "Rows of the table",
+        "cohort": "Who comes back (a cohort)",
+        "funnel": "How far rows get (a funnel)"
+      },
+      "lossyPeriodBody": "Its fixed period isn’t shown here and will be dropped if you save.",
+      "sectionCohort": "Who comes back",
+      "cohort": {
+        "first": "First date",
+        "firstHelper": "Each row joins the group of the week or month of this date.",
+        "firstRequired": "Pick the date each row starts on.",
+        "returns": "Comes back in",
+        "returnsHelper": "A table with a column that links to these rows.",
+        "noReturns": "No table links to this one.",
+        "returnsRequired": "Pick the table rows come back in.",
+        "returnsPlaceholder": "Choose a table…",
+        "link": "Linked by",
+        "linkRequired": "Pick the column that links to this table.",
+        "returnsDate": "Date it came back",
+        "returnsDateRequired": "Pick the date a row came back on.",
+        "unit": "Group by",
+        "periods": "Periods shown",
+        "periodsHelper": "2 to 12, this one included.",
+        "value": "Each cell shows",
+        "percent": "The share of the group",
+        "count": "How many came back"
+      },
+      "sectionFunnel": "How far rows get",
+      "funnel": {
+        "by": "Steps",
+        "byStages": "A choice column’s stages",
+        "byDates": "Date columns, in order",
+        "stageColumn": "Choice column",
+        "noChoices": "This table has no choice column.",
+        "stageColumnRequired": "Pick a choice column.",
+        "steps": "Steps, in order",
+        "stepsHelper": "A row at a later step counts at every step before it.",
+        "stepsRequired": "Pick 2 to 12 steps.",
+        "dates": "A row reached a step when its date and every one before it are filled.",
+        "step": "Step {n}",
+        "removeStep": "Remove step {n}",
+        "addStep": "Add a step",
+        "datesRequired": "Pick 2 to 6 different date columns, with no step left empty.",
+        "follows": "Only rows in the board’s period",
+        "on": "Period read on",
+        "onFirst": "The first step’s date",
+        "onRequired": "Pick the date the period is read on."
+      }
     }
   },
   "kb": {
@@ -440,8 +489,11 @@ export default {
         "toast": {
           "available": "A new version of Adminium is available",
           "view": "View",
+          "downloading": "Downloading the update in the background",
           "downloaded": "Update ready to install",
-          "restart": "Restart now"
+          "downloadedBody": "Restart Adminium to finish updating.",
+          "restart": "Restart now",
+          "failed": "The update could not be downloaded"
         }
       },
       "legal": {
@@ -475,6 +527,10 @@ export default {
       "title": "Put this online",
       "body": "Run this installation at its own public address.",
       "cta": "Put this online…"
+    },
+    "countryCredit": {
+      "before": "Visitors’ countries:",
+      "after": "({licence}), data from {month}."
     }
   },
   "team": {
@@ -1502,6 +1558,10 @@ export default {
     "sizeCapLimit": "{limit} MB limit",
     "sizeCapReadOnly": "Read-only: the database is over the trial’s limit",
     "packageUploads": "The operator installs add-ons and apps only from the catalog on this installation, so uploads are off.",
+    "serverCodeUploads": "This installation takes uploaded packages without server code only. This package has a part that would run on the server.",
+    "uploadLimit": "This installation takes {limit} package uploads a day, and they are used. Try again later.",
+    "packageUnderReview": "The operator is checking this package. It can be installed once the check passes; this usually takes a few minutes.",
+    "packageRefused": "The operator’s check refused this package: {reason}",
     "designerUploads": "The operator has switched uploads to the Designer off for this installation.",
     "designerCode": "The operator has switched code of your own off for this installation: the Designer builds from settings only.",
     "ownBuilds": "The operator has switched builds of your own off for this installation.",
@@ -1698,7 +1758,8 @@ export default {
       "formsLimit": "A form hit its limit",
       "chatBudget": "A chat’s automatic answers stopped for the day",
       "chatWaiting": "A website chat is waiting for a person",
-      "chatPaused": "New website chats were paused"
+      "chatPaused": "New website chats were paused",
+      "translationsFilled": "A fill with AI ended"
     }
   },
   "desktop": {
@@ -1799,5 +1860,363 @@ export default {
     "failed": "That did not work. Try again.",
     "retry": "Try again",
     "continue": "Continue"
+  },
+  "settings": {
+    "defaults": {
+      "title": "Global defaults",
+      "subtitle": "Server-wide appearance and language defaults.",
+      "explainer": "These defaults apply to all users unless they override them. Anyone can set their own preference under Profile → Preferences — personal preferences always win for that user.",
+      "appearanceHeading": "Appearance defaults",
+      "languageHeading": "Language & region defaults",
+      "adoption": "{following, number} of {total, plural, one {# user} other {# users}} follow this default.",
+      "weekStartNote": "Week start and number formats follow the language.",
+      "save": "Save defaults",
+      "saved": "Server defaults updated",
+      "saveFailed": "Could not save the server defaults. Try again.",
+      "liveNote": "Saving broadcasts the change live — signed-in users who follow a default see it apply without a reload.",
+      "workspaceView": {
+        "label": "Workspaces in the menu"
+      }
+    },
+    "notifications": {
+      "subtitle": "Choose what you’re notified about and how",
+      "matrixLabel": "Notify me about",
+      "rowHeader": "Event",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "unavailable": "Not available yet",
+      "loading": "Loading preferences",
+      "errorTitle": "These settings failed to load",
+      "emptyTitle": "Nothing to configure yet",
+      "emptyBody": "Notification events appear here as producers ship.",
+      "saveFailed": "Could not save this change."
+    },
+    "translations": {
+      "locales": {
+        "heading": "Available languages",
+        "help": "Turn a language off to remove it from every language picker. Anyone already using it keeps it until they choose another."
+      },
+      "locale": {
+        "builtin": "Built in",
+        "custom": "Custom",
+        "overrides": "{count, plural, =0 {no custom text} one {# custom string} other {# custom strings}}",
+        "enable": "Turn on",
+        "disable": "Turn off",
+        "delete": "Delete",
+        "deleted": "Language removed",
+        "deletedDetail": "{users, plural, one {# person} other {# people}} moved back to the server default; {strings, plural, one {# translation} other {# translations}} deleted.",
+        "deleteFailed": "Could not remove that language",
+        "add": "Add a language",
+        "added": "Language added",
+        "create": "Add language",
+        "id": "Language code",
+        "intlTag": "Formatting rules from",
+        "native": "Name in the language itself",
+        "english": "Name in English",
+        "dir": "Text direction",
+        "ltr": "Left to right",
+        "rtl": "Right to left",
+        "font": "Script",
+        "latin": "Latin",
+        "arabic": "Arabic",
+        "cjk": "Chinese / Japanese / Korean",
+        "intlHelp": "Formatting rules decide how numbers, dates and plurals behave. Pick the closest language that already has them — it does not have to match your language code."
+      },
+      "legal": {
+        "lockedIn": "Locked in {language}.",
+        "lockedWhy": "These are the legal kit’s words, checked for each of its 8 languages. They can’t be changed here; a legal-kit release changes them, and the apps read them from the kit.",
+        "write": "Write it…",
+        "writeTitle": "Write a locked word in {language}",
+        "wording": "Legal wording",
+        "why": "This is the law’s wording. The legal kit ships it checked in 8 languages; {language} isn’t one of them, so you write it once and say you answer for it.",
+        "english": "English",
+        "model": "the model to follow",
+        "checked": "checked",
+        "whyLocked": "Why locked",
+        "whyLockedText": "What a business must tell its customers, in words checked against the law.",
+        "never": "Fill with AI never writes locked words, and Export for Adminium never offers them.",
+        "type": "Type this sentence to confirm",
+        "copy": "Copy the sentence",
+        "matches": "Matches. Save is on.",
+        "notYet": "Not matching yet. Save stays off until it does.",
+        "audit": "Saved in the audit log with your name, the time, the sentence and the words.",
+        "cancel": "Cancel",
+        "save": "Save the locked word",
+        "saved": "Locked word saved"
+      }
+    }
+  },
+  "projectAction": {
+    "done": "{label}: done",
+    "failed": "{label} did not finish",
+    "menu": "Actions",
+    "run": "Run",
+    "selected": "{count, plural, one {# record} other {# records}}"
+  },
+  "views": {
+    "baseView": "All records",
+    "menuLabel": "Saved views",
+    "saveAs": "Save current as view…",
+    "updateActive": "Update “{name}”",
+    "rename": "Rename…",
+    "setDefault": "Set as default",
+    "delete": "Delete…",
+    "saveTitle": "Save view",
+    "save": "Save view",
+    "renameTitle": "Rename view",
+    "saveName": "Save name",
+    "nameLabel": "View name",
+    "namePlaceholder": "e.g. Active this month",
+    "nameRequired": "Enter a name for this view.",
+    "saveFailed": "Could not save the view.",
+    "deleteTitle": "Delete view",
+    "deleteBody": "This removes the saved view. Your data is not affected.",
+    "deletePrompt": "Type the view name to confirm",
+    "deleteConfirm": "Delete view",
+    "savedToast": "View “{name}” saved.",
+    "updatedToast": "View “{name}” updated.",
+    "defaultToast": "“{name}” is now the default view.",
+    "deletedToast": "View “{name}” deleted."
+  },
+  "analytics": {
+    "title": "Analytics",
+    "subtitle": "Figures from your tables and from your visitors, in one place.",
+    "tab": {
+      "overview": "Overview",
+      "boards": "Boards",
+      "visitors": "Visitors"
+    },
+    "period": {
+      "menu": "Period",
+      "today": "Today",
+      "days7": "7 days",
+      "days30": "30 days",
+      "month": "This month",
+      "lastMonth": "Last month",
+      "custom": "Custom…",
+      "customShort": "Custom",
+      "zoneNote": "“This month” is counted in the business’s time zone ({zone}).",
+      "applies": "Applies to {n} of {m} figures"
+    },
+    "compare": {
+      "label": "Compare with:",
+      "menu": "Compare with",
+      "prior": "Period before",
+      "year": "Same period last year",
+      "note": "A figure with no data for the compared period shows no change rather than +100%."
+    },
+    "custom": {
+      "title": "Custom period",
+      "from": "From",
+      "to": "To",
+      "note": "Up to {n} days.",
+      "apply": "Apply",
+      "order": "The first day comes before the last.",
+      "future": "Pick days up to today.",
+      "long": "Pick at most {n} days."
+    },
+    "reach": {
+      "title": "Visitors can’t reach this server yet",
+      "body": "This server has no public address that visitors can open, so nothing is counted. Once it has one, visits show here within a minute.",
+      "check": "Can visitors reach your public pages?",
+      "desktopTitle": "This computer doesn’t serve public pages",
+      "desktopBody": "Adminium Desktop runs on this computer only, so nobody outside can visit and nothing is counted. Put your app on a server to count visitors. Your boards and figures work as usual.",
+      "desktopLink": "How to move to a server"
+    },
+    "overview": {
+      "connection": "Connection",
+      "automatic": "An automatic board from your tables",
+      "savedNote": "Saved as a board",
+      "firstEdit": "Your first edit saves it as a board",
+      "edit": "Edit board",
+      "saveFailed": "The board could not be saved. Try again.",
+      "visitorsTitle": "Visitors",
+      "visitorsWhere": "Your site and shop",
+      "vsPrior": "vs the period before",
+      "vsYear": "vs the same period last year",
+      "allVisitors": "All visitors",
+      "allTime": "All time (fixed)",
+      "fixedMonths": "Last {n} months (fixed)",
+      "fixedDays": "Last {n} days (fixed)",
+      "fixedOwn": "Its own period (fixed)",
+      "dayOne": {
+        "title": "Counting started today.",
+        "body": "Visits show here as people open your site and shop.",
+        "link": "Your public pages"
+      },
+      "reachable": "Visitors can reach this server",
+      "off": {
+        "title": "Counting is off.",
+        "ask": "Ask the people who look after privacy to turn it on.",
+        "none": "Nothing about visitors is counted on this server.",
+        "turnOn": "Turn on in Tracking"
+      },
+      "held": "Some figures are hidden because you can read only some rows.",
+      "nothing": {
+        "title": "No figures to show yet",
+        "body": "Once a database with tables you can read is connected, its figures show here."
+      },
+      "none": {
+        "title": "Nothing to count here yet",
+        "body": "This database has no table with dates to draw figures from. Boards you make show in the Boards tab."
+      }
+    },
+    "boards": {
+      "figure": "1 figure",
+      "figures": "{n} figures",
+      "fromApp": "From the {app} app",
+      "savedFromOverview": "Saved from Overview on {date}",
+      "edited": "Edited {when}",
+      "editedBy": "Edited {when} by {name}",
+      "more": "{name}: more",
+      "open": "Open",
+      "edit": "Edit in the builder",
+      "toPages": "Move to Pages",
+      "toAnalytics": "Move to Analytics",
+      "history": "History",
+      "inAnalytics": "Analytics",
+      "inPages": "Pages",
+      "madeHere": "Made here",
+      "fromApps": "From apps",
+      "all": "All",
+      "show": "Show",
+      "new": "New board",
+      "newNote": "It opens in the builder, kept in Analytics.",
+      "name": "Name",
+      "newFailed": "The board could not be made. Try again.",
+      "make": "Make board",
+      "none": "No boards yet",
+      "noneBody": "A board is a page of figures you choose. Make one in the builder, or edit the Overview and it is saved as your first board.",
+      "countOne": "1 board you may open",
+      "count": "{n} boards you may open",
+      "note": "A board is a dashboard page. It shows in one place in the rail: Analytics or Pages.",
+      "moveFailed": "The board could not be moved. Try again."
+    },
+    "board": {
+      "gone": "This board is not there",
+      "goneBody": "It was removed, or you may not open it.",
+      "back": "All boards",
+      "breadcrumb": "Breadcrumb",
+      "edit": "Edit",
+      "menu": "Board menu",
+      "asPage": "Open as a page",
+      "share": "Share…",
+      "duplicate": "Duplicate",
+      "copyName": "{name} (copy)",
+      "shareButton": "Share"
+    },
+    "history": {
+      "title": "History · last 10 versions",
+      "made": "Made the board",
+      "period": "Changed the period",
+      "added": "Added “{title}”",
+      "removed": "Took off “{title}”",
+      "movedOne": "Moved “{title}”",
+      "moved": "Moved {n} figures",
+      "changedOne": "Changed “{title}”",
+      "changed": "Changed the board",
+      "someone": "Someone no longer here",
+      "milo": "Milo, asked by {name}",
+      "none": "No versions yet. Each change to the board is kept here, the last 10.",
+      "restore": "Restore",
+      "restored": "Put back",
+      "refused": "It cannot be put back: the board changed since.",
+      "note": "Opening a version shows it; “Restore” puts it back as a new version.",
+      "now": "Now",
+      "preview": "This version: {list}",
+      "restoredVersion": "Put an earlier version back"
+    },
+    "alert": {
+      "title": "Alert me",
+      "onOverview": "{figure} · on the Overview",
+      "onBoard": "{figure} · on {board}",
+      "when": "Tell me when",
+      "is": "is",
+      "direction": "Direction",
+      "above": "above",
+      "below": "below",
+      "change": "changes by %",
+      "line": "Line",
+      "checked": "Checked every",
+      "often": "How often",
+      "every15": "15 minutes",
+      "everyHour": "hour",
+      "everyDay": "day",
+      "by": "Tell me by",
+      "notice": "Notice in Adminium",
+      "email": "Email to {email}",
+      "ruleAbove": "It fires once each time it crosses the line, then waits until the figure is back below {line}. At most 10 alerts a day.",
+      "ruleBelow": "It fires once each time it crosses the line, then waits until the figure is back above {line}. At most 10 alerts a day.",
+      "ruleChange": "It fires once each time the figure moves by {line} % or more against the period before, then waits until it is back within it. At most 10 alerts a day.",
+      "failed": "The alert could not be saved. Try again.",
+      "savedIn": "Saved in your name: Analytics › Your alerts",
+      "save": "Save alert"
+    },
+    "email": {
+      "title": "Email this weekly",
+      "from": "{board} · from Share",
+      "every": "Every",
+      "at": "At",
+      "period": "Period in the email",
+      "sevenDays": "The 7 days before",
+      "thirtyDays": "The 30 days before",
+      "monthBefore": "The month before",
+      "recipients": "Recipients · staff with an account only",
+      "add": "Add a person",
+      "addPlaceholder": "Add a person…",
+      "matches": "People found",
+      "remove": "Remove {name}",
+      "all": "Sees all {count} figures",
+      "some": "{name} will see {shown} of {count} figures — {left} need tables {name} can’t read",
+      "none": "{name} can’t read any of the {count} figures: not sent",
+      "noBoard": "{name} can’t open this board",
+      "gone": "{name} has no active account: not sent",
+      "shareWith": "Share the board with {name}",
+      "preview": "Preview",
+      "previewAs": "Preview as {name}",
+      "mayNot": "Only someone who manages Scheduled reports can start a board email.",
+      "note": "Each person gets the figures their own access allows, worked out again at every send. Someone who loses access is skipped, and you are told in the run log.",
+      "theirFigures": "Their figures are read under their own access when it is sent.",
+      "leftOut": "Left out for you: {list}. They need tables you can’t read.",
+      "openBoard": "Open board",
+      "failed": "The email could not be started. Try again.",
+      "listed": "Shows in Scheduled reports as “Board · {board}”.",
+      "reportName": "Board · {board}",
+      "start": "Start sending"
+    },
+    "addTo": {
+      "title": "Add to a board",
+      "which": "Which board",
+      "new": "A new board",
+      "none": "There is no board you may change, and you may not make one.",
+      "add": "Add to board",
+      "done": "Added at the bottom of the board.",
+      "open": "Open the board",
+      "close": "Done",
+      "failed": "The figure could not be added. Try again."
+    },
+    "alerts": {
+      "title": "Your alerts",
+      "subtitle": "Saved in your name. Each reads its figure with your access.",
+      "above": "Above {line}",
+      "below": "Below {line}",
+      "change": "Changes by {line} %",
+      "every15": "checked every 15 minutes",
+      "everyHour": "checked every hour",
+      "everyDay": "checked every day at 09:00",
+      "byBoth": "Notice in Adminium and email",
+      "byEmail": "Email",
+      "byNotice": "Notice in Adminium",
+      "pausedLostRead": "Paused: you can no longer read this figure",
+      "pausedFailures": "Paused: it could not be read 3 times in a row",
+      "paused": "Paused",
+      "loadFailed": "Your alerts could not be loaded. Try again.",
+      "none": "No alerts yet. To set one, choose Alert me in a figure’s ⋯ menu.",
+      "never": "Not told you yet",
+      "lastFired": "Last told you {when}",
+      "deleteLabel": "Delete the alert “{figure}”",
+      "delete": "Delete",
+      "deleteFailed": "The alert could not be deleted. Try again."
+    }
   }
 } as const;

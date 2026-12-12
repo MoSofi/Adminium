@@ -256,6 +256,17 @@ export type Trigger =
       schedule: Schedule;
       /** `once`: true, one time ever; `'per-spell'`, one time for each spell the row matches. */
       forEach?: { table: string; where: Condition[]; once: boolean | 'per-spell' } | undefined;
+    }
+  | {
+      /** A card's figure, read on a schedule as its saver reads it; the rule runs when it crosses `line`. */
+      kind: 'figure';
+      connectionId: string;
+      descriptor: Record<string, unknown>;
+      crosses: 'above' | 'below' | 'change';
+      line: number;
+      schedule: Schedule;
+      pageId?: string | undefined;
+      widgetId?: string | undefined;
     };
 
 // --- the comp's own helpers (Automation Rules 386-403) ----------------------

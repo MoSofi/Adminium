@@ -21,7 +21,7 @@
 import { z } from 'zod';
 
 import { FORM_FILES_MAX, SCALE_OF } from './scales.js';
-import { FORM_LANGUAGES, FORM_WORDS_MAX, formLanguageSchema, wordsSchema, type FormLanguage, type Words } from './words.js';
+import { FORM_LANGUAGES_MAX, FORM_WORDS_MAX, formLanguageSchema, wordsSchema, type FormLanguage, type Words } from './words.js';
 
 export { FORM_FILES_MAX, SCALE_OF };
 
@@ -294,7 +294,7 @@ const definitionShape = z
   .object({
     v: z.literal(FORMS_VOCABULARY_VERSION),
     kind: z.enum(['form', 'survey']),
-    languages: z.array(formLanguageSchema).min(1).max(FORM_LANGUAGES.length),
+    languages: z.array(formLanguageSchema).min(1).max(FORM_LANGUAGES_MAX),
     defaultLanguage: formLanguageSchema,
     title: wordsSchema(FORM_WORDS_MAX.title),
     intro: wordsSchema(FORM_WORDS_MAX.intro).optional(),

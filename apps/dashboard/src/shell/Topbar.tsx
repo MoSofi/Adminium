@@ -188,7 +188,12 @@ function NotificationBell() {
         <IconButton
           size="xl"
           variant="bordered"
-          label={t('topbar.notifications', 'Notifications')}
+          // The badge's number is visible text, so the name carries it too (Label in Name, WCAG 2.5.3).
+          label={
+            unreadCount > 0
+              ? t('topbar.notificationsUnread', 'Notifications, {count} unread', { count: unreadCount > 99 ? '99+' : String(unreadCount) })
+              : t('topbar.notifications', 'Notifications')
+          }
           className="relative border-border"
         >
           <Bell className="size-[17px]" />
@@ -380,12 +385,15 @@ export function Topbar({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
+            {/* Named by hidden text, not an aria-label: the avatar's initials are visible text, and an
+                aria-label without them fails Label in Name (WCAG 2.5.3). The avatar is hidden from a
+                screen reader, which hears "Account menu" as before. */}
             <button
               type="button"
-              aria-label={t('topbar.userMenu', 'Account menu')}
               className="ms-1 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <Avatar name={user.name} size="md" />
+              <span className="sr-only">{t('topbar.userMenu', 'Account menu')}</span>
+              <Avatar name={user.name} size="md" aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-[220px]">

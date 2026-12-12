@@ -7,7 +7,7 @@
  * container answers nothing, and asking wakes it. So an awake instance also
  * says, on its own, what the operator's control service must know:
  *
- *   public-page.changed     a customer side, a live form or a live landing page, as strangers get it now
+ *   public-page.changed     a customer side, a live form, a live landing page or a published site, as strangers get it now
  *   super-admin.signed-in   when, and from which address
  *   email.cap-reached       a cap of the operator's mail relay held mail back
  *   storage.over-80         the data folder, or a database, crossed 80% of its cap
@@ -17,6 +17,8 @@
  *   assist.finished         a schema-assistant run (`/llm/runs`) reached its end: applied, failed or discarded
  *   ai.own-key-added        a person saved their own AI key in Settings → AI (the provider's name only)
  *   source.status-changed   the user's own database (`yours`) became ready, or could not be reached (a class)
+ *   package.uploaded        a package to check before it is served: its key, version, sha512 and files
+ *                           (`add-ons/package-review.ts`), uploaded or found installed with no verdict
  *
  * Only to `ADMINIUM_OPERATOR_EVENTS_URL`, only with `ADMINIUM_OPERATOR_TOKEN`
  * (the boot refuses the one without the other), on any server that has both:
@@ -73,7 +75,7 @@ import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { pinnedFetch } from '../net/pinned-fetch.js';
 import { SUPER_ADMIN_SLUG } from '../rbac/resolver.js';
 import type { SizeCapEvent } from '../trial/size-cap.js';
-import { buildPublicContent, publicPageOf, type PublicPage, type PublicPagesSource, type PublicSide } from './public-content.js';
+import { buildPublicContent, publicPageOf, publicSiteOf, type PublicPage, type PublicPagesSource, type PublicSide, type PublicSite } from './public-content.js';
 import { onPublicFilesChanged } from './public-signal.js';
 
 /** The queue's kind for an event. */
@@ -120,7 +122,8 @@ export type OperatorEventType =
   | 'designer.stopped'
   | 'assist.finished'
   | 'ai.own-key-added'
-  | 'source.status-changed';
+  | 'source.status-changed'
+  | 'package.uploaded';
 
 /** Why a Designer turn ended without its work checked: a coarse code, never the model's or the provider's words. */
 export const DESIGNER_STOP_REASONS = ['person', 'used-up', 'scope', 'rate-limit', 'model-error', 'internal'] as const;
@@ -146,6 +149,7 @@ const publicItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('side'), appKey: z.string().min(1).max(200) }),
   z.object({ kind: z.literal('form'), slug: z.string().min(1).max(200) }),
   z.object({ kind: z.literal('page'), slug: z.string().min(1).max(200) }),
+  z.object({ kind: z.literal('site'), appKey: z.string().min(1).max(200) }),
 ]);
 type PublicItem = z.infer<typeof publicItem>;
 
@@ -205,6 +209,8 @@ export const operatorEventPayloadSchema = z.discriminatedUnion('type', [
     state: z.enum(['connecting', 'ready', 'down']),
     reason: z.string().max(40).nullable(),
   }),
+  /** The package is read when the event is sent: its row says which bytes. */
+  z.object({ type: z.literal('package.uploaded'), at: z.number(), reviewId: z.string().max(40) }),
 ]);
 
 /** A `designer.turn.finished` audit detail read back as a turn's end; null when it is not one. */
@@ -265,8 +271,16 @@ export interface PublicFormsSource {
   forget?(slug?: string): void;
 }
 
+/** A package to check, as the operator is told of it (`add-ons/package-review.ts`). */
+export interface ReviewedPackagesSource {
+  /** The review and the package's files; null when the row or its bytes are gone. */
+  contentOf(reviewId: string): Promise<Record<string, unknown> | null>;
+}
+
 export interface OperatorEventsOptions {
   meta: MetaDb;
+  /** The packages the operator checks; absent or null, a `package.uploaded` event says only that it is gone. */
+  packages?: ReviewedPackagesSource | null | undefined;
   /** `ADMINIUM_OPERATOR_EVENTS_URL`; null: nothing is queued, and a queued event is let go unsent. */
   url: string | null;
   /** `ADMINIUM_OPERATOR_TOKEN`, the signing key. */
@@ -276,6 +290,8 @@ export interface OperatorEventsOptions {
   forms: PublicFormsSource | null;
   /** The live landing pages, as the pages door serves them; absent or null, none. */
   pages?: PublicPagesSource | null | undefined;
+  /** The hosts mapped to a site app's customer side; absent, a published site says none. */
+  siteHosts?: ((appKey: string) => Promise<readonly string[]>) | undefined;
   /** Whether a table is a forms add-on's forms table: a write to it may publish or change a form. */
   formsTable?: ((connectionId: string, tableId: string) => Promise<boolean>) | undefined;
   /** Whether a table is a landing pages add-on's pages table: a write to it may publish, change or take down a page. */
@@ -299,6 +315,13 @@ async function sideNow(opts: OperatorEventsOptions, appKey: string): Promise<Pub
   return content.sides[0] ?? { appKey, removed: true };
 }
 
+/** A published site as strangers get it now, or that it is gone. */
+async function siteNow(opts: OperatorEventsOptions, appKey: string): Promise<PublicSite | { appKey: string; removed: true }> {
+  const surface = opts.surfaces().find((one) => one.side === 'customer' && one.site === true && one.appKey === appKey);
+  const site = surface === undefined ? null : await publicSiteOf(surface, (await opts.siteHosts?.(appKey).catch(() => [])) ?? []);
+  return site ?? { appKey, removed: true };
+}
+
 /** A form as strangers get it now, or that it is gone. */
 async function formNow(opts: OperatorEventsOptions, slug: string): Promise<{ slug: string; addOn: string; form: unknown } | { slug: string; removed: true }> {
   if (opts.forms === null) return { slug, removed: true };
@@ -320,9 +343,11 @@ async function eventData(opts: OperatorEventsOptions, payload: OperatorEventPayl
     case 'public-page.changed':
       return payload.item.kind === 'side'
         ? { side: await sideNow(opts, payload.item.appKey) }
-        : payload.item.kind === 'form'
-          ? { form: await formNow(opts, payload.item.slug) }
-          : { page: await pageNow(opts, payload.item.slug) };
+        : payload.item.kind === 'site'
+          ? { site: await siteNow(opts, payload.item.appKey) }
+          : payload.item.kind === 'form'
+            ? { form: await formNow(opts, payload.item.slug) }
+            : { page: await pageNow(opts, payload.item.slug) };
     case 'super-admin.signed-in':
       return { ip: payload.ip };
     case 'email.cap-reached':
@@ -341,6 +366,8 @@ async function eventData(opts: OperatorEventsOptions, payload: OperatorEventPayl
       return { provider: payload.provider };
     case 'source.status-changed':
       return { state: payload.state, reason: payload.reason };
+    case 'package.uploaded':
+      return (await opts.packages?.contentOf(payload.reviewId)) ?? { review: { id: payload.reviewId }, removed: true };
   }
 }
 
@@ -449,6 +476,8 @@ export interface OperatorEvents {
   ownAiKeyAdded(provider: string): void;
   /** The user's own database changed state: a state and a class, never its host or login. */
   sourceStatusChanged(state: { state: 'connecting' | 'ready' | 'down'; reason: string | null }): void;
+  /** A package waits for the operator's check (its review row). */
+  packageUploaded(reviewId: string): void;
   /** Read what was told already, look at the public pages, and keep looking. */
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -461,7 +490,7 @@ interface Told {
   fingerprint: string | null;
 }
 
-const itemKey = (item: PublicItem): string => (item.kind === 'side' ? `side:${item.appKey}` : `${item.kind}:${item.slug}`);
+const itemKey = (item: PublicItem): string => (item.kind === 'side' || item.kind === 'site' ? `${item.kind}:${item.appKey}` : `${item.kind}:${item.slug}`);
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex');
 const storageKey = (event: SizeCapEvent): string => (event.kind === 'storage' ? 'files' : `database:${event.connectionId}`);
 
@@ -550,12 +579,16 @@ export function createOperatorEvents(opts: OperatorEventsOptions): OperatorEvent
   async function lookNow(): Promise<Map<string, Told>> {
     opts.forms?.forget?.();
     opts.pages?.forget?.();
-    const content = await buildPublicContent({ surfaces: opts.surfaces, forms: opts.forms, pages: opts.pages ?? null, now });
+    const content = await buildPublicContent({ surfaces: opts.surfaces, forms: opts.forms, pages: opts.pages ?? null, ...(opts.siteHosts === undefined ? {} : { siteHosts: opts.siteHosts }), now });
     const seen = new Map<string, Told>();
     for (const side of content.sides) {
       const item: PublicItem = { kind: 'side', appKey: side.appKey };
       if (seen.has(itemKey(item))) continue;
       seen.set(itemKey(item), { item, fingerprint: digest({ path: side.path, truncated: side.truncated, files: side.files.map((file) => [file.path, file.bytes, file.sha256]) }) });
+    }
+    for (const site of content.sites) {
+      const item: PublicItem = { kind: 'site', appKey: site.appKey };
+      seen.set(itemKey(item), { item, fingerprint: digest(site) });
     }
     for (const form of content.forms) {
       const item: PublicItem = { kind: 'form', slug: form.slug };
@@ -683,6 +716,10 @@ export function createOperatorEvents(opts: OperatorEventsOptions): OperatorEvent
     sourceStatusChanged(state) {
       if (stopped) return;
       queue(async () => enqueue({ type: 'source.status-changed', at: now(), state: state.state, reason: state.reason }));
+    },
+    packageUploaded(reviewId) {
+      if (stopped) return;
+      queue(async () => enqueue({ type: 'package.uploaded', at: now(), reviewId }));
     },
     async start() {
       if (stopped) return;

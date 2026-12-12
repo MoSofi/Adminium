@@ -368,6 +368,9 @@ export function OnboardingPage({
   }
 
   /**
+   * The operator's start template (`ADMINIUM_DESIGNER_START_TEMPLATE`), where the server has one not offered yet: the
+   * Designer opens on its Remix card, and nothing is written before the person's yes.
+   *
    * The operator's start prompt (`ADMINIUM_DESIGNER_START_PROMPT_B64`), where the server has one that has not run
    * (`/system/info` says so): the Designer opens on the dashboard it starts building. Anywhere else nothing is asked,
    * and where it cannot start (no model) the server says no: the wizard lets go as it always does.
@@ -378,6 +381,12 @@ export function OnboardingPage({
       info = await queryClient.fetchQuery({ ...systemInfoQuery(), staleTime: 0 });
     } catch {
       return { to: handOffPath() };
+    }
+    // The template this instance was made to remix (adminium.app's "Remix online"): its Remix card opens in the Designer,
+    // in place of the start prompt's build. Where it can't be offered now, the wizard goes on as it would without it.
+    if (info.designer?.startTemplate === true) {
+      const offered = await api.post<{ sessionId: string }>('/api/v1/designer/start-template', {}).catch(() => null);
+      if (offered !== null) return { to: `/design/${encodeURIComponent(offered.sessionId)}` };
     }
     // Refused at the operator's AI cap: the server starts it by itself at its time.
     const until = info.designer?.startPromptWaitsUntil;

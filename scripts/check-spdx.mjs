@@ -101,6 +101,30 @@ const HEADER_LINE = `// SPDX-License-Identifier: ${LICENSE_ID}`;
 
 const SPDX_TAG = 'SPDX-License-Identifier:';
 
+/**
+ * The licence a source file ships under: the repo's, unless the workspace
+ * package it sits in declares its own AND carries its own LICENSE text that
+ * says so (the skin kit is MIT, so skin authors can build on it freely). Not an
+ * exemption list: the package's manifest and its licence file decide, together,
+ * and only a licence named in OWN_LICENSES may be declared that way.
+ */
+const OWN_LICENSES = { MIT: /^MIT License\b/ };
+const ownLicenseCache = new Map();
+function packageLicense(root, fallback) {
+  if (ownLicenseCache.has(root)) return ownLicenseCache.get(root) ?? fallback;
+  let found = null;
+  try {
+    const pkg = JSON.parse(readFileSync(resolve(repoRoot, root, 'package.json'), 'utf8'));
+    const text = existsSync(resolve(repoRoot, root, 'LICENSE')) ? readFileSync(resolve(repoRoot, root, 'LICENSE'), 'utf8') : '';
+    const pattern = OWN_LICENSES[pkg.license];
+    if (pattern !== undefined && pattern.test(text.trimStart())) found = pkg.license;
+  } catch {
+    found = null;
+  }
+  ownLicenseCache.set(root, found);
+  return found ?? fallback;
+}
+
 /** Executable, copyrightable source. See "WHAT COUNTS" above. */
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs']);
 
@@ -141,7 +165,8 @@ function declaredLicense(text) {
  * file's own newline convention is preserved so a `--fix` run cannot smuggle a
  * line-ending change past review.
  */
-function withHeader(text) {
+function withHeader(text, license = LICENSE_ID) {
+  const HEADER_LINE = `// SPDX-License-Identifier: ${license}`;
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   if (text.length === 0) return `${HEADER_LINE}${eol}`;
 
@@ -250,7 +275,9 @@ function main() {
 
     const text = readFileSync(absolute, 'utf8');
     const declared = declaredLicense(text);
-    if (declared === LICENSE_ID) continue;
+    const segments = file.split('/');
+    const expected = (segments[0] === 'packages' || segments[0] === 'apps') && segments.length > 2 ? packageLicense(`${segments[0]}/${segments[1]}`, LICENSE_ID) : LICENSE_ID;
+    if (declared === expected) continue;
 
     if (declared !== null) {
       // Never rewritten by --fix: a foreign identifier is a provenance
@@ -260,7 +287,7 @@ function main() {
       continue;
     }
     if (fix) {
-      writeFileSync(absolute, withHeader(text));
+      writeFileSync(absolute, withHeader(text, expected));
       fixed += 1;
     } else {
       missing.push(file);

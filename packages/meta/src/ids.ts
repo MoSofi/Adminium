@@ -109,6 +109,8 @@ export const ID_PREFIXES = {
   aob: 'adminium_app_outboxes',
   loc: 'adminium_locales',
   trn: 'adminium_translations',
+  // One fill of a language by a model: the words it wrote carry its id.
+  trr: 'adminium_translation_runs',
   // The public surface. `pbk` is deliberately not `key`: a publishable key is
   // never an RbacPrincipal and sharing an id space with `adminium_api_keys`
   // would blur exactly that boundary. The
@@ -122,6 +124,8 @@ export const ID_PREFIXES = {
   psc: 'adminium_public_scopes',
   pss: 'adminium_public_sessions',
   pch: 'adminium_public_challenges',
+  // wave 0157 — an address invited to a customer surface's group.
+  smb: 'adminium_surface_members',
   // Wave 0038. An endpoint is its own object, apart from the scope a key's
   // grants compile into: many keys grant one endpoint, and an endpoint
   // outlives every key that ever granted it.
@@ -196,6 +200,8 @@ export const ID_PREFIXES = {
   cai: 'adminium_chat_ai_addresses',
   // wave 0097 — one counted view of a visitor who said yes to "Per visitor".
   vst: 'adminium_visits',
+  // wave 0171 — one look of a signed-in customer at a counted row.
+  cact: 'adminium_customer_activity',
   /** One order slot's live quote (wave 0107). */
   shq: 'adminium_shipping_quotes',
   /** One attempt to buy a label (wave 0109). */
@@ -220,6 +226,16 @@ export const ID_PREFIXES = {
   ttm: 'adminium_text_thread_messages',
   // wave 0135 — when a number last got the fixed "this number is not read" answer.
   taa: 'adminium_text_auto_answers',
+  // wave 0156 — a package's bytes as told to the server's operator.
+  pkr: 'adminium_package_reviews',
+  // wave 0155 — a public tick waiting for its confirmation (double opt-in).
+  ccf: 'adminium_consent_confirmations',
+  // wave 0161 — a published, locked set of an install's (or the server's) legal texts.
+  lgv: 'adminium_legal_versions',
+  // wave 0162 — a landing page's version 1 copy, kept when its install's pages move to the site format.
+  lv1: 'adminium_landing_v1',
+  // wave 0167 — one change Milo made on a board, so it can be undone.
+  bch: 'adminium_board_changes',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

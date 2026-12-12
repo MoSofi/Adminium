@@ -1,6 +1,6 @@
 {
   "name": "@adminium/config",
-  "version": "0.3.81",
+  "version": "0.4.0-rc.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -22,9 +22,9 @@
     "test": "vitest run --coverage"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.0",
+    "@eslint/js": "9.39.5",
     "eslint": "catalog:",
-    "typescript-eslint": "8.67.0",
+    "typescript-eslint": "8.74.0",
     "vitest": "catalog:"
   },
   "peerDependencies": {

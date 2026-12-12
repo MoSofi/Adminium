@@ -8,7 +8,7 @@
  * answers it); the Designer only shows it where the person is looking.
  */
 import type { NeedItem } from './needs.js';
-import { planAnswerFor, type TemplatePlanAnswer, type TemplatePlanRequest } from './site/template-plan.js';
+import { planAnswerFor, type HtmlPlanAnswer, type HtmlPlanRequest } from './html-import/plan.js';
 
 /** A change to who may do what, as the "Check this before it goes live" card words it. */
 /**
@@ -28,6 +28,18 @@ export type ChangeView =
   | { kind: 'access'; verb: 'read' | 'add' | 'change' | 'read-columns' | 'write-columns' | 'read-all' | 'no-check' | 'hidden-rows'; table: string; columns?: string[] }
   | { kind: 'role'; role: string; isNew: boolean; rights?: RoleRights }
   | { kind: 'call'; screen: string };
+
+/** A skin on the card: every word the server's. */
+export interface OfferedSkin {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  /** Installed here (can be previewed and started from), or the catalog's (installed from Studio first). */
+  source: 'installed' | 'catalog';
+  line?: string;
+  own?: true;
+}
 
 export type DesignerCard =
   | {
@@ -113,6 +125,31 @@ export type DesignerCard =
     }
   | {
       id: string;
+      /**
+       * A site template the list publishes, offered before an app is named or written (`offer-template.ts`). Every word
+       * is the server's, from the list: the model gave a key. A yes writes nothing here: the page starts a remix of it,
+       * whose own card says what it does before anything is written.
+       */
+      type: 'template';
+      key: string;
+      version: string;
+      name: string;
+      author: string;
+      line: string;
+    }
+  | {
+      id: string;
+      /**
+       * Skins that already fit the shop, offered before a new look is made. Every word is the server's: the
+       * model asked with no key. A pick installs nothing here: the page takes the person to Studio › Add-ons › Skins, or
+       * opens a skin session copying an installed one.
+       */
+      type: 'skins';
+      app: string;
+      skins: OfferedSkin[];
+    }
+  | {
+      id: string;
       /** Rows of a CSV the person attached, into a table of the app. Every word is the server's: the file's label, the table, the counts. */
       type: 'rows';
       attachment: string;
@@ -146,7 +183,7 @@ export type DesignerCard =
   | {
       id: string;
       /**
-       * In a session that holds words from outside (a site template, a Figma frame): what the app would
+       * In a session that holds words from outside (an HTML site, a Figma frame): what the app would
        * let strangers do, or its pages reach, that the person did not approve. Every word is the server's.
        */
       type: 'access-change';
@@ -156,8 +193,24 @@ export type DesignerCard =
       /** The person approved a template plan: what is asked is what was not on it. */
       planned: boolean;
     }
-  /** The plan for building from a site template, asked before anything is written (see `site/template-plan.ts`). */
-  | ({ id: string } & TemplatePlanRequest)
+  | {
+      id: string;
+      /**
+       * A site's change that shows more to anyone (`site/tools.ts`, `set_access_entry`): a table opened to the site, more
+       * of its columns, or rows its filters no longer keep back. Every word is the server's: the table and its columns
+       * by their refs, with the labels the app gives them. Asked whatever the model was told; no is the safe answer.
+       */
+      type: 'site-reach';
+      table: { ref: string; label: string };
+      /** The columns anyone would newly see: all the entry shows when it opens the table. */
+      columns: { ref: string; label: string }[];
+      /** The table was shown to nobody before. */
+      opens: boolean;
+      /** Rows that were kept back may be shown. */
+      rows: boolean;
+    }
+  /** The plan for building from an HTML site, asked before anything is written (see `html-import/plan.ts`). */
+  | ({ id: string } & HtmlPlanRequest)
   | {
       id: string;
       type: 'removal';
@@ -179,11 +232,17 @@ export type CardAnswer =
   | { type: 'add-on'; accept: boolean }
   /** Yes: the published app, in place of one built here. */
   | { type: 'app'; accept: boolean }
+  /** Yes: a remix of the site template, in place of an app built here. */
+  | { type: 'template'; accept: boolean }
   | { type: 'rows'; accept: boolean }
+  /** A skin the person took ("use": in Studio; "start": a skin session copying it), or null: make a new one. */
+  | { type: 'skins'; pick: { key: string; action: 'use' | 'start' } | null }
   /** Yes: keep the picture on its screen. */
   | { type: 'keep-spot'; accept: boolean }
   | { type: 'access-change'; accept: boolean }
-  | TemplatePlanAnswer
+  /** Yes: the site shows it to anyone. */
+  | { type: 'site-reach'; accept: boolean }
+  | HtmlPlanAnswer
   | { type: 'removal'; accept: boolean };
 
 /** A card's answer, checked against the card it is for; null when it does not fit. */
@@ -209,7 +268,15 @@ export function answerFor(card: DesignerCard, value: unknown): CardAnswer | null
   }
   // The spots card is answered by an Apply of the picture dialog, never on the card.
   if (card.type === 'spots') return null;
-  if (card.type === 'template-plan') return planAnswerFor(card, value);
+  if (card.type === 'html-plan') return planAnswerFor(card, value);
+  if (card.type === 'skins') {
+    const pick = given['pick'] as { key?: unknown; action?: unknown } | null | undefined;
+    if (pick === null || pick === undefined) return { type: 'skins', pick: null };
+    // Only a skin the card offered; "start" only from one installed here.
+    const offered = card.skins.find((skin) => skin.key === pick.key);
+    if (offered === undefined || (pick.action !== 'use' && pick.action !== 'start') || (pick.action === 'start' && offered.source !== 'installed')) return null;
+    return { type: 'skins', pick: { key: offered.key, action: pick.action } };
+  }
   return typeof given['accept'] === 'boolean' ? { type: card.type, accept: given['accept'] } : null;
 }
 
@@ -227,8 +294,10 @@ export function noAnswer(card: DesignerCard): CardAnswer | null {
       return { type: 'pictures', accept: [] };
     case 'spots':
       return null;
-    case 'template-plan':
+    case 'html-plan':
       return planAnswerFor(card, {});
+    case 'skins':
+      return { type: 'skins', pick: null };
     default:
       return { type: card.type, accept: false };
   }

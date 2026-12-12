@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@adminium/i18n/react';
 
 import type { PayPage } from './api.js';
-import { monogram, PayApp } from './PayApp.js';
+import { BACK_AFTER_MS, monogram, PayApp } from './PayApp.js';
 import { initPayWords } from './words.js';
 
 const SHOP = { name: 'Crumb & Co.', email: 'hello@crumbandco.de', phone: '+49 30 1234567', hasLogo: false };
@@ -36,7 +36,7 @@ function answer(url: string): Response {
 }
 
 async function show(route: Parameters<typeof PayApp>[0]['route'], locale: 'en_US' | 'ar_EG' = 'en_US'): Promise<void> {
-  const i18n = await initPayWords(locale);
+  const { i18n } = await initPayWords([locale.replace('_', '-')]);
   const wrap = (node: ReactNode): ReactNode => <I18nProvider i18n={i18n}>{node}</I18nProvider>;
   await act(async () => {
     render(wrap(<PayApp route={route} />));
@@ -166,6 +166,104 @@ describe('the pay page', () => {
     await screen.findAllByText(/./);
     expect(screen.queryByTestId('pay-back')).toBeNull();
     cleanup();
+  });
+
+  describe('taking the customer back to the app once paid', () => {
+    const back = { url: 'https://order.crumbandco.de/orders', app: 'Online Ordering' };
+    const attempt = { provider: 'payments-paypal', amount: '120.00', at: 1, receiptSent: true };
+    const original = window.location;
+    let replace: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      replace = vi.fn();
+      Object.defineProperty(window, 'location', { configurable: true, value: { ...original, href: 'https://pay.crumbandco.de/pay/back/abcdefghijklmnop', replace } });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      Object.defineProperty(window, 'location', { configurable: true, value: original });
+    });
+
+    /** Shows the page, then lets a little more than the wait go by. */
+    async function showAndWait(page: PayPage, route: Parameters<typeof PayApp>[0]['route'] = { kind: 'back', nonce: 'abcdefghijklmnop', left: false }): Promise<void> {
+      answers['/pay/api/back/abcdefghijklmnop'] = page;
+      answers[`/pay/api/${TOKEN}`] = page;
+      await show(route);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+
+    async function waitPast(): Promise<void> {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(BACK_AFTER_MS + 100);
+      });
+    }
+
+    it('says it is taking the customer back, and does so after a few seconds, keeping the link', async () => {
+      await showAndWait(pageOf({ state: 'paid', ways: [], back, attempt }));
+      expect(screen.getByText('Thank you. Your payment of €120.00 arrived.')).toBeTruthy();
+      expect(screen.getByTestId('pay-going-back').textContent).toBe('Taking you back to Online Ordering…');
+      expect(screen.getByTestId('pay-back').getAttribute('href')).toBe(back.url);
+      expect(document.querySelector('[role="status"]')?.textContent).toContain('Taking you back to Online Ordering…');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(BACK_AFTER_MS - 500);
+      });
+      expect(replace).not.toHaveBeenCalled();
+      await waitPast();
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(replace).toHaveBeenCalledWith(back.url);
+    });
+
+    it('goes back to an app served from this server too', async () => {
+      const own = { url: 'https://pay.crumbandco.de/apps/online-shop/customer/o', app: 'Online Shop' };
+      await showAndWait(pageOf({ state: 'paid', ways: [], back: own, attempt }));
+      await waitPast();
+      expect(replace).toHaveBeenCalledWith(own.url);
+    });
+
+    it('stays when there is no app to go back to', async () => {
+      await showAndWait(pageOf({ state: 'paid', ways: [], back: null, attempt }));
+      expect(screen.getByText('Thank you. Your payment of €120.00 arrived.')).toBeTruthy();
+      expect(screen.queryByTestId('pay-going-back')).toBeNull();
+      await waitPast();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('stays in a tab opened beside a frame on the website', async () => {
+      await showAndWait(pageOf({ state: 'paid', ways: [], back, beside: true, attempt }));
+      expect(screen.getByTestId('pay-beside')).toBeTruthy();
+      expect(screen.queryByTestId('pay-going-back')).toBeNull();
+      await waitPast();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('stays while the payment is not finished, or did not go through', async () => {
+      for (const state of ['failed', 'cancelled', 'processing', 'checking', 'shop-checks'] as const) {
+        await showAndWait(pageOf({ state, ways: [], back, attempt, processing: state === 'processing' ? { method: null, startedAt: 1 } : null }));
+        expect(screen.queryByTestId('pay-going-back')).toBeNull();
+        await waitPast();
+        expect(replace).not.toHaveBeenCalled();
+        cleanup();
+      }
+    });
+
+    it('stays on a pay link opened again after it was paid', async () => {
+      await showAndWait(pageOf({ state: 'paid', ways: [], back, attempt: null }), { kind: 'link', token: TOKEN });
+      expect(screen.getAllByText('This is paid. Thank you.').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('pay-back')).toBeTruthy();
+      expect(screen.queryByTestId('pay-going-back')).toBeNull();
+      await waitPast();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('never goes to an address that is not a web page', async () => {
+      await showAndWait(pageOf({ state: 'paid', ways: [], back: { url: 'javascript:alert(1)', app: 'Online Ordering' }, attempt }));
+      expect(screen.queryByTestId('pay-going-back')).toBeNull();
+      await waitPast();
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 
   it('names the service it is checking with, and says the shop will check a payment that differs', async () => {

@@ -76,3 +76,20 @@ export async function fetchOverrides(locale: string): Promise<OverrideMap> {
   );
   return map;
 }
+
+/** The parts a package's words are kept in that a staff page reads: shared first, so its own staff words win. */
+const STAFF_PARTS = ['shared', 'staff'] as const;
+
+/**
+ * The words people changed for a package (`addon:forms`) in one language, for
+ * a staff page: its shared and staff parts as one map, flat keys as the package
+ * writes them. Empty when nobody changed any.
+ */
+export async function fetchPackageWords(locale: string, scope: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const part of STAFF_PARTS) {
+    const bundle = await api.get<I18nBundle>(`/api/v1/i18n/bundle/${encodeURIComponent(locale)}/${part}?scope=${encodeURIComponent(scope)}`);
+    Object.assign(out, bundle.overrides);
+  }
+  return out;
+}

@@ -1,0 +1,219 @@
+{
+  "app": "clinic",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "practice",
+  "contractRadius": "12px",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "rowan",
+      "name": "The practice’s own",
+      "author": "the Clinic Desk authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Clinic Desk authors"
+    },
+    {
+      "id": "clear",
+      "name": "Clear",
+      "author": "the Clinic Desk authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "routes": [
+    "book",
+    "team",
+    "visits",
+    "findus",
+    "prices",
+    "sooner",
+    "prefs",
+    "register",
+    "faq",
+    "legal-notice",
+    "privacy",
+    "terms"
+  ],
+  "hosts": {
+    "nav": {},
+    "theme": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          }
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "home"
+      ],
+      "hosts": [
+        "nav",
+        "theme"
+      ],
+      "requiredHosts": [
+        [
+          "nav"
+        ],
+        [
+          "theme"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "more"
+      ],
+      "hosts": [
+        "theme"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "find",
+      "team",
+      "visits",
+      "findus",
+      "prices",
+      "sooner",
+      "prefs",
+      "register",
+      "faq",
+      "details",
+      "confirm",
+      "not-found",
+      "legal",
+      "gated"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#main"
+  ]
+}

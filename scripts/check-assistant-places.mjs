@@ -31,7 +31,8 @@ const TABLE = 'apps/server/src/assistant/places.ts';
 
 // `requires="key"`, `requires={['a', 'b']}` (any of them; written `a|b` in the table), `alsoFor="key"` (the Studio
 // roles or that key: `studio|key`), or nothing ('studio').
-const GUARD = /<StudioGuard(?:\s+requires=(?:"([^"]+)"|\{\[([^\]]+)\]\})|\s+alsoFor="([^"]+)")?\s*>/;
+// A guard may name what it shows instead of the `forbidden` state (`refused={place}`); that changes no one's access.
+const GUARD = /<StudioGuard(?:\s+requires=(?:"([^"]+)"|\{\[([^\]]+)\]\})|\s+alsoFor="([^"]+)")?(?:\s+refused=\{\w+\})?\s*>/;
 const guardIn = (text) => {
   const found = GUARD.exec(text);
   if (found === null) return null;
@@ -93,11 +94,13 @@ function selfTest() {
     "const payRoute = createRoute({\n  path: '/pay',\n  component: PayRouteComponent,\n})",
     'function HubRouteComponent() {\n  return (\n    <StudioGuard alsoFor="settings.manage">\n      <Hub />\n    </StudioGuard>\n  );\n}',
     "const hubRoute = createRoute({\n  path: '/hub',\n  component: HubRouteComponent,\n})",
+    'function WordsRouteComponent() {\n  return (\n    <StudioGuard requires="translations.manage" refused={place}>\n      {place}\n    </StudioGuard>\n  );\n}',
+    "const wordsRoute = createRoute({\n  path: '/words',\n  component: WordsRouteComponent,\n})",
     "const auditRoute = createRoute({\n  path: '/audit',\n  component: () => (\n    <StudioGuard requires=\"audit.read\">\n      <Audit />\n    </StudioGuard>\n  ),\n})",
   ].join('\n\n');
   const routes = routesOf(router);
   const table = (rows) => placesOf(rows.map((row) => `  { path: '${row[0]}', guard: '${row[1]}', name: 'x', what: 'y' },`).join('\n'));
-  const agree = differences(table([['/settings/team', 'users.manage'], ['/files', 'studio'], ['/help', 'none'], ['/audit', 'audit.read'], ['/pay', 'payments.manage|payments.view'], ['/hub', 'studio|settings.manage']]), routes);
+  const agree = differences(table([['/settings/team', 'users.manage'], ['/files', 'studio'], ['/help', 'none'], ['/audit', 'audit.read'], ['/pay', 'payments.manage|payments.view'], ['/hub', 'studio|settings.manage'], ['/words', 'translations.manage']]), routes);
   if (agree.length !== 0) throw new Error(`self-test: a table that matches was reported: ${agree.join('; ')}`);
   const differ = differences(table([['/settings/team', 'roles.manage'], ['/gone', 'none'], ['/files', 'none'], ['/help', 'none'], ['/help', 'none'], ['/hub', 'studio']]), routes);
   const expected = ["/settings/team is listed with guard 'roles.manage'", '/gone is not a route', "/files is listed with guard 'none'", '/help is listed twice', "/hub is listed with guard 'studio'"];

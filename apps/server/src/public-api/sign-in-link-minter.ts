@@ -131,6 +131,7 @@ export function createSignInLinkMinter(deps: SignInLinkMinterDeps): SignInLinkMi
             newDestinationEnc: sealPointer(deps.crypto, value),
             subject: linkSubject(destinationHash),
             tokenHash: hash,
+            ...(input.surface === undefined ? {} : { surface: input.surface }),
           },
           input.now,
         );

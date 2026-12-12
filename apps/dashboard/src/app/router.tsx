@@ -29,6 +29,7 @@ import { assistantMessagesReady } from '../assistant/assistantMessages.js';
 import { emailMessagesReady } from '../email/emailMessages.js';
 import { filesMessagesReady } from '../files/filesMessages.js';
 import { isLocalPath } from '../auth/nextTarget.js';
+import { screensOpenUrl } from '../auth/screensLanding.js';
 import { validateEmailTemplatesSearch } from '../email/search.js';
 import { reportBuilderMessagesReady } from '../report-builder/reportBuilderMessages.js';
 import { rolesMessagesReady } from '../team/rolesMessages.js';
@@ -39,6 +40,7 @@ import {
   validateWorkflowLogsSearch,
 } from '../automations/search.js';
 import { reportsRoutes } from '../reports/routes.js';
+import { analyticsRoutes } from '../analytics/routes.js';
 import { setupStateQuery } from '../setup/setupState.js';
 import { HomePage } from '../pages/HomePage.js';
 import { PageRenderer } from '../pages/PageRenderer.js';
@@ -491,7 +493,7 @@ const stateRoute = createRoute({
 
 // --- authed layout: session guard + error → system-state mapping ------------
 
-function AppErrorComponent({ error }: { error: Error }) {
+function AppErrorComponent({ error }: { error: unknown }) {
   // Replaces `AppShell`, so there is no topbar to name the tab from.
   return <SystemStateScreen stateId={stateIdForError(error)} requestId={requestIdForError(error)} />;
 }
@@ -515,8 +517,8 @@ const appRoute = createRoute({
       // Someone who opens only an app's own screens goes there, not to a
       // dashboard they cannot use.
       if (error instanceof ApiError && error.code === 'APP_SCREENS_ONLY') {
-        const openUrl = (error.details as { openUrl?: unknown } | null)?.openUrl;
-        if (typeof openUrl === 'string') {
+        const openUrl = screensOpenUrl((error.details as { openUrl?: unknown } | null)?.openUrl);
+        if (openUrl !== null) {
           window.location.assign(openUrl);
           // The page is leaving; drawing "no access" on the way out would flash.
           return new Promise<never>(() => undefined);
@@ -574,7 +576,7 @@ async function loadPageDocument(
 }
 
 /** Page-scoped failure: system state inside the outlet — shell stays usable. */
-function PageRouteErrorComponent({ error }: { error: Error }) {
+function PageRouteErrorComponent({ error }: { error: unknown }) {
   return (
     <StatePage stateId={stateIdForError(error)} requestId={requestIdForError(error)} fullPage={false} />
   );
@@ -921,36 +923,14 @@ const settingsDefaultsRoute = createRoute({
   component: GlobalDefaultsPageLazy,
 });
 
-/**
- * Languages & translations. No client role guard here — the component
- * renders the 403 state for non-super-admins and
- * the server enforces `system:settings:manage` on every write regardless.
- */
+/** Languages & translations moved to Studio › Translations: an old link lands there. */
 const settingsTranslationsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/translations',
-  component: TranslationsRouteComponent,
+  beforeLoad: () => {
+    throw redirect({ to: '/studio/translations' });
+  },
 });
-
-/**
- * LAZY, deliberately. The editor pulls the whole key-browser UI for a surface
- * a handful of super-admins open occasionally — statically importing it pushed
- * the entry chunk past `check-entry-budget`'s ratchet, and the right answer to
- * that gate is the one it prints: lazy-load the addition rather than raise the
- * baseline (the v1.0 target is 350 KiB gz and the entry is already ~664).
- */
-const TranslationsPageLazy = lazy(async () => {
-  const mod = await import('../settings/TranslationsPage.js');
-  return { default: mod.TranslationsPage };
-});
-
-function TranslationsRouteComponent() {
-  return (
-    <Suspense fallback={null}>
-      <TranslationsPageLazy />
-    </Suspense>
-  );
-}
 
 const accountSplatRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -996,7 +976,7 @@ const changelogRoute = createRoute({
 });
 
 // --- people & accountability ------------------------ All four are LAZY for
-// the same reason `TranslationsPage` is: they are admin surfaces opened
+// the same reason Studio › Translations is: they are admin surfaces opened
 // occasionally, and the entry chunk is already ~664 KiB gz against a 350 KiB
 // v1.0 target. Statically importing a permission matrix, an audit table and a
 // session list would spend the ratchet's remaining headroom on screens most
@@ -1192,6 +1172,8 @@ const routeTree = rootRoute.addChildren([
     // only wires them. Server-side grants are the security boundary.
     ...dataIoRoutes(appRoute),
     ...reportsRoutes(appRoute),
+    // The Analytics place: Overview, Boards and Visitors, one period for all three.
+    ...analyticsRoutes(appRoute),
   ]),
 ]);
 

@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-import { undo } from '@codemirror/commands';
+import { undo, undoDepth } from '@codemirror/commands';
+import { language } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -144,6 +145,26 @@ describe('the code editor', () => {
       null,
       'typescript',
     ]);
+  });
+
+  it('draws a stylesheet and a note in their language once it is fetched, also a file kept out of sight', async () => {
+    const { editor } = mount();
+    const shown = (): string | undefined => view().state.facet(language)?.name;
+    editor.open('a.tsx', 'const a = 1;\n');
+    expect(shown()).toBe('typescript');
+    editor.open('notes.md', '# Notes\n');
+    editor.open('design.css', 'a { color: red; }\n');
+    type('/* mine */ ');
+    await vi.waitFor(() => expect(shown()).toBe('css'));
+    // What was typed before it came is kept, with its undo.
+    expect(editor.text('design.css')).toBe('/* mine */ a { color: red; }\n');
+    expect(undoDepth(view().state)).toBe(1);
+    editor.open('notes.md', '');
+    await vi.waitFor(() => expect(shown()).toBe('markdown'));
+    expect(editor.text('notes.md')).toBe('# Notes\n');
+    // Fetched once: the next stylesheet is drawn in it at once.
+    editor.open('more.css', 'b {}\n');
+    expect(shown()).toBe('css');
   });
 });
 

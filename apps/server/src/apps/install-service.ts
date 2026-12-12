@@ -107,11 +107,15 @@ import { createAppFiles, type AppFiles } from './app-files.js';
 import type { InstallActor, InstallCore, InstallHost } from '../add-ons/install-core.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { addedDerivedColumns, fillDerivedColumns, type DerivedFillResult } from './derived-fill.js';
+import { retryLockRace } from '../crud/db-errors.js';
 import { addedCarries, carryPeople } from './people-carry.js';
+import { addedRetirements, retireColumns } from './retired-columns.js';
+import { importLegalTexts, importingInstall, type LegalImportDeps } from '../legal/import.js';
 import type { ConsentService } from '../consent/index.js';
 import { writeManifestSeeds } from './manifest-seeds.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { createRemovals } from './removal.js';
+import { forkOf, heldPublisherOf, type ForkBuilds } from './forks.js';
 import { surfacesOfInstalled, type InstalledApps } from './installed.js';
 import {
   materialiseManifestPages,
@@ -126,6 +130,7 @@ import type { AppSchemaTarget } from './schema-target.js';
 import { AddOnInstallError, keptByDatabase, type ExistingTable } from '../add-ons/install-ddl.js';
 import type { EditBody } from '../schema-ddl/programmatic.js';
 import type { AppStore } from './store.js';
+import { NO_PACKAGE_REVIEWS, type PackageReviews } from '../add-ons/package-review.js';
 import { AddOnStoreError } from '../add-ons/store.js';
 import { refusalReason } from '../add-ons/upload-refusal.js';
 import { SURFACE_SIDES, type SurfaceSide } from '../cli/surfaces-root.js';
@@ -139,6 +144,7 @@ import { pagePlanProblems } from './manifest-page-config.js';
 import {
   addOnGrantsOf,
   leaveReportGrantsOf,
+  legalGrantsOf,
   peopleGrantsOf,
   privacyGrantsOf,
   refundGrantsOf,
@@ -159,6 +165,7 @@ import {
   linkKeyOf,
   planPublicEndpoints,
   plannedPublicEndpointsFor,
+  confirmsTicks,
   keepsMoney,
   publicAccessWarnings,
   publicWideningsOf,
@@ -179,6 +186,7 @@ import { addOnGrantsWider, roleTablesAsked, roleTablesChecked, settleRoleTables,
 import { installAppDocuments } from '../documents/app-documents.js';
 import type { AppProfilesResult } from '../documents/app-profiles.js';
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
+import type { MailDoorReachFacts } from '../email/door-reach.js';
 import { EndpointInUse, type EndpointService } from '../public-api/endpoint-service.js';
 import { parseDefinition, printDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import type { SnapshotView } from '../crud/identifiers.js';
@@ -206,6 +214,8 @@ export const MANIFEST_FILE = 'manifest.json';
 export interface AppRoutesDeps {
   meta: MetaDb;
   store: AppStore;
+  /** The operator's check of uploaded packages (`add-ons/package-review.ts`); absent, nothing is held. */
+  packageReviews?: PackageReviews | undefined;
   /**
    * Where each app's files are read from: the store, or the project folder
    * for an app the project carries. Absent, every app is the store's.
@@ -213,6 +223,8 @@ export interface AppRoutesDeps {
   files?: AppFiles | undefined;
   /** The live installed set; refreshed after every install and uninstall. */
   installed: InstalledApps;
+  /** The owners' own customer builds (`apps/forks.ts`): an uninstall removes the install's. */
+  forkBuilds?: ForkBuilds | undefined;
   /** Told when an install answers whether maps are shown, so the answer counts at once. */
   mapsAnswered?: (() => void) | undefined;
   /** Encrypt/decrypt closures over `ADMINIUM_SECRET`; routes never see the key. */
@@ -259,6 +271,8 @@ export interface AppRoutesDeps {
         viewFor: (connectionId: string) => Promise<SnapshotView | null>;
         crypto: DsnCrypto;
         origins: readonly string[];
+        /** The facts the mail door's rule reads: the install check says when a tick's confirmation could not open (`NO_EMAIL_CONFIRM`). */
+        reach?: MailDoorReachFacts | undefined;
         onChange?: () => void;
         /** A key revoked here stops at once, not when the resolver's cache (≤ 30 s) expires. */
         invalidateKey?: (keyId: string) => void;
@@ -344,6 +358,7 @@ export function editBodyFor(
   const addUniques: NonNullable<EditBody['addUniques']> = [];
   const addIndexes: NonNullable<EditBody['addIndexes']> = [];
   const addForeignKeys: NonNullable<EditBody['addForeignKeys']> = [];
+  const dropUniques: NonNullable<EditBody['dropUniques']> = [];
   for (const table of tables) {
     const spec = manifest.requiredSchema?.tables.find((t) => t.ref === table.ref);
     const id = idOf(model, table.table);
@@ -379,6 +394,13 @@ export function editBodyFor(
         addIndexes.push({ table: id, columns: [...(edit.with ?? []), edit.column], name: edit.name });
         continue;
       }
+      // A set the installed version declared and this one does not: by the name the database keeps it under.
+      if (edit.kind === 'drop-unique') {
+        const columns = [...edit.with, edit.column];
+        const name = liveUniqueName(model, id, columns);
+        if (name !== null) dropUniques.push({ table: id, columns, name });
+        continue;
+      }
       // A set the app declares, by its own name: never merged with a rule on its last column alone.
       if (edit.kind === 'add-unique' && edit.name !== undefined) {
         addUniques.push({ table: id, columns: [...(edit.with ?? []), edit.column], name: edit.name });
@@ -396,6 +418,8 @@ export function editBodyFor(
             : { logicalType: 'varchar', maxLength: Number(width[1]) };
       } else if (edit.kind === 'set-identity') {
         entry.identity = true;
+      } else if (edit.kind === 'drop-not-null') {
+        entry.nullable = true;
       } else {
         entry.enumValues = [...edit.values];
       }
@@ -409,7 +433,23 @@ export function editBodyFor(
     ...(addUniques.length === 0 ? {} : { addUniques }),
     ...(addIndexes.length === 0 ? {} : { addIndexes }),
     ...(addForeignKeys.length === 0 ? {} : { addForeignKeys }),
+    ...(dropUniques.length === 0 ? {} : { dropUniques }),
   };
+}
+
+/**
+ * The name a table keeps a set of columns unique under: its unique
+ * constraint's, else a unique index's (never the key's). Null when the
+ * table keeps no such rule — nothing is then dropped.
+ */
+function liveUniqueName(model: DatabaseModel, tableId: string, columns: readonly string[]): string | null {
+  const table = model.tables.find((t) => t.id === tableId);
+  if (table === undefined) return null;
+  const wanted = [...columns].sort().join('\u0000');
+  const same = (set: readonly string[]) => [...set].sort().join('\u0000') === wanted;
+  const constraint = table.uniques.find((unique) => unique.name !== null && same(unique.columns));
+  if (constraint?.name != null) return constraint.name;
+  return table.indexes.find((index) => index.unique && !index.primary && !index.partial && index.expression === null && same(index.columns))?.name ?? null;
 }
 
 /**
@@ -418,7 +458,7 @@ export function editBodyFor(
  * added, a unique set, an index) comes after, as it may name an added column.
  */
 function changesExistingColumn(kind: InstallTablePlan['edits'][number]['kind']): boolean {
-  return kind === 'widen' || kind === 'set-identity' || kind === 'enum-values';
+  return kind === 'widen' || kind === 'set-identity' || kind === 'enum-values' || kind === 'drop-not-null';
 }
 
 /**
@@ -497,12 +537,16 @@ function editWords(edit: InstallTablePlan['edits'][number]): string {
       return `widen "${edit.column}" from ${edit.from} to ${edit.to}`;
     case 'set-identity':
       return `number "${edit.column}" itself`;
+    case 'drop-not-null':
+      return `let "${edit.column}" be empty`;
     case 'enum-values':
       return `add ${edit.values.map((value) => `"${value}"`).join(', ')} to the values of "${edit.column}"`;
     case 'add-unique':
       return `make "${edit.column}" unique`;
     case 'add-index':
       return `index "${edit.column}"`;
+    case 'drop-unique':
+      return `let "${edit.column}" hold the same value twice for one ${edit.with.map((ref) => `"${ref}"`).join(', ')}`;
     case 'add-link':
       return `link "${edit.column}" to "${edit.to}"`;
     default:
@@ -1170,9 +1214,16 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * the plain names over, dropping the prefix it was checked with. What a
      * running install has made is in its records.
      */
-    const installedHere =
-      likeApp &&
-      (await manifests.list(manifest.kind)).some((m) => m.row.manifestKey === manifest.key && m.row.connectionId === connectionId && m.row.status !== 'installing');
+    const hereRows = likeApp
+      ? (await manifests.list(manifest.kind)).filter((m) => m.row.manifestKey === manifest.key && m.row.connectionId === connectionId && m.row.status !== 'installing')
+      : [];
+    const installedHere = hereRows.length > 0;
+    /*
+     * The version installed here, on an update (the install it moves, when
+     * named): a set of columns it kept unique together that this version no
+     * longer declares comes off the app's own table.
+     */
+    const installedDocument = ((updating === undefined ? hereRows[0] : hereRows.find((m) => m.row.id === updating))?.document ?? null) as Manifest | null;
     /*
      * A FRESH INSTALL OF A PREFIXED VERSION STARTS ON ITS OWN TABLES. The
      * tables an unprefixed version left behind when it was uninstalled (kept,
@@ -1289,6 +1340,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
               shares: answers.shares,
               dialect,
               metaSchema: live?.metaSchema,
+              installed: installedDocument,
             },
           )
         : planInstall(manifest, {
@@ -1386,6 +1438,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const refundAdded = (role: string) => added.refundGrants.some((grant) => grant.role === role);
     const peopleAdded = (role: string) => added.peopleGrants.some((grant) => grant.role === role);
     const leaveReportAdded = (role: string) => added.leaveReportGrants.some((grant) => grant.role === role);
+    const legalAdded = (role: string) => added.legalGrants.some((grant) => grant.role === role);
     const shippingAdded = (role: string, action: string) => added.shippingGrants.some((grant) => grant.role === role && grant.action === action);
     return {
       plan,
@@ -1459,6 +1512,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(peopleGrantsOf(manifest).length === 0 ? {} : { peopleGrants: peopleGrantsOf(manifest).map((grant) => (peopleAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would make the accountant's leave report: said before anyone agrees.
         ...(leaveReportGrantsOf(manifest).length === 0 ? {} : { leaveReportGrants: leaveReportGrantsOf(manifest).map((grant) => (leaveReportAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
+        // The roles that would write and publish the install's legal texts: said before anyone agrees.
+        ...(legalGrantsOf(manifest).length === 0 ? {} : { legalGrants: legalGrantsOf(manifest).map((grant) => (legalAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         ...(shippingGrantsOf(manifest).length === 0 ? {} : { shippingGrants: shippingGrantsOf(manifest).map((grant) => (shippingAdded(grant.role, grant.action) ? { ...grant, added: true as const } : grant)) }),
         // What each role would hold of the tables of the add-ons the app names, once each is there for it: with the columns, cut to the add-on's words.
         ...(roleTables.length === 0 ? {} : { roleTables }),
@@ -1854,6 +1909,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         keepsMoney(manifest),
         // An app whose only entries open tables to forms serves nothing through the public API.
         planned.length > 0,
+        confirmsTicks(manifest),
+        deps.publicAccess?.reach,
       ),
       canGrant: await actor.can(PERMISSIONS.apiKeysManage),
     };
@@ -2766,7 +2823,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     if (installed === undefined) throw new NotFoundError(`"${key}" is not installed.`);
     const from = installed.row.version;
 
-    let stage: 'check' | 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'derived-columns' | 'people-carry' | 'finish' | 'pages' = 'check';
+    let stage: 'check' | 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'retired-columns' | 'derived-columns' | 'people-carry' | 'finish' | 'pages' = 'check';
     let derived: Awaited<ReturnType<typeof fillAddedDerived>> = undefined;
     const stopped = (error: unknown): AppError => {
       const message = error instanceof Error ? error.message : String(error);
@@ -2881,12 +2938,17 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           access.onChange?.();
         }
       }
+      // A column this manifest no longer declares: made optional, and turned into links, once.
+      stage = 'retired-columns';
+      if (connectionId !== null) await retireAdded(manifest, installed.document, connectionId, names, host, actor);
       // What this manifest works out that the one before did not, filled for the rows already there.
       stage = 'derived-columns';
       if (connectionId !== null) derived = await fillAddedDerived(manifest, installed.document, connectionId, userId, names, host);
       // What this version carries over once from what the app kept before the consent log: an old unsubscribe mark, an old tick.
       stage = 'people-carry';
       if (connectionId !== null) await carryAdded(manifest, installed.document, connectionId, names, host);
+      // An earlier version's legal texts, copied once (never stops the apply).
+      await importLegalAdded(manifest, installed.row, names, host);
       stage = 'finish';
       await manifests.setVersion(installed.row.id, { version: to, document: manifest });
       // Over the switches as they stand now, not as they stood when this began: one flipped meanwhile is kept.
@@ -3260,6 +3322,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const userId = actor.id;
     const userLabel = actor.label;
     const source = input.source ?? 'file';
+    // Uploaded bytes the server's operator has not passed are not installed (a project folder's app is the owner's own).
+    if (source !== FOLDER_SOURCE) await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('app', key, version);
 
     if (deps.directoryKeys().includes(key)) {
       throw new ConflictError(
@@ -3356,8 +3420,25 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * the real app (uploaded before the real one was installed) would
      * otherwise take its place here, where the upload's check never ran.
      */
+    /*
+     * AN OWN COPY RUNS ONCE PER SERVER: a detached app, or one whose
+     * customer screens are the owner's build, is the only install of its key
+     * (one bundle per key is served). Installing over that same install is
+     * held to its publisher below; a copy on another database is refused.
+     */
+    const forkedElsewhere = others.find((other) => forkOf(other) !== null);
+    if (forkedElsewhere !== undefined) {
+      const where = (await connectionsRepo(deps.meta, deps.credentialCrypto).findById(forkedElsewhere.row.scopeKey))?.name ?? forkedElsewhere.row.scopeKey;
+      await auditAppEvent('app.verify-refused', { key, version, reason: 'FORKED' }, userId, userLabel, actor.kind);
+      throw new ConflictError(
+        `"${manifest.name}" on ${where} is your own copy, which runs on one database only. Uninstall it there first to install the app again.`,
+        'CONFLICT',
+        { reason: 'FORKED', connectionId: forkedElsewhere.row.scopeKey },
+      );
+    }
     for (const held of [...(prior === undefined ? [] : [prior]), ...others]) {
-      const changed = publisherChangeRefusal(manifest, publisherIdOf(held.document));
+      // A detached copy is held to `local`: the owner's own files go over it, the publisher's never again.
+      const changed = publisherChangeRefusal(manifest, heldPublisherOf(held));
       if (changed !== null) {
         await auditAppEvent('app.verify-refused', { key, version, reason: 'PUBLISHER_CHANGED' }, userId, userLabel, actor.kind);
         throw changed;
@@ -3632,6 +3713,11 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         });
         seeded = { written: rows.written, kept: rows.kept };
       }
+      // Legal texts an earlier copy of the app kept in these tables (an install onto tables kept from before), copied once.
+      if (manifest.kind === 'app' && manifest.legal?.import !== undefined) {
+        const made = await manifests.findById(rowId);
+        if (made !== null) await importLegalAdded(manifest, made.row, tablesPlan?.plan.names, host);
+      }
       // The server's own look and words, when ticked: one transaction, its undo kept with the install.
       stage = 'instance';
       if (input.instance === true) instanceDone = await applyInstanceFor(manifest, rowId, input, userId, host);
@@ -3823,13 +3909,15 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const resumedWider = installed.row.connectionId === null ? [] : await publicWiderOf({ manifest: resumed, connectionId: installed.row.connectionId, names: await appTablesRepo(deps.meta).realNames(installed.row.connectionId, key) });
       refusePublicWider(`"${key}" ${installed.row.version}`, resumedWider, input.body?.publicWider, await actor.can(PERMISSIONS.apiKeysManage));
       if (checkOnly) return null;
-      return writeUpdated(actor, host, input, installed, {
+      const loosened = installed.row.connectionId === null ? [] : await loosenResumed(key, resumed, installed.row.connectionId, installed.row.id, input, actor, host);
+      const finished = await writeUpdated(actor, host, input, installed, {
         manifest: installed.document as Manifest,
         from: unfinished.fromVersion,
         to: installed.row.version,
         fromTables: unfinished.fromTables,
         wider: new Map(resumedWider.map((entry) => [entry.ref, entry.reasons])),
       });
+      return loosened.length === 0 ? finished : { ...finished, loosened };
     }
     if (unfinished !== null && !checkOnly) await updates.finish(installed.row.id);
 
@@ -3842,6 +3930,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         `No newer version of "${key}" than ${from} is staged. Download or upload one first.`,
       );
     }
+    // Uploaded bytes the server's operator has not passed: the version that is live stays live.
+    await (deps.packageReviews ?? NO_PACKAGE_REVIEWS).refuseHeld('app', key, to);
 
     // Re-hash and re-validate, exactly as install does: an update cannot
     // carry past the checks what an install could not.
@@ -3872,7 +3962,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     }
     refusePlannedOnly(manifest, `"${key}"`);
 
-    const changed = publisherChangeRefusal(manifest, publisherIdOf(installed.document));
+    // A detached copy takes no update from its publisher: it is held to `local`, the owner's own files.
+    const changed = publisherChangeRefusal(manifest, heldPublisherOf(installed));
     if (changed !== null) {
       await auditAppEvent('app.verify-refused', { key, version: to, from, reason: 'PUBLISHER_CHANGED' }, userId, userLabel, actor.kind);
       throw changed;
@@ -3956,19 +4047,20 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * before anything moves.
      */
     const newGrants = grantsAdded(installed.document as Manifest | null, manifest);
-    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.shippingGrants.length > 0) && input.body?.roleGrants !== true) {
+    if ((newGrants.privacyGrants.length > 0 || newGrants.addOnGrants.length > 0 || newGrants.refundGrants.length > 0 || newGrants.peopleGrants.length > 0 || newGrants.leaveReportGrants.length > 0 || newGrants.legalGrants.length > 0 || newGrants.shippingGrants.length > 0) && input.body?.roleGrants !== true) {
       const said = [
         ...newGrants.privacyGrants.map((grant) => `"${grant.roleName}" may find, download and erase people's data`),
         ...newGrants.refundGrants.map((grant) => `"${grant.roleName}" may refund the app's online payments`),
         ...newGrants.peopleGrants.map((grant) => `"${grant.roleName}" may invite and suspend the app's staff`),
         ...newGrants.leaveReportGrants.map((grant) => `"${grant.roleName}" may make the accountant's leave report`),
+        ...newGrants.legalGrants.map((grant) => `"${grant.roleName}" may write and publish the app's legal texts`),
         ...newGrants.shippingGrants.map((grant) => `"${grant.roleName}" may ${grant.action === 'book' ? 'buy shipping labels' : grant.action === 'cancel' ? 'ask for a shipping label to be refunded' : 'declare customs'}`),
         ...newGrants.addOnGrants.map((grant) => `"${grant.roleName}" may change the settings of the add-on "${grant.addOn}"`),
       ];
       throw new ValidationFailedError(
         `"${key}" ${to} gives its roles more than ${from} did: ${said.join('; ')}. ` +
           'Check the update and allow it ("roleGrants": true), or keep the running version.',
-        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, shippingGrants: newGrants.shippingGrants },
+        { reason: 'ROLE_GRANTS_ADDED', privacyGrants: newGrants.privacyGrants, addOnGrants: newGrants.addOnGrants, refundGrants: newGrants.refundGrants, peopleGrants: newGrants.peopleGrants, leaveReportGrants: newGrants.leaveReportGrants, legalGrants: newGrants.legalGrants, shippingGrants: newGrants.shippingGrants },
       );
     }
 
@@ -4066,7 +4158,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         attached: [...(addOnsDone?.attached ?? []), ...done.attached],
       };
     };
-    let stage: 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'derived-columns' | 'people-carry' | 'finish' = 'add-ons';
+    let stage: 'add-ons' | 'tables' | 'add-on-updates' | 'public-access' | 'retired-columns' | 'derived-columns' | 'people-carry' | 'finish' = 'add-ons';
     let derived: Awaited<ReturnType<typeof fillAddedDerived>> = undefined;
     try {
       await runSteps(earlySteps);
@@ -4114,6 +4206,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           access.onChange?.();
         }
       }
+      // A column this version no longer declares: made optional, and turned into links, once.
+      stage = 'retired-columns';
+      if (connectionId !== null) await retireAdded(manifest, installed.document, connectionId, names, host, actor);
       // What this version works out that the one before did not, filled for the rows already there.
       stage = 'derived-columns';
       if (connectionId !== null) derived = await fillAddedDerived(manifest, installed.document, connectionId, userId, names, host);
@@ -4255,6 +4350,12 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           seeded = { written: rows.written, kept: rows.kept };
         }
       }
+      /*
+       * An earlier version's legal texts, copied once (never stops the
+       * update). After the starting rows: a table of versions this version
+       * brings holds its rows only from here. A resumed update comes this way.
+       */
+      await importLegalAdded(manifest, installed.row, names, host);
       /*
        * The new version's deployment-wide part, when ticked: written again in
        * one transaction, the first undo kept, and what this version no longer
@@ -4402,8 +4503,10 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const view = await loadSnapshotView(deps.meta, connectionId, { lists: true });
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const currency = async (): Promise<string | null> => (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
-    const fill = await source.db.transaction().execute((trx) =>
-      fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency }),
+    // One transaction, filled whole or not at all; given up in a lock race with the live app's writes (a deadlock), run again.
+    const fill = await retryLockRace(
+      () => source.db.transaction().execute((trx) => fillDerivedColumns({ db: trx, dialect: source.dialect, view, columns, realName: (ref) => real[ref] ?? ref, currency })),
+      { onRetry: (attempt, error) => host.log.info({ app: manifest.key, attempt, err: error }, 'the columns this version works out lost a lock race with a write; filling them again') },
     );
     if (fill.skipped.length > 0) host.log.info({ app: manifest.key, skipped: fill.skipped }, 'columns this version works out, left as they were');
     return { rules, fill };
@@ -4428,6 +4531,118 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
     const result = await carryPeople({ consent: deps.consent, manifest, steps, connectionId, view, db: source.db, dialect: source.dialect, names: real });
     host.log.info({ app: manifest.key, ...result }, 'carried over once: the do-not-email list and the consent columns');
+  }
+
+  /**
+   * AN EARLIER VERSION'S LEGAL TEXTS, COPIED INTO ADMINIUM ONCE PER INSTALL
+   * (`legal/import.ts`): on the install or update whose manifest says where
+   * they were kept, until a done marker says it happened. Never stops what
+   * it runs in: a failure is logged and kept, and the next update tries again.
+   */
+  async function importLegalAdded(manifest: Manifest, row: { id: string; manifestKey: string; instanceSlug: string; connectionId: string | null }, names: Readonly<Record<string, string>> | undefined, host: InstallHost): Promise<void> {
+    if (manifest.kind !== 'app' || manifest.legal?.import === undefined || row.connectionId === null) return;
+    const target = deps.schemaTarget;
+    if (target?.data === undefined) {
+      host.log.warn({ app: manifest.key }, 'the legal texts an earlier version kept were not copied: no database handle is wired into the install here');
+      return;
+    }
+    try {
+      const install = importingInstall(row, manifest, grantKeyOf(row as Parameters<typeof grantKeyOf>[0]));
+      const data = target.data;
+      await importLegalTexts({ meta: deps.meta, data: async (connectionId) => ((await data(connectionId)) as { db: LegalImportDeps['data'] extends (id: string) => Promise<infer Db> ? Db : never }).db, log: host.log }, install, names);
+    } catch (error) {
+      host.log.warn({ app: manifest.key, err: error }, 'the legal texts an earlier version kept were not copied: tried again on the next update');
+    }
+  }
+
+  /**
+   * AN UPDATE FINISHED AGAIN, ON A TABLE STILL HOLDING A COLUMN NOT NULL that
+   * the recorded version requires only on a condition (`requiredWhen`): an
+   * update from before Adminium made such a column optional stopped at its
+   * rules, and finishing it goes straight to them. The column is made
+   * optional first, as the update's tables step now does (`drop-not-null`),
+   * and nothing else is changed: only on a table the app made, as the
+   * update's own plan would. What it made optional (`table.column`, by the
+   * app's names) is logged and said in the reply (`loosened`). A plan that
+   * cannot be made here leaves the finish to say what stops it, as before.
+   */
+  async function loosenResumed(key: string, manifest: Manifest, connectionId: string, installId: string, input: UpdateInput, actor: InstallActor, host: InstallHost): Promise<string[]> {
+    if (manifest.kind !== 'app' || deps.schemaTarget === undefined) return [];
+    const conditional = (manifest.requiredSchema?.tables ?? []).some((table) => table.columns.some((column) => column.nullable === true && column.rules?.requiredWhen !== undefined));
+    if (!conditional) return [];
+    try {
+      const checked = await checkedPlan(key, manifest, connectionId, 'updated', undefined, updateAnswers(input.body), undefined, installId);
+      const loosened = (checked.plan.tables ?? [])
+        .map((table) => ({ ...table, edits: table.edits.filter((edit) => edit.kind === 'drop-not-null') }))
+        .filter((table) => table.edits.length > 0);
+      if (loosened.length === 0) return [];
+      const idOf = (model: DatabaseModel, name: string): string => tableIdIn(model, name);
+      await checked.target.edit(connectionId, (model) => editBodyFor(loosened, manifest, model, idOf, checked.plan.names ?? {}), { superAdmin: await actor.superAdmin(), createdBy: actor.id });
+      const columns = loosened.flatMap((table) => table.edits.map((edit) => `${table.ref}.${edit.column}`));
+      host.log.info({ app: key, columns }, 'an update finished again made the columns it lets be empty optional');
+      return columns;
+    } catch (error) {
+      host.log.warn({ app: key, err: error }, 'the columns an unfinished update lets be empty were left as they were');
+      return [];
+    }
+  }
+
+  /**
+   * THE COLUMNS THIS VERSION RETIRES that the one before did not
+   * (`retired-columns.ts`): made optional, the linked table's rows written
+   * while it is empty, and each row linked by its old value. A stage of an
+   * update or an apply, before the derived columns and before the new
+   * version is recorded; finishing the update again writes nothing twice.
+   */
+  async function retireAdded(manifest: Manifest, previous: unknown, connectionId: string, names: Readonly<Record<string, string>> | undefined, host: InstallHost, actor: InstallActor): Promise<void> {
+    const steps = addedRetirements(previous, manifest);
+    if (steps.length === 0) return;
+    const target = deps.schemaTarget;
+    if (target?.data === undefined) {
+      host.log.warn({ app: manifest.key, retired: steps.length }, 'the columns this version retires were left as they were: no database handle is wired into the install here');
+      return;
+    }
+    // The new version's rules first: the rows written below are checked as a create, by the table's own rules.
+    if (steps.some((step) => step.retired.link?.rows !== undefined)) await writeManifestRules({ meta: deps.meta, manifest, connectionId, createdBy: actor.id, refuse: false });
+    const source = (await target.data(connectionId)) as { db: Parameters<typeof retireColumns>[0]['db']; dialect: Parameters<typeof retireColumns>[0]['dialect'] };
+    const real = names ?? (await appTablesRepo(deps.meta).realNames(connectionId, manifest.key));
+    const superAdmin = await actor.superAdmin();
+    const locale = (await userPrefsRepo(deps.meta).resolve(actor.id)).locale;
+    const result = await retireColumns({
+      steps,
+      view: await loadSnapshotView(deps.meta, connectionId, { lists: true }),
+      db: source.db,
+      dialect: source.dialect,
+      names: real,
+      relax: async (table, column) => {
+        const edit = (model: DatabaseModel): EditBody => {
+          const live = model.tables.find((candidate) => candidate.id === table.id);
+          const kept = live?.columns.find((candidate) => candidate.name === column);
+          if (live === undefined || kept === undefined || kept.nullable || kept.default !== null || live.primaryKey.includes(column)) return { alterColumns: [] };
+          return { alterColumns: [{ table: live.id, column, nullable: true }] };
+        };
+        const plan = await target.planEdit(connectionId, edit, { superAdmin });
+        if (plan.steps.length === 0) return false;
+        if (plan.refusals.length > 0) throw new Error(`"${table.name}.${column}" could not be made optional: ${plan.refusals.map((refusal) => refusal.message).join(' ')}`);
+        await target.edit(connectionId, edit, { superAdmin, createdBy: actor.id });
+        return true;
+      },
+      writeRows: async (table, rows) => {
+        const written = await writeManifestSeeds({
+          meta: deps.meta,
+          manifest: { ...manifest, seeds: [{ table, rows: rows.map((row) => ({ ...row })) }] } as Manifest,
+          names: real,
+          view: await loadSnapshotView(deps.meta, connectionId, { lists: true }),
+          source: source as Parameters<typeof writeManifestSeeds>[0]['source'],
+          actor: actor.id === null ? null : { id: actor.id, label: actor.label },
+          locale,
+          readFile: () => Promise.reject(new Error('the rows a retired column writes are the manifest\'s own: there is no file to read')),
+          only: new Set([table]),
+        });
+        return written.written[table] ?? 0;
+      },
+    });
+    host.log.info({ app: manifest.key, ...result }, 'retired columns: made optional, rows written and links made once');
   }
 
   /** The rules an update wrote before its fill, and those its pages' write wrote after: one count for the reply. */

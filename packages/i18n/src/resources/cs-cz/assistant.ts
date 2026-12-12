@@ -529,5 +529,31 @@ export default {
   "leftOut": {
     "title": "Co jsem vynechal a proč",
     "nothing": "Nic."
+  },
+  "board": {
+    "region": "Změna od Milo",
+    "changed": "Nástěnka změněna",
+    "made": "Vytvořil jsem nástěnku „{board}“.",
+    "did": "{change} na nástěnce {board}.",
+    "madeDetail": "Zpět nástěnku zase odstraní.",
+    "addedDetail": "Přidáno 1 číslo. Nic jiného se nepohnulo.",
+    "undo": "Zpět",
+    "lasts": "Zpět lze použít 24 hodin",
+    "undone": "Vráceno zpět",
+    "refused": "Zpět není možné: nástěnka se mezitím změnila.",
+    "openHistory": "Otevřít historii",
+    "failed": "Zpět se nepodařilo. Zkuste to znovu.",
+    "added": "Přidal jsem „{title}“ na nástěnku {board}.",
+    "change": {
+      "made": "Vytvořil(a) nástěnku",
+      "restoredVersion": "Vrátil dřívější verzi",
+      "period": "Změnil(a) období",
+      "added": "Přidal(a) „{title}“",
+      "removed": "Odebral(a) „{title}“",
+      "movedOne": "Přesunul(a) „{title}“",
+      "moved": "Přesunul(a) {n} čísel",
+      "changedOne": "Změnil(a) „{title}“",
+      "changed": "Změnil(a) nástěnku"
+    }
   }
 } as const;

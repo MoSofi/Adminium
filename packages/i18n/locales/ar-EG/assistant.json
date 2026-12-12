@@ -519,5 +519,31 @@
   "leftOut": {
     "title": "ما الذي تركته، ولماذا",
     "nothing": "لا شيء."
+  },
+  "board": {
+    "region": "تغيير أجراه Milo",
+    "changed": "تغيّرت اللوحة",
+    "made": "أنشأت اللوحة «{board}».",
+    "did": "{change} في {board}.",
+    "madeDetail": "التراجع يزيل اللوحة مرة أخرى.",
+    "addedDetail": "أُضيف رقم واحد. لم يتحرك شيء آخر.",
+    "undo": "تراجع",
+    "lasts": "يبقى التراجع متاحًا 24 ساعة",
+    "undone": "تم التراجع",
+    "refused": "لا يمكن التراجع: تغيّرت اللوحة منذ ذلك الحين.",
+    "openHistory": "افتح السجل",
+    "failed": "لم يتم التراجع. حاول مرة أخرى.",
+    "added": "أضفت «{title}» إلى {board}.",
+    "change": {
+      "made": "أنشأ اللوحة",
+      "restoredVersion": "أعاد إصدارًا سابقًا",
+      "period": "غيّر الفترة",
+      "added": "أضاف «{title}»",
+      "removed": "أزال «{title}»",
+      "movedOne": "نقل «{title}»",
+      "moved": "نقل {n} أرقام",
+      "changedOne": "غيّر «{title}»",
+      "changed": "غيّر اللوحة"
+    }
   }
 }

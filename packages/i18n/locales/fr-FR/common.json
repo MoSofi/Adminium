@@ -143,6 +143,7 @@
     "invoices": "Factures",
     "reportBuilder": "Générateur de rapports",
     "automations": "Automatisations",
+    "translations": "Traductions",
     "workflowLogs": "Journaux des flux",
     "notificationSettings": "Paramètres de notification",
     "scheduledReports": "Rapports planifiés",
@@ -171,7 +172,9 @@
     "teams": "Équipes",
     "otherDatabases": "Autres bases de données",
     "recordKeeping": "Conservation des données",
-    "texts": "SMS"
+    "texts": "SMS",
+    "legalTexts": "Textes juridiques",
+    "analytics": "Analyses"
   },
   "apps": {
     "frame": {
@@ -181,6 +184,7 @@
   "topbar": {
     "search": "Rechercher…",
     "notifications": "Notifications",
+    "notificationsUnread": "Notifications, {count} non lues",
     "notificationsLoading": "Chargement des notifications",
     "notificationsError": "Impossible de charger les notifications.",
     "notificationsEmpty": "Vous êtes à jour.",
@@ -522,38 +526,6 @@
       "saveFailed": "Impossible d’enregistrer cette modification."
     },
     "translations": {
-      "title": "Langues et traductions",
-      "subtitle": "Modifiez n’importe quelle formulation d’Adminium, choisissez les langues proposées et ajoutez les vôtres.",
-      "warning": "Les messages d’erreur et les textes de connexion sont modifiables eux aussi. Ce sont eux que l’on lit quand quelque chose ne va pas : modifiez-les avec précaution.",
-      "editor": {
-        "heading": "Modifier les traductions"
-      },
-      "localeLabel": "Langue",
-      "groupLabel": "Section",
-      "allAreas": "Toutes les sections",
-      "stateLabel": "Afficher",
-      "state": {
-        "all": "Tout",
-        "overridden": "Personnalisés uniquement",
-        "untranslated": "Non traduits uniquement",
-        "stale": "Anglais modifié depuis"
-      },
-      "searchLabel": "Rechercher",
-      "searchPlaceholder": "Clé ou texte anglais",
-      "loading": "Chargement des textes…",
-      "noMatches": "Aucun texte ne correspond à ces filtres.",
-      "count": "{total, plural, one {# texte} other {# textes}}",
-      "badge": {
-        "custom": "Personnalisé",
-        "stale": "Anglais modifié",
-        "a11y": "Nom accessible"
-      },
-      "sourceLabel": "Source anglaise",
-      "valueLabel": "Traduction",
-      "save": "Enregistrer",
-      "saved": "Traduction enregistrée",
-      "resetAction": "Rétablir le texte d’origine",
-      "reset": "Texte d’origine rétabli",
       "locales": {
         "heading": "Langues disponibles",
         "help": "Désactivez une langue pour la retirer de tous les sélecteurs de langue. Les personnes qui l’utilisent déjà la conservent jusqu’à ce qu’elles en choisissent une autre."
@@ -583,6 +555,28 @@
         "arabic": "Arabe",
         "cjk": "Chinois / japonais / coréen",
         "intlHelp": "Les règles de format déterminent le comportement des nombres, des dates et des pluriels. Choisissez la langue la plus proche qui les possède déjà — elle n’a pas à correspondre à votre code de langue."
+      },
+      "legal": {
+        "lockedIn": "Verrouillé en {language}.",
+        "lockedWhy": "Ce sont les textes du kit juridique, vérifiés pour chacune de ses 8 langues. On ne peut pas les modifier ici ; une version du kit juridique les modifie, et les apps les lisent depuis le kit.",
+        "write": "L’écrire…",
+        "writeTitle": "Écrire un texte verrouillé en {language}",
+        "wording": "Formulation juridique",
+        "why": "C’est la formulation de la loi. Le kit juridique la fournit vérifiée en 8 langues ; {language} n’en fait pas partie, vous l’écrivez donc une fois et déclarez en répondre.",
+        "english": "Anglais",
+        "model": "le modèle à suivre",
+        "checked": "vérifié",
+        "whyLocked": "Pourquoi verrouillé",
+        "whyLockedText": "Ce qu’une entreprise doit dire à ses clients, en des termes vérifiés au regard de la loi.",
+        "never": "Remplir avec l’IA n’écrit jamais de textes verrouillés, et Export pour Adminium ne les propose jamais.",
+        "type": "Saisissez cette phrase pour confirmer",
+        "copy": "Copier la phrase",
+        "matches": "Correspond. Enregistrer est activé.",
+        "notYet": "Ne correspond pas encore. Enregistrer reste désactivé jusque-là.",
+        "audit": "Enregistré dans le journal d’audit avec votre nom, l’heure, la phrase et le texte.",
+        "cancel": "Annuler",
+        "save": "Enregistrer le texte verrouillé",
+        "saved": "Texte verrouillé enregistré"
       }
     }
   },
@@ -1004,7 +998,56 @@
         "flagKey": "Colonne de clé",
         "flagValue": "Colonne activé/désactivé"
       },
-      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre."
+      "roleColumnsRequired": "Renseignez chaque colonne obligatoire et ne laissez aucun vide avant une colonne renseignée, car les colonnes sont lues dans l’ordre.",
+      "readKind": "Ce qui est lu",
+      "kind": {
+        "query": "Les lignes de la table",
+        "cohort": "Qui revient (une cohorte)",
+        "funnel": "Jusqu’où vont les lignes (un entonnoir)"
+      },
+      "lossyPeriodBody": "Sa période fixe n’est pas affichée ici et sera perdue si vous enregistrez.",
+      "sectionCohort": "Qui revient",
+      "cohort": {
+        "first": "Première date",
+        "firstHelper": "Chaque ligne rejoint le groupe de la semaine ou du mois de cette date.",
+        "firstRequired": "Choisissez la date à laquelle chaque ligne commence.",
+        "returns": "Revient dans",
+        "returnsHelper": "Une table avec une colonne qui renvoie à ces lignes.",
+        "noReturns": "Aucune table ne renvoie à celle-ci.",
+        "returnsRequired": "Choisissez la table dans laquelle les lignes reviennent.",
+        "returnsPlaceholder": "Choisissez une table…",
+        "link": "Liée par",
+        "linkRequired": "Choisissez la colonne qui renvoie à cette table.",
+        "returnsDate": "Date du retour",
+        "returnsDateRequired": "Choisissez la date à laquelle une ligne est revenue.",
+        "unit": "Grouper par",
+        "periods": "Périodes affichées",
+        "periodsHelper": "De 2 à 12, celle-ci comprise.",
+        "value": "Chaque case affiche",
+        "percent": "La part du groupe",
+        "count": "Combien sont revenus"
+      },
+      "sectionFunnel": "Jusqu’où vont les lignes",
+      "funnel": {
+        "by": "Étapes",
+        "byStages": "Les étapes d’une colonne à choix",
+        "byDates": "Des colonnes de date, dans l’ordre",
+        "stageColumn": "Colonne à choix",
+        "noChoices": "Cette table n’a pas de colonne à choix.",
+        "stageColumnRequired": "Choisissez une colonne à choix.",
+        "steps": "Étapes, dans l’ordre",
+        "stepsHelper": "Une ligne à une étape plus loin compte à chaque étape avant elle.",
+        "stepsRequired": "Choisissez de 2 à 12 étapes.",
+        "dates": "Une ligne a atteint une étape quand sa date et chacune des précédentes sont remplies.",
+        "step": "Étape {n}",
+        "removeStep": "Retirer l’étape {n}",
+        "addStep": "Ajouter une étape",
+        "datesRequired": "Choisissez de 2 à 6 colonnes de date différentes, sans étape vide.",
+        "follows": "Seulement les lignes de la période du tableau",
+        "on": "Période lue sur",
+        "onFirst": "La date de la première étape",
+        "onRequired": "Choisissez la date sur laquelle la période est lue."
+      }
     }
   },
   "setup": {
@@ -1136,8 +1179,11 @@
         "toast": {
           "available": "Une nouvelle version d’Adminium est disponible",
           "view": "Afficher",
+          "downloading": "Téléchargement de la mise à jour en arrière-plan",
           "downloaded": "Mise à jour prête à installer",
-          "restart": "Redémarrer maintenant"
+          "downloadedBody": "Redémarrez Adminium pour terminer la mise à jour.",
+          "restart": "Redémarrer maintenant",
+          "failed": "La mise à jour n’a pas pu être téléchargée"
         }
       },
       "legal": {
@@ -1171,6 +1217,10 @@
       "title": "Mettre en ligne",
       "body": "Faites tourner cette installation à sa propre adresse publique.",
       "cta": "Mettre en ligne…"
+    },
+    "countryCredit": {
+      "before": "Pays des visiteurs :",
+      "after": "({licence}), données de {month}."
     }
   },
   "changelog": {
@@ -1651,7 +1701,8 @@
       "formsLimit": "Un formulaire a atteint sa limite",
       "chatBudget": "Les réponses automatiques d’un chat sont arrêtées pour la journée",
       "chatWaiting": "Un chat du site attend une personne",
-      "chatPaused": "Les nouveaux chats du site ont été mis en pause"
+      "chatPaused": "Les nouveaux chats du site ont été mis en pause",
+      "translationsFilled": "Un remplissage avec l’IA est terminé"
     }
   },
   "theme": {
@@ -2262,6 +2313,10 @@
     "sizeCapLimit": "Limite de {limit} Mo",
     "sizeCapReadOnly": "Lecture seule : la base de données dépasse la limite de l’essai",
     "packageUploads": "Sur cette installation, l’opérateur n’installe les modules et les applications que depuis le catalogue : les envois sont désactivés.",
+    "serverCodeUploads": "Cette installation n’accepte que les paquets envoyés sans code serveur. Ce paquet contient une partie qui s’exécuterait sur le serveur.",
+    "uploadLimit": "Cette installation accepte {limit} envois de paquets par jour, et ils sont épuisés. Réessayez plus tard.",
+    "packageUnderReview": "L’opérateur vérifie ce paquet. Il pourra être installé une fois la vérification réussie ; cela prend en général quelques minutes.",
+    "packageRefused": "La vérification de l’opérateur a refusé ce paquet : {reason}",
     "designerUploads": "L’opérateur a désactivé les envois vers le Designer pour cette installation.",
     "designerCode": "L’opérateur a désactivé le code personnel pour cette installation : le Designer construit uniquement à partir de réglages.",
     "ownBuilds": "L’opérateur a désactivé les builds personnels pour cette installation.",
@@ -2303,6 +2358,247 @@
       "noDatabase": "la base de données n’existe pas",
       "noPermission": "cet identifiant ne peut pas la lire",
       "empty": "elle n’a aucune table"
+    }
+  },
+  "analytics": {
+    "title": "Analyses",
+    "subtitle": "Les chiffres de vos tables et de vos visiteurs, au même endroit.",
+    "tab": {
+      "overview": "Vue d’ensemble",
+      "boards": "Tableaux",
+      "visitors": "Visiteurs"
+    },
+    "period": {
+      "menu": "Période",
+      "today": "Aujourd’hui",
+      "days7": "7 jours",
+      "days30": "30 jours",
+      "month": "Ce mois-ci",
+      "lastMonth": "Le mois dernier",
+      "custom": "Personnalisée…",
+      "customShort": "Personnalisée",
+      "zoneNote": "« Ce mois-ci » est compté dans le fuseau horaire de l’entreprise ({zone}).",
+      "applies": "S’applique à {n} chiffres sur {m}"
+    },
+    "compare": {
+      "label": "Comparer avec :",
+      "menu": "Comparer avec",
+      "prior": "Période précédente",
+      "year": "Même période l’an dernier",
+      "note": "Un chiffre sans données pour la période comparée n’affiche aucune variation plutôt que +100 %."
+    },
+    "custom": {
+      "title": "Période personnalisée",
+      "from": "Du",
+      "to": "Au",
+      "note": "Jusqu’à {n} jours.",
+      "apply": "Appliquer",
+      "order": "Le premier jour doit précéder le dernier.",
+      "future": "Choisissez des jours jusqu’à aujourd’hui.",
+      "long": "Choisissez au plus {n} jours."
+    },
+    "reach": {
+      "title": "Les visiteurs ne peuvent pas encore atteindre ce serveur",
+      "body": "Ce serveur n’a pas d’adresse publique que les visiteurs peuvent ouvrir, donc rien n’est compté. Dès qu’il en aura une, les visites s’afficheront ici en moins d’une minute.",
+      "check": "Les visiteurs peuvent-ils atteindre vos pages publiques ?",
+      "desktopTitle": "Cet ordinateur ne sert pas de pages publiques",
+      "desktopBody": "Adminium Desktop ne fonctionne que sur cet ordinateur : personne de l’extérieur ne peut le visiter et rien n’est compté. Mettez votre application sur un serveur pour compter les visiteurs. Vos tableaux et vos chiffres fonctionnent comme d’habitude.",
+      "desktopLink": "Comment passer sur un serveur"
+    },
+    "overview": {
+      "connection": "Connexion",
+      "automatic": "Un tableau automatique à partir de vos tables",
+      "savedNote": "Enregistré comme tableau",
+      "firstEdit": "Votre première modification l’enregistre comme tableau",
+      "edit": "Modifier le tableau",
+      "saveFailed": "Le tableau n’a pas pu être enregistré. Réessayez.",
+      "visitorsTitle": "Visiteurs",
+      "visitorsWhere": "Votre site et votre boutique",
+      "vsPrior": "par rapport à la période précédente",
+      "vsYear": "par rapport à la même période l’an dernier",
+      "allVisitors": "Tous les visiteurs",
+      "allTime": "Depuis le début (fixe)",
+      "fixedMonths": "{n} derniers mois (fixe)",
+      "fixedDays": "{n} derniers jours (fixe)",
+      "fixedOwn": "Sa propre période (fixe)",
+      "dayOne": {
+        "title": "Le comptage a commencé aujourd’hui.",
+        "body": "Les visites s’affichent ici dès que des personnes ouvrent votre site et votre boutique.",
+        "link": "Vos pages publiques"
+      },
+      "reachable": "Les visiteurs peuvent atteindre ce serveur",
+      "off": {
+        "title": "Le comptage est désactivé.",
+        "ask": "Demandez aux personnes chargées de la confidentialité de l’activer.",
+        "none": "Rien n’est compté sur les visiteurs sur ce serveur.",
+        "turnOn": "Activer dans Suivi"
+      },
+      "held": "Certains chiffres sont masqués, car vous ne pouvez lire qu’une partie des lignes.",
+      "nothing": {
+        "title": "Aucun chiffre à afficher pour l’instant",
+        "body": "Dès qu’une base de données avec des tables que vous pouvez lire est connectée, ses chiffres s’affichent ici."
+      },
+      "none": {
+        "title": "Rien à compter ici pour l’instant",
+        "body": "Cette base de données n’a aucune table avec des dates pour en tirer des chiffres. Les tableaux que vous créez apparaissent dans l’onglet Tableaux."
+      }
+    },
+    "boards": {
+      "figure": "1 chiffre",
+      "figures": "{n} chiffres",
+      "fromApp": "De l’application {app}",
+      "savedFromOverview": "Enregistré depuis la vue d’ensemble le {date}",
+      "edited": "Modifié {when}",
+      "editedBy": "Modifié {when} par {name}",
+      "more": "{name} : plus",
+      "open": "Ouvrir",
+      "edit": "Modifier dans l’éditeur",
+      "toPages": "Déplacer vers Pages",
+      "toAnalytics": "Déplacer vers Analyses",
+      "history": "Historique",
+      "inAnalytics": "Analyses",
+      "inPages": "Pages",
+      "madeHere": "Créé ici",
+      "fromApps": "Des applications",
+      "all": "Tous",
+      "show": "Afficher",
+      "new": "Nouveau tableau",
+      "newNote": "Il s’ouvre dans l’éditeur et reste dans Analyses.",
+      "name": "Nom",
+      "newFailed": "Le tableau n’a pas pu être créé. Réessayez.",
+      "make": "Créer le tableau",
+      "none": "Aucun tableau pour l’instant",
+      "noneBody": "Un tableau est une page de chiffres que vous choisissez. Créez-en un dans l’éditeur, ou modifiez la vue d’ensemble : elle est enregistrée comme votre premier tableau.",
+      "countOne": "1 tableau que vous pouvez ouvrir",
+      "count": "{n} tableaux que vous pouvez ouvrir",
+      "note": "Un tableau est une page de tableau de bord. Il apparaît à un seul endroit du menu : Analyses ou Pages.",
+      "moveFailed": "Le tableau n’a pas pu être déplacé. Réessayez."
+    },
+    "board": {
+      "gone": "Ce tableau n’existe pas",
+      "goneBody": "Il a été supprimé, ou vous ne pouvez pas l’ouvrir.",
+      "back": "Tous les tableaux",
+      "breadcrumb": "Fil d’Ariane",
+      "edit": "Modifier",
+      "menu": "Menu du tableau",
+      "asPage": "Ouvrir comme page",
+      "share": "Partager…",
+      "duplicate": "Dupliquer",
+      "copyName": "{name} (copie)",
+      "shareButton": "Partager"
+    },
+    "history": {
+      "title": "Historique · 10 dernières versions",
+      "made": "A créé le tableau",
+      "period": "A modifié la période",
+      "added": "A ajouté « {title} »",
+      "removed": "A retiré « {title} »",
+      "movedOne": "A déplacé « {title} »",
+      "moved": "A déplacé {n} chiffres",
+      "changedOne": "A modifié « {title} »",
+      "changed": "A modifié le tableau",
+      "someone": "Quelqu’un qui n’est plus là",
+      "milo": "Milo, à la demande de {name}",
+      "none": "Aucune version pour l’instant. Chaque modification du tableau est conservée ici, les 10 dernières.",
+      "restore": "Restaurer",
+      "restored": "Rétabli",
+      "refused": "Impossible de rétablir : le tableau a changé depuis.",
+      "note": "Ouvrir une version l’affiche ; « Restaurer » la remet comme nouvelle version.",
+      "now": "Maintenant",
+      "preview": "Cette version : {list}",
+      "restoredVersion": "A remis une version précédente"
+    },
+    "alert": {
+      "title": "M’alerter",
+      "onOverview": "{figure} · dans la vue d’ensemble",
+      "onBoard": "{figure} · sur {board}",
+      "when": "Prévenez-moi quand",
+      "is": "est",
+      "direction": "Sens",
+      "above": "au-dessus de",
+      "below": "en dessous de",
+      "change": "varie de %",
+      "line": "Seuil",
+      "checked": "Vérifié toutes les",
+      "often": "À quelle fréquence",
+      "every15": "15 minutes",
+      "everyHour": "heures",
+      "everyDay": "jours",
+      "by": "Prévenez-moi par",
+      "notice": "Notification dans Adminium",
+      "email": "E-mail à {email}",
+      "ruleAbove": "Elle se déclenche une fois à chaque franchissement, puis attend que le chiffre repasse sous {line}. 10 alertes par jour au maximum.",
+      "ruleBelow": "Elle se déclenche une fois à chaque franchissement, puis attend que le chiffre repasse au-dessus de {line}. 10 alertes par jour au maximum.",
+      "ruleChange": "Elle se déclenche une fois chaque fois que le chiffre varie de {line} % ou plus par rapport à la période précédente, puis attend qu’il revienne en deçà. 10 alertes par jour au maximum.",
+      "failed": "L’alerte n’a pas pu être enregistrée. Réessayez.",
+      "savedIn": "Enregistrée à votre nom : Analyses › Vos alertes",
+      "save": "Enregistrer l’alerte"
+    },
+    "email": {
+      "title": "Envoyer chaque semaine par e-mail",
+      "from": "{board} · depuis Partager",
+      "every": "Chaque",
+      "at": "À",
+      "period": "Période dans l’e-mail",
+      "sevenDays": "Les 7 jours précédents",
+      "thirtyDays": "Les 30 jours précédents",
+      "monthBefore": "Le mois précédent",
+      "recipients": "Destinataires · personnel avec un compte uniquement",
+      "add": "Ajouter une personne",
+      "addPlaceholder": "Ajouter une personne…",
+      "matches": "Personnes trouvées",
+      "remove": "Retirer {name}",
+      "all": "Voit les {count} chiffres",
+      "some": "{name} verra {shown} chiffres sur {count} — {left} nécessitent des tables que {name} ne peut pas lire",
+      "none": "{name} ne peut lire aucun des {count} chiffres : non envoyé",
+      "noBoard": "{name} ne peut pas ouvrir ce tableau",
+      "gone": "{name} n’a pas de compte actif : non envoyé",
+      "shareWith": "Partager le tableau avec {name}",
+      "preview": "Aperçu",
+      "previewAs": "Aperçu en tant que {name}",
+      "mayNot": "Seule une personne qui gère les rapports planifiés peut lancer un e-mail de tableau.",
+      "note": "Chacun reçoit les chiffres que son propre accès autorise, recalculés à chaque envoi. Une personne qui perd l’accès est ignorée, et vous en êtes informé dans le journal d’exécution.",
+      "theirFigures": "Leurs chiffres sont lus avec leur propre accès au moment de l’envoi.",
+      "leftOut": "Exclus pour vous : {list}. Ils nécessitent des tables que vous ne pouvez pas lire.",
+      "openBoard": "Ouvrir le tableau",
+      "failed": "L’e-mail n’a pas pu être lancé. Réessayez.",
+      "listed": "Apparaît dans les rapports planifiés sous « Tableau · {board} ».",
+      "reportName": "Tableau · {board}",
+      "start": "Commencer l’envoi"
+    },
+    "addTo": {
+      "title": "Ajouter à un tableau",
+      "which": "Quel tableau",
+      "new": "Un nouveau tableau",
+      "none": "Aucun tableau que vous pouvez modifier, et vous ne pouvez pas en créer.",
+      "add": "Ajouter au tableau",
+      "done": "Ajouté en bas du tableau.",
+      "open": "Ouvrir le tableau",
+      "close": "Terminé",
+      "failed": "Le chiffre n’a pas pu être ajouté. Réessayez."
+    },
+    "alerts": {
+      "title": "Vos alertes",
+      "subtitle": "Enregistrées à votre nom. Chacune lit son chiffre avec vos accès.",
+      "above": "Au-dessus de {line}",
+      "below": "En dessous de {line}",
+      "change": "Varie de {line} %",
+      "every15": "vérifiée toutes les 15 minutes",
+      "everyHour": "vérifiée toutes les heures",
+      "everyDay": "vérifiée chaque jour à 09:00",
+      "byBoth": "Notification dans Adminium et e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Notification dans Adminium",
+      "pausedLostRead": "En pause : vous ne pouvez plus lire ce chiffre",
+      "pausedFailures": "En pause : il n’a pas pu être lu 3 fois de suite",
+      "paused": "En pause",
+      "loadFailed": "Vos alertes n’ont pas pu être chargées. Réessayez.",
+      "none": "Aucune alerte pour l’instant. Pour en créer une, choisissez M’alerter dans le menu ⋯ d’un chiffre.",
+      "never": "Ne vous a pas encore prévenu",
+      "lastFired": "Dernière alerte : {when}",
+      "deleteLabel": "Supprimer l’alerte « {figure} »",
+      "delete": "Supprimer",
+      "deleteFailed": "L’alerte n’a pas pu être supprimée. Réessayez."
     }
   }
 }

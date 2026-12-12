@@ -50,6 +50,33 @@ describe('extractBindings', () => {
     expect(invalid.has('w3')).toBe(true);
   });
 
+  it('sets a binding a newer build wrote apart, unread: "Update to see this figure", not an error', () => {
+    const page = makeDashboardEnvelope();
+    const layout = page.config['layout'] as { items: Array<{ i: string; config: Record<string, unknown> }> };
+    const first = layout.items[0] as { config: Record<string, unknown> };
+    layout.items.push({ ...(first as object), i: 'w4', config: { binding: { ...(first.config['binding'] as object), v: 3 } } } as never);
+    layout.items.push({ ...(first as object), i: 'w5', config: { binding: { ...(first.config['binding'] as object), v: 2 } } } as never);
+
+    const { requests, invalid, tooNew } = extractBindings(page);
+    expect([...tooNew]).toEqual(['w4']);
+    expect(invalid.has('w4')).toBe(false);
+    expect(requests.map((request) => request.instanceId)).toEqual(['w1', 'w2', 'w5']);
+  });
+
+  it('reads an Insights card bound to nothing from its own board, and leaves one with a binding of its own as it is', () => {
+    const page = makeDashboardEnvelope();
+    const layout = page.config['layout'] as { items: Array<{ i: string; widget: string; config: Record<string, unknown> }> };
+    const first = layout.items[0] as { config: Record<string, unknown> };
+    layout.items.push({ ...(first as object), i: 'w6', widget: 'auto-insights', config: { title: 'Insights' } } as never);
+    layout.items.push({ ...(first as object), i: 'w7', widget: 'auto-insights', config: { binding: first.config['binding'] } } as never);
+    layout.items.push({ ...(first as object), i: 'w8', widget: 'kpi-card', config: { title: 'Demo' } } as never);
+
+    const { requests } = extractBindings(page);
+    expect(requests.map((request) => request.instanceId)).toEqual(['w1', 'w2', 'w6', 'w7']);
+    expect(requests[2]?.descriptor).toMatchObject({ kind: 'insights', shape: 'record-list', insights: { page: 'page_overview' } });
+    expect(requests[3]?.descriptor.kind).toBe('table-query');
+  });
+
   it('returns nothing for non-dashboard documents', () => {
     expect(extractBindings(makeCrudEnvelope()).requests).toHaveLength(0);
   });

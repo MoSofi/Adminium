@@ -26,6 +26,7 @@
  * business, and it keeps working while public pages are hidden. Every request
  * still runs as nobody (`../x-door/stranger.ts`).
  */
+import { offeredLanguages, pickOffered, publicI18n } from '../../i18n/public-words.js';
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -50,7 +51,8 @@ const PAGE_WORDS: XPageWords = {
 };
 
 const token = z.string().min(32).max(128);
-const openBody = z.object({ token }).strict();
+/** `languages`: the reader's languages, first wanted first; the answer then names the one the page is drawn in, with its words. */
+const openBody = z.object({ token, languages: z.array(z.string().max(35)).max(12).optional() }).strict();
 const startBody = z.object({ token, provider: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/) }).strict();
 const completeBody = z
   .object({
@@ -141,7 +143,20 @@ export function connectDoorRoutes(deps: ConnectDoorDeps): FastifyPluginAsync {
       if (!sameSite(request) || !(await open(request))) return unavailable(reply);
       const opened = await accounts.open(request.body.token);
       if (opened === null) return unavailable(reply);
-      return { business: opened.business, contact: opened.contact, person: opened.person, address: opened.address, sentBy: opened.sentBy, calendar: opened.calendar, purpose: opened.link.purpose, providers: opened.providers };
+      const asked = request.body.languages;
+      const language = asked === undefined ? null : pickOffered(await offeredLanguages(meta), asked);
+      return {
+        business: opened.business,
+        contact: opened.contact,
+        person: opened.person,
+        address: opened.address,
+        sentBy: opened.sentBy,
+        calendar: opened.calendar,
+        purpose: opened.link.purpose,
+        providers: opened.providers,
+        // The language the page is drawn in, with the words people changed for it, and this server's languages.
+        ...(language === null ? {} : { language, ...(await publicI18n(meta, language, ['x', 'xConnect'])) }),
+      };
     });
 
     app.post('/x/connect/api/start', { config: { rateLimitBucket: 'connect-door', csrf: 'exempt', audit }, schema: { hide: true, body: startBody } }, async (request, reply) => {

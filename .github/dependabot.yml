@@ -40,6 +40,35 @@ updates:
       # them deliberately, re-measure, and click the ratchet if it fits.
       - dependency-name: '@radix-ui/*'
 
+      # i18next 27 puts the dashboard entry at 256.9 KiB gz against the 254.9
+      # ratchet: +2.0 KiB, measured by CI on PR #146 (2026-12-07). Every job that
+      # builds the dashboard went red on that alone. Take it deliberately, with
+      # something lazy-loaded to make the room.
+      - dependency-name: 'i18next'
+        update-types: ['version-update:semver-major']
+
+      # React 19.3 adds 8,679 bytes gz to the entry, all of it react-dom
+      # (56,755 -> 65,434), attributed by source map against main on
+      # 2026-12-07. Main had 666 bytes of room. Patches still come in; take the
+      # minor once something is lazy-loaded to make room. The types move with
+      # the runtime. The add-on runtime's REACT_EXPORTS / REACT_DOM_EXPORTS
+      # (packages/add-on-contracts) then gain ViewTransition, addTransitionType
+      # and react-dom's `browser`, with their shims.
+      - dependency-name: 'react'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: 'react-dom'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@types/react'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@types/react-dom'
+        update-types: ['version-update:semver-minor']
+
+      # tailwind-merge 3.7 adds 571 bytes gz to the entry (8,999 -> 9,570),
+      # measured the same way, which would leave under 100 bytes of room. Same
+      # remedy as React above.
+      - dependency-name: 'tailwind-merge'
+        update-types: ['version-update:semver-minor']
+
       # ── Blocked on a toolchain that has no stable release ──────────────────
       #
       # Vite 8 cannot land: vitest 3 pins vite ^5||^6||^7 (first accepting 8 at
@@ -115,6 +144,15 @@ updates:
       # workspace shares. Its own change, with its own verification.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+
+      # The desktop app carries its own npm, pinned exactly (apps/desktop
+      # package.json), and runs it to install packages. The version is named in
+      # apps/desktop/src/main/programs.test.ts and in
+      # resources/THIRD-PARTY-NOTICES.txt, so a bump is a hand change to all
+      # three, checked against the Node inside the Electron the app ships. PR
+      # #147 (npm 12) failed exactly those two checks. Security updates still
+      # open regardless of this hold.
+      - dependency-name: 'npm'
 
   - package-ecosystem: github-actions
     directory: /

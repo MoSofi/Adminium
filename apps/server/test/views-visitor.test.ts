@@ -16,8 +16,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteMetaDb, firstRun, settingsRepo, visitorsRepo, type MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../src/consent/keys.js';
+import { withLevel, writeTracking } from '../src/views/tracking.js';
 
+import type { SurfaceSettings } from '../src/surfaces/settings.js';
 import {
+  appSurfaceHost,
   bannerLocaleOf,
   bannerWords,
   BANNER_DEFAULT,
@@ -43,6 +46,37 @@ import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
 const T0 = Date.UTC(2026, 10, 18, 10, 0, 0);
 const WORDING = `w-${'0123456789ab'.repeat(2)}`;
+
+describe('the host of an app\'s or a site\'s own customer side', () => {
+  const settings: SurfaceSettings = {
+    apps: { shop: { customerSurfaces: [{ id: 'main' }, { id: 'trade' }] } } as never,
+    domains: {
+      'shop.example': { appKey: 'shop', side: 'customer' },
+      'trade.shop.example': { appKey: 'shop', side: 'customer', surface: 'trade' },
+      'old.shop.example': { appKey: 'shop', side: 'customer', surface: 'closed' },
+      'staff.shop.example': { appKey: 'shop', side: 'staff' },
+      'bakery.example': { appKey: 'bakery', side: 'customer' },
+    },
+    statuses: {},
+  };
+
+  it('is a host mapped to a customer surface the app still has, for that app\'s door or its site\'s', () => {
+    expect(appSurfaceHost(settings, 'app:shop', 'shop.example')).toBe(true);
+    expect(appSurfaceHost(settings, 'app:shop', 'Trade.Shop.Example:443')).toBe(true);
+    expect(appSurfaceHost(settings, 'site:bakery', 'bakery.example')).toBe(true);
+  });
+
+  it('is never another app\'s host, a staff side, a surface gone, an unmapped host, or another kind of door', () => {
+    expect(appSurfaceHost(settings, 'app:shop', 'bakery.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'site:shop', 'staff.shop.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'app:shop', 'old.shop.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'app:shop', 'elsewhere.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'pages', 'shop.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'forms', 'shop.example')).toBe(false);
+    expect(appSurfaceHost(settings, 'app:shop', undefined)).toBe(false);
+    expect(appSurfaceHost(null, 'app:shop', 'shop.example')).toBe(false);
+  });
+});
 
 describe('the visitor\'s cookie and banner', () => {
   let meta: MetaDb;
@@ -156,7 +190,7 @@ for (const engine of META_ENGINES) {
       handle = await engine.make();
       at = T0;
       // "Per visitor" switched on a moment before.
-      await settingsRepo(handle.meta).set('privacy.tracking', 'visitor', { updatedBy: null, at: T0 - 60_000 });
+      await writeTracking(handle.meta, withLevel(await settingsRepo(handle.meta).get('analytics.tracking'), 'visitor'), { by: null, at: T0 - 60_000 });
     });
     afterEach(async () => {
       await handle.destroy();

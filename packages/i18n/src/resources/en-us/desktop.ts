@@ -124,7 +124,7 @@ export default {
       "line": "You can make a new project in a folder inside it.",
       "another": "Choose another folder",
       "make": "Make a new project here",
-      "template": "This folder holds a site template. The new project is made inside it, and the template is copied in. This folder’s own files are not changed."
+      "template": "This folder holds an HTML site. The new project is made inside it, and the site is copied in. This folder’s own files are not changed."
     }
   },
   "key": {
@@ -183,7 +183,11 @@ export default {
       "line": "It was last opened with Adminium ‹{last}›. This computer has ‹{here}›.",
       "lineUnknown": "It was last opened with a newer Adminium. This computer has ‹{here}›.",
       "update": "Update Adminium",
-      "looking": "Looking for a newer Adminium. It is offered here when it is found.",
+      "checking": "Looking for a newer Adminium. The answer opens in a window of its own.",
+      "downloading": "Downloading the newer Adminium… {percent}%",
+      "ready": "The newer Adminium is downloaded. Restart to start using it.",
+      "restart": "Restart now",
+      "failed": "The newer Adminium could not be downloaded. Try again, or get it from adminium.dev.",
       "cannot": "This copy of Adminium does not update itself. Get the newest one from adminium.dev."
     },
     "running": {
@@ -265,7 +269,13 @@ export default {
     "updateRestart": "Restart Now",
     "updateErrorTitle": "Couldn’t check for updates",
     "updateErrorDetail": "Check your internet connection and try again.",
-    "updateDownloadFailedTitle": "The update couldn’t be downloaded"
+    "updateDownloadFailedTitle": "The update couldn’t be downloaded",
+    "remixTitle": "Remix {template} by {author}?",
+    "remixDetail": "Published by {author}, reviewed and approved by Adminium. The remix is a copy of your own in this project.",
+    "remixYes": "Remix",
+    "remixNo": "Cancel",
+    "remixFailedTitle": "The template couldn’t be opened",
+    "remixOpenProject": "Open a project in Adminium Designer, then open the link again."
   },
   "export": {
     "pick": "Open a project",

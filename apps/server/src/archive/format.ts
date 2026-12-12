@@ -32,7 +32,8 @@ import { z } from 'zod';
 
 import { LIVE_APPS_ID_FILE } from '../designer/live.js';
 
-export const ARCHIVE_FORMAT_VERSION = 1;
+/** 2: a full archive may carry add-ons made here (`carried`). A version 1 archive reads as before. */
+export const ARCHIVE_FORMAT_VERSION = 2;
 
 export const ARCHIVE_ROOT = 'adminium-archive';
 export const ARCHIVE_MANIFEST = `${ARCHIVE_ROOT}/manifest.json`;
@@ -41,6 +42,12 @@ export const ARCHIVE_META_DIR = `${ARCHIVE_ROOT}/meta`;
 export const ARCHIVE_FILES_DIR = `${ARCHIVE_ROOT}/files`;
 export const ARCHIVE_DATABASES_DIR = `${ARCHIVE_ROOT}/databases`;
 export const ARCHIVE_PROJECT_DIR = `${ARCHIVE_ROOT}/project`;
+export const ARCHIVE_PACKAGES_DIR = `${ARCHIVE_ROOT}/packages`;
+
+/** A carried package's key, version and file paths: the store's own grammar, nothing that climbs out. */
+export const CARRIED_KEY_RE = /^[a-z][a-z0-9-]{1,79}$/;
+export const CARRIED_VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+export const CARRIED_PATH_RE = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}){0,7}$/;
 
 /** `adminium-archive-YYYYMMDD-HHMMSS.zip`, in UTC. */
 export function archiveFileName(at: number, kind: ArchiveKind = 'full'): string {
@@ -125,6 +132,15 @@ export const archiveManifestSchema = z.strictObject({
       source: z.string().max(32),
     }),
   ),
+  /**
+   * Add-ons made here (the publisher `local`), carried whole in a full archive:
+   * `packages/<key>/<version>/<file>` and `packages/<key>/<version>.pin.json`.
+   * Absent from a version 1 archive.
+   */
+  carried: z
+    .array(z.strictObject({ key: z.string().regex(CARRIED_KEY_RE), version: z.string().regex(CARRIED_VERSION_RE), files: z.array(z.string().regex(CARRIED_PATH_RE)).max(2048) }))
+    .max(500)
+    .default([]),
   /** What the writer left out on purpose, in words, for the person reading the manifest. */
   leftOut: z.array(z.string().max(300)).max(200),
   entries: z.array(archiveEntrySchema),

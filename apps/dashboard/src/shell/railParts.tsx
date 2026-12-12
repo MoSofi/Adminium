@@ -11,10 +11,12 @@ import {
   Archive,
   Bell,
   CalendarClock,
+  ChartColumn,
   Download,
   ExternalLink,
   FileChartColumn,
   History,
+  Languages,
   Mail,
   Package,
   Paperclip,
@@ -35,6 +37,7 @@ import {
   addOnNavOf,
   addOnPageAddress,
   appSectionsOf,
+  hasBoard,
   holdsSystemAction,
   hostedAppsOf,
   type AddOnNavPage,
@@ -109,6 +112,13 @@ export interface PlatformNavLink {
   exports?: true;
   /** Offered to whoever reads customers' texts: the console-wide keys, or one app's by an app role (`textApps`). */
   texts?: true;
+  /**
+   * Offered to a shop owner whose app role writes one install's legal texts (`legalApps`) and who has no
+   * Server settings to find them in; the privacy action's holders open Legal texts from Server settings.
+   */
+  legal?: true;
+  /** Offered to whoever may open a board or holds `analytics.view`: the Analytics place. */
+  analytics?: true;
 }
 
 export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly PlatformNavLink[] }> = [
@@ -147,6 +157,8 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
        * is Scheduled Reports in the `account` group below.
        */
       { to: '/report-builder', labelKey: 'nav.reportBuilder', fallback: 'Report builder', icon: FileChartColumn, adminOnly: true },
+      // The Analytics place: every board this person may open, and visitors for who may see them.
+      { to: '/analytics', labelKey: 'nav.analytics', fallback: 'Analytics', icon: ChartColumn, analytics: true },
       /*
        * The comp's two adjacent Library rows (Automation Rules 370, Workflow
        * Logs 176). `adminOnly` gates DISCOVERY; the routes themselves are
@@ -201,6 +213,10 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
       },
       // Customers' texts: the Texts page, where a desk given one app's conversations reads and answers them.
       { to: '/studio/texts', labelKey: 'nav.texts', fallback: 'Texts', icon: MessageSquareText, texts: true },
+      // The legal texts an app's customers read, for a shop owner's role that writes its own install's.
+      { to: '/studio/legal', labelKey: 'nav.legalTexts', fallback: 'Legal texts', icon: ScrollText, legal: true },
+      // Studio › Translations: every package's words per language, for whoever holds the grant.
+      { to: '/studio/translations', labelKey: 'nav.translations', fallback: 'Translations', icon: Languages, requires: 'translations.manage' },
     ],
   },
   {
@@ -585,7 +601,11 @@ export function useRailRows(bootstrap: BootstrapData) {
   const admin = hasStudioAccess(bootstrap.roles);
   const platformLinksFor = (group: NavGroupKey): readonly PlatformNavLink[] =>
     (PLATFORM_NAV.find((entry) => entry.group === group)?.links ?? []).filter((link) =>
-      link.texts === true
+      link.analytics === true
+        ? holdsSystemAction(bootstrap, 'analytics.view') || hasBoard(bootstrap)
+        : link.legal === true
+        ? !holdsSystemAction(bootstrap, 'privacy.manage') && (bootstrap.legalApps?.length ?? 0) > 0
+        : link.texts === true
         ? holdsSystemAction(bootstrap, 'texts.read') || holdsSystemAction(bootstrap, 'texts.reply') || (bootstrap.textApps?.length ?? 0) > 0
         : link.requires !== undefined
         ? (typeof link.requires === 'string' ? [link.requires] : link.requires).some((key) => holdsSystemAction(bootstrap, key))

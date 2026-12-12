@@ -353,6 +353,7 @@ export const ADD_ON_APP_EXPORTS = [
   'CurrentWorkspaceChip',
   'DocumentPaymentPanel',
   'HiddenHereNote',
+  'LandingCanvas',
   'PageActions',
   'PageSurface',
   'ShownInChips',

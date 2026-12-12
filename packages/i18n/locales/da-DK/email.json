@@ -870,6 +870,16 @@
     "notice": "Hvis du ikke har bedt om det, kan du se bort fra denne e-mail: ingen kan logge ind uden den.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation til en butik",
+    "subject": "Du er inviteret til {surfaceName}",
+    "preheader": "Linket virker én gang i {days} dage.",
+    "heading": "Du er inviteret til {surfaceName}",
+    "intro": "{appName} har åbnet denne butik for dig. Tryk på knappen for at logge ind. Linket virker én gang i {days} dage.",
+    "action": "Åbn butikken",
+    "notice": "Hvis du ikke ventede dette, kan du se bort fra denne e-mail.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Oplysninger slettet",
     "subject": "Dine oplysninger hos {appName} er slettet",
@@ -1190,5 +1200,21 @@
   },
   "leaveFeed": {
     "away": "Fraværende"
+  },
+  "boardEmail": {
+    "name": "Tavle på e-mail",
+    "subject": "{board}: tallene",
+    "preheader": "Tallene fra {board} i {appName}, sådan som du må se dem",
+    "intro": "Hej {name}, her er tallene fra {board}.",
+    "button": "Åbn tavlen",
+    "footer": "Du modtager denne e-mail, fordi {sender} har sat {appName} til at sende dig denne tavle. Bed dem om at stoppe den.",
+    "leftOut": "Ikke vist for dig: {names}.",
+    "none": "Ingen af tavlens tal kan vises for dig."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} udfyldt på {language}",
+    "failedTitle": "Udfyldning af {name} på {language} mislykkedes",
+    "stoppedTitle": "Udfyldning af {name} på {language} stoppede",
+    "body": "{written} af {total} ord skrevet · {needYou} venter på dig · {failed} mislykkedes"
   }
 }

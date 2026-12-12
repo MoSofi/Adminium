@@ -89,6 +89,39 @@ export interface AdminiumHoldsTable {
   liftedAt: number | null;
 }
 
+/** A landing page's version 1 copy, kept when its install's pages moved to the site format (0162). */
+export interface AdminiumLandingV1Table {
+  id: string;
+  /** The landing pages add-on's install (`adminium_manifests.id`). */
+  installId: string;
+  /** The page row's key, as text. */
+  rowKey: string;
+  /** The draft and the published copy as they were stored, as JSON text; null where the row held none. */
+  draft: string | null;
+  published: string | null;
+  copiedAt: number;
+}
+
+/** A package's bytes as told to the server's operator, and the operator's verdict on them (0156). */
+export interface AdminiumPackageReviewsTable {
+  id: string;
+  /** `add-on` | `app`. */
+  kind: string;
+  packageKey: string;
+  version: string;
+  /** `sha512-<base64>` of the package's tarball: the verdict covers these bytes only. */
+  sha512: string;
+  /** `pending` | `passed` | `refused`. */
+  state: string;
+  /** `upload` | `installed` (an install found at start with no verdict: restored, put back, or from before the switch). */
+  source: string;
+  /** The operator's words on a refusal. */
+  reason: string | null;
+  uploadedBy: string | null;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
 /** The held person's row keys, as last read from the source database (0151). */
 export interface AdminiumHoldKeysTable {
   holdId: string;
@@ -538,6 +571,8 @@ export interface AdminiumPagesTable {
   createdBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
+  /** Where a board shows: NULL (its menu group), `analytics` or `overview` (0172). */
+  place: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** saved filters/layouts. NULL user_id = shared workspace view. */
@@ -723,6 +758,10 @@ export interface AdminiumAutomationsTable {
   module: string | null;
   /** A fingerprint of what was written for the manifest: a rule that no longer matches it was edited (0051). */
   contentHash: string | null;
+  /** A figure rule's side of its line (`above`, `below`; `''` before its first read), compared and set (0163). */
+  figureSide: ColumnType<string, string | undefined, string>;
+  /** What a figure rule last read (`AutomationFigureState`); NULL for every other rule (0163). */
+  figureState: ColumnType<JsonColumn | null, JsonColumn | null | undefined, JsonColumn | null>;
   createdAt: Ts;
   updatedAt: Ts;
 }
@@ -759,6 +798,10 @@ export interface AdminiumScheduledReportsTable {
   recipients: JsonColumn;
   /** pdf | png */
   format: string;
+  /** `table` (a data snapshot) | `board` (the board email, 0166). */
+  kind: ColumnType<string, string | undefined, string>;
+  /** What a board email carries (`ReportBoardOptions`); NULL on a table report (0166). */
+  boardOptions: JsonColumn | null;
   enabled: BoolColumn;
   lastRunAt: Ts | null;
   nextRunAt: Ts | null;
@@ -1110,6 +1153,8 @@ export interface AdminiumLocalesTable {
   /** Real BCP-47 tag a custom locale borrows Intl behaviour from. */
   intlTag: string | null;
   pluralCategories: JsonColumn | null;
+  /** A model's unapproved drafts are shown to customers in this language. */
+  aiDrafts: ColumnType<boolean | 0 | 1, boolean | 0 | 1 | undefined, boolean | 0 | 1>;
   updatedBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
@@ -1120,18 +1165,64 @@ export interface AdminiumLocalesTable {
  * namespace, key). No row = built-in; row with text = override; row
  * with '' = deliberately blank.
  */
+/** A string column with a default in the database: optional on insert. */
+export type DefaultedString = ColumnType<string, string | undefined, string>;
+
 export interface AdminiumTranslationsTable {
   id: Id;
-  /** Reserved for a possible per-app string set; always 'workspace' in v1. */
-  scope: string;
+  /** Whose words: `workspace` (the core), `app:<key>`, `addon:<key>`, `skin:<key>`, `kit:legal`. */
+  scope: DefaultedString;
+  /** The install's grant key (`shop`, `shop~b`); `''` is every install, and every core word. */
+  install: DefaultedString;
   locale: string;
   namespace: string;
   key: string;
   value: string;
   /** en-US source this override was authored against (staleness badge). */
   sourceText: string | null;
+  /** Who wrote it: `person`, `ai`, `import`, `accepted`, `instance`. */
+  origin: DefaultedString;
+  /** The fill run that wrote it; null for every other writer. */
+  runId: Id | null;
+  approvedBy: Id | null;
+  approvedAt: Ts | null;
+  /** When an update of the package stopped using the key. */
+  unusedSince: Ts | null;
   updatedBy: Id | null;
   createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One fill of one language of one package by a model. */
+export interface AdminiumTranslationRunsTable {
+  id: Id;
+  scope: string;
+  install: string;
+  locale: string;
+  connectionId: Id | null;
+  model: string | null;
+  capTokens: number;
+  reservedTokens: number;
+  spentIn: number;
+  spentOut: number;
+  /** `queued`, `running`, `paused`, `done`, `cancelled`, `failed`. */
+  status: string;
+  failedKeys: JsonColumn | null;
+  startedBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+  finishedAt: Ts | null;
+  /** The batch job at the head of the run's chain: only it may work on the run. */
+  jobId: Id | null;
+  /** The run's working state (words to fill, written, needing a person, terms); read and written whole. */
+  detail: JsonColumn | null;
+}
+
+/** A package's words: the version a browser caches them by, and how long they are kept after its last install. */
+export interface AdminiumTranslationScopesTable {
+  scope: string;
+  version: number;
+  keptUntil: Ts | null;
   updatedAt: Ts;
 }
 
@@ -1224,6 +1315,13 @@ export interface AdminiumManifestsTable {
   installedBy: Id | null;
   installedAt: Ts;
   updatedAt: Ts;
+  /**
+   * The owner's own copy (wave 0159): `{ app?, customer? }`, each saying who
+   * made it, when and from which version, and for the customer screens the
+   * build that serves them. Null while the install follows its publisher.
+   * Read with `readAppFork`.
+   */
+  fork: ColumnType<unknown, string | null | undefined, string | null>;
 }
 
 /**
@@ -1537,6 +1635,32 @@ export interface AdminiumPublicSessionsTable {
   endedAt: Ts | null;
   /** `elsewhere` | `forgotten`, with `endedAt`. */
   endedReason: string | null;
+  /** The customer surface it was opened on (wave 0157); null is surface one, `main`. */
+  surface?: string | null;
+}
+
+/** The customer surface a row was made through (wave 0158), when not surface one. */
+export interface AdminiumRowSurfacesTable {
+  connectionId: Id;
+  tableRef: string;
+  rowKey: string;
+  surface: string;
+  createdAt: Ts;
+}
+
+/**
+ * One address invited to a customer surface's group (wave 0157), per install.
+ * `addressHash` is the keyed hash a customer's session carries once it proved
+ * that mailbox; the public API reads it on every request of a group's surface.
+ */
+export interface AdminiumSurfaceMembersTable {
+  id: Id;
+  installId: Id;
+  surface: string;
+  addressHash: string;
+  email: string;
+  invitedBy: Id | null;
+  invitedAt: Ts;
 }
 
 /**
@@ -1635,6 +1759,8 @@ export interface AdminiumPublicChallengesTable {
   clearedAt: Ts | null;
   /** A sign-in link's token, as its SHA-256 (wave 0044); NULL for a code alone. */
   tokenHash: string | null;
+  /** The customer surface a sign-in link was asked for (wave 0157); null is surface one, `main`. */
+  surface?: string | null;
 }
 
 /** An installed app's outbox (wave 0042), its table names made real. */
@@ -2126,6 +2252,111 @@ export interface AdminiumConsentLogTable {
   userAgent: string | null;
   at: Ts;
   confirmedAt: Ts | null;
+}
+
+/**
+ * One scope of legal texts (0161): `'server'`, or an install's own (its id).
+ * `installId` is the link to the install, set null when it is uninstalled;
+ * the row keeps its app key, address and database. `identity` is the
+ * business the install's customers read (name, address, e-mail, and what a
+ * regulated trade adds).
+ */
+export interface AdminiumLegalSourcesTable {
+  scope: string;
+  installId: Id | null;
+  appKey: string | null;
+  address: string | null;
+  connectionId: string | null;
+  identity: JsonColumn | null;
+  identityUpdatedAt: Ts | null;
+  identityUpdatedBy: Id | null;
+  createdAt: Ts;
+}
+
+/** The text being written for one scope and kind (0161), and an install's "use this server's text" switch for it. */
+export interface AdminiumLegalDraftsTable {
+  scope: string;
+  kind: string;
+  body: string | null;
+  followsServer: BoolColumn;
+  updatedAt: Ts;
+  updatedBy: Id | null;
+  updatedByName: string | null;
+}
+
+/** A published, locked set of a scope's legal texts (0161): one number per scope, gapless. */
+export interface AdminiumLegalVersionsTable {
+  id: Id;
+  scope: string;
+  number: number;
+  /** `publish` | `server` (the server's text copied in) | `follow` | `import`. */
+  cause: string;
+  publishedAt: Ts;
+  publishedBy: Id | null;
+  publishedByName: string | null;
+}
+
+/** One kind's text in a published version (0161); a text copied from the server names the server's version. */
+export interface AdminiumLegalTextsTable {
+  versionId: Id;
+  kind: string;
+  body: string;
+  fromServerNumber: number | null;
+}
+
+/** Whether an install's earlier legal texts were copied into Adminium (0161): one row per install, tried again until done. */
+export interface AdminiumLegalImportsTable {
+  installId: Id;
+  /** `settings` | `versions`. */
+  source: string;
+  /** `done` | `failed`. */
+  state: string;
+  /** `published` | `drafts` | `nothing`, once done. */
+  outcome: string | null;
+  versions: number;
+  error: string | null;
+  triedAt: Ts;
+  doneAt: Ts | null;
+}
+
+/** How many messages of a capped producer one install let go on one day (0161). */
+export interface AdminiumOutboxDayCountsTable {
+  manifestId: Id;
+  kind: string;
+  /** `YYYY-MM-DD` on the venue's clock. */
+  day: string;
+  amount: number;
+}
+
+/**
+ * A public tick waiting for its confirmation (0155): whose it is, what the
+ * log keeps once it is confirmed (the tick's own words, address and browser),
+ * and the click's moment and browser.
+ */
+export interface AdminiumConsentConfirmationsTable {
+  id: Id;
+  connectionId: Id;
+  personTable: string;
+  personKey: string;
+  addressHash: string;
+  keyVersion: number;
+  purpose: string;
+  entryTable: string | null;
+  entryKey: string | null;
+  entryColumn: string | null;
+  detail: string | null;
+  wording: string;
+  wordingVersion: string;
+  language: string;
+  ip: string | null;
+  userAgent: string | null;
+  /** `waiting` (made, no mail yet) | `sent` | `confirmed` | `void`. */
+  state: string;
+  tickedAt: Ts;
+  sentAt: Ts | null;
+  confirmedAt: Ts | null;
+  confirmedIp: string | null;
+  confirmedUserAgent: string | null;
 }
 
 // wave 0066 — the stop list
@@ -2803,6 +3034,127 @@ export interface AdminiumViewDaysTable {
   views: number;
 }
 
+/** Wave 0169 — one door's different visitors of one day, as a HyperLogLog sketch (base64; `view-sketch.ts`). */
+export interface AdminiumViewVisitorsTable {
+  installId: string;
+  kind: string;
+  door: string;
+  day: string;
+  sketch: string;
+}
+
+/** Wave 0171 — one counted look of a signed-in customer at a row. */
+export interface AdminiumCustomerActivityTable {
+  id: string;
+  installId: string;
+  /** The entry's ref. */
+  entry: string;
+  /** The customer's own row: its table and key. */
+  claimedTable: string;
+  claimedRow: string;
+  /** The row looked at, its key as text. */
+  thing: string;
+  at: number;
+}
+
+/** Wave 0170 — monthly totals kept forever: a thing's views, a door's visitor-days, or one value of where visitors came from. */
+export interface AdminiumViewMonthsTable {
+  installId: string;
+  kind: string;
+  /** `''` on a door's and a dimension's rows. */
+  thing: string;
+  place: string;
+  /** `''` for a thing of an install removed since. */
+  door: string;
+  /** `YYYY-MM`. */
+  month: string;
+  /** `''` on a thing's and a door's rows. */
+  dim: string;
+  value: string;
+  views: number;
+  visitorDays: number;
+}
+
+/** Wave 0170 — the last day rolled into the months. */
+export interface AdminiumViewRollupTable {
+  name: string;
+  rolledThrough: string;
+}
+
+/** Wave 0169 — one install's random salt of one day: deleted as soon as the day has ended in the business's zone. */
+export interface AdminiumViewSaltsTable {
+  installId: string;
+  day: string;
+  salt: string;
+}
+
+/**
+ * Wave 0164 — a board's Insights lines: one row per board and figure, the board's own row with figure `''`.
+ */
+export interface AdminiumInsightsTable {
+  boardId: string;
+  /** A layout item's instance id; `''` for the board's own row. */
+  figureId: string;
+  /** A figure's line as the nightly job read it (`InsightLine`); NULL on the board's own row. */
+  line: JsonColumn | null;
+  computedAt: ColumnType<number, number | undefined, number>;
+  viewedAt: ColumnType<number, number | undefined, number>;
+}
+
+/**
+ * Wave 0167 — what Milo changed on a board, so it can be undone: the board's history, the newest 10 per
+ * board. `configBefore` is the page config before the change (NULL for a board Milo made).
+ */
+export interface AdminiumBoardChangesTable {
+  id: string;
+  pageId: string;
+  userId: string;
+  /** The tool that made it: `make_board`, `add_figure`, … */
+  tool: string;
+  /** What changed, as ids and titles a screen words (`BoardChangeSummary`). */
+  summary: JsonColumn | null;
+  configBefore: JsonColumn | null;
+  revisionAfter: number;
+  createdAt: number;
+  undoneAt: ColumnType<number, number | undefined, number>;
+  undoneRevision: ColumnType<number, number | undefined, number>;
+}
+
+/**
+ * Wave 0165 — what one door's counted views were, per day, by one dimension: `source` (the site a visitor
+ * came from, folded), `utm_source`, `utm_medium`, `utm_campaign`; each view measured writes one value per dimension.
+ */
+export interface AdminiumViewFacetsTable {
+  installId: string;
+  kind: string;
+  /** The public place: `pages`, `forms`, `site:<app>`, `app:<app>`. */
+  door: string;
+  /** `YYYY-MM-DD`, in the business's time zone. */
+  day: string;
+  dim: string;
+  value: string;
+  views: number;
+}
+
+/** Wave 0168 — one version of a visitor banner group's words: when it was shown, and what it covered. */
+export interface AdminiumViewLedgerTable {
+  choiceGroup: string;
+  version: string;
+  fromAt: number;
+  toAt: number | null;
+  /** JSON as text: the setting's part the version covered. */
+  snapshot: string;
+}
+
+/** Wave 0168 — how many said yes and no to one version of a group's words, on one day (UTC). */
+export interface AdminiumViewLedgerDaysTable {
+  choiceGroup: string;
+  version: string;
+  day: string;
+  yesCount: number;
+  noCount: number;
+}
+
 /** Wave 0097 — a visitor who said yes to "Per visitor": a keyed hash of their cookie's random id, never the id. */
 export interface AdminiumVisitorsTable {
   id: string;
@@ -3039,9 +3391,13 @@ export interface MetaDB {
   adminium_notifications: AdminiumNotificationsTable;
   adminium_read_log: AdminiumReadLogTable;
   adminium_holds: AdminiumHoldsTable;
+  adminium_package_reviews: AdminiumPackageReviewsTable;
+  adminium_landing_v1: AdminiumLandingV1Table;
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
+  adminium_surface_members: AdminiumSurfaceMembersTable;
+  adminium_row_surfaces: AdminiumRowSurfacesTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -3078,6 +3434,8 @@ export interface MetaDB {
   adminium_changelog_seen: AdminiumChangelogSeenTable;
   adminium_locales: AdminiumLocalesTable;
   adminium_translations: AdminiumTranslationsTable;
+  adminium_translation_runs: AdminiumTranslationRunsTable;
+  adminium_translation_scopes: AdminiumTranslationScopesTable;
   adminium_public_scopes: AdminiumPublicScopesTable;
   adminium_public_keys: AdminiumPublicKeysTable;
   adminium_public_sessions: AdminiumPublicSessionsTable;
@@ -3109,6 +3467,13 @@ export interface MetaDB {
   adminium_removed_rows: AdminiumRemovedRowsTable;
   adminium_address_keys: AdminiumAddressKeysTable;
   adminium_consent_log: AdminiumConsentLogTable;
+  adminium_consent_confirmations: AdminiumConsentConfirmationsTable;
+  adminium_legal_sources: AdminiumLegalSourcesTable;
+  adminium_legal_drafts: AdminiumLegalDraftsTable;
+  adminium_legal_versions: AdminiumLegalVersionsTable;
+  adminium_legal_texts: AdminiumLegalTextsTable;
+  adminium_legal_imports: AdminiumLegalImportsTable;
+  adminium_outbox_day_counts: AdminiumOutboxDayCountsTable;
   adminium_stop_list: AdminiumStopListTable;
   adminium_email_notice_endpoints: AdminiumEmailNoticeEndpointsTable;
   adminium_email_dkim_keys: AdminiumEmailDkimKeysTable;
@@ -3135,6 +3500,16 @@ export interface MetaDB {
   adminium_chat_ai_days: AdminiumChatAiDaysTable;
   adminium_chat_ai_addresses: AdminiumChatAiAddressesTable;
   adminium_view_days: AdminiumViewDaysTable;
+  adminium_view_facets: AdminiumViewFacetsTable;
+  adminium_insights: AdminiumInsightsTable;
+  adminium_board_changes: AdminiumBoardChangesTable;
+  adminium_view_ledger: AdminiumViewLedgerTable;
+  adminium_view_ledger_days: AdminiumViewLedgerDaysTable;
+  adminium_view_salts: AdminiumViewSaltsTable;
+  adminium_view_visitors: AdminiumViewVisitorsTable;
+  adminium_view_months: AdminiumViewMonthsTable;
+  adminium_view_rollup: AdminiumViewRollupTable;
+  adminium_customer_activity: AdminiumCustomerActivityTable;
   adminium_visitors: AdminiumVisitorsTable;
   adminium_visits: AdminiumVisitsTable;
   adminium_source_days: AdminiumSourceDaysTable;
@@ -3234,6 +3609,8 @@ export const META_TABLE_NAMES = [
   'adminium_public_keys',
   'adminium_public_sessions',
   'adminium_public_challenges',
+  'adminium_surface_members',
+  'adminium_row_surfaces',
   'adminium_public_proofs',
   'adminium_public_endpoints',
   'adminium_public_request_stats',
@@ -3284,6 +3661,16 @@ export const META_TABLE_NAMES = [
   'adminium_chat_ai_days',
   'adminium_chat_ai_addresses',
   'adminium_view_days',
+  'adminium_view_facets',
+  'adminium_insights',
+  'adminium_board_changes',
+  'adminium_view_ledger',
+  'adminium_view_ledger_days',
+  'adminium_view_salts',
+  'adminium_view_visitors',
+  'adminium_view_months',
+  'adminium_view_rollup',
+  'adminium_customer_activity',
   'adminium_visitors',
   'adminium_visits',
   'adminium_source_days',
@@ -3310,4 +3697,13 @@ export const META_TABLE_NAMES = [
   'adminium_text_thread_messages',
   'adminium_text_reply_switches',
   'adminium_text_auto_answers',
+  'adminium_package_reviews',
+  'adminium_consent_confirmations',
+  'adminium_legal_sources',
+  'adminium_legal_drafts',
+  'adminium_legal_versions',
+  'adminium_legal_texts',
+  'adminium_legal_imports',
+  'adminium_outbox_day_counts',
+  'adminium_landing_v1',
 ] as const satisfies readonly (keyof MetaDB)[];

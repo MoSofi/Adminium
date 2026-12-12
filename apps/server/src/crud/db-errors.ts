@@ -273,6 +273,35 @@ export function isWriteConflict(error: unknown): boolean {
 }
 
 /**
+ * A whole transaction run again when the database gave it up in a lock race
+ * ({@link isWriteConflict}): a deadlock, a serialization failure, a lock wait
+ * run out, a busy SQLite file. Only for work that is rolled back whole when
+ * it fails and that lands the same result however often it runs (an app
+ * update's derived-columns fill), never for a person's write, whose hooks
+ * and effects would run twice. `tries` counts every run, the first included;
+ * each wait is a little longer than the last. Anything but a lost race, and
+ * the last lost race, is thrown as it came.
+ */
+export async function retryLockRace<T>(
+  run: () => Promise<T>,
+  options: { tries?: number; pauseMs?: number; onRetry?: (attempt: number, error: unknown) => void; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<T> {
+  const tries = Math.max(1, options.tries ?? 3);
+  const pause = options.pauseMs ?? 100;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= tries || !isWriteConflict(error)) throw error;
+      options.onRetry?.(attempt, error);
+      // A little longer each time, and never in step with the writer it lost to.
+      await sleep(pause * attempt + Math.floor(Math.random() * pause));
+    }
+  }
+}
+
+/**
  * The one answer to a lock conflict. The wording is the person's, not the
  * engine's: "deadlock" and "serialization" mean nothing on a form, and the
  * engine's prose would name the tables and processes involved.

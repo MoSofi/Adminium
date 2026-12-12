@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeAll, afterAll, describe, expect, it } from 'vitest';
-import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, settingsRepo } from '@adminium/meta';
+import { appTablesRepo, publicKeysRepo, publicScopesRepo, connectionsRepo, localesRepo, settingsRepo, translationsRepo } from '@adminium/meta';
 
 import type { AdminiumServer } from '../src/app.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
@@ -32,11 +32,14 @@ import { ADMIN_EMAIL, ADMIN_NAME, buildAuthApp, login, type AuthTestApp } from '
 import { makeEnv } from './helpers.js';
 
 /** Who the staff config says is signed in: the test's admin, and their write token. */
+/** Surface one as an install that never added another has it: what every config of these apps names. */
+const MAIN_SURFACE_CONFIG = { id: 'main', name: null, audience: 'open', open: true, primary: null };
 const SIGNED_IN = {
   user: { id: expect.any(String) as unknown as string, name: ADMIN_NAME, email: ADMIN_EMAIL },
-  // The language they chose in Adminium, and its direction.
+  // The language they chose in Adminium, its direction, and their light or dark look.
   locale: 'en-US',
   dir: 'ltr',
+  theme: 'system',
   csrfToken: expect.any(String) as unknown as string,
 };
 
@@ -413,13 +416,14 @@ describe('surface-config.json', () => {
     const res = await app.inject({ method: 'GET', url: CONFIG_URL });
     expect(res.statusCode).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.json()).toEqual({ baseUrl: '', publishableKey: newer.token, appName: null, ...NOW });
+    expect(res.json()).toEqual({ baseUrl: '', surface: MAIN_SURFACE_CONFIG, publishableKey: newer.token, appName: null, ...NOW });
 
     // Rotation-by-revocation: the older live key takes over on the next load —
     // zero rebuilds, which is the whole point of serving this (criterion 9).
     await publicKeysRepo(t!.meta).revoke(newer.key.id);
     expect((await app.inject({ method: 'GET', url: CONFIG_URL })).json()).toEqual({
       baseUrl: '',
+      surface: MAIN_SURFACE_CONFIG,
       publishableKey: older.token,
       appName: null,
       ...NOW,
@@ -432,7 +436,7 @@ describe('surface-config.json', () => {
     await setDomains(t!, { [CUSTOMER_HOST]: { appKey: 'clients', side: 'customer' } });
     const res = await get(app, CONFIG_URL, CUSTOMER_HOST);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ baseUrl: '', publishableKey: seeded.token, appName: null, ...NOW });
+    expect(res.json()).toEqual({ baseUrl: '', surface: { ...MAIN_SURFACE_CONFIG, primary: CUSTOMER_HOST }, publishableKey: seeded.token, appName: null, ...NOW });
   });
 
   it('the staff variant carries NO key — that half is still customer-only', async () => {
@@ -453,7 +457,7 @@ describe('surface-config.json', () => {
       url: '/apps/clients/staff/surface-config.json',
       headers: { cookie: cookie ?? '' },
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode, res.body).toBe(200);
     expect(res.body).not.toContain('adm_pub_');
     expect(res.json()).toEqual({ connectionId: null, appName: null, ...SIGNED_IN, ...SERVER_CLOCK });
   });
@@ -783,5 +787,94 @@ describe('pagesHostAllows — what a host mapped to the add-on pages serves', ()
     for (const path of ['/', '/login', '/otp', '/forgot', '/reset', '/assets/index.js', '/ws', '/apps/clients/customer/', '/apps', '/api/v1/auth/login', '/api/v1/public/challenge', '/api/v1/bootstrap', '/studio', '/surface-config.json', '/m', '/xforms', '/payments']) {
       expect(pagesHostAllows(path), path).toBe(false);
     }
+  });
+});
+
+describe('the words people changed for an app, read by its sides', () => {
+  const WORDS = [
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'customer', key: 'cart.title', value: 'Ihr Korb' },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'customer', key: 'cart.empty', value: 'Noch leer (Entwurf)', origin: 'ai' as const },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'shared', key: 'save', value: 'Sichern' },
+    { scope: 'app:clients', locale: 'de_DE', namespace: 'staff', key: 'desk.title', value: 'Tresen' },
+  ];
+
+  it('names no folder while nothing was changed, and answers an empty map', async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const config = await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } });
+    expect(config.json()).not.toHaveProperty('translations');
+    const empty = await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/customer/de-DE.json' });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual({});
+  });
+
+  it("serves a customer side only a customer's parts and no AI draft, and a staff side its own parts", async () => {
+    const { app } = await build();
+    await translationsRepo(t!.meta).upsertMany(WORDS);
+    const { cookie } = await login(app);
+    const staffConfig = (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { translations: { v: number; base: string } };
+    expect(staffConfig.translations).toEqual({ v: expect.any(Number), base: '/apps/clients/staff/_words/' });
+    const v = staffConfig.translations.v;
+    expect(v).toBeGreaterThan(0);
+
+    const customer = await app.inject({ method: 'GET', url: `/apps/clients/customer/_words/customer/de-DE.json?v=${v}` });
+    expect(customer.statusCode).toBe(200);
+    expect(customer.json()).toEqual({ 'cart.title': 'Ihr Korb' });
+    // Kept for good under the version the config names; asked without it, checked every time.
+    expect(customer.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect((await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/customer/de-DE.json' })).headers['cache-control']).toBe('no-cache');
+    expect((await app.inject({ method: 'GET', url: '/apps/clients/customer/_words/shared/de-DE.json' })).json()).toEqual({ save: 'Sichern' });
+    // A staff part is never a customer's, nor is a name the folder does not hold.
+    for (const url of ['/apps/clients/customer/_words/staff/de-DE.json', '/apps/clients/customer/_words/manifest/de-DE.json', '/apps/clients/customer/_words/customer/../staff.json', '/apps/clients/customer/_words/customer/de-DE.txt']) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
+    }
+
+    // The staff side: behind its sign-in, with the staff part and the AI draft a person can still review.
+    const anonymous = await app.inject({ method: 'GET', url: '/apps/clients/staff/_words/staff/de-DE.json' });
+    expect(anonymous.statusCode).not.toBe(200);
+    const staff = await app.inject({ method: 'GET', url: `/apps/clients/staff/_words/staff/de-DE.json?v=${v}`, headers: { cookie: cookie ?? '' } });
+    expect(staff.json()).toEqual({ 'desk.title': 'Tresen' });
+    expect(staff.headers['cache-control']).toBe('private, max-age=31536000, immutable');
+  });
+
+  it('answers at the root of a host mapped to a side, and names that folder in its config', async () => {
+    const { app } = await build();
+    await translationsRepo(t!.meta).upsertMany(WORDS);
+    await setDomains(t!, { [CUSTOMER_HOST]: { appKey: 'clients', side: 'customer' } });
+    const mapped = await get(app, '/_words/customer/de-DE.json', CUSTOMER_HOST);
+    expect(mapped.statusCode).toBe(200);
+    expect(mapped.json()).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect((await get(app, '/_words/staff/de-DE.json', CUSTOMER_HOST)).statusCode).toBe(404);
+  });
+
+  it("serves both sides the legal kit's words written in a new language, one set for every app", async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const staffConfig = async () => (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { translations?: { v: number } };
+    expect(await staffConfig()).not.toHaveProperty('translations');
+    await translationsRepo(t!.meta).upsert({ scope: 'kit:legal', locale: 'pl_PL', namespace: 'shared', key: 'email.receipt.subject', value: 'Otrzymaliśmy odstąpienie' });
+    // The app's own words never changed, yet its sides now have words to read.
+    const v = (await staffConfig()).translations?.v;
+    expect(v).toBeGreaterThan(0);
+    const customer = await app.inject({ method: 'GET', url: `/apps/clients/customer/_words/legal/pl-PL.json?v=${String(v)}` });
+    expect(customer.json()).toEqual({ 'email.receipt.subject': 'Otrzymaliśmy odstąpienie' });
+    expect(customer.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    const staff = await app.inject({ method: 'GET', url: '/apps/clients/staff/_words/legal/pl-PL.json', headers: { cookie: cookie ?? '' } });
+    expect(staff.json()).toEqual({ 'email.receipt.subject': 'Otrzymaliśmy odstąpienie' });
+    // An app's own change moves the version as well.
+    await translationsRepo(t!.meta).upsert({ scope: 'app:clients', locale: 'de_DE', namespace: 'shared', key: 'save', value: 'Sichern' });
+    expect((await staffConfig()).translations?.v).toBeGreaterThan(v!);
+  });
+
+  it("names this server's languages once they differ from the shipped eight", async () => {
+    const { app } = await build();
+    const { cookie } = await login(app);
+    const staffConfig = async () => (await app.inject({ method: 'GET', url: '/apps/clients/staff/surface-config.json', headers: { cookie: cookie ?? '' } })).json() as { languages?: { tag: string; name: string; dir: string; plurals: string[] }[] };
+    expect(await staffConfig()).not.toHaveProperty('languages');
+    await localesRepo(t!.meta).upsertCustom('sw_KE', { english: 'Swahili', native: 'Kiswahili', dir: 'ltr', fontHint: 'latin', intlTag: 'sw', pluralCategories: ['one', 'other'] });
+    const languages = (await staffConfig()).languages;
+    expect(languages).toHaveLength(9);
+    expect(languages).toContainEqual({ tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] });
+    expect(languages).toContainEqual({ tag: 'ar-EG', name: 'العربية (مصر)', dir: 'rtl', plurals: ['zero', 'one', 'two', 'few', 'many', 'other'] });
   });
 });

@@ -418,6 +418,7 @@ describe('summarizeBinding', () => {
       columns: null,
       shape: 'single-metric',
       filterCount: 1,
+      kind: null,
     });
   });
 
@@ -436,7 +437,14 @@ describe('summarizeBinding', () => {
       columns: 2,
       shape: 'record-list',
       filterCount: 0,
+      kind: null,
     });
+  });
+
+  it('names a cohort and a funnel by their kind', () => {
+    const base = { v: 2, connectionId: 'conn_1', source: { name: 'customers', type: 'table' as const } };
+    expect(summarizeBinding({ ...base, kind: 'cohort', shape: 'matrix', cohort: {} })).toMatchObject({ source: 'customers', kind: 'cohort', measure: null });
+    expect(summarizeBinding({ ...base, kind: 'funnel', shape: 'categorical', funnel: {} }).kind).toBe('funnel');
   });
 });
 

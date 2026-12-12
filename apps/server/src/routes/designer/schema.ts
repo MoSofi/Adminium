@@ -7,11 +7,13 @@
  * un-enveloped, like the assistant's.
  */
 import { RUN_EFFORTS } from '@adminium/llm';
+import { SITE_OPS_MAX } from '@adminium/site';
 import { z } from 'zod';
 
 import { LICENCE_CODES } from '../../designer/licences.js';
+import { SITE_RENDERED_CODES, SITE_RENDERED_FRAMES, SITE_RENDERED_KEPT } from '../../designer/site/rendered.js';
 import { PICTURE_PAGES_MAX, PICTURE_SHAPES, SOURCE_NAMES } from '../../designer/pictures.js';
-import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/site/judge.js';
+import { LEFT_OUT_REASONS, type LeftOutReason } from '../../designer/html-import/judge.js';
 
 const target = z.enum(['auto', 'dashboard', 'web', 'mobile']);
 
@@ -30,10 +32,26 @@ export const designerSession = z.object({
   version: z.number().int().nullable(),
   createdApp: z.boolean(),
   tokens: z.object({ in: z.number().int(), out: z.number().int() }),
+  /** A skin session (`designer/skin/`) or a site session (`designer/site/`): absent for an app's. */
+  kind: z.enum(['skin', 'site']).optional(),
+  skin: z
+    .object({
+      folder: z.string(),
+      app: z.string(),
+      contract: z.string(),
+      address: z.string().nullable(),
+      from: z.object({ kind: z.enum(['blank', 'built-in', 'installed', 'catalog', 'own']) }).passthrough(),
+    })
+    .optional(),
+  /**
+   * A site session's site: the app whose `site/` it edits. `remix`: the session began as a remix of a catalog template,
+   * `asking` while its Remix card waits for the person's answer (nothing of the site is written yet), `done` after.
+   */
+  site: z.object({ appKey: z.string(), remix: z.object({ state: z.enum(['asking', 'done']), key: z.string(), version: z.string() }).optional() }).optional(),
 });
 
 /** A card as the page draws it. Its fields depend on its type. */
-export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'rows', 'removal', 'spots', 'keep-spot', 'template-plan', 'access-change']) }).passthrough();
+export const designerCard = z.object({ id: z.string(), type: z.enum(['question', 'package', 'needs', 'pictures', 'add-on', 'app', 'template', 'rows', 'removal', 'spots', 'keep-spot', 'html-plan', 'access-change', 'skins', 'site-reach']) }).passthrough();
 
 /** An event as the page reads it. Its fields depend on its kind. */
 export const designerEvent = z.object({ seq: z.number().int(), turn: z.number().int(), at: z.number(), kind: z.string() }).passthrough();
@@ -54,6 +72,8 @@ export const designerStateReply = z.object({
 
 /** `POST /designer/start-prompt`: the session the operator's start prompt runs in, and its turn. */
 export const designerStartPromptReply = z.object({ sessionId: z.string(), turn: z.number().int() });
+/** The start template's Remix card, waiting in a site session of its own: open `/design/<sessionId>`. */
+export const designerStartTemplateReply = z.object({ sessionId: z.string(), appKey: z.string() });
 
 export const designerOwnerPasswordBody = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024) });
 export const designerOwnerPasswordReply = z.object({ email: z.string() });
@@ -88,6 +108,24 @@ export const designerSessionCreateBody = z.object({
   text: z.string().min(1).max(20_000).optional(),
   /** With a first message: the page that sends it will show the preview, and say what it sees of each build. */
   sees: z.boolean().optional(),
+  /** A skin, not an app (`designer/skin/`): which marketplace app it is for, what it is called, and whose shop the preview wears it on. */
+  kind: z.enum(['skin', 'site']).optional(),
+  skin: z
+    .object({
+      app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/),
+      name: z.string().min(1).max(60),
+      address: z.string().max(200).nullable().optional(),
+      /**
+       * What to start from, absent for a blank: a skin on this server (a copy of it, or the shop's own next version),
+       * or one of the app's built-in looks (`look`, one of its contract's `looks`), read off the preview wearing it.
+       */
+      from: z
+        .union([z.object({ kind: z.enum(['installed', 'own']), key: z.string().max(80), version: z.string().max(64) }), z.object({ kind: z.literal('look'), id: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/) })])
+        .optional(),
+    })
+    .optional(),
+  /** A site (`designer/site/`), only where the server has sites: a new one by its name, or a site app of the folder by its key. */
+  site: z.object({ name: z.string().min(1).max(80).optional(), appKey: z.string().max(80).optional() }).strict().optional(),
 });
 
 const styleKey = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);
@@ -136,6 +174,57 @@ export const designerStylesReply = z.object({
 
 export const designerSessionCreateReply = z.object({ session: designerSession, turn: z.number().int().nullable() });
 
+/**
+ * A remix of a site template the catalog lists: `POST /designer/remix` with `{template: {key, version}}` → 201
+ * `{session: {id}, appKey}`, and nothing more (the desktop app reads this shape). The session waits on its Remix card,
+ * read at `GET /designer/sessions/:id/remix`; nothing is written until the person answers it at
+ * `POST /designer/sessions/:id/remix`.
+ */
+export const designerRemixBody = z
+  .object({
+    template: z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict(),
+    /** The model the site session runs on; the server's own when left out. */
+    connectionId: z.string().max(64).optional(),
+    model: z.string().min(1).max(200).optional(),
+  })
+  .strict();
+const remixTable = z.object({ table: z.string(), columns: z.array(z.string()) });
+/** What the person is shown before anything is written: the template, what its site shows and takes, the mail its rules send, the add-ons it needs. */
+export const designerRemixCard = z.object({
+  template: z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), reviewed: z.boolean(), file: z.string().optional() }),
+  name: z.string(),
+  appKey: z.string(),
+  shows: z.array(remixTable),
+  takes: z.array(remixTable),
+  sends: z.array(z.object({ rule: z.string(), table: z.string().nullable() })),
+  addOns: z.array(z.object({ key: z.string(), name: z.string(), publisher: z.string().nullable() })),
+  sampleRows: z.number().int(),
+});
+export const designerRemixReply = z.object({ session: z.object({ id: z.string() }).strict(), appKey: z.string() }).strict();
+export const designerRemixCardReply = z.object({ card: designerRemixCard });
+/** `GET /designer/templates`: whether this server makes sites, and the templates the list publishes now, in the server's words. */
+export const designerTemplatesReply = z.object({
+  sites: z.boolean(),
+  /** `bundled`: it came with this build, shown because the templates list can't be read. */
+  templates: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), line: z.string(), bundled: z.boolean().optional() })),
+});
+/** The answer to the Remix card: no, or yes with the name and key (the card's when left out) and the add-ons to install. */
+export const designerRemixAnswerBody = z.discriminatedUnion('accept', [
+  z.object({ accept: z.literal(false) }).strict(),
+  z
+    .object({
+      accept: z.literal(true),
+      name: z.string().min(1).max(80).optional(),
+      appKey: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional(),
+      addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(20).optional(),
+    })
+    .strict(),
+]);
+export const designerRemixAnswerReply = z.union([
+  z.object({ declined: z.literal(true) }),
+  z.object({ session: designerSession, appKey: z.string(), applied: z.boolean(), problems: z.array(z.string()) }),
+]);
+
 export const designerSessionPatchBody = z.object({
   title: z.string().min(1).max(80).optional(),
   connectionId: z.string().max(64).optional(),
@@ -166,6 +255,12 @@ export const designerTurnBody = z.object({
       height: z.number().optional(),
     })
     .optional(),
+  /**
+   * A site session only (422 `TURN_SELECTED` otherwise): what the person selected on the canvas, a page of the working
+   * copy and a node on it, or `node: null` for the page itself (422 when either is not there). The server words it to
+   * the model from its own copy, the node's words quoted as data; `turn-started` carries it back as sent.
+   */
+  selected: z.object({ page: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/), node: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).nullable() }).optional(),
 });
 
 /** What the preview saw of the app's screen: what is measurably broken on it, and a picture of it as a JPEG data address. */
@@ -192,7 +287,7 @@ export const designerAttachment = z.object({
   bytes: z.number().int(),
   rows: z.number().int().optional(),
   columns: z.array(z.string()).optional(),
-  /** A site template's pages and files kept, and what was left out (the first of them) with how many there were. */
+  /** An HTML site's pages and files kept, and what was left out (the first of them) with how many there were. */
   pages: z.number().int().optional(),
   files: z.number().int().optional(),
   leftOut: z.array(z.object({ file: z.string(), reason: z.enum(Object.keys(LEFT_OUT_REASONS) as [LeftOutReason, ...LeftOutReason[]]) })).optional(),
@@ -205,10 +300,10 @@ export const designerSiteFromProjectBody = z.object({
   name: z.string().min(1).max(120),
   replace: z.string().regex(/^att_[0-9a-f]{20}$/).optional(),
 });
-export const designerSiteTemplatesReply = z.object({
+export const designerHtmlSitesReply = z.object({
   templates: z.array(z.object({ name: z.string(), usable: z.boolean() })),
   more: z.number().int(),
-  /** Why the folder the project was made in was not copied in as a site template; said once. */
+  /** Why the folder the project was made in was not copied in as an HTML site; said once. */
   note: z.object({ name: z.string(), why: z.string() }).nullable(),
 });
 export const designerSiteQuery = z.object({
@@ -466,7 +561,7 @@ export const designerRestoreReply = z.object({
 });
 
 /** What has the app's folder: a turn, or something a person does from the page. */
-const designerBusy = z.enum(['turn', 'save', 'style', 'restore', 'start', 'pictures']);
+const designerBusy = z.enum(['turn', 'save', 'style', 'restore', 'start', 'pictures', 'site']);
 const designerFileHash = z.string().regex(/^[0-9a-f]{64}$/);
 /** A file's path in the project. Held against the server's own list, as a string; its shape is not what lets it in. */
 const designerFilePath = z.string().min(1).max(300);
@@ -503,6 +598,99 @@ export const designerFilesSaveBody = z.object({
     .min(1)
     .max(40),
 });
+/**
+ * A site's canvas saves a burst: `POST /designer/sessions/:id/site/ops`.
+ *
+ *   baseRev   the document's `rev` the operations were made against
+ *   ops       1 to 500 of `@adminium/site`'s operations (`insert`, `remove`, `move`, `set`, `word`, `duplicate`,
+ *             `wrap`), each judged by `applySiteSave`; the whole save is refused when one is
+ *   undo      the canvas's own undo or redo: the primitives are applied as they are given (never the Designer's)
+ *
+ * 200 `{rev, applied, inverse, version}`: the revision now, the primitives as applied (marks included) and what undoes
+ * them, and the version the burst was saved as (null with versions off or nothing changed). Nothing is checked, built
+ * or applied. 409 `CONFLICT` with `reason`: `SITE_REV` (stale `baseRev`; `rev` names the revision now), `SITE_GONE`
+ * (an operation's target or list is gone; `rev`, `op`), `TURN_RUNNING`/`DESIGNER_BUSY` (one writer at a time),
+ * `NOT_A_SITE`. 422 `SITE_OPS` with `code`, `op`, `problems`: the save is no save, or what it makes does not read.
+ * 404 `SITES_OFF` on a server without sites. Taken on trials too: it writes a document, never code.
+ */
+export const designerSiteOpsBody = z.object({
+  baseRev: z.number().int().min(0),
+  ops: z.array(z.record(z.string(), z.unknown())).min(1).max(SITE_OPS_MAX),
+  undo: z.boolean().optional(),
+});
+const sitePrimitives = z.array(z.record(z.string(), z.unknown()));
+export const designerSiteOpsReply = z.object({
+  rev: z.number().int(),
+  applied: sitePrimitives,
+  inverse: sitePrimitives,
+  version: z.object({ n: z.number(), name: z.string() }).nullable(),
+});
+/**
+ * A site session's working copy, as the canvas opens it: `GET /designer/sessions/:id/site` → `{document, rev,
+ * published}`. `rev` is what `site/ops` checks `baseRev` against; `published` is the published copy's revision, or null
+ * while the site was never published.
+ */
+export const designerSiteReply = z.object({ rev: z.number().int(), document: z.record(z.string(), z.unknown()), published: z.object({ rev: z.number().int() }).nullable() });
+/**
+ * What a site's canvas saw as it drew the working copy: `PUT /designer/sessions/:id/site/rendered` → 204. Kept in this
+ * server's memory, the newest per session (`designer/site/rendered.ts`), and told to the next turn and `check_site` as
+ * data; it never blocks a Publish.
+ *
+ *   rev        the working copy's revision the canvas drew
+ *   page       the page drawn, by its id
+ *   frame      the width it was drawn at: desktop, tablet or phone
+ *   theme      light or dark; lang: the language drawn ('' for the site's default)
+ *   findings   up to 60: {level: must-fix | should-fix | note, code: overflow | contrast | empty-section,
+ *              node?: the element's id, words: what a person would read}
+ *
+ * 404 `SITES_OFF`; 409 `NOT_A_SITE`.
+ */
+const siteRenderedFinding = z
+  .object({
+    level: z.enum(['must-fix', 'should-fix', 'note']),
+    code: z.enum(SITE_RENDERED_CODES),
+    node: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/).optional(),
+    words: z.string().max(400),
+  })
+  .strict();
+export const designerSiteRenderedBody = z
+  .object({
+    rev: z.number().int().min(0),
+    page: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
+    frame: z.enum(SITE_RENDERED_FRAMES),
+    theme: z.enum(['light', 'dark']),
+    lang: z.string().max(35),
+    findings: z.array(siteRenderedFinding).max(SITE_RENDERED_KEPT),
+  })
+  .strict();
+/**
+ * Publish a site: `POST /designer/sessions/:id/site/publish` with `{rev}` → 200 `{published: {rev}}`. The working copy
+ * at `rev` becomes what visitors get (`site/.published/site.json`), and the session's pages are told with a
+ * `site-published` event. 409 `CONFLICT` `SITE_REV` (`rev`: the revision now) when `rev` is not the working copy's,
+ * or `TURN_RUNNING`/`DESIGNER_BUSY` (one writer at a time); 422 `SITE_CHECK` with `blocking` and `advice` (each
+ * `{code, where, words}`) while `check_site` finds something that stops it, and nothing is written; 404 `SITES_OFF`;
+ * 409 `NOT_A_SITE`.
+ */
+export const designerSitePublishBody = z.object({ rev: z.number().int().min(0) }).strict();
+export const designerSitePublishReply = z.object({ published: z.object({ rev: z.number().int() }) });
+const columnRef = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
+export const designerSiteFormEntryBody = z.object({ table: columnRef, writable: z.array(columnRef).min(1).max(30), requires: z.array(columnRef).max(30).default([]) }).strict();
+export const designerSiteFormEntryReply = z.object({ applied: z.boolean(), version: z.object({ n: z.number().int(), name: z.string() }).nullable() });
+/**
+ * What visitors get, for the canvas's "Preview as visitor": `GET /designer/sessions/:id/site/published` →
+ * `{rev, document, at}`, the published copy where the site door reads it, and `at` the ISO time it was published (kept
+ * beside it by Publish; null for a copy published before that was kept). 404 `SITE_UNPUBLISHED` when there is none.
+ */
+export const designerSitePublishedReply = z.object({ rev: z.number().int(), document: z.record(z.string(), z.unknown()), at: z.string().nullable() });
+/**
+ * A site entry's rows as the canvas draws them: `GET /designer/sessions/:id/site/rows?entry=<table>&limit=<n>` →
+ * `{rows: [{id, values}]}`, read by staff through the app's own tables: the entry's columns only, under its filters,
+ * at most 50. 404 `SITE_ENTRY` for an entry the site's folder does not name; 409 `SITE_UNAPPLIED` while its table is not
+ * on the server yet.
+ */
+export const designerSiteRowsQuery = z.object({ entry: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/), limit: z.coerce.number().int().min(1).max(50).optional() });
+export const designerSiteRowsReply = z.object({ rows: z.array(z.object({ id: z.string().nullable(), values: z.record(z.string(), z.unknown()) })) });
+
 export const designerFilesSaveReply = z.object({
   applied: z.boolean(),
   version: z.object({ n: z.number().int(), name: z.string() }).nullable(),
@@ -744,3 +932,94 @@ export const designerFigmaImportReply = z.object({
   /** Reads Figma counted for this import: 0 when it came from the copy this server kept. */
   reads: z.number().int(),
 });
+
+/** What a skin can be made for here: apps whose served customer build speaks a skin contract. */
+export const designerSkinAppsReply = z.object({
+  apps: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      contract: z.string(),
+      installed: z.array(z.object({ key: z.string(), version: z.string(), name: z.string(), author: z.string(), own: z.boolean(), contract: z.string() })),
+      /** The app's built-in looks, as its contract lists them: a skin can start as a copy of one. */
+      looks: z.array(z.object({ id: z.string(), name: z.string(), author: z.string() })),
+      sessions: z.array(z.object({ id: z.string(), title: z.string(), folder: z.string(), updatedAt: z.number() })),
+    }),
+  ),
+});
+
+/** A skin session's skin: its files for the preview's draft, and the kit's review. */
+export const designerSkinStateQuery = z.object({ catalog: z.enum(['true', 'false']).optional() });
+export const designerSkinStateReply = z.object({
+  folder: z.string(),
+  app: z.string(),
+  address: z.string().nullable(),
+  contract: z.string(),
+  skin: z.unknown(),
+  slots: z.array(z.string()),
+  rulesSlots: z.array(z.string()),
+  files: z.record(z.string(), z.string()),
+  bytes: z.number().int(),
+  mark: z.string(),
+  pairs: z.array(
+    z.object({ theme: z.enum(['light', 'dark']), fg: z.string(), on: z.string(), ratio: z.number(), need: z.number(), fix: z.object({ token: z.string(), value: z.string() }).nullable() }),
+  ),
+  local: z.object({ key: z.string(), version: z.string(), next: z.string() }).nullable(),
+  publicApi: z.enum(['on', 'off', 'unserved']).nullable(),
+  review: z
+    .object({
+      verdict: z.enum(['pass', 'changes']),
+      findings: z.array(z.object({ level: z.string(), code: z.string(), where: z.string(), words: z.string() })),
+      languages: z.array(z.string()),
+      incomplete: z.array(z.object({ language: z.string(), missing: z.array(z.string()) })),
+    })
+    .nullable(),
+});
+
+/** A skin session's preview in a frame on the preview's own address: the page to open first, from the shop's root. */
+export const designerSkinFrameBody = z.object({ path: z.string().max(500).optional() }).strict();
+export const designerSkinFrameReply = z.object({
+  /** Opens the frame (a one-use ticket). */
+  url: z.string(),
+  /** The preview's own origin: the one the frame's reports come from. */
+  origin: z.string(),
+  /** The shop's root there: a page is `origin + root + path`. */
+  root: z.string(),
+  /**
+   * While the skin is still a copy of a built-in look to read: the frame wears the look, and the page asks it to
+   * read itself against the contract (`designer/skin/copy-look.ts`).
+   */
+  copy: z.object({ look: z.object({ id: z.string(), name: z.string(), author: z.string() }), contract: z.unknown() }).optional(),
+});
+
+/** A built-in look's copy, read by the framed preview wearing it: the kit's `readBuiltInSkin`, its files base64. */
+export const designerSkinCopyBody = z
+  .object({
+    look: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/),
+    skin: z.unknown(),
+    files: z.record(z.string().max(120), z.string()),
+    losses: z.array(z.string().max(1000)).max(200),
+  })
+  .strict();
+export const designerSkinCopyReply = z.object({ losses: z.array(z.string()) });
+
+/** What the preview's look check found in the browser, handed on by the Designer's page (`designer/skin/rendered.ts`). */
+const renderedFinding = z.object({ level: z.enum(['must-fix', 'should-fix', 'note']), code: z.string().max(60), where: z.string().max(200), words: z.string().max(400) }).strict();
+export const designerSkinRenderedBody = z
+  .object({
+    mark: z.string().max(64),
+    path: z.string().max(500),
+    rules: z.boolean(),
+    theme: z.enum(['light', 'dark']),
+    lang: z.string().max(35),
+    findings: z.array(renderedFinding).max(60),
+  })
+  .strict();
+
+/** The person's own change to a skin's colours: token → `#rrggbb` (or a one-value token's value), per theme. */
+const tokenPatch = z.record(z.string().max(40), z.string().max(200)).refine((patch) => Object.keys(patch).length <= 40, 'at most 40 tokens at once');
+export const designerSkinTokensBody = z.object({ light: tokenPatch.optional(), dark: tokenPatch.optional() }).strict();
+export const designerSkinTokensReply = z.object({ left: z.array(z.string()) });
+
+export const designerSkinPackBody = z.object({ kind: z.enum(['private', 'catalog']) }).strict();
+export const designerSkinPackReply = z.object({ fileName: z.string(), key: z.string(), version: z.string(), integrity: z.string(), tarball: z.string() });

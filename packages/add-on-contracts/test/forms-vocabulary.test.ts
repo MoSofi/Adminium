@@ -11,6 +11,8 @@ import {
   DOCUMENT_LOCALE_IDS,
   FORMS_VOCABULARY_VERSION,
   FORM_LANGUAGES,
+  FORM_LANGUAGES_MAX,
+  isFormLanguage,
   checkAnswer,
   cleanText,
   formDefinitionSchema,
@@ -155,6 +157,17 @@ describe('a form\'s definition', () => {
   it('takes a survey, and a score on a form that is not the recommend question', () => {
     expect(form(survey(), surveySettings()).settings.survey).toEqual({ mode: 'named', linkNames: true, stopAfterDays: 30 });
     expect(refusals(fullForm())).toEqual([]);
+  });
+
+  it("takes a language the server offers beyond the eight, by its tag, up to sixteen", () => {
+    const polish = JSON.parse(JSON.stringify(fullForm()).replaceAll('"de-DE"', '"pl-PL"')) as FormDefinitionInput;
+    expect(refusals(polish)).toEqual([]);
+    expect(form(polish).definition.languages).toEqual(['en-US', 'pl-PL']);
+    expect(isFormLanguage('sr-Latn-RS')).toBe(true);
+    expect(isFormLanguage('Polish')).toBe(false);
+    expect(refusals({ ...fullForm(), languages: ['en-US', 'Polish'] })).not.toEqual([]);
+    const many = Array.from({ length: FORM_LANGUAGES_MAX + 1 }, (_, i) => `x${String.fromCharCode(97 + i)}-XX`);
+    expect(refusals({ ...fullForm(), languages: many, defaultLanguage: many[0] })).not.toEqual([]);
   });
 
   it('refuses two questions, sections, choices or hidden fields with one id', () => {
@@ -655,7 +668,7 @@ describe('the results', () => {
     const summary = summarise(f, [
       { language: 'en-US', values: { qroom: 'kitchen', qextras: ['tiles', 'light'], qhappy: 12, qstars: 'five' } },
       { language: 'de-DE', values: { qroom: 'bath', qextras: ['tiles', 'gone'] } },
-      { language: 'xx-XX', values: { qroom: 'garage', qextras: 'tiles' } },
+      { language: 'not a tag', values: { qroom: 'garage', qextras: 'tiles' } },
     ]);
     expect(summary.questions['qroom']).toEqual({ kind: 'one', answered: 2, choices: { kitchen: 1, bath: 1 } });
     expect(summary.questions['qextras']).toEqual({ kind: 'several', answered: 2, choices: { light: 1, floor: 0, tiles: 2 } });

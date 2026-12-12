@@ -231,6 +231,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give('leave:@:report');
         continue;
       }
+      // And who may write the install's legal texts.
+      if (row.resourceRef.startsWith('legal-edit/')) {
+        give('legal:@:edit');
+        continue;
+      }
       // And what they may do with the app's own text conversations.
       const texts = /^texts-(read|reply)\//.exec(row.resourceRef);
       if (texts !== null) {

@@ -14,8 +14,7 @@
  * removes the control they used, it goes to the heading of what replaced it.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { switchLocale } from '@adminium/i18n/page';
-import { useI18n, useLocale, useT } from '@adminium/i18n/react';
+import { useI18n, useT } from '@adminium/i18n/react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -46,11 +45,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { fetchBack, fetchChallenge, fetchPreview, isPreviewEdit, mayGoTo, openLink, postCheckout, type Credentials, type PayPage, type PayState, type PayWay } from './api.js';
+import { fetchBack, fetchChallenge, fetchPreview, isPreviewEdit, mayGoBack, mayGoTo, openLink, postCheckout, type Credentials, type PayPage, type PayState, type PayWay } from './api.js';
 import { groupedIban, money, shortDate } from './money.js';
 import { solve } from './proof.js';
 import type { PayRoute } from './route.js';
-import { PAY_LANGUAGES } from './words.js';
+import { PAY_LANGUAGES, payLanguages } from './words.js';
 
 /**
  * Refusals that no second try with the same service can change: the page
@@ -64,6 +63,9 @@ const BACK_STATES: ReadonlySet<string> = new Set(['paid', 'processing', 'shop-ch
 
 /** In a tab opened beside a frame: the states with nothing left to do here. A declined card can still try again. */
 const BESIDE_DONE: ReadonlySet<string> = new Set(['paid', 'processing', 'shop-checks', 'nothing-due', 'voided']);
+
+/** How long the paid page stays before it takes the customer back to the app the record was paid in. */
+export const BACK_AFTER_MS = 3000;
 
 /** How often the way-back page asks again while the provider has not said. */
 export const BACK_POLL_MS = 3000;
@@ -137,9 +139,10 @@ export function monogram(name: string): string {
 export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | { kind: 'none' }> }): ReactNode {
   const t = useT();
   const i18n = useI18n();
-  const locale = useLocale();
-  const language = PAY_LANGUAGES.find((one) => one.id === locale) ?? PAY_LANGUAGES[0]!;
+  // By the instance's own tag: a language of this server's the product does not ship has no locale id of its own.
+  const language = payLanguages().find((one) => one.tag === i18n.language) ?? PAY_LANGUAGES[0]!;
   const tag = language.tag;
+  const locale = language.id;
 
   const [page, setPage] = useState<PayPage | null>(null);
   const [offline, setOffline] = useState(false);
@@ -217,6 +220,18 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
     }, delay);
     return () => window.clearTimeout(timer);
   }, [route, page, asks]);
+
+  // Paid, on the way back from the service: the page says so, then takes the customer back to the
+  // app on its own. Never beside a frame (that tab is closed, not left), never on a link opened again
+  // later, and never while anything is left to do here. The link below stays for a browser that does not move.
+  const goingBack =
+    route.kind === 'back' && !offline && page?.state === 'paid' && page.beside !== true && page.back != null && mayGoBack(page.back.url, window.location.href) ? page.back : null;
+  const goingBackUrl = goingBack?.url ?? null;
+  useEffect(() => {
+    if (goingBackUrl === null) return undefined;
+    const timer = window.setTimeout(() => window.location.replace(goingBackUrl), BACK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [goingBackUrl]);
 
   // The tab says the shop and what is paid, never the software behind it.
   useEffect(() => {
@@ -428,7 +443,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
         ? t('pay:ways.gettingReady', 'Getting ready…')
         : current === null
           ? ''
-          : [current.title, current.paras[0] ?? ''].join(' ').trim();
+          : [current.title, current.paras[0] ?? '', goingBack === null ? '' : t('pay:backSoon', 'Taking you back to {app}…', { app: goingBack.app })].join(' ').trim();
 
   async function copy(label: string, value: string): Promise<void> {
     try {
@@ -445,9 +460,9 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
     languageButton.current?.focus();
   }
 
-  function chooseLanguage(id: (typeof PAY_LANGUAGES)[number]['id']): void {
-    const chosen = PAY_LANGUAGES.find((one) => one.id === id);
-    if (chosen !== undefined) void switchLocale(i18n, chosen.id).then(() => applyDirection(chosen.tag, chosen.dir));
+  function chooseLanguage(id: string): void {
+    const chosen = payLanguages().find((one) => one.id === id);
+    if (chosen !== undefined) void i18n.changeLanguage(chosen.tag).then(() => applyDirection(chosen.tag, chosen.dir));
     closeMenu();
   }
 
@@ -635,7 +650,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
                 else if (event.key === 'End') go(items.length - 1);
               }}
             >
-              {PAY_LANGUAGES.map((one) => (
+              {payLanguages().map((one) => (
                 <button key={one.id} type="button" role="menuitemradio" aria-checked={one.id === locale} lang={one.tag} dir={one.dir} className="pp-menu-item" tabIndex={-1} onClick={() => chooseLanguage(one.id)}>
                   <span>{one.name}</span>
                   {one.id === locale ? <Icon of={Check} size={16} /> : null}
@@ -725,6 +740,11 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
                   {t('pay:beside', 'You can close this tab and go back to the website you came from.')}
                 </p>
               ) : null}
+              {goingBack === null ? null : (
+                <p className="pp-small" data-testid="pay-going-back">
+                  {t('pay:backSoon', 'Taking you back to {app}…', { app: goingBack.app })}
+                </p>
+              )}
               {page?.back != null && BACK_STATES.has(page.state) ? (
                 <a className="pp-link" href={page.back.url} data-testid="pay-back">
                   <Icon of={ArrowLeft} size={14} flip />

@@ -1,6 +1,6 @@
 {
   "name": "@adminium/charts",
-  "version": "0.3.81",
+  "version": "0.4.0-rc.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
@@ -34,15 +34,15 @@
   "dependencies": {
     "@adminium/i18n": "workspace:*",
     "@adminium/tokens": "workspace:*",
-    "d3-scale": "^4.0.2",
-    "d3-shape": "^3.2.0",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
     "react": "^19.2.8"
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@testing-library/react": "^16.3.2",
+    "@testing-library/react": "^16.3.3",
     "@types/d3-scale": "^4.0.9",
-    "@types/d3-shape": "^3.1.8",
+    "@types/d3-shape": "^3.2.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "eslint": "catalog:",

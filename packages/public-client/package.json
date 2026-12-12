@@ -1,6 +1,6 @@
 {
   "name": "@adminium/public-client",
-  "version": "0.3.81",
+  "version": "0.4.0-rc.1",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -21,6 +21,10 @@
     "./frame": {
       "types": "./dist/frame.d.ts",
       "default": "./dist/frame.js"
+    },
+    "./gate": {
+      "types": "./dist/gate.d.ts",
+      "default": "./dist/gate.js"
     },
     "./qr": {
       "types": "./dist/qr.d.ts",

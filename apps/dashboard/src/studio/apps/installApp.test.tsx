@@ -679,6 +679,22 @@ describe('the table check', () => {
     expect(visits.textContent).toContain('v may no longer hold the same value twice for one proposal_id.');
   });
 
+  it('says a set the new version no longer declares lets a value repeat again, and hides the index made for it', async () => {
+    const dropped = checkPlan();
+    (dropped.tables as Record<string, unknown>[])[1]!.edits = [
+      { kind: 'add-index', column: 'order_id', name: 'ix_shop_order_lines_order_id' },
+      { kind: 'drop-unique', column: 'variant_id', with: ['order_id'] },
+    ];
+    plan = dropped;
+    const user = userEvent.setup();
+    renderWizard();
+    await reachCheck(user);
+    await user.click(screen.getByRole('button', { name: /visits/ }));
+    const visits = screen.getByTestId('check-table-visits');
+    expect(visits.textContent).toContain('variant_id may again hold the same value more than once for one order_id.');
+    expect(visits.textContent).not.toContain('ix_shop_order_lines_order_id');
+  });
+
   it('says a column is linked to the table it names', async () => {
     const linked = checkPlan();
     (linked.tables as Record<string, unknown>[])[1]!.edits = [{ kind: 'add-link', column: 'patient_id', to: 'patients' }];
@@ -1085,6 +1101,7 @@ describe('public access at install', () => {
       warnings: [
         { code: 'NO_EMAIL_SIGN_IN', message: 'server words' },
         { code: 'NO_PUBLIC_ADDRESS', message: 'server words' },
+        { code: 'NO_EMAIL_CONFIRM', message: 'server words' },
       ],
     });
     const user = userEvent.setup();
@@ -1094,7 +1111,24 @@ describe('public access at install', () => {
     expect([...warnings.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Email is not set up, so nobody can be sent a sign-in link.',
       'This app has no public address, so no sign-in link can be sent. Map a domain to its customer side, or set the server’s public address.',
+      'A sign-up here is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.',
     ]);
+  });
+
+  it('words a sign-up confirmation that could not go by its reason: an http address, network features off', async () => {
+    for (const [reason, words] of [
+      ['not-https', 'A sign-up here is confirmed by email, and this server’s public address is not an https address the internet can reach, so the link in that email would not open. No email goes, and nobody is signed up until it is.'],
+      ['network-off', 'A sign-up here is confirmed by email, and network features are switched off on this server, so the link in that email would not open. No email goes, and nobody is signed up until they are on.'],
+      ['no-mail-server', 'A sign-up here is confirmed by email, and no mail server is set up, so nobody is signed up until one is.'],
+    ] as const) {
+      plan = ready({ warnings: [{ code: 'NO_EMAIL_CONFIRM', message: 'server words', reason }] });
+      const user = userEvent.setup();
+      const view = renderWizard();
+      await reachCheck(user);
+      const warnings = screen.getByTestId('install-public-access').querySelector('[data-role="public-access-warnings"]')!;
+      expect([...warnings.querySelectorAll('li')].map((li) => li.textContent)).toEqual([words]);
+      view.unmount();
+    }
   });
 
   it('words a claim with no fields to look it up by — a person signed in by a link', async () => {

@@ -253,11 +253,30 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   // marked on its route in routes/email-templates/index.ts, next to the audit call.
   'PUT /api/v1/i18n/keys': audited('rbac'), // i18n.key.update
   'DELETE /api/v1/i18n/keys': audited('rbac'), // i18n.key.reset
+  'PUT /api/v1/i18n/locked': audited('rbac'), // i18n.locked.write
+  'PUT /api/v1/i18n/packages/:scope/words': audited('rbac'), // i18n.word.update
+  'DELETE /api/v1/i18n/packages/:scope/words': audited('rbac'), // i18n.word.reset, i18n.word.delete-unused
+  'POST /api/v1/i18n/packages/:scope/still-right': audited('rbac'), // i18n.word.still-right
+  'POST /api/v1/i18n/packages/:scope/copy-to-every-install': audited('rbac'), // i18n.copy-to-every-install (not on ?preview=1)
+  'POST /api/v1/i18n/approve': audited('rbac'), // i18n.approve (when a draft was approved)
+  'POST /api/v1/i18n/export-for-adminium': audited('rbac'), // i18n.export-for-adminium (not on ?preview=1)
   'POST /api/v1/i18n/keys/bulk': audited('rbac'), // i18n.keys.bulk
   'POST /api/v1/i18n/import/:locale': audited('rbac'), // i18n.import
+  'POST /api/v1/i18n/copy/:locale': audited('rbac'), // i18n.copy
   'POST /api/v1/i18n/locales': audited('rbac'), // i18n.locale.create
   'PATCH /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.update
   'DELETE /api/v1/i18n/locales/:locale': audited('rbac'), // i18n.locale.delete
+  // Fill with AI (`routes/i18n/fill.ts`).
+  'POST /api/v1/i18n/fill/estimate': auditExempt('What a fill would write and cost, worked out from the words and the price list: nothing is stored or called, a POST only for its body.'),
+  'POST /api/v1/i18n/fill': audited('rbac'), // i18n.fill.start
+  'POST /api/v1/i18n/runs/:id/pause': audited('rbac'), // i18n.fill.pause
+  'POST /api/v1/i18n/runs/:id/resume': audited('rbac'), // i18n.fill.resume
+  'POST /api/v1/i18n/runs/:id/cancel': audited('rbac'), // i18n.fill.cancel
+  'POST /api/v1/i18n/runs/:id/undo': audited('rbac'), // i18n.fill.undo
+  'POST /api/v1/i18n/runs/:id/suggest': audited('rbac'), // i18n.fill.suggest
+  'POST /api/v1/i18n/runs/:id/retry': audited('rbac'), // i18n.fill.retry
+  'PUT /api/v1/i18n/ai/drafts': audited('rbac'), // i18n.ai-drafts
+  'PUT /api/v1/i18n/ai/limits/:roleId': audited('rbac'), // i18n.ai-limit
 
   // ── Identity + access. The most audit-sensitive surface there is.
   'POST /api/v1/roles': audited('rbac'), // role.create
@@ -285,6 +304,19 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'POST /api/v1/users/:id/invite/resend': audited('rbac'), // user.invite.resend
   'POST /api/v1/api-keys': audited('rbac'), // api-key.create
   'DELETE /api/v1/api-keys/:id': audited('rbac'), // api-key.revoke
+
+  // ── Boards and the Analytics place.
+  'POST /api/v1/pages/:pageId/board-changes/:changeId/undo': audited('rbac'), // page.layout.update | page.delete
+  'POST /api/v1/pages/:pageId/board-changes/:changeId/restore': audited('rbac'), // page.layout.update
+  'POST /api/v1/scheduled-reports/board-preview': auditExempt('reads what a board email would carry to each person; saves and sends nothing'),
+  'POST /api/v1/analytics/overview': audited('rbac'), // page.create
+  'POST /api/v1/analytics/boards': audited('rbac'), // page.create
+  'POST /api/v1/analytics/boards/:pageId/duplicate': audited('rbac'), // page.create
+  'PUT /api/v1/analytics/boards/:pageId/place': audited('rbac'), // page.update
+  'POST /api/v1/analytics/boards/:pageId/figures': audited('rbac'), // page.layout.update
+  'POST /api/v1/analytics/figures/xlsx': auditExempt('writes the table the person already sees into a file for them; changes nothing'),
+  'POST /api/v1/analytics/alerts': audited('rbac'), // automation.create
+  'DELETE /api/v1/analytics/alerts/:id': audited('rbac'), // automation.delete
 
   // The public surface's management routes. Every
   // one of these changes what an anonymous caller can reach, so all of them are

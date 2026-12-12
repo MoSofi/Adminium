@@ -61,6 +61,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.erase.goes.outbox', '{count, plural, one {# e-mail} other {# e-mails}} in {label}', { count, label });
     case 'consent':
       return t('studio:privacy.erase.goes.consent', '{count, plural, one {# consent entry} other {# consent entries}}', { count });
+    case 'consent-confirmations':
+      return t('studio:privacy.erase.goes.consentConfirmations', '{count, plural, one {# sign-up confirmed by e-mail, or waiting for it} other {# sign-ups confirmed by e-mail, or waiting for it}}', { count });
     case 'campaign-mail':
       return t('studio:privacy.erase.goes.campaignMail', '{count, plural, one {# campaign e-mail} other {# campaign e-mails}}', { count });
     case 'files':
@@ -79,6 +81,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.sources.visitsGoes', '{count, plural, one {# page visit} other {# page visits}}', { count });
     case 'reviews':
       return t('studio:privacy.erase.goes.reviews', '{count, plural, one {# review} other {# reviews}} in {label}, kept without their name', { count, label });
+    case 'surface-invites':
+      return t('studio:privacy.erase.goes.surfaceInvites', '{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}', { count });
     case 'text-records':
       return t('studio:privacy.erase.goes.textRecords', '{count, plural, one {# text message record} other {# text message records}}', { count });
     case 'found-people':

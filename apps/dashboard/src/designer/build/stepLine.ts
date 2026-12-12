@@ -79,7 +79,7 @@ export function stepLine(row: StepRow): string {
     case 'name_app':
       if (running) return t('designer:step.naming', 'Naming the app');
       // Handed the template's own titles before a name is taken: nothing failed, and nothing is named yet.
-      if (row.outcome === 'declined') return t('designer:step.nameFromTemplate', 'Read what the template calls itself');
+      if (row.outcome === 'declined') return t('designer:step.nameFromTemplate', 'Read what the HTML site calls itself');
       return row.state === 'failed' || row.subject === undefined ? t('designer:step.notNamed', 'The app was not named') : t('designer:step.named', 'Named the app {subject}', S);
     case 'use_pictures':
       if (running) return t('designer:step.ownPicturesAdding', 'Adding your pictures');
@@ -92,11 +92,11 @@ export function stepLine(row: StepRow): string {
       return row.state === 'failed' || row.outcome === 'refused'
         ? t('designer:step.spotsRemoveFailed', 'No picture spots taken away')
         : t('designer:step.spotsRemoved', '{count, plural, one {# picture spot taken away} other {# picture spots taken away}}', { count: row.count ?? 0 });
-    case 'use_site':
+    case 'use_html_site':
       // One tool, several steps: it reads what the template holds, asks the plan, and only then builds. Said as each is,
       // where every one of them read "Built N screens" (seen 2026-11-27: "Built 5 screens" before anything was built).
-      if (running) return t('designer:step.siteWorking', 'Working from the template {subject}', S);
-      if (row.state === 'failed' || row.outcome === 'refused') return t('designer:step.siteFailed', 'Did not build from the template');
+      if (running) return t('designer:step.siteWorking', 'Working from the HTML site {subject}', S);
+      if (row.state === 'failed' || row.outcome === 'refused') return t('designer:step.siteFailed', 'Did not build from the HTML site');
       if (row.outcome === 'declined') return t('designer:step.sitePlanChanges', 'The plan for {subject} came back with your changes', S);
       if (row.outcome === undefined) return t('designer:step.siteRead', 'Read what {subject} holds: {count, plural, one {# page} other {# pages}}', { count: row.count ?? 0, ...S });
       if (row.count === undefined) return t('designer:step.sitePlanApproved', 'The plan for {subject} is approved', S);

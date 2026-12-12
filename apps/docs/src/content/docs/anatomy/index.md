@@ -21,7 +21,7 @@ server loads:
 
 ```
 npm registry
-└── @adminiumjs/adminium@0.3.81         ← the published name of apps/server
+└── @adminiumjs/adminium@0.3.99         ← the published name of apps/server
     ├── dist/                          compiled server + CLI
     ├── dashboard/                     the pre-built React SPA (static files)
     ├── vocabulary/                    LLM allow-lists snapshotted at pack time
@@ -741,10 +741,10 @@ other package keeps its basename under the new scope, and internal
 `workspace:*` edges become npm aliases —
 
 ```json
-"@adminium/engine": "npm:@adminiumjs/engine@0.3.81"
+"@adminium/site": "npm:@adminiumjs/site@0.3.99"
 ```
 
-— so the compiled `import '@adminium/engine'` specifiers keep resolving without
+— so the compiled `import '@adminium/site'` specifiers keep resolving without
 touching a line of source.
 
 The CLI goes one step further. Each internal package it loads is packed on its
@@ -756,7 +756,7 @@ third-party dependencies are its own plus the ones in
 `scripts/release/server-runtime-deps.json`, a list traced from the built code
 that fails CI when it falls out of date.
 
-Every tarball is X-rayed before anything is published, and the four published
+Every tarball is X-rayed before anything is published, and the published
 packages go up in topological order. Authentication is npm trusted publishing
 over Actions OIDC; there is no long-lived token.
 

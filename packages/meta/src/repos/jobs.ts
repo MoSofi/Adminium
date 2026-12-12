@@ -125,6 +125,12 @@ export function jobsRepo(meta: MetaDb) {
       return mapJob(row as Selectable<AdminiumJobsTable>);
     },
 
+    /** The jobs of a kind still to run or running: how many checks are under way (the per-source bound). */
+    async activeOfKind(kind: string): Promise<Job[]> {
+      const rows = await db.selectFrom('adminium_jobs').selectAll().where('kind', '=', kind).where('status', 'in', ['pending', 'running']).execute();
+      return rows.map(mapJob);
+    },
+
     /** The job holding `dedupeKey` that has not finished yet (waiting or running), or null. */
     async active(dedupeKey: string): Promise<Job | null> {
       const row = await db

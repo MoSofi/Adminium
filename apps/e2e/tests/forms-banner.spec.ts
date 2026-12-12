@@ -1,25 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * "Per visitor" and Counts only on a stranger's form page, in the BUILT
- * bundle (`apps/dashboard/dist/x/`), with the browser's own cookie jar and
- * storage read:
+ * Visit counting on a stranger's form page, in the BUILT bundle (`apps/dashboard/dist/x/`), with the browser's own
+ * cookie jar and storage read:
  *
- *  - at Counts only (the server says nothing of a visitor) the page sets no
- *    cookie, writes no storage, asks nothing of `/x/consent/visit`, and its
- *    answer goes as it always did; no banner, no "Cookie choice";
- *  - at Per visitor nothing is stored before an answer; "No" sets no cookie
- *    and keeps only the choice in this browser; "Yes" leaves the server's
- *    cookie (`__Host-`: host-only, `Path=/`, Secure, HttpOnly, Lax) and
- *    nothing in storage;
- *  - the banner is docked under the page, never over it, at desktop and
- *    phone width, in English and right to left in Arabic, light and dark,
- *    and passes axe (WCAG 2.2 AA and best practice) asking and after a
- *    choice.
+ *  - where the read has nothing to draw, the page sets no cookie, writes no storage, sends no answer, and its form
+ *    goes as it always did; no banner, no "Visit counting";
+ *  - asking: nothing is stored before an answer; Reject all and the Choose sheet send their answers to
+ *    `POST /x/choice`, and only the server's cookie is left; where an answer is held, "Visit counting" opens the panel;
+ *  - the banner is docked under the page, never over it, its three buttons the same size, at desktop and phone width,
+ *    in English and right to left in Arabic, light and dark, and passes axe (WCAG 2.2 AA and best practice) asking,
+ *    with the sheet open, and after an answer.
  *
- * No server: the page and its files are read from the build, and its API is
- * answered here as the server answers it (`apps/server/test/forms-door-counting.test.ts`
- * proves the server's side: no cookie at Counts only, none in a frame, the
- * cookie's attributes, the rows a "yes" writes).
+ * No server: the page and its files are read from the build, and its API is answered here as the server answers it
+ * (`apps/server/test/analytics-tracking-route.test.ts` proves the server's side: the read, the cookie, the ledger).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
@@ -35,18 +28,76 @@ const TYPES: Readonly<Record<string, string>> = { '.js': 'text/javascript', '.cs
 
 const BUSINESS = { name: 'Meridian', legalName: 'Meridian Workplace Ltd', email: 'hello@meridian.example', privacyNotice: 'https://www.meridian.example/privacy', hasLogo: false };
 
+/** The banner's words as the server sends them (`@adminium/legal-kit`), the parts these tests press and read. */
+const GROUPS = (measure: string, remember: string) => ({
+  measure: { name: measure, text: '…', doing: measure.toLowerCase() },
+  remember: { name: remember, text: '…', doing: remember.toLowerCase() },
+  link: { name: 'Link', text: '…', doing: 'link' },
+});
 const BANNER = {
   'en-US': {
-    title: 'Can we remember your visit?',
-    text: 'If you say yes, we remember which of our pages you look at, and if you then send us a form, we keep that with your message so we can answer you better. Nothing about your visit is remembered if you say no.',
+    title: 'May we measure your visit?',
+    text: 'Choose what we may do.',
+    lead: 'We count visits without asking, as totals only.',
+    withYes: 'With your yes, we also: {list}.',
+    acceptAll: 'Accept all',
+    rejectAll: 'Reject all',
+    choose: 'Choose',
+    save: 'Save choices',
+    groups: GROUPS('Measure the site', 'Remember me between visits'),
+    footerLink: 'Visit counting',
+    optOut: 'Don\'t measure my visits',
+    deleteHistory: 'Delete my history',
+    sheetTitle: 'Choose what we may do',
+    sheetText: 'Page views are counted without asking.',
+    sheetFoot: 'Change this any time.',
+    close: 'Close',
+    panelText: 'You decide about the rest.',
     yes: 'Yes',
+    yesSince: 'Yes, since {date}',
     no: 'No',
+    panelHelp: 'Help.',
+    change: 'Change each choice',
+    noticeLine: 'We measure visits',
+    how: 'How',
+    sayNo: 'Say no',
+    saved: 'Saved. Change it any time under Visit counting.',
+    optedOut: 'Saved: plain page views only.',
+    deleted: 'Your history here is deleted.',
+    failed: 'Your choice could not be saved. Try again.',
+    privacyNotice: 'Privacy notice',
   },
   'ar-EG': {
-    title: 'هل نتذكر زيارتك؟',
-    text: 'إذا قلت نعم، نتذكر صفحاتنا التي تطّلع عليها، وإذا أرسلت إلينا نموذجًا بعدها نحفظ ذلك مع رسالتك لنجيبك بشكل أفضل. لا نتذكر شيئًا عن زيارتك إذا قلت لا.',
+    title: 'هل نقيس زيارتك؟',
+    text: 'اختر ما تسمح لنا به.',
+    lead: 'نحصي الزيارات دون أن نسأل، كمجاميع فقط.',
+    withYes: 'وبموافقتك نقوم أيضًا بما يلي: {list}.',
+    acceptAll: 'قبول الكل',
+    rejectAll: 'رفض الكل',
+    choose: 'اختيار',
+    save: 'حفظ الاختيارات',
+    groups: GROUPS('قياس الموقع', 'تذكّرني بين الزيارات'),
+    footerLink: 'إحصاء الزيارات',
+    optOut: 'لا تقِس زياراتي',
+    deleteHistory: 'حذف سجلي',
+    sheetTitle: 'اختر ما تسمح لنا به',
+    sheetText: 'تُحصى مشاهدات الصفحات دون سؤال.',
+    sheetFoot: 'غيّر ذلك في أي وقت.',
+    close: 'إغلاق',
+    panelText: 'والباقي قرارك.',
     yes: 'نعم',
+    yesSince: 'نعم، منذ {date}',
     no: 'لا',
+    panelHelp: 'مساعدة.',
+    change: 'غيّر كل اختيار',
+    noticeLine: 'نقيس الزيارات',
+    how: 'كيف',
+    sayNo: 'ارفض',
+    saved: 'تم الحفظ.',
+    optedOut: 'تم الحفظ.',
+    deleted: 'حُذف سجلك هنا.',
+    failed: 'تعذّر حفظ اختيارك.',
+    privacyNotice: 'إشعار الخصوصية',
   },
 } as const;
 
@@ -73,14 +124,15 @@ function form(tag: Tag) {
 }
 
 interface World {
-  level: 'counts' | 'visitor';
-  /** The visitor's cookie, once the server set it. */
-  said: boolean;
-  consent: { method: string; cookie: string | undefined }[];
+  /** Whether the read asks at all (a group on here that asks first). */
+  asks: boolean;
+  /** The answers the server holds, from its cookie. */
+  said: Record<string, 'yes' | 'no'>;
+  choices: { method: string; body: unknown }[];
   answers: { cookie: string | undefined }[];
 }
 
-/** Serves the built page and answers its API as the server would at `world.level`. */
+/** Serves the built page and answers its API as the server would. */
 async function serve(page: Page, world: World): Promise<void> {
   await page.route(`${ORIGIN}/**`, async (route: Route) => {
     const request = route.request();
@@ -91,17 +143,20 @@ async function serve(page: Page, world: World): Promise<void> {
       const file = join(DIST, path);
       return route.fulfill({ status: 200, contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
     }
-    if (path === '/x/consent/visit') {
-      world.consent.push({ method: request.method(), cookie });
-      // The server's cookie, as `views/visitor.ts` sets it (a fulfilled route's Set-Cookie is not applied, so the jar is told directly).
-      if (request.method() === 'POST') {
-        world.said = true;
-        await page.context().addCookies([{ name: '__Host-adm_v', value: 'Qm9vdGhzQW5kRGVza3NMZWVkcw', url: `${ORIGIN}/`, expires: Math.floor(Date.now() / 1000) + 15_552_000, httpOnly: true, secure: true, sameSite: 'Lax' }]);
-        return route.fulfill({ status: 200, json: { state: 'yes' } });
+    if (path === '/x/choice') {
+      const tag: Tag = url.searchParams.get('language') === 'ar-EG' ? 'ar-EG' : 'en-US';
+      const asked = world.asks ? ['measure', 'remember'].filter((group) => world.said[group] === undefined) : [];
+      const block = { state: 'ok', ask: asked, groups: world.asks ? ['measure', 'remember'] : [], said: world.said, optOut: false, gpc: false, footer: world.asks, notice: false, decisions: { views: 'count' } };
+      if (request.method() === 'GET') {
+        const held = Object.keys(world.said).length > 0;
+        return route.fulfill({ status: 200, json: { ...block, held, since: {}, awaitingLegalRead: false, words: BANNER[tag], privacyNotice: BUSINESS.privacyNotice } });
       }
-      world.said = false;
-      await page.context().clearCookies({ name: '__Host-adm_v' });
-      return route.fulfill({ status: 200, json: { state: 'withdrawn' } });
+      const body = request.postDataJSON() as { groups?: Record<string, 'yes' | 'no'> };
+      world.choices.push({ method: request.method(), body });
+      world.said = { ...world.said, ...(body.groups ?? {}) };
+      // The server's cookie, as `views/choice.ts` sets it (a fulfilled route's Set-Cookie is not applied, so the jar is told directly).
+      await page.context().addCookies([{ name: '__Host-adm_choice', value: 'c2FpZA', url: `${ORIGIN}/`, expires: Math.floor(Date.now() / 1000) + 15_552_000, httpOnly: true, secure: true, sameSite: 'Lax' }]);
+      return route.fulfill({ status: 200, json: { ...block, ask: [], said: world.said } });
     }
     if (path.endsWith('/challenge')) return route.fulfill({ status: 200, json: { id: 'eyJ2IjoxfQ~sig', salt: 'salt', difficulty: 1, expiresAt: Date.now() + 60_000 } });
     if (path.endsWith('/answers')) {
@@ -110,8 +165,7 @@ async function serve(page: Page, world: World): Promise<void> {
     }
     if (path === '/x/forms/api/showroom-visit') {
       const tag: Tag = url.searchParams.get('lang') === 'ar-EG' ? 'ar-EG' : 'en-US';
-      const visitor = world.level === 'visitor' ? { visitor: { banner: { language: tag, ...BANNER[tag], version: 'w-0123456789abcdef01234567' }, said: world.said ? 'yes' : null } } : {};
-      return route.fulfill({ status: 200, json: { state: 'live', business: BUSINESS, accent: 'teal', today: '2026-11-18', form: { kind: 'form', language: tag, languages: [tag], definition: form(tag), anonymous: false }, ...visitor } });
+      return route.fulfill({ status: 200, json: { state: 'live', business: BUSINESS, accent: 'teal', today: '2026-11-18', form: { kind: 'form', language: tag, languages: [tag], definition: form(tag), anonymous: false } } });
     }
     if (path.startsWith('/x/')) return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(DIST, 'x', 'index.html'), 'utf8') });
     return route.fulfill({ status: 404, body: '' });
@@ -138,66 +192,66 @@ async function sweep(page: Page, label: string, failures: string[]): Promise<voi
 
 const fresh = { storageState: { cookies: [], origins: [] } };
 
-test.describe('the visitor banner on a stranger’s form page', () => {
-  test('at Counts only: no cookie, no storage, no banner, and nothing asked of the consent door', async ({ browser }) => {
+test.describe('visit counting on a stranger’s form page', () => {
+  test('with nothing to draw: no cookie, no storage, no banner, and no answer sent', async ({ browser }) => {
     const context = await browser.newContext(fresh);
     const page = await context.newPage();
-    const world: World = { level: 'counts', said: false, consent: [], answers: [] };
+    const world: World = { asks: false, said: {}, choices: [], answers: [] };
     await serve(page, world);
     await page.goto(`${ORIGIN}/x/forms/showroom-visit`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('region', { name: BANNER['en-US'].title })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Cookie choice' })).toHaveCount(0);
+    await expect(page.locator('[data-testid="x-banner"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="x-visit-counting"]')).toHaveCount(0);
     await page.locator('#x-q-qname').fill('Marta Kovac');
     await page.locator('#x-q-qemail').fill('marta.kovac@cobaltlegal.example');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(world.answers).toHaveLength(1);
-    expect(world.consent).toEqual([]);
+    expect(world.choices).toEqual([]);
     expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
     await context.close();
   });
 
-  test('at Per visitor: nothing stored before an answer; "No" sets no cookie; "Yes" leaves only the server\'s cookie', async ({ browser }) => {
+  test('asking: nothing stored before an answer; the answers go to the server, which alone keeps them', async ({ browser }) => {
+    const words = BANNER['en-US'];
     const context = await browser.newContext(fresh);
     const page = await context.newPage();
-    const world: World = { level: 'visitor', said: false, consent: [], answers: [] };
+    const world: World = { asks: true, said: {}, choices: [], answers: [] };
     await serve(page, world);
     await page.goto(`${ORIGIN}/x/forms/showroom-visit`);
-    const banner = page.getByRole('region', { name: BANNER['en-US'].title });
+    const banner = page.getByRole('region', { name: words.title });
     await expect(banner).toBeVisible();
-    // Before any answer: nothing at all.
+    await expect(banner).toContainText(`${words.lead} With your yes, we also: measure the site and remember me between visits.`);
+    await expect(banner.getByRole('link', { name: words.privacyNotice })).toHaveAttribute('href', BUSINESS.privacyNotice);
     expect(await stored(context, page)).toEqual({ cookies: [], local: [], session: [] });
-    expect(world.consent).toEqual([]);
+    expect(world.choices).toEqual([]);
 
-    // "No": no cookie, no request; only the choice, in this browser.
-    await banner.getByRole('button', { name: 'No' }).click();
-    await expect(page.getByText('Saved: no. Change it any time under Cookie choice.')).toBeVisible();
-    expect(world.consent).toEqual([]);
-    expect(await stored(context, page)).toEqual({ cookies: [], local: ['adm.x.choice'], session: [] });
-    // The next page asks nothing.
+    // Choose: nothing on; one turned on and saved.
+    await banner.getByRole('button', { name: words.choose }).click();
+    const sheet = page.getByRole('dialog', { name: words.sheetTitle });
+    await expect(sheet.getByRole('heading', { name: words.sheetTitle })).toBeFocused();
+    await expect(sheet.getByRole('switch', { checked: true })).toHaveCount(0);
+    await sheet.getByRole('switch', { name: words.groups.measure.name }).click();
+    await sheet.getByRole('button', { name: words.save }).click();
+    await expect(page.getByText(words.saved)).toBeVisible();
+    expect(world.choices).toEqual([{ method: 'POST', body: { door: 'forms', groups: { measure: 'yes', remember: 'no' }, language: 'en-US' } }]);
+    const after = await stored(context, page);
+    expect([after.local, after.session]).toEqual([[], []]);
+    expect(after.cookies.map(({ name, path, httpOnly, secure, sameSite }) => ({ name, path, httpOnly, secure, sameSite }))).toEqual([
+      { name: '__Host-adm_choice', path: '/', httpOnly: true, secure: true, sameSite: 'Lax' },
+    ]);
+
+    // The next page asks nothing, and Visit counting opens the panel.
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('region', { name: BANNER['en-US'].title })).toHaveCount(0);
-
-    // "Cookie choice", then "Yes": the server's cookie, and the choice kept here goes.
-    await page.getByRole('button', { name: 'Cookie choice' }).click();
-    await expect(page.getByRole('heading', { name: BANNER['en-US'].title })).toBeFocused();
-    await page.getByRole('region', { name: BANNER['en-US'].title }).getByRole('button', { name: 'Yes' }).click();
-    await expect(page.getByText('Saved: yes. Change it any time under Cookie choice.')).toBeVisible();
-    const after = await stored(context, page);
-    expect(after.local).toEqual([]);
-    expect(after.session).toEqual([]);
-    expect(after.cookies.map(({ name, path, httpOnly, secure, sameSite, domain }) => ({ name, path, httpOnly, secure, sameSite, domain }))).toEqual([
-      { name: '__Host-adm_v', path: '/', httpOnly: true, secure: true, sameSite: 'Lax', domain: 'forms.meridian.example' },
-    ]);
-    expect(after.cookies[0]!.expires * 1000).toBeLessThanOrEqual(Date.now() + 183 * 24 * 60 * 60 * 1000);
-    // The answer goes with the cookie, so the server can join the visitor.
-    await page.locator('#x-q-qname').fill('Marta Kovac');
-    await page.locator('#x-q-qemail').fill('marta.kovac@cobaltlegal.example');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    expect(world.answers.at(-1)?.cookie).toContain('__Host-adm_v=');
+    await expect(page.getByRole('region', { name: words.title })).toHaveCount(0);
+    await page.getByRole('button', { name: words.footerLink }).click();
+    const panel = page.getByRole('dialog', { name: words.footerLink });
+    await expect(panel.getByRole('heading', { name: words.footerLink })).toBeFocused();
+    await expect(panel.getByRole('button', { name: words.optOut })).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('button', { name: words.footerLink })).toBeFocused();
     await context.close();
   });
 
@@ -207,12 +261,13 @@ test.describe('the visitor banner on a stranger’s form page', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       for (const viewport of [{ width: 1280, height: 760 }, { width: 390, height: 844 }]) {
         for (const tag of ['en-US', 'ar-EG'] as const) {
+          const words = BANNER[tag];
           const context = await browser.newContext({ ...fresh, viewport, colorScheme, locale: tag });
           const page = await context.newPage();
-          await serve(page, { level: 'visitor', said: false, consent: [], answers: [] });
+          await serve(page, { asks: true, said: {}, choices: [], answers: [] });
           const at = `${colorScheme}, ${String(viewport.width)}, ${tag}`;
           await page.goto(`${ORIGIN}/x/forms/showroom-visit?lang=${tag}`);
-          const banner = page.getByRole('region', { name: BANNER[tag].title });
+          const banner = page.getByRole('region', { name: words.title });
           await expect(banner).toBeVisible();
           await expect(page.locator('[data-testid="x-banner"]')).toHaveAttribute('dir', tag === 'ar-EG' ? 'rtl' : 'ltr');
           // Under the page, never over it: the band ends at the window's foot, the page's own part above it.
@@ -221,13 +276,17 @@ test.describe('the visitor banner on a stranger’s form page', () => {
           expect(Math.round(band.y + band.height), `${at}: the band sits at the bottom`).toBe(viewport.height);
           expect(scroll.y + scroll.height, `${at}: nothing of the page is under the band`).toBeLessThanOrEqual(band.y + 1);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: no sideways scroll`).toBe(true);
-          // The two buttons are the same size.
-          const [yes, no] = await Promise.all([banner.getByRole('button', { name: BANNER[tag].yes }).boundingBox(), banner.getByRole('button', { name: BANNER[tag].no }).boundingBox()]);
-          expect([Math.round(yes!.width), Math.round(yes!.height)], `${at}: equal buttons`).toEqual([Math.round(no!.width), Math.round(no!.height)]);
-          expect(yes!.height).toBeGreaterThanOrEqual(44);
+          // The three buttons are the same size, and tall enough to press.
+          const boxes = await Promise.all([words.acceptAll, words.rejectAll, words.choose].map(async (name) => (await banner.getByRole('button', { name }).boundingBox())!));
+          expect(new Set(boxes.map((box) => `${String(Math.round(box.width))}x${String(Math.round(box.height))}`)).size, `${at}: equal buttons`).toBe(1);
+          expect(boxes[0]!.height).toBeGreaterThanOrEqual(44);
           await sweep(page, `${at}: asking`, failures);
-          await banner.getByRole('button', { name: BANNER[tag].no }).click();
-          await expect(page.getByRole('status').filter({ hasText: /Cookie|ملفات/ })).toBeVisible();
+          await banner.getByRole('button', { name: words.choose }).click();
+          await expect(page.getByRole('dialog', { name: words.sheetTitle })).toBeVisible();
+          await sweep(page, `${at}: the sheet`, failures);
+          await page.getByRole('dialog', { name: words.sheetTitle }).getByRole('button', { name: words.close }).click();
+          await banner.getByRole('button', { name: words.rejectAll }).click();
+          await expect(page.getByRole('status').filter({ hasText: words.saved })).toBeVisible();
           await sweep(page, `${at}: answered`, failures);
           await context.close();
         }

@@ -17,6 +17,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import type { Designer } from '../../designer/service.js';
 import type { Starter } from '../../designer/start-with-app.js';
+import type { OfferedTemplate } from '../../designer/offer-template.js';
+import { sitesEnabled } from '../../sites/document.js';
 import type { PhoneService } from '../../designer/phone-service.js';
 import { sourceArchiveUrl } from '../../project/apps/source-archive.js';
 import type { Actor } from '../../designer/runner.js';
@@ -24,11 +26,13 @@ import type { MetaDb } from '@adminium/meta';
 
 import { ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { runStartPrompt, type StartPromptRetry } from '../../designer/start-prompt.js';
+import { runStartTemplate, type StartTemplate } from '../../designer/start-template.js';
 import { LocalOwnerError } from '../../auth/local-owner.js';
 import type { Live } from '../../designer/live.js';
 import type { Versions } from '../../designer/versions.js';
 import type { ArchitectureDocument } from '../../designer/architecture.js';
 import { safeTarget, type PreviewTickets } from '../../designer/preview.js';
+import { skinRenderedReports } from '../../designer/skin/rendered.js';
 import { parseSelected, type AiConnections, type ConnectionId } from '../../llm/connections.js';
 import { pickLocalized } from '../../add-ons/catalog.js';
 import { siteLink, type AppCatalog, type AppCatalogEntry } from '../../apps/catalog.js';
@@ -41,19 +45,33 @@ import { OffByOperatorError } from '../../trial/refuse.js';
 import { SCOPE_OFF_MESSAGE } from '../../designer/operator-scope.js';
 import { auditExempt, audited } from '../../audit/coverage.js';
 import { ATTACHMENT_MAX_CSV_BYTES, AttachmentError, labelOf, withSessionLock, type Attachment, type Attachments } from '../../designer/attachments.js';
-import { clearTemplateNote, listSiteTemplates, readTemplateNote, SITE_TEMPLATES_DIR, walkFolder } from '../../designer/site/folder.js';
-import { judgeSite, SiteRefusal, type SiteEntry } from '../../designer/site/judge.js';
-import { readZipDirectory, readZipEntry, ZIP_MAX_BYTES, ZipRefusal } from '../../designer/site/zip.js';
+import { clearHtmlSiteNote, listHtmlSites, readHtmlSiteNote, HTML_SITES_DIR, walkFolder } from '../../designer/html-import/folder.js';
+import { judgeHtmlSite, HtmlSiteRefusal, type HtmlSiteEntry } from '../../designer/html-import/judge.js';
+import { readZipDirectory, readZipEntry, ZIP_MAX_BYTES, ZipRefusal } from '../../designer/html-import/zip.js';
 import { FigmaError } from '../../designer/figma/client.js';
 import type { FigmaImports } from '../../designer/figma/imports.js';
 import type { FigmaReader } from '../../designer/figma/service.js';
 import { readPictureFile } from '../../designer/spots.js';
 import { plainWords } from '../../designer/untrusted.js';
 import { figmaFailure, importNames } from './figma.js';
+import { siteTemplateRoutes } from './site-template.js';
 import { addDesignSkill, removeDesignSkill, SKILL_UPLOAD_MAX_BYTES, SkillUploadError } from '../../designer/skill-upload.js';
 import {
   designerAnswerBody,
   designerAnswerReply,
+  designerSkinCopyBody,
+  designerSkinCopyReply,
+  designerSkinFrameBody,
+  designerSkinFrameReply,
+  designerSkinRenderedBody,
+  designerSiteFormEntryBody,
+  designerSiteFormEntryReply,
+  designerSitePublishBody,
+  designerSitePublishReply,
+  designerSitePublishedReply,
+  designerSiteRenderedBody,
+  designerSkinTokensBody,
+  designerSkinTokensReply,
   designerAppsReply,
   designerConnectionDraft,
   designerConnectionReply,
@@ -71,7 +89,7 @@ import {
   designerAttachmentReply,
   designerSiteQuery,
   designerSiteFromProjectBody,
-  designerSiteTemplatesReply,
+  designerHtmlSitesReply,
   designerNothingReply,
   designerReadsImagesBody,
   designerReadsImagesReply,
@@ -79,7 +97,18 @@ import {
   designerPreviewReply,
   designerEventsReply,
   designerSessionCreateBody,
+  designerSkinAppsReply,
+  designerSkinPackBody,
+  designerSkinPackReply,
+  designerSkinStateQuery,
+  designerSkinStateReply,
   designerSessionCreateReply,
+  designerRemixAnswerBody,
+  designerTemplatesReply,
+  designerRemixAnswerReply,
+  designerRemixBody,
+  designerRemixCardReply,
+  designerRemixReply,
   designerSessionParams,
   designerSessionPatchBody,
   designerSessionReply,
@@ -135,16 +164,28 @@ import {
   designerFilesReply,
   designerFilesSaveBody,
   designerFilesSaveReply,
+  designerSiteOpsBody,
+  designerSiteOpsReply,
+  designerSiteReply,
+  designerSiteRowsQuery,
+  designerSiteRowsReply,
   designerPhoneOpenBody,
   designerPhoneReply,
   designerStartPromptReply,
+  designerStartTemplateReply,
 } from './schema.js';
 import { FILES_SAVE_BODY_BYTES } from '../../designer/files.js';
+import { SITE_OPS_BODY_BYTES } from '../../designer/site/save.js';
+import { SITE_STAFF_ROWS_MOST, type SiteStaffRowsReader } from '../../sites/staff-rows.js';
 
 export interface DesignerRoutesDeps {
   designer: Designer;
+  /** A site entry's rows as the canvas draws them, read by staff (`sites/staff-rows.ts`). Absent: no rows to draw. */
+  siteRows?: SiteStaffRowsReader;
   /** The operator's start prompt, decoded, and the store that says whether it ran (`designer/start-prompt.ts`). Absent: none. */
   startPrompt?: { meta: MetaDb; prompt: string | null; retry?: StartPromptRetry | null | undefined } | undefined;
+  /** The catalog template a new instance offers to remix once, at the end of setup (`designer/start-template.ts`). */
+  startTemplate?: { meta: MetaDb; template: StartTemplate | null } | undefined;
   /** The phone side's service: only where an app is designed on this computer (`adminium design`, the desktop app). */
   phone?: PhoneService;
   versions: Versions | null;
@@ -166,6 +207,8 @@ export interface DesignerRoutesDeps {
   live?: Live | undefined;
   /** "Start with an app": copying one of the list into the project. Absent where the server cannot. */
   starter?: Starter | undefined;
+  /** The site templates the templates catalog publishes now, to start a site from. Absent where there is no list. */
+  templates?: (() => Promise<OfferedTemplate[]>) | undefined;
   /** The preview's tickets and its address; null where the server has no preview name. */
   preview: { tickets: PreviewTickets; origin: string } | null;
   /** The names of the roles an app brings: whom its preview is seen as. */
@@ -190,7 +233,7 @@ export interface DesignerRoutesDeps {
 
 /** The largest file a message takes (a CSV), and a little for the request around it. */
 const ATTACHMENT_BODY_LIMIT = ATTACHMENT_MAX_CSV_BYTES + 64 * 1024;
-/** A site template's zip, and a little for the request around it. */
+/** An HTML site's zip, and a little for the request around it. */
 const SITE_BODY_LIMIT = ZIP_MAX_BYTES + 64 * 1024;
 
 /** How each kind the page may fetch back is served: a picture inline, the rest as a download. */
@@ -234,7 +277,8 @@ const RATE = { rateLimitBucket: 'designer' } as const;
 
 /** The person asking. */
 function actorOf(request: FastifyRequest): Actor {
-  return { id: request.user?.id ?? null, label: request.user?.email ?? 'unknown' };
+  const name = request.user?.name.trim() ?? '';
+  return { id: request.user?.id ?? null, label: request.user?.email ?? 'unknown', ...(name === '' ? {} : { name }) };
 }
 
 /** An app's name as its `app.json` says it, or one made from its key. */
@@ -340,6 +384,108 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       };
     });
 
+    // "Your skins": the apps a skin can be made for, what is installed for each, and the skin sessions made.
+    app.get('/designer/skins', { preHandler: guard, config: RATE, schema: { response: { 200: designerSkinAppsReply } } }, async () => ({ apps: await designer.skinApps() }));
+
+    // A skin session's skin: what its page stages as the preview's draft (`PUT …/skin-draft`), and the kit's review.
+    app.get(
+      '/designer/sessions/:id/skin',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, querystring: designerSkinStateQuery, response: { 200: designerSkinStateReply } } },
+      async (request) => designer.skinState(request.params.id, { catalog: request.query.catalog === 'true' }),
+    );
+
+    // A skin session's preview, framed on the preview's own address: the shop wears the person's newest draft there.
+    app.post(
+      '/designer/sessions/:id/skin/frame',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a frame ticket shows the person their own staged draft, on the preview’s address, and signs nobody in') },
+        schema: { params: designerSessionParams, body: designerSkinFrameBody, response: { 200: designerSkinFrameReply } },
+      },
+      async (request) => {
+        const session = store.read(request.params.id);
+        const target = session.skin;
+        if (session.kind !== 'skin' || target === undefined) throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+        if (deps.preview === null) throw new NotFoundError('This server has no preview address.', { reason: 'NO_PREVIEW' });
+        const address = target.address ?? target.app;
+        if (request.session === null || !(await request.can(`app:${address}:staff`))) {
+          throw new ForbiddenError('Only someone who may open this app’s staff screens can preview its site.', 'FORBIDDEN', { reason: 'NO_STAFF_ACCESS', appKey: address });
+        }
+        const at = address.indexOf('~');
+        const root = at === -1 ? `/apps/${address}/customer/` : `/apps/${address.slice(0, at)}/${address.slice(at + 1)}/customer/`;
+        const path = (request.body.path ?? '').replace(/^\/+/, '');
+        const to = safeTarget(`${root}${path}`, target.app);
+        if (to === null) throw new ValidationFailedError('That is not a page of this shop.', { reason: 'PATH' });
+        // The Designer's own origin, which the frame reports to: a write's Origin is already held to it (the CSRF check).
+        const parentOrigin = `${request.protocol}://${request.host}`;
+        // A skin still to be copied from a built-in look: this frame alone wears the look, for the page to read.
+        const copy = await designer.skinLookCopy(session.id);
+        const ticket = deps.preview.tickets.issueSkin({ appKey: target.app, sessionId: request.session.id, address, parentOrigin, ...(copy === null ? {} : { look: copy.look.id }) });
+        return {
+          url: `${deps.preview.origin}/designer-preview/enter?ticket=${ticket}&to=${encodeURIComponent(to)}`,
+          origin: deps.preview.origin,
+          root,
+          ...(copy === null ? {} : { copy: { look: { id: copy.look.id, name: copy.look.name, author: copy.look.author }, contract: copy.contract } }),
+        };
+      },
+    );
+
+    // A built-in look's copy, read by the frame wearing it and handed on by the Designer's page: checked, then written.
+    app.put(
+      '/designer/sessions/:id/skin/copy',
+      {
+        preHandler: guard,
+        bodyLimit: 30 * 1024 * 1024,
+        config: { ...RATE, audit: auditExempt('the Designer audits a look’s copy written into a skin itself') },
+        schema: { params: designerSessionParams, body: designerSkinCopyBody, response: { 200: designerSkinCopyReply } },
+      },
+      async (request) => {
+        const copied = await designer.copySkinLook(request.params.id, request.body, actorOf(request));
+        // The person's frames of the shop wear the skin again: the next page they load shows the copy.
+        const target = store.read(request.params.id).skin;
+        if (request.session !== null && target !== undefined && app.hasDecorator('skinDrafts')) app.skinDrafts.wearDrafts(request.session.id, target.address ?? target.app);
+        return copied;
+      },
+    );
+
+    // What the framed preview's look check found in the browser, handed on by the Designer's page: `check_skin` reads it.
+    app.put(
+      '/designer/sessions/:id/skin/rendered',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a report of the person’s own preview, kept in memory for the Designer’s check; nothing changes') },
+        schema: { params: designerSessionParams, body: designerSkinRenderedBody },
+      },
+      async (request, reply) => {
+        const session = store.read(request.params.id);
+        if (session.kind !== 'skin') throw new ValidationFailedError('This is not a skin’s session.', { reason: 'NOT_A_SKIN' });
+        skinRenderedReports.put(session.id, { at: Date.now(), ...request.body });
+        return reply.code(204).send();
+      },
+    );
+
+    // The person's own change to the skin's colours, from the panel's editor: the same check as the Designer's own.
+    app.put(
+      '/designer/sessions/:id/skin/tokens',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a hand change to a skin’s colours itself') },
+        schema: { params: designerSessionParams, body: designerSkinTokensBody, response: { 200: designerSkinTokensReply } },
+      },
+      async (request) => designer.setSkinTokens(request.params.id, request.body, actorOf(request)),
+    );
+
+    // A skin session's skin, packed: to download, to submit to the catalog, or to upload and use on the shop.
+    app.post(
+      '/designer/sessions/:id/skin/pack',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('packing is audited by the Designer itself; the upload and use that may follow are audited by their routes') },
+        schema: { params: designerSessionParams, body: designerSkinPackBody, response: { 200: designerSkinPackReply } },
+      },
+      async (request) => designer.packSkin(request.params.id, request.body.kind, actorOf(request)),
+    );
+
     app.post(
       '/designer/sessions',
       {
@@ -362,6 +508,48 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       },
     );
 
+    // The site templates to start a site from, and whether this server makes sites at all: the start step asks before it offers either.
+    app.get('/designer/templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerTemplatesReply } } }, async () => {
+      if (!sitesEnabled()) return { sites: false, templates: [] };
+      const listed = deps.templates === undefined ? [] : await deps.templates().catch(() => []);
+      return { sites: true, templates: listed.map((one) => ({ key: one.key, version: one.version, name: plainWords(one.name, 80) || one.key, author: plainWords(one.author, 80), line: plainWords(one.line, 160), ...(one.bundled === true ? { bundled: true } : {}) })) };
+    });
+
+    // A remix of a site template the catalog lists: a site session that waits on its Remix card, nothing written yet.
+    app.post(
+      '/designer/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the remix is audited by the Designer itself, asked and answered') },
+        schema: { body: designerRemixBody, response: { 201: designerRemixReply } },
+      },
+      async (request, reply) => {
+        const session = await designer.startRemix(request.body, actorOf(request));
+        return reply.code(201).send({ session: { id: session.id }, appKey: session.appKey });
+      },
+    );
+    app.get(
+      '/designer/sessions/:id/remix',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerRemixCardReply } } },
+      async (request) => ({ card: await designer.remixCard(request.params.id) }),
+    );
+    app.post(
+      '/designer/sessions/:id/remix',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the answer is audited by the Designer itself, and what it applies by the apply') },
+        schema: { params: designerSessionParams, body: designerRemixAnswerBody, response: { 200: designerRemixAnswerReply } },
+      },
+      async (request) => {
+        const answer = request.body;
+        // An add-on the template needs is installed on this server with it: only by someone who may install add-ons.
+        if (answer.accept && (answer.addOns ?? []).length > 0 && !(await request.can(PERMISSIONS.manifestsManage))) {
+          throw new ForbiddenError('Only someone who manages apps and add-ons can install the add-ons a template needs. Remix it without them.', 'FORBIDDEN', { reason: 'ADD_ONS' });
+        }
+        return designer.answerRemix(request.params.id, answer, actorOf(request));
+      },
+    );
+
     // The operator's start prompt: run once, after the first-run account step, as a new session's first message.
     app.post(
       '/designer/start-prompt',
@@ -374,6 +562,23 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         const start = deps.startPrompt;
         if (start === undefined) throw new NotFoundError('This server has no start prompt.', { reason: 'NO_START_PROMPT' });
         const started = await runStartPrompt({ meta: start.meta, prompt: start.prompt, designer, connections, ...(start.retry == null ? {} : { retry: start.retry }) }, actorOf(request));
+        return reply.code(201).send(started);
+      },
+    );
+
+    // The operator's start template: its Remix card, offered once at the end of setup, as a remix from the list is.
+    app.post(
+      '/designer/start-template',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the remix is audited by the Designer itself, asked and answered') },
+        schema: { response: { 201: designerStartTemplateReply } },
+      },
+      async (request, reply) => {
+        const start = deps.startTemplate;
+        if (start === undefined) throw new NotFoundError('This server has no start template.', { reason: 'NO_START_TEMPLATE' });
+        const listedVersion = async (key: string): Promise<string | null> => (await (deps.templates?.() ?? Promise.resolve([]))).find((one) => one.key === key)?.version ?? null;
+        const started = await runStartTemplate({ meta: start.meta, template: start.template, listedVersion }, designer, actorOf(request));
         return reply.code(201).send(started);
       },
     );
@@ -424,6 +629,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
           ...(request.body.attachments === undefined ? {} : { attachments: request.body.attachments }),
           ...(request.body.sees === true ? { sees: true } : {}),
           ...(request.body.picked === undefined ? {} : { picked: request.body.picked }),
+          ...(request.body.selected === undefined ? {} : { selected: request.body.selected }),
         });
         return reply.code(202).send(started);
       },
@@ -549,12 +755,12 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       name: string,
       replace: string | undefined,
       by: string | undefined,
-      entries: () => Promise<SiteEntry[]>,
+      entries: () => Promise<HtmlSiteEntry[]>,
     ): Promise<{ attachment: Attachment; again: boolean }> =>
       withSessionLock(sessionId, async () => {
         const before = deps.attachments.list(sessionId).find((entry) => entry.kind === 'site');
         try {
-          const judged = await judgeSite(label, await entries());
+          const judged = await judgeHtmlSite(label, await entries());
           if (before !== undefined && before.sha256 === judged.sha256) return { attachment: before, again: true };
           if (before !== undefined && replace !== before.id) {
             throw new ConflictError(`This replaces ${before.label}. What was already built from it stays.`, 'CONFLICT', { reason: 'SITE_REPLACES', site: { id: before.id, label: before.label } });
@@ -567,14 +773,14 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
           }
           return made;
         } catch (error) {
-          if (error instanceof ZipRefusal || error instanceof SiteRefusal || error instanceof AttachmentError) throw new ValidationFailedError(error.message, { reason: error.reason });
+          if (error instanceof ZipRefusal || error instanceof HtmlSiteRefusal || error instanceof AttachmentError) throw new ValidationFailedError(error.message, { reason: error.reason });
           throw error;
         }
       });
 
     /*
-     * A site template, as a zip: the person's own dropped one, or a folder the page packed. Sent the
-     * moment it is dropped, judged whole (`site/judge.ts`) by its own zip reader (`site/zip.ts`), and
+     * An HTML site, as a zip: the person's own dropped one, or a folder the page packed. Sent the
+     * moment it is dropped, judged whole (`html-import/judge.ts`) by its own zip reader (`html-import/zip.ts`), and
      * kept as one attachment. One site arrives at a time per session: the session's lock is held from
      * the first byte read to the last written. A session holds one site; one that holds another is
      * answered 409 with that site, until the person says to replace it. The same site again is the
@@ -587,7 +793,7 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         onRequest: [app.requireAuth, refuseOwnCodeHook('designerUploads')],
         preHandler: guard,
         bodyLimit: SITE_BODY_LIMIT,
-        config: { rateLimitBucket: 'designer-files', audit: auditExempt('a site template attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
+        config: { rateLimitBucket: 'designer-files', audit: auditExempt('an HTML site attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
         schema: { params: designerSessionParams, querystring: designerSiteQuery, response: { 200: designerAttachmentReply, 201: designerAttachmentReply } },
       },
       async (request, reply) => {
@@ -602,22 +808,22 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       },
     );
 
-    // The project's site templates, by name, and why one was not copied in when the project was made.
-    app.get('/designer/site-templates', { preHandler: guard, config: RATE, schema: { response: { 200: designerSiteTemplatesReply } } }, async () => ({
-      ...(await listSiteTemplates(deps.root)),
-      note: await readTemplateNote(deps.root),
+    // The project's HTML sites, by name, and why one was not copied in when the project was made.
+    app.get('/designer/html-sites', { preHandler: guard, config: RATE, schema: { response: { 200: designerHtmlSitesReply } } }, async () => ({
+      ...(await listHtmlSites(deps.root)),
+      note: await readHtmlSiteNote(deps.root),
     }));
     app.delete(
-      '/designer/site-templates/note',
+      '/designer/html-sites/note',
       { preHandler: guard, config: { ...RATE, audit: auditExempt('a line the Designer said once is put away; nothing changes') }, schema: { response: { 204: designerNothingReply } } },
       async (_request, reply) => {
-        await clearTemplateNote(deps.root);
+        await clearHtmlSiteNote(deps.root);
         return reply.code(204).send(null);
       },
     );
 
     /*
-     * A site template in the project's `site-templates/`: the page names one the listing gave, never a
+     * An HTML site in the project's `site-templates/`: the page names one the listing gave, never a
      * path. The server finds the folder itself, walks it without following a link, and takes it as a
      * dropped zip is taken: the same judge, the same lock, the same question before a second site.
      */
@@ -625,19 +831,19 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
       '/designer/sessions/:id/attachments/site-from-project',
       {
         preHandler: guard,
-        config: { rateLimitBucket: 'designer-files', audit: auditExempt('a site template attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
+        config: { rateLimitBucket: 'designer-files', audit: auditExempt('an HTML site attached to a Designer session changes nothing by itself; the turn that builds from it is audited') },
         schema: { params: designerSessionParams, body: designerSiteFromProjectBody, response: { 200: designerAttachmentReply, 201: designerAttachmentReply } },
       },
       async (request, reply) => {
         const session = store.read(request.params.id);
         const { name } = request.body;
-        const listed = (await listSiteTemplates(deps.root)).templates.find((entry) => entry.name === name);
-        if (listed === undefined) throw new NotFoundError(`There is no site template named ${name} in this project.`);
+        const listed = (await listHtmlSites(deps.root)).templates.find((entry) => entry.name === name);
+        if (listed === undefined) throw new NotFoundError(`There is no HTML site named ${name} in this project.`);
         if (!listed.usable) throw new ValidationFailedError(`${name}: rename this folder to use it (letters, digits, space, . _ -)`, { reason: 'SITE_NAME' });
-        const folder = join(deps.root, SITE_TEMPLATES_DIR, name);
+        const folder = join(deps.root, HTML_SITES_DIR, name);
         const done = await takeSite(session.id, name, name, request.body.replace, request.user?.id, async () => {
           const walked = await walkFolder(folder);
-          if (walked.stopped !== null) throw new SiteRefusal('SITE_LIMIT', walked.stopped === 'too-many' ? `${name} has more than 1,000 files and folders.` : `${name} took too long to read.`);
+          if (walked.stopped !== null) throw new HtmlSiteRefusal('SITE_LIMIT', walked.stopped === 'too-many' ? `${name} has more than 1,000 files and folders.` : `${name} took too long to read.`);
           return walked.entries;
         });
         return reply.code(done.again ? 200 : 201).send({ attachment: publicAttachment(done.attachment) });
@@ -1062,6 +1268,79 @@ export function designerRoutes(deps: DesignerRoutesDeps): FastifyPluginAsyncZod 
         schema: { params: designerSessionParams, body: designerFilesSaveBody, response: { 200: designerFilesSaveReply } },
       },
       async (request) => designer.saveFiles(request.params.id, request.body.files, actorOf(request)),
+    );
+
+    // A site's canvas: its working copy, and a burst of its operations saved (`designer/site/save.ts`). Never the
+    // Designer's uploads: it writes a document the engine draws, never a file of code, so trials take it too.
+    app.get(
+      '/designer/sessions/:id/site',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerSiteReply } } },
+      async (request, reply) => reply.header('cache-control', 'no-store').send(designer.siteDocument(request.params.id) as unknown as z.infer<typeof designerSiteReply>),
+    );
+    // What visitors get: the published copy as the site door reads it, and when it was published ("Preview as visitor").
+    app.get(
+      '/designer/sessions/:id/site/published',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, response: { 200: designerSitePublishedReply } } },
+      async (request, reply) => reply.header('cache-control', 'no-store').send((await designer.sitePublished(request.params.id)) as unknown as z.infer<typeof designerSitePublishedReply>),
+    );
+    // A site entry's rows, as its data elements draw them on the canvas: staff reads, only the entry's columns and rows.
+    app.get(
+      '/designer/sessions/:id/site/rows',
+      { preHandler: guard, config: RATE, schema: { params: designerSessionParams, querystring: designerSiteRowsQuery, response: { 200: designerSiteRowsReply } } },
+      async (request, reply) => {
+        const { appKey, entries } = designer.siteEntries(request.params.id);
+        if (!entries.includes(request.query.entry)) throw new NotFoundError('This site has no such entry.', { reason: 'SITE_ENTRY', entry: request.query.entry });
+        const read = deps.siteRows === undefined ? ({ state: 'unapplied' } as const) : await deps.siteRows.rowsOf(appKey, request.query.entry, request.query.limit ?? SITE_STAFF_ROWS_MOST);
+        if (read.state === 'unapplied') throw new ConflictError('This table is not on the server yet: apply the site first.', 'CONFLICT', { reason: 'SITE_UNAPPLIED', entry: request.query.entry });
+        return reply.header('cache-control', 'no-store').send({ rows: read.rows });
+      },
+    );
+    app.post(
+      '/designer/sessions/:id/site/ops',
+      {
+        preHandler: guard,
+        bodyLimit: SITE_OPS_BODY_BYTES,
+        // A canvas saves a burst every second or so: the Designer's own budget, not the files'.
+        config: { ...RATE, audit: auditExempt('the Designer audits a site save itself, with its revision and version') },
+        schema: { params: designerSessionParams, body: designerSiteOpsBody, response: { 200: designerSiteOpsReply } },
+      },
+      async (request) => (await designer.saveSiteOps(request.params.id, request.body, actorOf(request))) as unknown as z.infer<typeof designerSiteOpsReply>,
+    );
+    // What the canvas saw as it drew the working copy: the next turn and `check_site` read it (`designer/site/rendered.ts`).
+    app.put(
+      '/designer/sessions/:id/site/rendered',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('a report of the person’s own canvas, kept in memory for the Designer; nothing changes') },
+        schema: { params: designerSessionParams, body: designerSiteRenderedBody },
+      },
+      async (request, reply) => {
+        designer.siteRendered(request.params.id, request.body);
+        return reply.code(204).send();
+      },
+    );
+    // "Publish as template": check, describe, pack (`designer/site/publish-template.ts`).
+    siteTemplateRoutes(app, { designer, root: deps.root, guard });
+    // Publish: the working copy becomes what visitors get, once nothing stops it (`designer/site/check.ts`).
+    app.post(
+      '/designer/sessions/:id/site/publish',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a Publish itself, as the person’s act, with its revision') },
+        schema: { params: designerSessionParams, body: designerSitePublishBody, response: { 200: designerSitePublishReply } },
+      },
+      async (request) => designer.publishSite(request.params.id, request.body, actorOf(request)),
+    );
+
+    // "Let the form write here": the forms entry a site's form writes a new row through, as the person's own act.
+    app.post(
+      '/designer/sessions/:id/site/form-entry',
+      {
+        preHandler: guard,
+        config: { ...RATE, audit: auditExempt('the Designer audits a form’s entry itself, as the person’s act, with the table and its columns') },
+        schema: { params: designerSessionParams, body: designerSiteFormEntryBody, response: { 200: designerSiteFormEntryReply } },
+      },
+      async (request) => designer.siteFormEntry(request.params.id, request.body, actorOf(request)),
     );
 
     // The preview's way in: a one-use ticket, spent on the preview's own name for a session that holds only the app's roles.

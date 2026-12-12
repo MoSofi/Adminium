@@ -106,6 +106,14 @@ jobs:
           fi
           echo "RELEASE-GATE.md is fully checked."
 
+      # The launch site templates the image and the desktop app carry. Their pins
+      # (scripts/release/templates-bundle.json) must be of published packages, or
+      # the image would bundle none: fetched here, before anything is published,
+      # each checked against its sha512 and its manifest. To release with none,
+      # empty the list (update-templates-pins.mjs --local <an empty folder>).
+      - name: Fetch the bundled site templates
+        run: node scripts/release/fetch-templates-bundle.mjs "$RUNNER_TEMP/templates-bundle" --require-published
+
   # Every add-on the image and the desktop app carry, installed from the exact
   # tarball the bundle pins (scripts/release/add-ons-bundle.json), on SQLite,
   # Postgres and MySQL, through the real seed and install routes: every stage
@@ -167,6 +175,15 @@ jobs:
 
       - name: Install every bundled add-on from its pinned tarball
         run: pnpm bundled-add-ons-check
+        env:
+          TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+          TEST_MYSQL_URL: mysql://root:root@127.0.0.1:3306
+
+      # The launch site templates the image and the desktop app carry, from the
+      # pinned packages, listed and remixed with network features off, held to
+      # the pins compiled into the server, on the same three engines.
+      - name: Remix every bundled site template offline
+        run: pnpm bundled-templates-check
         env:
           TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           TEST_MYSQL_URL: mysql://root:root@127.0.0.1:3306
@@ -571,9 +588,13 @@ jobs:
     # tagged release — from the tarball `publish-npm.mjs --dry-run` validates,
     # never a bare `npm publish` from the package directory, which would ship
     # unresolved `catalog:`/`workspace:` ranges — and then registered with
-    # `npm trust github <pkg> --file release.yml`. Subsequent releases go
-    # through OIDC like every other package, and the script's alreadyPublished()
-    # check makes the bootstrapped version a no-op SKIP on the tagged run.
+    # `npm trust github <pkg> --repo MoSofi/Adminium --file release.yml
+    # --allow-publish` (npm 11 refuses a trust with no `--allow-*` flag).
+    # The tarball is `scripts/release/out/adminiumjs-<name>-<version>.tgz`,
+    # published with `--access public --tag latest` (`next` for a prerelease).
+    # Subsequent releases go through OIDC like every other package, and the
+    # script's alreadyPublished() check makes the bootstrapped version a no-op
+    # SKIP on the tagged run.
     #
     # There is deliberately no "skip if unconfigured" branch. The probe step
     # this replaces exited GREEN when NPM_TOKEN was missing, so a release that

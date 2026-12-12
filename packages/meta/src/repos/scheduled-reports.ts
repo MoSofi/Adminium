@@ -19,23 +19,31 @@ import { z } from 'zod';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import {
+  reportBoardOptionsSchema,
   reportFormatSchema,
+  reportKindSchema,
   reportRecipientsSchema,
   reportScheduleSchema,
+  type ReportBoardOptions,
 } from '../schema/json-payloads.js';
 import type { AdminiumScheduledReportsTable } from '../schema/tables.js';
-import { affected, packJson, readBool, readJson, writeBool } from './util.js';
+import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
 
 export type ReportSchedule = z.infer<typeof reportScheduleSchema>;
 export type ReportFormat = z.infer<typeof reportFormatSchema>;
+export type ReportKind = z.infer<typeof reportKindSchema>;
 
 export interface ScheduledReport {
   id: string;
   pageId: string;
   name: string;
   schedule: ReportSchedule;
+  /** On a board email: staff user ids, resolved again at each run. */
   recipients: string[];
   format: ReportFormat;
+  kind: ReportKind;
+  /** A board email's options; null on a table report. */
+  boardOptions: ReportBoardOptions | null;
   enabled: boolean;
   lastRunAt: number | null;
   nextRunAt: number | null;
@@ -50,6 +58,8 @@ export interface CreateScheduledReportInput {
   schedule: ReportSchedule;
   recipients: string[];
   format: ReportFormat;
+  kind?: ReportKind | undefined;
+  boardOptions?: ReportBoardOptions | null | undefined;
   enabled?: boolean | undefined;
   /** Computed by the caller (croner) — null parks the schedule. */
   nextRunAt: number | null;
@@ -62,6 +72,8 @@ export interface UpdateScheduledReportInput {
   schedule?: ReportSchedule | undefined;
   recipients?: string[] | undefined;
   format?: ReportFormat | undefined;
+  kind?: ReportKind | undefined;
+  boardOptions?: ReportBoardOptions | null | undefined;
   enabled?: boolean | undefined;
   /** Recompute + pass whenever `schedule`/`enabled` changes. */
   nextRunAt?: number | null | undefined;
@@ -75,6 +87,11 @@ function decode(row: Selectable<AdminiumScheduledReportsTable>): ScheduledReport
     schedule: reportScheduleSchema.parse(readJson(row.schedule)),
     recipients: reportRecipientsSchema.parse(readJson(row.recipients)),
     format: reportFormatSchema.parse(row.format),
+    kind: reportKindSchema.catch('table').parse(row.kind),
+    boardOptions: (() => {
+      const options = reportBoardOptionsSchema.safeParse(readJsonOrNull(row.boardOptions ?? null));
+      return options.success ? options.data : null;
+    })(),
     enabled: readBool(row.enabled),
     lastRunAt: row.lastRunAt,
     nextRunAt: row.nextRunAt,
@@ -107,6 +124,8 @@ export function scheduledReportsRepo(meta: MetaDb) {
         schedule: packJson(reportScheduleSchema.parse(input.schedule)),
         recipients: packJson(reportRecipientsSchema.parse(input.recipients)),
         format: reportFormatSchema.parse(input.format),
+        kind: reportKindSchema.parse(input.kind ?? 'table'),
+        boardOptions: input.boardOptions === undefined || input.boardOptions === null ? null : packJson(reportBoardOptionsSchema.parse(input.boardOptions)),
         enabled: writeBool(meta, input.enabled ?? true),
         lastRunAt: null,
         nextRunAt: input.nextRunAt,
@@ -143,6 +162,8 @@ export function scheduledReportsRepo(meta: MetaDb) {
         set['recipients'] = packJson(reportRecipientsSchema.parse(patch.recipients));
       }
       if (patch.format !== undefined) set['format'] = reportFormatSchema.parse(patch.format);
+      if (patch.kind !== undefined) set['kind'] = reportKindSchema.parse(patch.kind);
+      if (patch.boardOptions !== undefined) set['boardOptions'] = patch.boardOptions === null ? null : packJson(reportBoardOptionsSchema.parse(patch.boardOptions));
       if (patch.enabled !== undefined) set['enabled'] = writeBool(meta, patch.enabled);
       if (patch.nextRunAt !== undefined) set['nextRunAt'] = patch.nextRunAt;
       const res = await db

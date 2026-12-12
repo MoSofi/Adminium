@@ -880,6 +880,16 @@ export default {
     "notice": "If you didn’t ask for it, you can ignore this email: nobody can sign in without it.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation to a shop",
+    "subject": "You’re invited to {surfaceName}",
+    "preheader": "The link works once, for {days} days.",
+    "heading": "You’re invited to {surfaceName}",
+    "intro": "{appName} has opened this shop to you. Press the button to sign in. The link works once, for {days} days.",
+    "action": "Open the shop",
+    "notice": "If you weren’t expecting this, you can ignore this email.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Details deleted",
     "subject": "Your details at {appName} were deleted",
@@ -1200,5 +1210,21 @@ export default {
   },
   "leaveFeed": {
     "away": "Away"
+  },
+  "boardEmail": {
+    "name": "Board email",
+    "subject": "{board}: the figures",
+    "preheader": "The figures of {board} in {appName}, as you may see them",
+    "intro": "Hi {name}, here are the figures of {board}.",
+    "button": "Open the board",
+    "footer": "You are receiving this because {sender} set {appName} to email you this board. Ask them to stop it.",
+    "leftOut": "Not shown to you: {names}.",
+    "none": "None of this board’s figures can be shown to you."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} filled in {language}",
+    "failedTitle": "Filling {name} in {language} failed",
+    "stoppedTitle": "Filling {name} in {language} stopped",
+    "body": "{written} of {total} words written · {needYou} need you · {failed} failed"
   }
 } as const;

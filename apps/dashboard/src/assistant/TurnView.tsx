@@ -15,6 +15,7 @@ import { AskCard } from './parts/AskCard.js';
 import { AssistantBubble } from './parts/AssistantBubble.js';
 import { Warning } from './parts/ResultCard.js';
 import { StepsCard } from './parts/StepsCard.js';
+import { BoardChangeCard } from './parts/BoardChangeCard.js';
 import { SuggestionCard } from './parts/SuggestionCard.js';
 import { UserBubble } from './parts/UserBubble.js';
 import type { LiveStep } from './useTurnProgress.js';
@@ -183,6 +184,13 @@ export function TurnView({
         </AssistantBubble>
       )}
 
+      {working || turn.answer === null
+        ? null
+        : turn.answer.boards.map((board) => (
+            <AssistantBubble key={board.changeId} spacer bare>
+              <BoardChangeCard change={board} fresh={newest} />
+            </AssistantBubble>
+          ))}
       {answer === null
         ? null
         : answer.suggest.map((suggestion) => (

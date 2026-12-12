@@ -2,17 +2,18 @@
 /**
  * A picture's licence, as the person reads it: four badges for pictures a
  * search found, two neutral ones for pictures that came from the person or
- * their template, and one for a picture made with AI, each with
+ * their HTML site, one for a picture made with AI, and one for a picture that
+ * came with a template they remixed, each with
  * the one sentence of what it asks. The badge is
  * decided by the server from the source's own code; the words are here.
  */
-import { CircleCheck, LayoutTemplate, Repeat, Sparkles, Upload, UserRound } from 'lucide-react';
+import { CircleCheck, CopyPlus, LayoutTemplate, Repeat, Sparkles, Upload, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { t } from '../../../i18n/t.js';
 import type { LicenceCode } from '../../api.js';
 
-export type LicenceBadge = 'no-credit' | 'host' | 'credit' | 'credit-same' | 'own' | 'template' | 'made';
+export type LicenceBadge = 'no-credit' | 'host' | 'credit' | 'credit-same' | 'own' | 'template' | 'made' | 'remixed';
 /** The badges a search may be narrowed to, in the order the filter shows them. */
 export const SEARCH_BADGES = ['no-credit', 'host', 'credit', 'credit-same'] as const satisfies readonly LicenceBadge[];
 export type SearchBadge = (typeof SEARCH_BADGES)[number];
@@ -44,9 +45,11 @@ export function badgeName(badge: LicenceBadge, source: string): string {
     case 'own':
       return t('designer:pictureDialog.badge.own', 'Your picture');
     case 'template':
-      return t('designer:pictureDialog.badge.template', 'From your template');
+      return t('designer:pictureDialog.badge.template', 'Came with your HTML site');
     case 'made':
       return t('designer:pictureDialog.badge.made', 'Made with AI');
+    case 'remixed':
+      return t('designer:pictureDialog.badge.remixed', 'From the template');
   }
 }
 
@@ -64,9 +67,11 @@ export function badgeSentence(badge: LicenceBadge, source: string): string | nul
     case 'own':
       return null;
     case 'template':
-      return t('designer:pictureDialog.sentence.template', 'Its licence is the template’s. Check the template’s licence file.');
+      return t('designer:pictureDialog.sentence.template', 'Its licence is the HTML site’s. Check the HTML site’s licence file.');
     case 'made':
       return t('designer:pictureDialog.sentence.made', 'Made with AI from words. Check the service’s terms before you sell it as it is.');
+    case 'remixed':
+      return t('designer:pictureDialog.sentence.remixed', 'It came with the template you remixed, and its author is credited under Picture credits.');
   }
 }
 
@@ -78,6 +83,7 @@ const TONE: Readonly<Record<LicenceBadge, string>> = {
   own: 'bg-surface-3 text-fg-muted',
   template: 'bg-surface-3 text-fg-muted',
   made: 'bg-surface-3 text-fg-muted',
+  remixed: 'bg-surface-3 text-fg-muted',
 };
 
 const ICON: Readonly<Record<LicenceBadge, ReactNode>> = {
@@ -88,6 +94,7 @@ const ICON: Readonly<Record<LicenceBadge, ReactNode>> = {
   own: <Upload aria-hidden="true" className="size-3" />,
   template: <LayoutTemplate aria-hidden="true" className="size-3" />,
   made: <Sparkles aria-hidden="true" className="size-3" />,
+  remixed: <CopyPlus aria-hidden="true" className="size-3" />,
 };
 
 /** A licence's badge: a pill in its tone, with its icon. */

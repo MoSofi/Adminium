@@ -20,7 +20,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { findPersonReviews, type PersonReviews } from '../reviews/erase.js';
-import type { AppScope } from './scope.js';
+import { scopeKeysOn, type AppScope } from './scope.js';
 import type { FoundSource } from './types.js';
 
 /** What a review's line in the download shows. */
@@ -46,7 +46,7 @@ export async function findReviewsOf(deps: ReviewFindDeps, people: readonly { con
       return table === null ? [] : [{ table, key: one.key }];
     });
     const handle = db as Kysely<SourceDatabase>;
-    for (const found of await findPersonReviews({ meta: deps.meta, installs, view, db: handle }, theirs, apps === null ? null : [...apps])) out.push({ db: handle, found });
+    for (const found of await findPersonReviews({ meta: deps.meta, installs, view, db: handle }, theirs, await scopeKeysOn(deps.meta, apps, connectionId))) out.push({ db: handle, found });
   }
   return out;
 }

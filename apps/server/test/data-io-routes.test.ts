@@ -4,7 +4,7 @@
  * as crud-e2e.test.ts): upload → validate → import-run job → rows in the
  * source db → export-run job → downloadable CSV artifact — plus the RBAC
  * guards (per-table export/import grants), PII masking captured at request
- * time, the xlsx rejection, and the stats invariant.
+ * time, an Excel workbook, and the stats invariant.
  */
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
 import { SqliteDialect } from 'kysely';
+import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -462,15 +463,30 @@ describe('data-io routes + jobs (fake adapter)', () => {
 
   // --- exports -----------------------------------------------------------------
 
-  it('rejects xlsx with a clear validation error (documented deviation)', async () => {
+  it('writes an Excel workbook the job streams, with the rows as a spreadsheet reads them', async () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/v1/exports',
       headers: asUser(t.users.admin),
       payload: { connectionId: connId, source: { kind: 'table', table: 'main.customers' }, format: 'xlsx' },
     });
-    expect(res.statusCode).toBe(422);
-    expect(res.body).toContain('xlsx');
+    expect(res.statusCode).toBe(202);
+    const id = (res.json().data as { id: string }).id;
+    expect((await runNextJob(jobs, registry)).status).toBe('succeeded');
+    const view = (await t.app.inject({ method: 'GET', url: `/api/v1/exports/${id}`, headers: asUser(t.users.admin) })).json().data as { status: string; rowCount: number; filename: string };
+    expect(view.status).toBe('ready');
+    expect(view.rowCount).toBe(4);
+    expect(view.filename).toMatch(/\.xlsx$/);
+    const download = await t.app.inject({ method: 'GET', url: `/api/v1/exports/${id}/download`, headers: asUser(t.users.admin) });
+    expect(download.statusCode).toBe(200);
+    expect(download.headers['content-type']).toContain('spreadsheetml.sheet');
+    const files = unzipSync(new Uint8Array(download.rawPayload));
+    const sheet = strFromU8(files['xl/worksheets/sheet1.xml']!);
+    expect(Object.keys(files)).toContain('xl/workbook.xml');
+    const texts = [...sheet.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((match) => match[1]);
+    expect(texts.slice(0, 5)).toEqual(['customer_id', 'company_name', 'phone', 'credit_limit', 'is_active']);
+    expect(texts).toContain('Ana, Trujillo');
+    expect((sheet.match(/<row /g) ?? []).length).toBe(5);
   });
 
   it('refuses the export for a caller without the per-table export grant', async () => {

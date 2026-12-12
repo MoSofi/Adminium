@@ -16,16 +16,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { jsonResponse } from '../test/fixtures.js';
-import {
-  clearChallenge,
-  forgotPassword,
-  login,
-  logout,
-  readChallenge,
-  resetPassword,
-  storeChallenge,
-  verify2fa,
-} from './authApi.js';
+import { login, logout, storeChallenge } from './authApi.js';
+import { clearChallenge, forgotPassword, readChallenge, resetPassword, verify2fa } from './authFlows.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();

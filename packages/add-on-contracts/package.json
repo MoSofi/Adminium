@@ -1,6 +1,6 @@
 {
   "name": "@adminium/add-on-contracts",
-  "version": "0.3.81",
+  "version": "0.4.0-rc.1",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -42,6 +42,10 @@
       "types": "./dist/forms/check.d.ts",
       "default": "./dist/forms/check.js"
     },
+    "./forms/visible": {
+      "types": "./dist/forms/visible.d.ts",
+      "default": "./dist/forms/visible.js"
+    },
     "./forms/websites": {
       "types": "./dist/forms/websites.d.ts",
       "default": "./dist/forms/websites.js"
@@ -55,6 +59,10 @@
       "default": "./dist/landing/render.js"
     },
     "./landing/landing.css": "./dist/landing/landing.css",
+    "./site": {
+      "types": "./dist/site.d.ts",
+      "default": "./dist/site.js"
+    },
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
@@ -107,6 +115,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@adminium/site": "workspace:*",
     "zod": "catalog:"
   },
   "peerDependencies": {
@@ -123,7 +132,7 @@
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@testing-library/react": "^16.3.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.18",
     "eslint": "catalog:",
     "happy-dom": "^18.0.1",

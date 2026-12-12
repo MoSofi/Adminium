@@ -84,6 +84,27 @@ describe.skipIf(!canBuildSides)('adminium app pack', () => {
     expect(existsSync(join(root, 'out'))).toBe(false);
   });
 
+  it("carries the app's translations/ at its root, once, and packs no folder an install would refuse", async () => {
+    await run('new', 'repairs');
+    const words = (path: string, value: unknown) => {
+      mkdirSync(join(root, 'apps/repairs/translations', path, '..'), { recursive: true });
+      writeFileSync(join(root, 'apps/repairs/translations', path), JSON.stringify(value));
+    };
+    words('index.json', { format: 'adminium-translations/1', english: 'en-US', languages: ['en-US', 'de-DE'], parts: ['staff'], plural: 'pipe' });
+    words('staff/en-US.json', { 'jobs.title': 'Jobs' });
+    words('staff/de-DE.json', { 'jobs.title': 'Aufträge' });
+    const packed = await run('pack');
+    expect(packed.err).toBe('');
+    expect(packed.code).toBe(0);
+    const paths = readAddOnTarball(new Uint8Array(readFileSync(join(root, '.adminium/packs/repairs-0.1.0.tgz')))).map((entry) => entry.path);
+    expect(paths.filter((path) => path.includes('translations/')).sort()).toEqual(['translations/index.json', 'translations/staff/de-DE.json', 'translations/staff/en-US.json']);
+
+    words('staff/de-DE.json', { 'jobs.title': 'Aufträge', stray: 'x' });
+    const refused = await run('pack');
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain('translations/staff/de-DE.json "stray": This key is not in the English.');
+  });
+
   it('refuses a link in seeds/', async () => {
     await run('new', 'repairs');
     symlinkSync(join(root, 'package.json'), join(root, 'apps/repairs/seeds/leak.json'));

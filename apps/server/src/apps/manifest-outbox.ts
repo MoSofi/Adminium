@@ -70,7 +70,7 @@ function envelopeOf(row: Partial<Pick<EmailTemplate, 'kind' | 'category' | 'bran
 }
 
 /** A template's text as the store keeps it, hashed the same however the JSON was ordered. */
-function contentHashOf(row: Pick<EmailTemplate, 'name' | 'subject' | 'preheader' | 'footer' | 'blocks'> & Partial<Pick<EmailTemplate, 'kind' | 'category' | 'brand' | 'attachments'>>): string {
+export function contentHashOf(row: Pick<EmailTemplate, 'name' | 'subject' | 'preheader' | 'footer' | 'blocks'> & Partial<Pick<EmailTemplate, 'kind' | 'category' | 'brand' | 'attachments'>>): string {
   return createHash('sha256')
     .update(canonicalJson({ name: row.name, subject: row.subject, preheader: row.preheader, footer: row.footer, blocks: row.blocks, ...envelopeOf(row) }))
     .digest('hex');

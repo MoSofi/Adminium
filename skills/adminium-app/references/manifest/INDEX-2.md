@@ -4,13 +4,18 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/manifest/people-3.md` | People (part 3) | 731 |
+| `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
+| `references/manifest/people.md` | People | 979 |
+| `references/manifest/people-2.md` | People (part 2) | 7098 |
+| `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
+| `references/manifest/legal-texts.md` | Legal texts | 7567 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2014 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7679 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7096 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 1077 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 835 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 7450 |
@@ -18,7 +23,7 @@
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
 | `references/manifest/public-access--a-person-found-by-address.md` | Public access — A person found by address | 2051 |
-| `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 1834 |
+| `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 5236 |
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
@@ -49,13 +54,14 @@
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
-| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7786 |
-| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 322 |
+| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7740 |
+| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 626 |
 | `references/manifest/seeds-and-widgets.md` | seeds and widgets | 2826 |
 | `references/manifest/a-self-made-app.md` | A self-made app | 669 |
 | `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
 | `references/manifest/a-self-made-app--provenance.md` | A self-made app — `provenance` | 1338 |
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
+| `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
 | `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 | `references/manifest/a-self-made-app--columns-under-their-own-names.md` | A self-made app — Columns under their own names | 932 |
@@ -72,9 +78,5 @@
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
 | `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |
-| `references/manifest/add-on-manifests--what-an-add-on-tells-the-assistant.md` | Add-on manifests — What an add-on tells the assistant | 1646 |
-| `references/manifest/add-on-manifests--stock-words.md` | Add-on manifests — Stock words | 2389 |
-| `references/manifest/add-on-manifests--a-tab-on-another-table-s-record.md` | Add-on manifests — A tab on another table's record | 3205 |
-| `references/manifest/add-on-manifests--a-panel-on-another-table-s-record.md` | Add-on manifests — A panel on another table's record | 2611 |
 
 More: `references/manifest/INDEX-3.md`

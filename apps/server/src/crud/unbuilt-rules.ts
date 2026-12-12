@@ -208,6 +208,16 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
   'roles.leaveReport',
+  // The legal texts an app shows, kept per install (`legal/`), and an app role that writes its own.
+  'legal',
+  'roles.legalEdit',
+  // An earlier version's legal texts copied in once per install (`legal/import.ts`).
+  'legal.import',
+  // The legal texts an order was placed under (`legal/order-version.ts`).
+  'column.legalVersion',
+  // A producer's daily cap (`outbox/producers.ts`) and a mail's must-carry blocks (`outbox/must-carry.ts`).
+  'outbox.dailyCap',
+  'emailTemplates.mustCarry',
   // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
   'changes.notLoop',
   // A copy emptied when its link is (`crud/decided-columns.ts`).
@@ -352,6 +362,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A table an app opens to a chat's question left outside hours: the public API never serves it (no key of that name is
   // made, and the install plans no endpoint for it: apps/manifest-public.ts), and only a chat add-on's door writes through it.
   'publicAccess.chat',
+  // What an app's site shows: the public API never serves it (no key of that name is made), only the site door reads it
+  // (sites/scope.ts).
+  'publicAccess.site',
+  // A look at one row counted for the Visitors tab: the public record read counts it (routes/public `GET /public/records/:ref/:id`).
+  'publicAccess.counted',
   // An add-on's live chat: its tables are written by the chat door alone (routes/chat-door, chat/store.ts).
   'addOn.chat',
   // A kind's consent purpose and a survey's link: read by the outbox sender (outbox/sender.ts `prepare`, outbox/survey-link.ts).
@@ -449,6 +464,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'column.name',
   // A self-made app's icon: stored with its manifest and drawn on its page (apps/save, studio/apps).
   'app.icon',
+  // A remix's credit: stored with its manifest, read by Studio's update lookup (routes/apps) and the Designer.
+  'app.remix',
   'table.exclude',
   'table.switchedOff',
   'relation.label',
@@ -512,6 +529,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'instance',
   // An add-on's landing pages: drawn for strangers by the pages door (routes/pages-door), their publish sealed (landing/seal.ts).
   'addOn.landing',
+  // The format its pages are written in: 1 read as before, 2 read as site documents and moved over on update
+  // (landing/format.ts, landing/move-pages.ts).
+  'addOn.landing.format',
   // An add-on's sources and the contract they answer by: each source's key, switch and caps, and one call to one
   // source with its own key and hosts (lead-sources/, routes/add-ons/sources.ts).
   'addOn.sources',
@@ -531,6 +551,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'shipping.customs.refunded',
   // A person's copy erased with them even from a row the law keeps, such as a phone on an order (privacy/erase-rows.ts).
   'people.copyEvenIfKept',
+  // A person's copy reached through its row's parent rows, such as the words on a line of their order (privacy/copy-rows.ts).
+  'people.copyThroughParents',
   // A record action the generated record page shows on a kind of declared table, and the notes under the fields a
   // source filled (leads/record-actions.ts, routes/leads/notes.ts).
   'addOn.slots.on',
@@ -561,6 +583,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.booking.calendar',
   'emailTemplate.calendar',
   'publicAccess.consent.no',
+  'publicAccess.consent.confirm',
   'payments.refundOnStaff',
   // Bookings out to, and busy times in from, each person's connected calendar (calendar-sync/).
   'table.booking.sync',

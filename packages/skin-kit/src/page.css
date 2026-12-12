@@ -1,0 +1,386 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * A page, drawn by the kit's PageView (kit 1.1): a Landing page in the shop, or
+ * a skin's own page. On the shared tokens only, so a skin's colours, radii,
+ * shadows and faces reach it; logical properties only, so one set of rules
+ * lays it out at phone width and wide, left to right and right to left.
+ * Import it once: `import '@adminiumjs/skin-kit/page.css'`. The app's own
+ * stylesheet may override any rule here (these sit in `@layer kit-page`).
+ */
+@layer kit-page {
+  .kit-page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    color: var(--fg);
+    font-family: var(--font-text, inherit);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .kit-page-block {
+    min-inline-size: 0;
+  }
+  .kit-page-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .kit-page-hero {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-block-size: 220px;
+    border-radius: var(--radius-card, 16px);
+    overflow: hidden;
+    background: var(--surface-3);
+    box-shadow: var(--shadow, none);
+  }
+  .kit-page-hero[data-pictured] {
+    min-block-size: 340px;
+  }
+  .kit-page-hero-picture {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  .kit-page-hero-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    inline-size: 100%;
+    padding: 28px;
+  }
+  .kit-page-hero[data-pictured] .kit-page-hero-words {
+    background: var(--scrim-photo, rgba(10, 10, 15, 0.6));
+    color: var(--scrim-fg, #ffffff);
+  }
+  .kit-page-display {
+    margin: 0;
+    font-family: var(--font-display, var(--font-heading, inherit));
+    font-size: clamp(30px, 6vw, 48px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .kit-page-title {
+    margin: 0;
+    max-inline-size: 720px;
+    font-family: var(--font-heading, inherit);
+    font-size: clamp(22px, 4vw, 30px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .kit-page-lead {
+    margin: 0;
+    max-inline-size: 560px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .kit-page-text {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-inline-size: 720px;
+  }
+  .kit-page-body {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--fg-muted);
+    text-wrap: pretty;
+  }
+  .kit-page-figure {
+    margin: 0;
+  }
+  .kit-page-picture {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--radius-card, 16px);
+    border: 1px solid var(--border);
+  }
+  .kit-page-actions {
+    display: flex;
+  }
+  .kit-page-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-block-size: 48px;
+    padding-block: 12px;
+    padding-inline: 22px;
+    border-radius: var(--radius-control, 12px);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+  }
+  .kit-page-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 14px;
+  }
+  .kit-page-column,
+  .kit-page-feature {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, 16px);
+    background: var(--surface);
+    min-inline-size: 0;
+  }
+  .kit-page-column-picture {
+    display: block;
+    inline-size: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-control, 12px);
+  }
+  .kit-page-item-title {
+    margin: 0;
+    font-family: var(--font-heading, inherit);
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .kit-page-item-text {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--fg-muted);
+  }
+  .kit-page-features {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kit-page-feature-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
+  }
+  .kit-page-feature {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .kit-page-feature-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    inline-size: 34px;
+    block-size: 34px;
+    border-radius: 10px;
+    background: var(--accent-soft, var(--surface-3));
+    color: var(--accent);
+  }
+  .kit-page-feature-words {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .kit-page-quote {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 28px;
+    border-radius: var(--radius-card, 16px);
+    background: var(--surface-3);
+  }
+  .kit-page-quote-text {
+    margin: 0;
+  }
+  .kit-page-quote-line {
+    margin: 0;
+    font-family: var(--font-heading, inherit);
+    font-size: clamp(19px, 3vw, 24px);
+    font-weight: 700;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .kit-page-quote-who {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--fg-muted);
+  }
+  .kit-page-questions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-inline-size: 760px;
+  }
+  .kit-page-question-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, 14px);
+    background: var(--border);
+    overflow: hidden;
+  }
+  .kit-page-question {
+    background: var(--surface);
+  }
+  .kit-page-question-summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 48px;
+    padding-block: 12px;
+    padding-inline: 16px;
+    cursor: pointer;
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+  .kit-page-answer {
+    margin: 0;
+    padding-block: 0 15px;
+    padding-inline: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--fg-muted);
+  }
+  .kit-page-spacer[data-size='s'] {
+    block-size: 8px;
+  }
+  .kit-page-spacer[data-size='m'] {
+    block-size: 24px;
+  }
+  .kit-page-spacer[data-size='l'] {
+    block-size: 56px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .kit-page-button {
+      transition: background-color 0.15s ease;
+    }
+  }
+  .kit-page-button:hover {
+    background: var(--accent-hover, var(--accent));
+  }
+}
+
+/*
+ * Kit 1.3: a page is drawn by the site format's renderer (`.kit-page-site`
+ * around a `.site-root`), whose rules come first in this file, in the
+ * `kit-page.site` layer. Here its tokens are the app's shared ones, so the
+ * look the shop (or its skin) wears reaches the page; the page sits in the
+ * app's own column, so it brings no page background, no outer padding and no
+ * width of its own. The `.kit-page-*` rules above draw the kit 1.2 renderer's
+ * classes and stay until the kit's next major.
+ */
+@layer kit-page {
+  .kit-page-site {
+    display: block;
+    color: var(--fg);
+    min-inline-size: 0;
+  }
+  .kit-page-site .site-root {
+    --site-bg: var(--bg);
+    --site-surface: var(--surface-2, var(--surface));
+    --site-surface-2: var(--surface-3, var(--surface));
+    --site-fg: var(--fg);
+    --site-fg-muted: var(--fg-muted);
+    --site-border: var(--border);
+    --site-accent: var(--accent);
+    --site-accent-fg: var(--accent-fg);
+    --site-accent-2: var(--accent-2, var(--accent));
+    --site-accent-2-fg: var(--accent-2-fg, var(--accent-fg));
+    --site-font-heading: var(--font-heading, inherit);
+    --site-font-body: var(--font-text, inherit);
+    --site-radius-control: var(--radius-control, 8px);
+    --site-radius-card: var(--radius-card, 16px);
+    --site-shadow: var(--shadow, none);
+    --site-shadow-lg: var(--shadow-lg, var(--shadow, none));
+    --site-gutter: 0px;
+    background: transparent;
+    min-block-size: 0;
+  }
+  .kit-page-site .site-section {
+    padding-block: calc(1.25rem * var(--site-density));
+  }
+  .kit-page-site .site-section:first-child {
+    padding-block-start: 0;
+  }
+  .kit-page-site .site-h1 {
+    font-family: var(--font-display, var(--site-font-heading));
+  }
+  .kit-page-site .kit-page-img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--site-radius-card);
+  }
+
+  /*
+   * Kit 1.2's look, kept on the site format's pages (0.3.96), so a page the
+   * engine converted from version 1 looks as it did. A hero (a padded section
+   * holding the page's main heading, with no background of its own) is the
+   * panel kit 1.2 drew; questions (a run of disclosures) are its list of
+   * cards. These rules sit in `kit-page` itself, after its `site` layer.
+   */
+  .kit-page-site .site-main > .site-section.s-padding-xl:has(.site-h1):not([class*=' s-background-']) {
+    display: flex;
+    align-items: flex-end;
+    min-block-size: 220px;
+    padding: 28px;
+    border-radius: var(--site-radius-card);
+    background: var(--surface-3, var(--site-surface-2));
+    box-shadow: var(--site-shadow);
+  }
+  .kit-page-site .site-main > .site-section.s-padding-xl:has(.site-h1):not([class*=' s-background-']) > .site-section-inner {
+    inline-size: 100%;
+    margin-inline: 0;
+    gap: 10px;
+  }
+  .kit-page-site .site-disclosure {
+    max-inline-size: 760px;
+    padding-block: 0;
+    border: 1px solid var(--site-border);
+    background: var(--surface, var(--site-surface));
+  }
+  .kit-page-site .site-disclosure + .site-disclosure {
+    margin-block-start: calc(-1rem * var(--site-density, 1) - 1px);
+  }
+  .kit-page-site .site-disclosure:not(.site-disclosure + .site-disclosure) {
+    border-start-start-radius: var(--site-radius-card);
+    border-start-end-radius: var(--site-radius-card);
+  }
+  .kit-page-site .site-disclosure:not(:has(+ .site-disclosure)) {
+    border-end-start-radius: var(--site-radius-card);
+    border-end-end-radius: var(--site-radius-card);
+  }
+  .kit-page-site .site-summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 48px;
+    padding-block: 12px;
+    padding-inline: 16px;
+    list-style: none;
+    font-size: 14.5px;
+    font-weight: 800;
+  }
+  .kit-page-site .site-summary::-webkit-details-marker {
+    display: none;
+  }
+  .kit-page-site .site-disclosure-body {
+    padding-block: 0 15px;
+    padding-inline: 16px;
+  }
+}

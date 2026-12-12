@@ -14,6 +14,9 @@ import {
   createSqliteMetaDb,
   emailTemplatesRepo,
   firstRun,
+  localesRepo,
+  manifestsRepo,
+  textTemplatesRepo,
   rolesRepo,
   settingsRepo,
   translationsRepo,
@@ -29,6 +32,9 @@ import { buildServer, type AdminiumServer } from '../src/app.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes, I18N_CHANGED } from '../src/routes/i18n/index.js';
+import { contentHashOf } from '../src/apps/manifest-outbox.js';
+import type { TranslationsFolder } from '../src/translations/folder.js';
+import { KIT_ENGLISH, kitWords } from '@adminium/legal-kit';
 import { makeEnv, type InjectPayload } from './helpers.js';
 
 interface Harness {
@@ -37,7 +43,12 @@ interface Harness {
   events: RealtimeEvent[];
   superAdmin: User;
   viewer: User;
+  /** The built-in Admin: holds the words, not the settings. */
+  admin: User;
 }
+
+/** The packages' own folders, as an installed copy has them: where their locked keys are named. */
+const folders = new Map<string, TranslationsFolder>();
 
 function asUser(user: User): Record<string, string> {
   return { 'x-test-user-id': user.id };
@@ -63,6 +74,7 @@ async function buildHarness(): Promise<Harness> {
   }
   const superAdmin = await makeUser('Ava', 'super-admin');
   const viewer = await makeUser('Liam', 'viewer');
+  const admin = await makeUser('Noor', 'admin');
 
   const app = await buildServer({ env: makeEnv(), logger: false });
   app.addHook('onRequest', async (request) => {
@@ -87,13 +99,13 @@ async function buildHarness(): Promise<Harness> {
 
   await app.register(
     async (api) => {
-      await api.register(i18nRoutes({ meta }));
+      await api.register(i18nRoutes({ meta, packageFolder: async (scope) => folders.get(scope) ?? null }));
     },
     { prefix: '/api/v1' },
   );
   await app.ready();
 
-  return { app, meta, events, superAdmin, viewer };
+  return { app, meta, events, superAdmin, viewer, admin };
 }
 
 /** A key that certainly exists in the compiled en-US bundles. */
@@ -129,9 +141,35 @@ describe('i18n routes', () => {
     expect(body.locales.find((l: { locale: string }) => l.locale === 'ar_EG').dir).toBe('rtl');
   });
 
-  it('refuses writes without settings.manage', async () => {
+  it('refuses writes without translations.manage', async () => {
     const res = await put({ ...KEY, value: 'Mein Konto' }, t.viewer);
     expect(res.statusCode).toBe(403);
+    expect(res.body).toContain('system:translations:manage');
+  });
+
+  it('lets a role with the words and not the settings edit words, but not the languages', async () => {
+    expect((await put({ ...KEY, value: 'Mein Konto' }, t.admin)).statusCode).toBe(200);
+    const keys = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/keys?locale=de_DE&namespace=common', headers: asUser(t.admin) });
+    expect(keys.statusCode).toBe(200);
+    const list = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locales', headers: asUser(t.admin) });
+    expect(list.statusCode).toBe(200);
+    const add = await t.app.inject({
+      method: 'POST',
+      url: '/api/v1/i18n/locales',
+      headers: asUser(t.admin),
+      payload: { locale: 'pl_PL', english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl-PL' },
+    });
+    expect(add.statusCode).toBe(403);
+    expect(add.body).toContain('system:settings:manage');
+    const off = await t.app.inject({ method: 'PATCH', url: '/api/v1/i18n/locales/de_DE', headers: asUser(t.admin), payload: { enabled: false } });
+    expect(off.statusCode).toBe(403);
+    const gone = await t.app.inject({ method: 'DELETE', url: '/api/v1/i18n/locales/de_DE?reassignTo=en_US', headers: asUser(t.admin) });
+    expect(gone.statusCode).toBe(403);
+  });
+
+  it('refuses the language list to a role with neither key', async () => {
+    const list = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locales', headers: asUser(t.viewer) });
+    expect(list.statusCode).toBe(403);
   });
 
   it('stores an override, bumps the version and broadcasts', async () => {
@@ -147,6 +185,120 @@ describe('i18n routes', () => {
     });
     // OVERRIDES only — never the compiled bundle.
     expect(bundle.json().overrides).toEqual({ 'account.title': 'Mein Konto' });
+  });
+
+  it("serves a package's changed words for one part, the install's own over every install's", async () => {
+    const repo = translationsRepo(t.meta);
+    await repo.upsertMany([
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'list.title', value: 'Formulare' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'staff', key: 'list.empty', value: 'Noch keine' },
+      { scope: 'addon:forms', install: 'forms~b', locale: 'de_DE', namespace: 'staff', key: 'list.title', value: 'Umfragen' },
+      { scope: 'addon:forms', locale: 'de_DE', namespace: 'customer', key: 'submit', value: 'Senden' },
+    ]);
+    const get = (url: string) => t.app.inject({ method: 'GET', url, headers: asUser(t.viewer) });
+    const every = await get('/api/v1/i18n/bundle/de_DE/staff?scope=addon%3Aforms');
+    expect(every.statusCode, every.body).toBe(200);
+    expect(every.json().overrides).toEqual({ 'list.title': 'Formulare', 'list.empty': 'Noch keine' });
+    expect(every.json().version).toBeGreaterThan(0);
+    const one = await get('/api/v1/i18n/bundle/de_DE/staff?scope=addon%3Aforms&install=forms~b');
+    expect(one.json().overrides).toEqual({ 'list.title': 'Umfragen', 'list.empty': 'Noch keine' });
+    // The core's words are untouched by a package's.
+    expect((await get('/api/v1/i18n/bundle/de_DE/common')).json().overrides).toEqual({});
+    // A part without a package, a package without a part, and a scope naming nothing are refused.
+    expect((await get('/api/v1/i18n/bundle/de_DE/staff')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/bundle/de_DE/common?scope=addon%3Aforms')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/bundle/de_DE/staff?scope=nothing')).statusCode).toBe(422);
+  });
+
+  it("writes a legal word only in a language the kit does not ship, once the person types that they answer for it", async () => {
+    await localesRepo(t.meta).upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'] });
+    const get = (url: string, user: User = t.admin) => t.app.inject({ method: 'GET', url, headers: asUser(user) });
+    const put = (body: Record<string, unknown>) => t.app.inject({ method: 'PUT', url: '/api/v1/i18n/locked', headers: asUser(t.admin), payload: body as InjectPayload });
+    const id = 'email.receipt.subject';
+    const SENTENCE = 'I answer for this legal wording in Polski';
+
+    const polish = await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL');
+    expect(polish.statusCode).toBe(200);
+    expect(polish.json().language).toEqual({ tag: 'pl-PL', name: 'Polski' });
+    expect(polish.json().sentence).toBe(SENTENCE);
+    expect(polish.json().words).toHaveLength(Object.keys(KIT_ENGLISH).length);
+    expect(polish.json().words.find((word: { key: string }) => word.key === id)).toEqual({ key: id, part: 'shared', english: KIT_ENGLISH[id], shipped: false, value: null, checked: { tag: 'de-DE', name: 'Deutsch', value: kitWords('de-DE')[id] } });
+    // In a language the kit ships, every word is locked outright, and nobody is asked to answer for one.
+    const german = await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=de_DE');
+    expect(german.json().sentence).toBeNull();
+    expect(german.json().words.every((word: { shipped: boolean }) => word.shipped)).toBe(true);
+    expect(german.json().words.find((word: { key: string }) => word.key === id).value).toBe(kitWords('de-DE')[id]);
+    // Beside a German word, another checked language: French.
+    expect(german.json().words.find((word: { key: string }) => word.key === id).checked.tag).toBe('fr-FR');
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL', t.viewer)).statusCode).toBe(403);
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=sv_SE')).json().error.code).toBe('ERR_I18N_LANGUAGE');
+
+    const word = { scope: 'kit:legal', locale: 'pl_PL', key: id, value: 'Otrzymaliśmy odstąpienie {{withdrawal.number}}', sentence: SENTENCE };
+    expect((await put({ ...word, locale: 'de_DE', sentence: 'I answer for this legal wording in Deutsch' })).json().error.code).toBe('ERR_I18N_LOCKED');
+    expect((await put({ ...word, sentence: 'I answer for it' })).json().error.code).toBe('ERR_I18N_SENTENCE');
+    expect((await put({ ...word, value: 'Otrzymaliśmy {{withdrawal.secret}}' })).json().error.code).toBe('ERR_I18N_INVALID_MESSAGE');
+    expect((await put({ ...word, key: 'no.such.word' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
+    // Typed as people type: case, spaces and a last full stop aside.
+    const wrote = await put({ ...word, sentence: `  ${SENTENCE.toLowerCase()}.` });
+    expect(wrote.statusCode).toBe(200);
+    expect(wrote.json().version).toBeGreaterThan(0);
+    expect((await get('/api/v1/i18n/locked?scope=kit%3Alegal&locale=pl_PL')).json().words.find((one: { key: string }) => one.key === id).value).toBe(word.value);
+    // Who answered for which word, in which language, with the sentence they typed.
+    const audit = await t.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'i18n.locked.write').execute();
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actorId).toBe(t.admin.id);
+    expect(JSON.stringify(audit[0])).toContain(SENTENCE);
+  });
+
+  it("writes a package's locked key only in a language its own files lack", async () => {
+    await localesRepo(t.meta).upsertCustom('pl_PL', { english: 'Polish', native: 'Polski', dir: 'ltr', fontHint: 'latin', intlTag: 'pl', pluralCategories: ['one', 'few', 'many', 'other'] });
+    folders.set('app:shop', {
+      index: { format: 'adminium-translations/1', english: 'en-US', languages: ['en-US', 'de-DE'], partial: [], parts: ['customer'], plural: 'pipe', locked: ['notice'], sensitive: [], accessibleNames: [] },
+      words: new Map([['customer', new Map([['en-US', new Map([['notice', 'Our notice'], ['hello', 'Hello']])], ['de-DE', new Map([['notice', 'Unser Hinweis'], ['hello', 'Hallo']])]])]]),
+    } as unknown as TranslationsFolder);
+    try {
+      const listed = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Ashop&locale=pl_PL', headers: asUser(t.admin) });
+      expect(listed.json()).toEqual({ language: { tag: 'pl-PL', name: 'Polski' }, sentence: 'I answer for this locked wording in Polski', words: [{ key: 'notice', part: 'customer', english: 'Our notice', shipped: false, value: null, checked: { tag: 'de-DE', name: 'Deutsch', value: 'Unser Hinweis' } }] });
+      const put = (body: Record<string, unknown>) => t.app.inject({ method: 'PUT', url: '/api/v1/i18n/locked', headers: asUser(t.admin), payload: { scope: 'app:shop', locale: 'pl_PL', sentence: 'I answer for this locked wording in Polski', ...body } as InjectPayload });
+      expect((await put({ key: 'hello', value: 'Cześć' })).json().error.code).toBe('ERR_I18N_NOT_LOCKED');
+      const german = await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Ashop&locale=de_DE', headers: asUser(t.admin) });
+      expect(german.json().words).toEqual([{ key: 'notice', part: 'customer', english: 'Our notice', shipped: true, value: 'Unser Hinweis', checked: null }]);
+      expect((await put({ key: 'notice', value: 'Nasza informacja' })).statusCode).toBe(200);
+      const stored = await translationsRepo(t.meta).listBundle('pl_PL', 'customer', { scope: 'app:shop', install: '' });
+      expect(stored.map((row) => [row.key, row.value, row.origin])).toEqual([['notice', 'Nasza informacja', 'person']]);
+      expect((await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=app%3Agone&locale=pl_PL', headers: asUser(t.admin) })).statusCode).toBe(404);
+      expect((await t.app.inject({ method: 'GET', url: '/api/v1/i18n/locked?scope=skin%3Afern&locale=pl_PL', headers: asUser(t.admin) })).statusCode).toBe(422);
+    } finally {
+      folders.clear();
+    }
+  });
+
+  it("lists an app's e-mails and texts under it, which were changed, and where each is changed", async () => {
+    const manifests = manifestsRepo(t.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v });
+    const bare = await manifests.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', document: { name: 'Shop' } });
+    const kiln = await manifests.install({ manifestKey: 'shop', version: '1.0.0', kind: 'app', source: 'file', scopeKey: 'kiln', instanceSlug: 'kiln', document: { name: 'Shop' } });
+    const mails = emailTemplatesRepo(t.meta);
+    const mail = { name: 'Order received', subject: 'Thanks', blocks: [], enabled: true, managedBy: 'shop', installId: bare.row.id };
+    const wrote = await mails.upsert('shop.order', 'de_DE', mail);
+    await mails.upsert('shop.order', 'de_DE', { ...mail, contentHash: contentHashOf(wrote) });
+    await mails.upsert('shop.order~kiln', 'de_DE', { ...mail, installId: kiln.row.id, contentHash: 'what-the-app-wrote-before-somebody-changed-it' });
+    const texts = textTemplatesRepo(t.meta);
+    await texts.upsert('shop.ready', 'en_US', { name: 'Ready', body: 'Your order is ready.', enabled: true, managedBy: 'shop', installId: bare.row.id, contentHash: 'changed-since' });
+
+    const get = (url: string, user = t.superAdmin) => t.app.inject({ method: 'GET', url, headers: asUser(user) });
+    const one = await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop');
+    expect(one.statusCode, one.body).toBe(200);
+    expect(one.json().templates).toEqual([
+      { kind: 'email', key: 'shop.order', locale: 'de_DE', name: 'Order received', edited: false, edit: { method: 'PUT', path: `/api/v1/email-templates/${wrote.id}` } },
+      { kind: 'text', key: 'shop.ready', locale: 'en_US', name: 'Ready', edited: true, edit: { method: 'PUT', path: '/api/v1/sms/text-templates/shop.ready/en_US' } },
+    ]);
+    const other = (await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop~kiln')).json().templates as { key: string; edited: boolean }[];
+    expect(other).toEqual([expect.objectContaining({ key: 'shop.order~kiln', edited: true })]);
+    expect(((await get('/api/v1/i18n/packages/app%3Ashop/templates')).json().templates as unknown[]).length).toBe(3);
+    // An add-on ships none; an install the app does not have is not found; somebody who may not edit words may not list them.
+    expect((await get('/api/v1/i18n/packages/addon%3Aforms/templates')).statusCode).toBe(422);
+    expect((await get('/api/v1/i18n/packages/app%3Ashop/templates?install=shop~nowhere')).statusCode).toBe(404);
+    expect((await get('/api/v1/i18n/packages/app%3Ashop/templates', t.viewer)).statusCode).toBe(403);
   });
 
   it('resets to the built-in with a hard delete and bumps again', async () => {

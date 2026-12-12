@@ -46,10 +46,14 @@ import { authPlugin, type EmailChangeDelivery, type PasswordResetDelivery } from
 import { corePlugin } from './plugins/core.js';
 import { publicOriginPlugin } from './plugins/public-origin.js';
 import { staticPlugin } from './plugins/static.js';
-import { designSessionCookie, registerDesignMode, type DesignModeOptions } from './designer/design-mode.js';
+import { designSessionCookie, hostRole, registerDesignMode, type DesignModeOptions } from './designer/design-mode.js';
 import { registerSharedHosts, type SharedHostsOptions } from './desktop/shared-hosts.js';
 import { MILO_LOADER_PATH } from './plugins/surface-index.js';
 import { DEV_BUILD_ADDRESS, isHostReservedPath, MAIL_DOOR_PREFIX, PAY_PREFIX, surfacesPlugin } from './plugins/surfaces.js';
+import { createPackageReviews, NO_PACKAGE_REVIEWS } from './add-ons/package-review.js';
+import { publishedReleases } from './add-ons/catalog.js';
+import { createAddOnStore } from './add-ons/store.js';
+import { createAppStore } from './apps/store.js';
 import {
   compileProxyTrust,
   DEFAULT_TRUSTED_PROXIES,
@@ -59,9 +63,11 @@ import { createSetupService } from './setup/service.js';
 import { createUpdateCheckService } from './telemetry/update-check.js';
 import { useOwnCodePolicy } from './trial/own-code.js';
 import { trialPolicy } from './trial/policy.js';
-import { livePreviewOf, registerLivePreview } from './designer/live-preview.js';
+import { livePreviewOf, onPreviewHost, registerLivePreview } from './designer/live-preview.js';
 import { operatorHostsOf, registerOperatorHosts } from './trial/operator-hosts.js';
 import { registerPublicPages } from './trial/public-pages.js';
+import { createSkinDrafts, skinFrameOfCookies } from './skins/drafts.js';
+import { createComingSoon } from './surfaces/coming-soon.js';
 import { createRouteAudienceRegistry } from './security/route-audience.js';
 import { createOperatorHolds } from './operator/holds.js';
 import { registerTrialReadOnly } from './trial/read-only.js';
@@ -634,7 +640,18 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   });
   // Pages strangers reach: hidden from search engines and without pay pages where the policy says so,
   // and hidden altogether while the operator holds them back or once a trial has ended (`trial/public-pages.ts`).
-  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null });
+  // Coming-soon customer addresses and their staff preview (`surfaces/coming-soon.ts`), gated in the same hook.
+  const skinDrafts = createSkinDrafts();
+  app.decorate('skinDrafts', skinDrafts);
+  // The Designer's preview name: `localhost` under `adminium design`, the operator's preview address on a server people reach.
+  const designerPreviewHost = (request: FastifyRequest): boolean => (opts.design !== undefined ? hostRole(request.headers.host, opts.design.port) === 'preview' : onPreviewHost(livePreview, request));
+  // A skin session's framed preview there (`designer/preview.ts`): it opens the address it previews, coming soon or not.
+  const skinFrameOn = (request: FastifyRequest, address: string): boolean => {
+    return designerPreviewHost(request) && skinFrameOfCookies(skinDrafts, request.headers.cookie)?.address === address;
+  };
+  const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds, skinFrameOn });
+  app.decorate('comingSoon', comingSoon);
+  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
   // `staticRoot` rides along so core can hash the served index.html's inline
@@ -661,6 +678,19 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // Asked once: a static root without the assistant's loader (an older or a partial build) sends no page a
   // tag for a script that is not there.
   const loaderPresent = opts.staticRoot !== undefined && opts.staticRoot !== '' && existsSync(join(resolve(opts.staticRoot), MILO_LOADER_PATH));
+  // The operator's check of uploaded packages (`add-ons/package-review.ts`): off on an ordinary server.
+  const packageReviews =
+    opts.metaDb === undefined
+      ? NO_PACKAGE_REVIEWS
+      : createPackageReviews({
+          meta: opts.metaDb,
+          on: env.ADMINIUM_PACKAGE_REVIEW === 'operator',
+          perDay: env.ADMINIUM_PACKAGE_UPLOADS_PER_DAY,
+          stores: { 'add-on': createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }), app: createAppStore({ dataDir: env.ADMINIUM_DATA_DIR }) },
+          // A catalogue add-on installed before downloads recorded their hash is the catalogue's: never held.
+          catalogue: publishedReleases(createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR })),
+        });
+  app.decorate('packageReviews', packageReviews);
   await app.register(surfacesPlugin, {
     ...(opts.surfaces === undefined ? {} : { surfaces: opts.surfaces }),
     ...(opts.installedApps === undefined ? {} : { installed: opts.installedApps }),
@@ -671,6 +701,16 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // use, so the publishable key is re-readable here exactly as it is on the
     // Studio reveal path.
     crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
+    // A shop's own skin packages are add-ons: their files are read from the add-on store (plan 83 C2).
+    skinFiles: createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR }),
+    // A skin not yet packed (the Designer's), worn by a staff preview only.
+    skinDrafts,
+    // A skin the operator has not passed is served to nobody, and to its renderer only on the preview's address.
+    packageReviews,
+    onPreviewHost: (request) => onPreviewHost(livePreview, request),
+    // The operator's admin page may frame a held skin's preview, there and nowhere else.
+    operatorOrigin: livePreview === null ? null : (env.ADMINIUM_OPERATOR_ORIGIN ?? null),
+    onSkinFrameHost: designerPreviewHost,
   });
   await app.register(staticPlugin, { root: opts.staticRoot });
 

@@ -29,13 +29,13 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
-| `GET` | `/api/v1/public/challenge` |  | 200, 400, 401, 429, 503 |
+| `GET` | `/api/v1/public/challenge` |  | 200, 400, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim` |  | 200, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim/code` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/claim/link` |  | 202, 400, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim/link/peek` |  | 200, 401, 403, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/link/resend` |  | 202, 401, 403, 429, 503 |
-| `POST` | `/api/v1/public/claim/link/verify` |  | 200, 401, 403, 410, 429, 503 |
+| `POST` | `/api/v1/public/claim/link/verify` |  | 200, 401, 403, 409, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/token` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/verify` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `GET` | `/api/v1/public/config` |  | 200, 401, 403, 429, 503 |
@@ -45,6 +45,8 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/documents/{id}/content` |  | 401, 404, 429, 503 |
 | `POST` | `/api/v1/public/documents/{id}/email` |  | 200, 401, 404, 429, 503 |
 | `GET` | `/api/v1/public/files/{ref}/{rowId}/{column}` |  | 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/legal` |  | 200, 401, 403, 429, 503 |
+| `GET` | `/api/v1/public/legal/versions/{number}` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/payments/available` |  | 200, 401, 429, 503 |
 | `POST` | `/api/v1/public/payments/start` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/payments/state` |  | 200, 401, 404, 429, 503 |
@@ -64,6 +66,7 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/records/{ref}/{id}/review` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/review-link` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/review-link/take` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/session` |  | 200, 401, 403, 429, 503 |
 | `DELETE` | `/api/v1/public/session` |  | 200, 401, 429, 503 |
 | `POST` | `/api/v1/public/session/revoke-all` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/texts` |  | 200, 401, 403, 429, 503 |

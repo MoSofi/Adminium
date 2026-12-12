@@ -18,10 +18,10 @@ import type { DesktopMenuLabels } from '../../preload/api.js';
 /** Every word, in the page's language. A key a language lacks shows its English, which is what the shell had. */
 export function menuWords(i18n: Pick<I18nInstance, 't'>): DesktopMenuLabels {
   const translate = i18n.t.bind(i18n);
-  // `{version}` and `{current}` are the shell's to fill. They are ICU arguments here, so each is handed itself
-  // back: the text crosses as written.
+  // `{version}`, `{current}`, `{template}` and `{author}` are the shell's to fill. They are ICU arguments here, so
+  // each is handed itself back: the text crosses as written.
   const t = (key: string, fallback: string): string =>
-    translate(key, { defaultValue: fallback, version: '{version}', current: '{current}' });
+    translate(key, { defaultValue: fallback, version: '{version}', current: '{current}', template: '{template}', author: '{author}' });
   return {
     file: t('desktop:menu.file', 'File'),
     'file.newDatabase': t('desktop:menu.fileNewDatabase', 'New local database…'),
@@ -54,6 +54,12 @@ export function menuWords(i18n: Pick<I18nInstance, 't'>): DesktopMenuLabels {
     'update.error.title': t('desktop:dialog.updateErrorTitle', 'Couldn’t check for updates'),
     'update.error.detail': t('desktop:dialog.updateErrorDetail', 'Check your internet connection and try again.'),
     'update.downloadFailed.title': t('desktop:dialog.updateDownloadFailedTitle', 'The update couldn’t be downloaded'),
+    'remix.title': t('desktop:dialog.remixTitle', 'Remix {template} by {author}?'),
+    'remix.detail': t('desktop:dialog.remixDetail', 'Published by {author}, reviewed and approved by Adminium. The remix is a copy of your own in this project.'),
+    'remix.yes': t('desktop:dialog.remixYes', 'Remix'),
+    'remix.no': t('desktop:dialog.remixNo', 'Cancel'),
+    'remix.failed': t('desktop:dialog.remixFailedTitle', 'The template couldn’t be opened'),
+    'remix.openProject': t('desktop:dialog.remixOpenProject', 'Open a project in Adminium Designer, then open the link again.'),
   };
 }
 

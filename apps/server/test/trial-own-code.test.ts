@@ -16,10 +16,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CardAnswer, CardRequest } from '../src/designer/cards.js';
 import { childEnvironment, type ChildEnvProfile } from '../src/config/child-env.js';
-import { gateTools, TOOL_REACH } from '../src/designer/declarative.js';
+import { gateTools, SITE_OWN_TOOL_NAMES, SITE_TOOL_REACH, TOOL_REACH } from '../src/designer/declarative.js';
 import { createEventLog } from '../src/designer/events.js';
 import { createJail, JailError } from '../src/designer/jail.js';
 import type { DesignerSession } from '../src/designer/session-store.js';
+import { createSiteTools } from '../src/designer/site/tools.js';
 import { createSkills } from '../src/designer/skills.js';
 import { addDesignSkill } from '../src/designer/skill-upload.js';
 import { createStarter } from '../src/designer/start-with-app.js';
@@ -100,6 +101,25 @@ describe('every Designer tool is listed with what it may do', () => {
   it('the table names exactly the tools the Designer has', () => {
     expect(Object.keys(TOOL_REACH).sort()).toEqual([...DESIGNER_TOOL_NAMES].sort());
     for (const tool of toolsFor()) expect(Object.keys(TOOL_REACH), tool.name).toContain(tool.name);
+  });
+
+  it('a site session’s own tools are a table of their own, every one of them named, none of the app’s', () => {
+    const site = createSiteTools({ root, version: APP_VERSION }, 'repairs').map((tool) => tool.name);
+    // `use_font` is the app's tool by name, taken over by the site's own version.
+    expect([...site].sort()).toEqual([...SITE_OWN_TOOL_NAMES, 'use_font'].sort());
+    for (const name of SITE_OWN_TOOL_NAMES) expect(Object.keys(TOOL_REACH), name).not.toContain(name);
+    // Each writes a document or a manifest part, or only reads (the verdict): none builds, runs code or writes a file.
+    expect(Object.values(SITE_TOOL_REACH).every((reach) => reach === 'declarative' || reach === 'reads')).toBe(true);
+    expect(SITE_TOOL_REACH.check_site).toBe('reads');
+  });
+
+  it('a site tool runs under trial mode: each is a declarative row, never refused at the door', async () => {
+    vi.stubEnv('ADMINIUM_TRIAL_MODE', 'on');
+    for (const tool of createSiteTools({ root, version: APP_VERSION }, 'repairs')) {
+      // An app with no site: each answers about the site, never with the operator's refusal.
+      const outcome = await tool.run({}, context());
+      expect(outcome.facts?.operator, tool.name).toBeUndefined();
+    }
   });
 
   it('a tool the table does not name is refused whole while own code is off, and runs otherwise', async () => {

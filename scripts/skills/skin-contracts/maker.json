@@ -1,0 +1,614 @@
+{
+  "app": "maker",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "shop",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono",
+    "Noto Sans Arabic"
+  ],
+  "looks": [
+    {
+      "id": "workshop",
+      "name": "Workshop",
+      "author": "the Maker Shop authors"
+    },
+    {
+      "id": "soft",
+      "name": "Soft",
+      "author": "the Maker Shop authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Maker Shop authors"
+    },
+    {
+      "id": "poster",
+      "name": "Poster",
+      "author": "the Maker Shop authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 10,
+        "dark": 20
+      }
+    ],
+    "--accent-hover": [
+      "--accent",
+      "--fg",
+      {
+        "light": 84,
+        "dark": 88
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "11px",
+  "routes": [
+    "shop",
+    "pieces",
+    "search",
+    "basket",
+    "order",
+    "again",
+    "ask",
+    "wrong",
+    "postage",
+    "care",
+    "about",
+    "designs",
+    "legal-notice",
+    "terms",
+    "privacy",
+    "withdrawal",
+    "withdraw"
+  ],
+  "pages": {
+    "prefix": "/p/"
+  },
+  "icons": [
+    "bone",
+    "bookmark",
+    "box",
+    "cake",
+    "coffee",
+    "disc",
+    "flame",
+    "flower-2",
+    "heart",
+    "home",
+    "house",
+    "image",
+    "inbox",
+    "key-round",
+    "layers",
+    "package",
+    "sprout",
+    "square",
+    "trees",
+    "utensils-crossed",
+    "zap"
+  ],
+  "hosts": {
+    "search": {},
+    "basket": {},
+    "nav": {},
+    "theme": {},
+    "print": {}
+  },
+  "slots": {
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "theme": {
+          "kind": "enum",
+          "values": [
+            "light",
+            "dark"
+          ]
+        },
+        "pages": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "home"
+      ],
+      "hosts": [
+        "search",
+        "basket",
+        "nav",
+        "theme"
+      ],
+      "requiredHosts": [
+        [
+          "basket"
+        ],
+        [
+          "search"
+        ],
+        [
+          "nav"
+        ],
+        [
+          "theme"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "help": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "theme": {
+          "kind": "enum",
+          "values": [
+            "light",
+            "dark"
+          ]
+        },
+        "pages": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        },
+        "contact": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          },
+          "optional": true
+        },
+        "links": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "help"
+      ]
+    },
+    "product.card": {
+      "props": {
+        "item": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            },
+            "made": {
+              "kind": "text"
+            },
+            "price": {
+              "kind": "figure"
+            },
+            "size": {
+              "kind": "figure",
+              "optional": true
+            },
+            "leadDays": {
+              "kind": "figure"
+            },
+            "lead": {
+              "kind": "text"
+            },
+            "yours": {
+              "kind": "bool"
+            },
+            "picture": {
+              "kind": "image",
+              "optional": true
+            },
+            "icon": {
+              "kind": "icon"
+            }
+          }
+        }
+      },
+      "words": [
+        "madeToOrder",
+        "yours"
+      ],
+      "reusable": true
+    },
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          },
+          "optional": true
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "home.hero": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "sub": {
+          "kind": "text",
+          "optional": true
+        },
+        "picture": {
+          "kind": "image",
+          "optional": true
+        },
+        "cta": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        },
+        "figure": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "kind": {
+              "kind": "enum",
+              "values": [
+                "lead-days",
+                "post-by"
+              ]
+            },
+            "value": {
+              "kind": "figure"
+            },
+            "unit": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "cta"
+      ]
+    },
+    "home.featured": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "made": {
+                "kind": "text"
+              },
+              "price": {
+                "kind": "figure"
+              },
+              "size": {
+                "kind": "figure",
+                "optional": true
+              },
+              "leadDays": {
+                "kind": "figure"
+              },
+              "lead": {
+                "kind": "text"
+              },
+              "yours": {
+                "kind": "bool"
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              },
+              "icon": {
+                "kind": "icon"
+              }
+            }
+          }
+        },
+        "seeAll": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        }
+      },
+      "words": [
+        "title",
+        "seeAll"
+      ]
+    },
+    "home.benefits": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "text": {
+                "kind": "text"
+              },
+              "figure": {
+                "kind": "object",
+                "optional": true,
+                "props": {
+                  "kind": {
+                    "kind": "enum",
+                    "values": [
+                      "lead-days",
+                      "post-by"
+                    ]
+                  },
+                  "value": {
+                    "kind": "figure"
+                  },
+                  "unit": {
+                    "kind": "text",
+                    "optional": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "home.story": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "text": {
+          "kind": "rich"
+        },
+        "more": {
+          "kind": "object",
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "route"
+            }
+          }
+        },
+        "picture": {
+          "kind": "image",
+          "optional": true
+        }
+      },
+      "words": [
+        "title",
+        "readMore"
+      ]
+    },
+    "home.categories": {
+      "props": {
+        "items": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "name": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              },
+              "picture": {
+                "kind": "image",
+                "optional": true
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "title"
+      ]
+    },
+    "page.text": {
+      "props": {
+        "title": {
+          "kind": "text"
+        },
+        "changed": {
+          "kind": "figure",
+          "optional": true
+        },
+        "sections": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "id": {
+                "kind": "anchor"
+              },
+              "n": {
+                "kind": "figure"
+              },
+              "heading": {
+                "kind": "text",
+                "optional": true
+              },
+              "paragraphs": {
+                "kind": "rich"
+              }
+            }
+          }
+        },
+        "toc": {
+          "kind": "bool"
+        }
+      },
+      "words": [
+        "toc",
+        "changed",
+        "notWritten"
+      ],
+      "hosts": [
+        "print"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "basket",
+      "confirm",
+      "order",
+      "find",
+      "ask",
+      "problem",
+      "customise",
+      "link",
+      "legal-notice",
+      "terms",
+      "privacy",
+      "withdrawal-info",
+      "withdraw",
+      "gate"
+    ],
+    "bare": [
+      "checkout"
+    ]
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#main"
+  ]
+}

@@ -717,6 +717,8 @@ export interface BindingSummary {
   columns: number | null;
   shape: DataShape;
   filterCount: number;
+  /** A cohort or a funnel, which the row names in words in place of a measure. */
+  kind: 'cohort' | 'funnel' | null;
 }
 
 /**
@@ -735,5 +737,6 @@ export function summarizeBinding(descriptor: QueryDescriptor): BindingSummary {
     columns: measure === undefined ? (descriptor.select?.length ?? 0) : null,
     shape: descriptor.shape,
     filterCount: descriptor.filters?.length ?? 0,
+    kind: descriptor.kind === 'cohort' || descriptor.kind === 'funnel' ? descriptor.kind : null,
   };
 }

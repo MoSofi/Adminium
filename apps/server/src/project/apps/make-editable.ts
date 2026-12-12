@@ -18,7 +18,12 @@
  *  - the key is installed on two databases or more (`SEVERAL_INSTALLS`): a
  *    folder holds one app, once per server, and the other copies would be
  *    left with no way to update.
- * A package that carries no source has nothing to offer (`none`).
+ * A package that carries no source has nothing to offer (`none`). A detached
+ * install (`apps/forks.ts`) is offered on the same terms as any other.
+ *
+ * The folder made from a detached install says it is the owner's: its
+ * `manifest.json` names the publisher `local` (the name kept), so the folder
+ * app, and every file packed from it, is never taken for the publisher's.
  *
  * The copy reads the package through the store's pinned reads (each file
  * checked against the hash recorded when it was unpacked) and writes plain
@@ -31,10 +36,12 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { LOCAL_PUBLISHER_ID } from '@adminium/manifest';
 import type { InstalledManifest } from '@adminium/meta';
 
+import { heldPublisherOf } from '../../apps/forks.js';
 import type { AppStore } from '../../apps/store.js';
-import { SEEDS_DIR, SOURCE_DIR, sourceFileOf } from './pack-source.js';
+import { ROOT_CARRIED_DIRS, SOURCE_DIR, sourceFileOf } from './pack-source.js';
 import { APPS_DIR, appDir } from './read-app.js';
 
 export type EditableRefusal = 'NO_PROJECT' | 'FOLDER_EXISTS' | 'SEVERAL_INSTALLS' | 'FROM_FOLDER';
@@ -46,6 +53,14 @@ export interface EditableState {
   folder: string;
   /** With `SEVERAL_INSTALLS`: how many databases have the app. */
   installs?: number;
+  /**
+   * The app is its publisher's and still takes their updates: copied into
+   * the folder it takes none, which the confirm says in the words the
+   * own-copy warning uses. Absent for an app that is the owner's already.
+   */
+  catalog?: true;
+  /** Its customer side takes a skin package: the confirm offers one first. */
+  skins?: true;
 }
 
 export interface EditableInput {
@@ -70,6 +85,32 @@ async function packagedSource(store: AppStore, key: string, version: string): Pr
   return Object.keys(tree.files).filter((path) => path.startsWith(`${SOURCE_DIR}/`));
 }
 
+const MANIFEST_FILE = 'manifest.json';
+
+/**
+ * The folder's `manifest.json`, made the owner's: the publisher `local`, its
+ * name kept. A manifest that cannot be read is copied as it is (the folder's
+ * check says what is wrong with it).
+ */
+function ownManifest(bytes: Uint8Array): Uint8Array {
+  let document: { publisher?: { id?: unknown; name?: unknown } } & Record<string, unknown>;
+  try {
+    document = JSON.parse(Buffer.from(bytes).toString('utf8')) as typeof document;
+  } catch {
+    return bytes;
+  }
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) return bytes;
+  const name = typeof document.publisher?.name === 'string' ? document.publisher.name : 'Your own';
+  return Buffer.from(`${JSON.stringify({ ...document, publisher: { ...(document.publisher ?? {}), id: LOCAL_PUBLISHER_ID, name } }, null, 2)}\n`, 'utf8');
+}
+
+/** Whether the app still takes its publisher's updates, and whether its customer side takes a skin. */
+function aboutOf(install: InstalledManifest): Pick<EditableState, 'catalog' | 'skins'> {
+  const frontends = (install.document as { frontends?: unknown } | null)?.frontends;
+  const skins = Array.isArray(frontends) && frontends.some((frontend) => typeof (frontend as { skin?: { contract?: unknown } } | null)?.skin?.contract === 'string');
+  return { ...(heldPublisherOf(install) === LOCAL_PUBLISHER_ID ? {} : { catalog: true as const }), ...(skins ? { skins: true as const } : {}) };
+}
+
 /** Whether "Make it editable here" is offered for this install, and if not, why. */
 export async function editableState(input: EditableInput): Promise<EditableState> {
   const { install } = input;
@@ -77,11 +118,12 @@ export async function editableState(input: EditableInput): Promise<EditableState
   const folder = `${APPS_DIR}/${key}/`;
   if (install.row.source === input.folderSource) return { state: 'refused', reason: 'FROM_FOLDER', folder };
   if ((await packagedSource(input.store, key, install.row.version)).length === 0) return { state: 'none', folder };
-  if (input.projectRoot === null) return { state: 'refused', reason: 'NO_PROJECT', folder };
-  if (existsSync(appDir(input.projectRoot, key))) return { state: 'refused', reason: 'FOLDER_EXISTS', folder };
+  const about = aboutOf(install);
+  if (input.projectRoot === null) return { state: 'refused', reason: 'NO_PROJECT', folder, ...about };
+  if (existsSync(appDir(input.projectRoot, key))) return { state: 'refused', reason: 'FOLDER_EXISTS', folder, ...about };
   const apps = input.installs.filter((one) => one.row.kind === 'app');
-  if (apps.length > 1) return { state: 'refused', reason: 'SEVERAL_INSTALLS', folder, installs: apps.length };
-  return { state: 'offered', folder };
+  if (apps.length > 1) return { state: 'refused', reason: 'SEVERAL_INSTALLS', folder, installs: apps.length, ...about };
+  return { state: 'offered', folder, ...about };
 }
 
 /**
@@ -89,8 +131,9 @@ export async function editableState(input: EditableInput): Promise<EditableState
  * caller has checked {@link editableState}; this checks the folder again
  * and refuses to write over one.
  */
-export async function copySourceToFolder(store: AppStore, projectRoot: string, key: string, version: string): Promise<{ files: number }> {
+export async function copySourceToFolder(store: AppStore, projectRoot: string, key: string, version: string, opts: { asOwn?: boolean } = {}): Promise<{ files: number }> {
   const target = appDir(projectRoot, key);
+  const atRoot = (path: string): boolean => ROOT_CARRIED_DIRS.some((dir) => path.startsWith(`${dir}/`));
   if (existsSync(target)) throw new Error(`${APPS_DIR}/${key}/ already exists.`);
   const tree = await store.verifyTree(key, version);
   const paths = Object.keys(tree.files).sort();
@@ -101,12 +144,13 @@ export async function copySourceToFolder(store: AppStore, projectRoot: string, k
     for (const path of paths) {
       let inside: string;
       if (path.startsWith(`${SOURCE_DIR}/`)) inside = path.slice(SOURCE_DIR.length + 1);
-      // The sample data is carried once, at the package's root.
-      else if (path.startsWith(`${SEEDS_DIR}/`)) inside = path;
+      // The sample data and the words are carried once, at the package's root.
+      else if (atRoot(path)) inside = path;
       else continue;
       const { bytes } = await store.readVerifiedFile(key, version, path);
-      const kept = sourceFileOf(inside, new Uint8Array(bytes), { seeds: path.startsWith(`${SEEDS_DIR}/`) });
-      if (kept === null) continue;
+      const read = sourceFileOf(inside, new Uint8Array(bytes), { atRoot: atRoot(path) });
+      if (read === null) continue;
+      const kept = opts.asOwn === true && inside === MANIFEST_FILE ? ownManifest(read) : read;
       const file = join(staging, ...inside.split('/'));
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, kept);

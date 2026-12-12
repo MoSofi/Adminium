@@ -32,8 +32,13 @@ The session `useStaff()` gives:
 | `update(table, id, values)` | Changes a row and returns it |
 | `remove(table, id)` | Deletes a row |
 | `rules()` | The rules the app ships, each with whether it is switched on: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#whether-a-rule-is-switched-on) |
+| `landingPages()` | This copy's Landing pages, drafts included, and where the dashboard opens each: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#the-copys-landing-pages) |
+| `translations(part, tag)` | The words people changed for the app on this server, in one language: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#words-people-changed) |
+| `languages` | The server's languages in its order, each `{ tag, name, dir, plurals }`, or null when it offers the shipped eight: see [below](https://docs.adminium.dev/guides/apps/building-a-side/#words-people-changed) |
 | `can(table, action)` | Whether the signed-in person may `read`, `create`, `update` or `delete` there. Use it to leave out a button whose write would be refused |
 | `user` | `{ id, name, email }` of the person signed in |
+| `locale`, `dir`, `theme` | The person's language in Adminium as a BCP 47 tag (`de-DE`), its direction (`ltr` or `rtl`), and their look (`system`, `light` or `dark`). Each is the server's when they chose none. See [below](https://docs.adminium.dev/guides/apps/building-a-side/#the-persons-language-and-look) |
+| `savePrefs({ locale?, theme? })` | Saves the person's own language or look, and answers `{ locale, dir, theme }` now in force |
 | `settings` | The app's settings values |
 | `timezone`, `timezoneIsFallback`, `currency` | The venue's, see below |
 | `tables` | The real name of each table in the database |
@@ -58,54 +63,3 @@ people are mentioned, without bundling it: see
 The person must hold a role that may open the app's staff screens (`app:@:staff` in the app's
 `roles.json`), and their grants on the app's tables decide what the reads and writes above may do.
 See [App roles and staff access](https://docs.adminium.dev/guides/apps/roles-and-staff-access/).
-
-### Whether a rule is switched on
-
-An app may ship rules that start switched off, and a screen that depends on one should say so.
-Switching a rule belongs to whoever manages rules in Adminium, which no role of an app does, but
-anybody who may open the app's staff screens can read the switches:
-
-```ts
-const rules = await staff.rules();
-// [{ key: 'nudge-stale', name: 'A deal sits too long: tell its manager', on: false }, …]
-```
-
-`staff.rules()` asks `GET /api/v1/apps/<key>/rules`, which a screen built without this module can
-ask itself, sending the `installId` from `surface-config.json` as `X-Adminium-Install` (the module
-does).
-
-Each entry is one rule the installed app ships: its `key` from the manifest, its `name` in the
-reader's language, and whether it is `on` now. Nothing else of a rule is answered: not what
-starts it, its steps, who it tells, or its runs. A rule somebody made by hand is not listed (also
-one on the app's own tables), nor is another app's or an add-on's, a rule of a
-[part](https://docs.adminium.dev/guides/apps/parts/) that is switched off, or a rule of a later version that is not
-installed. Somebody without `app:@:staff` on the app gets `403`.
-
-The answer is the state when it is asked. Ask when the screen opens: a switch flipped since shows
-at the next ask, without a reload. Name who to ask in the screen's own words; the answer names
-nobody.
-
-### Its place in the dashboard
-
-`nav.json` lists the screens the staff side offers the dashboard's sidebar:
-
-```json
-[
-  { "id": "jobs", "path": "", "label": "Jobs", "icon": "wrench" },
-  { "id": "done", "path": "done", "label": "Done" }
-]
-```
-
-`path` is the address of that screen inside the side, without its first slash: `""` is the first
-page, `"done"` is the page at `/done`. It is added to wherever the side is opened, so it never
-starts with `/`. `icon` is a [Lucide](https://lucide.dev) icon name. Each entry needs a page at
-its address: see [Pages and their addresses](https://docs.adminium.dev/guides/apps/building-a-side/#pages-and-their-addresses).
-
-The app's section of the sidebar is the manifest's to shape too. A generated page that the staff
-side replaces can be [kept off the sidebar](https://docs.adminium.dev/reference/manifest/#a-page-kept-off-the-sidebar)
-(`"offRail": true` in its `nav`): it still opens by its address and is still found by search, for
-whoever may view it. An entry that is not a page ([`navLinks`](https://docs.adminium.dev/reference/manifest/#navlinks))
-opens a screen of the staff side, or the dashboard's Automations or Emails showing only what the
-app brought, or the app's own settings. And a table's records can open on the staff side wherever
-Adminium links to one, a notice, its email, a search hit: see
-[Where a record opens](https://docs.adminium.dev/reference/manifest/#where-a-record-opens).

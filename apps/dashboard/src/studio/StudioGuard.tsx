@@ -24,24 +24,30 @@ export { hasStudioAccess };
  * `roles.manage`, API keys `api-keys.manage`). With it the role test is not
  * consulted at all: a custom role holding the key gets in, an Admin without it
  * gets the `forbidden` state rather than a page whose every request 403s.
+ *
+ * `refused` replaces that state for a surface that draws its own refusal, one
+ * that names the grant it needs (Translations).
  */
 export function StudioGuard({
   children,
   requires,
   alsoFor,
+  refused,
 }: {
   children: ReactNode;
   /** One key, or a list meaning ANY of them opens the screen (Payments: `payments.manage` or `payments.view`). */
   requires?: SystemAction | readonly SystemAction[];
   /** With no `requires`: the role test, or this key (the settings hub opens to a marketer holding `settings.manage`). */
   alsoFor?: SystemAction;
+  /** What a person who may not open the screen reads instead of the `forbidden` state. */
+  refused?: ReactNode;
 }) {
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   const keys: readonly SystemAction[] | null = requires === undefined ? null : typeof requires === 'string' ? [requires] : requires;
   const allowed =
     keys === null ? hasStudioAccess(bootstrap.roles) || (alsoFor !== undefined && holdsSystemAction(bootstrap, alsoFor)) : keys.some((key) => holdsSystemAction(bootstrap, key));
   if (!allowed) {
-    return <StatePage stateId="forbidden" fullPage={false} />;
+    return refused ?? <StatePage stateId="forbidden" fullPage={false} />;
   }
   return <>{children}</>;
 }

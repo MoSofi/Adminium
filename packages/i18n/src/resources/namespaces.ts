@@ -39,6 +39,9 @@ export const NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  // What is counted about visitors: Studio's Tracking and Analytics' read-only list.
+  'tracking',
+  'analytics',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -223,6 +226,18 @@ export const DEFERRED_NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  /*
+   * What is counted about visitors and how they are asked: Studio › Privacy ›
+   * Tracking, and the read-only list Analytics shows. Kept out of `studio`
+   * because a screen outside Studio reads it.
+   */
+  'tracking',
+  /*
+   * The Analytics place: what visitors looked at, where they came from and
+   * the figures on its boards. Lazy screens behind a grant most sessions do
+   * not hold, which wait for these words before they render.
+   */
+  'analytics',
 ] as const;
 export type DeferredNamespace = (typeof DEFERRED_NAMESPACES)[number];
 
@@ -295,9 +310,16 @@ export const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'] as const;
  * `notifications` (the notification settings screen's events and channels).
  * And `desktop`: the desktop app's settings, chip, banner and quit questions,
  * which a browser never draws. `slipCode` and `confirmPerson`: the two sign-in
- * screens a person reaches from a printed slip or a mailed link.
+ * screens a person reaches from a printed slip or a mailed link. And
+ * `settings`: the words of the server defaults, the notification settings and
+ * the languages and translations screens, each lazy (`settings.manage` in the
+ * router, the rail and the Studio is a permission's name, not a key). And
+ * `projectAction` and `views`: a page's project actions and its saved views,
+ * read only by the page screens, which load after the first paint. And
+ * `analytics`: the Analytics place's words, read by that lazy screen alone
+ * (the rail's row is `nav.analytics`, eager with the rest of the rail).
  */
-export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson'] as const;
+export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
 export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS } as const;

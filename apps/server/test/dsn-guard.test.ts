@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { assertOutboundHostAllowed, guardDsn, guardOutboundUrl, maskDsn, parseDsn } from '../src/connections/dsn.js';
+import { canonicalHost } from '../src/net/address-guard.js';
 
 const require = createRequire(import.meta.url);
 const pgParse = (createRequire(require.resolve('pg')) as NodeRequire)('pg-connection-string').parse as (
@@ -119,7 +120,8 @@ describe('the host is read the way the drivers read it', () => {
     ];
     for (const dsn of accepted) {
       const guarded = guardDsn(dsn, PROD);
-      expect(pgParse(dsn).host, dsn).toBe(guarded.host);
+      // pg-connection-string 2.14.1 gives an IPv6 host without its brackets; the URL keeps them. Same host.
+      expect(canonicalHost(pgParse(dsn).host ?? ''), dsn).toBe(canonicalHost(guarded.host ?? ''));
     }
     const mysql = [
       'mysql://USER:PASSWORD@aws.connect.psdb.cloud/mydb?ssl={"rejectUnauthorized":true}',

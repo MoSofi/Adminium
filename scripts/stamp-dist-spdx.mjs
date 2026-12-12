@@ -27,7 +27,19 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const HEADER = 'SPDX-License-Identifier: AGPL-3.0-only';
+// A package with a licence of its own (its manifest and its LICENSE agree, see check-spdx.mjs) is stamped with that.
+const OWN_LICENSES = { MIT: /^MIT License\b/ };
+function ownLicense() {
+  try {
+    const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
+    const text = existsSync(resolve('LICENSE')) ? readFileSync(resolve('LICENSE'), 'utf8') : '';
+    const pattern = OWN_LICENSES[pkg.license];
+    return pattern !== undefined && pattern.test(text.trimStart()) ? pkg.license : null;
+  } catch {
+    return null;
+  }
+}
+const HEADER = `SPDX-License-Identifier: ${ownLicense() ?? 'AGPL-3.0-only'}`;
 const LINE = `// ${HEADER}`;
 
 /** Lines the header may already sit in. Same window as check-spdx and check-dist-spdx. */

@@ -12,7 +12,7 @@
  * the lists it may be declares the parameter, nothing is said: telling a model
  * to remove a search that works costs more than missing one that does not.
  */
-import { compareSemver, doorKeysOf, SHOPPER_DEFAULT_OPS, SHOPPER_OPS, SHOPPER_SEARCH_MIN, WORD_FLOORS } from '@adminium/manifest';
+import { compareSemver, unservedKeysOf, SHOPPER_DEFAULT_OPS, SHOPPER_OPS, SHOPPER_SEARCH_MIN, WORD_FLOORS } from '@adminium/manifest';
 
 import { publicEntryRefs } from '../../apps/manifest-public.js';
 
@@ -183,7 +183,7 @@ function endpointNamed(target: string, text: string, tables: ReadonlySet<string>
 /** The lists the customer key reads, each with the endpoint name its entry becomes. */
 function servedLists(app: ListQueryManifest, entries: readonly EntryLike[]): ServedList[] {
   const floor = app.compatibility?.minAdminiumVersion;
-  const doors = doorKeysOf(typeof floor === 'string' ? { compatibility: { minAdminiumVersion: floor } } : {});
+  const doors = unservedKeysOf(typeof floor === 'string' ? { compatibility: { minAdminiumVersion: floor } } : {});
   const kept = entries
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => typeof entry.table === 'string' && (entry.path === undefined || typeof entry.path === 'string') && (entry.key === undefined || !doors.includes(entry.key as string)));

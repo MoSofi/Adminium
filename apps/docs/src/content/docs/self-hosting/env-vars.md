@@ -35,6 +35,7 @@ half-configured and fail later.
 | `ADMINIUM_LOG_LEVEL` | No | `info` | `fatal` · `error` · `warn` · `info` · `debug` · `trace` |
 | `ADMINIUM_STATIC_ROOT` | No | *(auto-detected)* | Serve the dashboard build from this directory instead of the auto-detected copy. |
 | `ADMINIUM_SURFACES_DIR` | No | *(unset)* | Directory of built app surfaces, served at `/apps/<app>/<side>/`. Unset means this instance hosts no apps. See below. |
+| `ADMINIUM_COUNTRY_TABLE` | No | `assets/geo/country-table.bin` in the server package | The country table that places a visitor's address in a country for Tracking's region rules (DB-IP's IP to Country Lite, CC BY 4.0; [IP Geolocation by DB-IP](https://db-ip.com)). Read once at start; a missing or damaged file makes every visitor's country unknown, which is decided as the strictest region. The address is never stored. |
 | `ADMINIUM_CSP_IMG_HOSTS` | No | *(unset)* | CSV of extra origins pictures may load from — for app data that links images hosted elsewhere. Named hosts only: **no bare `*`**, no scheme on its own. See below. |
 | `ADMINIUM_DATABASE_HOSTS` | In trial and hosted mode | *(unset)* | CSV of `host[:port]` database hosts a production server may reach on its own loopback, such as `localhost:5432` for a Postgres on the same server. Source databases only. See below. |
 | `ADMINIUM_LOCAL_DATABASES` | No | `setting` | `setting` lets a super admin switch on *Allow databases on this server* in Studio's Server settings, for any database on this server's own loopback; `off` locks that switch off, so only `ADMINIUM_DATABASE_HOSTS` counts. See below. |
@@ -69,16 +70,25 @@ half-configured and fail later.
 | `ADMINIUM_DATABASE_DENY_ADDRESSES` | No | *(unset)* | CSV of IP addresses and CIDR ranges (v4 or v6) no source database may resolve to, on top of the private and reserved ranges. |
 | `ADMINIUM_OPERATOR_DOMAINS` | No | *(unset)* | CSV of the user's own verified domains: plain lower-case host names, `shop.example.com`. No wildcard, address, port or path. Honoured with or without trial mode: the instance answers on these and `ADMINIUM_PUBLIC_ORIGIN`'s host, links in email point at `https://` and the first one, and only these can be mapped to an app's side or the add-on pages. |
 | `ADMINIUM_PREVIEW_ORIGIN` | No | *(unset)* | The address the Designer's preview is served on, `https://shop.preview-example.com`: a second name for this instance, on a different site from `ADMINIUM_PUBLIC_ORIGIN` (another registrable domain, not a subdomain beside it). Needs `ADMINIUM_PUBLIC_ORIGIN`. Unset, the Designer on a server people reach has no preview. See [The Designer's preview address](#the-designers-preview-address). |
+| `ADMINIUM_OPERATOR_ORIGIN` | No | *(unset)* | The operator's own admin page, `https://operator.example.com`, where a person checks a package held by `ADMINIUM_PACKAGE_REVIEW=operator`. That one origin may frame the held skin's preview on `ADMINIUM_PREVIEW_ORIGIN`: a page of that app's customer side, asked with the preview's cookie. Nothing else on the preview's address may be framed by it. Needs `ADMINIUM_PREVIEW_ORIGIN`. See the [operator endpoint](/self-hosting/operator-endpoint/). |
 | `ADMINIUM_OPERATOR_TOKEN` | No | *(unset)* | The [operator endpoint](/self-hosting/operator-endpoint/)'s bearer token, and the key [instance events](#adminium_operator_events_url) are signed with: 32 random bytes or more (`openssl rand -hex 32`), one per instance. Needs `ADMINIUM_OPERATOR_LISTEN`, `ADMINIUM_OPERATOR_EVENTS_URL` or both. A secret: takes `_FILE`. |
 | `ADMINIUM_OPERATOR_LISTEN` | No | *(unset)* | `address:port` the [operator endpoint](/self-hosting/operator-endpoint/) listens on, on your own network: `10.0.0.2:4601`. Never `0.0.0.0`, a name, or `PORT`. Needs `ADMINIUM_OPERATOR_TOKEN`. The public listener never serves `/api/v1/operator/*`. |
 | `ADMINIUM_OPERATOR_EVENTS_URL` | No | *(unset)* | Where [signed instance events](#adminium_operator_events_url) go: `https://…`, or `http://` to a private address. Needs `ADMINIUM_OPERATOR_TOKEN`. |
+| `ADMINIUM_PACKAGE_REVIEW` | No | `off` | `operator`: a package uploaded by hand is held until you pass its bytes on the [operator endpoint](/self-hosting/operator-endpoint/#packages-held-for-your-check); under trial mode and the hosted profile, uploads without server code are allowed only with it. Needs `ADMINIUM_OPERATOR_LISTEN`. [More](#adminium_package_review) |
+| `ADMINIUM_PACKAGE_UPLOADS_PER_DAY` | No | `10` | With `ADMINIUM_PACKAGE_REVIEW=operator`: uploads the installation takes in 24 hours, since each one costs your check. `0` refuses every upload. |
 | `ADMINIUM_SCHEDULER` | No | `on` | `off` starts the server without its job scheduler and job queue: no scheduled automation, report or watch runs, and no queued job (mail, an instance event) is sent; jobs asked for meanwhile wait. For a one-off check that a copied instance starts, so nothing due runs on the copy and again on the original. Never for a server people use. See [Moving the instance](/self-hosting/for-other-people/#6-moving-the-instance-or-handing-it-over). |
 | `ADMINIUM_PRESENCE` | No | `off` | `on`: while a dashboard tab is visible and its person moved, typed or scrolled in the last 5 minutes, it sends `GET /api/v1/presence` once a minute (an empty `204`). For your proxy, when it puts idle instances to sleep and counts any request as use. A hidden tab sends nothing. See [Waking it](/self-hosting/for-other-people/#waking-it). |
+| `ADMINIUM_EXPERIMENTAL_SITES` | No | `on` | Sites (an app whose customer side is a page document the server draws), their canvas and templates, and Landing pages in the site format. `off` gives back 0.3.95's Landing pages and hides the rest. Once a Landing pages add-on has moved its pages to the site format, `off` leaves those pages unshown and unpublishable. [More](#adminium_experimental_sites) |
+| `ADMINIUM_SITES` | No | `on` | `off`: no site answers a visitor, whatever an app or a project says. |
+| `ADMINIUM_TEMPLATES_CATALOG_URL` | No | `https://adminium.dev/api/v1/marketplace/templates` | Where the site templates' list is read: a staging or a local catalog. `https://`, or `http://127.0.0.1` on a test or development server only (`NODE_ENV=development` or `test`). A template from a list moved here is credited as not reviewed by Adminium. Never read from a project's `.env`. |
+| `ADMINIUM_TEMPLATES_DOWNLOAD_URL` | No | `https://downloads.adminium.dev` | Where site template packages are downloaded from, under the same rules. Each is checked against the fingerprint its list gives. |
+| `ADMINIUM_BUNDLED_TEMPLATES` | No | `./templates-bundle` | Directory of the site templates that came with this build (the Docker image and the desktop app can carry them; no release carries any yet). They are listed and remixed while the templates list can't be read: network features off, or adminium.dev out of reach. Each package is checked against the fingerprint compiled into the server, and one the last list read withdrew is not offered. With the online list switched off in Studio, none is shown. Never read from a project's `.env`. |
 | `ADMINIUM_AI_OPERATOR_ONLY` | No | `off` | `on`: AI runs on your connection unless the user adds their own key to Anthropic, OpenAI or Google. |
 | `ADMINIUM_AI_OPERATOR_SCOPE` | No | *(unset)* | `dashboard`: AI on your connection builds dashboards only. |
 | `ADMINIUM_AI_OPERATOR_BUDGET_TOKENS` | No | *(unset)* | Tokens AI on your connection may spend over the instance's life. |
 | `ADMINIUM_DESIGNER_START_PROMPT_B64` | No | *(unset)* | The Designer's first prompt after setup, as base64; at most 2,000 characters decoded. |
 | `ADMINIUM_DESIGNER_START_PROMPT_FILE` | No | *(unset)* | The same prompt from a read-only file: an absolute path. Not both. |
+| `ADMINIUM_DESIGNER_START_TEMPLATE` | No | *(unset)* | A catalog template the owner is offered to remix at the end of setup: `template-<name>`, or `template-<name>@x.y.z` for one version (otherwise the one the list offers). Its Remix card opens in the Designer, and nothing is written before the owner's yes. Once per instance. Needs `ADMINIUM_EXPERIMENTAL_SITES=on`; when a start prompt is set too, the template is offered instead of the prompt's build. |
 | `ADMINIUM_DESIGNER` | No | `off` | `live` lets a Super Admin switch [Adminium Designer](/projects/designer/#on-a-server-people-reach) on for this server, in Settings → AI. Anything else, and its routes do not exist. `adminium design` needs no variable. |
 | `ADMINIUM_AI_ANTHROPIC_API_KEY` | No | — | An Anthropic key: a model connection the server has without anything saved in Settings → AI. See [the `ADMINIUM_AI_*` block](#the-adminium_ai_-block). |
 | `ADMINIUM_AI_OPENAI_API_KEY` | No | — | An OpenAI key, the same way. |
@@ -998,6 +1008,28 @@ default, that is a complete no-phone-home configuration for the server.
 `ADMINIUM_MAP_SERVER=off` is the line for the browsers: without it a staff
 member who opens a map fetches its pictures from the map server.
 
+## `ADMINIUM_EXPERIMENTAL_SITES`
+
+Accepts `on`, `true`, `1` (and `off`, `false`, `0`). Default `on` from 0.3.96; it was `off` before.
+The name keeps its word "experimental" so a value you already set still holds.
+
+On, the server has sites (an app whose customer side is a page document the server draws), the
+Designer's canvas, site templates (Studio › Templates, `adminium template`, `adminium new --from`),
+and Landing pages in the site format: a Landing pages add-on that asks for the site format keeps
+its pages in it, and visitors' pages are drawn in it.
+
+`off` gives back what 0.3.95 did with Landing pages, and nothing of sites: no site, canvas or
+template, no Studio tab or start choice, and every Landing pages install reads and writes its pages
+in version 1 only. The server says so in its log when it starts.
+
+**Off is a bridge, not a way back.** It helps only before your Landing pages add-on moves to the
+site format: while it is off, an app not yet updated for the site format keeps showing its shop's
+pages. Once the add-on's update has moved an install's pages to the site format, `off` leaves those
+pages unshown, at `/x/pages/` and in every shop, and they cannot be published. Turn it on again to
+bring them back. See [Sites and Landing pages from 0.3.96](/self-hosting/upgrades/#sites-and-landing-pages-from-0396).
+
+To keep sites but close every one of them to visitors, set `ADMINIUM_SITES=off` instead.
+
 ## The `ADMINIUM_AI_*` block
 
 A model can be given to the server without saving anything in **Settings → AI**. Each provider has
@@ -1060,6 +1092,7 @@ ADMINIUM_OPERATOR_EVENTS_URL=https://control.example.com/instance-events
 | `super-admin.signed-in` | A Super Admin signed in | `{ "ip": "203.0.113.7" }` |
 | `email.cap-reached` | A cap of [your mail relay](#email-in-trial-mode) held mail back, once per cap and window | `{ "cap": "hour", "window": <ms>, "waiting": 1 }` |
 | `storage.over-80` | The data folder, or a database, reached 80% of [its cap](#size-caps-in-trial-mode); once per crossing | `{ "target": "files", "usedBytes", "limitBytes" }` |
+| `package.uploaded` | With [`ADMINIUM_PACKAGE_REVIEW=operator`](#adminium_package_review), a package to check: uploaded, or found installed at start with no verdict | `{ "review": { "id", "kind", "key", "version", "sha512", "source" }, "skinOf", "pages", "files", "truncated" }` |
 
 Each is a `POST` with `X-Adminium-Timestamp` and
 `X-Adminium-Signature: v1=<HMAC-SHA256 of "<timestamp>.<body>">`, retried with
@@ -1067,6 +1100,31 @@ backoff until your service answers `2xx`. No row of the instance's data, no
 name, no email is ever sent. The body of each event, the check your service
 makes and the retries:
 [Signed instance events](/self-hosting/operator-endpoint/#signed-instance-events).
+
+## `ADMINIUM_PACKAGE_REVIEW`
+
+`off` by default: an ordinary server installs what its admins upload, as it always did.
+`operator` holds every package nobody vouches for (not the image's own bundle, not a catalogue
+download) until you have checked its bytes:
+
+- the upload is kept, and a `package.uploaded` [event](/self-hosting/operator-endpoint/#signed-instance-events)
+  tells you of it; Studio says it is being checked;
+- it cannot be installed or updated to until your verdict passes it, so the version that is live
+  stays live;
+- an installed package with no verdict (restored from an archive, put back after a redeploy,
+  installed before you switched this on) is not served to visitors, and its dashboard code only to
+  the installation's admins. Each is told to you at start;
+- under trial mode and the hosted profile, uploads without server code are allowed only with this
+  switch, and a package with a part that would run on the server is refused
+  (`SERVER_CODE_NOT_ALLOWED`).
+
+```bash
+ADMINIUM_PACKAGE_REVIEW=operator
+ADMINIUM_PACKAGE_UPLOADS_PER_DAY=10
+```
+
+The verdict, the list and the preview of a held skin are on the
+[operator endpoint](/self-hosting/operator-endpoint/#packages-held-for-your-check).
 
 ## Trial mode and the hosted profile
 

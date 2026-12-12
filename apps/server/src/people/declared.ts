@@ -30,7 +30,7 @@
  * meta store once; `resolveDeclaredPeople` does the rest and is what the
  * tests drive.
  */
-import { FIRST_WORD_OF_NAME, LINK_PATH, isAddOnCopy, optOutMarkColumn, peopleSchema, type PeopleCopy, type PeopleEntry, type PeopleLead } from '@adminium/manifest';
+import { FIRST_WORD_OF_NAME, LINK_PATH, copyChain, isAddOnCopy, optOutMarkColumn, peopleSchema, type PeopleCopy, type PeopleEntry, type PeopleLead } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, overridesRepo, realTableOf, type AppTableRecord, type MetaDb, type SchemaOverride } from '@adminium/meta';
 
 import { tableIdModelOf, tableIdOrNull } from '../installs/table-id.js';
@@ -43,8 +43,16 @@ export interface DeclaredCopy {
   ref: string;
   column: string;
   holds: PeopleCopy['holds'];
-  /** The copy table's link back to the person, when there is one. */
+  /** The copy table's link back to the person, when there is one. Null for a copy reached through its parents (`path`). */
   via: string | null;
+  /**
+   * A copy reached through its row's parents (`via: ["order_id",
+   * "customer_id"]`): each link, with the table (by its id) it is a column
+   * of, the copy's table first; the last link points at the person's table.
+   * Its rows are theirs when the chain leads to one of their rows, and only
+   * the chained copies of such a row are theirs.
+   */
+  path?: { table: string; column: string }[];
   /** Erased with the person even on a table the law keeps. */
   evenIfKept?: true;
   /**
@@ -336,9 +344,29 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
         }
         const held = tableOf(copy.table);
         if (held === undefined || !held.table.columns.some((candidate) => candidate.name === copy.column)) return [];
-        const via = copy.via !== undefined && held.table.columns.some((candidate) => candidate.name === copy.via) ? copy.via : null;
         const json = keepsJson(appJson, copy.table, copy.column, held.table);
-        const own: DeclaredCopy = { table: held.table.id, ref: copy.table, column: copy.column, holds: copy.holds, via, ...(copy.evenIfKept === true ? { evenIfKept: true as const } : {}), ...(json ? { json: true as const } : {}) };
+        const flags = { ...(copy.evenIfKept === true ? { evenIfKept: true as const } : {}), ...(json ? { json: true as const } : {}) };
+        const chain = copyChain(copy);
+        if (chain !== null) {
+          // Parent by parent, through the app's own links as it declared them, while it holds each table here and each still has its link.
+          const path: { table: string; column: string }[] = [];
+          let at: { ref: string; table: PeopleModel['tables'][number] } = { ref: copy.table, table: held.table };
+          for (const [k, column] of chain.entries()) {
+            const fk = (links.get(at.ref) ?? []).find((candidate) => candidate.column === column);
+            if (fk === undefined || !at.table.columns.some((candidate) => candidate.name === column)) return [];
+            path.push({ table: at.table.id, column });
+            if (k === chain.length - 1) {
+              if (fk.to !== entry.table) return [];
+              break;
+            }
+            const next = tableOf(fk.to);
+            if (next === undefined) return [];
+            at = { ref: fk.to, table: next.table };
+          }
+          return [{ table: held.table.id, ref: copy.table, column: copy.column, holds: copy.holds, via: null, path, ...flags }];
+        }
+        const via = typeof copy.via === 'string' && held.table.columns.some((candidate) => candidate.name === copy.via) ? copy.via : null;
+        const own: DeclaredCopy = { table: held.table.id, ref: copy.table, column: copy.column, holds: copy.holds, via, ...flags };
         return [own];
       });
       const firstName = entry.firstName === undefined ? null : typeof entry.firstName === 'object' ? (column(entry.firstName.column) === null ? null : { column: entry.firstName.column }) : FIRST_WORD_OF_NAME;

@@ -1,5 +1,181 @@
 # @adminium/llm
 
+## 0.4.0-rc.1
+
+### Patch Changes
+
+- @adminium/engine@0.4.0-rc.1
+  - @adminium/widgets@0.4.0-rc.1
+
+## 0.4.0-rc.0
+
+### Patch Changes
+
+- @adminium/engine@0.4.0-rc.0
+  - @adminium/widgets@0.4.0-rc.0
+
+## 0.3.99
+
+### Patch Changes
+
+- @adminium/engine@0.3.99
+  - @adminium/widgets@0.3.99
+
+## 0.3.98
+
+### Patch Changes
+
+- @adminium/engine@0.3.98
+  - @adminium/widgets@0.3.98
+
+## 0.3.97
+
+### Patch Changes
+
+- @adminium/engine@0.3.97
+  - @adminium/widgets@0.3.97
+
+## 0.3.96
+
+### Patch Changes
+
+- @adminium/widgets@0.3.96
+  - @adminium/engine@0.3.96
+
+## 0.3.95
+
+### Patch Changes
+
+- @adminium/widgets@0.3.95
+  - @adminium/engine@0.3.95
+
+## 0.3.94
+
+### Patch Changes
+
+- @adminium/engine@0.3.94
+  - @adminium/widgets@0.3.94
+
+## 0.3.93
+
+### Patch Changes
+
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- @adminium/widgets@0.3.93
+  - @adminium/engine@0.3.93
+
+## 0.3.93-rc.1
+
+### Patch Changes
+
+- 2d5a0dc: **Four smaller fixes from a day of testing on real Claude models.**
+  
+  - **The Designer stops reading the same guide pages again and again.** It kept only the last four pages a model had read and cut the older ones down to a line saying they could be read again. Claude Fable 5.2 reads about five pages at a time, so it kept re-reading them: one app took 470 page reads of 38 different pages and ran out of steps twice. Now every page that was read stays in full while the pages fit in 60,000 characters, and when a page is read twice, only the older copy is cut.
+  - **Milo needs fewer rounds.** When a model only asked for data and left out the sentence Milo shows, Milo used to send the whole request back for a repair. That cost one extra round per question on some models. Now a reply that only asks for data needs no sentence.
+  - **A model set in the server's environment can be tested from Settings → AI.** On a server that gets its model from `ADMINIUM_AI_*` variables (the Docker and hosted setup), the page now names that model and offers "Test connection" and "Test Milo with this model". Before, both were off, and the model list answered "No LLM provider is configured" even though Milo was working.
+  - **The offline model list names Claude Fable 5.2** in place of 5.1.
+- 29743a6: **Enrich with AI and Milo's automatic chat answers work on Claude's current models.** Every Anthropic call outside the Designer was one request that had to finish within 60 seconds, and it gave the model no room to think. Claude models from generation 5 think before they answer, and their thinking counts against the same token limit. So enrichment of a 14-table database never finished: it timed out after 60 seconds on every current model, and even with no time limit Haiku 5.5 spent 15,093 of its 16,000 tokens thinking. The live-chat answerer's 64 tokens came back empty on Haiku 5.5 and Fable 5.2 for a message that needed a moment's thought, so the visitor was handed to staff instead of getting the stored answer. These calls are now streamed like the Designer's, stopped only when a reply stops arriving, and a generation-5 model gets the same room to think on top of the answer's budget. Milo's page assistant, its chat and landing-page drafts and "Test connection" go through the same call, and Milo's repeated rounds now read their shared start from Anthropic's prompt cache.
+- @adminium/widgets@0.3.93-rc.1
+  - @adminium/engine@0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+### Patch Changes
+
+- @adminium/widgets@0.3.93-rc.0
+  - @adminium/engine@0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- @adminium/engine@0.3.92
+  - @adminium/widgets@0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- @adminium/widgets@0.3.91
+  - @adminium/engine@0.3.91
+
+## 0.3.90
+
+### Patch Changes
+
+- @adminium/widgets@0.3.90
+  - @adminium/engine@0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- @adminium/engine@0.3.89
+  - @adminium/widgets@0.3.89
+
+## 0.3.88
+
+### Patch Changes
+
+- @adminium/engine@0.3.88
+  - @adminium/widgets@0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- @adminium/widgets@0.3.87
+  - @adminium/engine@0.3.87
+
+## 0.3.86
+
+### Patch Changes
+
+- @adminium/widgets@0.3.86
+  - @adminium/engine@0.3.86
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- @adminium/widgets@0.3.86-rc.0
+  - @adminium/engine@0.3.86-rc.0
+
+## 0.3.85
+
+### Patch Changes
+
+- @adminium/engine@0.3.85
+  - @adminium/widgets@0.3.85
+
+## 0.3.84
+
+### Patch Changes
+
+- @adminium/engine@0.3.84
+  - @adminium/widgets@0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- Updated dependencies [6f611ad]
+  - @adminium/engine@0.3.83
+  - @adminium/widgets@0.3.83
+
+## 0.3.82
+
+### Patch Changes
+
+- @adminium/widgets@0.3.82
+  - @adminium/engine@0.3.82
+
 ## 0.3.81
 
 ### Patch Changes

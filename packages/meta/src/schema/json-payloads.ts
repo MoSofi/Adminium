@@ -334,6 +334,16 @@ export const SYSTEM_ACTION_KEYS = [
   'privacy.people',
   // Record keeping: open the page, read who opened what, place and lift holds.
   'privacy.records',
+  // Analytics: the Analytics place's Visitors tab, visitor figures on boards, and a read-only view of what is
+  // counted. Visitor counts read no table, so a key of their own; only the Super Admin holds it unless granted.
+  'analytics.view',
+  // Translations: editing the words of the core, apps, add-ons and skins, importing and exporting them, and making a
+  // file to send words back. A key of its own rather than `settings.manage`, so a translator can be given the words
+  // and nothing else of the workspace's settings.
+  'translations.manage',
+  // Filling missing words with AI, through the instance's default AI connection and up to the cap the admin sets.
+  // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
+  'translations.ai',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
@@ -361,6 +371,8 @@ export const RESERVED_SYSTEM_ACTION_KEYS = [
   // honoured rather than quoted: a key becomes grantable when something checks
   // it, and not one commit earlier.
   'sql.run',
+  // `translations.ai` UN-RESERVED with the fill routes (`/api/v1/i18n/fill`, `/api/v1/i18n/runs`), its first
+  // enforcement point; the Admin role is seeded with it in the same change.
 ] as const satisfies readonly SystemActionKey[];
 export type ReservedSystemActionKey = (typeof RESERVED_SYSTEM_ACTION_KEYS)[number];
 
@@ -1332,6 +1344,22 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   /** The column a staff create keeps its retry key in (a hash): the retry answers the row the first save made. */
   z.object({ op: z.literal('column.retryKey'), value: z.object({ retryKey: z.literal(true) }).strict() }),
   /**
+   * The legal texts a row (an order) was placed under: a version's id, taken
+   * once from the number the customer was shown; `acceptedAt` and `assumed`
+   * are the same table's columns Adminium writes beside it.
+   */
+  z.object({
+    op: z.literal('column.legalVersion'),
+    value: z
+      .object({
+        legalVersion: z.union([
+          z.literal(true),
+          z.object({ acceptedAt: z.string().min(1).max(128).optional(), assumed: z.string().min(1).max(128).optional() }).strict(),
+        ]),
+      })
+      .strict(),
+  }),
+  /**
    * A foreign key filled from a code a person types into `from`: the one row
    * of `table` (its id in the snapshot) whose `column` holds it, among the
    * rows `where` allows and, with `scope`, those of the same parent.
@@ -2262,6 +2290,37 @@ export type AutomationSchedule = z.infer<typeof automationScheduleSchema>;
  * sign-up example becomes "a record is created in users", and `watch`
  * is what makes that true for rows the customer's own app wrote.
  */
+/** How often a figure is checked: a schedule, never more often than every 15 minutes. */
+export const automationFigureScheduleSchema = automationScheduleSchema.refine((schedule) => schedule.kind !== 'interval' || Number(schedule.everyMinutes) >= 15, {
+  message: 'a figure is checked at most every 15 minutes',
+  path: ['everyMinutes'],
+});
+
+/**
+ * Plan 89 R1 — "a figure crosses a line": a card's figure (its query
+ * descriptor, checked by the server: one number of one table) read on a
+ * schedule as the person who saved the rule reads it, and the rule run when
+ * it goes above (or below) `line`. Once per crossing: it runs again only after
+ * the figure has been back on the other side. Never in an app's manifest (its
+ * own trigger list has no such kind).
+ */
+export const automationFigureTriggerSchema = z.object({
+  kind: z.literal('figure'),
+  connectionId: z.string().min(1),
+  /** The figure: a `single-metric` (or `metric+delta`) query descriptor, as a card binds it. */
+  descriptor: z.record(z.string(), z.unknown()),
+  /**
+   * `above` / `below`: the figure comes over or under `line`. `change`: the figure moved by `line` percent or more
+   * against the period before (up or down), its descriptor a `metric+delta`.
+   */
+  crosses: z.enum(['above', 'below', 'change']),
+  line: z.number().finite(),
+  schedule: automationFigureScheduleSchema,
+  /** The board and card it was set on, for the way back; absent when set elsewhere. */
+  pageId: z.string().max(64).optional(),
+  widgetId: z.string().max(128).optional(),
+});
+
 export const automationTriggerSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('record'),
@@ -2292,8 +2351,10 @@ export const automationTriggerSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
   }),
+  automationFigureTriggerSchema,
 ]);
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
+export type AutomationFigureTrigger = z.infer<typeof automationFigureTriggerSchema>;
 
 // --- actions -----------------------------------
 
@@ -2489,6 +2550,11 @@ export const automationActionSchema = z.discriminatedUnion('kind', [
       .optional(),
     /** Told at once, also in the person's quiet hours. */
     urgent: z.boolean().optional(),
+    /**
+     * How each person is told: in Adminium and/or by email. Absent: as each person's own notification settings say.
+     * A person's own figure alert says it (their notice, their email, or both).
+     */
+    by: z.object({ notice: z.boolean(), email: z.boolean() }).optional(),
   }),
   z.object({
     kind: z.literal('record.create'),
@@ -2862,6 +2928,31 @@ export const automationWatchCursorSchema = z.object({
 });
 export type AutomationWatchCursor = z.infer<typeof automationWatchCursorSchema>;
 
+/**
+ * What a figure rule last read, kept beside it
+ * (`figure_state`, 0163). Its side is a column of its own (`figure_side`),
+ * so the flip is a compare-and-set.
+ */
+export const automationFigureStateSchema = z.object({
+  /** The figure last read; null when it had none (an empty table's average). */
+  value: z.number().nullable(),
+  /** When it was last read, and how long that took. */
+  at: z.number().int(),
+  durationMs: z.number().int().min(0),
+  /** Reads that failed one after another; three pause the rule. */
+  failures: z.number().int().min(0),
+  /** What the last failure said. */
+  error: z.string().max(500).nullable(),
+  /** The venue's day of `fired`, and how many times the rule ran on it (at most 10). */
+  day: z.string().max(10),
+  fired: z.number().int().min(0),
+  /** When a crossing last ran the rule ("last fired"); absent or null while it never has. */
+  firedAt: z.number().int().nullable().optional(),
+  /** Why the rule was paused; null while it runs. */
+  paused: z.enum(['failures', 'lost-read', 'no-saver']).nullable(),
+});
+export type AutomationFigureState = z.infer<typeof automationFigureStateSchema>;
+
 // --- scheduled reports
 // ---------------------------------------------------------
 
@@ -2875,6 +2966,33 @@ export const reportScheduleSchema = z.object({
 
 export const reportRecipientsSchema = z.array(z.string());
 export const reportFormatSchema = z.enum(['pdf', 'png']);
+/** A scheduled report's kind: a data snapshot of the page's table, or the board email. */
+export const reportKindSchema = z.enum(['table', 'board']);
+/** The most people one board email goes to. */
+export const BOARD_EMAIL_RECIPIENTS_MAX = 50;
+/**
+ * The span a board email's figures cover, when they follow the board's
+ * period: the 7 or the 30 days before the day it is sent, or the calendar
+ * month before. A figure with a window of its own keeps it, as on the board.
+ */
+export const BOARD_EMAIL_PERIODS = ['7-days-before', '30-days-before', 'month-before'] as const;
+export const boardEmailPeriodSchema = z.enum(BOARD_EMAIL_PERIODS);
+export type BoardEmailPeriod = z.infer<typeof boardEmailPeriodSchema>;
+/** The span a board email covers when it says none. */
+export const BOARD_EMAIL_PERIOD_DEFAULT: BoardEmailPeriod = '7-days-before';
+/**
+ * What a board email carries. `figures`: the board's cards it mails (their
+ * layout ids), in the board's order; absent, every number card of the board.
+ * `period`: the span the figures that follow the board's period cover;
+ * absent, {@link BOARD_EMAIL_PERIOD_DEFAULT}.
+ */
+export const reportBoardOptionsSchema = z
+  .object({
+    figures: z.array(z.string().min(1).max(64)).min(1).max(40).optional(),
+    period: boardEmailPeriodSchema.optional(),
+  })
+  .strict();
+export type ReportBoardOptions = z.infer<typeof reportBoardOptionsSchema>;
 
 // --- exports / imports ------------------------------------------------------
 

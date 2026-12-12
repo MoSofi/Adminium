@@ -164,6 +164,72 @@ describe('the people tables, resolved', () => {
   });
 });
 
+describe('a copy reached through its row\'s parents', () => {
+  const fk = (ref: string, references: string) => ({ ref, type: 'fk', references });
+  const SHOP = {
+    key: 'shop',
+    requiredSchema: {
+      tables: [
+        { ref: 'customers', keyField: 'name', columns: [] },
+        { ref: 'orders', columns: [fk('customer_id', 'customers')] },
+        { ref: 'order_lines', columns: [fk('order_id', 'orders')] },
+        { ref: 'returns', columns: [fk('order_id', 'orders'), fk('customer_id', 'customers')] },
+        { ref: 'return_lines', columns: [fk('return_id', 'returns')] },
+      ],
+    },
+    people: [
+      {
+        table: 'customers',
+        kind: 'people',
+        email: 'email',
+        copies: [
+          { table: 'order_lines', column: 'lettering', holds: 'details', via: ['order_id', 'customer_id'], evenIfKept: true },
+          { table: 'return_lines', column: 'line_label', holds: 'details', via: ['return_id', 'order_id', 'customer_id'], evenIfKept: true },
+        ],
+      },
+    ],
+  };
+  const int = (name: string) => ({ name, logicalType: 'integer' });
+  const shopModel = (drop: string[] = []): PeopleModel => ({
+    tables: [
+      { id: 'public.shop_customers', name: 'shop_customers', schema: 'public', columns: [int('id'), text('email'), text('name')] },
+      { id: 'public.shop_orders', name: 'shop_orders', schema: 'public', columns: [int('id'), int('customer_id')] },
+      { id: 'public.shop_order_lines', name: 'shop_order_lines', schema: 'public', columns: [int('id'), int('order_id'), text('lettering')] },
+      { id: 'public.shop_returns', name: 'shop_returns', schema: 'public', columns: [int('id'), int('order_id'), int('customer_id')] },
+      { id: 'public.shop_return_lines', name: 'shop_return_lines', schema: 'public', columns: [int('id'), int('return_id'), text('line_label')] },
+    ].map((table) => ({ ...table, columns: table.columns.filter((column) => !drop.includes(`${table.name}.${column.name}`)) })),
+  });
+  const shopRecord = (ref: string) => ({ ...record(ref, 'created', 'shop'), tableName: `shop_${ref}` });
+  const shop = (model = shopModel(), refs = ['customers', 'orders', 'order_lines', 'returns', 'return_lines']): PeopleSource => ({
+    apps: [{ appKey: 'shop', connectionId: 'cnx_1', status: 'installed', document: SHOP }],
+    records: refs.map(shopRecord),
+    models: new Map([['cnx_1', model]]),
+    overrides: [],
+  });
+
+  it('reads each link with the table it is a column of, the copy\'s table first, and no link of its own', () => {
+    const [customers] = resolveDeclaredPeople(shop());
+    expect(customers?.copies).toEqual([
+      { table: 'public.shop_order_lines', ref: 'order_lines', column: 'lettering', holds: 'details', via: null, evenIfKept: true, path: [{ table: 'public.shop_order_lines', column: 'order_id' }, { table: 'public.shop_orders', column: 'customer_id' }] },
+      {
+        table: 'public.shop_return_lines',
+        ref: 'return_lines',
+        column: 'line_label',
+        holds: 'details',
+        via: null,
+        evenIfKept: true,
+        path: [{ table: 'public.shop_return_lines', column: 'return_id' }, { table: 'public.shop_returns', column: 'order_id' }, { table: 'public.shop_orders', column: 'customer_id' }],
+      },
+    ]);
+  });
+
+  it('is no copy while a table it passes is not held, or a link it follows is gone', () => {
+    expect(resolveDeclaredPeople(shop(shopModel(), ['customers', 'order_lines', 'returns', 'return_lines']))[0]?.copies).toEqual([]);
+    expect(resolveDeclaredPeople(shop(shopModel(['shop_orders.customer_id'])))[0]?.copies).toEqual([]);
+    expect(resolveDeclaredPeople(shop(shopModel(['shop_return_lines.return_id'])))[0]?.copies.map((copy) => copy.ref)).toEqual(['order_lines']);
+  });
+});
+
 describe('a rule\'s e-mail keeps its class when it is installed', () => {
   const binding: Binding = { connectionId: 'cnx_1', realId: (ref) => `public.crm_${ref}`, roleId: (key) => `rol_${key}`, timezone: 'UTC', language: 'en-US' };
   const mail = (to: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ id: 'mail', kind: 'action', title: 'Mail', action: { kind: 'email', templateKey: 'crm-note', to, ...more } });

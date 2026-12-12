@@ -67,12 +67,16 @@ export interface ShapedMetricDelta {
   /** Never set for a day: two days have a distance, not a percentage. */
   deltaPct?: number;
   date?: DateFigureKind;
+  /** With `prior`: the span it is from — the one before, or the same a year back. */
+  compareWith?: 'prior' | 'year';
 }
 
 export interface ShapedTimeseries {
   shape: 'timeseries';
   points: TsPoint[];
   compare?: TsPoint[];
+  /** With `compare`: the span it is from — the one before, or the same a year back. */
+  compareWith?: 'prior' | 'year';
   /** The aliases of the figures that are money (`moneyFiguresOf`): a chart's table writes them in the currency. */
   money?: string[];
 }
@@ -659,9 +663,10 @@ export function shapeRows(input: ShapeInput): ShapedPayload {
       const value = metricOf(rows, alias);
       if (priorRows === undefined) return { shape: 'metric+delta', value };
       const prior = metricOf(priorRows, alias);
+      const said = compiled.compareWith === 'year' ? { compareWith: 'year' as const } : {};
       return prior === 0
-        ? { shape: 'metric+delta', value, prior }
-        : { shape: 'metric+delta', value, prior, deltaPct: (value - prior) / Math.abs(prior) };
+        ? { shape: 'metric+delta', value, prior, ...said }
+        : { shape: 'metric+delta', value, prior, deltaPct: (value - prior) / Math.abs(prior), ...said };
     }
 
     case 'timeseries': {
@@ -670,7 +675,7 @@ export function shapeRows(input: ShapeInput): ShapedPayload {
       const points = pointsOf(rows, bucketAlias, alias);
       return priorRows === undefined
         ? { shape: 'timeseries', points }
-        : { shape: 'timeseries', points, compare: pointsOf(priorRows, bucketAlias, alias) };
+        : { shape: 'timeseries', points, compare: pointsOf(priorRows, bucketAlias, alias), ...(compiled.compareWith === 'year' ? { compareWith: 'year' as const } : {}) };
     }
 
     case 'multi-timeseries': {

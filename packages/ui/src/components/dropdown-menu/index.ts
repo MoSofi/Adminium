@@ -11,6 +11,7 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './DropdownMenu.js';
+export { DropdownMenuRadioDotItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from './DropdownMenuMore.js';
 export type {
   DropdownMenuCheckboxItemProps,
   DropdownMenuContentProps,

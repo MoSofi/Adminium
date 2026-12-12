@@ -51,6 +51,42 @@ const walk = fromCruiser('acorn-walk');
  */
 const LOADED_BY_NAME = [
   {
+    site: 'packages/skin-kit/dist/browser-filter.js',
+    arg: 'name',
+    loads: [],
+    why: "Playwright, the caller's own (a skin check that asks for a browser); the CLI does not depend on it",
+  },
+  {
+    site: 'packages/skin-kit/dist/browser-filter.js',
+    arg: '`${name}/package.json`',
+    loads: [],
+    why: "that Playwright's own package.json, read for its version to name in the install line; the CLI does not depend on it",
+  },
+  {
+    site: 'packages/skin-kit/dist/review-rendered.js',
+    arg: 'AXE_SCRIPT',
+    loads: [],
+    why: "axe-core's one-file build, the caller's own (an optional peer of the kit), read when a drawn review runs",
+  },
+  {
+    site: 'packages/skin-kit/dist/browser-filter.js',
+    arg: 'filterModule',
+    loads: [],
+    why: "the kit's CSS filter, imported by the browser page Playwright opens, never by Node",
+  },
+  {
+    site: 'apps/server/dist/project/skins/review-pages.js',
+    arg: 'name',
+    loads: [],
+    why: "Playwright for `skin preview --review`: imported from Adminium's own install, else looked up in the folder the command runs in; the CLI does not depend on it",
+  },
+  {
+    site: 'apps/server/dist/project/skins/review-pages.js',
+    arg: 'pathToFileURL(fromCwd.resolve(name)).href',
+    loads: [],
+    why: 'that Playwright, imported by its file',
+  },
+  {
     site: 'apps/server/dist/project/build.js',
     resolves: 'esbuild',
     loads: [],

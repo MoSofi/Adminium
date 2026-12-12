@@ -233,7 +233,13 @@ export interface DesktopUpdateCheckResult {
   readonly version?: string | undefined;
 }
 
-export type DesktopUpdateEventType = 'available' | 'progress' | 'downloaded' | 'error';
+/**
+ * The update lifecycle, in order: `available` (a check found a version),
+ * `downloading` (the user started the download — sent at the click, before the
+ * first byte, so the app can say so at once), `progress` (0–100), then
+ * `downloaded` (restart to install) or `error` (the download failed).
+ */
+export type DesktopUpdateEventType = 'available' | 'downloading' | 'progress' | 'downloaded' | 'error';
 
 /** `onUpdateEvent`. */
 export interface DesktopUpdateEvent {
@@ -241,6 +247,7 @@ export interface DesktopUpdateEvent {
   readonly version?: string | undefined;
   /** 0–100, on `progress`. */
   readonly percent?: number | undefined;
+  /** On `available`, the release notes; on `error`, a short one-line reason. */
   readonly message?: string | undefined;
 }
 
@@ -342,9 +349,10 @@ export type DesktopMenuLabelKey =
   | DesktopDialogLabelKey;
 
 /**
- * The words of the native About box and of the update check started from the
- * menu: dialogs the shell draws itself, so they cross on the same push as the
- * menu. `{version}` / `{current}` are filled in by the shell.
+ * The words of the native About box, of the update check started from the
+ * menu, and of the question an `adminium://` template link asks: dialogs the
+ * shell draws itself, so they cross on the same push as the menu. `{version}`
+ * / `{current}` / `{template}` / `{author}` are filled in by the shell.
  *
  * Kept apart from the menu's own keys for one reason: a project's page may come
  * from an OLDER Adminium that pushes only the menu's keys, so `ipc.ts` takes
@@ -365,7 +373,13 @@ export type DesktopDialogLabelKey =
   | 'update.restart'
   | 'update.error.title'
   | 'update.error.detail'
-  | 'update.downloadFailed.title';
+  | 'update.downloadFailed.title'
+  | 'remix.title'
+  | 'remix.detail'
+  | 'remix.yes'
+  | 'remix.no'
+  | 'remix.failed'
+  | 'remix.openProject';
 
 /**
  * The full label set for one locale. A `Record` (not a `Partial`) so the
@@ -526,7 +540,7 @@ export type DesktopOpenProjectResult =
   /** Not agreed to yet on this computer, or its code changed since: ask, then call again with `agreed`. */
   | { readonly status: 'trust-needed'; readonly path: string; readonly displayPath: string; readonly changed: boolean }
   | { readonly status: 'missing' }
-  | { readonly status: 'not-a-project'; /** The folder holds a site template (a page at its top): the new project made in it takes it along. */ readonly template?: boolean }
+  | { readonly status: 'not-a-project'; /** The folder holds an HTML site (a page at its top): the new project made in it takes it along. */ readonly template?: boolean }
   /** Agreed to, and what it is built with is not on this computer: ask, then call `getPackages`. */
   | { readonly status: 'needs-packages'; readonly path: string; readonly displayPath: string }
   /** A server already has this folder (a terminal's, or another window's). */

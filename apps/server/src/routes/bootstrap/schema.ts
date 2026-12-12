@@ -92,6 +92,10 @@ export const bootstrapNavItem = z.object({
    * that read the section still find it. Only the sidebar leaves it out.
    */
   offRail: z.literal(true).optional(),
+  /** A page of figures (`page-dashboard`): a board, listed in the Analytics place. */
+  board: z.literal(true).optional(),
+  /** Kept in the Analytics place (its Boards, or a database's Overview): opened from there, not the rail. */
+  place: z.enum(['analytics', 'overview']).optional(),
   /**
    * Set on an entry of an app's section that is not a page (`navLinks`):
    * where it opens. `pageId` is then `link:<ref>` and `slug` is empty. The
@@ -401,6 +405,13 @@ export const bootstrapReply = z.object({
      * every conversation route checks the grant itself.
      */
     textApps: z.array(z.object({ app: z.string(), may: z.enum(['read', 'reply']) })),
+    /**
+     * The app installs (by grant key, `shop` or `shop/b`) whose legal texts and
+     * business identity this person writes through an app role's
+     * `legal:<install>:edit`. The server's own set is `privacy.manage` in
+     * `systemActions`. Discovery only: every legal route checks the grant itself.
+     */
+    legalApps: z.array(z.string()),
     /** Resolved axes (system → global → user) + provenance. */
     prefs: mePrefsResolvedView,
     nav: bootstrapNavTree,

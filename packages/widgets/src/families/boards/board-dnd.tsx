@@ -616,7 +616,6 @@ export function DraggableCard({
   onClick,
   grabbed,
   className,
-  ariaLabel,
   ariaDescribedBy,
   tabbable,
 }: {
@@ -629,7 +628,6 @@ export function DraggableCard({
   onClick?: (() => void) | undefined;
   grabbed?: boolean | undefined;
   className?: string | undefined;
-  ariaLabel: string;
   ariaDescribedBy?: string | undefined;
 }) {
   // Only pointer `listeners` are spread — NOT dnd-kit's `attributes`. dnd-kit's
@@ -647,7 +645,8 @@ export function DraggableCard({
       data-grabbed={grabbed ? '' : undefined}
       // What a screen reader calls the card in place of "button", in the reader's own language.
       aria-roledescription={disabled === true ? undefined : t('ui:widgets.boards.a11y.draggable', 'draggable card')}
-      aria-label={ariaLabel}
+      // Named by what it shows (title, key, tags, who, when), not an aria-label holding the title
+      // alone: everything on the card is visible text, and Label in Name (WCAG 2.5.3) wants it in the name.
       aria-describedby={ariaDescribedBy}
       aria-grabbed={grabbed ? true : undefined}
       tabIndex={(tabbable ?? !disabled) ? 0 : -1}

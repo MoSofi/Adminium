@@ -100,6 +100,7 @@ something Adminium ignores. See [Validation](#validation).
 | `capabilities` | no | What the package uses; see [Capabilities](#capabilities). |
 | `provenance` | no | A self-made app's only: where and when the file was saved. See [`provenance`](#provenance). Needs Adminium 0.3.49. |
 | `icon` | no | A self-made app's only: a Lucide icon name in kebab case (`coffee`, `shopping-bag`), at most 60 characters. See [`icon`](#icon). Needs Adminium 0.3.49. |
+| `remix` | no | The site template an app was made from: its credit. See [`remix`](#remix). Needs Adminium 0.3.95. |
 
 :::caution[Two publishers only]
 Adminium accepts `"publisher": { "id": "adminium", … }`, and for an app, `"id": "local"`: an app
@@ -258,6 +259,7 @@ the database.
 | `switchedOff` | no | `{ "postings"?: [1–6 posting ids], "adjust"?: true }`: the table's [postings](#postings) and its [price rule](#a-price-an-add-on-lowers), installed but kept switched off. Each posting must be one of the table's own, and `adjust` needs the table's `adjust`. Needs Adminium 0.3.49. |
 | `name` | no | A self-made app's only: the table's real name, when it is not the ref (`Order Lines`). See [A table's real name and schema](#a-tables-real-name-and-schema). Needs Adminium 0.3.49. |
 | `schema` | no | A self-made app's only: the Postgres schema the table is in (`sales`). Needs Adminium 0.3.49. |
+| `retired` | no | An app's only: 1–8 columns the app no longer declares and the table still keeps, each `{ "column", "link"? }`. The update that retires one makes it optional and, with `link`, turns its values into links; see [Retired columns](#retired-columns). |
 
 `label`, `labelPlural`, `keyField` and every column `label` are installed as the operator's own
 labels would be. The operator can rename anything; a name they changed is theirs, and a later
@@ -428,6 +430,7 @@ change or delete is theirs from then on.
 | `file` | `{ "accept", "maxBytes", "maxCount"? }` | Files a signed-in person uploads for the column: one in a `text` column, a list of up to `maxCount` (1–20) in a `json` column. It holds Adminium's own file ids, never a link. `accept` names the kinds the column takes, judged by the file's bytes; `maxBytes` (1 KiB–25 MiB) the size of each. A picture loses what a camera writes beside it as it is uploaded. A write may name only a file its writer uploaded and no record holds yet. See [Files in a column](#files-in-a-column). Needs Adminium 0.3.28. |
 | `changes` | `[{ "to"?, "from"?, "while"?, "by"?, "notBy"? }]` | When, and by whom, the column may change: to some values only from others, only while another column holds a value, only by the person a staff column of the row (or of a linked row) names, never by the people others name. Judged by the server on every way a row is written but history. See [Who may change a column](#who-may-change-a-column). Needs Adminium 0.3.35. |
 | `retryKey` | `true` | The column a staff create keeps its retry key in, as a 43-letter hash, on a table no public entry creates rows of: a desk's payment sent again after a lost reply answers the payment the first one made (see the REST API's `clientKey`). A `text` column, `unique`, nullable, at least 43 long; one a table. |
+| `legalVersion` | `true` or `{ "acceptedAt"?, "assumed"? }` | The legal texts a row (an order, a booking) was placed under, from Adminium 0.3.86: a nullable `text` column (at least 30 long), one a table, decided by no other rule. The customer's page writes the version number of the texts it showed (`version` of `GET /public/legal`); Adminium keeps that version's id, and only the install's newest version or the one it replaced less than two hours ago (anything else is `409 LEGAL_VERSION_MOVED`, with the newest number). A customer's create that sends none takes the newest, marked in `assumed`; a staff, rule or import create that names none takes the newest, unstamped. Staff, rules and imports never change it (`409 LEGAL_VERSION_FIXED`); from 0.3.89 a customer's own change may name a newer version, taken as on a create and stamped again, and an older one is `409 LEGAL_VERSION_FIXED`. `acceptedAt` (a nullable `timestamptz`) is stamped with the moment of a customer's write, `assumed` (a nullable `bool`) when no version was sent; both are Adminium's, and no public entry may write them. Every entry that adds the table's rows names `writable`, with this column in it. Send the version only where the install's own config says it takes one (`legal.legalVersion` in `surface-config.json` and `/public/config`): one customer build serves every install of the app. A mail reads the texts as `{{order.legal.terms}}` (see [emailTemplates](#emailtemplates)). |
 | `history` | `"audit"` | The column's earlier values are kept for the audit log only, which the install's owner reads (a removed message's text). A row's history (`GET …/{record}/history`), a [removed row's](#removed-rows) history and row, a rule's `{{was.<column>}}` and the row a removal's live frame carries leave the column out, for every reader, the owner included; the audit page keeps it. The value a row holds now is read as any other column is. A rule or a template of the manifest that reads `{{was.<column>}}` of such a column is refused. Not on the key. Needs Adminium 0.3.35. |
 | `rollup` | `{ "from", "via", "sum" or "count", "times"?, "unlessSet"?, "where"?, "balance"?, "cap"? }` | A total over child rows, kept up to date as they change. `from` is the child table, `via` its foreign key back to this table, `sum` the column to add up, or `"count": true` to count the rows instead; see [Totals that count and climb](#totals-that-count-and-climb). `times` multiplies each row (a quantity); a child row with a value in `unlessSet` is left out (a voided line). See [Totals and balances](#totals-and-balances) for `where`, `balance` and `cap`. |
 | `stamp` | `{ "set", "on", "clearOnBack"?, "strict"?, "notEarlier"? }` | A value Adminium writes when something happens: the moment, who did it, or a deadline. See [Stamps](#stamps). |
@@ -2532,10 +2535,90 @@ rep cannot read a contact the admin removed, through anything.
 (a signed agreement) and `safety` (a certificate, an incident). When a person's data is erased,
 the rows of such a table are left as they are, a [copy of the person](#people) on them included,
 and the erasure lists them under "What stays" with the reason, in the reader's language. Their
-copies are still found and exported with the person.
+copies are still found and exported with the person. A copy declared `"evenIfKept": true` goes
+all the same, and only that copy: the words a buyer had printed on a line of a kept order,
+reached through the order (`"via": ["order_id", "customer_id"]`).
 
 `keep` is not [`states.noDelete`](#states): that refuses a delete of a row in some states (a sent
 invoice is voided, not deleted) and says nothing of the law. Needs Adminium 0.3.38.
+
+### A column made optional
+
+A new version may let a column of the app's own table be empty that the version before required
+(`"nullable": true` where it had none, often with [`requiredWhen`](#column-rules) to ask for it only
+on a condition). The update makes the column nullable in the database before it writes the new
+version's rules, and the update's review lists it ("may be left empty again"), beside its other
+changes to the tables. It loses nothing and changes no value. Only on a table the app made itself
+and its installed version declared; never on a table it took over or shares, never a key, and
+never the other way: an update makes no column required. A column the installed version already
+let be empty that the table keeps `NOT NULL` (someone made it so by hand) stays as it is, and the
+review says so. An update that stopped at its rules on an older Adminium (`"email" is never empty
+already`) finishes when it is run again. Needs Adminium 0.3.87.
+
+### Retired columns
+
+An update never drops a column: one a new version leaves out stays in the table with what it
+holds, and keeps requiring a value where it did, so every new row would be refused once the app
+stops sending it. `retired`, on a table of an app, names such a column, and says what it becomes.
+A closed list of values that grows into a table of its own (a shop's six crafts, now the shop's
+own categories) is the usual case:
+
+```json
+{
+  "ref": "products",
+  "columns": [
+    { "ref": "id", "type": "int", "role": "pk" },
+    { "ref": "category_id", "type": "fk", "references": "categories", "nullable": true }
+  ],
+  "retired": [
+    {
+      "column": "category",
+      "link": {
+        "to": "category_id",
+        "by": "slug",
+        "rows": [
+          { "slug": "coasters", "name": { "@t": { "en-US": "Coasters", "de-DE": "Untersetzer" } }, "position": 1 },
+          { "slug": "signs", "name": { "@t": { "en-US": "Signs", "de-DE": "Schilder" } }, "position": 2 }
+        ]
+      }
+    }
+  ]
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `column` | yes | The column as the table keeps it. Not one of the table's `columns`, and retired once. |
+| `link.to` | with `link` | A nullable link (`fk`) of this table: what the old value becomes. At most one retired column fills it. |
+| `link.by` | with `link` | The column of the table `to` points at that an old value is compared with: its key, or a `unique` column. |
+| `link.rows` | no | 1–200 rows written into that table while it is empty. A value is a plain value or `{ "@t": { "en-US": "…", … } }` (US English among the languages), as in [`seeds`](#seeds-and-widgets); each row carries its `by` value as a plain text or number, no two the same. |
+
+The update that first retires a column, and only that one (a later version that changes the entry does not run it again):
+
+1. **Makes the column optional**, where it requires a value and has no default: Postgres drops NOT
+   NULL, MySQL modifies the column with its own type, SQLite rebuilds the table. The values it
+   holds stay as they were.
+2. **Writes `link.rows`** into the linked table while that table is still empty, as seeds are
+   written: checked as a new row with the table's own defaults and rules, each `@t` text in the
+   language of the person who runs the update. A table that already holds a row is left as it
+   is, and the app's own `seeds` for that table, written later in the same update, find it filled
+   and are not written.
+3. **Links each row** whose `to` is empty to the row whose `by` holds its old value (the same
+   value, else the same once trimmed and in one case, where that finds one row). A row whose value
+   names none is left unlinked, never refused; a link already set is never moved. The links are
+   written straight into the table, not saved: no stamp moves, no rule is told. Copies,
+   formulas and totals the same version adds that read through the link are worked out after.
+
+It is a step of the update (`retired-columns`, after the tables and before the columns Adminium
+works out), before the new version is recorded: a failure stops the update there, and updating
+again finishes it. Run again, it writes and links nothing twice. A version that still declares the
+entry does not run it again. A fresh install never runs it: what a new install starts with is the
+app's [`seeds`](#seeds-and-widgets). The person who runs the update is told in the server log
+what was made optional, written, linked and left unlinked.
+
+An add-on's table may not retire a column: an add-on's update does not run the step. A table
+built on an add-on's shape, or a private table, takes no `link.rows`. Needs the Adminium release
+that reads `retired`: an older one refuses the manifest as unknown.
 
 ### Shared tables
 
@@ -3539,12 +3622,14 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `addOn:<add-on key>:settings` | Edit that add-on's non-secret settings (the letterhead of an invoicing add-on). Only an add-on the app requires or suggests in [`addOns`](#add-ons). A holder who does not manage add-ons finds a row for it in the rail's Library group, opening `/add-on-settings/<add-on key>`: the add-on's own settings control (its `settings.add-on.panel` fill, such as the closed-days picker of Holiday Calendars) above the generated fields. Needs Adminium 0.3.47. |
 | `page:@<add-on page or panel id>:view` | See a page or a record panel of an add-on the app requires or suggests (`page:@customiser-line:view`). The id starts with the add-on's key. `view` only. Needs Adminium 0.3.44. A page of an add-on made only for certain apps (one whose `attaches` does not name the dashboard) is on the dashboard while one of those apps has it connected and switched on, at `/add-ons/<add-on key>/<page ref>`, from 0.3.47. A screens-only role that holds the grant fetches the files shipped beside that page (`/api/v1/add-ons/<add-on key>/pages/<page ref>/files/…`, a starter font its panel draws with), not the page itself. |
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
+| `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Studio → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
 role's table and row limits. It is how a shop's owner answers a customer's request without being
-the Super Admin. It reaches only the apps whose roles give it to the person: those apps' people
-tables, the copies they declare (with the add-on rows those copies' links reach) and their
+the Super Admin. It reaches only the installs whose roles give it to the person, never another
+install of the same app on the server (from 0.3.84; one app installed on two databases is two
+businesses): those installs' people tables, the copies they declare (with the add-on rows those copies' links reach) and their
 outboxes, the consent rows about those rows, and what Adminium keeps about them (campaign mail,
 documents, payments, rule runs, notifications and files of those rows). Never another app's people,
 never the do-not-email list or a forms add-on's answers (the server's), never a store that only
@@ -4145,6 +4230,7 @@ A producer may also say:
 | Field | Rule |
 |---|---|
 | `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](#held-messages). |
+| `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
 | `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
@@ -4401,7 +4487,7 @@ refused.
 
 ### emailTemplates
 
-Up to 32 templates. Each is stored as the app's: an operator can edit it, and an edited template
+Up to 64 templates (32 before Adminium 0.3.91). Each is stored as the app's: an operator can edit it, and an edited template
 is kept as they left it across updates and uninstalls. A template a new version no longer ships is
 removed if nobody edited it.
 
@@ -4427,6 +4513,7 @@ removed if nobody edited it.
 | `key` | yes | kebab-case, 2–80 characters, starting with the app's key and `-` (`clinic-reminder`). Unique in the manifest. |
 | `name` | yes | A plain string or a keyed [label](#conventions). |
 | `vars` | no | Up to 60 variable names the template reads, for the editor's list. |
+| `mustCarry` | no | 1–20 block ids (from Adminium 0.3.86) every copy of the mail carries, whoever edited it: the legal lines an order's confirmation owes its customer. A copy an operator edited that leaves one out, or keeps its id and no longer reads what the app's block reads, is sent with the app's own block added at the end, in the copy's language (else US English); the stored copy is not changed. Each id names a block of every language. |
 | `locales` | yes | The template in each language it ships, keyed by BCP 47 tag. `en-US` is required. |
 | `attach` | no | `{ "kind", "link", "optional"? }`: a document the email carries, drawn by an add-on for the row the outbox link `link` names (a receipt for a sale). `kind` is a document kind (see [Documents](#documents)); `link` is one of the outbox's `links`. A message whose document cannot be drawn fails rather than going without it. With `"optional": true`, a message goes without the document while the add-on that draws its kind is not attached and switched on for the app, and every block marked `"data": { "withAttachment": true }` is left out with it ("Your receipt is attached"). Any other failure to draw it still fails the message. |
 | `kind` | no | `template` (the default: the outbox or a rule sends it) or `campaign` (the owner sends it to an audience). A template the outbox or a rule sends is never a campaign. Needs Adminium 0.3.49. |
@@ -4452,7 +4539,15 @@ column of up to 8 characters holding a time of day has `.time`, in the reader's 
 the US, "15:00" in Britain); a yes/no (`bool`) column reads "Yes" or "No" in the message's language
 ("Ja", "Oui", "Ano", "نعم"…), in its text and in a list's rows, never `true` or `1` (Adminium 0.3.35;
 a rule's e-mail reads it the same way); a [code](#column-rules) column has `.grouped` (`K7QX-M2PD`) and `.qr`
-(see [Emails that list rows](#emails-that-list-rows)). A `{{was.<column>}}` reads a
+(see [Emails that list rows](#emails-that-list-rows)). A row whose table keeps the legal texts it
+was placed under ([`legalVersion`](#column-rules), from Adminium 0.3.86) has `.legal.terms`,
+`.legal.privacy`, `.legal.withdrawal_info`, `.legal.legal_notice`, `.legal.version` and
+`.legal.accepted_at` (`{{order.legal.terms}}`): that version's texts as it was published, never one
+published since. A row that names no version reads them empty, so a block shown only with them
+(`showWhen`) is left out; one that names a version the install does not hold reads a fixed line
+saying the business keeps the texts and sends a copy on request. An app that keeps its texts with
+Adminium (`legal`) also gives every mail `{{legal.<kind>}}` and `{{legal.version}}` (the texts as
+published now) and `{{legal.business.name}}`, `.address`, `.email` and `.phone`. A `{{was.<column>}}` reads a
 [`was`](#outbox) column as it was before a change, or as a removed row held it, in the same forms. A
 staff column (`rules.staff`) has `.name`: the person it names, by the name the people list gives
 them (`{{visit.rep_id.name}}`, `{{was.rep_id.name}}`, `{{row.rep_id.name}}` in a list), and nothing
@@ -4694,8 +4789,10 @@ the right. An app's role can be given its own app's conversations:
 | `texts:@:read` | Read this app's conversations. |
 | `texts:@:reply` | Read and answer them, and text the number on a record of this app the person can open. |
 
-`@` is this install. The grants need Adminium 0.3.76 or later. Every read and answer is audited. An
-API key never reads or answers a conversation.
+`@` is this install: a role reads its own install's conversations, never another install's of the
+same app (from 0.3.84 a text, its conversation and the grant name the install, as
+`texts:<key>~<slug>:read` for a later one). The grants need Adminium 0.3.76 or later. Every read and
+answer is audited. An API key never reads or answers a conversation.
 
 ## People
 
@@ -4728,7 +4825,7 @@ consent log for the column it keeps in step. One entry per table, up to eight:
 | `language` | no | A `text` column of the table with the language the person is written to in. An app that keeps the language only on an order adds one, filled when the person is made (`identity.fill`); rows without one read the install's language. |
 | `firstName` | no | `{ "column" }`, a `text` column, or `"firstWordOfName"`: what a mail's `{{first_name}}` reads. |
 | `consent` | no | `{ "column", "purpose" }`: a `bool` column that mirrors one purpose of the consent log, `newsletter` or `surveys`. With none, the consent log alone holds consent. The two stay in step: a save that changes the column adds a row to the log in the same write (a staff member's tick in their name, a file brought in as an import, a rule or an API key as the system), and a change that starts in the log (an unsubscribe, "Record consent", a [public tick](#a-consent-tick)) writes the column and its stamps without a save, so no rule runs on it. "Delete my details" that empties the column first records the person's withdrawal. |
-| `copies` | no | Up to 32 columns on **other** tables that hold a copy of the person's address, name or phone number: `{ "table", "column", "holds": "email" \| "name" \| "phone", "via"? }`. `column` is `text`; `via`, when there is one, is that table's link (`fk`) back to this table. A copy is found and exported with the person and blanked when they are erased, except on a table [kept by law](#kept-by-law). A row is the person's when one of their copies on it links to them, holds their address, or holds one of their phone numbers (the phone columns of their own rows, a leading 0 or a country code aside); on a row theirs by a link or the address, every copy of theirs on it with no link goes too, and, when no copy links to somebody else, every column of the row marked `personal`. A row found by a phone number alone loses that number and nothing else, since a number may be shared. Needs Adminium 0.3.39 for a phone copy with no link, and for the personal columns. A copy may sit on a table of an add-on the app [requires](#add-ons): `{ "addOn", "table", "column", "holds", "via" }`, where `via` is the app's own link into that table as `"table.column"` (`"order_lines.design_id"`), on a table that reaches the person: this table, one of the entry's own copy tables, or a table with a link (`fk`) to one of those (a line to its order). The add-on's rows that the person's rows name through it are theirs: the copy is found, exported and blanked with them, and nothing else of such a row. Needs Adminium 0.3.43. A copy may also hold other details of theirs (`"holds": "details"`), in a `text` or a `json` column (the words of a design they made, `{"line1": "Mum & Dad 1985"}`): it finds nobody, and goes with a row that is theirs. A `json` column holds only details; its value is downloaded as it is held, on every engine, and erased to `null`, or to an empty `{}` or `[]` where the column may not be empty. Needs Adminium 0.3.43. A copy on an add-on's table may reach rows one or two links further into the add-on with `"from"`: the copy table's own links (`fk`), followed back to the table the app's `via` names. A design's versions are the person's because their design is (`{ "addOn": "customiser", "table": "design_versions", "column": "values", "holds": "details", "via": "order_lines.design_id", "from": ["design_id"] }`), and a version's files because their version is (`"table": "version_files", "column": "file", "from": ["version_id", "design_id"]`). Links that do not lead there find nothing. A copy column that holds files (`rules.file`), on any table, is emptied and the files it named are deleted with the person. Needs Adminium 0.3.44. A file such a column held before and let go (a proof made again: the one it replaced, in the bin) goes too, when the audit log shows it in that column; a file attached to the row and removed, never in a column, and a file the column names that another row or the Files library holds, stay. Needs Adminium 0.3.50. |
+| `copies` | no | Up to 32 columns on **other** tables that hold a copy of the person's address, name or phone number: `{ "table", "column", "holds": "email" \| "name" \| "phone", "via"? }`. `column` is `text`; `via`, when there is one, is that table's link (`fk`) back to this table. A copy is found and exported with the person and blanked when they are erased, except on a table [kept by law](#kept-by-law). A row is the person's when one of their copies on it links to them, holds their address, or holds one of their phone numbers (the phone columns of their own rows, a leading 0 or a country code aside); on a row theirs by a link or the address, every copy of theirs on it with no link goes too, and, when no copy links to somebody else, every column of the row marked `personal`. A row found by a phone number alone loses that number and nothing else, since a number may be shared. Needs Adminium 0.3.39 for a phone copy with no link, and for the personal columns. A copy may sit on a table of an add-on the app [requires](#add-ons): `{ "addOn", "table", "column", "holds", "via" }`, where `via` is the app's own link into that table as `"table.column"` (`"order_lines.design_id"`), on a table that reaches the person: this table, one of the entry's own copy tables, or a table with a link (`fk`) to one of those (a line to its order). The add-on's rows that the person's rows name through it are theirs: the copy is found, exported and blanked with them, and nothing else of such a row. Needs Adminium 0.3.43. A copy may also hold other details of theirs (`"holds": "details"`), in a `text` or a `json` column (the words of a design they made, `{"line1": "Mum & Dad 1985"}`): it finds nobody, and goes with a row that is theirs. A `json` column holds only details; its value is downloaded as it is held, on every engine, and erased to `null`, or to an empty `{}` or `[]` where the column may not be empty. Needs Adminium 0.3.43. A copy on an add-on's table may reach rows one or two links further into the add-on with `"from"`: the copy table's own links (`fk`), followed back to the table the app's `via` names. A design's versions are the person's because their design is (`{ "addOn": "customiser", "table": "design_versions", "column": "values", "holds": "details", "via": "order_lines.design_id", "from": ["design_id"] }`), and a version's files because their version is (`"table": "version_files", "column": "file", "from": ["version_id", "design_id"]`). Links that do not lead there find nothing. A copy column that holds files (`rules.file`), on any table, is emptied and the files it named are deleted with the person. Needs Adminium 0.3.44. A file such a column held before and let go (a proof made again: the one it replaced, in the bin) goes too, when the audit log shows it in that column; a file attached to the row and removed, never in a column, and a file the column names that another row or the Files library holds, stay. Needs Adminium 0.3.50. A copy declared `"evenIfKept": true` is erased with the person even on a table [kept by law](#kept-by-law): a detail the record does not need (a phone number kept for the carrier); the rest of the kept row stays. Needs Adminium 0.3.74. On a table of the app's own, `via` may be a chain of two or three links instead of one, read in order: the copy table's link to its parent row, then that row's link onward, the last to this table. `"via": ["order_id", "customer_id"]` makes an order line the person's because its order is; `["return_id", "order_id", "customer_id"]` reaches a return's line through the return and its order. Each is a link (`fk`) of the table the one before points at; a table is passed once, and this table only at the end. A row is theirs when its chain leads to one of their rows: a parent link that is empty (a guest's order, a line with no order) or that names somebody else's row finds nothing. Such a row names nobody by itself, so only the chained copies on it go, never its other columns, those marked `personal` included. The search, the download, the erasure's preview and the erasure read the chain alike; a row removed while its parent was theirs loses the copy in the removed-row history too, and "delete my details" reaches it as it reaches a copy with a link of its own. Needs Adminium 0.3.83. |
 | `customer` | no | A `bool` or number column that says the person is a customer (a count of won deals): "existing customers" counts them. |
 | `optOutMark` | no | A `timestamptz` column that is a strict [stamp](#stamps) (`"strict": true`). Declaring it says the app's staff screens show the line "you can say no to our mail" where they take the address. Only a signed-in staff member's save on such a screen sets it (or a carry, below); never a public page, an import, a rule, an add-on, an API key or sample data. Only marked rows may be mailed as existing customers. The screen says it showed the line with `"optOut": { "shown": true }` beside the row's values (the [data API](/reference/rest-api/)'s create or change): the mark is set to now on a create, or on a change of the address, when the row has an address. The stamp's own `on` is never fired; write `{ "set": "now", "on": { "columns": ["email"] }, "strict": true }`. `{ "column", "carryFrom": { "table", "column" } }` also names the mark of the row a person is made from (a claimed enquiry's, itself a strict stamp on another table): the save that makes them sends `"optOut": { "from": "<that row's key>" }`, and the mark comes with them when that row's address is theirs. |
 | `carry` | no | Up to 4 things an app update carries over once: `{ "stopList": { "column" } }` puts the address of every row whose column holds a value on the do-not-email list (an old "unsubscribed" mark); `{ "consent": { "from", "via", "column", "latest" } }` writes each person's newest answer on a linked table (`via` links it to this table, `column` is its `bool`, `latest` a date, moment or number that orders the answers) into the `consent` column, as a yes with no record that the first send's review asks about (an answer with no `latest`, an order never confirmed, is none; a person the consent log already holds an answer from keeps it; a person with no address is left alone). It runs on the update that brings it. A carried column is declared in the same manifest: keep it one more release, and drop it in the next. A second update adds nothing. |
@@ -4853,6 +4950,109 @@ may change a class's period on the install; how it ends stays the app's.
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
+
+## Legal texts
+
+`legal` names the legal texts an app's customer side shows, so Adminium keeps them for each install
+of the app. The owner writes them in **Studio → Legal texts** and publishes them as numbered
+versions; the app reads the newest one from the public API. Needs Adminium 0.3.86. See
+[Legal texts](/guides/legal-texts/) for what the owner sees.
+
+```json
+"legal": {
+  "kinds": ["legal_notice", "privacy", "terms", "withdrawal_info"],
+  "whenEu": ["withdrawal_info"],
+  "eu": { "table": "settings", "column": "eu_on" },
+  "identity": { "table": "settings", "name": "shop_name", "address": ["street", "city"], "email": "shop_email" }
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `kinds` | yes | 1–4 of `legal_notice`, `privacy`, `terms` and `withdrawal_info`, each once: the texts the app shows. Each is needed: while one is empty, the owner is told so. Nothing is ever paused. |
+| `whenEu` | no | Some of `kinds`, needed only while the app sells to consumers in the EU. Needs `eu`. |
+| `eu` | with `whenEu` | `{ "table", "column" }`: a `bool` or `int` column of the app's one-row settings table that says the app sells to consumers in the EU. While it can't be read, or holds neither yes nor no, the `whenEu` texts count as needed, except in a column with a `formula` rule (Adminium 0.3.87 or later): there an empty value is the formula's no. The legal kit's `eu_on` is such a column: 1 while there is no country set, the country is in the EU or the owner says yes, empty otherwise. |
+| `identity` | no | `{ "table", "name", "address"?, "email"?, "phone"? }`: the `text` or `enum` columns of the settings table that hold the business's name, its address (1–6 columns, one per line, in order), its e-mail and its phone. |
+| `import` | no | Where an earlier version of the app kept its texts, copied in once. See [Texts kept before 0.3.86](#texts-kept-before-0386). |
+
+What Adminium does with it:
+
+- **Each install its own.** Every install of the app keeps its own texts, its own version numbers
+  and its own business. A new install starts empty: it never shows another business's texts.
+- **The server's set.** The server keeps a legal notice and a privacy notice of its own. An install
+  shows one of them only while its owner has switched "Use this server's texts" on for that kind.
+  Terms and withdrawal information are always the install's own.
+- **One number per install.** A version holds every text the install shows, so an order names one
+  number. A published version is never changed or deleted, and uninstalling the app keeps its
+  versions (no page shows them any more).
+- **The business.** The name, address, e-mail and phone the owner writes in Studio come first. While
+  the owner has written none, the columns `identity` names are read live from the install's own
+  settings. Never another install's business, and never the server's.
+- **Open on every surface.** `GET /public/legal` answers the install's newest published version,
+  its texts by kind and its business, on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is)
+  of the install: one that is closed, one for signed-in customers only, one switched off.
+  `GET /public/legal/versions/{number}` answers an older one (404 for a number never published).
+  Neither ever answers a draft. A surface that is switched off still serves the app's screens and
+  its config, so the app can draw its legal pages there.
+
+```json
+{ "data": {
+    "version": 4,
+    "publishedAt": "2026-12-02T09:30:00.000Z",
+    "texts": { "legal_notice": { "body": "## Who we are\n…", "source": "server" },
+               "terms": { "body": "…", "source": "own" } },
+    "identity": { "name": "Brindle Yarns GmbH", "address": "Lindenstr. 4\n10969 Berlin", "email": "hello@example.com" } } }
+```
+
+`source` says whose text it is: `own`, or `server` for a text the install takes from the server.
+`version` is null while nothing is published. The texts are written in a small Markdown (headings,
+paragraphs, lists, links); draw them as text, never as HTML. `parse` in
+[`@adminiumjs/legal-kit`](/guides/legal-texts/#the-legal-kit) reads them.
+
+Before the order, a checkout also says how the contract is made: its steps, whether the text is kept
+and where the customer finds it, how to correct an entry, the languages and the codes of conduct
+(§ 312i(1) Nr. 2 BGB, Art. 246c EGBGB). That block is no legal text the owner writes: the legal
+kit's `contractSteps(kind, locale, facts)` words it from the app's facts (see
+[Say how the contract is made](/guides/legal-texts/#say-how-the-contract-is-made)).
+
+An app's role may hold `legal:@:edit` to write and publish its own install's texts and business
+(see [Roles](#roles)). An order keeps the version its customer was shown with the
+[`legalVersion`](#column-rules) column rule, and its e-mails print that version with
+`{{order.legal.terms}}` (see [emailTemplates](#emailtemplates)).
+
+### Texts kept before 0.3.86
+
+An app that kept its legal texts itself names where in `import`, and the install or update that
+brings it copies them into Adminium once. Two sources are read:
+
+```json
+"import": { "settings": { "table": "settings",
+                          "columns": { "terms": "terms", "privacy": "privacy", "withdrawal_info": "withdrawal_info" } },
+            "identity": { "table": "settings", "name": "shop_name", "email": "shop_email" } }
+```
+
+```json
+"import": { "versions": { "table": "legal_versions", "number": "number", "publishedAt": "published_at",
+                          "publishedBy": "published_by",
+                          "columns": { "terms": "terms", "withdrawal_info": "withdrawal_info" } } }
+```
+
+| Field | Rule |
+|---|---|
+| `settings` | `{ "table", "columns" }`: columns of the settings row, by kind (`text` columns, each a kind of `kinds`). They become version 1. |
+| `versions` | `{ "table", "number", "publishedAt", "publishedBy"?, "columns" }`: a table of numbered versions. `number` is an `int` or `bigint` column, `publishedAt` a `timestamptz` or `date` one, `publishedBy` a `text` or `enum` one. Each version is copied with its own number, date and publisher, so the record of what an old order was shown stays what it was. |
+| `identity` | The same shape as `legal.identity`: the business named by columns the earlier version kept, copied into Studio while Studio names none. |
+
+The copy runs once per install (Adminium remembers it), skips empty texts and can run again without
+making anything twice. It never stops an install or an update: a failure is logged, shown in Studio
+and tried again on the next update. If the owner already published texts in Studio, the earlier
+texts become drafts instead, and only for kinds the owner has no draft of.
+
+The copy runs after the update writes the starting rows (`seeds`) of the tables it brings, so a
+table of versions that arrives with the same update is read with its rows. A copy that found
+nothing (the table empty, the settings texts blank) runs again on the next update while the
+install has no version in Adminium. From Adminium 0.3.87: before, the copy ran before the starting
+rows and a copy that found nothing was never tried again.
 
 ## Shipping
 
@@ -5032,8 +5232,9 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
-| `pictures` | no | 1–4 image columns any visitor may see. See [Pictures](#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
+| `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |
 | `pagination` | no | A self-made app's only: `{ "defaultLimit", "maxLimit", "order"? }`, 1–200 rows a page, the default no longer than the longest, and `order` as `column.asc` or `column.desc`. Needs Adminium 0.3.49. |
@@ -5445,6 +5646,49 @@ browser's languages, else `en-US`) and its version, the network address and the 
 person's, never the order's, and then sets their `consent` column when it mirrors the same
 purpose. A signed-in guest's tick is always their own: their create is linked to them whatever
 address they type.
+
+#### A tick confirmed by e-mail (double opt-in)
+
+In Germany a newsletter yes counts only once the person confirms it by a click in an e-mail, and
+across the EU and the EEA a confirmed yes is how a business proves the consent the GDPR asks it to
+prove. A tick asks for that with `confirm` (needs Adminium 0.3.83):
+
+```json
+"consent": { "column": "news", "purpose": "newsletter", "confirm": "by-country",
+             "wording": { "version": 1, "text": { "en-US": "Send me news and offers", "de-DE": "Schickt mir Neuigkeiten und Angebote" } } }
+```
+
+| `confirm` | When the tick waits for the click |
+|---|---|
+| `true` | Always. |
+| `"by-country"` | Where the business is in the EU or the EEA (the 27 EU countries, Iceland, Liechtenstein and Norway). The business's country is the shop country its owner set (Studio › Payments › Pay page). With none set, the database's time zone tells it: a zone of one of those countries (`Europe/Berlin`, `Europe/Paris`, `Atlantic/Canary`, `Indian/Reunion`…) asks. With neither set, it asks. Elsewhere the tick counts at once, as without `confirm`. |
+
+A tick that waits writes nothing to the consent log, and the write keeps its column off: a create
+writes `false`, and a change leaves the column as it was (a yes already there stays a yes, and is not
+asked again). A moment later Adminium mails the person's address (the `email` of their `people`
+entry, as their row holds it then) its own sign-up confirmation, in the language they ticked in (their
+`language` column, else the browser's, else the server's), with one button. Opening the link
+changes nothing; pressing **Confirm** on the page it opens adds the yes to the consent log with the
+time it was confirmed, the sentence and version shown, and the network address and browser of the
+tick itself. Then the person's `consent` column, and the tick's own column on the row it was on, are
+set, each as a change of its row: an outbox producer `onChange` (to `true`) and your rules hear it
+after the click. So a welcome mail belongs on `onChange`, never on an `onCreate` that reads the tick.
+
+The mail is the built-in **Sign-up confirmation** (the one a form's sign-up sends; reword it under
+Email templates). It needs a mail server, and the page its button opens (`/m/s/`) must open: the
+server's public address is an `https` address the internet reaches (not `http://`, not `localhost`
+or a private address) and network features are on. Without them nothing is mailed, the tick is
+dropped (nothing logged, its column stays off; the person can tick again once it works), and the
+app's install check says so and why (`NO_EMAIL_CONFIRM`). At most one
+goes to an address a day (a form's sign-ups count too), and ten an hour from one network address;
+none goes to a person whose confirmed yes already stands. The link works for 30 days, and a newer
+mail to the same person retires it. A "no" the person gave earlier, or the do-not-email list, does
+not stop the mail: their click proves the mailbox, overrules the "no" and takes the address off the
+list. A person's data (Privacy › Person) lists their ticks, waiting or confirmed, with the network
+address and browser of the tick and of the click; erasing the person deletes them, and the preview
+counts them. A public write answers the same whatever the address.
+
+`confirm` is for a box that means yes, kept for a person whose `people` entry names an `email`.
 
 ### A box for texts
 
@@ -6417,7 +6661,7 @@ A value is plain JSON, or one of these directives:
 
 | Directive | Value |
 |---|---|
-| `{ "@ref": "<label>" }` | The key of an earlier row with that label. In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
+| `{ "@ref": "<label>" }` | The key of an earlier row with that label. In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In an app's sample, and in the file it ships for an add-on (`sampleData.addOns`), it may also be the label of one of the app's own `seeds` rows (a category the install wrote); a row the operator deleted since is not there, and the row naming it is left out. In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
 | `{ "@person": "<key>" }` | One of the manifest's [sample people](#sample-people): the staff member made for that key. In a [staff column](#whose-a-row-is) or another text column that holds a staff member's id, and anywhere inside a json value (a saved filter that names a rep). Only in the app's own sample file, not in its rows for an add-on. |
 | `{ "@ago": "PT19M" }` | An ISO 8601 duration before now. |
 | `{ "@in": "PT20M", "@grid": 15 }` | An ISO 8601 duration after now. With `@grid`, rounded up to the next step of that many minutes on the venue's own clock, counted from its midnight (never past the next midnight): the first pickup slot at least 20 minutes away. |
@@ -6604,6 +6848,26 @@ from (`SAVED_FROM_HERE`).
 A [Lucide](https://lucide.dev/icons/) icon name in kebab case (`coffee`, `shopping-bag`), at most 60
 characters. Hosted apps and the app's page show it on the app's tile. A name the target cannot
 draw falls back to the package icon.
+
+### `remix`
+
+An app made as a remix of a site template carries the template's credit. Adminium writes it when
+the remix is made; you do not write it by hand. Sites and templates are on from Adminium 0.3.96,
+unless the server starts with `ADMINIUM_EXPERIMENTAL_SITES=off`.
+
+```json
+"remix": {
+  "from": { "key": "template-harbor-pizza", "version": "1.0.0", "name": "Harbor Pizza", "author": "Jo Baker", "reviewed": true }
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `from.key` | yes | The template's key, which starts `template-`. |
+| `from.version` | yes | The template's version, strict semver. |
+| `from.name` | yes | The template's name, 1–80 characters of plain words: no address, no markup, no hidden marks. |
+| `from.author` | yes | Who published it, under the same rule. |
+| `from.reviewed` | no | `true` when the template came from the catalog, which Adminium reviews. Left out for a template from a file. |
 
 ### A page's envelope and its views
 
@@ -7721,6 +7985,53 @@ block is under that section.
 
 A package that declares landing pages serves them only when Adminium can vouch for its bytes, as
 forms and chat are.
+
+**The site format (`format: 2`).** On a server with sites switched on, an add-on may write its pages in
+the site page format instead, by saying so in its block, with `compatibility.minAdminiumVersion`
+`0.3.96` or later:
+
+```json
+"addOn": {
+  "landing": { "pages": "pages", "funnels": "funnels", "format": 2 }
+}
+```
+
+`format` is `1` (the page document above, the default) or `2`. The choice is the install's: two
+installs of one add-on, on two databases, can be at different versions and formats. At format 2:
+
+- `draft` and `published` hold a site document (`"v": 2`) in its landing profile, read by
+  `@adminium/site`. A version 1 page written to either column is converted as it is written, its
+  Milo marks carried onto the sections that held them.
+- The seal checks the same three things of a site document: it parses in the landing profile, no
+  section carries an `ai` mark, and the slug keeps the rule. Through the assistant's door, every
+  section Milo adds or changes (any text or picture under it) is marked `"ai": true`, and a mark is
+  never taken off.
+- `POST /api/v1/landing/<add-on>/draft` answers the draft as a site document; a format 1 install
+  still gets a version 1 page.
+- When an install is updated to a version that writes format 2, Adminium moves its stored pages as
+  part of the update: every valid version 1 copy is rewritten in the site format, in one
+  transaction, its dates kept, and the version 1 copy of each row is kept by the server first. A
+  row holding neither format is left as it is and named in the audit row
+  (`landing.converted`). `adminium pages restore-v1 <install>` writes the kept copies back, for an
+  install put back on an older version.
+
+Visitors are served the site format on such a server, whichever format a page is stored in: the
+pages door draws it, and an app's customer side reads it from `_pages/` only when it asks for it
+(see "Showing pages in a customer side").
+
+**Visits as funnel steps.** An add-on whose `compatibility.minAdminiumVersion` is `0.3.98` or later
+may read more of what Adminium counts, as a funnel's steps: `GET /api/v1/landing/<add-on>/visits/steps`
+lists what may be a step (each app's site with its pages and counted buttons and links, each app's
+counted entries with their most seen rows, and the add-on's own pages' counted buttons and links),
+and `GET /api/v1/landing/<add-on>/visits?kind=site-page|row-view|click` answers one kind's views or
+clicks per day. These are counts summed over every visitor, never one visitor's visits, and each
+answer says whether its measure is counted now (Analytics › Tracking). Who may read them is who may
+read the add-on's funnels and, for an app's site, the Analytics grant, and for its counted rows,
+also the read of their table. An add-on with an older floor, or an older Adminium, is answered 404:
+offer these steps only once the steps read answers. The kinds, the floor and the answers' shapes are
+in `@adminium/add-on-contracts/landing` (`VISIT_STEP_KINDS`, `VISIT_STEPS_FLOOR`). A button or link
+of a page marked **Count clicks** (`"measure": "<name>"` in the site format) has its clicks counted
+on a live page, under that name, for visitors who said yes to measuring.
 
 #### The pages door
 

@@ -109,6 +109,7 @@ export interface ShippingAppEntry {
 /** Copied mirror — see the header's SYNC NOTE. */
 export const RESERVED_GRANTS: readonly string[] = [
   'system:webhooks:manage',
+  // `system:translations:ai` left this list with the fill routes that check it.
   // `system:manifests:manage` left this list on 2026-08-29 with, when
   // the `/api/v1/add-ons` routes landed to enforce it, and
   // `system:automations:manage` on 2026-09-08 with, when the

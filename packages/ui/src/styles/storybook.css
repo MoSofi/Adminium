@@ -33,7 +33,13 @@
 @source "../../../../apps/dashboard/src/studio/workspace-sender/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/email/editor/inspector/panels/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/studio/apps/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/studio/templates/**/*.{ts,tsx}";
 @source "../../../../apps/dashboard/src/shown-in/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/analytics/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/tracking/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/analytics/AddToBoard.tsx";
+@source "../../../../apps/dashboard/src/studio/privacy/tracking/**/*.{ts,tsx}";
+@source "../../../skin-kit/stories/**/*.{ts,tsx}";
 
 /* Paint the theme onto the preview surface.
 

@@ -4,7 +4,9 @@
  * server serving the built `/x/` bundle, composed in this process (as
  * `chatWorld.ts` does), with a forms add-on and a landing pages add-on
  * installed and vouched for (`ADMINIUM_ADD_ON_DEV_TRUST`), a public https
- * address and a privacy notice (so strangers may reach the pages).
+ * address and a privacy notice (so strangers may reach the pages), and
+ * sites switched off, so the pages are drawn in version 1 (`sites: true`
+ * turns them on: the door converts the pages, the site renderer draws them).
  *
  * The pages are written as the add-on's editor writes them, through the
  * data routes and past the engine's publish seal; their pictures are kept
@@ -238,7 +240,8 @@ type SqliteModule = new (file: string) => SqliteDb;
 
 const distUrl = (rel: string): string => pathToFileURL(join(repoRoot, 'apps', 'server', 'dist', rel)).href;
 
-export async function startLandingWorld(): Promise<LandingWorld> {
+/** `sites`: a server with sites on (the default since 0.3.96), where the door converts these version 1 pages to the site format. */
+export async function startLandingWorld(options: { sites?: boolean } = {}): Promise<LandingWorld> {
   // The test packages are vouched for by name, as a developer's own would be.
   process.env['ADMINIUM_ADD_ON_DEV_TRUST'] = `${FORMS},${LANDING}`;
   // A server reads that list only when NODE_ENV says test or development (`add-ons/dev-trust.ts`).
@@ -247,7 +250,8 @@ export async function startLandingWorld(): Promise<LandingWorld> {
   const sourceFile = join(dir, 'source.db');
   const BetterSqlite3 = createRequire(import.meta.url)('better-sqlite3') as SqliteModule;
   new BetterSqlite3(sourceFile).close();
-  const env = loadCliEnv({ ADMINIUM_SECRET: randomBytes(32).toString('hex') }, { port: PAGES_PORT, host: '127.0.0.1', dataDir: dir });
+  // Version 1 pages drawn as version 1 unless sites are asked for: a server with sites switched off (with sites on, the door converts them to the site format).
+  const env = loadCliEnv({ ADMINIUM_SECRET: randomBytes(32).toString('hex'), ADMINIUM_EXPERIMENTAL_SITES: options.sites === true ? 'on' : 'off' }, { port: PAGES_PORT, host: '127.0.0.1', dataDir: dir });
   const runtime = await openRuntime(env, { blockLoopback: false });
   const meta = runtime.metaStore.meta;
   const { hashPassword } = (await import(distUrl('auth/passwords.js'))) as { hashPassword: (password: string) => Promise<string> };

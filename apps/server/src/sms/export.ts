@@ -21,7 +21,7 @@ import type { ConsentPerson, MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import { addressKeyRing } from '../consent/keys.js';
-import type { AppScope } from '../privacy/scope.js';
+import { scopeGrantKeys, type AppScope } from '../privacy/scope.js';
 import { textSubject } from './consent/service.js';
 import type { TextConsentEvent, TextConsentService } from './consent/types.js';
 import type { TextThreads } from './threads/service.js';
@@ -84,7 +84,7 @@ export function createTextExport(deps: TextExportDeps): TextExport {
   const ring = addressKeyRing(deps.meta, deps.secret);
   const db = deps.meta.db as unknown as Kysely<DeliveryTable>;
 
-  async function deliveriesOf(e164: string, apps: AppScope): Promise<Record<string, unknown>[]> {
+  async function deliveriesOf(e164: string, apps: ReadonlySet<string> | null): Promise<Record<string, unknown>[]> {
     const hashes = await ring.hashesOf(textSubject(e164));
     if (hashes.length === 0) return [];
     const rows = await db
@@ -138,9 +138,11 @@ export function createTextExport(deps: TextExportDeps): TextExport {
 
       const messages: Record<string, unknown>[] = [];
       const deliveries: Record<string, unknown>[] = [];
+      // A text names its app by the install's grant key (`shop`, `shop~b`): the scope's installs, so named.
+      const keys = await scopeGrantKeys(deps.meta, apps);
       for (const e164 of numbers) {
-        for (const message of await deps.threads.exportFor(e164, apps)) messages.push({ number: e164, ...message, at: iso(message.at) });
-        deliveries.push(...(await deliveriesOf(e164, apps)));
+        for (const message of await deps.threads.exportFor(e164, keys)) messages.push({ number: e164, ...message, at: iso(message.at) });
+        deliveries.push(...(await deliveriesOf(e164, keys)));
       }
 
       const files: TextRecordsFile[] = [

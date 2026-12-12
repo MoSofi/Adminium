@@ -104,6 +104,66 @@ management happens on the admin host. A customer domain has no sign-in at all: i
 public API. And because the dashboard still serves normally on every unmapped host, a mistaken
 mapping is always recoverable from the host you did not map.
 
+## Several customer surfaces
+
+One install of a shop can answer as several shops: the open shop on `shop.example.com`, a trade
+shop on `trade.example.com` for invited buyers, a members' shop for signed-in customers. They
+share the app, its data and its one key; each has its own domains, its own audience and its own
+skin. Set them up on the app's page in Studio, on the **Customer surfaces** card:
+
+1. **Add a surface** and name it. Surface one (the shop as it always was) is always there.
+2. Attach its domain here on **Hosted apps** as usual, then move it to the surface with the
+   domain's **Surface** select. **Make primary** picks the host its e-mail links use (sign-in
+   links, an order's link). With no primary marked, the first host of the surface is used.
+3. **Who can open it**: everyone, signed-in customers, or invited customers. Invite by e-mail
+   address: the person gets an invitation in your language, with a link to the surface's primary
+   domain that works once, for seven days. Continuing it signs them in there, and makes their
+   customer record when the shop has none yet. Taking someone off shuts the surface to them on
+   their very next request, and their unused invitation stops working.
+   From Adminium 0.3.91 a surface for signed-in or invited customers shows none of the install's
+   Landing pages inside the shop (the page list is read before anyone signs in); they stay on the
+   open surface and at `/x/pages/<address>`.
+4. Mail about a row a customer made on a surface (an order on the trade shop) links to that
+   surface's primary domain.
+5. **Skin**: one of the skin packages attached to this install, the shop's own look, or the same
+   as the install.
+6. **State**: live, coming soon, or closed. Closed shuts a surface: its legal pages and "Cancel a
+   contract" stay open on every surface, closed or not, when the app marks them so. Coming soon
+   is described below.
+
+A domain belongs to one surface of one install, so two databases on one server never share a
+surface or a skin. A domain whose surface is removed by hand serves the "not available" page,
+never another surface's shop. Removing a surface that still has a domain is refused.
+
+## Coming soon
+
+Set a surface's **State** to **Coming soon** before the shop opens. Every visitor of that address
+then gets a plain page drawn by Adminium, not the app: the business's name (from Studio ›
+Legal texts, else the app's own settings) and the server's logo, your short message (up to 280
+characters), the opening day if you give one, and links to the legal notice and privacy texts
+you published for the install. The app's own pages are not loaded at all.
+
+- **Every public door of the address** shows it: its domains (deep links included, and `/x/…`
+  pages asked there), its `/apps/<key>/customer/` address on any host, the pay pages of the
+  install's records, and the public API from anywhere else (`404 SURFACE_COMING_SOON`, except the
+  legal texts). Anything that is not a page load gets the `404` envelope. Every answer is
+  `no-store` and `noindex`, and the domain's `robots.txt` asks robots to stay away.
+- **What keeps working:** inbound payment webhooks, a checkout already begun, staff test
+  payments, the mail door (unsubscribe and click links), mail-service notices and sign-in
+  callbacks. Another surface of the same install that is live stays live.
+- **A hold wins:** an app or side switched off, a closed surface, the operator's hold on every
+  public page and a trial's end answer as they always did.
+- **Preview the site** opens the shop as it will be, in a new tab, on the surface's primary domain
+  (surface one with no domain: its `/apps/…` address here). It is a one-use link, good for two
+  minutes, that sets a cookie for that one domain and that one surface only, for at most four
+  hours. Only people with the app's staff access may preview, and the preview ends when they sign
+  out or lose that access. A bar at the foot of each page says it is a preview. **Orders placed
+  while previewing are real**: a live payment provider really charges.
+- Back to **Live**, and the address is the shop again for everyone within seconds.
+
+Servers older than 0.3.90 do not know this state: on a downgrade every coming-soon address goes
+live. Set it back to live or closed before you downgrade.
+
 ## When the app is switched off or removed
 
 A mapped domain never falls back to the dashboard:

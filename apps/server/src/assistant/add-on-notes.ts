@@ -19,6 +19,7 @@ import { ADD_ON_COLUMN_NOTE_MAX, ADD_ON_TABLE_NOTE_MAX } from '@adminium/add-on-
 import { pagesRepo } from '@adminium/meta';
 
 import type { AddOnInstalls } from '../apps/table-ref.js';
+import { NO_EDITS, labelEdits, labelFor, packageScope, type LabelEdits } from '../i18n/label-for.js';
 import type { AssistantToolDeps } from './types.js';
 
 /** One line of an add-on's, as it is handed to a model: one line, bounded, whatever the stored manifest holds. */
@@ -60,9 +61,12 @@ export interface AddOnStarter {
   addOn: string;
 }
 
-/** `de_DE` and `de-DE` are one language; an add-on's texts are keyed the second way. */
-function inLanguage(text: Readonly<Record<string, string>>, locale: string): string {
-  return line(text[locale.replace('_', '-')] ?? text['en-US'] ?? '', 120);
+/**
+ * `de_DE` and `de-DE` are one language; an add-on's texts are keyed the second
+ * way. A question somebody reworded here reads as they wrote it.
+ */
+function inLanguage(text: Readonly<Record<string, string>>, locale: string, edits: LabelEdits): string {
+  return line(labelFor(edits, text['en-US'], text[locale.replace('_', '-')] ?? text['en-US'] ?? ''), 120);
 }
 
 /**
@@ -70,14 +74,14 @@ function inLanguage(text: Readonly<Record<string, string>>, locale: string): str
  * page, and those written for all of them. None when the add-on is not
  * installed and switched on, on any database this server has.
  */
-export function startersOf(installs: AddOnInstalls, connectionIds: readonly string[], addOnKey: string, pageRef: string, locale: string): AddOnStarter[] {
+export function startersOf(installs: AddOnInstalls, connectionIds: readonly string[], addOnKey: string, pageRef: string, locale: string, edits: LabelEdits = NO_EDITS): AddOnStarter[] {
   for (const connectionId of connectionIds) {
     const found = installs.installed(connectionId, addOnKey);
     if (found === null || found.status !== 'installed') continue;
     const name = typeof found.manifest.name === 'string' && found.manifest.name !== '' ? found.manifest.name : addOnKey;
     return (found.manifest.addOn?.assistant?.questions ?? [])
       .filter((question) => question.page === undefined || question.page === pageRef)
-      .map((question) => ({ key: `${addOnKey}:${question.key}`, text: inLanguage(question.text, locale), addOn: name }))
+      .map((question) => ({ key: `${addOnKey}:${question.key}`, text: inLanguage(question.text, locale, edits), addOn: name }))
       .filter((starter) => starter.text !== '');
   }
   return [];
@@ -110,5 +114,6 @@ export async function startersFor(deps: AssistantToolDeps): Promise<AddOnStarter
   if (addOnKey === null) return [];
   if (connectionIds.length === 0) connectionIds = (await deps.manager.connections.list()).filter((row) => !row.disabled).map((row) => row.id);
   const installs = await deps.installs().catch(() => null);
-  return installs === null ? [] : startersOf(installs, connectionIds, addOnKey, pageRef, deps.locale);
+  if (installs === null) return [];
+  return startersOf(installs, connectionIds, addOnKey, pageRef, deps.locale, await labelEdits(deps.meta, packageScope('add-on', addOnKey), addOnKey, deps.locale));
 }

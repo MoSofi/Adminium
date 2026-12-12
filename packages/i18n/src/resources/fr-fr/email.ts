@@ -880,6 +880,16 @@ export default {
     "notice": "Si vous ne l’avez pas demandé, vous pouvez ignorer cet e-mail : personne ne peut se connecter sans lui.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Invitation à une boutique",
+    "subject": "Vous êtes invité à {surfaceName}",
+    "preheader": "Le lien fonctionne une fois, pendant {days} jours.",
+    "heading": "Vous êtes invité à {surfaceName}",
+    "intro": "{appName} vous a ouvert cette boutique. Appuyez sur le bouton pour vous connecter. Le lien fonctionne une fois, pendant {days} jours.",
+    "action": "Ouvrir la boutique",
+    "notice": "Si vous ne vous y attendiez pas, vous pouvez ignorer cet e-mail.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Données supprimées",
     "subject": "Vos données chez {appName} ont été supprimées",
@@ -1200,5 +1210,21 @@ export default {
   },
   "leaveFeed": {
     "away": "Absence"
+  },
+  "boardEmail": {
+    "name": "Tableau par e-mail",
+    "subject": "{board} : les chiffres",
+    "preheader": "Les chiffres de {board} dans {appName}, tels que vous pouvez les voir",
+    "intro": "Bonjour {name}, voici les chiffres de {board}.",
+    "button": "Ouvrir le tableau",
+    "footer": "Vous recevez cet e-mail parce que {sender} a demandé à {appName} de vous envoyer ce tableau. Demandez-lui d’arrêter.",
+    "leftOut": "Non affichés pour vous : {names}.",
+    "none": "Aucun chiffre de ce tableau ne peut vous être montré."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} rempli en {language}",
+    "failedTitle": "Le remplissage de {name} en {language} a échoué",
+    "stoppedTitle": "Le remplissage de {name} en {language} s’est arrêté",
+    "body": "{written} mots écrits sur {total} · {needYou} vous attendent · {failed} en échec"
   }
 } as const;

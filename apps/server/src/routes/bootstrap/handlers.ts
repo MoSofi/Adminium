@@ -17,7 +17,8 @@
  * makes before a direct run.
  */
 import { visibleWorkspaces } from '../../workspaces/visibility.js';
-import { bcp47, pickLabel, readerWords } from '../../i18n/bcp47.js';
+import { bcp47 } from '../../i18n/bcp47.js';
+import { keyedFallback, labelEdits, type LabelEdits, labelIn, NO_EDITS, packageScope } from '../../i18n/label-for.js';
 import type { FastifyRequest } from 'fastify';
 import {
   inIdOrder,
@@ -55,7 +56,9 @@ import { APP_VERSION } from '../../version.js';
 import { YOUR_DATABASE_STATUS } from '../../project/your-database-state.js';
 import { YOURS_KEY } from '../../connections/no-app-tables.js';
 import { textAppGrants } from '../../sms/threads/permission.js';
+import { legalAppGrants } from '../../rbac/permissions.js';
 import { resolveLabel, SURFACES_URL_ROOT, type HostedSurface } from '../../cli/surfaces-root.js';
+import { hiddenNavRows } from './nav-requires.js';
 import {
   addressForMount,
   addressKey,
@@ -269,6 +272,9 @@ export function buildNavTree(
       addOnKey: row.appKey != null && addOnKeys.has(row.appKey) ? row.appKey : null,
       // Kept off the sidebar by its app: listed with the section, drawn by nothing in the rail.
       ...(row.appOffRail === true ? { offRail: true as const } : {}),
+      ...(row.board === true ? { board: true as const } : {}),
+      // Kept in the Analytics place (its Boards, or its Overview) rather than in the rail.
+      ...(row.place == null ? {} : { place: row.place }),
     };
     // A switched-off app's pages are off too, whatever their connection.
     if (row.appKey != null && disabledApps.has(row.appKey)) {
@@ -291,7 +297,8 @@ export function buildNavTree(
     const group = (NAV_GROUP_KEYS as readonly string[]).includes(row.navGroup ?? '')
       ? (row.navGroup as NavGroupKey)
       : null;
-    if (group === null) {
+    // A board kept in the Analytics place is opened from there, whatever group its row was filed in.
+    if (group === null || row.place != null) {
       hidden.push(item);
       continue;
     }
@@ -543,6 +550,8 @@ export async function buildNavLinkItems(input: {
   /** Whether a part of the install `app` is on: each copy answers to its own switches. */
   partIsOn: (app: SectionApp, module: string | undefined) => boolean;
   locale: string;
+  /** The words people changed for each install, by its key ({@link SectionApp.key}). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): Promise<Map<string, { group: string | null; item: BootstrapNavItem }[]>> {
   const out = new Map<string, { group: string | null; item: BootstrapNavItem }[]>();
   for (const app of input.apps) {
@@ -566,7 +575,7 @@ export async function buildNavLinkItems(input: {
           pageId: `link:${link.ref}`,
           slug: '',
           labelKey: `nav.link.${app.key}.${link.ref}`,
-          fallback: pickLabel(link.label, input.locale) ?? link.label['en-US'] ?? link.ref,
+          fallback: labelIn(input.edits?.get(app.key) ?? NO_EDITS, link.label, input.locale, `link:${link.ref}`) ?? link.label['en-US'] ?? link.ref,
           icon: link.nav.icon,
           order: link.nav.order,
           // The install's own database: the entry belongs to that copy of the app.
@@ -604,8 +613,12 @@ export function buildAppSections(input: {
   protocol: string;
   /** The apps whose staff screens this reader may open (`app:<key>:staff`); absent, all. */
   mayOpenStaff?: ReadonlySet<string> | undefined;
+  /** The staff rows each install's reader is not offered (`nav-requires.ts`), by install address. */
+  hiddenNav?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   /** Each app's entries that are not pages, as this reader gets them ({@link buildNavLinkItems}). */
   links?: ReadonlyMap<string, readonly { group: string | null; item: BootstrapNavItem }[]> | undefined;
+  /** The words people changed for each install, by its key ({@link SectionApp.key}). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): BootstrapAppSection[] {
   const out: BootstrapAppSection[] = [];
   for (const app of input.apps) {
@@ -620,7 +633,7 @@ export function buildAppSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = pages.filter((page) => page.group === group.key).map((page) => page.item);
-      if (items.length > 0) groups.push({ key: group.key, label: pickLabel(group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(app.key) ?? NO_EDITS, group.label, input.locale, `group:${group.key}`) ?? group.key, items });
     }
 
     // The install's own staff screens: the bare mount, or (a later install) its instance.
@@ -653,10 +666,10 @@ export function buildAppSections(input: {
                 ? `${surface.prefix}/`
                 : `${SURFACES_URL_ROOT}/${appKey}/${app.slug}/staff/`,
           // Named for the palette, which opens each one at the app's address.
-          items: (surface.manifest?.nav ?? []).map((item) => ({
+          items: (surface.manifest?.nav ?? []).filter((item) => input.hiddenNav?.get(app.key)?.has(item.id) !== true).map((item) => ({
             id: item.id,
             path: item.path,
-            label: resolveLabel(item.labels, input.locale),
+            label: resolveLabel(item.labels, input.locale, input.edits?.get(app.key) ?? NO_EDITS, `nav:${item.id}`),
             ...(item.icon === undefined ? {} : { icon: item.icon }),
             ...(item.persona === undefined ? {} : { persona: item.persona }),
           })),
@@ -713,6 +726,8 @@ export function buildHostedApps(
   surfaces: readonly HostedSurface[],
   settings: SurfaceSettings,
   locale: string,
+  /** The words people changed for each app, by its key: its nav and its name read as they wrote them. */
+  edits?: ReadonlyMap<string, LabelEdits>,
 ): BootstrapHostedApp[] {
   const out: BootstrapHostedApp[] = [];
   for (const surface of surfaces) {
@@ -722,17 +737,18 @@ export function buildHostedApps(
     if (availabilityOf(settings, surface.appKey, 'staff') !== 'ok') continue;
     const manifest = surface.manifest;
     if (manifest === null || manifest.nav.length === 0) continue;
+    const changed = edits?.get(surface.appKey);
     const items = manifest.nav.map((item) => ({
       id: item.id,
       path: item.path,
-      label: resolveLabel(item.labels, locale),
+      label: resolveLabel(item.labels, locale, changed ?? NO_EDITS, `nav:${item.id}`),
       ...(item.icon === undefined ? {} : { icon: item.icon }),
       ...(item.persona === undefined ? {} : { persona: item.persona }),
     }));
     // The operator's name for the app beats the one it was built with, and the
     // sidebar is the most visible place that has to agree with the app's own
     // chrome — both resolve through `appNameOf`.
-    const label = appNameOf(settings, surface.appKey, resolveLabel(manifest.appLabels, locale));
+    const label = appNameOf(settings, surface.appKey, resolveLabel(manifest.appLabels, locale, changed ?? NO_EDITS));
     out.push({ appKey: surface.appKey, label, items });
     /*
      * ONE SECTION PER INSTANCE — the shape the dashboard's own pages
@@ -766,6 +782,8 @@ export function buildUnavailableApps(
   surfaces: readonly HostedSurface[],
   settings: SurfaceSettings,
   locale: string,
+  /** The words people changed for each app, by its key: its name reads as they wrote it. */
+  edits?: ReadonlyMap<string, LabelEdits>,
 ): BootstrapUnavailableApp[] {
   const out: BootstrapUnavailableApp[] = [];
   for (const surface of surfaces) {
@@ -773,7 +791,7 @@ export function buildUnavailableApps(
     const availability = availabilityOf(settings, surface.appKey, 'staff');
     const external = staffPlacementOf(settings, surface.appKey) === 'external';
     if (availability === 'ok' && !external) continue;
-    const own = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale);
+    const own = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, edits?.get(surface.appKey) ?? NO_EDITS);
     const label = appNameOf(settings, surface.appKey, own === '' ? null : own);
     out.push(
       availability === 'ok'
@@ -864,7 +882,7 @@ export function buildAddOnNav(
         addOnKey,
         ref: page.ref,
         labelKey: page.title.key,
-        fallback: readerWords(page.titles, locale) ?? page.title.fallback,
+        fallback: keyedFallback(page.titles, locale) ?? page.title.fallback,
         icon: page.icon,
         client: page.client,
         group: page.nav?.group ?? DEFAULT_NAV_GROUP,
@@ -885,7 +903,7 @@ export function buildAddOnNav(
       declared.push({
         key: group.key,
         labelKey: group.label.key,
-        fallback: readerWords(group.labels, locale) ?? group.label.fallback,
+        fallback: keyedFallback(group.labels, locale) ?? group.label.fallback,
         order: group.order,
         addOnKey,
       });
@@ -929,6 +947,8 @@ export function buildAddOnSections(input: {
   /** The pages of code this reader is told about, as `buildAddOnNav` listed them. */
   codePages: readonly BootstrapAddOnPage[];
   locale: string;
+  /** The words people changed for each install, by its address (`<key>~<slug>` for a later copy). */
+  edits?: ReadonlyMap<string, LabelEdits> | undefined;
 }): BootstrapAppSection[] {
   const out: BootstrapAppSection[] = [];
   const copiesOf = (key: string): number => input.addOns.filter((other) => other.key === key).length;
@@ -969,7 +989,7 @@ export function buildAddOnSections(input: {
     if (loose.length > 0) groups.push({ key: '', label: null, items: loose });
     for (const group of declared) {
       const items = rows.filter((row) => row.group === group.key).map((row) => row.item);
-      if (items.length > 0) groups.push({ key: group.key, label: pickLabel(group.label, input.locale) ?? group.key, items });
+      if (items.length > 0) groups.push({ key: group.key, label: labelIn(input.edits?.get(address) ?? NO_EDITS, group.label, input.locale, `group:${group.key}`) ?? group.key, items });
     }
     if (groups.length === 0) continue;
     out.push({
@@ -1181,7 +1201,11 @@ export async function bootstrapHandler(
    * Whose staff screens this reader may open: without `app:<key>:staff`, an
    * app contributes no staff rows and no "open" link, only its pages.
    */
-  const everyHosted = hasSurfaces ? buildHostedApps(request.server.surfaces, placements, prefs.locale) : [];
+  // The words people changed for each staff side's app, every install's: the sidebar carries one set of nav per app.
+  const hostedEdits = hasSurfaces
+    ? new Map(await Promise.all([...new Set(request.server.surfaces.filter((surface) => surface.side === 'staff').map((surface) => surface.appKey))].map(async (appKey) => [appKey, await labelEdits(ctx.meta, packageScope('app', appKey), appKey, prefs.locale)] as const)))
+    : undefined;
+  const everyHosted = hasSurfaces ? buildHostedApps(request.server.surfaces, placements, prefs.locale, hostedEdits) : [];
   const mayOpenStaff = new Set<string>();
   for (const key of new Set([...everyHosted.map((entry) => entry.appKey), ...sectionApps.map((entry) => entry.key)])) {
     if (typeof request.can !== 'function' || (await request.can(`app:${key}:staff`))) mayOpenStaff.add(key);
@@ -1191,12 +1215,35 @@ export async function bootstrapHandler(
     const address = addressForMount(placements, entry.appKey, entry.instance ?? null);
     if (address !== entry.appKey && !mayOpenStaff.has(address) && (typeof request.can !== 'function' || (await request.can(`app:${address}:staff`)))) mayOpenStaff.add(address);
   }
-  const hostedApps = everyHosted.filter((entry) => mayOpenStaff.has(addressForMount(placements, entry.appKey, entry.instance ?? null)));
+  /*
+   * The rows a staff side keeps for those who hold one of its rights
+   * (`requires`): worked out per install, on that install's database.
+   */
+  const staffSurfaces = hasSurfaces ? request.server.surfaces.filter((entry) => entry.side === 'staff' && (entry.manifest?.nav ?? []).some((item) => item.requires !== undefined)) : [];
+  const hiddenNav = await hiddenNavRows(
+    ctx.meta,
+    sectionApps
+      .filter((app) => mayOpenStaff.has(app.key))
+      .flatMap((app) => {
+        const surface = staffSurfaces.find((entry) => entry.appKey === (app.appKey ?? app.key));
+        return surface === undefined ? [] : [{ install: { address: app.key, appKey: surface.appKey, connectionId: app.connectionId ?? null }, items: surface.manifest?.nav ?? [] }];
+      }),
+    async (permission) => typeof request.can !== 'function' || (await request.can(permission)),
+    permissions,
+  );
+  const hostedApps = everyHosted
+    .filter((entry) => mayOpenStaff.has(addressForMount(placements, entry.appKey, entry.instance ?? null)))
+    .map((entry) => {
+      const hidden = hiddenNav.get(addressForMount(placements, entry.appKey, entry.instance ?? null));
+      return hidden === undefined ? entry : { ...entry, items: entry.items.filter((item) => !hidden.has(item.id)) };
+    });
   /*
    * THE ENTRIES THAT ARE NOT PAGES (`navLinks`). Each opens a place this
    * server names: a dashboard screen narrowed to the app, for somebody who may
    * open that screen, or the app's staff side, for somebody who may open it.
    */
+  // The words people changed for each app, read once per install for this reader.
+  const edits = new Map(await Promise.all(sectionApps.map(async (app) => [app.key, await labelEdits(ctx.meta, packageScope('app', app.appKey ?? app.key), app.key, prefs.locale)] as const)));
   const linkParts = await loadAppParts(ctx.meta, [...new Set(sectionApps.filter((app) => (app.navLinks ?? []).some((link) => link.module !== undefined)).map((app) => app.appKey ?? app.key))]);
   const links = await buildNavLinkItems({
     apps: sectionApps,
@@ -1213,6 +1260,7 @@ export async function bootstrapHandler(
     },
     partIsOn: (app, module) => partIsOn(partsOfOwner(linkParts, app.appKey ?? app.key, { installId: app.installId ?? null, connectionId: app.connectionId ?? null }), module),
     locale: prefs.locale,
+    edits,
   });
   // A harness that mounts this route without the core plugin shows no map.
   const maps = request.server.hasDecorator('maps') ? await request.server.maps.read() : MAPS_OFF;
@@ -1227,10 +1275,18 @@ export async function bootstrapHandler(
       locale: prefs.locale,
       protocol: request.protocol,
       mayOpenStaff,
+      hiddenNav,
       links,
+      edits,
     }),
     // After the apps: an add-on is what an app is extended with.
-    ...buildAddOnSections({ addOns: sectionAddOns, appItems, codePages: addOnNav.pages, locale: prefs.locale }),
+    ...buildAddOnSections({
+      addOns: sectionAddOns,
+      appItems,
+      codePages: addOnNav.pages,
+      locale: prefs.locale,
+      edits: new Map(await Promise.all(sectionAddOns.map(async (addOn) => [addOn.address ?? addOn.key, await labelEdits(ctx.meta, packageScope('add-on', addOn.key), addOn.address ?? addOn.key, prefs.locale)] as const))),
+    }),
   ];
   /*
    * THE WORKSPACES THIS PERSON SEES: a page of one of its databases, or the
@@ -1320,6 +1376,8 @@ export async function bootstrapHandler(
         canExportSomewhere(permissions, new Set(connectionRows.filter((row) => row.disabledAt === null).map((row) => row.id))),
       // The apps whose customers' texts this person reads (or answers) without the console-wide keys.
       textApps: permissions === null ? [] : [...textAppGrants(permissions.grants)].map(([app, may]) => ({ app, may })).sort((a, b) => a.app.localeCompare(b.app)),
+      // The installs whose legal texts this person writes through an app role, without the privacy action.
+      legalApps: permissions === null ? [] : legalAppGrants(permissions.grants),
       prefs,
       nav,
       version: APP_VERSION,
@@ -1339,7 +1397,7 @@ export async function bootstrapHandler(
       hiddenPages: hidden,
       pausedPages: paused,
       unavailableApps: hasSurfaces
-        ? buildUnavailableApps(request.server.surfaces, placements, prefs.locale)
+        ? buildUnavailableApps(request.server.surfaces, placements, prefs.locale, hostedEdits)
         : [],
       disabledAppPages: disabledApp,
       ...(withheld.length === 0

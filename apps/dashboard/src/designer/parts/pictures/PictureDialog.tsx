@@ -1098,7 +1098,7 @@ function DetailsPane({
   const title = opened.kind === 'found' ? opened.picture.title : opened.name;
   const src = opened.kind === 'found' ? designerApi.pictureThumbUrl(sessionId, opened.shelf, opened.picture.id) : opened.thumb;
   const made = opened.kind === 'found' ? opened.picture.made : undefined;
-  const sourceName = made !== undefined ? made.label : opened.kind === 'found' ? opened.picture.source : code === 'template' ? t('designer:pictureDialog.fromTemplate', 'Your template') : t('designer:pictureDialog.uploaded', 'Uploaded');
+  const sourceName = made !== undefined ? made.label : opened.kind === 'found' ? opened.picture.source : code === 'template' ? t('designer:pictureDialog.fromTemplate', 'Your HTML site') : t('designer:pictureDialog.uploaded', 'Uploaded');
   return (
     <div role="region" aria-labelledby={headingId} className="nb-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-surface">
       <div className="flex shrink-0 items-center gap-2 border-b border-border py-2 pe-2.5 ps-4">

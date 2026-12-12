@@ -137,6 +137,13 @@ export interface BuildServerEnvInput {
    */
   bundledAddOnsDir?: string | undefined;
   /**
+   * `resources/templates-bundle`, the launch site templates the desktop-release
+   * workflow fetches beside the add-on set (`scripts/release/templates-bundle.json`):
+   * listed and remixed while the templates list on adminium.dev can't be read.
+   * Emitted, absolute, only when the directory exists, as the add-on set is.
+   */
+  bundledTemplatesDir?: string | undefined;
+  /**
    * The environment the child inherits before Adminium's own keys are layered
    * on. Defaults to `process.env`. Injected by the suites.
    */
@@ -193,6 +200,8 @@ export const STRIPPED_INHERITED_ENV_KEYS: readonly string[] = [
   // somewhere else is choosing an entire set of packages to install at boot —
   // the shell knows where its bundled set is; nothing else gets a vote.
   'ADMINIUM_BUNDLED_ADD_ONS',
+  // The templates a remix reads when the list can't be: the shell knows where its own are.
+  'ADMINIUM_BUNDLED_TEMPLATES',
   // LAN share is what makes this one a security control rather than hygiene.
   //
   // `trustProxy` tells Fastify to believe `X-Forwarded-For`, which is correct
@@ -300,6 +309,10 @@ export function buildServerEnv(input: BuildServerEnvInput): Record<string, strin
   // then no-ops — rather than a path to nowhere dressed up as configuration.
   if (input.bundledAddOnsDir !== undefined && isExistingDirectory(input.bundledAddOnsDir)) {
     env.ADMINIUM_BUNDLED_ADD_ONS = resolve(input.bundledAddOnsDir);
+  }
+  // The add-on set's rule: absolute, and only when the directory is really there.
+  if (input.bundledTemplatesDir !== undefined && isExistingDirectory(input.bundledTemplatesDir)) {
+    env.ADMINIUM_BUNDLED_TEMPLATES = resolve(input.bundledTemplatesDir);
   }
 
   return env;
@@ -464,6 +477,7 @@ export interface BuildProjectServerEnvInput {
   staticRoot?: string | undefined;
   bundledAddOnsDir?: string | undefined;
   bundledAppsDir?: string | undefined;
+  bundledTemplatesDir?: string | undefined;
   /**
    * Where the app's own programs are, as JSON (`main/programs.ts` makes it): the
    * server starts Node, npm and git by this and by nothing on the PATH.
@@ -510,6 +524,8 @@ export function buildProjectServerEnv(input: BuildProjectServerEnvInput): Record
   if (input.bundledAddOnsDir !== undefined) env.ADMINIUM_BUNDLED_ADD_ONS = input.bundledAddOnsDir;
   // Absolute, always: the server's default is `./apps-bundle`, which in this child would be looked for inside the opened folder.
   if (input.bundledAppsDir !== undefined) env.ADMINIUM_BUNDLED_APPS = input.bundledAppsDir;
+  // Absolute, and only when it is there: the server's default `./templates-bundle` would be looked for inside the opened folder.
+  if (input.bundledTemplatesDir !== undefined && isExistingDirectory(input.bundledTemplatesDir)) env.ADMINIUM_BUNDLED_TEMPLATES = resolve(input.bundledTemplatesDir);
   if (input.programs !== undefined) env.ADMINIUM_DESKTOP_PROGRAMS = input.programs;
   return env;
 }

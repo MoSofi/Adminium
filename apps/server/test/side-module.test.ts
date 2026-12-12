@@ -217,6 +217,58 @@ describe('a staff side', () => {
     await expect((await refused.session).rules()).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
   });
 
+  it('asks for this copy’s landing pages, every state, and reads no page’s content (0.3.91)', async () => {
+    const { net, session } = connect({
+      'GET /api/v1/apps/': () => ({
+        body: {
+          data: {
+            installId: 'ins_1',
+            addOns: [{ key: 'pages', address: 'pages', name: 'Landing pages', href: '/add-ons/pages/pages' }],
+            pages: [
+              { addOn: 'pages', key: '1', title: 'Our story', address: 'our-story', state: 'live', language: 'en-GB', updatedAt: 1, publishedAt: 2, href: '/add-ons/pages/pages/page/1', blocks: ['never read'] },
+              { addOn: 'pages', key: '2', title: 'Spring', address: null, state: 'draft', language: null, updatedAt: null, publishedAt: null, href: null },
+            ],
+          },
+        },
+      }),
+    });
+    expect(await (await session).landingPages()).toEqual({
+      addOns: [{ key: 'pages', address: 'pages', name: 'Landing pages', href: '/add-ons/pages/pages' }],
+      pages: [
+        { addOn: 'pages', key: '1', title: 'Our story', address: 'our-story', state: 'live', language: 'en-GB', updatedAt: 1, publishedAt: 2, href: '/add-ons/pages/pages/page/1' },
+        { addOn: 'pages', key: '2', title: 'Spring', address: null, state: 'draft', language: null, updatedAt: null, publishedAt: null, href: null },
+      ],
+    });
+    expect(net.calls[1]?.url).toMatch(/^\/api\/v1\/apps\/[a-z0-9-]*\/landing-pages$/);
+    expect(await demoStaff({}).landingPages()).toEqual({ addOns: [], pages: [] });
+  });
+
+  it('reads the person’s language, its direction and their look, and falls back when the server does not say', async () => {
+    const net = scripted({ 'GET /surface-config.json': () => ({ body: { ...STAFF_CONFIG, locale: 'ar-EG', dir: 'rtl', theme: 'dark' } }) });
+    expect(await connectStaff({ fetch: net.fetch, pathname: '/' })).toMatchObject({ locale: 'ar-EG', dir: 'rtl', theme: 'dark' });
+    // An older server says none of them.
+    const older = scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) });
+    expect(await connectStaff({ fetch: older.fetch, pathname: '/' })).toMatchObject({ locale: 'en-US', dir: 'ltr', theme: 'system' });
+  });
+
+  it('saves the person’s language and look with their token, as Adminium writes a locale, and follows the answer', async () => {
+    const { net, session } = connect({
+      'PATCH /api/v1/me/prefs': () => ({ body: { data: { prefs: {}, resolved: { locale: 'de_DE', dir: 'ltr', theme: 'light', accent: 'indigo' } } } }),
+    });
+    const staff = await session;
+    expect(await staff.savePrefs({ locale: 'de-DE', theme: 'light' })).toEqual({ locale: 'de-DE', dir: 'ltr', theme: 'light' });
+    expect(staff).toMatchObject({ locale: 'de-DE', dir: 'ltr', theme: 'light' });
+    const saved = net.calls[1]!;
+    expect(saved).toMatchObject({ method: 'PATCH', url: '/api/v1/me/prefs', body: { locale: 'de_DE', theme: 'light' } });
+    expect(saved.headers['x-adminium-csrf']).toBe('tok-1');
+    // `null` goes back to the workspace's; what is left out is not sent.
+    await staff.savePrefs({ theme: null });
+    expect(net.calls[2]?.body).toEqual({ theme: null });
+    // Refused: the server's own words and code.
+    const refused = connect({ 'PATCH /api/v1/me/prefs': () => ({ status: 400, body: { error: { code: 'VALIDATION_FAILED', message: 'theme is not one of system, light, dark' } } }) });
+    await expect((await refused.session).savePrefs({ theme: 'dark' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED', status: 400 });
+  });
+
   it('falls back to UTC, flagged, when the database has no zone — never the browser’s', async () => {
     const net = scripted({ 'GET /surface-config.json': () => ({ body: { ...STAFF_CONFIG, timezone: null } }) });
     expect(await connectStaff({ fetch: net.fetch, pathname: '/' })).toMatchObject({ timezone: 'UTC', timezoneIsFallback: true });
@@ -263,6 +315,46 @@ describe('a customer side', () => {
   });
 });
 
+describe('the words people changed for the app', () => {
+  it('reads one part in one language from the folder the config names, once per page, under its version', async () => {
+    const net = scripted({
+      'GET /surface-config.json': () => ({ body: { baseUrl: '', publishableKey: 'adm_pub_test', translations: { v: 7, base: '/_words/' } } }),
+      'GET /_words/customer/de-DE.json?v=7': () => ({ body: { 'cart.title': 'Ihr Korb', odd: 3 } }),
+      'GET /_words/shared/de-DE.json?v=7': () => ({ status: 404, body: { error: { code: 'NOT_FOUND' } } }),
+    });
+    const config = await connectCustomer({ fetch: net.fetch, pathname: '/' });
+    // Only words: anything that is not a string is left out.
+    expect(await config.translations('customer', 'de-DE')).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect(await config.translations('customer', 'de-DE')).toEqual({ 'cart.title': 'Ihr Korb' });
+    expect(net.calls.filter((call) => call.url.startsWith('/_words/customer/'))).toHaveLength(1);
+    // A part it may not read, or a failed ask: the app's own words stand.
+    expect(await config.translations('shared', 'de-DE')).toEqual({});
+  });
+
+  it('asks for nothing when the server names no folder, or with a key of its own', async () => {
+    const net = scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) });
+    const staff = await connectStaff({ fetch: net.fetch, pathname: '/' });
+    expect(await staff.translations('staff', 'de-DE')).toEqual({});
+    const own = await connectCustomer({ fetch: net.fetch, baseUrl: 'https://admin.example.com', publishableKey: 'adm_pub_x' });
+    expect(await own.translations('customer', 'de-DE')).toEqual({});
+    expect(net.calls.map((call) => call.url)).toEqual(['/surface-config.json']);
+  });
+
+  it("reads this Adminium's languages from the config, and none when it names none", async () => {
+    const net = scripted({
+      'GET /surface-config.json': () => ({ body: { baseUrl: '', publishableKey: 'adm_pub_test', languages: [{ tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] }, { tag: 'ar-EG', name: 'العربية', dir: 'rtl' }, { name: 'no tag' }] } }),
+    });
+    const config = await connectCustomer({ fetch: net.fetch, pathname: '/' });
+    expect(config.languages).toEqual([
+      { tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr', plurals: ['one', 'other'] },
+      { tag: 'ar-EG', name: 'العربية', dir: 'rtl', plurals: ['other'] },
+    ]);
+    const staff = await connectStaff({ fetch: scripted({ 'GET /surface-config.json': () => ({ body: STAFF_CONFIG }) }).fetch, pathname: '/' });
+    expect(staff.languages).toBeNull();
+    expect((await connectCustomer({ fetch: net.fetch, baseUrl: 'https://admin.example.com', publishableKey: 'adm_pub_x' })).languages).toBeNull();
+  });
+});
+
 describe('sample rows held in memory', () => {
   it('lists, adds, changes and removes, saving nothing', async () => {
     const staff = demoStaff(sampleRows({ tables: [{ ref: 'items', rows: [{ title: 'A', status: 'open' }, { title: 'B', '@label': 'b', odd: { '@slot': 'x' } }] }] }));
@@ -274,6 +366,13 @@ describe('sample rows held in memory', () => {
     await staff.remove('items', 1);
     expect((await staff.list('items')).rows.map((row) => row['id'])).toEqual([2, 3]);
     await expect(staff.get('items', 99)).rejects.toThrow(/not there/);
+  });
+
+  it('starts in US English and the device’s look, and remembers a change on the page only', async () => {
+    const staff = demoStaff({});
+    expect(staff).toMatchObject({ locale: 'en-US', dir: 'ltr', theme: 'system' });
+    expect(await staff.savePrefs({ locale: 'ar_EG', theme: 'dark' })).toEqual({ locale: 'ar-EG', dir: 'rtl', theme: 'dark' });
+    expect(await staff.savePrefs({ locale: null })).toEqual({ locale: 'en-US', dir: 'ltr', theme: 'dark' });
   });
 
   it('works out the common directives of a sample file, near enough to look at a screen', () => {

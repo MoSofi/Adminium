@@ -22,3 +22,7 @@ resources/LICENSE
 # add-on set the embedded server seeds at boot. Only the pin file is checked
 # in; the tarballs are downloaded and hash-verified per build.
 resources/add-ons-bundle/
+
+# Fetched at release by scripts/release/fetch-templates-bundle.mjs: the launch
+# site templates, listed and remixed while the templates list can't be read.
+resources/templates-bundle/

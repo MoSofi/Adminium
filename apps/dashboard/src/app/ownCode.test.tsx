@@ -126,14 +126,14 @@ describe('a style of one’s own', () => {
   });
 });
 
-describe('a site template', () => {
+describe('an HTML site', () => {
   const zip = new File([new Uint8Array([80, 75])], 'site.zip', { type: 'application/zip' });
 
   it('a zip is refused with the operator’s reason, and nothing waits to be sent', () => {
     const { result } = renderHook(() => useAttach({ siteOff: true }), { wrapper: withInfo(false) });
     expect(result.current.siteOff).toBe(true);
     act(() => result.current.add([zip]));
-    expect(result.current.refused).toBe('Site templates are turned off on this server by its operator.');
+    expect(result.current.refused).toBe('HTML sites are turned off on this server by its operator.');
     expect(result.current.site.current).toBeNull();
   });
 

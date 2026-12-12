@@ -2,7 +2,8 @@
 /**
  * `@adminium/add-on-contracts/landing` — the landing page vocabulary: a
  * page's document, its blocks, links and pictures, the assistant's marks, the
- * slug rule, and what the engine and the add-on read of a page.
+ * slug rule, what the engine and the add-on read of a page, and the visits a
+ * funnel may take as its steps (`visits.ts`).
  *
  * Both the engine and the landing pages add-on import it, so the editor, the
  * publish seal and the page a stranger sees can never disagree. Pure: no I/O,
@@ -49,3 +50,4 @@ export {
 } from './document.js';
 export { formBlocksOf, hasMiloMarks, mainHeadingOf, pageLinks, pagePictures, parseLandingPage, stripMiloMarks, type LandingIssue, type ParsedLandingPage } from './parse.js';
 export { LANDING_SLUG, LANDING_SLUG_MAX, LANDING_SLUGS_RESERVED, isLandingSlug } from './slug.js';
+export { VISIT_DAYS_MAX, VISIT_ROWS_OFFERED, VISIT_STEPS_FLOOR, VISIT_STEP_KINDS, VISIT_THINGS_MAX, type VisitStepCounts, type VisitStepKind, type VisitSteps } from './visits.js';

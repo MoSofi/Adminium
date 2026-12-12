@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A site template in the Designer's message box, in the states the composer draws: in the tray
+ * An HTML site in the Designer's message box, in the states the composer draws: in the tray
  * with what was left out, going up (Send waits), refused, the question a second site asks, and held
  * on Home before there is a session. Dark, right-to-left and density come from the Storybook
  * globals and the VRT matrix.

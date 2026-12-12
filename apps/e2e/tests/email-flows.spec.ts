@@ -79,11 +79,15 @@ function localMinute(at: number): string {
 
 const idFromUrl = (page: Page): string => page.url().split('/').pop() ?? '';
 
-/** Toasts stack over the bottom-right cards and intercept a hover; clear them before card actions. */
+/**
+ * Toasts stack over the bottom-right cards and intercept a hover; clear them before card actions.
+ * A toast can close on its own between the count and the click, so a click that finds nothing
+ * left to press is not a failure: the closing wait below is what must hold.
+ */
 async function dismissToasts(page: Page): Promise<void> {
   const dismiss = page.locator('[role="status"], [role="alert"]').getByRole('button', { name: 'Dismiss' });
   for (let i = 0; i < 12 && (await dismiss.count()) > 0; i += 1) {
-    await dismiss.first().click();
+    await dismiss.first().click({ timeout: 2_000 }).catch(() => undefined);
   }
   await expect(dismiss).toHaveCount(0);
 }

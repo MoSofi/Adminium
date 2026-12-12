@@ -612,7 +612,8 @@ that guards them, and drops what only limits a free trial: the table's
 **Hosted** column. In short:
 
 - **Kept**: only your database hosts and the one login, `strict`, no SQLite,
-  files in the data folder only, no uploads of add-ons or apps, a Designer that
+  files in the data folder only, no uploads of add-ons or apps (unless
+  [you check them](#uploads-the-operator-checks)), a Designer that
   never writes code, the project's `.env` not read, its own addresses only, the
   operator endpoint and the hide switch.
 - **Dropped**: the end date, the banners and the Upgrade button, the size caps
@@ -680,6 +681,35 @@ update check stay off until the Super Admin switches them on. Mail goes
 through your mail server when you set `ADMINIUM_OPERATOR_SMTP_URL`, until they
 set their own; without it, no mail goes out until they do. Keep `ADMINIUM_AI_OPERATOR_ONLY=on`
 if AI should still run on your connection only.
+
+### Uploads the operator checks
+
+A shop's own skin, an add-on that only fills slots and pages, an app bundle: under trial mode and
+the hosted profile these may be uploaded by the installation's own admin only while you check
+each one before anybody else is served it. Set
+[`ADMINIUM_PACKAGE_REVIEW=operator`](/self-hosting/env-vars/#adminium_package_review), with the
+[operator endpoint](/self-hosting/operator-endpoint/) (it needs `ADMINIUM_OPERATOR_LISTEN`) and, to
+be told at once, the [instance events](/self-hosting/operator-endpoint/#signed-instance-events):
+
+1. **The upload.** A package with a part that would run on the server is refused
+   (`SERVER_CODE_NOT_ALLOWED`). Any other is kept and held: Studio says it is being checked, and
+   it cannot be installed or updated to yet, so what the shop shows now stays. Uploads are capped
+   at `ADMINIUM_PACKAGE_UPLOADS_PER_DAY` (10) a day.
+2. **You are told.** A `package.uploaded` event carries the package's key, version, `sha512` and
+   its text files.
+3. **You look.** Read the files; for a skin, ask the endpoint for a
+   [preview ticket](/self-hosting/operator-endpoint/#post-apiv1operatorpackagesidpreview) and open
+   the shop with it on `ADMINIUM_PREVIEW_ORIGIN`, as a visitor with no account.
+4. **Your verdict** names the `sha512` you read: `pass`, and the admin can install it; `refuse`
+   with a reason, and it is removed and Studio says why.
+
+A package installed before you switched this on, put back after a redeploy, or restored from an
+archive has no verdict here (an archive never carries one): it is held, its skin is not drawn for
+visitors, and you are told of it at start. Keep the hashes you passed, and the same bytes pass at
+once.
+
+What the check is not: a guarantee. A page can draw words from the installation's rows later, so
+keep reading its public content, and the hide switch stays your backstop.
 
 ## 13. All together
 

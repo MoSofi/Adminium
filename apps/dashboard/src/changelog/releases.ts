@@ -67,6 +67,246 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.1',
+    date: '2026-12-12',
+    title: 'A guide to Translations, and add-ons that show your words',
+    summary:
+      'The docs explain Studio › Translations for the people who run a server, and the panels of seven add-ons now show the words you changed there.',
+    changes: [
+      { tag: 'New', text: 'The guide “Translations on your server” covers editing words, Fill with AI and its permission, and sending your words back with Export for Adminium.' },
+      { tag: 'Improved', text: 'Barcode Labels, Holiday Calendars, Invoices, Personalizer, Shipping, Canva Import and Design Studio show a word you changed in Studio › Translations, and their words in a language you added.' },
+      { tag: 'Fixed', text: 'The screen you see without access to Translations names the permission as Settings › Roles does.' },
+    ],
+  },
+  {
+    version: '0.4.0-rc.0',
+    date: '2026-12-12',
+    title: 'Every word in one place, and AI to fill the gaps',
+    summary:
+      'Studio › Translations shows every package’s words per language and lets you change them beside the English; AI can fill a language’s missing words as drafts you approve.',
+    changes: [
+      { tag: 'New', text: 'Studio › Translations lists the core, the legal words, your apps, add-ons, skins and sites, with how much of each is written in every language and what needs you.' },
+      { tag: 'New', text: 'Edit a package’s words beside the English, for one install or every install, search the English and your words, and keep an edit whose English changed with “Still right”.' },
+      { tag: 'New', text: 'Fill with AI writes a language’s missing words as drafts: see the estimate first, set a cap, pause, approve or undo the run. Customers see a draft only once it is approved.' },
+      { tag: 'New', text: 'Export for Adminium saves the words you changed in a file you can send back, with private details flagged and left out unless you tick them.' },
+      { tag: 'Improved', text: 'A role may fill words with AI without choosing the connection, up to a limit per run you set in Settings › Roles.' },
+    ],
+  },
+  {
+    version: '0.3.99',
+    date: '2026-12-11',
+    title: 'Your words, in your languages',
+    summary:
+      'The words you change in Translations now show on every screen of your apps and add-ons, and the languages you add reach your forms, chat and public pages.',
+    changes: [
+      { tag: 'New', text: 'A word you change in Translations shows on every screen that says it: an app’s screens, its e-mails and texts, an add-on’s pages, a skin and a site.' },
+      { tag: 'New', text: 'A language you add in Settings › Languages reaches your apps, skins and sites, and your forms, live chat and landing pages may be written in it.' },
+      { tag: 'New', text: 'Forms, the chat window, landing pages, the calendar connect page and the pay page show the words you changed for them, in the visitor’s language. A model’s draft shows only once you approve it.' },
+      { tag: 'New', text: 'Translations › Legal words: the legal texts stay as written in the languages they ship in. In a language they don’t, you may write each one once, answering for the wording.' },
+      { tag: 'Improved', text: 'Who may change words is a permission of its own: Edit, import and export translations.' },
+    ],
+  },
+  {
+    version: '0.3.98',
+    date: '2026-12-11',
+    title: 'Analytics, and what your visitors see',
+    summary:
+      'A new Analytics place shows boards you build from any table and a Visitors tab for your public pages, and you decide what is counted and whether visitors are asked first.',
+    changes: [
+      { tag: 'New', text: 'Analytics opens on an Overview drawn from your tables. Build boards of cards, cohorts and funnels; each board keeps a history you can restore from.' },
+      { tag: 'New', text: 'Alert me on any figure, for example when it changes by 10 %, on the channel you pick, and send a board by e-mail for the period you choose.' },
+      { tag: 'New', text: 'Milo can put a figure on a board, and shows each change he makes so you can keep it or undo it.' },
+      { tag: 'New', text: 'Visitors shows page views, product views, site pages, app screens and the clicks you mark, with visitors’ countries looked up on your own server.' },
+      { tag: 'New', text: 'Server settings › Privacy & public pages › Tracking sets what is counted and asks visitors first where the law expects it. Your forms, landing pages, sites and apps show the visit banner, and a visitor can change their answer at any time.' },
+      { tag: 'Improved', text: 'The dashboard opens a little faster: toasts and some later screens load when they are first needed.' },
+    ],
+  },
+  {
+    version: '0.3.97',
+    date: '2026-12-10',
+    title: 'Today’s add-ons, built in',
+    summary:
+      'The Docker image and the desktop app now carry the 1.0.40 add-ons, so a server that can’t reach the marketplace installs and updates to the same versions as one that can.',
+    changes: [
+      { tag: 'Improved', text: 'The add-ons that come with Adminium move from 1.0.38 to 1.0.40, among them the Landing pages version that keeps its pages in the site format.' },
+    ],
+  },
+  {
+    version: '0.3.96',
+    date: '2026-12-10',
+    title: 'Sites, the canvas and templates are on',
+    summary:
+      'Sites, the Designer’s canvas and site templates are on for everyone, and Landing pages move to the site format. Sites now speak more than one language, show visitors more of your app, and let their forms write.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'Back up first: there is no way back to 0.3.95 after this update. Its database migrations run forward only, and an add-on only ever moves up.',
+        'After the engine update, Landing pages keep working at /x/pages/ and their editor keeps saving, but each app not yet updated for the site format shows no Landing pages in its shop until it updates. Its skin, and the skin’s own pages, stay. Studio names what still reads or writes pages in version 1.',
+        'When the Landing pages add-on updates to its site-format version, its pages are rewritten in the site format with their dates kept, a version 1 copy of each is kept, and its editor becomes the canvas. Each app’s update then brings its shop’s pages back. Update the engine, the apps and the Landing pages add-on in one sitting.',
+        'ADMINIUM_EXPERIMENTAL_SITES=off turns sites off again and gives back 0.3.95’s Landing pages, but only until the Landing pages add-on has moved them: after that, those pages are neither shown nor published while it is off.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Sites, their canvas and templates are on by default: make a site in the Designer, remix a template from Studio › Templates or `adminium new --from`, and publish it when you are ready.' },
+      { tag: 'New', text: 'A site can list more than one language, each with its own words, and the canvas edits it in each. Visitors see your opening hours, address and phone number, prices in their currency, and dark colours when their device asks for them.' },
+      { tag: 'New', text: 'When a site’s form has nowhere to write, the Designer adds the forms entry it needs, and a refused Publish offers the same fix on the canvas.' },
+      { tag: 'New', text: 'The Docker image and the desktop app can carry Adminium’s site templates, listed and remixed while adminium.dev can’t be reached (this release carries none yet), and `adminium template preview` shows a template’s forms.' },
+      { tag: 'New', text: 'Landing pages move to the site format when their add-on updates to a version that asks for it; a version 1 copy of each is kept, and `adminium pages restore-v1` puts them back.' },
+      { tag: 'Improved', text: '`adminium skin check` reads a skin’s CSS in the browsers you have installed by default, and says which one to install when `--browsers` asks for one you don’t have.' },
+      { tag: 'Fixed', text: 'A Landing page moved to the site format looks as it did, at /x/pages/ and in a shop.' },
+      { tag: 'Fixed', text: 'The canvas’s top bar keeps Publish in view beside the dashboard’s menu, and the dashboard’s header names the page being edited, not “Home”.' },
+      { tag: 'Fixed', text: 'The chat’s language button is named by the language code it shows, and a page drawn inside another adds no second main region.' },
+    ],
+  },
+  {
+    version: '0.3.95',
+    date: '2026-12-09',
+    title: 'Sites and templates, to try out',
+    summary:
+      'A first look at sites: pages for your visitors, made and edited in the Designer on a canvas, published when you are ready, and shared as templates. It is an experiment and stays off unless the server starts with ADMINIUM_EXPERIMENTAL_SITES=true.',
+    changes: [
+      { tag: 'New', text: 'With the switch on, the Designer starts a site blank or from a template and lets you edit it on a canvas: desktop, tablet and phone side by side, words typed on the page, sections inserted and moved, pictures swapped, the theme set in a panel.' },
+      { tag: 'New', text: 'The Designer asks before a change lets anyone see a table or more of its rows, and marks what Milo changed until you have looked at it. Publish checks the site first, then visitors get the published copy at the app’s address.' },
+      { tag: 'New', text: 'Publish a site as a template, browse the catalog in Studio › Templates, and remix a template into a new site from the Designer, Studio, `adminium new --from` or an adminium:// link the desktop app opens.' },
+      { tag: 'Improved', text: 'What the Designer called a site template is now an HTML site, and `adminium new --from-html` takes it; `--site-template` still works.' },
+      { tag: 'Improved', text: 'The dashboard loads less before its first screen.' },
+    ],
+  },
+  {
+    version: '0.3.93',
+    date: '2026-12-08',
+    title: 'Make your own skin, and find skins others made',
+    summary:
+      'The Designer and the Adminium skills now make skins for your shops, Studio has a Skins tab for the catalog on adminium.dev, and one skin can dress every shop of an app.',
+    changes: [
+      { tag: 'New', text: 'The Designer makes skins: start from a blank, from a skin you have, or from a copy of one of the app’s built-in looks, see it on your shop as it changes, fix colours that don’t read, then use it on your shop or send it to the catalog.' },
+      { tag: 'New', text: 'Before you start a new skin, the Designer and the skills suggest the skins that already fit your app, so you don’t spend time making one from scratch.' },
+      { tag: 'New', text: 'Studio › Add-ons › Skins lists the catalog’s skins that fit the apps you run, with who made them, the languages they speak and the fonts they carry. Preview one on your shop before you install it.' },
+      { tag: 'New', text: '“Use on every install of this app” dresses every shop of an app in one skin; a page with a skin of its own keeps it.' },
+      { tag: 'New', text: 'The `adminium skin` commands make, check, preview and pack a skin from your terminal, and the new Adminium skin skill guides Claude, Codex and other agents through it.' },
+      { tag: 'Improved', text: 'Milo answers in fewer rounds, and a model set in the server’s environment can be tested from Settings › AI.' },
+    ],
+  },
+  {
+    version: '0.3.92',
+    date: '2026-12-06',
+    title: 'Updates that finish on their own, and accepted quotes that say so',
+    summary:
+      'An app update no longer stops halfway when your shop is busy, a customer accepting a quote is recorded as accepting it, and skins read right in right-to-left languages.',
+    changes: [
+      { tag: 'Improved', text: 'An app update that met your live shop writing at the same moment no longer stops with “Update it again to finish”: it tries that step again by itself and finishes.' },
+      { tag: 'Improved', text: 'When a customer accepts a quote your team made, and the legal texts have not changed since, the time they accepted is now recorded on it.' },
+      { tag: 'Improved', text: 'In a skin, names, addresses and phone numbers read as written in Arabic and other right-to-left pages, instead of coming out backwards.' },
+    ],
+  },
+  {
+    version: '0.3.91',
+    date: '2026-12-05',
+    title: 'Pages that preview well, and a members site that keeps its pages to itself',
+    summary:
+      'A Landing page shown inside your shop now shares with its own title and description, the Skin row can be kept to the people who may change the look, and apps get the building blocks they used to write each on their own.',
+    notice: {
+      title: 'Before you upgrade',
+      items: ['A customer surface open only to signed-in or invited customers, or closed, no longer shows Landing pages inside the shop, to members either. An open surface shows them as before.'],
+    },
+    changes: [
+      { tag: 'New', text: 'A live Landing page shown inside an app’s shop is served with the page’s own title, description and address, so a shared link previews the page, not the whole site.' },
+      { tag: 'New', text: 'Apps can keep a staff menu row, such as Skin, to one of their roles or to whoever may change one setting, and can list your Landing pages, drafts included, with a link straight to each one in the editor.' },
+      { tag: 'Improved', text: 'On a site for invited customers, someone signed in with an address that is not on the list is told which address they used, and can sign in with another.' },
+      { tag: 'Improved', text: 'Attaching a skin to an app too old to take one now names the app and its version and says to update it first. The French and Traditional Chinese titles of the model withdrawal form are corrected.' },
+    ],
+  },
+  {
+    version: '0.3.90',
+    date: '2026-12-05',
+    title: 'Coming soon, before a shop opens',
+    summary:
+      'A shop’s address can now say “Opening soon” until you open it: visitors see a plain page with your business, a short message, the opening day and your legal notice, while you preview the real shop on its own domain.',
+    notice: {
+      title: 'Before you upgrade',
+      items: ['A server older than 0.3.90 does not know “Coming soon”: if you go back to one, every address you set coming soon opens to visitors. Set it live or closed first.'],
+    },
+    changes: [
+      { tag: 'New', text: 'Studio › Apps › an app › Customer surfaces: each surface is now Live, Coming soon or Closed. Coming soon shows every visitor a page drawn by Adminium, not the app: your business name and logo, your message, the opening day, and links to the legal notice and privacy texts you published in Studio › Legal texts. Deep links, the app’s own address under /apps/, its pay links and its public API all answer the same; search engines are told to stay away.' },
+      { tag: 'New', text: 'Preview the site: people with the app’s staff access open the real shop on its own domain, for a few hours, with a bar that says it is a preview and that orders placed are real. Signing out, or losing that access, ends it.' },
+      { tag: 'Improved', text: 'While a shop is coming soon, payment services still reach the server, a payment already begun comes back, staff test payments and the links in e-mails keep working, and another surface of the same app that is live stays live.' },
+    ],
+  },
+  {
+    version: '0.3.87',
+    date: '2026-12-03',
+    title: 'App updates that finish, and undo on order tables again',
+    summary:
+      'An app update that makes a column optional now finishes, an order can be taken back a step again on tables that record their legal texts, and a shop outside the EU is no longer told it lacks EU-only texts.',
+    changes: [
+      { tag: 'Fixed', text: 'Updating an app whose new version lets a column be empty that the old one required (the Online Shop’s order e-mail, from 0.2.27 or earlier) stopped with “is never empty already”, and updating again failed the same way. The update now makes the column optional in your database and finishes; its review lists the change. An update never makes a column required.' },
+      { tag: 'Fixed', text: 'On a table that records the legal texts an order was placed under, taking an order back a step (packed back to paid) was refused, and a change made from a screen that was out of date went through. Both work as on any other table again.' },
+      { tag: 'Fixed', text: 'A shop whose country is outside the EU was told it lacked its terms and withdrawal information. Only shops in the EU, with no country set, or that say they sell to the EU are asked for them now.' },
+      { tag: 'Fixed', text: 'An app update that brings a table of earlier legal texts together with its first rows now copies them into Studio › Legal texts. One that found nothing to copy tries again on the next update.' },
+      { tag: 'Improved', text: 'For app makers: the public client reads an install’s legal texts and knows the “texts changed” refusal; the legal kit can send its e-mail parts only to orders with a version; the skin kit’s contract button keeps keyboard focus while it is busy or unavailable.' },
+    ],
+  },
+  {
+    version: '0.3.86',
+    date: '2026-12-02',
+    title: 'Legal texts for each app, kept in Studio',
+    summary:
+      'Each app’s legal notice, privacy notice, terms and withdrawal information are now written in Studio, for each install on its own, and published as numbered versions that never change. An order can record the version its customer was shown.',
+    changes: [
+      { tag: 'New', text: 'Studio › Legal texts: every app install’s legal notice, privacy notice, terms and withdrawal information in one table, with this server’s own on top. Write a draft, preview it as a customer’s page, and publish it as the install’s next version. A published version is never changed or deleted.' },
+      { tag: 'New', text: 'An app can use this server’s legal notice or privacy notice instead of its own, and takes each new version of it. A new install starts with no texts, never another business’s.' },
+      { tag: 'New', text: 'A business identity for each app: the name, address, contact details, register and VAT number its customers read on its legal notice, withdrawal form, pay page and receipts. Until you write one, the app’s own settings name the business.' },
+      { tag: 'Improved', text: 'Server settings warns about each app’s missing legal texts, and each app’s row in Studio › Apps says what that install still needs. Neither pauses an order.' },
+      { tag: 'Improved', text: 'Studio › Privacy names its business as this server’s, and points to Legal texts for the privacy notice each app’s customers read.' },
+      { tag: 'Improved', text: 'The pay page and the payment e-mails of an app’s records name that app’s own business. A partner’s shop on a shared server never shows the server’s name.' },
+      { tag: 'Security', text: 'An app’s role can be given its own install’s legal texts and nobody else’s. Installing or updating an app that gives a role this says so first.' },
+      { tag: 'New', text: 'For app makers: @adminiumjs/legal-kit, MIT, with the EU withdrawal form and the checkout words the shop apps share; @adminiumjs/skin-kit now also holds the shop theme and skin start-up.' },
+    ],
+  },
+  {
+    version: '0.3.84',
+    date: '2026-12-01',
+    title: 'Several businesses on one server keep their customers apart',
+    summary:
+      'When one app is installed for several businesses, each on its own database, an owner now finds, downloads, erases and texts their own customers only.',
+    changes: [
+      { tag: 'Security', text: 'A person’s data: an app owner’s search, download and erasure reach their own install of the app, never another install of the same app on this server.' },
+      { tag: 'Security', text: 'Customers’ texts belong to the install that sent them. An app role reads and answers its own install’s conversations; texts already kept move to their install when the server updates.' },
+      { tag: 'Improved', text: 'Replies by app lists each install of an app on its own line.' },
+      { tag: 'Improved', text: 'After paying online, the buyer is taken back to the app a few seconds after the pay page says the payment arrived.' },
+      { tag: 'Security', text: 'The realtime socket library is updated for an advisory about unbounded pong frames.' },
+    ],
+  },
+  {
+    version: '0.3.83',
+    date: '2026-12-01',
+    title: 'Several shops on one install, own copies of an app, and uploads the operator checks',
+    summary:
+      'One install of an app can answer as several shops, each with its own domains, audience and skin. You can make an editable copy of an installed app. A server’s operator can check uploaded packages before visitors are served them, and a newsletter tick can wait for a click in an e-mail.',
+    changes: [
+      { tag: 'New', text: 'Customer surfaces: an open shop, a trade shop for invited buyers and a members’ shop on one install, sharing its data. Each has its own domains, audience, skin and switch; a shop’s legal pages stay open on every one.' },
+      { tag: 'New', text: 'An own copy of an installed app: make it editable as your own, with its updates from the publisher left behind.' },
+      { tag: 'New', text: 'Double opt-in for a public consent tick: the tick waits for a click in an e-mail, by the business’s country across the EU and EEA, or always.' },
+      { tag: 'New', text: 'A shop can show your Landing pages inside itself, drawn in its own look.' },
+      { tag: 'Security', text: 'The server’s operator can check uploaded apps and add-ons before they are served; a held package is shown only to a one-use preview.' },
+      { tag: 'Improved', text: 'An app update can retire a column and turn its values into links, and take off a unique set its new version no longer declares.' },
+      { tag: 'Improved', text: 'A person’s data can be found and erased through a row’s parents, so words on an order line go with the customer.' },
+    ],
+  },
+  {
+    version: '0.3.82',
+    date: '2026-11-30',
+    title: 'A shop\u2019s own skin, and uploads that can\u2019t pass for the catalogue',
+    summary:
+      'A shop can wear a skin package of its own: its colours, faces and layouts as data, checked before a shopper sees them, one per shop on a server with several. An add-on you upload now carries the publisher \u201clocal\u201d and a key that starts \u201clocal-\u201d.',
+    changes: [
+      { tag: 'New', text: 'Skin packages: a shop\u2019s own look as data (no script, no input field), attached to one install of an app. Each shop on a server with several databases wears its own. Studio says on the package\u2019s row which shop wears it and, for one that doesn\u2019t, where and why.' },
+      { tag: 'New', text: '@adminiumjs/skin-kit, MIT: the checks, the loader and the renderer, for apps and for anyone making a skin.' },
+      { tag: 'Security', text: 'An uploaded add-on carries the publisher \u201clocal\u201d and a \u201clocal-\u201d key, so a file can no longer take a catalogue add-on\u2019s key. One uploaded before keeps working, and Studio says how to upload it again.' },
+      { tag: 'Improved', text: 'A full instance archive carries the add-ons uploaded here, and puts them back checked.' },
+    ],
+  },
+  {
     version: '0.3.81',
     date: '2026-11-29',
     title: 'Leave in your calendar, three more countries, and a note for managers',

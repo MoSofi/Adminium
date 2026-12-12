@@ -270,7 +270,7 @@ export type PayableCondition = z.infer<typeof payableConditionSchema>;
 const returnTo = z
   .string()
   .max(200)
-  .regex(/^\/(?:[A-Za-z0-9._~-]+\/?)*$/);
+  .regex(/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*$/);
 
 /** A state a refund starts from or goes to, by its value. */
 const stateValue = z.string().min(1).max(64);

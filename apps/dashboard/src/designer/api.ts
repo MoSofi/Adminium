@@ -5,6 +5,7 @@
  * SYNC NOTE: a type-only copy of `apps/server/src/routes/designer/schema.ts`
  * (the dashboard may not import server code). Change both together.
  */
+import type { SiteDocument, SitePrimitive } from '@adminium/site';
 import { queryOptions } from '@tanstack/react-query';
 
 import { api, ApiError, csrfHeaders } from '../app/api.js';
@@ -50,6 +51,125 @@ export interface DesignerSession {
   version: number | null;
   createdApp: boolean;
   tokens: { in: number; out: number };
+  /** A skin session: its own prompt, tools and panel; a site session: an app session that edits the app's site. Absent for an app's. */
+  kind?: 'skin' | 'site';
+  /**
+   * A site session's site: the app whose site it edits. `remix`: it began as a remix of a site template, `asking` while
+   * its Remix card waits for the person's answer (nothing is written yet).
+   */
+  site?: { appKey: string; remix?: { state: 'asking' | 'done'; key: string; version: string } };
+  skin?: {
+    folder: string;
+    app: string;
+    contract: string;
+    address: string | null;
+    /**
+     * What it started from. A copy of one of the app's built-in looks (`built-in`) names the look, its name and
+     * author, whether the preview has read it yet (`copied`) and what the copy could not take (`losses`).
+     */
+    from: { kind: 'blank' | 'built-in' | 'installed' | 'catalog' | 'own'; key?: string; version?: string; look?: string; name?: string; author?: string; copied?: boolean; losses?: string[] };
+  };
+}
+
+/** One of an app's built-in looks, as its skin contract lists it. */
+export interface BuiltInLook {
+  id: string;
+  name: string;
+  author: string;
+}
+
+/** A skin session's frame: the page to open first, and, while a built-in look is still to be read, the look and contract. */
+export interface SkinFrame {
+  url: string;
+  origin: string;
+  root: string;
+  copy?: { look: BuiltInLook; contract: unknown };
+}
+
+/** A built-in look as the framed preview read it (the kit's `readBuiltInSkin`), its files base64. */
+export interface SkinLookCopy {
+  look: string;
+  skin: unknown;
+  files: Record<string, string>;
+  losses: string[];
+}
+
+/** A skin installed on this server, for one app. */
+export interface InstalledSkin {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  own: boolean;
+  contract: string;
+}
+
+/** An app a skin can be made for here. */
+export interface SkinApp {
+  key: string;
+  name: string;
+  contract: string;
+  installed: InstalledSkin[];
+  /** The app's built-in looks: a skin can start as a copy of one. */
+  looks: BuiltInLook[];
+  sessions: { id: string; title: string; folder: string; updatedAt: number }[];
+}
+
+export interface SkinFinding {
+  level: 'must-fix' | 'should-fix' | 'note' | string;
+  code: string;
+  where: string;
+  words: string;
+}
+
+/** A skin session's skin: what its page stages as the preview's draft, and the kit's review. */
+export interface SkinState {
+  folder: string;
+  app: string;
+  address: string | null;
+  contract: string;
+  skin: {
+    name?: string;
+    defaultLanguage?: string;
+    tokens?: { light?: Record<string, string>; dark?: Record<string, string> };
+    faces?: { family: string; file: string; weight?: string; style?: string }[];
+    words?: Record<string, Record<string, string>>;
+    slots?: Record<string, unknown>;
+    styles?: Record<string, string>;
+  } | null;
+  slots: string[];
+  rulesSlots: string[];
+  files: Record<string, string>;
+  bytes: number;
+  /** The files' mark: the browser's look check is reported against it. */
+  mark: string;
+  /** Every colour pair measured, with the nearest value that reads where one misses. */
+  pairs: SkinPair[];
+  /** The shop's own package: its key, its version, and the version "Use on this shop" saves it as (moved on past one installed here). */
+  local: { key: string; version: string; next: string } | null;
+  /** Whether the shop's pages can read their data in the preview: the public API on, off, or not served on this server. */
+  publicApi?: 'on' | 'off' | 'unserved' | null;
+  review: { verdict: 'pass' | 'changes'; findings: SkinFinding[]; languages: string[]; incomplete: { language: string; missing: string[] }[] } | null;
+}
+
+/** A colour pair a skin is drawn in, measured. */
+export interface SkinPair {
+  theme: 'light' | 'dark';
+  fg: string;
+  on: string;
+  ratio: number;
+  need: number;
+  fix: { token: string; value: string } | null;
+}
+
+/** What the framed preview's look check found in the browser, for one page. */
+export interface SkinRendered {
+  mark: string;
+  path: string;
+  rules: boolean;
+  theme: 'light' | 'dark';
+  lang: string;
+  findings: { level: 'must-fix' | 'should-fix' | 'note'; code: string; where: string; words: string }[];
 }
 
 export interface DesignerState {
@@ -167,7 +287,7 @@ export interface DesignerAttachment {
   bytes: number;
   rows?: number;
   columns?: string[];
-  /** A site template's pages and files kept, and what was left out (the first of them) with how many there were. */
+  /** An HTML site's pages and files kept, and what was left out (the first of them) with how many there were. */
   pages?: number;
   files?: number;
   leftOut?: SiteLeftOut[];
@@ -189,14 +309,14 @@ export interface RoleRights {
   more: number;
 }
 
-/** The project's site templates (`GET /designer/site-templates`): names only, and why a folder was not copied in. */
-export interface SiteTemplates {
+/** The project's HTML sites (`GET /designer/html-sites`): names only, and why a folder was not copied in. */
+export interface HtmlSites {
   templates: { name: string; usable: boolean }[];
   more: number;
   note: { name: string; why: string } | null;
 }
 
-/** Why a site template's file was left out, as the server names it. */
+/** Why an HTML site's file was left out, as the server names it. */
 export type LeftOutReason = 'php' | 'video' | 'sound' | 'scss' | 'map' | 'zip' | 'source' | 'build-file' | 'build-folder' | 'hidden' | 'link' | 'not-file' | 'kind' | 'not-picture' | 'not-font' | 'svg-runs' | 'not-svg' | 'not-text';
 export interface SiteLeftOut {
   file: string;
@@ -252,7 +372,7 @@ export type DesignerCard =
   | { id: string; type: 'keep-spot'; spot: string; label: string; screen: string }
   /** In a session of outside words: what the app would newly let strangers do, or its pages reach. Asked before it goes live. */
   | { id: string; type: 'access-change'; changes: AccessChangeView[]; /** Changes past those listed that the same answer is for. */ more?: number; planned: boolean }
-  /** The plan for building an app from a site template, asked once before anything is written. */
+  /** The plan for building an app from an HTML site, asked once before anything is written. */
   | ({ id: string } & TemplatePlanView)
   /** Free pictures the Designer found: tick the ones to use. `shelf` and a picture's id name its small copy on this server. */
   | { id: string; type: 'pictures'; shelf: string; groups: PictureGroup[]; /** A site some of these are shown from, never copied. */ site?: string }
@@ -263,6 +383,12 @@ export type DesignerCard =
   | { id: string; type: 'add-on'; key: string; name: string; version: string | null; line: string; listOff?: true; here?: true; tables?: number }
   /** A published app that already does what was asked for, offered before one is built. A yes opens the Apps page on it. `copy`: this server can also copy it into the project to be changed. */
   | { id: string; type: 'app'; key: string; name: string; version: string; line: string; copy?: true }
+  /** A site template the list publishes, offered before an app is built. A yes starts a remix of it, in a session of its own. */
+  | { id: string; type: 'template'; key: string; version: string; name: string; author: string; line: string }
+  /** Skins that already fit the shop, offered before a new look is made. */
+  | { id: string; type: 'skins'; app: string; skins: { key: string; version: string; name: string; author: string; source: 'installed' | 'catalog'; line?: string; own?: true }[] }
+  /** A site change that opens a table, or more of it, to anyone: asked before it is written. `opens`: the table was not open before. `rows`: rows its filters kept back may be shown. */
+  | { id: string; type: 'site-reach'; table: { ref: string; label: string }; columns: { ref: string; label: string }[]; opens: boolean; rows: boolean }
   | {
       id: string;
       type: 'removal';
@@ -282,7 +408,7 @@ export type NeedItem =
  * server: it is drawn as text, never as markup.
  */
 export interface TemplatePlanView {
-  type: 'template-plan';
+  type: 'html-plan';
   site: { attachment: string; name: string; pages: number; files: number };
   tables: {
     table: string;
@@ -326,7 +452,7 @@ export type PictureShape = 'wide' | 'tall' | 'square';
 /** What a design does with the page's pictures: leaves placeholders, or opens the picture dialog after it. */
 export type PicturesMode = 'placeholders' | 'choose';
 /** A licence's code, as the server reads it from the source: its badge is decided from it. */
-export type LicenceCode = 'cc0' | 'pdm' | 'by' | 'by-sa' | 'pexels' | 'unsplash' | 'pixabay' | 'own' | 'template' | 'made';
+export type LicenceCode = 'cc0' | 'pdm' | 'by' | 'by-sa' | 'pexels' | 'unsplash' | 'pixabay' | 'own' | 'template' | 'made' | 'remixed';
 export type PictureSourceName = 'Openverse' | 'Pexels' | 'Unsplash' | 'Pixabay';
 
 /** What the picture dialog draws for an app (`GET …/pictures`). */
@@ -544,8 +670,12 @@ export interface DesignerPicked {
 }
 
 export type DesignerEventBody =
-  | { kind: 'turn-started'; text: string; attachments?: Pick<DesignerAttachment, 'id' | 'label' | 'kind' | 'rows' | 'pages' | 'files'>[]; picked?: DesignerPicked }
+  | { kind: 'turn-started'; text: string; attachments?: Pick<DesignerAttachment, 'id' | 'label' | 'kind' | 'rows' | 'pages' | 'files'>[]; picked?: DesignerPicked; /** What on a site's canvas the message is about. */ selected?: SiteSelected }
   | { kind: 'text'; delta: string }
+  /** A burst of changes to the site's document: the person's from the canvas, or the Designer's (`ai`) from a turn. `version`: what it was saved as. */
+  | { kind: 'site-ops'; rev: number; ops: SitePrimitive[]; inverse: SitePrimitive[]; ai?: true; version?: { n: number; name: string } }
+  /** The site's working copy at `rev` was published: visitors see it now. */
+  | { kind: 'site-published'; rev: number }
   | ({ kind: 'step'; id: string; tool: string; label: string; state: 'running' | 'done' | 'failed'; ms?: number; detail?: string } & StepFacts)
   | { kind: 'usage'; step: number; tokensIn: number; tokensOut: number; estimated: boolean; turnTokens: number }
   | { kind: 'spend'; which: SpendMark; mark: number; used: number }
@@ -593,7 +723,32 @@ export type NextStep =
 export type OperatorAiCard = 'scope' | 'used-up';
 
 /** What a person can do from a page that takes the app's folder for a moment. */
-export type FolderHold = 'save' | 'style' | 'restore' | 'start' | 'pictures';
+/** What the person selected on a site's canvas: a page, and on it a node (null: the page itself). */
+export interface SiteSelected {
+  page: string;
+  node: string | null;
+}
+
+export interface SiteReply {
+  rev: number;
+  document: SiteDocument;
+  published: { rev: number } | null;
+}
+
+export interface SiteOpsReply {
+  rev: number;
+  applied: SitePrimitive[];
+  inverse: SitePrimitive[];
+  version: { n: number; name: string } | null;
+}
+
+/** A row of a site entry: `id` is its key as text, `values` only the entry's columns. */
+export interface SiteRow {
+  id: string | null;
+  values: Record<string, unknown>;
+}
+
+export type FolderHold = 'save' | 'style' | 'restore' | 'start' | 'pictures' | 'site';
 
 /** `by: 'person'`: caused from a page, outside any turn. It carries the last turn's number and belongs to none. */
 export type DesignerEvent = DesignerEventBody & { seq: number; turn: number; at: number; by?: 'person' };
@@ -672,6 +827,8 @@ export const designerKeys = {
   models: ['designer', 'models'] as const,
   styles: ['designer', 'styles'] as const,
   session: (id: string) => ['designer', 'session', id] as const,
+  skinApps: ['designer', 'skins'] as const,
+  skinState: (id: string, catalog: boolean) => ['designer', 'session', id, 'skin', catalog] as const,
   figma: ['designer', 'figma'] as const,
   versions: (id: string) => ['designer', 'versions', id] as const,
   architecture: (id: string) => ['designer', 'architecture', id] as const,
@@ -679,8 +836,34 @@ export const designerKeys = {
   pictures: (id: string) => ['designer', 'pictures', id] as const,
   makers: ['designer', 'picture-makers'] as const,
   made: (id: string) => ['designer', 'made', id] as const,
-  siteTemplates: ['designer', 'site-templates'] as const,
+  htmlSites: ['designer', 'html-sites'] as const,
+  templates: ['designer', 'templates'] as const,
+  remix: (id: string) => ['designer', 'remix', id] as const,
 };
+
+/** A site template the list publishes, as the server words it. */
+export interface SiteTemplate {
+  key: string;
+  version: string;
+  name: string;
+  author: string;
+  line: string;
+}
+
+/** What a remix's card shows before anything is written: what its site shows and takes, the mail it sends, the add-ons it needs. */
+export interface RemixCard {
+  template: { key: string; version: string; name: string; author: string; reviewed: boolean; file?: string };
+  name: string;
+  appKey: string;
+  shows: { table: string; columns: string[] }[];
+  takes: { table: string; columns: string[] }[];
+  sends: { rule: string; table: string | null }[];
+  addOns: { key: string; name: string; publisher: string | null }[];
+  sampleRows: number;
+}
+
+/** The answer to a Remix card: no, or yes with the name, key and add-ons to install. */
+export type RemixAnswer = { accept: false } | { accept: true; name?: string; appKey?: string; addOns?: string[] };
 
 /** A file for a message, as its raw bytes (this client is JSON-only, so the call and its CSRF header are written out). */
 /** A style of a person's own, sent as its raw bytes: a .zip of its folder, or one SKILL.md. */
@@ -739,7 +922,7 @@ async function uploadAttachment(sessionId: string, file: Blob & { name?: string 
 }
 
 /**
- * A site template, as a zip: sent the moment it is dropped, with how far it has gone. `replace` is the
+ * An HTML site, as a zip: sent the moment it is dropped, with how far it has gone. `replace` is the
  * site the person said this one replaces. A refusal throws the server's words; a session that already
  * holds a site answers 409 with that site in its details.
  */
@@ -811,6 +994,20 @@ async function uploadFigma(sessionId: string, importId: string, part: 'picture' 
   return (body as { attachment: DesignerAttachment }).attachment;
 }
 
+/** A packed skin's bytes to the add-on upload route: raw, with its sha512, and the CSRF header `api` would add. */
+async function uploadSkin(bytes: Uint8Array, integrity: string): Promise<{ key: string; version: string; held: boolean }> {
+  const response = await fetch(`/api/v1/add-ons/upload?${new URLSearchParams({ expectedSha512: integrity }).toString()}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { accept: 'application/json', 'content-type': 'application/octet-stream', ...csrfHeaders() },
+    body: new Blob([bytes as Uint8Array<ArrayBuffer>]),
+  });
+  const body = (await response.json().catch(() => null)) as { key?: string; version?: string; review?: unknown; error?: { message?: unknown; code?: unknown } } | null;
+  if (!response.ok) throw new ApiError(response.status, typeof body?.error?.code === 'string' ? body.error.code : 'UPLOAD_FAILED', typeof body?.error?.message === 'string' ? body.error.message : `Upload failed with status ${String(response.status)}.`, null);
+  // Held for the operator's check on a review-on server: it is used on the shop once it passes.
+  return { key: String(body?.key ?? ''), version: String(body?.version ?? ''), held: body?.review !== undefined && body.review !== null };
+}
+
 export const designerApi = {
   figma: () => api.get<FigmaStatus>(`${BASE}/figma`),
   /** Checked with Figma before it is kept; a token Figma refuses is not kept. */
@@ -837,15 +1034,22 @@ export const designerApi = {
   stylePreviewUrl: (key: string) => `${BASE}/styles/${encodeURIComponent(key)}/preview`,
   setLook: (id: string, skill: string) => api.post<{ look: AppLook; version: { n: number; name: string } | null; applied: boolean }>(`${BASE}/sessions/${id}/look`, { skill }),
   /** `sees`: this page shows the preview and will say what it sees of each build. */
-  startTurn: (id: string, text: string, attachments: readonly string[] = [], sees = false, picked: DesignerPicked | null = null) =>
-    api.post<{ turn: number }>(`${BASE}/sessions/${id}/turns`, { text, ...(attachments.length === 0 ? {} : { attachments }), ...(sees ? { sees: true } : {}), ...(picked === null ? {} : { picked }) }),
+  /** `selected`: a site session only, what the person has selected on the canvas, told to the Designer with the message. */
+  startTurn: (id: string, text: string, attachments: readonly string[] = [], sees = false, picked: DesignerPicked | null = null, selected: SiteSelected | null = null) =>
+    api.post<{ turn: number }>(`${BASE}/sessions/${id}/turns`, {
+      text,
+      ...(attachments.length === 0 ? {} : { attachments }),
+      ...(sees ? { sees: true } : {}),
+      ...(picked === null ? {} : { picked }),
+      ...(selected === null ? {} : { selected }),
+    }),
   /** What the preview saw of the app's screen, for the turn that built it. */
   sendSight: (id: string, sight: { side: 'staff' | 'customer'; width: number; faults: Record<string, string | number>[]; picture?: string; path?: string; scheme?: 'light' | 'dark'; hidden?: true }) => api.post<{ kept: boolean }>(`${BASE}/sessions/${id}/sight`, sight),
   uploadAttachment,
   uploadSite,
-  siteTemplates: () => api.get<SiteTemplates>(`${BASE}/site-templates`),
-  clearTemplateNote: () => api.delete<void>(`${BASE}/site-templates/note`),
-  /** A site template of the project, taken into a session by its name: the server finds and reads the folder. */
+  htmlSites: () => api.get<HtmlSites>(`${BASE}/html-sites`),
+  clearHtmlSiteNote: () => api.delete<void>(`${BASE}/html-sites/note`),
+  /** An HTML site of the project, taken into a session by its name: the server finds and reads the folder. */
   siteFromProject: (id: string, name: string, replace?: string) =>
     api.post<{ attachment: DesignerAttachment }>(`${BASE}/sessions/${id}/attachments/site-from-project`, { name, ...(replace === undefined ? {} : { replace }) }).then((reply) => reply.attachment),
   /** A file taken off a message before it is sent. */
@@ -896,8 +1100,51 @@ export const designerApi = {
   /** A one-use link that signs this project's local owner in from the system's browser, landing on `to` (a path). */
   browserLink: (to: string) => api.post<{ data: { url: string } }>('/api/v1/auth/design-link', { to }),
   setOwnerPassword: (input: { email: string; password: string }) => api.post<{ email: string }>(`${BASE}/owner-password`, input),
+  skinApps: () => api.get<{ apps: SkinApp[] }>(`${BASE}/skins`),
+  skinState: (id: string, catalog: boolean) => api.get<SkinState>(`${BASE}/sessions/${id}/skin${catalog ? '?catalog=true' : ''}`),
+  /** Stage the skin as this person's draft for one surface of the install, then open a preview wearing it. */
+  stageSkinDraft: (address: string, surface: string, files: Record<string, string>) =>
+    api.put<{ draftId: string; bytes: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/skin-draft`, { files }),
+  previewSkinDraft: (address: string, surface: string, draft: string) =>
+    api.post<{ url: string; expiresAt: number }>(`/api/v1/surfaces/${encodeURIComponent(address)}/customer-surfaces/${encodeURIComponent(surface)}/preview`, { skin: { draft } }),
+  /** A frame of the preview on the preview's own address, wearing this person's newest draft; 404 `NO_PREVIEW` without one. */
+  skinFrame: (id: string, path?: string) => api.post<SkinFrame>(`${BASE}/sessions/${id}/skin/frame`, path === undefined ? {} : { path }),
+  /** A built-in look's copy, read by the frame wearing it: written into the skin, with what it could not take. */
+  copySkinLook: (id: string, copy: SkinLookCopy) => api.put<{ losses: string[] }>(`${BASE}/sessions/${id}/skin/copy`, copy),
+  /** Hand the frame's look check to the server, for the Designer's own check. */
+  reportSkinRendered: (id: string, report: SkinRendered) => api.put<void>(`${BASE}/sessions/${id}/skin/rendered`, report),
+  /** The person's own change to the skin's colours. */
+  setSkinTokens: (id: string, patches: { light?: Record<string, string>; dark?: Record<string, string> }) => api.put<{ left: string[] }>(`${BASE}/sessions/${id}/skin/tokens`, patches),
+  packSkin: (id: string, kind: 'private' | 'catalog') => api.post<{ fileName: string; key: string; version: string; integrity: string; tarball: string }>(`${BASE}/sessions/${id}/skin/pack`, { kind }),
+  /** The shop's own package, uploaded as a sideload (the route checks its sha512), then used on the install. */
+  uploadSkin,
+  useSkin: (key: string, version: string, addresses: string[]) =>
+    api.post<{ key: string; version: string; app: string; installs: { address: string; change: string }[] }>(`/api/v1/add-ons/skins/${encodeURIComponent(key)}/use`, { version, installs: addresses }),
+  createSkinSession: (input: { connectionId: string; model: string; effort?: DesignerEffort; skin: { app: string; name: string; address?: string | null; from?: { kind: 'installed' | 'own'; key: string; version: string } | { kind: 'look'; id: string } }; text?: string }) =>
+    api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'skin', target: 'web' }),
+  /** A site session: a new site, blank, under the name given. */
+  createSiteSession: (input: { connectionId: string; model: string; site: { name: string } }) =>
+    api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, { ...input, kind: 'site', target: 'web' }),
+  /** Whether this server makes sites, and the templates the list publishes now. */
+  templates: () => api.get<{ sites: boolean; templates: SiteTemplate[] }>(`${BASE}/templates`),
+  /** A remix of a listed template: a site session that waits on its Remix card (`remixCard`). Nothing is written yet. */
+  startRemix: (input: { template: { key: string; version: string }; connectionId?: string; model?: string }) => api.post<{ session: { id: string }; appKey: string }>(`${BASE}/remix`, input),
+  remixCard: (id: string) => api.get<{ card: RemixCard }>(`${BASE}/sessions/${id}/remix`),
+  /** No: the session goes. Yes: the remix is written, applied and opened. 409 `KEY`: the key is taken. */
+  answerRemix: (id: string, answer: RemixAnswer) =>
+    api.post<{ declined: true } | { session: DesignerSession; appKey: string; applied: boolean; problems: string[] }>(`${BASE}/sessions/${id}/remix`, answer),
   createSession: (input: { appKey?: string; name?: string; /** The session's title until the Designer names the app. */ title?: string; /** A style picked at the start. */ style?: string; target: DesignerTarget; connectionId: string; model: string; effort?: DesignerEffort; text?: string; /** With `text`: this page will show the preview and say what it sees. */ sees?: boolean }) =>
     api.post<{ session: DesignerSession; turn: number | null }>(`${BASE}/sessions`, input),
+  /** A site session's working document and the revision a save names as `baseRev`; `published`: the revision of the copy live on the site. */
+  site: (id: string) => api.get<SiteReply>(`${BASE}/sessions/${id}/site`),
+  /** A burst of the canvas's changes, saved at once as one version: 409 `SITE_REV` (with `rev`) when `baseRev` is not the working copy's. */
+  siteOps: (id: string, body: { baseRev: number; ops: readonly SitePrimitive[]; undo?: boolean }) => api.post<SiteOpsReply>(`${BASE}/sessions/${id}/site/ops`, body),
+  /** Rows a site entry shows, read as staff: its columns only, within its filter. 404 `SITE_ENTRY`, 409 `SITE_UNAPPLIED`. */
+  siteRows: (id: string, entry: string, limit?: number) =>
+    api.get<{ rows: SiteRow[] }>(`${BASE}/sessions/${id}/site/rows?${new URLSearchParams({ entry, ...(limit === undefined ? {} : { limit: String(limit) }) }).toString()}`),
+  /** Let the site's forms write new rows into an app table (its forms entry): 404 `SITE_TABLE`, 422 `SITE_FORM_ENTRY` or `SITE_CHECK`. */
+  siteFormEntry: (id: string, body: { table: string; writable: readonly string[]; requires: readonly string[] }) =>
+    api.post<{ applied: boolean; version: number }>(`${BASE}/sessions/${id}/site/form-entry`, body),
   /** The operator's start prompt, run once after the first-run account step: 404 without one, 409 once it ran. */
   startPrompt: () => api.post<{ sessionId: string; turn: number }>(`${BASE}/start-prompt`, {}),
 };

@@ -6,7 +6,7 @@
  *    picture maker `llm/connections.ts` hands out), for every feature on the operator's connection; it survives a
  *    restart and travels with no archive or export.
  *  - `ADMINIUM_AI_OPERATOR_SCOPE=dashboard` holds a Designer turn on the operator's connection to dashboards where things
- *    take effect: the jail, the build, the apply, `add_side` and `use_site`, whatever the model is offered. Each guard
+ *    take effect: the jail, the build, the apply, `add_side` and `use_html_site`, whatever the model is offered. Each guard
  *    both ways: on the person's own key the same turn goes through.
  *  - `ADMINIUM_AI_OPERATOR_ONLY` refuses a typed address for every provider, and a refused saved connection gives way to
  *    the operator's.
@@ -14,6 +14,7 @@
  *
  * The model is a small HTTP server on this machine that speaks Ollama's streaming chat, as in `designer-routes.test.ts`.
  */
+import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -22,7 +23,7 @@ import { join } from 'node:path';
 
 import { createProviderClient, createProviderRunner, estimateTokens, PictureError, ProviderError, type PictureMaker, type ProviderConfig } from '@adminium/llm';
 import { operatorTalliesRepo, settingsRepo, type MetaDb } from '@adminium/meta';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createArchive } from '../src/archive/create.js';
 import { NEVER_ARCHIVED_TABLES, sanitizeDump } from '../src/archive/policy.js';
@@ -36,6 +37,7 @@ import type { DesignerSession } from '../src/designer/session-store.js';
 import type { DesignerTool, ToolContext } from '../src/designer/tool-types.js';
 import { DESIGNER_TOOL_NAMES } from '../src/designer/tool-types.js';
 import { exportZip } from '../src/export/zip-service.js';
+import { useSites } from '../src/sites/document.js';
 import { createAiEnv } from '../src/llm/ai-env.js';
 import { createAiConnections } from '../src/llm/connections.js';
 import { AI_TOKENS_TALLY, createOperatorAiMeter, OperatorAiUsedUpError, operatorAiRules, PICTURE_TOKENS, USED_UP_MESSAGE, USED_UP_MESSAGE_HERE, usedUpMessage } from '../src/llm/operator-ai.js';
@@ -422,7 +424,7 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
 
       // The doors that are customer-facing whatever they are given, and add_side by the side it is asked for.
       const named = (name: string): DesignerTool => ({ ...unknown, name });
-      const [site, side] = scopeTools(dir, 'repairs', [named('use_site'), named('add_side')]);
+      const [site, side] = scopeTools(dir, 'repairs', [named('use_html_site'), named('add_side')]);
       const again = enterScope(dir, 'repairs');
       expect(await site!.run({}, ctx)).toMatchObject({ isError: true, facts: { operator: 'operator-ai-scope' } });
       expect(await side!.run({ side: 'customer' }, ctx)).toMatchObject({ isError: true });
@@ -440,7 +442,7 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
     try {
       mkdirSync(join(dir, 'apps', 'repairs'), { recursive: true });
       const jail = createJail(dir, 'repairs');
-      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css'];
+      const paths = ['apps/repairs/customer/src/App.tsx', 'apps/repairs/mobile/App.tsx', 'apps/repairs/staff/src/site/index.css', 'apps/repairs/site/site.json', 'apps/repairs/site/pictures/spots.json'];
       const scope = enterScope(dir, 'repairs');
       for (const path of paths) expect(() => jail.write(path, 'x'), path).toThrow(JailError);
       expect(scope.tripped()).toBe(true);
@@ -470,6 +472,8 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
         ['emails.json', { outbox: { table: 'mail' } }],
         ['emails.json', { textTemplates: [{ key: 'repairs-ready', name: 'Ready', locales: { 'en-US': { body: 'Your repair is ready.' } } }] }],
         ['saved.json', { payments: { links: [] } }],
+        // A rule's text goes to a number the row holds: never staff.
+        ['automations.json', [{ key: 'ready', graph: { nodes: [{ id: 'a', kind: 'action', action: { kind: 'text', templateKey: 'repairs-ready', to: { kind: 'field', column: 'phone' } } }] } }]],
       ];
       for (const [file, content] of grows) {
         writeFileSync(join(parts, file), JSON.stringify(content));
@@ -483,6 +487,32 @@ describe('every Designer tool is listed with what it may reach on the operatorâ€
       expect(reachRefusal(dir, 'repairs')).not.toBeNull();
       scope.end();
       expect(reachRefusal(dir, 'repairs')).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a site is public reach: its working copy and its published one, each its own mark', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'adminium-scope-'));
+    try {
+      const app = join(dir, 'apps', 'repairs');
+      mkdirSync(join(app, 'manifest'), { recursive: true });
+      writeFileSync(join(app, 'manifest', 'app.json'), JSON.stringify({ kind: 'app', key: 'repairs', frontends: [{ side: 'staff', kind: 'none' }] }));
+      // An empty site folder draws nothing.
+      mkdirSync(join(app, 'site', '.published'), { recursive: true });
+      expect([...publicReach(dir, 'repairs')].filter((mark) => mark.startsWith('site:'))).toEqual([]);
+      const scope = enterScope(dir, 'repairs');
+      writeFileSync(join(app, 'site', 'site.json'), '{}');
+      expect(publicReach(dir, 'repairs').has('site:document')).toBe(true);
+      expect(reachRefusal(dir, 'repairs')).toContain('site:document');
+      scope.end();
+      // The person's own start of it is kept, as an apply is: what is published next is new again.
+      recordApplied(dir, 'repairs');
+      const next = enterScope(dir, 'repairs');
+      expect(reachRefusal(dir, 'repairs')).toBeNull();
+      writeFileSync(join(app, 'site', '.published', 'site.json'), '{}');
+      expect(reachRefusal(dir, 'repairs')).toContain('site:published');
+      next.end();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -715,6 +745,244 @@ describe.skipIf(!canBuildSides)('a Designer turn on the operatorâ€™s AI', { time
     expect(cardOf(own.events)).toBeNull();
     expect(asked[0]!.messages[0]!.content ?? '').toContain('call add_side ("staff" or "customer") first');
     expect(asked[0]!.tools).not.toContain('needs_own_ai_key');
+  });
+
+  it('a site session is let through on the operatorâ€™s AI: no card, no free file to write, and the blank site applies', async () => {
+    const client = await server({ ...SCOPED, ADMINIUM_EXPERIMENTAL_SITES: 'on' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    const screen = { name: 'write_file', arguments: { path: 'apps/rosa-flowers/customer/src/App.tsx', content: 'export default function App() { return null; }' } };
+    script = [() => ({ calls: [screen] }), () => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready to change.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const session = created.body['session'] as { id: string };
+    expect(created.body['session']).toMatchObject({ kind: 'site', site: { appKey: 'rosa-flowers' }, appKey: 'rosa-flowers', target: 'web', createdApp: true });
+    // The person's own start is kept as the reach a turn may keep.
+    expect(readFileSync(join(root!, '.adminium', 'designer', 'applied', 'rosa-flowers.reach.json'), 'utf8')).toContain('site:document');
+    const events = await finishedTurn(client, session.id);
+    expect(cardOf(events)).toBeNull();
+    for (const tool of ['write_file', 'edit_file', 'add_side', 'needs_own_ai_key']) expect(asked[0]!.tools).not.toContain(tool);
+    expect(asked[0]!.tools).toContain('apply_app');
+    expect(existsSync(join(root!, 'apps', 'rosa-flowers', 'customer'))).toBe(false);
+    expect(events.some((event) => event.kind === 'apply' && event.state === 'installed')).toBe(true);
+    expect(events.at(-1)).toMatchObject({ outcome: 'done' });
+  });
+
+  it('a siteâ€™s canvas and the Designer write one document: its reads, its save, the events, and a turn that changes only the document', async () => {
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'on' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    script = [() => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = (created.body['session'] as { id: string }).id;
+    const base = `/api/v1/designer/sessions/${id}`;
+    await finishedTurn(client, id);
+    const all = async () => (await client.call('GET', `${base}/events-since?after=0`)).body['events'] as (EventRow & Record<string, unknown>)[];
+
+    // The working copy and the revision a save names; never published yet.
+    const site = await client.call('GET', `${base}/site`);
+    expect(site.status, JSON.stringify(site.body)).toBe(200);
+    const rev = site.body['rev'] as number;
+    expect(site.body).toMatchObject({ rev, published: null, document: { rev, home: 'home' } });
+
+    // The person's burst: a stale one is a conflict naming the revision now, and nothing is written.
+    const ops = [{ op: 'word', language: 'en', key: 'hero.title', value: 'Fresh flowers, every morning' }];
+    const stale = await client.call('POST', `${base}/site/ops`, { baseRev: rev - 1, ops });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ error: { details: { reason: 'SITE_REV', rev } } });
+    const bad = await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops: [{ op: 'remove', target: { node: 'nowhere' } }] });
+    expect(bad.status).toBe(409);
+    expect(bad.body).toMatchObject({ error: { details: { reason: 'SITE_GONE', rev, op: 0 } } });
+    expect((await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops: [] })).status).toBe(422);
+    const saved = await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body).toMatchObject({ rev: rev + 1, applied: ops, version: { n: expect.any(Number), name: expect.stringMatching(/Â· Changed on the canvas$/) } });
+    expect(saved.body['inverse']).toEqual([{ op: 'word', language: 'en', key: 'hero.title', value: expect.any(String) }]);
+    // Told to the session's pages as the person's, with no mark; no build, no apply.
+    const mine = (await all()).filter((event) => event.kind === 'site-ops');
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ kind: 'site-ops', rev: rev + 1, ops, by: 'person', version: saved.body['version'] });
+    expect(mine[0]).not.toHaveProperty('ai');
+
+    // What the person selected, worded by the server from its own copy; only on a site, only what is there.
+    const gone = await client.call('POST', `${base}/turns`, { text: 'make this bigger', selected: { page: 'home', node: 'nowhere' } });
+    expect(gone.status).toBe(422);
+    expect(gone.body).toMatchObject({ error: { details: { reason: 'TURN_SELECTED', selected: 'gone' } } });
+    expect((await client.call('POST', `${base}/turns`, { text: 'x', selected: { page: 'elsewhere', node: null } })).status).toBe(422);
+    const other = await client.call('POST', '/api/v1/designer/sessions', { name: 'Repair desk', target: 'web', connectionId: 'env:ollama', model: 'fake' });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
+    const notSite = await client.call('POST', `/api/v1/designer/sessions/${(other.body['session'] as { id: string }).id}/turns`, { text: 'x', selected: { page: 'home', node: null } });
+    expect(notSite.status).toBe(422);
+    expect(notSite.body).toMatchObject({ error: { details: { reason: 'TURN_SELECTED', selected: 'not-a-site' } } });
+
+    // A turn that changes only the document: marked as the Designer's, saved as a version, neither built nor applied.
+    asked = [];
+    script = [() => ({ calls: [{ name: 'set_words', arguments: { words: { 'hero.lead': 'Picked at dawn' } } }] }), () => ({ text: 'Changed.' })];
+    const second = await client.call('POST', `${base}/turns`, { text: 'Say when they are picked.', selected: { page: 'home', node: 'hero-lead' } });
+    expect(second.status, JSON.stringify(second.body)).toBe(202);
+    await finishedTurn(client, id, 2);
+    const turnTwo = (await all()).filter((event) => event['turn'] === 2);
+    expect(turnTwo.find((event) => event.kind === 'turn-started')).toMatchObject({ selected: { page: 'home', node: 'hero-lead' } });
+    expect(JSON.stringify(asked[0]!.messages.at(-1))).toContain('The person is talking about the text \\"hero-lead\\" on the page \\"home\\"');
+    expect(turnTwo.find((event) => event.kind === 'site-ops')).toMatchObject({ rev: rev + 2, ai: true });
+    expect(turnTwo.some((event) => event.kind === 'version')).toBe(true);
+    expect(turnTwo.filter((event) => event.kind === 'build' || event.kind === 'apply')).toEqual([]);
+    expect(turnTwo.at(-1)).toMatchObject({ outcome: 'done' });
+    expect((await client.call('GET', `${base}/site`)).body['rev']).toBe(rev + 2);
+
+    // A site entry's rows: an entry the site does not have is unknown; one not applied yet is a conflict.
+    expect(await client.call('GET', `${base}/site/rows?entry=messages`)).toMatchObject({ status: 404, body: { error: { details: { reason: 'SITE_ENTRY' } } } });
+    const parts = join(root!, 'apps', 'rosa-flowers', 'manifest');
+    writeFileSync(join(parts, 'tables', 'dishes.json'), JSON.stringify({ ref: 'dishes', label: { 'en-US': 'Dish' }, columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80, rules: { personal: false } }, { ref: 'note', type: 'text', maxLength: 80, nullable: true, rules: { personal: false } }] }));
+    const access = JSON.parse(readFileSync(join(parts, 'access.json'), 'utf8')) as { publicAccess: unknown[] };
+    writeFileSync(join(parts, 'access.json'), JSON.stringify({ ...access, publicAccess: [...access.publicAccess, { table: 'dishes', key: 'site', methods: ['GET'], select: ['name'] }] }));
+    expect(await client.call('GET', `${base}/site/rows?entry=dishes`)).toMatchObject({ status: 409, body: { error: { details: { reason: 'SITE_UNAPPLIED' } } } });
+    // (Its rows once applied, on every engine: `sites-staff-rows.test.ts`. A site entry applies from the release that reserves its key.)
+    expect((await client.call('GET', `${base}/site/rows?entry=dishes&limit=51`)).status).toBe(422);
+  });
+
+  it('a site is published from its working copy once nothing stops it, and no version restore changes what visitors get', async () => {
+    // The operator's events on: a Publish is a public page changed (queued; nobody listens at the address).
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'on', ADMINIUM_OPERATOR_TOKEN: randomBytes(32).toString('hex'), ADMINIUM_OPERATOR_EVENTS_URL: 'http://127.0.0.1:9/events' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    script = [() => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = (created.body['session'] as { id: string }).id;
+    const base = `/api/v1/designer/sessions/${id}`;
+    await finishedTurn(client, id);
+    const dir = join(root!, 'apps', 'rosa-flowers', 'site');
+    const published = join(dir, '.published', 'site.json');
+    const rev = (await client.call('GET', `${base}/site`)).body['rev'] as number;
+
+    // What the canvas saw: taken for a site's session, in its shape only.
+    const report = { rev, page: 'home', frame: 'phone', theme: 'light', lang: '', findings: [{ level: 'should-fix', code: 'overflow', node: 'hero-title', words: 'The heading runs out of its box.' }] };
+    expect((await client.call('PUT', `${base}/site/rendered`, report)).status).toBe(204);
+    expect((await client.call('PUT', `${base}/site/rendered`, { ...report, findings: [{ ...report.findings[0], code: 'video' }] })).status).toBe(422);
+    expect((await client.call('PUT', `${base}/site/rendered`, { ...report, extra: true })).status).toBe(422);
+    const app = await client.call('POST', '/api/v1/designer/sessions', { name: 'Repair desk', target: 'web', connectionId: 'env:ollama', model: 'fake' });
+    const appBase = `/api/v1/designer/sessions/${(app.body['session'] as { id: string }).id}`;
+    expect(await client.call('PUT', `${appBase}/site/rendered`, report)).toMatchObject({ status: 409, body: { error: { details: { reason: 'NOT_A_SITE' } } } });
+    expect(await client.call('POST', `${appBase}/site/publish`, { rev: 1 })).toMatchObject({ status: 409, body: { error: { details: { reason: 'NOT_A_SITE' } } } });
+    // The next turn reads it, after the site, as data.
+    asked = [];
+    script = [() => ({ text: 'Noted.' })];
+    expect((await client.call('POST', `${base}/turns`, { text: 'How does it look on a phone?' })).status).toBe(202);
+    await finishedTurn(client, id, 2);
+    expect(JSON.stringify(asked[0]!.messages[0])).toContain('===== What the canvas saw =====');
+    expect(JSON.stringify(asked[0]!.messages[0])).toContain('- should-fix [overflow] on \\"hero-title\\": The heading runs out of its box.');
+
+    // Nothing published yet: the canvas's "Preview as visitor" has nothing to show.
+    expect(await client.call('GET', `${base}/site/published`)).toMatchObject({ status: 404, body: { error: { details: { reason: 'SITE_UNPUBLISHED' } } } });
+    expect(await client.call('GET', `${appBase}/site/published`)).toMatchObject({ status: 409, body: { error: { details: { reason: 'NOT_A_SITE' } } } });
+    // A stale revision: a conflict naming the one there is now, and nothing published.
+    expect(await client.call('POST', `${base}/site/publish`, { rev: rev - 1 })).toMatchObject({ status: 409, body: { error: { details: { reason: 'SITE_REV', rev } } } });
+    // What stops it: here, a form on an app made for a release before the one that serves a site's forms.
+    const appJson = join(root!, 'apps', 'rosa-flowers', 'manifest', 'app.json');
+    const made = JSON.parse(readFileSync(appJson, 'utf8')) as { compatibility: { minAdminiumVersion: string } };
+    writeFileSync(appJson, `${JSON.stringify({ ...made, compatibility: { ...made.compatibility, minAdminiumVersion: '0.3.94' } }, null, 2)}\n`);
+    const blocked = await client.call('POST', `${base}/site/publish`, { rev });
+    expect(blocked.status, JSON.stringify(blocked.body)).toBe(422);
+    expect(blocked.body).toMatchObject({ error: { details: { reason: 'SITE_CHECK', rev, blocking: [{ code: 'release', where: 'app.json' }] } } });
+    expect(existsSync(published)).toBe(false);
+
+    // Without the form, nothing stops it: the working copy becomes what visitors get, and the pages are told.
+    const ops = [
+      { op: 'remove', target: { node: 'hero-action' } },
+      { op: 'remove', target: { node: 'contact-form' } },
+    ];
+    const saved = await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const done = await client.call('POST', `${base}/site/publish`, { rev: rev + 1 });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body).toEqual({ published: { rev: rev + 1 } });
+    expect(readFileSync(published, 'utf8')).toBe(readFileSync(join(dir, 'site.json'), 'utf8'));
+    expect((await client.call('GET', `${base}/site`)).body['published']).toEqual({ rev: rev + 1 });
+    // What visitors get, as the door reads it, and when it was published: kept beside it, not a file's time.
+    const shown = await client.call('GET', `${base}/site/published`);
+    expect(shown.status, JSON.stringify(shown.body)).toBe(200);
+    expect(shown.body).toMatchObject({ rev: rev + 1, document: { rev: rev + 1 } });
+    expect(shown.body['document']).toEqual(JSON.parse(readFileSync(published, 'utf8')));
+    const at = shown.body['at'] as string;
+    expect(new Date(at).toISOString()).toBe(at);
+    expect(Math.abs(Date.parse(at) - Date.now())).toBeLessThan(60_000);
+    const told = ((await client.call('GET', `${base}/events-since?after=0`)).body['events'] as EventRow[]).filter((event) => event.kind === 'site-published');
+    expect(told).toEqual([expect.objectContaining({ kind: 'site-published', rev: rev + 1 })]);
+    // The site door serves the new copy, to strangers this server says it reaches.
+    await settingsRepo(client.meta).set('system.publicOrigin', 'https://rosa.example.com', { updatedBy: null });
+    const door = await composed!.app.inject({ method: 'GET', url: '/x/sites/api/rosa-flowers/site', headers: { host: HOST } });
+    expect(door.statusCode, door.body).toBe(200);
+    expect(door.json()).toMatchObject({ state: 'live', document: { rev: rev + 1 } });
+    // The operator is told a public page changed: the site, by its app.
+    await vi.waitFor(
+      async () => {
+        const jobs = await client.meta.db.selectFrom('adminium_jobs').select('payload').where('kind', '=', 'operator.event').execute();
+        const payloads = jobs.map((job) => (typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as { type: string; item?: unknown });
+        expect(payloads).toContainEqual(expect.objectContaining({ type: 'public-page.changed', item: { kind: 'site', appKey: 'rosa-flowers' } }));
+      },
+      { timeout: 15_000, interval: 100 },
+    );
+
+    // A change after it, then back to a version before it: the working copy goes back, the published copy never.
+    const before = readFileSync(published, 'utf8');
+    const later = await client.call('POST', `${base}/site/ops`, { baseRev: rev + 1, ops: [{ op: 'word', language: 'en', key: 'hero.title', value: 'Closed for the summer' }] });
+    expect(later.status, JSON.stringify(later.body)).toBe(200);
+    const versions = (await client.call('GET', `${base}/versions`)).body['versions'] as { n: number; name: string }[];
+    expect(versions.length).toBeGreaterThan(1);
+    const restored = await client.call('POST', `${base}/versions/1/restore`, { record: true });
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+    expect(readFileSync(join(dir, 'site.json'), 'utf8')).not.toContain('Closed for the summer');
+    expect(readFileSync(published, 'utf8')).toBe(before);
+    expect((await client.call('GET', `${base}/site/published`)).body).toMatchObject({ rev: rev + 1, at });
+    // A copy published before the time was kept, or put there by other means: the same copy, its time unknown.
+    rmSync(join(dir, '.published', 'published.json'));
+    expect((await client.call('GET', `${base}/site/published`)).body).toMatchObject({ rev: rev + 1, at: null });
+    const again = await composed!.app.inject({ method: 'GET', url: '/x/sites/api/rosa-flowers/site', headers: { host: HOST } });
+    expect(again.json()).toMatchObject({ state: 'live', document: { rev: rev + 1 } });
+  });
+
+  it('a form writing into a table with no entry is refused with the step that fixes it, which the canvas takes as the person', async () => {
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'on' });
+    onTestFinished(() => {
+      useSites(false);
+    });
+    script = [() => ({ calls: [{ name: 'apply_app', arguments: {} }] }), () => ({ text: 'Your site is ready.' })];
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake', text: 'A site for my flower shop.' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = (created.body['session'] as { id: string }).id;
+    const base = `/api/v1/designer/sessions/${id}`;
+    await finishedTurn(client, id);
+    const rev = (await client.call('GET', `${base}/site`)).body['rev'] as number;
+    const parts = join(root!, 'apps', 'rosa-flowers', 'manifest');
+    writeFileSync(join(parts, 'tables', 'bookings.json'), JSON.stringify({ ref: 'bookings', label: { 'en-US': 'Booking' }, columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80 }, { ref: 'phone', type: 'text', maxLength: 32, rules: { validation: { format: 'phone' } } }, { ref: 'day', type: 'date' }] }));
+    const booking = { id: 'book', kind: 'form', entry: 'bookings', fields: [{ column: 'name', label: 'contact.name', kind: 'text', required: true }, { column: 'phone', label: 'contact.email', kind: 'tel', required: true }, { column: 'day', label: 'contact.message', kind: 'date' }], submit: 'contact.send', done: 'contact.done' };
+    expect((await client.call('POST', `${base}/site/ops`, { baseRev: rev, ops: [{ op: 'insert', into: { node: 'contact' }, index: 0, item: booking }] })).status).toBe(200);
+    const unwritten = await client.call('POST', `${base}/site/publish`, { rev: rev + 1 });
+    expect(unwritten.status, JSON.stringify(unwritten.body)).toBe(422);
+    const fix = (unwritten.body['error'] as { details: { blocking: { where: string; fix?: unknown }[] } }).details.blocking.find((finding) => finding.where === 'book')?.fix;
+    expect(fix).toEqual({ kind: 'form-entry', table: 'bookings', writable: ['name', 'phone', 'day'], requires: ['name', 'phone'] });
+    expect((await client.call('POST', `${base}/site/form-entry`, { table: 'nowhere', writable: ['name'] })).status).toBe(404);
+    expect((await client.call('POST', `${base}/site/form-entry`, { table: 'bookings', writable: ['id'] })).status).toBe(422);
+    const { kind: _kind, ...asked } = fix as { kind: string };
+    const entered = await client.call('POST', `${base}/site/form-entry`, asked);
+    expect(entered.status, JSON.stringify(entered.body)).toBe(200);
+    expect(entered.body).toMatchObject({ applied: true });
+    expect((JSON.parse(readFileSync(join(parts, 'access.json'), 'utf8')) as { publicAccess: { table: string; key: string }[] }).publicAccess.map((entry) => `${entry.table}:${entry.key}`)).toContain('bookings:forms');
+    const done = await client.call('POST', `${base}/site/publish`, { rev: rev + 1 });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+  });
+
+  it('a site session is refused plainly on a server without sites', async () => {
+    const client = await server({ ADMINIUM_EXPERIMENTAL_SITES: 'off' });
+    const created = await client.call('POST', '/api/v1/designer/sessions', { kind: 'site', site: { name: 'Rosa Flowers' }, target: 'web', connectionId: 'env:ollama', model: 'fake' });
+    expect(created.status).toBe(422);
+    expect(JSON.stringify(created.body)).toContain('SITES_OFF');
+    expect(existsSync(join(root!, 'apps', 'rosa-flowers'))).toBe(false);
   });
 
   it('without the variable, a turn on the operatorâ€™s connection writes a customer side as any turn does', async () => {

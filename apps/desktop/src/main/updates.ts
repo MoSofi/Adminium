@@ -467,6 +467,11 @@ export function createUpdateManager(opts: CreateUpdateManagerOptions): UpdateMan
    * not carry. Set immediately before every `checkForUpdates()`.
    */
   let resolved: DesktopRelease | null = null;
+  /**
+   * The version the last `update-available` named, so the `downloading` event
+   * sent at the click can say which version is coming down.
+   */
+  let pendingVersion: string | undefined;
 
   // Construct + configure ONCE, now that a non-disabled mode has committed us to
   // an updater. `autoDownload: false` is "downloads only on user action";
@@ -491,6 +496,7 @@ export function createUpdateManager(opts: CreateUpdateManagerOptions): UpdateMan
 
   updater.on('update-available', (payload) => {
     const info = payload as UpdaterInfo;
+    pendingVersion = info.version;
     // deb/rpm cannot self-replace, so the notice points at the download page
     // instead of the release body it would otherwise render in-app.
     const message = canSelf
@@ -562,6 +568,11 @@ export function createUpdateManager(opts: CreateUpdateManagerOptions): UpdateMan
           `This installation type cannot update itself. Download the latest release from ${releasesUrl}`,
         );
       }
+      // Said at the click, before the first byte: electron-updater's first
+      // `download-progress` can be seconds away, and until it lands nothing
+      // told the user a download had started at all (a click on the menu's
+      // "Download and Install" closed the dialog and went quiet).
+      emit({ type: 'downloading', ...(pendingVersion === undefined ? {} : { version: pendingVersion }) });
       try {
         await updater.downloadUpdate();
       } catch (error) {
@@ -569,8 +580,10 @@ export function createUpdateManager(opts: CreateUpdateManagerOptions): UpdateMan
         // STARTED ("Download → progress") that then stalled. Distinct from a
         // failed check, which stays silent (the `error` listener above only
         // logs). Emitted AND rethrown, so the SPA's button and the notification
-        // centre both learn of it.
-        emit({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+        // centre both learn of it. The event carries a SHORT reason: an
+        // electron-updater HttpError message runs on into the response headers.
+        const reason = shortUpdateReason(error);
+        emit({ type: 'error', ...(reason === '' ? {} : { message: reason }) });
         throw error;
       }
     },
@@ -671,6 +684,25 @@ function nextPageUrl(linkHeader: string | null): string | null {
     return next.toString();
   }
   return null;
+}
+
+/** The longest reason an `error` update event carries. */
+export const MAX_UPDATE_REASON_LENGTH = 160;
+
+/**
+ * A failed download's reason, cut to one short line for a toast.
+ *
+ * electron-updater's `HttpError` message is `Cannot download "<url>", status
+ * 404:` followed by every response header on lines of their own, and a
+ * toast is no place for those. So: the first non-empty line, without a
+ * trailing colon, at most {@link MAX_UPDATE_REASON_LENGTH} characters. `''`
+ * when there is nothing to say — the renderer then shows its own words.
+ */
+export function shortUpdateReason(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const line = (raw.split(/\r?\n/).find((part) => part.trim() !== '') ?? '').trim().replace(/:$/, '').trimEnd();
+  if (line.length <= MAX_UPDATE_REASON_LENGTH) return line;
+  return `${line.slice(0, MAX_UPDATE_REASON_LENGTH - 1).trimEnd()}…`;
 }
 
 /** electron-updater reports `percent` as a float; the bridge event is an integer 0–100. */

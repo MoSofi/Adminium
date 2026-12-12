@@ -1,0 +1,102 @@
+# @adminium/legal-kit
+
+## 0.4.0-rc.1
+
+No changes in this release.
+
+## 0.4.0-rc.0
+
+No changes in this release.
+
+## 0.3.99
+
+No changes in this release.
+
+## 0.3.98
+
+No changes in this release.
+
+## 0.3.97
+
+No changes in this release.
+
+## 0.3.96
+
+No changes in this release.
+
+## 0.3.95
+
+No changes in this release.
+
+## 0.3.94
+
+No changes in this release.
+
+## 0.3.93
+
+## 0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+## 0.3.92
+
+### Patch Changes
+
+- cc14ddf: **The EU switch can start at no, the cancellation link column is named, and a mail can carry no withdrawal parts at all.** `euSettingsColumns(columns, { default: false })` makes the owner's switch not nullable with a default of no, so the EU parts stay off until the owner says yes (Client Portal and Sales CRM patched this by hand). `receiptLinkColumn()` carries the kit's own "Cancellation" label in the eight languages. `legalEmailParts(source, locale, { withdrawal: "none" })` gives only the terms, for a contract the right of withdrawal does not cover at all, such as a medical treatment.
+
+## 0.3.91
+
+### Patch Changes
+
+- a0508b7: **The model withdrawal form's French and Traditional Chinese titles are the right ones, each language's full stop is exported, and the legal pages' names come from the main entry.** French reads "Modèle de formulaire de rétractation" (Annex I(B)); Traditional Chinese uses 範本, not 示範 (which also reads "demo"). `FULL_STOP[locale]` ends a `NO_WITHDRAWAL` line as a sentence ("。" in Chinese); the lines themselves stay without one. `labels()` is exported from `@adminiumjs/legal-kit` as well as from `/manifest`.
+
+## 0.3.90
+
+## 0.3.89
+
+### Patch Changes
+
+- 78fbf64: **An app can say what its legal texts still need, in Adminium's own words.** `legalNeedLines(needs, locale)` turns the needs Adminium reads out for an install into a heading, a line per missing text (legal notice, privacy notice, terms, withdrawal information), one when no business is named and one when earlier texts were not copied yet, and "Write them in Adminium: Studio › Legal texts.", in all eight languages: the words of Adminium's own Studio card, so an app's desk and Studio agree. `null` when nothing is needed.
+
+## 0.3.88
+
+### Patch Changes
+
+- 990c5e5: **The legal kit words "How your contract is made" from an app's own facts.** Before an online order the shop must tell the customer the technical steps to the contract, whether it keeps the contract text and whether the customer can reach it, how to correct an entry, the languages and its codes of conduct (§ 312i(1) Nr. 2 BGB, Art. 246c EGBGB). `contractSteps(kind, locale, facts)` gives that block for ordering goods, booking a service, buying a gift card or a pack and accepting a quote, in the eight languages, with the kind's own button words. The app passes only facts: its checkout's steps (or none for the kit's), whether the text is kept, whether the confirmation e-mail carries it, the page where the customer finds it, the shop's languages and the owner's codes of conduct. A fact left out is not said, and `missing` names it. The block comes as plain words, as the small Markdown's blocks and as Markdown text, so an app draws it like a legal text.
+
+## 0.3.87
+
+### Patch Changes
+
+- 3d3a602: **A shop outside the EU is no longer told it lacks EU-only legal texts.** The legal kit's EU switch (`eu_on`) is 1 while the EU parts show and empty while they do not, and Adminium read that empty value as "not said", so it counted the terms and withdrawal information as needed for a business with a country outside the EU. An empty value of a column Adminium works out itself (a formula, like `eu_on`) now reads as "off"; an empty yes/no the owner fills in still reads as "not said". No country set still shows the EU parts. The legal kit adds `euLegalSwitch()` for the manifest's `legal.eu` and `EU_SWITCH_FLOOR` (0.3.87).
+- 50e9293: **The legal kit's e-mail parts can go only to an order with a version.** `legalEmailParts(source, locale, { onlyVersioned: true })` (and `legalEmailIntro`) send every block only to an order placed under a version of the legal texts, so an order taken before the shop kept its texts with Adminium gets none of them instead of a withdrawal heading over "not written yet". `versionSource()` now names that variable (`order.legal.version` for `versionSource('order.legal')`); a string names another one. Apps no longer edit the blocks by hand.
+
+## 0.3.86
+
+### Patch Changes
+
+- a5d0aec: **A new MIT package, `@adminiumjs/legal-kit`: the EU consumer-law parts every app with a customer side shares.** Maker Shop and the Online Shop each carried their own copy of these, and the copies had already drifted. The package holds them once, in the eight languages the apps ship:
+  
+  - the EU model withdrawal form and the legal-guarantee words, the same as both apps carried;
+  - the contract button's words per kind of contract ("Zahlungspflichtig bestellen", "Zahlungspflichtig buchen", "Angebot zahlungspflichtig annehmen", and their English "Order and pay", "Book and pay", "Accept and pay"), the two withdrawal buttons, a "no right of withdrawal" line for each exception (made to the customer's design, perishable, food, a stay, an event or a leisure booking on a set date), the request to start a service early, the information on how the contract is made, and the lines at the start of a checkout and above its button. Apps place these lines and never word them;
+  - the small Markdown the legal texts are written in, read as text and never as HTML;
+  - the EU switch: the parts show while the owner says yes, or while the business's country is in the EU or not set yet;
+  - the withdrawal form's rules (at most 8 digits in the order number and 6 in "which items", so a receipt never quotes a phone number);
+  - manifest builders for "Cancel a contract": the `withdrawals` table, its public entry (open on every customer surface, 2 a day per address, 3 an hour per visitor, 30 an hour per install), its name and address as a person's copies so a privacy request finds them, the receipt's producer (at most 50 receipts a day per install by default, which needs Adminium 0.3.86; `dailyCap: null` leaves the cap out for an older one) and its template (with no link in it), and the legal parts of an order e-mail.
+  
+  Every fixed line is product research, not legal advice, and waits for a legal review.
+
+## 0.3.86-rc.0
+
+### Patch Changes
+
+- a5d0aec: **A new MIT package, `@adminiumjs/legal-kit`: the EU consumer-law parts every app with a customer side shares.** Maker Shop and the Online Shop each carried their own copy of these, and the copies had already drifted. The package holds them once, in the eight languages the apps ship:
+  
+  - the EU model withdrawal form and the legal-guarantee words, the same as both apps carried;
+  - the contract button's words per kind of contract ("Zahlungspflichtig bestellen", "Zahlungspflichtig buchen", "Angebot zahlungspflichtig annehmen", and their English "Order and pay", "Book and pay", "Accept and pay"), the two withdrawal buttons, a "no right of withdrawal" line for each exception (made to the customer's design, perishable, food, a stay, an event or a leisure booking on a set date), the request to start a service early, the information on how the contract is made, and the lines at the start of a checkout and above its button. Apps place these lines and never word them;
+  - the small Markdown the legal texts are written in, read as text and never as HTML;
+  - the EU switch: the parts show while the owner says yes, or while the business's country is in the EU or not set yet;
+  - the withdrawal form's rules (at most 8 digits in the order number and 6 in "which items", so a receipt never quotes a phone number);
+  - manifest builders for "Cancel a contract": the `withdrawals` table, its public entry (open on every customer surface, 2 a day per address, 3 an hour per visitor, 30 an hour per install), its name and address as a person's copies so a privacy request finds them, the receipt's producer (at most 50 receipts a day per install by default, which needs Adminium 0.3.86; `dailyCap: null` leaves the cap out for an older one) and its template (with no link in it), and the legal parts of an order e-mail.
+  
+  Every fixed line is product research, not legal advice, and waits for a legal review.

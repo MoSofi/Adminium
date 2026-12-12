@@ -12,9 +12,8 @@
  * - `GET  /exports/:id/download` — authenticated artifact stream (owner or
  *   manage); 410 once expired, 409 while processing.
  *
- * `xlsx` is in the format vocabulary but NOT buildable without a new
- * dependency — it is rejected here with a clear 422 (documented
- * deviation).
+ * `xlsx` is an Excel workbook of one sheet, streamed by the job
+ * (`export/xlsx.ts`, on fflate, which the server already carries).
  */
 import { workspaceScope } from '../../workspaces/list-filter.js';
 import { assertNotPrivate } from '../../crud/row-limit.js';
@@ -157,12 +156,6 @@ export function exportsRoutes(deps: ExportsRoutesDeps): FastifyPluginAsyncZod {
         }
         const { connectionId, source, format } = request.body;
 
-        if (format === 'xlsx') {
-          throw new ValidationFailedError(
-            'xlsx exports are not available in this build — use csv or json.',
-            { format },
-          );
-        }
         const resolved = await resolveSource(meta, source, connectionId, userId);
 
         await manager.mustFind(connectionId);

@@ -1,0 +1,224 @@
+{
+  "app": "clients",
+  "contract": "1.2",
+  "kit": "1.2",
+  "container": "portal",
+  "reservedFaces": [
+    "Manrope",
+    "JetBrains Mono"
+  ],
+  "looks": [
+    {
+      "id": "outline",
+      "name": "The studio’s own",
+      "author": "the Client Portal authors"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "author": "the Client Portal authors"
+    },
+    {
+      "id": "atelier",
+      "name": "Atelier",
+      "author": "the Client Portal authors"
+    }
+  ],
+  "derived": {
+    "--accent-soft": [
+      "--accent",
+      "--surface",
+      {
+        "light": 8,
+        "dark": 20
+      }
+    ]
+  },
+  "aaPairs": [
+    {
+      "fg": "--accent",
+      "on": "--accent-soft",
+      "need": 4.5
+    }
+  ],
+  "contractRadius": "14px",
+  "routes": [
+    "find",
+    "enquire",
+    "legal-notice",
+    "privacy",
+    "terms",
+    "withdrawal",
+    "cancel"
+  ],
+  "hosts": {
+    "account": {},
+    "theme": {},
+    "language": {}
+  },
+  "slots": {
+    "announcement": {
+      "props": {
+        "text": {
+          "kind": "text"
+        },
+        "link": {
+          "kind": "object",
+          "optional": true,
+          "props": {
+            "label": {
+              "kind": "text"
+            },
+            "to": {
+              "kind": "target"
+            }
+          }
+        }
+      },
+      "words": [
+        "label"
+      ]
+    },
+    "header": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        }
+      },
+      "words": [
+        "portal"
+      ],
+      "hosts": [
+        "account",
+        "theme",
+        "language"
+      ],
+      "requiredHosts": [
+        [
+          "account"
+        ],
+        [
+          "theme"
+        ],
+        [
+          "language"
+        ]
+      ]
+    },
+    "footer": {
+      "props": {
+        "brand": {
+          "kind": "object",
+          "props": {
+            "name": {
+              "kind": "text"
+            },
+            "mark": {
+              "kind": "text"
+            },
+            "logo": {
+              "kind": "image",
+              "optional": true
+            },
+            "tagline": {
+              "kind": "text",
+              "optional": true
+            }
+          }
+        },
+        "line": {
+          "kind": "text",
+          "optional": true
+        },
+        "lines": {
+          "kind": "list",
+          "of": {
+            "kind": "text"
+          }
+        },
+        "contact": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "target"
+              }
+            }
+          }
+        },
+        "legal": {
+          "kind": "list",
+          "of": {
+            "kind": "object",
+            "props": {
+              "label": {
+                "kind": "text"
+              },
+              "to": {
+                "kind": "route"
+              }
+            }
+          }
+        }
+      },
+      "words": [
+        "email",
+        "phone"
+      ],
+      "hosts": [
+        "theme",
+        "language"
+      ]
+    }
+  },
+  "screens": {
+    "rules": [
+      "find",
+      "link",
+      "home",
+      "proposal",
+      "project",
+      "review",
+      "invoice",
+      "statement",
+      "brief",
+      "handover",
+      "expired",
+      "not-available",
+      "enquire",
+      "not-found",
+      "legal",
+      "cancel",
+      "gated"
+    ],
+    "bare": []
+  },
+  "rulesSlots": [
+    "header",
+    "footer"
+  ],
+  "guards": [
+    "[data-kit-band]",
+    "main#main"
+  ]
+}

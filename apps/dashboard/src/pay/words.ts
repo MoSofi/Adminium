@@ -8,7 +8,7 @@
  * eager English would ship the dashboard's whole vocabulary to a page that
  * says fifty things.
  */
-import { createPageI18n, localeFromTag, type BundleLoader, type I18nInstance, type LocaleId } from '@adminium/i18n/page';
+import { createPageI18n, type BundleLoader, type I18nInstance, type LocaleId } from '@adminium/i18n/page';
 import english from '@adminium/i18n/resources/en-us/pay';
 
 type Words = NonNullable<Awaited<ReturnType<BundleLoader>>>;
@@ -36,12 +36,23 @@ export const PAY_LANGUAGES: readonly { id: LocaleId; tag: string; name: string; 
   { id: 'zh_TW', tag: 'zh-TW', name: '繁體中文', dir: 'ltr' },
 ] as const;
 
-/** The shop's own rewording of the page's words (Studio → Translations), dotted keys; none when it cannot be read. */
+export type PayLanguage = (typeof PAY_LANGUAGES)[number];
+
+/** This server's languages once a read named them (it offers others than the eight), else null. */
+let named: readonly PayLanguage[] | null = null;
+/** The languages the page can be read in: this server's, else the eight. */
+export const payLanguages = (): readonly PayLanguage[] => named ?? PAY_LANGUAGES;
+
+/**
+ * The shop's own rewording of the page's words (Studio → Translations), dotted keys; none when it cannot be read.
+ * The answer names this server's languages too, when they are not the eight.
+ */
 async function reworded(tag: string): Promise<Record<string, string>> {
   try {
     const answer = await fetch(`/pay/api/words/${encodeURIComponent(tag)}`, { credentials: 'omit', headers: { accept: 'application/json' } });
     if (!answer.ok) return {};
-    const body = (await answer.json()) as { words?: unknown };
+    const body = (await answer.json()) as { words?: unknown; languages?: { tag: string; name: string; dir: 'ltr' | 'rtl' }[] };
+    if (Array.isArray(body.languages)) named = body.languages.map((one) => ({ id: one.tag.replace(/-/g, '_'), tag: one.tag, name: one.name, dir: one.dir }));
     return typeof body.words === 'object' && body.words !== null ? (body.words as Record<string, string>) : {};
   } catch {
     return {};
@@ -70,24 +81,31 @@ export function withRewording(words: Words, rewording: Record<string, string>): 
 }
 
 export async function loadPayWords(tag: string, namespace: string): Promise<Words | null> {
-  const loader = LOADERS[`${tag}/${namespace}`];
+  // A language of this server's the page does not ship: the English, with what the shop wrote in that language.
+  const loader = LOADERS[`${tag}/${namespace}`] ?? (namespace === 'pay' && payLanguages().some((one) => one.tag === tag) ? async () => english : undefined);
   if (loader === undefined) return null;
   const [words, rewording] = await Promise.all([loader(), namespace === 'pay' ? reworded(tag) : Promise.resolve({})]);
   return Object.keys(rewording).length === 0 ? words : withRewording(words, rewording);
 }
 
-/** The browser's first language the page has, else English. */
-export function payLocaleFor(preferred: readonly string[]): LocaleId {
+/** The browser's first language the page has (that tag, else the same language in another region), else English. */
+export function payLanguageFor(preferred: readonly string[]): PayLanguage {
+  const all = payLanguages();
   for (const tag of preferred) {
-    const found = localeFromTag(tag);
-    // `localeFromTag` falls back to English for anything it does not know; take English only when it was asked for.
-    if (found !== 'en_US' || tag.toLowerCase().startsWith('en')) return found;
+    const base = tag.toLowerCase().split('-')[0];
+    const found = all.find((one) => one.tag.toLowerCase() === tag.toLowerCase()) ?? all.find((one) => one.tag.toLowerCase().split('-')[0] === base);
+    if (found !== undefined) return found;
   }
-  return 'en_US';
+  return PAY_LANGUAGES[0]!;
 }
 
-export async function initPayWords(locale: LocaleId): Promise<I18nInstance> {
+/** The page's words in the browser's first language the server offers: its English read first, which names the server's languages. */
+export async function initPayWords(preferred: readonly string[]): Promise<{ i18n: I18nInstance; language: PayLanguage }> {
   // The English the page starts with carries the shop's English rewording too (it is every language's fallback).
   const englishRewording = await reworded('en-US');
-  return createPageI18n({ locale, namespace: 'pay', english: Object.keys(englishRewording).length === 0 ? english : withRewording(english, englishRewording), loadBundle: loadPayWords });
+  const language = payLanguageFor(preferred);
+  const i18n = await createPageI18n({ locale: language.id, namespace: 'pay', english: Object.keys(englishRewording).length === 0 ? english : withRewording(english, englishRewording), loadBundle: loadPayWords });
+  // A language the product does not ship has no entry of its own: named by its tag.
+  if (i18n.language !== language.tag) await i18n.changeLanguage(language.tag);
+  return { i18n, language };
 }

@@ -114,7 +114,7 @@
       "line": "你可以在其中的文件夹里创建新项目。",
       "another": "选择其他文件夹",
       "make": "在此处创建新项目",
-      "template": "此文件夹包含网站模板。新项目会建在其中，模板会被复制进去。此文件夹自身的文件不会改变。"
+      "template": "此文件夹包含 HTML 网站。新项目会建在其中，网站会被复制进去。此文件夹自身的文件不会改变。"
     }
   },
   "key": {
@@ -173,7 +173,11 @@
       "line": "它上次是用 Adminium ‹{last}› 打开的。这台电脑上是 ‹{here}›。",
       "lineUnknown": "它上次是用更新版本的 Adminium 打开的。这台电脑上是 ‹{here}›。",
       "update": "更新 Adminium",
-      "looking": "正在查找更新版本的 Adminium。找到后会在此处提供。",
+      "checking": "正在查找更新版本的 Adminium。结果会在单独的窗口中显示。",
+      "downloading": "正在下载更新版本的 Adminium… {percent}%",
+      "ready": "更新版本的 Adminium 已下载。重新启动即可开始使用。",
+      "restart": "立即重新启动",
+      "failed": "无法下载更新版本的 Adminium。请重试，或从 adminium.dev 获取。",
       "cannot": "此 Adminium 副本不会自行更新。请从 adminium.dev 获取最新版本。"
     },
     "running": {
@@ -255,7 +259,13 @@
     "updateRestart": "立即重新启动",
     "updateErrorTitle": "无法检查更新",
     "updateErrorDetail": "请检查网络连接后重试。",
-    "updateDownloadFailedTitle": "无法下载更新"
+    "updateDownloadFailedTitle": "无法下载更新",
+    "remixTitle": "要重混 {author} 的 {template} 吗？",
+    "remixDetail": "由 {author} 发布，经 Adminium 审核并批准。重混是你在此项目中的一份自己的副本。",
+    "remixYes": "重混",
+    "remixNo": "取消",
+    "remixFailedTitle": "无法打开该模板",
+    "remixOpenProject": "请在 Adminium Designer 中打开一个项目，然后再次打开该链接。"
   },
   "export": {
     "pick": "打开项目",

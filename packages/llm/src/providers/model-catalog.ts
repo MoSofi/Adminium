@@ -8,7 +8,8 @@
  *   - ollama             → live only (local models vary; no static fallback)
  *
  * The static ids are the providers' current line-up as their public model pages
- * listed it on 2026-10-11, for offline/first-run UX; the live
+ * listed it on 2026-10-11 (Anthropic's re-read from its live list 2026-12-06:
+ * Fable 5.2 replaced 5.1), for offline/first-run UX; the live
  * fetch is always attempted first, so a stale entry here never blocks a real model.
  */
 import { requestJson } from './http.js';
@@ -20,7 +21,7 @@ export const ANTHROPIC_STATIC_MODELS: readonly ModelInfo[] = [
   { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', efforts: [...RUN_EFFORTS] },
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', efforts: [...RUN_EFFORTS] },
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', efforts: [...RUN_EFFORTS] },
-  { id: 'claude-fable-5-1', label: 'Claude Fable 5.1', efforts: [...RUN_EFFORTS] },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', efforts: [...RUN_EFFORTS] },
 ];
 
 export const OPENAI_STATIC_MODELS: readonly ModelInfo[] = [

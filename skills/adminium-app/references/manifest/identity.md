@@ -16,6 +16,7 @@
 | `capabilities` | no | What the package uses; see [Capabilities](https://docs.adminium.dev/reference/manifest/#capabilities). |
 | `provenance` | no | A self-made app's only: where and when the file was saved. See [`provenance`](https://docs.adminium.dev/reference/manifest/#provenance). Needs Adminium 0.3.49. |
 | `icon` | no | A self-made app's only: a Lucide icon name in kebab case (`coffee`, `shopping-bag`), at most 60 characters. See [`icon`](https://docs.adminium.dev/reference/manifest/#icon). Needs Adminium 0.3.49. |
+| `remix` | no | The site template an app was made from: its credit. See [`remix`](https://docs.adminium.dev/reference/manifest/#remix). Needs Adminium 0.3.95. |
 
 > **Caution: Two publishers only**
 > Adminium accepts `"publisher": { "id": "adminium", … }`, and for an app, `"id": "local"`: an app

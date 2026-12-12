@@ -19,6 +19,7 @@
  * which cap and its wait, a failed check 403. A network failure throws
  * {@link ChatOffline}; any other refusal throws {@link ChatApiError}.
  */
+import type { ServerWords } from '../words.js';
 import type { XBusiness } from '../api.js';
 
 export type ChatState = 'bot' | 'waiting' | 'open' | 'closed';
@@ -52,6 +53,8 @@ export interface ChatConfig extends ChatHours {
   language: string;
   languages: string[];
   defaultLanguage: string;
+  /** The words people changed for the window, in its language, and this server's languages. */
+  i18n?: ServerWords;
   theme: ChatTheme;
   timeZone: string;
   welcome: string | null;

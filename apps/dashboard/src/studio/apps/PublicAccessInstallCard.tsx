@@ -73,7 +73,50 @@ export function accessLines(endpoints: readonly PlannedEndpoint[]): { key: strin
   return out;
 }
 
-function warningText(code: string, message: string): string {
+/**
+ * Why a sign-up's confirmation mail cannot go, as the server names it
+ * (`confirmMailReason`): the same rule the mail door's page opens on. An
+ * older server sends no reason: the sentence that names both.
+ */
+function confirmWarningText(reason: string | undefined): string {
+  switch (reason) {
+    case 'no-mail-server':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirmMail',
+        'A sign-up here is confirmed by email, and no mail server is set up, so nobody is signed up until one is.',
+      );
+    case 'not-set':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirmAddress',
+        'A sign-up here is confirmed by email, and this server has no public address for the link in that email, so nobody is signed up until it has one.',
+      );
+    case 'not-https':
+    case 'this-computer':
+    case 'private-network':
+    case 'dot-local':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirmHttps',
+        'A sign-up here is confirmed by email, and this server’s public address is not an https address the internet can reach, so the link in that email would not open. No email goes, and nobody is signed up until it is.',
+      );
+    case 'network-off':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirmNetwork',
+        'A sign-up here is confirmed by email, and network features are switched off on this server, so the link in that email would not open. No email goes, and nobody is signed up until they are on.',
+      );
+    case 'desktop':
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirmDesktop',
+        'A sign-up here is confirmed by email, and the desktop app can’t be reached from the internet, so the link in that email would not open. No email goes, and nobody is signed up here.',
+      );
+    default:
+      return t(
+        'studio:appPublicAccess.warning.noEmailConfirm',
+        'A sign-up here is confirmed by email, and this server cannot send that email yet (no mail server, or no public address), so nobody is signed up until it can.',
+      );
+  }
+}
+
+function warningText(code: string, message: string, reason?: string): string {
   switch (code) {
     case 'PUBLIC_API_OFF':
       return t('studio:appPublicAccess.warning.apiOff', 'The public API is switched off, so none of this answers until it is on.');
@@ -92,6 +135,8 @@ function warningText(code: string, message: string): string {
         'studio:appPublicAccess.warning.noEmailSignIn',
         'Email is not set up, so nobody can be sent a sign-in link.',
       );
+    case 'NO_EMAIL_CONFIRM':
+      return confirmWarningText(reason);
     case 'NO_PUBLIC_ADDRESS':
       return t(
         'studio:appPublicAccess.warning.noPublicAddress',
@@ -194,7 +239,7 @@ export function PublicAccessWarnings({ access }: { access: PublicAccessPlan }) {
       {access.warnings.map((warning) => (
         <li key={warning.code} className="flex items-start gap-2 text-[12px] leading-[1.45] text-warn">
           <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
-          <span>{warningText(warning.code, warning.message)}</span>
+          <span>{warningText(warning.code, warning.message, warning.reason)}</span>
         </li>
       ))}
     </ul>

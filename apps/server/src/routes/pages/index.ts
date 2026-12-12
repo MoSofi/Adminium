@@ -51,9 +51,11 @@ import {
   type PagePaddingConfig,
   type PageWidthConfig,
 } from '@adminium/engine/config';
+import { layoutChangeOf } from '../../pages/board-edits.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest, preHandlerHookHandler } from 'fastify';
 import {
+  boardChangesRepo,
   newId,
   overridesRepo,
   pagesRepo,
@@ -65,6 +67,7 @@ import {
   type Page,
 } from '@adminium/meta';
 import type { TablePrivilegeMap } from '@adminium/engine/adapter';
+import { labelEditsOfInstall, NO_EDITS } from '../../i18n/label-for.js';
 
 import {
   ConflictError,
@@ -713,7 +716,8 @@ export function pagesRoutes(deps: PagesRoutesDeps): FastifyPluginAsyncZod {
         const hiddenColumns = source === null || permissions === undefined ? [] : await hiddenColumnsOf(deps.meta, source.connectionId, source.table, permissions);
         // A column marked a yes/no since the page was stored reads as one here too.
         // …and a link is named as its table names its rows today, as the form's picker names them.
-        const yesNo = withLinkNames(withYesNoColumns(withReaderTitle(page.config, reader), columnFacts), columnFacts);
+        const titleEdits = reader === undefined ? NO_EDITS : await labelEditsOfInstall(deps.meta, page.manifestId, reader);
+        const yesNo = withLinkNames(withYesNoColumns(withReaderTitle(page.config, reader, titleEdits), columnFacts), columnFacts);
         // A heading that is still the column's own name is read in the person's language, as the form's field is.
         const typed =
           source === null || columnFacts === null
@@ -805,6 +809,20 @@ export function pagesRoutes(deps: PagesRoutesDeps): FastifyPluginAsyncZod {
           action: 'page.layout.update',
           changes: { after: { pageId, items: request.body.items.length } },
         });
+        // A board keeps its versions: this save is one, beside Milo's changes, so its History shows it and can put
+        // back the one before.
+        if (page.type === 'page-dashboard' && request.user !== null && request.user !== undefined && stored.success) {
+          const before = (page.config as { config?: Record<string, unknown> } | null)?.config ?? {};
+          await boardChangesRepo(deps.meta).record({
+            pageId,
+            userId: request.user.id,
+            tool: 'layout',
+            summary: layoutChangeOf(stored.data.items, layout.items),
+            configBefore: before,
+            revisionAfter: updated.revision,
+            at: app.rbac.now(),
+          });
+        }
 
         // The shared default is what every viewer sees, so an open tab holding
         // the previous layout is stale. Historically this route published

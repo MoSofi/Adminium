@@ -870,6 +870,16 @@
     "notice": "Wenn Sie ihn nicht angefordert haben, können Sie diese E-Mail ignorieren: Ohne sie kann sich niemand anmelden.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Einladung in einen Shop",
+    "subject": "Sie sind zu {surfaceName} eingeladen",
+    "preheader": "Der Link funktioniert einmal, {days} Tage lang.",
+    "heading": "Sie sind zu {surfaceName} eingeladen",
+    "intro": "{appName} hat diesen Shop für Sie geöffnet. Drücken Sie die Schaltfläche, um sich anzumelden. Der Link funktioniert einmal, {days} Tage lang.",
+    "action": "Shop öffnen",
+    "notice": "Wenn Sie das nicht erwartet haben, können Sie diese E-Mail ignorieren.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Daten gelöscht",
     "subject": "Ihre Daten bei {appName} wurden gelöscht",
@@ -1190,5 +1200,21 @@
   },
   "leaveFeed": {
     "away": "Abwesend"
+  },
+  "boardEmail": {
+    "name": "Board per E-Mail",
+    "subject": "{board}: die Zahlen",
+    "preheader": "Die Zahlen von {board} in {appName}, so wie Sie sie sehen dürfen",
+    "intro": "Hallo {name}, hier sind die Zahlen von {board}.",
+    "button": "Board öffnen",
+    "footer": "Sie erhalten diese E-Mail, weil {sender} {appName} so eingerichtet hat, dass Ihnen dieses Board gesendet wird. Bitten Sie {sender}, es zu beenden.",
+    "leftOut": "Für Sie nicht sichtbar: {names}.",
+    "none": "Keine der Zahlen dieses Boards kann Ihnen gezeigt werden."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} in {language} ausgefüllt",
+    "failedTitle": "Ausfüllen von {name} in {language} fehlgeschlagen",
+    "stoppedTitle": "Ausfüllen von {name} in {language} angehalten",
+    "body": "{written} von {total} Wörtern geschrieben · {needYou} brauchen Sie · {failed} fehlgeschlagen"
   }
 }

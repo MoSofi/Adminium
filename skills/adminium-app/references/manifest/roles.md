@@ -35,12 +35,14 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `addOn:<add-on key>:settings` | Edit that add-on's non-secret settings (the letterhead of an invoicing add-on). Only an add-on the app requires or suggests in [`addOns`](https://docs.adminium.dev/reference/manifest/#add-ons). A holder who does not manage add-ons finds a row for it in the rail's Library group, opening `/add-on-settings/<add-on key>`: the add-on's own settings control (its `settings.add-on.panel` fill, such as the closed-days picker of Holiday Calendars) above the generated fields. Needs Adminium 0.3.47. |
 | `page:@<add-on page or panel id>:view` | See a page or a record panel of an add-on the app requires or suggests (`page:@customiser-line:view`). The id starts with the add-on's key. `view` only. Needs Adminium 0.3.44. A page of an add-on made only for certain apps (one whose `attaches` does not name the dashboard) is on the dashboard while one of those apps has it connected and switched on, at `/add-ons/<add-on key>/<page ref>`, from 0.3.47. A screens-only role that holds the grant fetches the files shipped beside that page (`/api/v1/add-ons/<add-on key>/pages/<page ref>/files/…`, a starter font its panel draws with), not the page itself. |
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
+| `legal:@:edit` | Write and publish this install's own [legal texts](https://docs.adminium.dev/reference/manifest/#legal-texts) and its business identity, in Studio → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
 role's table and row limits. It is how a shop's owner answers a customer's request without being
-the Super Admin. It reaches only the apps whose roles give it to the person: those apps' people
-tables, the copies they declare (with the add-on rows those copies' links reach) and their
+the Super Admin. It reaches only the installs whose roles give it to the person, never another
+install of the same app on the server (from 0.3.84; one app installed on two databases is two
+businesses): those installs' people tables, the copies they declare (with the add-on rows those copies' links reach) and their
 outboxes, the consent rows about those rows, and what Adminium keeps about them (campaign mail,
 documents, payments, rule runs, notifications and files of those rows). Never another app's people,
 never the do-not-email list or a forms add-on's answers (the server's), never a store that only
@@ -82,18 +84,3 @@ operator's narrowing of an app role survives it.
 
 `limits` narrows the role's `update` on a table to some columns and, for some of those, to some
 values. The names are the ones [public access](https://docs.adminium.dev/reference/manifest/#public-access) uses:
-
-```json
-{
-  "key": "clinician",
-  "name": "Clinician",
-  "permissions": ["table:@appointments:read", "table:@appointments:update", "app:@:staff"],
-  "limits": {
-    "appointments": {
-      "writable": ["status"],
-      "writableValues": { "status": ["roomed", "with_clinician", "ready"] },
-      "writableFrom": { "status": ["checked_in", "roomed", "with_clinician"] }
-    }
-  }
-}
-```

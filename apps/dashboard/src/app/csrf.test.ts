@@ -16,7 +16,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
-import { uploadBrandingLogo } from './branding.js';
+import { uploadBrandingLogo } from './brandingLogo.js';
 import { dataIoApi } from '../data-io/api.js';
 import { studioApi } from '../studio/api.js';
 import { putOverrides } from '../studio/remap/api.js';

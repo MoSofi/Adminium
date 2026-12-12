@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 
+import { packageReviewDto } from '../add-ons/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -52,6 +53,8 @@ export const uploadAppQuery = z.object({
 const appPublisher = z.object({ id: z.string(), name: z.string() });
 
 export const stagedAppReply = z.object({
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): installable once it passes. */
+  review: packageReviewDto.optional(),
   key: appKey,
   version: z.string(),
   /** The manifest's display name, so the operator sees what was read. */
@@ -430,12 +433,12 @@ export const appInstallPlanDto = z.object({
         adopted: z.literal(true).optional(),
         edits: z.array(
           z.object({
-            kind: z.enum(['add-column', 'widen', 'set-identity', 'enum-values', 'add-unique', 'add-index', 'add-link']),
+            kind: z.enum(['add-column', 'widen', 'set-identity', 'drop-not-null', 'enum-values', 'add-unique', 'add-index', 'add-link', 'drop-unique']),
             column: z.string(),
             from: z.string().optional(),
             to: z.string().optional(),
             values: z.array(z.string()).optional(),
-            /** `add-unique`: the columns it is unique together with (a parent row), when not alone. */
+            /** `add-unique`: the columns it is unique together with (a parent row), when not alone; `drop-unique`: the ones it no longer is. */
             with: z.array(z.string()).optional(),
             /** `add-unique` of a set the app declares: the rule's own name. */
             name: z.string().optional(),
@@ -631,6 +634,17 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The roles that would write and publish the install's legal texts (`legal:@:edit`). Absent when none. */
+  legalGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /**
    * The roles that would hold a right on the app's own labels
    * (`shipping:@:book`, `:cancel`, `:customs`), one entry per role and right.
@@ -751,7 +765,18 @@ export const appInstallPlanDto = z.object({
        * back and none is made (`withheld`).
        */
       phoneKey: z.enum(['held', 'made', 'withheld']).optional(),
-      warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+      warnings: z.array(
+        z.object({
+          code: z.string(),
+          message: z.string(),
+          /**
+           * `NO_EMAIL_CONFIRM` only: why the confirmation mail cannot go: `no-mail-server`, or why the
+           * page its link opens could not (`not-set`, `not-https`, `this-computer`, `private-network`,
+           * `dot-local`, `network-off`, `desktop`).
+           */
+          reason: z.string().optional(),
+        }),
+      ),
       /** Making the app's key needs `system:api-keys:manage`. */
       canGrant: z.boolean(),
     })
@@ -1024,6 +1049,8 @@ export const installedAppReply = z.object({
   sides: z.array(installedSide),
   /** True for an app with a phone side (a phone app for customers): it is served to nobody, and has a key of its own. Absent otherwise. */
   phone: z.literal(true).optional(),
+  /** True for a site app: its customer side is a site the engine draws from its published copy. Absent otherwise. */
+  site: z.literal(true).optional(),
   /** Who the manifest says made it; `local` is an app made on this install. Absent when unreadable. */
   publisher: appPublisher.optional(),
   /**
@@ -1247,6 +1274,13 @@ export const appCatalogEntry = z.object({
    * first is the way to it, and the page says so rather than offering it.
    */
   cannotUpdate: z.object({ version: z.string(), updatesFrom: z.string() }).nullable(),
+  /**
+   * The owner's own copy of an installed app (`apps/forks.ts`): `app` when the
+   * whole app is detached (no update is offered, nor a newer Adminium's
+   * release), `customer` when only its customer screens are the owner's build
+   * (the app's updates are offered as before). Absent otherwise. From 0.3.83.
+   */
+  forked: z.enum(['app', 'customer']).optional(),
   /** `coming-soon`: the site lists it and there is nothing to download yet. */
   availability: z.enum(['installable', 'coming-soon']),
   /** The catalog's icon: its tint and the icon's SVG path data. Null when only the disk knows the row. */
@@ -1572,6 +1606,12 @@ export const updateAppReply = z.object({
   to: z.string(),
   /** Older version directories removed once the update succeeded. */
   pruned: z.array(z.string()),
+  /**
+   * An update finished again: the columns (`table.column`, by the app's
+   * names) it made optional before finishing, as the update's review lists a
+   * `drop-not-null` step. Absent when it made none.
+   */
+  loosened: z.array(z.string()).optional(),
 });
 
 export const stagedAppParams = z.object({

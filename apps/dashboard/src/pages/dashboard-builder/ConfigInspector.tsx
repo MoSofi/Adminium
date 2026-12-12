@@ -270,7 +270,11 @@ export function ConfigInspector({
               <div className="flex flex-col gap-0.5 rounded-xl border border-border bg-surface-2 p-3">
                 <span className="font-mono text-body-sm text-fg">{summary.source}</span>
                 <span className="text-caption text-fg-muted">
-                  {summary.measure === null
+                  {summary.kind === 'cohort'
+                    ? t('builder.binding.kind.cohort', 'Who comes back (a cohort)')
+                    : summary.kind === 'funnel'
+                      ? t('builder.binding.kind.funnel', 'How far rows get (a funnel)')
+                      : summary.measure === null
                     ? t('builder.binding.summaryColumns', '{count} columns', {
                         count: summary.columns ?? 0,
                       })

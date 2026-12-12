@@ -53,7 +53,8 @@ import { chatAiAddressKey, type ChatCapRefusal, type ChatCaps } from './caps.js'
 import type { ChatCatalog, LiveChat } from './catalog.js';
 import { hoursAt, knownZone, type HoursNow } from './hours.js';
 import { becomeRow, type ChatQuestionDeps, type QuestionField } from './question.js';
-import { chatLanguageOf, chatLanguages, visitorLanguage, wordsIn } from './settings.js';
+import { chatLanguageOf, chatLanguages, visitorLanguage, wordsIn, type ChatSettings } from './settings.js';
+import { offeredLanguages, publicI18n } from '../i18n/public-words.js';
 import { STAFF_ONLY_EVENTS, SYSTEM_LINES, compareKeys, type ChatConversation, type ChatMessage, type ChatState, type ChatStore } from './store.js';
 import { chatTokenKey, chatTokenRefusal, makeChatToken, readChatToken, type ChatClaim } from './token.js';
 
@@ -236,7 +237,15 @@ export function createChatDoor(deps: ChatDoorDeps) {
 
   /** The chat's default language: the workspace's own, as a chat names languages. */
   async function defaultLanguageOf(): Promise<FormLanguage> {
-    return chatLanguageOf(await settingsRepo(meta).get('locale.default'));
+    return chatLanguageOf(await settingsRepo(meta).get('locale.default'), await offeredLanguages(meta));
+  }
+
+  /** The engine's words a chat's window reads. */
+  const CHAT_NAMESPACES = ['x', 'xChat'] as const;
+
+  /** The languages a chat's window speaks, in the server's order: only those the server offers. */
+  async function languagesOf(chat: { settings: Pick<ChatSettings, 'welcome' | 'outsideWords'> }, defaultLanguage: FormLanguage): Promise<FormLanguage[]> {
+    return chatLanguages(chat.settings, defaultLanguage, await offeredLanguages(meta));
   }
 
   /** Whether automatic answers run now: switched on, in hours, a day's tokens set, AI usable, and the day's not spent. */
@@ -402,7 +411,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const hours = await hoursOf(chat, at);
       const { automatic, ai } = await automaticNow(chat, hours, at);
       const defaultLanguage = await defaultLanguageOf();
-      const languages = chatLanguages(chat.settings, defaultLanguage);
+      const languages = await languagesOf(chat, defaultLanguage);
       const language = visitorLanguage(asked.language, languages, defaultLanguage);
       return {
         status: 200,
@@ -412,6 +421,8 @@ export function createChatDoor(deps: ChatDoorDeps) {
           language,
           languages,
           defaultLanguage,
+          // The words people changed for the window, in its language, and this server's languages.
+          ...(await publicI18n(meta, language, CHAT_NAMESPACES)),
           theme: chat.settings.theme,
           ...wireHours(hours),
           timeZone: await zoneOf(chat),
@@ -438,7 +449,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (!(await spendProof(chat, request.headers['x-adminium-proof'], at))) return { status: 403, body: { state: 'proof' } };
       if (sent === null) return { status: 400, body: { state: 'refused', errors: { '*': 'shape' } } };
       const defaultLanguage = await defaultLanguageOf();
-      const language = visitorLanguage(sent.language, chatLanguages(chat.settings, defaultLanguage), defaultLanguage);
+      const language = visitorLanguage(sent.language, await languagesOf(chat, defaultLanguage), defaultLanguage);
       const hours = await hoursOf(chat, at);
       // The trap: answered as a start is, and nothing written or counted; its token opens nothing.
       if (typeof sent.website === 'string' && sent.website.trim() !== '') {
@@ -542,7 +553,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       let language: string | undefined;
       if (sent?.language !== undefined) {
         const defaultLanguage = await defaultLanguageOf();
-        const languages = chatLanguages(chat.settings, defaultLanguage);
+        const languages = await languagesOf(chat, defaultLanguage);
         language = typeof sent.language === 'string' ? languages.find((one) => one.toLowerCase() === sent.language!.toString().toLowerCase()) : undefined;
         if (language === undefined) errors.language = 'language';
       }
@@ -580,7 +591,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const hours = await hoursOf(chat, at);
       if (hours.open) return { status: 409, body: { state: 'in-hours', ...wireHours(hours) } };
       const defaultLanguage = await defaultLanguageOf();
-      const language = visitorLanguage(sent.language, chatLanguages(chat.settings, defaultLanguage), defaultLanguage);
+      const language = visitorLanguage(sent.language, await languagesOf(chat, defaultLanguage), defaultLanguage);
       // The trap: answered as a question is, and nothing written or counted.
       if (typeof sent.website === 'string' && sent.website.trim() !== '') return { status: 200, body: { state: 'sent', token: await tokenFor(chat, NO_CONVERSATION, at) } };
       const errors: Partial<Record<QuestionField, string>> = {};

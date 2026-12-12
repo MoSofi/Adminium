@@ -50,10 +50,13 @@ describe('the source an app package carries', () => {
     expect(text(sourceFileOf('staff/package.json', bytes('{"scripts":{"build":"x"},"name":"a"}')))).toBe('{\n  "name": "a"\n}\n');
   });
 
-  it('keeps seeds/ out of source (the package has it at its root) unless a copy asks for it', () => {
+  it('keeps seeds/ and translations/ out of source (the package has them at its root) unless a copy asks for them', () => {
     expect(sourceFileOf('seeds/sample.json', bytes('{}'))).toBeNull();
-    expect(text(sourceFileOf('seeds/sample.json', bytes('{}'), { seeds: true }))).toBe('{}');
-    expect(sourceFileOf('seeds/.hidden', bytes('x'), { seeds: true })).toBeNull();
+    expect(text(sourceFileOf('seeds/sample.json', bytes('{}'), { atRoot: true }))).toBe('{}');
+    expect(sourceFileOf('seeds/.hidden', bytes('x'), { atRoot: true })).toBeNull();
+    // The words too.
+    expect(sourceFileOf('translations/staff/de-DE.json', bytes('{}'))).toBeNull();
+    expect(text(sourceFileOf('translations/staff/de-DE.json', bytes('{}'), { atRoot: true }))).toBe('{}');
     expect(sourceFileOf('staff/node_modules/react/index.js', bytes('x'))).toBeNull();
   });
 

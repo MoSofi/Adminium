@@ -34,6 +34,9 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQueries } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { PageFormatNote } from './PageFormatNote.js';
+import { SkinPackageState } from './SkinPackageState.js';
+import { SkinsView } from './SkinsView.js';
 import { ArrowRight, Blocks, Plug, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import {
   Alert,
@@ -51,6 +54,10 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
@@ -684,7 +691,13 @@ function SideloadCard({
               version: uploaded.version,
             })}
           >
-            {t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')}
+            {uploaded.review?.state === 'pending' || uploaded.review?.state === 'unreviewed' ? (
+              <span data-part="add-on-upload-checking">
+                {t('studio:addOns.sideload.checking', 'Being checked by the server’s operator. This usually takes a few minutes; install it from the list above once the check passes.')}
+              </span>
+            ) : (
+              t('studio:addOns.sideload.uploaded.body', 'Install it from the list above.')
+            )}
             {uploaded.providerWillNotRun === true && (
               <span data-part="add-on-upload-untrusted-code" className="mt-1 flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
@@ -1108,6 +1121,8 @@ export function AddOnsPage() {
       .catch(() => undefined);
   }, [catalog.onlineEnabled, catalog.refreshing, catalog.catalogFetchedAt, queryClient]);
 
+  // `#skins` opens the Skins tab: the Designer's skin offer sends a person there.
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#skins' ? 'skins' : 'add-ons'));
   const byKey = new Map(installed.map((addOn) => [addOn.key, addOn]));
 
   return (
@@ -1119,6 +1134,8 @@ export function AddOnsPage() {
           'Extra capabilities you can add to your apps — shipping, artwork, data. Each one says what it needs before you install it.',
         )}
       />
+
+      <PageFormatNote />
 
       {error !== null && (
         <Alert tone="danger" title={t('studio:addOns.error', 'Something went wrong')}>
@@ -1149,6 +1166,12 @@ export function AddOnsPage() {
         </Alert>
       )}
 
+      <Tabs value={tab} onValueChange={setTab}>
+      <TabsList aria-label={t('studio:addOns.skins.tabsLabel', 'Add-ons and skins')}>
+        <TabsTrigger value="add-ons">{t('studio:addOns.skins.tabAddOns', 'Add-ons')}</TabsTrigger>
+        <TabsTrigger value="skins">{t('studio:addOns.skins.tab', 'Skins')}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="add-ons" className="flex flex-col gap-5">
       <AddOnBrowser
         catalog={catalog}
         busy={busy}
@@ -1178,6 +1201,20 @@ export function AddOnsPage() {
         onDiscard={(entry) => setPending({ kind: 'discard', entry })}
         onUpgrade={askUpdate}
       />
+
+      {(catalog.refusedUploads ?? []).length === 0 ? null : (
+        <Alert tone="danger" role="status" data-part="add-on-upload-refused" title={t('studio:addOns.refused.title', 'Refused by the server operator’s check')}>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {(catalog.refusedUploads ?? []).map((one) => (
+              <li key={`${one.key}@${one.version}`}>
+                {one.reason === null
+                  ? t('studio:addOns.refused.line', '{key} {version} was refused and removed.', { key: one.key, version: one.version })
+                  : t('studio:addOns.refused.lineWithReason', '{key} {version} was refused and removed: {reason}', { key: one.key, version: one.version, reason: one.reason })}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
 
       <SideloadCard busy={busy} off={uploadsOff} onUpload={(file, input) => run(() => uploadAddOn(file, input))} />
 
@@ -1241,6 +1278,39 @@ export function AddOnsPage() {
                             'Its code did not load: Adminium does not know who made this package (it is neither one this version ships nor one from the catalogue). Install it from the catalogue to use it.',
                           )
                         : t('studio:addOns.installed.notLoaded', 'Part of its code did not load. The server’s log says why.')}
+                    </p>
+                  )}
+
+                  {/* A shop's own skin package: whether each shop it dresses wears it, and why not. */}
+                  {!addOn.missing && addOn.skin !== undefined && (
+                    <>
+                      <Badge tone="accent" className="self-start">
+                        <button type="button" className="underline-offset-2 hover:underline" onClick={() => setTab('skins')}>
+                          {t('studio:addOns.skins.chip', 'Skin')}
+                        </button>
+                      </Badge>
+                      <SkinPackageState addOnKey={addOn.key} />
+                    </>
+                  )}
+
+                  {/* Held for the server operator's check: visitors are not served it until the check passes. */}
+                  {addOn.review !== undefined && (
+                    <p role="note" data-part="add-on-held" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {addOn.review.state === 'refused'
+                        ? t('studio:addOns.installed.heldRefused', 'The server operator’s check refused this package, so visitors are not served it: {reason}', { reason: addOn.review.reason ?? '' })
+                        : t('studio:addOns.installed.held', 'Being checked by the server’s operator: visitors are not served it until the check passes, and only this server’s admins see its screens.')}
+                    </p>
+                  )}
+
+                  {/* An upload from before uploads had to be `local`: it keeps working, and the owner is told what to do. */}
+                  {addOn.uploadedNotLocal === true && (
+                    <p role="note" data-part="add-on-upload-not-local" className="flex items-start gap-2 text-xs text-fg">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden="true" />
+                      {t(
+                        'studio:addOns.installed.uploadNotLocal',
+                        'This add-on was uploaded under a name a catalogue add-on could have. It keeps working. To update it, upload it with the publisher “local” and a key that starts “local-”.',
+                      )}
                     </p>
                   )}
 
@@ -1598,6 +1668,11 @@ export function AddOnsPage() {
           )}
         </p>
       )}
+      </TabsContent>
+      <TabsContent value="skins">
+        <SkinsView />
+      </TabsContent>
+      </Tabs>
     </PageSurface>
   );
 }

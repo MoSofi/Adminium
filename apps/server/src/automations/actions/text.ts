@@ -60,7 +60,7 @@ import { readInstant } from '../../crud/moments.js';
 import { resolveMailSender } from '../../email/workspace-sender.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { appContact } from '../../outbox/sender.js';
-import { installOnConnection, installsOf } from '../../installs/resolve.js';
+import { grantKeyOfInstall, grantKeyOn, installOnConnection, installsOf } from '../../installs/resolve.js';
 import { maskPhone } from '../../sms/consent/redact.js';
 import { appTextName, textBusinessName } from '../../sms/text-name.js';
 import type { BusinessContact, TextPrepared, TextPrepareSkipReason, TextSendPath } from '../../sms/send/index.js';
@@ -156,6 +156,18 @@ async function businessOf(ctx: ActionContext, connectionId: string): Promise<Bus
   return { name: await textBusinessName(ctx.meta, own), phone: app.phone, email: sender.replyTo };
 }
 
+/**
+ * The app a rule's text is about, named by its install (`shop`, `shop~b`): a
+ * yes given to that install, and the conversation its roles read. Null for the
+ * business's own rule.
+ */
+async function textAppOf(ctx: ActionContext, connectionId: string): Promise<string | null> {
+  const key = ctx.rule.managedBy;
+  if (key === null) return null;
+  const installId = ctx.rule.installId ?? null;
+  return installId === null ? grantKeyOn(ctx.meta, key, connectionId) : grantKeyOfInstall(ctx.meta, key, installId);
+}
+
 /** The moment the text is about, from the record; null when the step names none or the record holds none. */
 function momentOf(action: TextAction, ctx: ActionContext): number | null {
   if (action.notAfter === undefined) return null;
@@ -167,7 +179,7 @@ function momentOf(action: TextAction, ctx: ActionContext): number | null {
 }
 
 /** Everything but the last line: what the real run and the Test button both do. */
-async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ result: ActionResult } | { ready: Ready; texts: Pick<TextSendPath, 'queue'>; template: string }> {
+async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ result: ActionResult } | { ready: Ready; texts: Pick<TextSendPath, 'queue'>; template: string; app: string | null }> {
   if (action.to === null || action.to.column === '') throw new ActionFailure('This step has nobody to text.');
   const source = ctx.source;
   if (source === null) throw new ActionFailure('This rule has no record to read a number from.');
@@ -179,6 +191,7 @@ async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ re
   if (phone === undefined) return { result: { log: ctx.text.emailNoRecipient(action.to.column), skipped: true } };
   const notAfter = momentOf(action, ctx);
 
+  const app = await textAppOf(ctx, source.connectionId);
   let prepared: TextPrepared;
   try {
     const tenant = await connectionTenantConfig(ctx.meta, source.connectionId);
@@ -195,7 +208,7 @@ async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ re
       business: await businessOf(ctx, source.connectionId),
       person,
       // Only a yes given to this rule's app, or for the business's own rule, to the app of the record it runs on.
-      scope: { ...(ctx.rule.managedBy === null ? {} : { app: ctx.rule.managedBy }), record: person },
+      scope: { ...(app === null ? {} : { app }), record: person },
     });
   } catch {
     // Never the error's own words: it could quote the number.
@@ -203,13 +216,13 @@ async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ re
   }
   if (prepared.action === 'fail') throw new ActionFailure(COULD_NOT_CHECK);
   if (prepared.action === 'skip') return { result: skipped(ctx, prepared.reason) };
-  return { ready: prepared, texts, template: template.key };
+  return { ready: prepared, texts, template: template.key, app };
 }
 
 export async function runTextAction(action: TextAction, ctx: ActionContext, nodeId: string): Promise<ActionResult> {
   const step = await prepareStep(action, ctx);
   if ('result' in step) return step.result;
-  const { ready, texts, template } = step;
+  const { ready, texts, template, app } = step;
   let queued: Awaited<ReturnType<TextSendPath['queue']>>;
   try {
     // One claim per run and step: walking this run again finds this delivery and queues nothing new.
@@ -217,7 +230,7 @@ export async function runTextAction(action: TextAction, ctx: ActionContext, node
       messageKey: `automation:${ctx.rule.id}:${ctx.runId}:${nodeId}`,
       claimKey: 'step',
       // A rule an app installed: the conversation with this number shows it by its template, never its words.
-      ...(ctx.rule.managedBy === null ? {} : { about: { app: ctx.rule.managedBy, template } }),
+      ...(app === null ? {} : { about: { app, template } }),
     });
   } catch {
     throw new ActionFailure(COULD_NOT_QUEUE);

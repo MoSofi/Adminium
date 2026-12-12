@@ -23,6 +23,7 @@ import {
   sampleDirective,
   sampleFileKindOf,
   sampleSectionIssues,
+  templateManifestIssues,
   validateManifest,
   WORD_FLOORS,
   type ManifestWordName,
@@ -40,7 +41,8 @@ import { declaredLedgers, hostAdjustIssue, hostPostingIssue } from './ledger-par
 import { serverCodeSources } from '../build-shared.js';
 import { MANIFEST_FILE, MANIFEST_PARTS_DIR, SIDES, appPath, readAppFolder, sideEntry, type AppFolder, type AppProblem, type AppSide } from './read-app.js';
 import { PHONE_SIDE, hasPhoneCode, phoneShapeProblems } from './phone.js';
-import { hasOwnBuild } from './own-build.js';
+import { APP_BUILD_JSON, hasOwnBuild } from './own-build.js';
+import { isSiteApp } from '../../sites/document.js';
 
 /** The sample files only a column of product assets takes: an SVG piece and the models. */
 const PRODUCT_ASSET_FILE_KINDS: ReadonlySet<string> = new Set(['svg', 'glb', 'stl', '3mf']);
@@ -209,6 +211,16 @@ export function checkApp(root: string, key: string, opts: { version: string; add
     findings.push(
       error(at('compatibility.minAdminiumVersion').file, 'compatibility.minAdminiumVersion', `is ${minimum}, and this is Adminium ${opts.version}.`),
     );
+  }
+
+  // A site's app holds only what a site may (the allow-list templates are held to too), at every check of it: a hand
+  // edit, a canvas save and the Designer's turn meet it alike. And it is drawn by Adminium: no build of its own.
+  if (isSiteApp(folder.dir)) {
+    for (const issue of templateManifestIssues(folder.document)) {
+      const where = at(issue.path.join('.'));
+      findings.push(error(where.file, where.path, issue.message));
+    }
+    if (ownBuild) findings.push(error(appPath(key, APP_BUILD_JSON), '', 'is a build of the app’s own, and a site is drawn by Adminium: take it out.'));
   }
 
   if (ownBuild) sides = SIDES.filter((side) => manifest.frontends.some((frontend) => frontend.side === side && frontend.kind === 'spa'));

@@ -9,6 +9,10 @@
  * - `/studio/lists` → option lists: the answers a column accepts, named once
  * - `/studio/settings` → workspace settings hub
  * - `/studio/privacy` → privacy notice, a person's data, how long things are kept
+ * - `/studio/legal` → the legal texts each app's customers read, per install, and its business identity
+ * - `/studio/translations` → every package's words per language, a package's
+ *   page (`/$scope`), its word editor (`/$scope/$tag`) and Export for Adminium
+ *   (`/$scope/$tag/export`). LAZY, one chunk.
  * - `/studio/settings/project`       → the project folder this server runs, its
  *   hooks and actions (super admins). LAZY like its siblings.
  * - `/studio/settings/export`        → Export everything: one file with the whole
@@ -77,6 +81,12 @@ const StudioSettingsPageLazy = lazy(async () => {
   return { default: mod.StudioSettingsPage };
 });
 
+const TemplatesPageLazy = lazy(async () => {
+  // The cards' Remix is the Designer's own, in its words: they come with the page.
+  const [mod, words] = await Promise.all([import('./templates/TemplatesPage.js'), import('../designer/designerMessages.js')]);
+  await words.designerMessagesReady();
+  return { default: mod.TemplatesPage };
+});
 const AddOnsPageLazy = lazy(async () => {
   const mod = await import('./add-ons/AddOnsPage.js');
   return { default: mod.AddOnsPage };
@@ -111,6 +121,17 @@ const PaymentsPageLazy = lazy(async () => {
 const ShippingPageLazy = lazy(async () => {
   const mod = await import('./shipping/ShippingPage.js');
   return { default: mod.ShippingPage };
+});
+
+// Studio › Translations: the matrix, a package's page and the word editor, one chunk.
+const TranslationsPlaceLazy = lazy(async () => {
+  const mod = await import('./translations/TranslationsPlace.js');
+  return { default: mod.TranslationsPlace };
+});
+
+const LegalTextsPageLazy = lazy(async () => {
+  const mod = await import('./legal/LegalTextsPage.js');
+  return { default: mod.LegalTextsPage };
 });
 
 const StoragePageLazy = lazy(async () => {
@@ -324,7 +345,7 @@ function SettingsRouteComponent() {
       <StudioBody>
         <StudioSettingsPageLazy
           onOpenGlobalDefaults={() => void navigate({ to: '/settings/defaults' })}
-          onOpenTranslations={() => void navigate({ to: '/settings/translations' })}
+          onOpenTranslations={() => void navigate({ to: '/studio/translations' })}
           onOpenAiSettings={() => void navigate({ to: '/studio/settings/ai' })}
           onOpenPages={() => void navigate({ to: '/studio/pages' })}
           onOpenStorage={() => void navigate({ to: '/studio/storage' })}
@@ -333,12 +354,14 @@ function SettingsRouteComponent() {
           onOpenTexts={() => void navigate({ to: '/studio/texts' })}
           onOpenLists={() => void navigate({ to: '/studio/lists' })}
           onOpenAddOns={() => void navigate({ to: '/studio/add-ons' })}
+          onOpenTemplates={() => void navigate({ to: '/studio/templates' })}
           onOpenDocuments={() => void navigate({ to: '/studio/documents' })}
           onOpenPublicApi={() => void navigate({ to: '/studio/public-api' })}
           onOpenProject={() => void navigate({ to: '/studio/settings/project' })}
           onOpenExport={() => void navigate({ to: '/studio/settings/export' })}
           onOpenPrivacy={() => void navigate({ to: '/studio/privacy' })}
           onOpenRecords={() => void navigate({ to: '/studio/privacy/records' })}
+          onOpenLegal={() => void navigate({ to: '/studio/legal' })}
         />
       </StudioBody>
     </StudioGuard>
@@ -433,6 +456,17 @@ function AddOnsRouteComponent() {
   );
 }
 
+function TemplatesRouteComponent() {
+  // Who manages add-ons decides what this server lists from adminium.dev; the list's routes check the same key.
+  return (
+    <StudioGuard requires="manifests.manage">
+      <StudioBody>
+        <TemplatesPageLazy />
+      </StudioBody>
+    </StudioGuard>
+  );
+}
+
 function DocumentsRouteComponent() {
   return (
     <StudioGuard requires="manifests.manage">
@@ -505,6 +539,39 @@ function ShippingRouteComponent() {
     <StudioBody>
       <ShippingPageLazy />
     </StudioBody>
+  );
+}
+
+/**
+ * Legal texts: no `StudioGuard`. The page lists only what the server says this
+ * person may write (this server's set under `privacy.manage`, an install under
+ * its app role's `legal:<app>:edit`), so a shop owner's role opens it on their
+ * own install, and anyone else reads that there is nothing to write.
+ */
+function LegalTextsRouteComponent() {
+  return (
+    <StudioBody>
+      <LegalTextsPageLazy />
+    </StudioBody>
+  );
+}
+
+/**
+ * Translations: no `StudioGuard`. The place refuses whoever lacks
+ * `translations.manage` itself, naming the grant, and a translator holding only
+ * that grant opens it without the Admin role.
+ */
+function TranslationsRouteComponent() {
+  // The place draws its own refusal, naming the grant; it is what the guard shows to someone without it.
+  const place = (
+    <StudioBody>
+      <TranslationsPlaceLazy />
+    </StudioBody>
+  );
+  return (
+    <StudioGuard requires="translations.manage" refused={place}>
+      {place}
+    </StudioGuard>
   );
 }
 
@@ -735,6 +802,36 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: ShippingRouteComponent,
   });
 
+  const legalRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/legal',
+    component: LegalTextsRouteComponent,
+  });
+
+  const translationsRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations',
+    component: TranslationsRouteComponent,
+  });
+
+  const translationsPackageRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope',
+    component: TranslationsRouteComponent,
+  });
+
+  const translationsEditorRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope/$tag',
+    component: TranslationsRouteComponent,
+  });
+
+  const translationsExportRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/translations/$scope/$tag/export',
+    component: TranslationsRouteComponent,
+  });
+
   const textsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/texts',
@@ -745,6 +842,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     getParentRoute: () => parent,
     path: '/studio/add-ons',
     component: AddOnsRouteComponent,
+  });
+
+  const templatesRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/templates',
+    component: TemplatesRouteComponent,
   });
 
   return [
@@ -762,6 +865,11 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     doNotEmailRoute,
     privacyRoute,
     recordKeepingRoute,
+    legalRoute,
+    translationsRoute,
+    translationsPackageRoute,
+    translationsEditorRoute,
+    translationsExportRoute,
     publicApiRoute,
     hostedAppsRoute,
     appSettingsRoute,
@@ -771,6 +879,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     shippingRoute,
     textsRoute,
     addOnsRoute,
+    templatesRoute,
     reviewRoute,
     remapRoute,
   ];

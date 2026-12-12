@@ -225,8 +225,34 @@ export const leaveFiguresSchema = z
  * `categorical` (`connected`, `reconnect`, `connecting`, `partial`,
  * `not-connected`) or as a `single-metric` of those connected.
  */
+/**
+ * The newest descriptor this build reads. A descriptor that asks for more
+ * (`v` above it) is one a newer server wrote: the card says "Update to see
+ * this figure" instead of reading it wrongly.
+ *
+ * - 1 (or no `v`): everything before the Visitors figures;
+ * - 2: `window.compare: 'year'`, `window.compareParam`, and the periods `7d`,
+ *   `30d`, `month`, `last-month` and a custom range; `kind: 'visitor-figures'`,
+ *   `kind: 'cohort'`, `kind: 'funnel'`, `kind: 'insights'`.
+ */
+export const DESCRIPTOR_VERSION = 2;
+
+/** Whether a stored binding was written for a newer build than this one. */
+export function descriptorTooNew(binding: unknown): boolean {
+  if (binding === null || typeof binding !== 'object') return false;
+  const v = (binding as { v?: unknown }).v;
+  return typeof v === 'number' && Number.isInteger(v) && v > DESCRIPTOR_VERSION;
+}
+
 export const queryDescriptorSchema = z.object({
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures']).default('table-query'),
+  /**
+   * The descriptor's version (`DESCRIPTOR_VERSION`): what a reader must know
+   * to read it right. Absent is 1. A writer that uses a newer word stamps it,
+   * so an older build shows "Update to see this figure" instead of a figure
+   * read without the word it does not know.
+   */
+  v: z.number().int().min(1).max(99).optional(),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort', 'funnel', 'insights']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -294,6 +320,17 @@ export const queryDescriptorSchema = z.object({
       unit: bucketUnitSchema,
       compareToPrior: z.boolean().default(false), // fills MetricDelta.prior / Timeseries.compare
       /**
+       * What the figure is held against: `prior`, the span just before (what
+       * `compareToPrior` asks), or `year`, the same span a year back. Set, it
+       * wins over `compareToPrior`. A `year` needs the descriptor's `v: 2`.
+       */
+      compare: z.enum(['prior', 'year']).optional(),
+      /**
+       * Follow the page's "compare with" control: a param holding `prior`,
+       * `year` or `none` replaces `compare` (and `compareToPrior`). Needs `v: 2`.
+       */
+      compareParam: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.]{0,63}$/).optional(),
+      /**
        * Whole periods on the venue's clock instead of a span ending now:
        * `{ last: 1, unit: 'day', calendar: true }` is today from the venue's
        * midnight, and `offset: 1` moves it back one period — yesterday.
@@ -301,9 +338,13 @@ export const queryDescriptorSchema = z.object({
       calendar: z.boolean().optional(),
       offset: z.number().int().min(0).max(400).optional(),
       /**
-       * Follow the page's day control: a param holding `today`, `yesterday`,
-       * `week` or a `YYYY-MM-DD` day replaces `last`/`unit`/`offset` with that
-       * calendar window, and a `week` turns hour buckets into days.
+       * Follow the page's period control: a param holding a period replaces
+       * `last`/`unit`/`offset` with that calendar window on the venue's clock,
+       * and a period longer than a day turns hour buckets into days. The
+       * periods: `today`, `yesterday`, `week` (from Monday), a `YYYY-MM-DD`
+       * day, and, with `v: 2`, `7d` and `30d` (ending today), `month` (this
+       * month to today), `last-month` and `YYYY-MM-DD..YYYY-MM-DD` (both days
+       * in, at most 400). Never a day still to come.
        */
       param: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_.]{0,63}$/).optional(),
       /**
@@ -363,6 +404,70 @@ export const queryDescriptorSchema = z.object({
    * its key, `target` and `cover`, with the team's own line under `totals`).
    */
   team: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'visitor-figures'` — what strangers saw, as a card: views, views a
+   * day, the most seen things of one kind, where visitors came from, or the
+   * four visitor tiles as one card. Answered from the visitor counts to a
+   * holder of `system:analytics:view`, never compiled against a source:
+   * `connectionId` names whose venue clock the period is read on, and
+   * `source` is not read. Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/visitor-figures.ts`), not here: a browser only passes it on.
+   *
+   * - `figure`: `views` (`single-metric` or `metric+delta`), `series`
+   *   (`timeseries`), `tops` (`categorical`, of one kind), `breakdown`
+   *   (`categorical`, of one `dim`), `tiles` (`record`: `views`, `visitors`,
+   *   `formsSent`, `productViews`);
+   * - `kinds`, `installId`, `thing`, `place`: which counts (pages and site
+   *   pages when no kind is named);
+   * - `period` (a period of the page grammar; `30d` when absent) or `param`
+   *   (the page's period control); `compare` or `compareParam`.
+   */
+  visitors: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'cohort'` — who comes back: the rows of `source` (customers, say)
+   * grouped by the week or month of their first date, and in each later
+   * period the share of them (or how many) with a row in a return table
+   * (orders) that links to them. Answered as a `matrix` (`rowKeys` the
+   * cohorts' first days, `colKeys` `M0…`/`W0…`, `null` where a period has
+   * not come yet). Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/cohorts.ts`), not here: a browser only passes it on.
+   *
+   * - `first`: the date column of `source` a row's cohort is read from;
+   * - `returns`: `{ table, link, date }` — the return table, its column that
+   *   links to `source`, and its date column;
+   * - `unit`: `week` or `month` (`month` when absent); `periods`: 2–12 (12);
+   * - `value`: `percent` (of the cohort, the default) or `count`.
+   */
+  cohort: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'funnel'` — how far rows get: one step after another, each the
+   * rows of `source` that reached it. Answered as `categorical` (an item a
+   * step, `total` the first step's). Needs `v: 2`.
+   *
+   * Its parts are checked by the server (`widget-data/funnels.ts`), not here: a browser only passes it on.
+   *
+   * - `stages: { column, steps? }` — a choice column's values in order (the
+   *   column's own order when `steps` is absent); a row at a later step counts
+   *   at every one before it; or
+   * - `dates` — 2–6 date columns in order; a row reached a step when that
+   *   column and every one before it are filled;
+   * - `period` (a period of the page grammar) or `param` (the page's period
+   *   control), read on the date column `on` (in dates mode the first step's
+   *   when absent).
+   */
+  funnel: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * `kind: 'insights'` — the board's figures that moved most (the Insights
+   * card): `{ page }`, the board's id. The nightly job picks the lines; each
+   * is read again, as the person looking, when shown, and a figure they may
+   * not read is left out. Answered as a `record-list` of `{ id, icon, tone,
+   * tag, title, score }`; `connectionId` and `source` are not read.
+   *
+   * Its parts are checked by the server (`widget-data/insights.ts`), not here: a browser only passes it on.
+   */
+  insights: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type QueryDescriptor = z.infer<typeof queryDescriptorSchema>;

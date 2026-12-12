@@ -168,7 +168,7 @@ export {
 } from './frame/WidgetFrame.js';
 export { SkeletonSilhouette, type SkeletonSilhouetteProps } from './frame/SkeletonSilhouette.js';
 export { WidgetErrorBoundary, type WidgetErrorBoundaryProps } from './frame/WidgetErrorBoundary.js';
-export { WidgetHost, type WidgetDataState, type WidgetHostProps } from './frame/WidgetHost.js';
+export { WidgetHost, type FigureFile, type WidgetDataState, type WidgetHostProps } from './frame/WidgetHost.js';
 export {
   WidgetRuntimeProvider,
   useWidgetRuntimeEnv,

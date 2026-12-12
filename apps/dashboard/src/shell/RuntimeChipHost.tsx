@@ -25,7 +25,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { RuntimeChip } from '@adminium/ui';
 
-import { useCapabilities } from '../app/capabilities.js';
+import { useCapabilities } from '../app/capabilityGates.js';
 import { LAN_SHARE_PANEL_HASH } from '../desktop/lanSharePanel.js';
 import { useCommonWords } from '../i18n/commonWords.js';
 import { t } from '../i18n/t.js';

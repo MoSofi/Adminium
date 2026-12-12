@@ -38,7 +38,7 @@
 | `references/guides/landing-pages--sharing-and-search-engines.md` | Sharing and search engines | 976 |
 | `references/guides/landing-pages--switching-a-page-off.md` | Switching a page off | 465 |
 | `references/guides/landing-pages--languages.md` | Languages | 429 |
-| `references/guides/landing-pages--funnels.md` | Funnels | 1514 |
+| `references/guides/landing-pages--funnels.md` | Funnels | 2053 |
 | `references/guides/landing-pages--a-form-that-ends-on-a-landing-page.md` | A form that ends on a landing page | 604 |
 | `references/guides/landing-pages--roles.md` | Roles | 470 |
 | `references/guides/landing-pages--sample-data.md` | Sample data | 417 |
@@ -48,7 +48,7 @@
 | `references/guides/take-payments--who-may-do-what.md` | Who may do what | 1001 |
 | `references/guides/take-payments--set-it-up.md` | Set it up | 5140 |
 | `references/guides/take-payments--on-a-record.md` | On a record | 1326 |
-| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4111 |
+| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4181 |
 | `references/guides/take-payments--when-a-payment-arrives.md` | When a payment arrives | 1712 |
 | `references/guides/take-payments--refunds.md` | Refunds | 1351 |
 | `references/guides/take-payments--disputes.md` | Disputes | 1354 |

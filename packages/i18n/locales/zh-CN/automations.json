@@ -169,7 +169,8 @@
       "daily": "每天 {time}",
       "weekly": "每周{day} {time}",
       "monthly": "每月 {day} 日 {time}",
-      "sub": "触发器 · {event}"
+      "sub": "触发器 · {event}",
+      "figure": "当 {figure} 越过界线时"
     },
     "document": {
       "summary": "生成文档"
@@ -369,11 +370,24 @@
       "recordCreated": "创建了一条记录",
       "recordUpdated": "更新了一条记录",
       "recordDeleted": "删除了一条记录",
-      "schedule": "按计划"
+      "schedule": "按计划",
+      "figure": "数字越过界线"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "搜索表…",
-    "tableEmpty": "没有匹配的表"
+    "tableEmpty": "没有匹配的表",
+    "figure": {
+      "board": "看板",
+      "pickBoard": "选择看板",
+      "card": "数字",
+      "pick": "选择数字",
+      "none": "此看板没有单个数字",
+      "direction": "方向",
+      "above": "高于",
+      "below": "低于",
+      "change": "变化幅度达 %",
+      "line": "界线"
+    }
   },
   "logs": {
     "title": "工作流日志",

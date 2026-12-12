@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
 import { createSqliteMetaDb, firstRun, type MetaDb } from '@adminium/meta';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { composeServer, type ComposedServer } from '../src/compose.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
@@ -37,7 +37,13 @@ function memoryStore(meta: MetaDb): MetaStoreHandle {
 }
 
 /** A whole server with an owner signed in; `get` asks as that owner. */
-async function server(env: Record<string, string>, project?: string): Promise<{ get: (url: string) => Promise<{ status: number; body: Record<string, unknown> }> }> {
+async function server(
+  env: Record<string, string>,
+  project?: string,
+): Promise<{
+  get: (url: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+  post: (url: string) => Promise<{ status: number; body: Record<string, unknown> }>;
+}> {
   const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
   await firstRun(meta);
   const runService = createRunService({ meta });
@@ -67,7 +73,29 @@ async function server(env: Record<string, string>, project?: string): Promise<{ 
       const res = await app.inject({ method: 'GET', url, headers: { cookie } });
       return { status: res.statusCode, body: res.json() as Record<string, unknown> };
     },
+    post: async (url) => {
+      const res = await app.inject({ method: 'POST', url, headers: { cookie }, payload: {} });
+      return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+    },
   };
+}
+
+/** Anthropic as the stubbed `fetch` answers it: the model list, and a streamed reply that says `text`. */
+function anthropicFetch(text: string): typeof fetch {
+  return vi.fn(async (url: unknown) => {
+    if (String(url).endsWith('/v1/models')) {
+      return new Response(JSON.stringify({ data: [{ id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    const events = [
+      { type: 'message_start', message: { usage: { input_tokens: 9, output_tokens: 1 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 4 } },
+      { type: 'message_stop' },
+    ];
+    return new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }) as unknown as typeof fetch;
 }
 
 describe('a model named by the server’s environment', () => {
@@ -88,6 +116,36 @@ describe('a model named by the server’s environment', () => {
     const { get } = await server({});
     expect(((await get('/api/v1/bootstrap')).body['data'] as { llm: unknown }).llm).toEqual({ enabled: false });
     expect((await get('/api/v1/assistant/availability')).body).toMatchObject({ enabled: false, reason: 'no-provider' });
+  });
+
+  /*
+   * Live 2026-12-06: with the model in the environment only, Milo worked while Settings → AI's model
+   * list, "Test connection" and "Test Milo with this model" all answered 409 "No LLM provider is configured".
+   */
+  it('lets Settings → AI test and list the environment model when nothing is saved', async () => {
+    vi.stubGlobal('fetch', anthropicFetch('pong'));
+    try {
+      const { get, post } = await server({ ADMINIUM_AI_ANTHROPIC_API_KEY: 'sk-ant-env', ADMINIUM_AI_MODEL: 'anthropic/claude-haiku-5-5' });
+
+      const test = await post('/api/v1/llm/config/test');
+      expect(test.status, JSON.stringify(test.body)).toBe(200);
+      expect(test.body).toMatchObject({ ok: true, model: 'claude-haiku-5-5', error: null });
+
+      const models = await get('/api/v1/llm/models');
+      expect(models.status, JSON.stringify(models.body)).toBe(200);
+      expect(models.body).toMatchObject({ source: 'live', models: [{ id: 'claude-haiku-5-5' }] });
+
+      const assistant = await post('/api/v1/llm/config/assistant-test');
+      expect(assistant.status, JSON.stringify(assistant.body)).toBe(200);
+      expect(assistant.body).toMatchObject({ model: 'claude-haiku-5-5' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('still says nothing is configured when no model is named anywhere', async () => {
+    const { post } = await server({});
+    expect((await post('/api/v1/llm/config/test')).status).toBe(409);
   });
 
   it('says a cloud model cannot be used while network features are off', async () => {

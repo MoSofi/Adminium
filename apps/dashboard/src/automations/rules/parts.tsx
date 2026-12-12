@@ -73,7 +73,7 @@ export function RulesKpiStrip({ kpis }: { kpis: readonly RulesKpi[] }): ReactNod
 
 /** FILL F2 — the icon a rule gets, derived from what fires it. */
 export function ruleIcon(rule: RuleView): string {
-  if (rule.trigger.kind === 'schedule') return 'clock';
+  if (rule.trigger.kind !== 'record') return 'clock';
   return rule.trigger.event === 'deleted' ? 'circle-x' : 'zap';
 }
 

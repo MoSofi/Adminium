@@ -34,6 +34,7 @@ import { APPS_DIR, MANIFEST_FILE, MANIFEST_PARTS_DIR, SIDES, appDir, listAppKeys
 import { hasOwnBuild, isBuildApproved, readAppBuild, runOwnBuild, unapprovedProblem, type StepRunner } from './own-build.js';
 import { buildAppSides } from './side-build.js';
 import { heldRefusal } from '../../designer/operator-scope.js';
+import { copySiteFiles } from './site-files.js';
 
 /** The composed manifest of a built app, beside its sides. */
 export const APP_BUILD_FILE = 'app.json';
@@ -259,6 +260,8 @@ async function buildOne(root: string, key: string, opts: BuildAppsOptions): Prom
   // One document, with `kind` said outright, exactly as a package carries it.
   const text = `${JSON.stringify({ kind: 'app', ...check.folder.document }, null, 2)}\n`;
   writeAtomically(join(out, APP_BUILD_FILE), text);
+  // A site app's site: its published copy (what visitors get), its working copy (an editor's preview), faces and pictures.
+  copySiteFiles(appDir(root, key), out, { working: true });
   // The phone side's preview: built for a developer only, and never kept by a build made for a server.
   let phone: PhoneBuild | undefined;
   if (opts.dev === true) {

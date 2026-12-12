@@ -265,7 +265,8 @@ export function connectionForTrigger(
  */
 export function tableForTrigger(sources: Sources | null, trigger: Trigger | null): SourceTable | null {
   if (trigger === null) return null;
-  const id = trigger.kind === 'record' ? trigger.table : (trigger.forEach?.table ?? null);
+  // A figure is a number, not a record: its rule has no table to act on.
+  const id = trigger.kind === 'record' ? trigger.table : trigger.kind === 'schedule' ? (trigger.forEach?.table ?? null) : null;
   if (id === null || id === '') return null;
   return connectionForTrigger(sources, trigger)?.tables.find((row) => row.id === id) ?? null;
 }

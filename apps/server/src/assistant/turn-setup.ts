@@ -49,6 +49,8 @@ export interface TurnSetupInput {
   addOns?: (() => Promise<AssistantAddOn[]>) | undefined;
   /** What is installed where; see {@link AssistantToolDeps.installs}. */
   installs?: (() => Promise<AddOnInstalls>) | undefined;
+  /** A tool changed a board; see {@link AssistantToolDeps.onBoardChanged}. */
+  onBoardChanged?: ((connectionId: string | null) => void) | undefined;
 }
 
 export interface TurnSetup {
@@ -111,6 +113,7 @@ export async function toolDepsFor(input: TurnSetupInput): Promise<AssistantToolD
     host: input.host,
     ...(input.addOns === undefined ? {} : { addOns: input.addOns }),
     ...(input.installs === undefined ? {} : { installs: input.installs }),
+    ...(input.onBoardChanged === undefined ? {} : { onBoardChanged: input.onBoardChanged }),
   };
 }
 
@@ -124,7 +127,8 @@ export async function setUpTurn(input: TurnSetupInput): Promise<TurnSetup> {
   const deps = await toolDepsFor(input);
   const { rowData, locale } = deps;
 
-  const tools = toolsFor(adapter.toolNames, rowData);
+  const more = adapter.moreToolNames === undefined ? [] : await adapter.moreToolNames(deps);
+  const tools = toolsFor([...adapter.toolNames, ...more], rowData);
   const specs: AssistantToolSpec[] = tools.map((tool) => ({
     name: tool.name,
     description: tool.description,

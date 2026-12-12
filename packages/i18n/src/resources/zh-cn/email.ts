@@ -880,6 +880,16 @@ export default {
     "notice": "如果不是你本人请求的，可以忽略此邮件：没有它，任何人都无法登录。",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "商店邀请",
+    "subject": "您受邀访问 {surfaceName}",
+    "preheader": "链接仅可使用一次，有效期 {days} 天。",
+    "heading": "您受邀访问 {surfaceName}",
+    "intro": "{appName} 已为您开放此商店。请按下按钮登录。链接仅可使用一次，有效期 {days} 天。",
+    "action": "打开商店",
+    "notice": "如果您没有预期收到此邮件，可以忽略它。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "资料已删除",
     "subject": "您在 {appName} 的资料已删除",
@@ -1200,5 +1210,21 @@ export default {
   },
   "leaveFeed": {
     "away": "不在"
+  },
+  "boardEmail": {
+    "name": "看板邮件",
+    "subject": "{board}：数据",
+    "preheader": "{appName} 中 {board} 的数据（按您的权限显示）",
+    "intro": "{name}，您好，以下是 {board} 的数据。",
+    "button": "打开看板",
+    "footer": "您收到此邮件，是因为 {sender} 设置了 {appName} 向您发送此看板。如需停止，请联系对方。",
+    "leftOut": "未向您显示：{names}。",
+    "none": "此看板的数据均无法向您显示。"
+  },
+  "translationsFilled": {
+    "doneTitle": "已用{language}填写 {name}",
+    "failedTitle": "用{language}填写 {name} 失败",
+    "stoppedTitle": "用{language}填写 {name} 已停止",
+    "body": "已写 {written}/{total} 个词 · {needYou} 个需要你处理 · {failed} 个失败"
   }
 } as const;

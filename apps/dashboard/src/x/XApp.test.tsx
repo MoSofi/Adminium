@@ -9,6 +9,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@adminium/i18n/react';
+import { visitBannerWords } from '@adminium/legal-kit';
 import type { FormDefinition } from '@adminium/add-on-contracts/forms';
 
 import type { XPage } from './api.js';
@@ -98,8 +99,10 @@ let answerReply: { status: number; body: unknown; headers?: Record<string, strin
 /** What the file door answers, by the file's name; a promise holds a reply back until the test lets it go. */
 let fileReplies: Record<string, { status: number; body: unknown } | Promise<{ status: number; body: unknown }>>;
 let calls: Call[];
-/** What the visitor banner's answers get. */
+/** What visit counting's answers get. */
 let consentStatus = 200;
+/** What `GET /x/choice` answers. */
+let choiceRead: Record<string, unknown> | null = null;
 
 function stubFetch(): void {
   vi.stubGlobal(
@@ -110,6 +113,14 @@ function stubFetch(): void {
       calls.push({ url, method, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined, headers: (init.headers ?? {}) as Record<string, string> });
       const path = url.split('?')[0]!;
       if (path === '/x/consent/visit') return new Response(JSON.stringify({ state: method === 'POST' ? 'yes' : 'withdrawn' }), { status: consentStatus });
+      if (path === '/x/choice') {
+        if (choiceRead === null) return new Response(JSON.stringify({ state: 'not-found' }), { status: 404 });
+        if (method === 'GET') return new Response(JSON.stringify(choiceRead), { status: 200 });
+        const body = JSON.parse(String(init.body)) as { groups?: Record<string, string>; optOut?: boolean };
+        const block = Object.fromEntries(Object.entries(choiceRead).filter(([key]) => !['words', 'held', 'since', 'awaitingLegalRead', 'privacyNotice'].includes(key)));
+        const said = { ...(choiceRead['said'] as Record<string, string>), ...(body.groups ?? {}) };
+        return new Response(JSON.stringify({ state: 'ok', ...block, ask: [], said, optOut: body.optOut ?? choiceRead['optOut'] }), { status: consentStatus });
+      }
       if (path.endsWith('/challenge')) return new Response(JSON.stringify({ id: 'eyJ2IjoxfQ~sig', salt: 'salt', difficulty: 1, expiresAt: Date.now() + 60_000 }), { status: 200 });
       if (path.endsWith('/answers') && method === 'POST') return new Response(JSON.stringify(answerReply.body), { status: answerReply.status, headers: answerReply.headers ?? {} });
       if (path.endsWith('/files') && method === 'POST') {
@@ -144,6 +155,7 @@ beforeEach(() => {
   pages = {};
   calls = [];
   consentStatus = 200;
+  choiceRead = null;
   window.localStorage.clear();
   answerReply = { status: 200, body: { state: 'sent' } };
   fileReplies = {};
@@ -667,119 +679,164 @@ describe('the preview of a draft', () => {
   });
 });
 
-describe('the visitor banner (Per visitor)', () => {
-  const VISITOR = {
-    banner: {
-      language: 'en-US',
-      title: 'Can we remember your visit?',
-      text: 'If you say yes, we remember which of our pages you look at, and if you then send us a form, we keep that with your message so we can answer you better. Nothing about your visit is remembered if you say no.',
-      yes: 'Yes',
-      no: 'No',
-      version: 'w-0123456789abcdef01234567',
-    },
-    said: null,
-  } as const;
-  const consentCalls = () => calls.filter((call) => call.url === '/x/consent/visit');
+describe('visit counting', () => {
+  const WORDS = visitBannerWords('en-US');
+  const READ = { ask: ['measure', 'remember'], groups: ['measure', 'remember'], said: {}, optOut: false, gpc: false, footer: true, notice: false, decisions: { views: 'count', measure: 'ask' }, held: false, since: {}, awaitingLegalRead: false, words: WORDS, privacyNotice: 'https://www.meridian.example/privacy-notice' };
+  const choiceCalls = () => calls.filter((call) => call.url.startsWith('/x/choice'));
 
-  it('is drawn after the header, asks with two equal buttons and its title, and stores nothing before an answer', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
+  it('draws nothing where the read has nothing to draw, while its words wait for a legal read, in a frame, or in a preview', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = { ...READ, ask: [], groups: [], footer: false };
     await show('/x/forms/showroom-visit');
-    const region = await screen.findByRole('region', { name: 'Can we remember your visit?' });
-    expect(region.textContent).toContain('if you then send us a form');
-    const yes = within(region).getByRole('button', { name: 'Yes' });
-    const no = within(region).getByRole('button', { name: 'No' });
-    expect(yes.className).toBe(no.className);
-    expect(within(region).getByRole('link', { name: 'Privacy notice' }).getAttribute('href')).toBe(BUSINESS.privacyNotice);
-    // After the header, before the form, in the document; the page docks above it.
-    const header = document.querySelector('header')!;
-    const main = document.querySelector('main')!;
-    expect(header.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(region.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.x-page')!.hasAttribute('data-docked')).toBe(true);
-    // Nothing moved focus, nothing was stored, nothing was asked.
-    expect(document.activeElement).toBe(document.body);
-    expect(window.localStorage.length).toBe(0);
-    expect(consentCalls()).toEqual([]);
-    expect(screen.getByRole('button', { name: 'Cookie choice' })).toBeDefined();
-  });
-
-  it('"Yes" asks the server with this host\'s cookies and keeps nothing in the browser; the saved line stays', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
-    await show('/x/forms/showroom-visit');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
-    expect(await screen.findByText('Saved: yes. Change it any time under Cookie choice.')).toBeDefined();
-    expect(consentCalls().map((call) => [call.method, call.body])).toEqual([['POST', { language: 'en-US' }]]);
-    expect(vi.mocked(fetch).mock.calls.find(([url]) => url === '/x/consent/visit')![1]?.credentials).toBe('same-origin');
-    expect(window.localStorage.length).toBe(0);
-    expect(screen.queryByRole('region', { name: 'Can we remember your visit?' })).toBeNull();
-  });
-
-  it('"No" is kept in this browser alone, and asks nothing of the server', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
-    await show('/x/forms/showroom-visit');
-    await userEvent.click(await screen.findByRole('button', { name: 'No' }));
-    expect(await screen.findByText('Saved: no. Change it any time under Cookie choice.')).toBeDefined();
-    expect(consentCalls()).toEqual([]);
-    expect(window.localStorage.getItem('adm.x.choice')).toMatch(/^no:\d+$/);
-    // The next page asks nothing: the choice is kept.
+    await waitFor(() => expect(choiceCalls()).toHaveLength(1));
+    expect(choiceCalls()[0]!.url).toBe('/x/choice?door=forms&language=en-US');
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Visit counting' })).toBeNull();
     cleanup();
+    calls = [];
+    choiceRead = { ...READ, words: undefined, awaitingLegalRead: true };
     await show('/x/forms/showroom-visit');
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'Can we remember your visit?' })).toBeNull();
-  });
-
-  it('asks again after six months of a "no"', async () => {
-    window.localStorage.setItem('adm.x.choice', `no:${String(Date.now() - 181 * 24 * 60 * 60 * 1000)}`);
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
-    await show('/x/forms/showroom-visit');
-    expect(await screen.findByRole('region', { name: 'Can we remember your visit?' })).toBeDefined();
-  });
-
-  it('after a "yes" shows nothing; "Cookie choice" opens it with focus on its title, and "No" takes the yes back', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: { ...VISITOR, said: 'yes' } });
-    await show('/x/forms/showroom-visit');
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'Can we remember your visit?' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Cookie choice' }));
-    const region = await screen.findByRole('region', { name: 'Can we remember your visit?' });
-    await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'Can we remember your visit?' })));
-    await userEvent.click(within(region).getByRole('button', { name: 'No' }));
-    expect(await screen.findByText('Saved: no. Change it any time under Cookie choice.')).toBeDefined();
-    expect(consentCalls().map((call) => call.method)).toEqual(['DELETE']);
-    expect(window.localStorage.getItem('adm.x.choice')).toMatch(/^no:/);
-  });
-
-  it('says so when a choice could not be saved, and keeps asking', async () => {
-    consentStatus = 500;
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
-    await show('/x/forms/showroom-visit');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Your choice could not be saved. Try again.');
-    expect(screen.getByRole('region', { name: 'Can we remember your visit?' })).toBeDefined();
-  });
-
-  it('is never drawn in a frame, nor without Per visitor, and the footer has no Cookie choice then', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: VISITOR });
+    await waitFor(() => expect(choiceCalls()).toHaveLength(1));
+    expect(screen.queryByRole('region')).toBeNull();
+    cleanup();
+    calls = [];
+    choiceRead = READ;
     await show('/x/forms/showroom-visit?frame=1');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'Can we remember your visit?' })).toBeNull();
-    cleanup();
-    pages['showroom-visit'] = live(SHOWROOM);
-    await show('/x/forms/showroom-visit');
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cookie choice' })).toBeNull();
-    expect(document.querySelector('.x-page')!.hasAttribute('data-docked')).toBe(false);
-    expect(window.localStorage.length).toBe(0);
+    expect(choiceCalls()).toEqual([]);
   });
 
-  it('is drawn in the page\'s language, right to left in Arabic', async () => {
-    pages['showroom-visit'] = live(SHOWROOM, { visitor: { said: null, banner: { ...VISITOR.banner, language: 'ar-EG', title: 'هل نتذكر زيارتك؟', yes: 'نعم', no: 'لا' } } });
+  it('asks with three buttons the same, names what a yes allows, links the notice, and stores nothing before an answer', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = READ;
+    await show('/x/forms/showroom-visit');
+    const region = await screen.findByRole('region', { name: WORDS.title });
+    expect(region.textContent).toContain(`${WORDS.lead} With your yes, we also: measure the site with a small script and remember you between visits.`);
+    const buttons = [WORDS.acceptAll, WORDS.rejectAll, WORDS.choose].map((name) => within(region).getByRole('button', { name }));
+    expect(new Set(buttons.map((button) => button.className)).size).toBe(1);
+    expect(within(region).getByRole('link', { name: 'Privacy notice' }).getAttribute('href')).toBe('https://www.meridian.example/privacy-notice');
+    expect(document.activeElement).toBe(document.body);
+    expect(window.localStorage.length).toBe(0);
+    expect(choiceCalls().filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  it('Reject all says no to every group asked about here, and says it was saved', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = READ;
+    await show('/x/forms/showroom-visit');
+    await userEvent.click(within(await screen.findByRole('region', { name: WORDS.title })).getByRole('button', { name: WORDS.rejectAll }));
+    expect(await screen.findByText(WORDS.saved)).toBeDefined();
+    const sent = choiceCalls().filter((call) => call.method === 'POST');
+    expect(sent.map((call) => call.body)).toEqual([{ door: 'forms', groups: { measure: 'no', remember: 'no' }, language: 'en-US' }]);
+    expect(screen.queryByRole('region', { name: WORDS.title })).toBeNull();
+    // An answer is held now: Visit counting stays at the foot of the page.
+    expect(screen.getByRole('button', { name: WORDS.footerLink })).toBeDefined();
+  });
+
+  it('Choose opens the sheet with nothing on; Save choices sends each group as set', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = READ;
+    await show('/x/forms/showroom-visit');
+    await userEvent.click(within(await screen.findByRole('region', { name: WORDS.title })).getByRole('button', { name: WORDS.choose }));
+    const sheet = screen.getByRole('dialog', { name: WORDS.sheetTitle });
+    await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole('heading', { name: WORDS.sheetTitle })));
+    const switches = within(sheet).getAllByRole('switch');
+    expect(switches.map((one) => [one.getAttribute('aria-checked'), one.getAttribute('aria-labelledby') !== null])).toEqual([
+      ['false', true],
+      ['false', true],
+    ]);
+    await userEvent.click(within(sheet).getByRole('switch', { name: WORDS.groups.measure.name }));
+    await userEvent.click(within(sheet).getByRole('button', { name: WORDS.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(choiceCalls().filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ door: 'forms', groups: { measure: 'yes', remember: 'no' }, language: 'en-US' }]);
+  });
+
+  it('where an answer is held: Visit counting opens the panel, which stops measuring and deletes the history', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    const at = Date.UTC(2026, 11, 8, 12);
+    choiceRead = { ...READ, ask: [], footer: false, held: true, said: { measure: 'yes', remember: 'no' }, since: { measure: at } };
+    await show('/x/forms/showroom-visit');
+    const link = await screen.findByRole('button', { name: WORDS.footerLink });
+    await userEvent.click(link);
+    const panel = screen.getByRole('dialog', { name: WORDS.footerLink });
+    expect(within(panel).getByText('Yes, since Dec 8')).toBeDefined();
+    expect(within(panel).getByText(WORDS.no)).toBeDefined();
+    const optOut = within(panel).getByRole('button', { name: WORDS.optOut });
+    expect(optOut.getAttribute('aria-pressed')).toBe('false');
+    await userEvent.click(optOut);
+    await waitFor(() => expect(optOut.getAttribute('aria-pressed')).toBe('true'));
+    expect(await screen.findByText(WORDS.optedOut)).toBeDefined();
+    expect(choiceCalls().filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ door: 'forms', optOut: true, language: 'en-US' }]);
+    await userEvent.click(within(panel).getByRole('button', { name: WORDS.deleteHistory }));
+    expect(await screen.findByText(WORDS.deleted)).toBeDefined();
+    expect(calls.filter((call) => call.url === '/x/consent/visit').map((call) => call.method)).toEqual(['DELETE']);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('where a measure only tells: the line with How and Say no, which says no to it', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = { ...READ, ask: [], groups: ['measure'], notice: true };
+    await show('/x/forms/showroom-visit');
+    const line = await screen.findByText(WORDS.noticeLine, { exact: false });
+    expect(within(line).getByRole('link', { name: WORDS.how }).getAttribute('href')).toBe('https://www.meridian.example/privacy-notice');
+    await userEvent.click(within(line).getByRole('button', { name: WORDS.sayNo }));
+    await waitFor(() => expect(choiceCalls().filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([{ door: 'forms', groups: { measure: 'no' }, language: 'en-US' }]));
+  });
+
+  it('says so when an answer could not be saved, and keeps asking', async () => {
+    pages['showroom-visit'] = live(SHOWROOM);
+    choiceRead = READ;
+    consentStatus = 500;
+    await show('/x/forms/showroom-visit');
+    await userEvent.click(within(await screen.findByRole('region', { name: WORDS.title })).getByRole('button', { name: WORDS.acceptAll }));
+    expect((await screen.findByRole('alert')).textContent).toBe(WORDS.failed);
+    expect(screen.getByRole('region', { name: WORDS.title })).toBeDefined();
+  });
+
+  it('asks in the page\'s language, right to left in Arabic', async () => {
+    const arabic = visitBannerWords('ar-EG');
+    pages['showroom-visit'] = live({ ...SURVEY, defaultLanguage: 'ar-EG', title: { 'ar-EG': 'كيف كان تجهيز مكتبك؟' }, questions: SURVEY.questions.map((q) => ({ ...q, label: { 'ar-EG': `${q.label['en-US']!} (AR)` } })) as FormDefinition['questions'], ending: { kind: 'words', words: { 'ar-EG': 'شكرًا' } } });
+    choiceRead = { ...READ, words: arabic };
     await show('/x/forms/showroom-visit', 'ar-EG');
-    const region = await screen.findByRole('region', { name: 'هل نتذكر زيارتك؟' });
+    const region = await screen.findByRole('region', { name: arabic.title });
+    expect(choiceCalls()[0]!.url).toBe('/x/choice?door=forms&language=ar-EG');
     const band = region.closest('[lang]')!;
     expect([band.getAttribute('lang'), band.getAttribute('dir')]).toEqual(['ar-EG', 'rtl']);
-    expect(within(region).getByRole('button', { name: 'نعم' })).toBeDefined();
+    expect(within(region).getByRole('button', { name: arabic.rejectAll })).toBeDefined();
   });
 });
 
+
+describe('a form in a language this server added', () => {
+  it("draws the form in it, with the words people changed, the rest in English, and the server's languages in the menu", async () => {
+    const swahili = (en: string) => ({ 'en-US': en, 'sw-KE': `${en} (SW)` });
+    const definition: FormDefinition = {
+      v: 1,
+      kind: 'form',
+      languages: ['en-US', 'sw-KE'],
+      defaultLanguage: 'en-US',
+      title: swahili('Book a showroom visit'),
+      questions: [{ id: 'qname', kind: 'short', role: 'name', required: true, maxLength: 200, label: swahili('Your name') }],
+      ending: { kind: 'words', words: swahili('Thank you.') },
+    };
+    const inSwahili = { ...definition, title: { 'sw-KE': 'Book a showroom visit (SW)' }, questions: [{ ...definition.questions[0]!, label: { 'sw-KE': 'Your name (SW)' } }] } as FormDefinition;
+    pages['wizyta'] = live(inSwahili, {
+      form: { kind: 'form', language: 'sw-KE', languages: ['en-US', 'sw-KE'], definition: inSwahili, anonymous: false },
+      i18n: {
+        words: { x: { send: 'Tuma' } },
+        languages: [
+          { tag: 'en-US', name: 'English (United States)', dir: 'ltr' },
+          { tag: 'sw-KE', name: 'Kiswahili', dir: 'ltr' },
+        ],
+      },
+    });
+    await show('/x/forms/wizyta');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Book a showroom visit (SW)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tuma' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('sw-KE');
+    // Named in itself, from the server's list.
+    expect(screen.getByRole('button', { name: /Kiswahili/ })).toBeTruthy();
+  });
+});

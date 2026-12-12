@@ -18,6 +18,8 @@ import starlightLinksValidator from 'starlight-links-validator';
 
 export default defineConfig({
   site: 'https://docs.adminium.dev',
+  // A page that moved keeps its old address.
+  redirects: { '/guides/apps/from-a-template/': '/guides/apps/from-an-html-site/' },
   integrations: [
     starlight({
       title: 'Adminium',
@@ -186,10 +188,26 @@ export default defineConfig({
               ],
             },
             {
+              label: 'Analytics',
+              items: [
+                { label: 'The Analytics place', link: '/guides/analytics/' },
+                { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
+              ],
+            },
+            {
               label: 'Privacy',
               items: [
                 { label: "A person's data", link: '/guides/email/privacy/' },
-                { label: 'Visitor counting', link: '/guides/privacy/visitor-counting/' },
+                { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
+                { label: 'Legal notes on counting visits', link: '/guides/privacy/legal-notes/' },
+                { label: 'Legal texts', link: '/guides/legal-texts/' },
+              ],
+            },
+            {
+              label: 'Translations',
+              items: [
+                { label: 'Translations on your server', link: '/guides/translations/' },
+                { label: 'A package\'s words', link: '/guides/package-words/' },
               ],
             },
             {
@@ -230,11 +248,13 @@ export default defineConfig({
                 { label: 'Telling the person on the row', link: '/guides/apps/telling-people/' },
                 { label: 'Maps, places and routes', link: '/guides/apps/maps/' },
                 { label: 'Building an app’s screens', link: '/guides/apps/building-a-side/' },
-                { label: 'A website template as a working app', link: '/guides/apps/from-a-template/' },
+                { label: 'An HTML site as a working app', link: '/guides/apps/from-an-html-site/' },
+                { label: 'Site templates', link: '/guides/apps/site-templates/' },
                 { label: 'Adminium’s own parts on an app’s screen', link: '/guides/apps/kit-parts/' },
                 { label: 'An app’s screens on your website', link: '/guides/apps/on-your-website/' },
                 { label: 'A phone app for an app', link: '/guides/apps/phone-app/' },
                 { label: 'An app’s public access', link: '/guides/apps/public-access/' },
+                { label: 'Counting what visitors look at', link: '/guides/apps/counting-visits/' },
                 { label: 'An order with its lines', link: '/guides/apps/orders-with-lines/' },
                 {
                   label: 'Guests, their details and their own links',
@@ -257,6 +277,9 @@ export default defineConfig({
                 { label: 'A menu two apps share', link: '/guides/apps/shared-menu/' },
                 { label: 'Building on an add-on', link: '/guides/building-on-an-add-on/' },
                 { label: 'Add-ons with tables', link: '/guides/add-ons-with-tables/' },
+                { label: 'A shop\'s own skin', link: '/guides/shop-skins/' },
+                { label: 'A package\'s words', link: '/guides/package-words/' },
+                { label: 'Your own copy of an app', link: '/guides/your-own-copy/' },
                 { label: 'The Inventory add-on', link: '/guides/add-ons/inventory/' },
                 { label: 'The Offers & gift cards add-on', link: '/guides/add-ons/offers/' },
                 { label: 'The Customiser add-on', link: '/guides/add-ons/customiser/' },

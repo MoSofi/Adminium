@@ -31,8 +31,16 @@ const config: StorybookConfig = {
     '../../../apps/dashboard/src/email/editor/inspector/panels/*.stories.tsx',
     // Installing an app file (the review's cards, the upload's choice) and saving one (Save as app's steps drawn from notes), fed by props.
     '../../../apps/dashboard/src/studio/apps/**/*.stories.tsx',
+    // Studio › Templates: the template cards, where the Designer runs (Remix) and where it does not.
+    '../../../apps/dashboard/src/studio/templates/**/*.stories.tsx',
     // "Shown in": where an email template or a layout is listed, by workspace.
     '../../../apps/dashboard/src/shown-in/**/*.stories.tsx',
+    // The Analytics place: its tab band, the period control and its menus, and the states where visitors cannot come.
+    '../../../apps/dashboard/src/analytics/**/*.stories.tsx',
+    // Studio › Privacy › Tracking: what is counted, where, and how visitors are asked.
+    '../../../apps/dashboard/src/studio/privacy/tracking/**/*.stories.tsx',
+    // An app's customer side: the visit banner, its Choose sheet and the "Visit counting" panel, in a sample shop.
+    '../../skin-kit/stories/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
   async viteFinal(viteConfig) {

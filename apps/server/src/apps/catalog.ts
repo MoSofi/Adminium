@@ -40,7 +40,7 @@
  * serves downloads.adminium.dev, the same plus the exact app and version.
  */
 
-import { MARKETPLACE_FORMAT, appItemWireSchema, parseShelf, type AppItemWire, type ParsedShelf } from '@adminium/manifest';
+import { MARKETPLACE_FORMAT, TEMPLATE_KEY_PREFIX, appItemWireSchema, parseShelf, type AppItemWire, type ParsedShelf } from '@adminium/manifest';
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
@@ -56,6 +56,7 @@ import {
   displayFields,
   downloadUrlFor,
   shelfUrl,
+  TEMPLATE_IN_MAIN_FEED,
 } from '../add-ons/catalog.js';
 
 /**
@@ -103,6 +104,10 @@ export const appCatalogEntrySchema = z
     newerRelease: z
       .object({ version: z.string().regex(EXACT_VERSION_PATTERN), minAdminiumVersion: z.string().regex(EXACT_VERSION_PATTERN) })
       .strict()
+      .optional(),
+    /** Each release's line, newest first, where the shelf says: "what changed since you forked" on an own copy's page. */
+    changes: z
+      .array(z.object({ version: z.string().regex(EXACT_VERSION_PATTERN), line: localized, security: z.boolean().optional() }).strict())
       .optional(),
   })
   .strict();
@@ -153,7 +158,13 @@ export function isCurrentAppCatalogFormat(document: unknown): boolean {
 export function appCatalogFromShelf(shelf: ParsedShelf<AppItemWire>): AppCatalog {
   const apps: AppCatalogEntry[] = [];
   const unavailable: UnavailableApp[] = [];
+  const skipped = [...shelf.skipped];
   for (const item of shelf.items) {
+    // A template is offered by the templates list only (`templates/catalog.ts`), never here.
+    if (item.key.startsWith(TEMPLATE_KEY_PREFIX)) {
+      skipped.push({ key: item.key, reason: TEMPLATE_IN_MAIN_FEED });
+      continue;
+    }
     const listed = { key: item.key, name: item.name, tagline: item.tagline, capabilities: item.capabilities, ...displayFactsOf(item) };
     if (item.availability === 'coming-soon') {
       unavailable.push({ ...listed, availability: 'coming-soon', version: null, minAdminiumVersion: null });
@@ -176,6 +187,7 @@ export function appCatalogFromShelf(shelf: ParsedShelf<AppItemWire>): AppCatalog
           suggests: release.addOns.suggests.map((need) => need.key),
         },
         ...(item.newerRelease === undefined ? {} : { newerRelease: item.newerRelease }),
+        ...(item.changes === undefined ? {} : { changes: item.changes.map((change) => ({ version: change.version, line: change.line, ...(change.security === true ? { security: true } : {}) })) }),
         ...(typeof item.links.repo === 'string' && item.links.repo !== '' ? { repo: item.links.repo } : {}),
         ...(firstShot === undefined ? {} : { shot: { src: firstShot.src, label: firstShot.label ?? {} } }),
         ...(typeof item.links.demo === 'string' && item.links.demo !== '' ? { demo: item.links.demo } : {}),
@@ -192,7 +204,7 @@ export function appCatalogFromShelf(shelf: ParsedShelf<AppItemWire>): AppCatalog
       });
     }
   }
-  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, apps, unavailable, skipped: shelf.skipped };
+  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, apps, unavailable, skipped };
 }
 
 /**

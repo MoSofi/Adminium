@@ -87,7 +87,10 @@
     "shippingManage": "Nastavit dopravu",
     "privacyManage": "Najít, stáhnout a spravovat údaje osoby",
     "privacyPeople": "Najít, stáhnout a vymazat údaje osoby",
-    "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání"
+    "privacyRecords": "Zobrazit, co se uchovává a kdo co otevřel, a nastavovat blokace mazání",
+    "analyticsView": "Zobrazit návštěvníky a to, co se počítá",
+    "translationsManage": "Upravovat, importovat a exportovat překlady",
+    "translationsAi": "Vyplňovat překlady pomocí AI"
   },
   "rename": {
     "failed": "Roli se nepodařilo přejmenovat",
@@ -196,5 +199,13 @@
     "refused": "Můžete udělit jen oprávnění, která sami máte, a nemůžete změnit roli, která má víc oprávnění než vy.",
     "noTargets": "Neexistuje role, kterou můžete udělit a na kterou by se tito členové mohli přesunout, takže tuto roli zatím nelze smazat.",
     "fullAccess": "„Instalace a správa aplikací a doplňků“ znamená plný přístup: aplikace a doplňky spouštějí kód na tomto serveru. Udělte to jen tomu, koho byste jmenovali superadministrátorem."
+  },
+  "aiLimit": {
+    "tokens": "tokenů",
+    "bad": "Celé číslo od {min} do {max}, nebo prázdné pro výchozí hodnotu.",
+    "failed": "Limit se nepodařilo uložit.",
+    "title": "Limit AI na běh (tokeny)",
+    "help": "Kolik smí spotřebovat jedno vyplnění role bez „Spustit asistenta AI“. Používá výchozí připojení. Prázdné znamená výchozí hodnotu, {n} tokenů.",
+    "none": "Žádná role nevyplňuje překlady pomocí AI bez „Spustit asistenta AI“: role s oběma si volí vlastní strop."
   }
 }

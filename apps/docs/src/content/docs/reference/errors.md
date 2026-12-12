@@ -66,6 +66,12 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `SURFACE_OFF` | 503 | The app is on, but the side of it this key serves is switched off. | none |
 | `PUBLIC_STAFF_REQUIRED` | 403 | A kiosk's key used without its staff member signed in on that screen. | none |
 | `PUBLIC_KEY_OFF` | 503 | A key the app switches in its settings row is off. | none |
+| `SURFACE_CLOSED` | 403 | The customer surface this request is on is switched off, or its host names a surface the install no longer has. Only entries the app keeps open on every surface (`everySurface`) answer, with `/public/config` (reduced to those entries) and, when one of them asks for the human check, `/public/challenge?purpose=write` (its proof spends only on such an entry). The surface's `surface-config.json` answers `503` with this code when there is nothing to serve at all (its surface is gone, or the install's customer key was revoked). | `surface` |
+| `SURFACE_COMING_SOON` | 404 | The customer surface this request is on is coming soon: its owner has not opened it yet. Every public door of it (its host, its `/apps/…/customer/` mount, its pay pages) answers the server's coming-soon page to a browser and this code to anything else; the public API answers it to every request but `/public/legal`. A staff preview (from Studio's "Preview the site") passes. Inbound payment webhooks and the mail door stay open. | `surface` |
+| `SURFACE_SIGN_IN_REQUIRED` | 401 | The customer surface is open to signed-in customers (or to a group), and the request has no verified session opened on this surface. Show the sign-in. | `surface` |
+| `SURFACE_ELSEWHERE` | 409 | `POST /public/claim/link/verify` with a sign-in link, or its code, for another customer surface of this install, used on this surface's address. Nothing was spent and nobody was signed in: open the same link (or type the same code) at `home`, that surface's address. | `surface`, `home` |
+| `SURFACE_INVITE_REFUSED` | 409 | An invitation's link was continued by someone the shop has no customer record of, and the record could not be made in the app's people table (a column it requires, a rule that refused it). The shop's log says why. | none |
+| `SURFACE_NOT_MEMBER` | 403 | The customer surface is open to its invited group, and the signed-in person's address is not on the list. Checked on every request: taking someone off refuses their very next one. | `surface` |
 | `PUBLIC_RATE_LIMITED` | 429 | Over a rate limit, or out of [guesses at a typed code](#a-typed-code). `Retry-After` says when. | none |
 | `PUBLIC_PROOF_REQUIRED` | 403 | The human check is missing, wrong, expired or used, or a batch of creates on an entry that asks for one. | none |
 | `PUBLIC_UPLOAD_REFUSED` | 413, 415, 429, 507, 400 | A guest's file was not taken: too big, not a kind the column takes by its bytes, the address's day spent, no room left for guests' files, or no upload into that column. | `reason`: `too-big`, `kind`, `cap`, `quota`, `column` |
@@ -84,6 +90,8 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `PUBLIC_TOO_EARLY` | 409 | The guest's own row is not yet inside the window its change needs. | `at`, `from` |
 | `PUBLIC_TOO_LATE` | 409 | Too close to the time for this change online. | `at` when known |
 | `PUBLIC_PRICE_CHANGED` | 409 | The write came to another price than the one the guest was shown. Nothing was written. | `total`, `lines` |
+| `LEGAL_VERSION_MOVED` | 409 | The legal texts version an order sent is not one the install takes now: texts were published while the page was open. Nothing was written. Read the texts again, show them, and let the customer press again. | `latest` |
+| `LEGAL_VERSION_FIXED` | 409 | A change that names another legal texts version than the one the row was placed under: by anybody but the customer, or (from 0.3.89) by the customer to an older version. | `column` |
 | `PUBLIC_LIMIT_REACHED` | 409 | As many as may be made online have been made. See [below](#limits-reached). | none |
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
@@ -565,8 +573,8 @@ for it. The `question` names what was refused:
 | `aiBaseUrl` | An AI address of the person's own, typed, tested or saved | `trial-mode`, `operator-ai-only` |
 | `customAiProviders` | The OpenAI-compatible and Ollama providers, and Adminium's managed AI | `trial-mode`, `operator-ai-only` |
 | `customerScreensOnOperatorAi` | A customer side, Start with an app or pictures on an app with public screens, in a session on the AI that comes with the installation | `operator-ai-scope` |
-| `packageUploads` | Uploading an add-on or an app (`/add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`) | `trial-mode`, `hosted-mode` |
-| `designerUploads` | A site template zip, a style of one's own, a hand save from the Code tab | `trial-mode`, `hosted-mode` |
+| `packageUploads` | Uploading an add-on or an app (`/add-ons/upload`, `/apps/upload`, `/apps/upload-workspace`), unless the operator checks every upload (`ADMINIUM_PACKAGE_REVIEW=operator`) | `trial-mode`, `hosted-mode` |
+| `designerUploads` | An HTML site zip, a style of one's own, a hand save from the Code tab | `trial-mode`, `hosted-mode` |
 | `ownBuilds` | **Start with an app**, an app's own build command, the phone app's build | `trial-mode`, `hosted-mode` |
 | `designerCode`, `requestPackage` | The Designer writing server code or tests, or adding an npm package: refused inside its turn with fixed words | `trial-mode`, `hosted-mode` |
 | `payPages`, `paymentWebhooks` | A pay page, and a payment service's webhook, however the address is spelt | `trial-mode` |
@@ -584,6 +592,22 @@ switch a feature off without a request to refuse.
 
 The dashboard shows each of these choices disabled with the operator's reason before anybody
 tries.
+
+### Uploads the operator checks
+
+With [`ADMINIUM_PACKAGE_REVIEW=operator`](/self-hosting/env-vars/#adminium_package_review), a
+package uploaded by hand is held until the server's operator has checked its bytes
+([how it works](/self-hosting/for-other-people/#uploads-the-operator-checks)):
+
+| Code | Status | When | details |
+|---|---|---|---|
+| `SERVER_CODE_NOT_ALLOWED` | 403 | Under trial mode or the hosted profile, an uploaded package with a part that would run on the server: a provider's server half, an event's server half, or code that decides inside a save. Refused once its manifest is read; nothing is kept | `question` (`serverCodeUploads`), `reason` (`trial-mode`, `hosted-mode`), `parts` (each `provider:<contract>`, `decides:<contract>` or `event:<name>`) |
+| `UPLOAD_LIMIT_REACHED` | 429 | The installation's uploads of the last 24 hours are used (`ADMINIUM_PACKAGE_UPLOADS_PER_DAY`, 10 by default) | `limit`, `retryAfter` (seconds) |
+| `PACKAGE_UNDER_REVIEW` | 409 | Installing or updating to a version the operator has not passed yet, or has refused. The version that is installed stays live | `kind` (`add-on`, `app`), `key`, `version`, `state` (`pending`, `refused`, `unreviewed`), `reason` (the operator's words on a refusal, or null) |
+
+An upload of other bytes under a version that is installed is `409` `CONFLICT` with
+`details.reason: "VERSION_INSTALLED"`: give the new package a new version, so the installed one
+stays live while it is checked.
 
 ## Codes met outside a request
 
@@ -618,6 +642,22 @@ sends. The other sentences are in [app emails](/guides/apps/emails/#sending).
 | `REQUIRED_APP_VERSION` | The required app is here at a version outside the range the file asks for. Update it first. |
 | `REQUIRED_APP_TABLE` | The file uses a table of the required app that the required app does not keep on this database. |
 
+### An app's public access warnings
+
+The same check lists, in `publicAccess.warnings`, what would stop the app's public access working
+though the install goes ahead. Each has a `code` and an English `message`; Studio words them itself.
+
+| Code | Meaning |
+|---|---|
+| `PUBLIC_API_OFF` | The public API is switched off, so the app's endpoints answer nothing until it is on. |
+| `ORIGIN_SELF_MISSING` | The allowed origins do not include `self`, so the app's own pages on this server cannot call them. |
+| `NO_TIME_ZONE` | The database has no time zone, which the public API needs for dates and times. |
+| `NO_CURRENCY` | The database has no currency, so the app's money shows in US dollars. |
+| `NO_EMAIL` | Email is not set up, so guests are not sent a confirmation. |
+| `NO_EMAIL_SIGN_IN` | Email is not set up, so nobody can be sent a sign-in link. |
+| `NO_PUBLIC_ADDRESS` | The app has no public address a sign-in link could point at. |
+| `NO_EMAIL_CONFIRM` | A tick of the app waits for a click in an e-mail ([`consent.confirm`](/reference/manifest/#a-tick-confirmed-by-e-mail-double-opt-in)), and this server cannot send that e-mail yet: no mail server, or the page its link opens could not open (no public address, one that is not `https` or not reachable from the internet, network features off, the desktop app). `reason` says which (`no-mail-server`, `not-set`, `not-https`, `this-computer`, `private-network`, `dot-local`, `network-off`, `desktop`). Nobody is signed up until it can. |
+
 ### Uploading, installing and updating an app
 
 The app routes (`/api/v1/apps/upload`, `/apps/plan`, `/apps/install`, `/apps/:key/update`) answer
@@ -650,6 +690,42 @@ these refusals with the staff envelope. A refusal said in `details.reason` comes
 | `409` | `CONNECTION_HAS_INSTALLS` | A database connection cannot be deleted while an app is installed on it: "Remove Invoices & Receipts from kiln first." Uninstall the app from it first. |
 | `409` | `CONFLICT`, `details.reason: "INSTALL_OWNS_DATABASE"` | The app's own staff screens, or a later copy's, were given the database another copy of the app is installed on. That copy reads it already. In `PUT /surfaces/instances` the same refusal is a `422` issue with code `INSTALL_OWNS_DATABASE`. |
 | `409` | `CONFLICT`, `details.reason: "INSTANCE_IS_AN_INSTALL"` | An extra instance asked to be adopted as a copy (`/apps/:key/instances/:slug/adopt`) is one already. |
+
+### Customer surfaces
+
+`PUT /surfaces/{appKey}/customer-surfaces` saves an install's customer surfaces whole and answers
+`422` `VALIDATION_FAILED` with `details.issues`, each with one of these codes:
+
+| Issue code | When |
+|---|---|
+| `main_surface_required` | The list leaves out surface one (`main`). It is always there. |
+| `SURFACE_IN_USE` | A surface left out still has a domain. Move or remove its domains first. |
+| `invalid_surface_id` | An id that is not a letter, then lower-case letters, digits and single hyphens (at most 32). |
+| `duplicate_surface` | The same id twice. |
+| `surface_name_required` | A surface other than `main` with no name. |
+| `unknown_skin` | A skin package that is not attached to this install. |
+| `too_many_surfaces` | More than eight surfaces on one install. |
+| `soon_and_closed` | A surface sent both closed (`open: false`) and coming soon (`soon`). It is one or the other. |
+| `soon_message_too_long` | A coming-soon message longer than 280 characters. |
+| `soon_day_invalid` | A coming-soon opening day that is not a day written `YYYY-MM-DD`. |
+
+`PUT /surfaces/domains` adds three issue codes for a domain's surface: `unknown_customer_surface`
+(the install has no such surface), `surface_on_staff` (a staff side has no surfaces and no
+primary) and `two_primaries` (two hosts marked primary for one surface).
+
+| Status | Code | When |
+|---|---|---|
+| `404` | `NOT_FOUND` | The app is not installed under that address, or has no such surface, or the member is not on that surface's list. |
+| `503` | `SURFACE_INVITES_UNAVAILABLE` | This server cannot key an invited address (no secret configured for it). |
+| `403` | `FORBIDDEN`, `details.reason: "NO_STAFF_ACCESS"` | `POST /surfaces/{appKey}/customer-surfaces/{surface}/preview` by someone not signed in here, or who does not hold the app's staff access (`app:<address>:staff`). |
+| `409` | `SURFACE_NOT_COMING_SOON` | A preview asked of a surface that is live or closed: open it as any visitor would. |
+| `409` | `SURFACE_HAS_NO_ADDRESS` | A preview asked of a surface other than `main` that has no domain yet. |
+
+An invite answers `200` with `mail`: `sent`; `held` (three invitations to that address in fifteen
+minutes, or ten in a day: it is on the list, no e-mail went); `no-key` (the app's public access is
+not allowed); `no-sign-in` (the app does not sign customers in by e-mail); `no-address` (the
+surface has no domain, and for surface one no public address is set); or `no-mail` (e-mail is not
+set up).
 
 ### The app's page
 
@@ -696,6 +772,32 @@ editable here) answer with `details.reason`:
 | `422` | `FROM_FOLDER` | The app already comes from the project folder. |
 
 Once an app is editable here, an upload of its key is refused with `details.reason: "KEY_IN_PROJECT"`.
+
+### Your own copy of an app
+
+`POST /api/v1/apps/:key/fork` and `POST /api/v1/apps/:key/fork/customer-build` (from 0.3.83, see
+[Your own copy of an app](/guides/your-own-copy/)) refuse before anything is written. `GET /apps/:key/fork`
+says the same reasons in `offer.app.reason` and `offer.customer.reason`.
+
+| Status | Code | When |
+|---|---|---|
+| `403` | `OFF_BY_OPERATOR`, `details.question: "ownBuilds"` | Trial mode, the hosted profile, or an operator who switched own builds off. The build upload also asks `packageUploads`. |
+| `403` | `FORBIDDEN`, `details.reason: "FORK_SUPER_ADMIN"` | Only a Super Admin makes an own copy or uploads its build. |
+| `409` | `CONFLICT`, `details.reason: "FORK_SEVERAL_INSTALLS"` | The app is installed on more than one database (`details.installs`). An own copy runs on one: remove the others first. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_OWN_APP"` | The app is yours already: it runs from the project folder, or you made it. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_NO_CUSTOMER_SIDE"` | A copy of the customer screens of an app that has none. |
+| `409` | `CONFLICT`, `details.reason: "FORK_UNFINISHED"` | The install, or an update of it, stopped part way. Finish it first. |
+| `409` | `CONFLICT`, `details.reason: "ALREADY_FORKED"` | That kind of copy (`details.kind`) is made already. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_NAME_MISMATCH"` | `confirm` is not the app's name. |
+| `409` | `CONFLICT`, `details.reason: "FORK_NOT_MADE"` | A build was uploaded before the customer screens were made your own. |
+| `422` | `VALIDATION_FAILED`, `details.reason: "FORK_BUILD_REFUSED"` | The build was not taken. `details.problem` says why, with `details.path` for a file: `OUTSIDE_SIDE` (not under `customer/`), `HIDDEN_FILE`, `DEPENDENCIES` (`node_modules`), `FILE_TYPE` (not a file a browser loads), `NO_INDEX` (no `customer/index.html`), `NOT_A_BUILD` (no `customer/` at all, or an empty body), or one of the package reader's own (`NOT_GZIP`, `COMPRESSED_TOO_LARGE`, `UNCOMPRESSED_TOO_LARGE`, `PATH_TRAVERSAL`, `FORBIDDEN_ENTRY_TYPE`…). |
+
+Once the whole app is your own copy, the app routes refuse what would put the publisher's app back:
+
+| Status | Code | When |
+|---|---|---|
+| `422` | `VALIDATION_FAILED`, `details.reason: "PUBLISHER_CHANGED"` | An upload, install or update of the publisher's file over your copy. Your own file (publisher `local`) goes over it. The publisher's file of exactly the version you run is taken only to put back files the server lost. |
+| `409` | `CONFLICT`, `details.reason: "FORKED"` | A download from the catalogue (`/apps/download`), or an install of the app on another database (with either kind of copy). |
 
 ### Workspace files
 

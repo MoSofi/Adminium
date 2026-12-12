@@ -39,8 +39,8 @@ import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './loo
 import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { pageConfigIssues } from './page-config.js';
-import { emailTemplateSchema, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
-import { CHAT_KEY, FORMS_KEY, chatKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
+import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
+import { CHAT_KEY, FORMS_KEY, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
@@ -65,6 +65,7 @@ import {
 } from './refs.js';
 import { compareSemver, parseSemverRange } from './semver.js';
 import { appIconSchema, pageEnvelopeFieldSchema, pageViewsSchema, provenanceSchema, savedAppIssues } from './saved-apps.js';
+import { remixSchema } from './remix.js';
 import { appsBlockSchema, requiredAppIssues } from './app-requires.js';
 import { instanceIssues, instanceSchema } from './instance.js';
 import { assistantIssues, type AssistantTableShape } from './assistant.js';
@@ -76,10 +77,12 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
+import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
 import { expireIssues, expireSchema } from './expire.js';
+import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
 import { changeGuardIssues, changeGuardsSchema } from './change-guards.js';
@@ -145,6 +148,14 @@ export const FIRST_PARTY_PUBLISHER_ID = 'adminium';
  * only where the caller says so, and only for an app.
  */
 export const LOCAL_PUBLISHER_ID = 'local';
+
+/**
+ * The key prefix of a package made on this install and put there from a file.
+ * An uploaded add-on carries the publisher `local` and a key that starts with
+ * this, so no upload can take a catalogue add-on's key; the prefix belongs to
+ * the publisher `local` alone, and a catalogue never delivers it.
+ */
+export const LOCAL_KEY_PREFIX = 'local-';
 
 export const publisherSchema = z
   .object({
@@ -939,6 +950,12 @@ export const columnRulesSchema = z
      */
     addOnLink: addOnTableSchema.optional(),
     /**
+     * The legal texts a row (an order) was placed under: the browser writes
+     * the version it showed, Adminium keeps that version's id, once (see
+     * `legalVersionRuleSchema` in `legal.ts`).
+     */
+    legalVersion: legalVersionRuleSchema.optional(),
+    /**
      * A text column that holds a table's stored name (`<maker>:<table>`, or
      * the table's own name when no app made it). Adminium rewrites it when
      * the table is renamed.
@@ -1381,6 +1398,8 @@ export const requiredTableSchema = z
     expire: expireSchema.optional(),
     /** Who holds a row of value, and when it stops being worth anything: what "delete my details" keeps and for how long (see `holders.ts`). */
     holders: holdersSchema.optional(),
+    /** Columns the app no longer declares, kept in the table: made optional, and turned into links, by the update that brings them (see `retired.ts`). */
+    retired: retiredSchema.optional(),
   })
   .strict()
   .refine(
@@ -1860,6 +1879,16 @@ export const frontendSchema = z
       .optional(),
     /** The screens of a customer side a listed website may show in a frame (`embed.ts`). */
     embed: frontendEmbedSchema.optional(),
+    /**
+     * The skin contract a CUSTOMER side's build speaks: a shop's
+     * own skin package written for this contract's major, at this minor or
+     * lower, can dress it. The build carries the contract's data beside its
+     * index as `skin-contract.json`.
+     */
+    skin: z
+      .object({ contract: z.string().regex(/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/, 'a contract version, major.minor') })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -2634,6 +2663,30 @@ export function appReferenceIssues(
         if (typeof column.maxLength === 'number' && column.maxLength < 43) out.push({ path: here('retryKey'), message: 'a retry key is kept as 43 letters, so maxLength is at least 43' });
         if (table.columns.some((other) => other !== column && other.rules?.retryKey === true)) out.push({ path: here('retryKey'), message: `"${table.ref}" keeps its retry key in one column` });
       }
+      const legalVersion = legalVersionColumns(rules.legalVersion);
+      if (legalVersion !== null) {
+        // The id of a version of the install's legal texts, kept once by Adminium from the number the customer was shown.
+        if (column.type !== 'text') out.push({ path: here('legalVersion'), message: 'the legal texts an order was placed under are kept as a version\'s id, in text' });
+        if (column.nullable !== true) out.push({ path: here('legalVersion'), message: 'an order placed while no legal texts are published keeps none, so the column is nullable' });
+        if (typeof column.maxLength === 'number' && column.maxLength < LEGAL_VERSION_ID_LENGTH) out.push({ path: here('legalVersion'), message: `a version's id is ${String(LEGAL_VERSION_ID_LENGTH)} characters, so maxLength is at least ${String(LEGAL_VERSION_ID_LENGTH)}` });
+        if (deciders.length > 0 || rules.addOnLink !== undefined || column.references !== undefined) out.push({ path: here('legalVersion'), message: `the legal texts an order was placed under are the customer's and Adminium's, never ${[...deciders, ...(rules.addOnLink === undefined ? [] : ['addOnLink']), ...(column.references === undefined ? [] : ['a foreign key'])].join(', ')}` });
+        if (table.columns.some((other) => other !== column && other.rules?.legalVersion !== undefined)) out.push({ path: here('legalVersion'), message: `"${table.ref}" keeps the legal texts it was placed under in one column` });
+        const side = (ref: string | undefined, name: 'acceptedAt' | 'assumed', type: string, what: string): void => {
+          if (ref === undefined) return;
+          const other = table.columns.find((candidate) => candidate.ref === ref);
+          if (other === undefined) {
+            out.push({ path: here('legalVersion', name), message: `"${table.ref}" has no column "${ref}"` });
+            return;
+          }
+          if (other === column) out.push({ path: here('legalVersion', name), message: `"${ref}" is the version's own column` });
+          if (other.type !== type || other.nullable !== true) out.push({ path: here('legalVersion', name), message: `"${table.ref}.${ref}" is ${what}: a nullable ${type} column` });
+          if (other.rules !== undefined && Object.keys(other.rules).some((rule) => rule !== 'personal')) out.push({ path: here('legalVersion', name), message: `"${table.ref}.${ref}" is written by Adminium alone, so it has no rules of its own` });
+          decide(table.ref, ref);
+        };
+        side(legalVersion.acceptedAt, 'acceptedAt', 'timestamptz', 'when the customer accepted the texts');
+        side(legalVersion.assumed, 'assumed', 'bool', 'whether the version was taken for the customer');
+        if (legalVersion.acceptedAt !== undefined && legalVersion.acceptedAt === legalVersion.assumed) out.push({ path: here('legalVersion', 'assumed'), message: 'the moment and the mark are two columns' });
+      }
       if (rules.normalize !== undefined && column.type !== 'text') {
         out.push({ path: here('normalize'), message: 'only text is stored trimmed or in lower case' });
       }
@@ -3407,6 +3460,7 @@ export function appReferenceIssues(
       mailsOnCreate: (table) => (m.outbox?.producers ?? []).some((producer) => 'onCreate' in producer && producer.onCreate.table === table),
       publicKeys: m.publicKeys,
       chatReserved: chatKeyReserved(m),
+      siteReserved: siteKeyReserved(m),
       roles: m.roles ?? [],
       outbox: m.outbox,
     }),
@@ -4151,7 +4205,7 @@ const installBlocksShape = {
   /** The emails: an outbox table and what queues rows in it (see `outbox.ts`). */
   outbox: outboxSchema.optional(),
   /** The templates the outbox sends, in each language shipped. */
-  emailTemplates: z.array(emailTemplateSchema).max(32).optional(),
+  emailTemplates: z.array(emailTemplateSchema).max(64).optional(),
   sampleData: sampleDataSchema.optional(),
   /** Document profiles on the manifest's own tables, drawn by an add-on (see `documents.ts`). */
   documents: z.array(appDocumentSchema).max(16).optional(),
@@ -4208,6 +4262,8 @@ export const appManifestSchema = z
     people: peopleSchema.optional(),
     /** Where the app keeps what a carrier needs of an order (see `shipping.ts`). Without it, no real carrier is called for this app. */
     shipping: shippingSchema.optional(),
+    /** The legal texts the app shows, kept by Adminium per install, and where its settings name the business (see `legal.ts`). */
+    legal: legalSchema.optional(),
     /** The table of the app's own staff, and which account each row is (see `staff-accounts.ts`). */
     staffAccounts: staffAccountsSchema.optional(),
     /** How one file builds each of those people's rows (see `person-import.ts`). */
@@ -4216,6 +4272,8 @@ export const appManifestSchema = z
     recordClasses: recordClassesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
+    /** The site template a remix was copied from: its credit, kept in its files (see `remix.ts`). */
+    remix: remixSchema.optional(),
     /** A self-made app's icon, a lucide name (see `saved-apps.ts`). */
     icon: appIconSchema.optional(),
     /** The other apps a self-made app needs on its database (see `app-requires.ts`). */
@@ -4232,6 +4290,10 @@ export const appManifestSchema = z
     for (const issue of personImportIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of phoneSideIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of embedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    // A skin dresses what a shopper sees: only a customer side speaks a skin contract.
+    (m.frontends ?? []).forEach((frontend, i) => {
+      if (frontend.skin !== undefined && frontend.side !== 'customer') ctx.addIssue({ code: 'custom', message: 'only a customer side speaks a skin contract', path: ['frontends', i, 'skin'] });
+    });
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4239,6 +4301,11 @@ export const appManifestSchema = z
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of legalIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of legalVersionEntryIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    (m.emailTemplates ?? []).forEach((template, t) => {
+      for (const issue of mustCarryIssues(template, ['emailTemplates', t])) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    });
     for (const issue of textTemplateIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of outboxTextIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicTextConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4247,6 +4314,7 @@ export const appManifestSchema = z
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     }
     for (const issue of appSeedIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of retiredIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of requiredAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of instanceIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4319,6 +4387,7 @@ export const addOnManifestSchema = z
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // From its floor on, an add-on's foreign keys name its own tables only; older manifests keep pointing at the database's.
     for (const issue of hostReferenceIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of retiredIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // Add-ons released before the floor keep the page refs they shipped with.
     if (m.pages !== undefined || compareSemver(m.compatibility.minAdminiumVersion, ADD_ON_INSTALL_FLOOR) >= 0) {
       for (const issue of addOnPageRefIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4407,7 +4476,7 @@ function installFloorIssues(m: { compatibility: { minAdminiumVersion: string } }
   if (compareSemver(floor, newest) >= 0) return [];
   return installFloorWords(m).flatMap((found) => {
     // Below its floor `chat` is an ordinary key name, as it was when the manifest was written: no word of the chat's.
-    if (found.word === 'publicAccess.chat') return [];
+    if (found.word === 'publicAccess.chat' || found.word === 'publicAccess.site') return [];
     const needs = WORD_FLOORS[found.word] ?? ADD_ON_INSTALL_FLOOR;
     if (compareSemver(floor, needs) >= 0) return [];
     return [
@@ -4676,6 +4745,43 @@ export function chatEntriesOf(m: Manifest): ChatEntry[] {
   return entriesUnder(m, CHAT_KEY).map(({ source: _source, textConsent: _boxes, ...entry }) => entry);
 }
 
+/** One table an app opens to its site: the entry under the key `site`, as the site door reads it. */
+export interface SiteEntry {
+  /** The table, which is also the entry's name in the site's document. */
+  table: string;
+  select: string[];
+  filters: NonNullable<PublicAccess['filters']>;
+  orderable: string[];
+  filterable: NonNullable<PublicAccess['filterable']>;
+  searchable: string[];
+  pagination: PublicAccess['pagination'];
+  pictures: string[];
+  requireSetting: PublicAccess['requireSetting'];
+}
+
+/**
+ * The tables an app opens to its site, each with what it shows: the entries
+ * under the reserved key `site`. Empty for a manifest that opens none, or
+ * whose floor is older than the release that reserved `site`. The site door
+ * reads these and nothing else.
+ */
+export function siteEntriesOf(m: Manifest): SiteEntry[] {
+  if (!siteKeyReserved(m)) return [];
+  return (m.publicAccess ?? [])
+    .filter((entry) => entry.key === SITE_KEY)
+    .map((entry) => ({
+      table: entry.table,
+      select: [...(entry.select ?? [])],
+      filters: structuredClone(entry.filters ?? []),
+      orderable: [...(entry.orderable ?? [])],
+      filterable: structuredClone(entry.filterable ?? []),
+      searchable: [...(entry.searchable ?? [])],
+      pagination: entry.pagination === undefined ? undefined : { ...entry.pagination },
+      pictures: [...(entry.pictures ?? [])],
+      requireSetting: entry.requireSetting,
+    }));
+}
+
 /** The entries under one reserved key, as the door that writes through them reads them. */
 function entriesUnder(m: Manifest, key: typeof FORMS_KEY | typeof CHAT_KEY): FormsEntry[] {
   const entries = (m.publicAccess ?? []).filter((entry) => entry.key === key);
@@ -4728,6 +4834,18 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
 
   // `addOn.ledgers` is typed loosely in the contracts package (it cannot see these words); it is checked in full here.
   const ledgers = m.addOn.ledgers === undefined ? [] : parsedLedgers(m.addOn.ledgers, out);
+  // A posting writes inside another row's save, where an order's legal texts version cannot be judged.
+  ledgers.forEach((ledger, l) => {
+    const written: { ref: string; path: (string | number)[] }[] = [
+      { ref: ledger.receipts, path: ['addOn', 'ledgers', l, 'receipts'] },
+      ...Object.keys(ledger.writes).map((name) => ({ ref: name, path: ['addOn', 'ledgers', l, 'writes', name] })),
+    ];
+    for (const { ref, path } of written) {
+      if ((byRef.get(ref)?.columns ?? []).some((column) => column.rules?.legalVersion !== undefined)) {
+        out.push({ path, message: `"${ref}" ${LEGAL_VERSION_WRITTEN_ALONE}: a ledger's postings cannot write it` });
+      }
+    }
+  });
   out.push(...appReferenceIssues({ ...m, requiredSchema: m.requiredSchema ?? { tables: [] }, ledgers, codePages: (m.addOn.pages ?? []).map((page) => page.ref) }));
   if (m.pages !== undefined) out.push(...pageCalendarIssues(m.pages, tableIndex(tables)), ...pageBoardIssues(m.pages, tableIndex(tables)), ...pageConfigIssues(m.pages, tableIndex(tables)));
 
@@ -5038,6 +5156,7 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
     if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
     if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes('leave:@:report')) out.push({ path: ['roles', r, 'permissions'], message: '"leave:@:report" is given by an app\'s role, never an add-on\'s' });
+    if ((role.permissions ?? []).includes(LEGAL_EDIT_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${LEGAL_EDIT_GRANT}" is given by an app's role, never an add-on's` });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];
       const [resource, ref, action] = grant.split(':');

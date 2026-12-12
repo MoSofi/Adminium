@@ -50,6 +50,13 @@ const MENU_KEYS = [
   'update.error.title',
   'update.error.detail',
   'update.downloadFailed.title',
+  // The question an `adminium://` template link asks.
+  'remix.title',
+  'remix.detail',
+  'remix.yes',
+  'remix.no',
+  'remix.failed',
+  'remix.openProject',
 ].sort();
 
 afterEach(() => {
@@ -74,6 +81,7 @@ describe('resolveMenuLabels', () => {
     expect(labels['help.checkForUpdates']).toBe('Check for Updates…');
     // The shell fills the placeholders, so they cross as written.
     expect(labels['update.available.title']).toBe('Adminium {version} is available');
+    expect(labels['remix.title']).toBe('Remix {template} by {author}?');
   });
 });
 

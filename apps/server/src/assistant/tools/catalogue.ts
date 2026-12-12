@@ -3,10 +3,13 @@
  * The closed tool catalogue.
  *
  * Every tool the assistant will ever call is in this list, and every one of
- * them READS. There is no create, update, send or delete here and there is no
- * mechanism for adding one at runtime: the model's terminal move is a drafted
- * document, and the writing happens later, when a person clicks Save and the
- * page's own code runs under the page's own grant.
+ * them READS but the board tools (`boards.ts`). There is no send
+ * or delete of a row here and no mechanism for adding a tool at runtime: on
+ * every other page the model's terminal move is a drafted document, and the
+ * writing happens later, when a person clicks Save and the page's own code
+ * runs under the page's own grant. A board tool writes a board the person
+ * asking may change, rev-checked, and keeps what it changed so it can be
+ * undone; a page offers them only where they can do that (`boardToolNamesFor`).
  *
  * Which subset a page offers is the context's; whether the row tools are in it
  * at all is the workspace's row-data setting.
@@ -14,6 +17,7 @@
 
 import { listAddOnsTool } from './add-ons.js';
 import { aggregateTool } from './aggregate.js';
+import { BOARD_TOOLS } from './boards.js';
 import { listDocumentsTool, listStartersTool, readDocumentTool } from './documents.js';
 import { readRowsTool, sampleRecordTool } from './rows.js';
 import { rulePartsTool } from './rule-parts.js';
@@ -39,6 +43,7 @@ export const ASSISTANT_TOOLS: Readonly<Record<string, AssistantTool>> = Object.f
       listAddOnsTool,
       whereIsTool,
       rulePartsTool,
+      ...BOARD_TOOLS,
     ].map((tool) => [tool.name, tool]),
   ),
 );

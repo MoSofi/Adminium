@@ -40,6 +40,7 @@ export type AssistantPlaceGuard =
   | 'pages.manage'
   | 'llm.run'
   | 'privacy.manage'
+  | 'translations.manage'
   // The Studio roles, or the key, as `StudioGuard alsoFor="…"` reads it.
   | 'studio|settings.manage'
   // Any of the keys, as `StudioGuard requires={[…]}` reads it.
@@ -75,7 +76,7 @@ export const ASSISTANT_PLACES: readonly AssistantPlace[] = Object.freeze([
   { path: '/settings/team', guard: 'users.manage', name: 'Team', what: 'Invite people, remove them, and choose each person\'s roles.' },
   { path: '/settings/roles', guard: 'roles.manage', name: 'Roles', what: 'What each role may view, create, change and delete, table by table and column by column; who may use the assistant.' },
   { path: '/settings/defaults', guard: 'none', name: 'Global defaults', what: 'Server-wide appearance and language defaults.' },
-  { path: '/settings/translations', guard: 'none', name: 'Languages & translations', what: 'Change any wording in the product, choose which languages people can pick, add a language.' },
+  { path: '/studio/translations', guard: 'translations.manage', name: 'Translations', what: 'Every package\'s words per language: the core, apps, add-ons, skins and the legal kit. Edit a word, approve AI drafts, copy one install\'s words to every install, import and export; the languages people can pick, and adding one.' },
   { path: '/email-templates/do-not-email', guard: 'settings.manage', name: 'Do-not-email list', what: 'The addresses marketing mail never goes to: who unsubscribed, bounced or asked, and adding or removing addresses by hand.' },
   { path: '/studio/privacy/records', guard: 'privacy.records|privacy.manage', name: 'Record keeping', what: 'What is kept and for how long, who is on hold, and who opened whose record.' },
   { path: '/studio/privacy', guard: 'privacy.manage|privacy.people', name: 'Privacy', what: 'The privacy notice address, everything kept about one person (find it, download it, erase the person), and how long things are kept.' },

@@ -179,7 +179,8 @@ export default {
       "daily": "Täglich um {time}",
       "weekly": "Wöchentlich am {day} um {time}",
       "monthly": "Monatlich am {day}. um {time}",
-      "sub": "Auslöser · {event}"
+      "sub": "Auslöser · {event}",
+      "figure": "Wenn {figure} eine Grenze überschreitet"
     },
     "document": {
       "summary": "Erstellt ein Dokument"
@@ -379,11 +380,24 @@ export default {
       "recordCreated": "Ein Datensatz wird angelegt",
       "recordUpdated": "Ein Datensatz wird aktualisiert",
       "recordDeleted": "Ein Datensatz wird gelöscht",
-      "schedule": "Nach Zeitplan"
+      "schedule": "Nach Zeitplan",
+      "figure": "Eine Zahl überschreitet eine Grenze"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "Tabellen durchsuchen…",
-    "tableEmpty": "Keine passende Tabelle"
+    "tableEmpty": "Keine passende Tabelle",
+    "figure": {
+      "board": "Board",
+      "pickBoard": "Board auswählen",
+      "card": "Zahl",
+      "pick": "Zahl auswählen",
+      "none": "Dieses Board hat keine Einzelzahlen",
+      "direction": "Richtung",
+      "above": "über",
+      "below": "unter",
+      "change": "sich ändert um %",
+      "line": "Grenze"
+    }
   },
   "logs": {
     "title": "Ablaufprotokolle",

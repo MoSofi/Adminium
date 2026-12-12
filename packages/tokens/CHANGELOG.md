@@ -1,5 +1,67 @@
 # @adminium/tokens
 
+## 0.4.0-rc.1
+
+No changes in this release.
+
+## 0.4.0-rc.0
+
+No changes in this release.
+
+## 0.3.99
+
+No changes in this release.
+
+## 0.3.98
+
+No changes in this release.
+
+## 0.3.97
+
+No changes in this release.
+
+## 0.3.96
+
+No changes in this release.
+
+## 0.3.95
+
+No changes in this release.
+
+## 0.3.94
+
+No changes in this release.
+
+## 0.3.93
+
+## 0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+## 0.3.92
+
+## 0.3.91
+
+## 0.3.90
+
+## 0.3.89
+
+## 0.3.88
+
+## 0.3.87
+
+## 0.3.86
+
+## 0.3.86-rc.0
+
+## 0.3.85
+
+## 0.3.84
+
+## 0.3.83
+
+## 0.3.82
+
 ## 0.3.81
 
 ## 0.3.80

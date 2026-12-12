@@ -42,6 +42,8 @@ export interface CreatePublicChallengeInput {
   subject: string | null;
   /** A sign-in link's token, as its SHA-256; absent for a code alone. */
   tokenHash?: string | null;
+  /** The customer surface a sign-in link was asked for; absent or null is surface one. */
+  surface?: string | null | undefined;
 }
 
 /** The purpose of an address's count of codes typed today (see `chargeDailyTry`). */
@@ -100,6 +102,7 @@ export function publicChallengesRepo(meta: MetaDb) {
         subject: input.subject,
         clearedAt: null,
         tokenHash: input.tokenHash ?? null,
+        surface: input.surface ?? null,
       };
       await db.transaction().execute(async (trx) => {
         if (input.sessionId !== null) {

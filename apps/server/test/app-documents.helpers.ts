@@ -236,13 +236,13 @@ const PAPER: Record<string, string[]> = { receipt: ['receipt-80mm', 'a4'] };
 
 /** A provider that prints the subject it is given, and counts its draws. */
 export function standInProvider() {
-  const drawn: { kind: string; subject: Record<string, unknown> }[] = [];
+  const drawn: { kind: string; subject: Record<string, unknown>; words?: Readonly<Record<string, string>> }[] = [];
   const module = {
     key: 'invoices',
     kinds: () => Object.keys(KINDS).map((id) => ({ id, formats: ['html'] as const, paper: PAPER[id] ?? ['a4'] })),
     describe: (kind: string) => ({ slots: KINDS[kind] ?? [] }),
-    render: (input: { kind: string; subject: Record<string, unknown> }) => {
-      drawn.push({ kind: input.kind, subject: input.subject });
+    render: (input: { kind: string; subject: Record<string, unknown>; words?: Readonly<Record<string, string>> }) => {
+      drawn.push({ kind: input.kind, subject: input.subject, ...(input.words === undefined ? {} : { words: input.words }) });
       return Promise.resolve([
         {
           format: 'html' as const,

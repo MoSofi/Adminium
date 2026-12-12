@@ -19,7 +19,7 @@ import {
 } from '../src/index.js';
 
 describe('system action key reservation', () => {
-  it('reserves exactly the three remaining deferred-feature keys', () => {
+  it('reserves exactly the remaining deferred-feature keys', () => {
     // `manifests.manage` left this list on 2026-08-29 in the same
     // change that landed the `/api/v1/add-ons` routes enforcing it — which is
     // the rule the list's own docblock states.

@@ -24,6 +24,7 @@
 import {
   ConfigMigrationError,
   configMigrations,
+  descriptorTooNew,
   latestConfigVersion,
   pageEnvelopeSchema,
   pageLayoutSchema,
@@ -45,6 +46,8 @@ export interface ExtractedBindings {
   requests: WidgetDataRequest[];
   /** instanceId → validation message for items whose binding failed Zod. */
   invalid: Map<string, string>;
+  /** Items whose binding a newer build wrote (`descriptorTooNew`): "Update to see this figure", never read. */
+  tooNew: Set<string>;
 }
 
 /**
@@ -136,12 +139,18 @@ export function parsePageDocument(raw: unknown, options: ParsePageOptions = {}):
 export function extractBindings(page: PageEnvelope): ExtractedBindings {
   const requests: WidgetDataRequest[] = [];
   const invalid = new Map<string, string>();
-  if (page.kind !== 'dashboard') return { requests, invalid };
+  const tooNew = new Set<string>();
+  if (page.kind !== 'dashboard') return { requests, invalid, tooNew };
   const layout = pageLayoutSchema.safeParse(page.config['layout']);
-  if (!layout.success) return { requests, invalid };
+  if (!layout.success) return { requests, invalid, tooNew };
   for (const item of layout.data.items) {
-    const binding = item.config['binding'];
+    const binding = item.config['binding'] ?? insightsBindingOf(page, item.widget);
     if (binding === undefined) continue;
+    // Written by a newer build: read here, it would be read without the words this build does not know.
+    if (descriptorTooNew(binding)) {
+      tooNew.add(item.i);
+      continue;
+    }
     const descriptor = queryDescriptorSchema.safeParse(binding);
     if (descriptor.success) {
       requests.push({ instanceId: item.i, descriptor: descriptor.data });
@@ -149,7 +158,17 @@ export function extractBindings(page: PageEnvelope): ExtractedBindings {
       invalid.set(item.i, descriptor.error.issues.map((issue) => issue.message).join('; '));
     }
   }
-  return { requests, invalid };
+  return { requests, invalid, tooNew };
+}
+
+/**
+ * An Insights card bound to nothing reads its own board's lines:
+ * which figures moved most, the server's nightly choice, each read as the
+ * person looking. A card with a binding of its own keeps it.
+ */
+function insightsBindingOf(page: PageEnvelope, widget: string): unknown {
+  if (widget !== 'auto-insights') return undefined;
+  return { v: 2, kind: 'insights', connectionId: page.source.connectionId ?? '', source: { name: '' }, shape: 'record-list', insights: { page: page.id } };
 }
 
 /** Whether the page's layout carries the day control (`toolbar.day`). */

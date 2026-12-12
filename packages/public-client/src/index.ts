@@ -24,6 +24,10 @@
  * the only supported way to turn an API timestamp into a day and a time.
  */
 
+import { gateOfCode, type Gate } from './gate.js';
+
+export type { Gate } from './gate.js';
+
 /* --------------------------------------------------------------- errors */
 
 /**
@@ -153,10 +157,58 @@ export const PUBLIC_ERROR_CODES = [
   'APP_DISABLED',
   'SURFACE_OFF',
   /**
+   * The customer surface this page is on is switched off, or its address
+   * names one the shop no longer has (403). Draw "this shop is closed" with
+   * the legal pages: only the entries the app keeps open on every surface
+   * answer there. `params.surface` names it.
+   */
+  'SURFACE_CLOSED',
+  /**
+   * The customer surface is coming soon (404): its owner has not opened it
+   * yet, and every visitor is shown the server's own coming-soon page. Only
+   * the legal texts answer, and the owner's preview. `params.surface` names it.
+   */
+  'SURFACE_COMING_SOON',
+  /**
+   * The customer surface is open to signed-in customers (or to a group), and
+   * this page holds no signed-in session opened on it (401). Show the
+   * sign-in. `params.surface` names it.
+   */
+  'SURFACE_SIGN_IN_REQUIRED',
+  /**
+   * The customer surface is open to its invited customers, and the signed-in
+   * person is not on its list (403): "ask the shop to invite you".
+   * `params.surface` names it.
+   */
+  'SURFACE_NOT_MEMBER',
+  /**
+   * `openLink` (or `verifyLinkCode`) with a sign-in link, or its code, for
+   * another customer surface of this shop, on this page's address (409).
+   * Nothing was spent and nobody signed in: `error.elsewhere` says where it
+   * opens; send the page to `<home>/c#<token>`, the same link (or to `home`,
+   * to type the same code there).
+   */
+  'SURFACE_ELSEWHERE',
+  /** An invitation's customer record could not be made (409): the shop's log says why. */
+  'SURFACE_INVITE_REFUSED',
+  /**
    * A sign-in link (or a shared link) that cannot open anything any more: used,
    * expired, stopped or taken back (410). Offer "Email me a new link".
    */
   'LINK_EXPIRED',
+  /** A customer's review: the row was reviewed already (409). */
+  'PUBLIC_REVIEW_DONE',
+  /** A customer's review: the row cannot be reviewed yet, an order not shipped (409). */
+  'PUBLIC_REVIEW_NOT_YET',
+  /**
+   * The legal texts version an order sent is not one this install takes now
+   * (409): someone published new texts while the page was open.
+   * `error.legalVersionMoved.latest` is the newest number: read the texts
+   * again (`legal()`), show them, and ask for the order again.
+   */
+  'LEGAL_VERSION_MOVED',
+  /** The legal texts an order was placed under are written once (409): a change naming another version. */
+  'LEGAL_VERSION_FIXED',
   /** Not from the server: the network never answered. */
   'PUBLIC_NETWORK_UNAVAILABLE',
 ] as const;
@@ -273,6 +325,29 @@ export class PublicApiError extends Error {
       ...(Array.isArray(path) ? { path: path as (string | number)[] } : {}),
       ...(typeof column === 'string' ? { column } : {}),
     };
+  }
+
+  /**
+   * On a `SURFACE_ELSEWHERE` refusal of `openLink` or `verifyLinkCode`, the
+   * customer surface the link opens on and its address (`home`, an origin
+   * with any path, no trailing `/`): the page goes to `<home>/c#<token>`, or
+   * to `home` for the code to be typed there. Null on any other.
+   */
+  get elsewhere(): LinkElsewhere | null {
+    if (this.code !== 'SURFACE_ELSEWHERE') return null;
+    const { surface, home } = this.params;
+    return typeof surface === 'string' && typeof home === 'string' && home !== '' ? { surface, home } : null;
+  }
+
+  /**
+   * On a `LEGAL_VERSION_MOVED` refusal, the newest version's number (`latest`,
+   * null when the server named none): read the texts again with `legal()`,
+   * show them, and send that number with the order. Null on any other code.
+   */
+  get legalVersionMoved(): { latest: number | null } | null {
+    if (this.code !== 'LEGAL_VERSION_MOVED') return null;
+    const { latest } = this.params;
+    return { latest: typeof latest === 'number' && Number.isSafeInteger(latest) ? latest : null };
   }
 
   /** On a `PUBLIC_TOO_EARLY` refusal, the times it carries; null on any other. */
@@ -614,6 +689,55 @@ export interface PublicRefConfig {
   pictures?: string[];
   /** File columns of product assets (models, fonts, SVG pieces) any visitor's browser may load: `assetUrls` builds their addresses. */
   assets?: string[];
+  /**
+   * Answers on every customer surface of the app, a closed one too (its legal
+   * pages, "Cancel a contract"). On a closed surface the config names only
+   * these refs.
+   */
+  everySurface?: true;
+}
+
+/** The kinds of legal text an install keeps with Adminium. */
+export type PublicLegalKind = 'legal_notice' | 'privacy' | 'terms' | 'withdrawal_info';
+
+/**
+ * Where this key's install keeps its legal texts (`config().legal`): whose
+ * they are (`scope`, the install), the newest version's number (null while
+ * nothing is published), and, by ref, the column a create sends the number
+ * it showed in. Send a number only to a ref named in `legalVersion`: one
+ * customer build serves every install of the app, and an install on an
+ * older version of the app takes none.
+ */
+export interface PublicLegalConfig {
+  scope: string;
+  version: number | null;
+  legalVersion?: Record<string, string>;
+}
+
+/** The business the customers deal with, as the install's legal texts name it. Every field is optional. */
+export interface PublicLegalIdentity {
+  name?: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+  representative?: string;
+  vatId?: string;
+  register?: string;
+  profession?: { title?: string; chamber?: string; state?: string; rulesUrl?: string };
+}
+
+/**
+ * The install's legal texts as its customers read them (`legal()`): one
+ * published version, its texts by kind (`source`: written for this install,
+ * or the server's own), and the business. `version` null and no texts while
+ * nothing is published.
+ */
+export interface PublicLegalTexts {
+  version: number | null;
+  /** When the version was published (ISO); null with no version. */
+  publishedAt: string | null;
+  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server' }>>;
+  identity: PublicLegalIdentity | null;
 }
 
 export interface PublicConfig {
@@ -638,6 +762,8 @@ export interface PublicConfig {
   pictures?: string;
   /** Where this key's product assets are asked for (`assetUrls` builds their addresses); absent when it serves none. Needs Adminium 0.3.43. */
   assets?: string;
+  /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface, and from servers before 0.3.98. */
+  door?: string;
   claim: {
     /**
      * `email-link`: the person asks for a link by address (`requestLink`), and
@@ -664,6 +790,8 @@ export interface PublicConfig {
    * working against one. Treat absent as "not offered".
    */
   documents?: { create: boolean };
+  /** Where this key's install keeps its legal texts; absent for an app that keeps none with Adminium, and from servers before 0.3.86. */
+  legal?: PublicLegalConfig;
   refs: Record<string, PublicRefConfig>;
 }
 
@@ -748,6 +876,14 @@ export interface PublicClientOptions {
    * (`forgotten`). The client has already dropped it; the page says so.
    */
   onSessionEnded?: (reason: SessionEnded) => void;
+  /**
+   * Called when the server refuses a request for the customer surface's own
+   * reason (`SURFACE_SIGN_IN_REQUIRED`, `SURFACE_NOT_MEMBER`,
+   * `SURFACE_CLOSED`), with the gate it draws, before the error is thrown:
+   * the page moves its gate once, wherever the request came from. Hand it a
+   * gate's `refused` (`@adminiumjs/public-client/gate`). From 0.3.91.
+   */
+  onSurfaceRefused?: (gate: Gate) => void;
   /**
    * A session this page kept from before a reload (what `session()` handed
    * it), held from the start as if it had just been opened. One already past
@@ -1034,6 +1170,32 @@ export interface LinkRequested {
 }
 
 /**
+ * A sign-in link opened: the session the client now holds is a session on
+ * `surface` (the customer surface the link was asked on; `main` is surface
+ * one). `home` is that surface's address when the server names one the page
+ * is not on; null otherwise.
+ */
+export interface LinkOpened {
+  surface: string;
+  home: string | null;
+}
+
+/** The session a page holds, as the server knows it: `signedInAs()`. */
+export interface SignedInAs {
+  level: ClaimLevel;
+  /** The customer surface it was opened on; `main` is surface one. */
+  surface: string;
+  /** The address the session proved; null where it proved none. */
+  email: string | null;
+}
+
+/** Where a sign-in link for another customer surface opens: `PublicApiError.elsewhere`. */
+export interface LinkElsewhere {
+  surface: string;
+  home: string;
+}
+
+/**
  * What a sign-in link's page reads from `location.hash`: the token, and where
  * to go once signed in — a path under the app, never a URL.
  */
@@ -1069,9 +1231,149 @@ export interface ForgetMeResult {
   giftsNotLinked: boolean;
 }
 
+/** What a visitor is asked about, grouped as the visit banner asks: measuring, being remembered, linking to an account. */
+export type VisitGroup = 'measure' | 'remember' | 'link';
+
+/** A visitor's answer for each group they answered. */
+export type VisitAnswers = Partial<Record<VisitGroup, 'yes' | 'no'>>;
+
+/**
+ * The visit banner's words, in the language asked for: the server's (the same
+ * ones its own pages use), never the app's. `{list}` in `withYes` and `{date}`
+ * in `yesSince` are filled in by whoever draws them.
+ */
+export interface VisitBannerWords {
+  title: string;
+  text: string;
+  acceptAll: string;
+  rejectAll: string;
+  choose: string;
+  save: string;
+  groups: Record<VisitGroup, { name: string; text: string; doing: string }>;
+  footerLink: string;
+  optOut: string;
+  deleteHistory: string;
+  lead: string;
+  withYes: string;
+  sheetTitle: string;
+  sheetText: string;
+  sheetFoot: string;
+  close: string;
+  panelText: string;
+  yes: string;
+  yesSince: string;
+  no: string;
+  panelHelp: string;
+  change: string;
+  noticeLine: string;
+  how: string;
+  sayNo: string;
+  saved: string;
+  optedOut: string;
+  deleted: string;
+  failed: string;
+  privacyNotice: string;
+}
+
+/** What this browser said, and what it is asked, on this app's customer side. */
+export interface VisitChoiceHere {
+  state: 'ok';
+  /** Where the app's customer side is counted (`app:<key>`). */
+  door: string;
+  /** Groups that ask this visitor first and that they have not answered: what a banner asks. */
+  ask: VisitGroup[];
+  /** Groups that ask or tell at all here, for this visitor's region: the Choose sheet's rows. */
+  groups: VisitGroup[];
+  said: VisitAnswers;
+  /** "Don't measure my visits" is on. */
+  optOut: boolean;
+  /** Global Privacy Control or Do Not Track was sent and is honoured. */
+  gpc: boolean;
+  /** A measure beyond plain page views is on here: "Visit counting" belongs in the footer. */
+  footer: boolean;
+  /** A measure here only tells the visitor and lets them say no. */
+  notice: boolean;
+  /** What each measure does for this visitor now: `count`, `ask` or `skip`. */
+  decisions: Partial<Record<string, string>>;
+  /** This browser holds an answer. */
+  held: boolean;
+  /** When each "yes" was given (epoch ms). */
+  since: Partial<Record<VisitGroup, number>>;
+  /** The server holds its banner words back until they have had a legal read: nothing is drawn meanwhile. */
+  awaitingLegalRead: boolean;
+  /** The banner's words, when a language was asked for and the server gives them. */
+  words?: VisitBannerWords;
+  /** The business's privacy notice (an https page), sent with the words. */
+  privacyNotice?: string | null;
+}
+
+/**
+ * Visits are not counted here, so there is nothing to ask: outside a browser
+ * (`no-browser`), off a customer surface or on a server before 0.3.98, whose
+ * config names no door (`no-door`), or a server that does not serve the
+ * choice (`not-served`).
+ */
+export interface VisitChoiceNotCounted {
+  state: 'not-counted';
+  reason: 'no-browser' | 'no-door' | 'not-served';
+}
+
+/** The read or the answer did not go through (offline, refused, too many): nothing changed. */
+export interface VisitChoiceFailed {
+  state: 'failed';
+}
+
+export type VisitChoice = VisitChoiceHere | VisitChoiceNotCounted | VisitChoiceFailed;
+
 export interface PublicClient {
   /** The scope, fetched once and cached. */
   config: () => Promise<PublicConfig>;
+  /**
+   * Says this page now shows one of its screens, by the name the app's
+   * manifest gives it (a key of its customer side's `routes`), for the
+   * owner's "App screens". Does nothing — sends nothing — unless the page's
+   * own `GET /x/choice` says app screens are counted here and this browser
+   * said yes to measuring; never waits, never throws. Asked again at most
+   * once a minute. From Adminium 0.3.98.
+   */
+  pageSeen: (name: string) => void;
+  /**
+   * "Delete my history": forgets this browser's remembered visits and its
+   * visitor cookie (`DELETE /x/consent/visit`), for a visitor known only by
+   * that cookie. Answers whether the server took it. From Adminium 0.3.98.
+   */
+  deleteMyHistory: () => Promise<boolean>;
+  /**
+   * What this browser said and is asked on this app's customer side
+   * (`GET /x/choice` on the page's own host, with its cookies): the groups
+   * asked, the answers held, and, with `language`, the banner's words in that
+   * language and the privacy notice. `not-counted` where visits are not
+   * counted (no browser, no door in the config, a server before 0.3.98);
+   * `failed` when the read did not go through. Never throws. From Adminium
+   * 0.3.98.
+   */
+  visitChoice: (options?: { language?: string }) => Promise<VisitChoice>;
+  /**
+   * The visit banner's answers (`POST /x/choice`): each group given, yes or
+   * no; the others are kept as they were. Answers what is asked now, as
+   * {@link PublicClient.visitChoice} would (`held` true, `since` moved, the
+   * words of the last read kept). `pageSeen` asks the choice again after it,
+   * so a yes to measuring counts the next screen. Never throws.
+   */
+  answerVisitChoice: (groups: VisitAnswers) => Promise<VisitChoice>;
+  /**
+   * "Don't measure my visits" (`POST /x/choice` with `optOut`): on by
+   * default, `false` takes it back. Answers as
+   * {@link PublicClient.answerVisitChoice} does.
+   */
+  dontMeasureMyVisits: (optOut?: boolean) => Promise<VisitChoice>;
+  /**
+   * The install's legal texts: the newest published version, or, with
+   * `version`, that one (`PUBLIC_REF_NOT_FOUND` when the install never
+   * published it). Open on every customer surface, a closed one too. Never
+   * cached: a publish shows on the next read. Needs Adminium 0.3.86.
+   */
+  legal: (options?: { version?: number; signal?: AbortSignal }) => Promise<PublicLegalTexts>;
   list: <T = Row>(ref: string, options?: ListOptions) => Promise<ListResult<T>>;
   get: <T = Row>(ref: string, id: string, signal?: AbortSignal, options?: { code?: string }) => Promise<T>;
   /**
@@ -1158,14 +1460,21 @@ export interface PublicClient {
    */
   peekLink: (token: string) => Promise<string | null>;
   /**
-   * Continue: use the link, once, and hold a VERIFIED session. False for a
-   * link used, expired or taken back — offer "Email me a new link".
+   * Continue: use the link, once, and hold a VERIFIED session; answers the
+   * customer surface it is a session on (and `home`, when the server names
+   * one). False for a link used, expired or taken back — offer "Email me a
+   * new link". A link for another customer surface of the shop, opened on
+   * this page's address, throws `SURFACE_ELSEWHERE` having spent nothing:
+   * `error.elsewhere.home` is where the same link opens.
    */
-  openLink: (token: string) => Promise<boolean>;
+  openLink: (token: string) => Promise<LinkOpened | false>;
   /**
    * The code from the email, typed on another device. A wrong code is an
    * ordinary result, with the tries left; a code path locked for the day
-   * throws `PUBLIC_CLAIM_LOCKED` (the link in the email still works).
+   * throws `PUBLIC_CLAIM_LOCKED` (the link in the email still works). The
+   * code of a link for another customer surface of the shop, typed on this
+   * page's address, throws `SURFACE_ELSEWHERE` having used nothing:
+   * `error.elsewhere.home` is where the same code is typed.
    */
   verifyLinkCode: (input: { email: string; code: string }) => Promise<VerifyCodeResult>;
   /** "Email me a new link", from an old one: to that link's own address, always the same answer. */
@@ -1197,6 +1506,15 @@ export interface PublicClient {
    * instructions), for a VERIFIED session; `PUBLIC_REF_NOT_FOUND` otherwise.
    */
   addOnSettings: (key: string, signal?: AbortSignal) => Promise<Record<string, unknown>>;
+  /**
+   * Who is signed in on this page, as the server knows the session held: its
+   * level, the customer surface it was opened on, and the address it proved
+   * (null for a session that only found the person by their details). Null
+   * when no session is held. Answered on a surface for invited customers to a
+   * session whose address is not on the list too, so the gate can say who is
+   * signed in. Needs Adminium 0.3.91 (an older server refuses it).
+   */
+  signedInAs: (signal?: AbortSignal) => Promise<SignedInAs | null>;
   signOut: () => Promise<void>;
   /**
    * Sign the person out on every device, this one too, and take back any
@@ -1378,6 +1696,9 @@ function asListResult<T>(body: unknown, headers: Headers): ListResult<T> {
  *
  * The `null` is the demo-mode branch and it is deliberate — see the header.
  */
+/** How long what `/x/choice` said of app screens is trusted: a minute. */
+const SEEN_FRESH_MS = 60_000;
+
 export function createPublicClient(
   options: Partial<PublicClientOptions> | undefined,
 ): PublicClient | null {
@@ -1389,6 +1710,7 @@ export function createPublicClient(
   const humanCheck = options?.humanCheck;
   const csrfToken = options?.csrfToken;
   const onSessionEnded = options?.onSessionEnded;
+  const onSurfaceRefused = options?.onSurfaceRefused;
   const onSessionChange = options?.onSessionChange;
   const seeded = options?.session;
   let session: HeldSession | null =
@@ -1475,7 +1797,12 @@ export function createPublicClient(
       ended = why;
       onSessionEnded?.(why);
     }
-    if (!res.ok) throw await errorOf(res);
+    if (!res.ok) {
+      const error = await errorOf(res);
+      const gate = gateOfCode(error.code);
+      if (gate !== null) onSurfaceRefused?.(gate);
+      throw error;
+    }
     return { body: (await res.json()) as T, headers: res.headers, status: res.status };
   };
 
@@ -1573,7 +1900,127 @@ export function createPublicClient(
     return s === '' ? '' : `?${s}`;
   };
 
+  /** The page's own origin: where its `/x/` doors and its choice cookie are. Null outside a browser. */
+  const pageOrigin = (): string | null => {
+    const where = (globalThis as { location?: { origin?: unknown } }).location;
+    return typeof where?.origin === 'string' && where.origin !== 'null' ? where.origin : null;
+  };
+  /** The door screens are counted at, while this browser lets them be; asked again after {@link SEEN_FRESH_MS}. */
+  let seenDoor: { at: number; door: Promise<string | null> } | null = null;
+  const seenDoorNow = (origin: string): Promise<string | null> => {
+    if (seenDoor !== null && Date.now() - seenDoor.at < SEEN_FRESH_MS) return seenDoor.door;
+    const door = (async () => {
+      const told = (await client.config()).door;
+      if (typeof told !== 'string' || told === '') return null;
+      const res = await doFetch(`${origin}/x/choice?door=${encodeURIComponent(told)}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { decisions?: Record<string, unknown>; said?: Record<string, unknown> };
+      return body.decisions?.['appScreens'] === 'count' && body.said?.['measure'] === 'yes' ? told : null;
+    })().catch(() => null);
+    seenDoor = { at: Date.now(), door };
+    return door;
+  };
+
+  /** The last visit-choice read or answer: an answer keeps its words, and is sent in its language. */
+  let lastChoice: VisitChoiceHere | null = null;
+  let choiceLanguage: string | undefined;
+  /** Where the visit choice is asked on this page, or why it is not. */
+  const visitDoor = async (): Promise<{ origin: string; door: string } | VisitChoiceNotCounted | VisitChoiceFailed> => {
+    const origin = pageOrigin();
+    if (origin === null) return { state: 'not-counted', reason: 'no-browser' };
+    let told: unknown;
+    try {
+      told = (await client.config()).door;
+    } catch {
+      return { state: 'failed' };
+    }
+    return typeof told === 'string' && told !== '' ? { origin, door: told } : { state: 'not-counted', reason: 'no-door' };
+  };
+  /** A `/x/choice` reply, read: a server that does not serve it answers 404, or a page that is not its answer. */
+  const choiceOf = async (res: Response, door: string): Promise<VisitChoiceHere | VisitChoiceNotCounted | VisitChoiceFailed> => {
+    if (res.status === 404 || res.status === 405) return { state: 'not-counted', reason: 'not-served' };
+    if (!res.ok) return { state: 'failed' };
+    const body = (await res.json().catch(() => null)) as Partial<VisitChoiceHere> | null;
+    if (body?.state !== 'ok' || !Array.isArray(body.ask) || !Array.isArray(body.groups)) return { state: 'not-counted', reason: 'not-served' };
+    return { ...body, state: 'ok', door, held: body.held === true, since: body.since ?? {} } as VisitChoiceHere;
+  };
+  const answerChoice = async (body: { groups?: VisitAnswers; optOut?: boolean }): Promise<VisitChoice> => {
+    const where = await visitDoor();
+    if (!('door' in where)) return where;
+    try {
+      const res = await doFetch(`${where.origin}/x/choice`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({ door: where.door, ...body, ...(choiceLanguage === undefined ? {} : { language: choiceLanguage }) }),
+      });
+      const reply = await choiceOf(res, where.door);
+      // Asked again: a yes to measuring counts the next screen, a no stops it.
+      seenDoor = null;
+      if (reply.state !== 'ok') return reply;
+      const at = Date.now();
+      const since = { ...lastChoice?.since };
+      for (const [group, said] of Object.entries(body.groups ?? {}) as [VisitGroup, 'yes' | 'no'][]) {
+        if (said === 'yes') since[group] ??= at;
+        else delete since[group];
+      }
+      const kept = lastChoice?.words === undefined ? {} : { words: lastChoice.words, privacyNotice: lastChoice.privacyNotice ?? null };
+      lastChoice = { ...reply, held: true, since, ...kept };
+      return lastChoice;
+    } catch {
+      return { state: 'failed' };
+    }
+  };
+
   const client: PublicClient = {
+    async visitChoice(options) {
+      const where = await visitDoor();
+      if (!('door' in where)) return where;
+      const language = options?.language;
+      choiceLanguage = language;
+      const query = `door=${encodeURIComponent(where.door)}${language === undefined ? '' : `&language=${encodeURIComponent(language)}`}`;
+      try {
+        const res = await doFetch(`${where.origin}/x/choice?${query}`, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+        const read = await choiceOf(res, where.door);
+        if (read.state === 'ok') lastChoice = read;
+        return read;
+      } catch {
+        return { state: 'failed' };
+      }
+    },
+
+    answerVisitChoice(groups) {
+      return answerChoice({ groups });
+    },
+
+    dontMeasureMyVisits(optOut = true) {
+      return answerChoice({ optOut });
+    },
+
+    pageSeen(name) {
+      const origin = pageOrigin();
+      if (origin === null || typeof name !== 'string' || name === '' || name.length > 64) return;
+      void seenDoorNow(origin)
+        .then(async (door) => {
+          if (door === null) return;
+          await doFetch(`${origin}/x/m`, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ door, screen: name }) });
+        })
+        .catch(() => undefined);
+    },
+
+    async deleteMyHistory() {
+      const origin = pageOrigin();
+      if (origin === null) return false;
+      try {
+        const res = await doFetch(`${origin}/x/consent/visit`, { method: 'DELETE', credentials: 'same-origin' });
+        // Asked again: what was allowed went with the history.
+        seenDoor = null;
+        return res.ok;
+      } catch {
+        return false;
+      }
+    },
+
     config() {
       // One fetch per client, shared by every concurrent caller — a boot that
       // renders six components must not make six identical requests.
@@ -1590,6 +2037,16 @@ export function createPublicClient(
         cachedConfig = null;
       });
       return cachedConfig;
+    },
+
+    async legal(options = {}) {
+      const { version, signal } = options;
+      if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
+        throw new RangeError('A legal texts version is a whole number from 1.');
+      }
+      const path = version === undefined ? '/api/v1/public/legal' : `/api/v1/public/legal/versions/${String(version)}`;
+      const out = await request<{ data: PublicLegalTexts }>(path, signal === undefined ? {} : { signal });
+      return out.data;
     },
 
     async now() {
@@ -1833,12 +2290,13 @@ export function createPublicClient(
 
     async openLink(token) {
       try {
-        const out = await request<{ data: { session: string; expiresAt: number } }>('/api/v1/public/claim/link/verify', {
+        const out = await request<{ data: { session: string; expiresAt: number; surface?: string; home?: string } }>('/api/v1/public/claim/link/verify', {
           method: 'POST',
           body: JSON.stringify({ token }),
         });
         holdSession({ token: out.data.session, level: 'verified', expiresAt: out.data.expiresAt });
-        return true;
+        const { surface, home } = out.data;
+        return { surface: typeof surface === 'string' && surface !== '' ? surface : 'main', home: typeof home === 'string' && home !== '' ? home : null };
       } catch (error) {
         if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return false;
         throw error;
@@ -1931,6 +2389,20 @@ export function createPublicClient(
       if (signal !== undefined) init.signal = signal;
       const out = await request<{ data: { settings: Record<string, unknown> } }>(`/api/v1/public/add-ons/${encodeURIComponent(addOnKey)}/settings`, init);
       return out.data.settings;
+    },
+
+    async signedInAs(signal) {
+      if (session === null) return null;
+      const init: RequestInit = {};
+      if (signal !== undefined) init.signal = signal;
+      const out = await request<{ data: { level?: unknown; surface?: unknown; email?: unknown } | null }>('/api/v1/public/session', init);
+      if (out.data === null) return null;
+      const { level, surface, email } = out.data;
+      return {
+        level: level === 'lookup' ? 'lookup' : 'verified',
+        surface: typeof surface === 'string' && surface !== '' ? surface : 'main',
+        email: typeof email === 'string' && email !== '' ? email : null,
+      };
     },
 
     async signOut() {

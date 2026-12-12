@@ -31,7 +31,7 @@ import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { permissionSetAllows, resolvePermissionSet } from '../src/rbac/resolver.js';
-import { setUpTurn, type TurnSetup } from '../src/assistant/turn-setup.js';
+import { setUpTurn, type TurnSetup, type TurnSetupInput } from '../src/assistant/turn-setup.js';
 import type { AssistantContextKey, AssistantHost } from '@adminium/meta';
 import { packageTarball } from './app-bundle-helpers.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
@@ -256,12 +256,17 @@ export const legs: [Dialect, boolean][] = [
 
 /** A turn's tools and prompt, as this person, on one page. */
 export async function turnAs(s: Stack, userId: string, context: AssistantContextKey, host: Partial<AssistantHost> = {}): Promise<TurnSetup> {
-  return setUpTurn({
+  return setUpTurn(await turnInput(s, userId, context, host));
+}
+
+/** What `turnAs` sets a turn up with, for a test that adds to it. */
+export async function turnInput(s: Stack, userId: string, context: AssistantContextKey, host: Partial<AssistantHost> = {}): Promise<TurnSetupInput> {
+  return {
     meta: s.meta,
     manager: s.manager,
     context,
     host: { connectionIds: [s.connectionId], ...host },
     userId,
     can: async (permission) => permissionSetAllows(await resolvePermissionSet(s.meta, { kind: 'user', id: userId, label: userId }), permission),
-  });
+  };
 }

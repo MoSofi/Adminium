@@ -158,10 +158,12 @@ export interface JobsAndRealtimeOptions {
     | {
         manager: ConnectionManager;
         resolveClient: AssistantTurnDeps['resolveClient'];
+        resolveRunner?: AssistantTurnDeps['resolveRunner'];
         can: AssistantTurnDeps['can'];
         /** The add-ons this server has and could have: what `list_add_ons` answers and a suggestion is checked against. */
         addOns?: AssistantTurnDeps['addOns'];
         installs?: AssistantTurnDeps['installs'];
+        onBoardChanged?: AssistantTurnDeps['onBoardChanged'];
       }
     | undefined;
   /** Worker tuning knobs. */
@@ -252,11 +254,13 @@ export async function registerJobsAndRealtime(
       meta,
       manager: opts.assistant.manager,
       resolveClient: opts.assistant.resolveClient,
+      ...(opts.assistant.resolveRunner === undefined ? {} : { resolveRunner: opts.assistant.resolveRunner }),
       can: opts.assistant.can,
       // Not passed, the tool that lists add-ons would say "not available" for ever and no
       // suggestion would survive its check: a feature switched off by a missing argument.
       ...(opts.assistant.addOns === undefined ? {} : { addOns: opts.assistant.addOns }),
       ...(opts.assistant.installs === undefined ? {} : { installs: opts.assistant.installs }),
+      ...(opts.assistant.onBoardChanged === undefined ? {} : { onBoardChanged: opts.assistant.onBoardChanged }),
     });
   }
   if (opts.dataIo !== undefined) {
@@ -282,7 +286,7 @@ export async function registerJobsAndRealtime(
     // through this registry (jobs/report-run.ts), so it is only meaningful
     // where the data-io pipeline is wired.
     if (!registry.has(REPORT_RUN_KIND)) {
-      registerReportRunHandler(registry, { meta, registry, hub });
+      registerReportRunHandler(registry, { meta, registry, hub, manager });
     }
     // `files.migrate` is INTERNAL: only `POST /storage/migrate`
     // enqueues it, never the generic `POST /jobs`. Its payload names a source

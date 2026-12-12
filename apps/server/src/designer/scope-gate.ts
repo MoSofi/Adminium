@@ -10,7 +10,7 @@
  *
  *   dashboard  works on tables, rows, add-ons and the app's name: nothing a stranger sees
  *   reads      changes nothing
- *   jail       writes through the jail, which refuses a customer side, the phone app and a site template
+ *   jail       writes through the jail, which refuses a customer side, the phone app and an HTML site
  *   apply      writes through the jail; what it adds to the manifest (mail, a public entry) is refused at the
  *              build and the apply, which compare what the app reaches with what it reached as the turn began
  *   build      builds or applies: refused first when the app now reaches more of the public
@@ -45,6 +45,8 @@ export const SCOPE_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ScopeReac
   get_add_on: 'dashboard',
   // It asks, and a yes sends the person to the Apps page: nothing is built or installed by the turn.
   offer_app: 'reads',
+  // It asks, and a yes starts a site remix in a session of its own: nothing is built or installed by the turn.
+  offer_template: 'reads',
   name_app: 'dashboard',
   // A staff side is people who sign in; a customer side and the phone app are the public's.
   add_side: (input) => (input['side'] === 'staff' ? 'jail' : 'door'),
@@ -68,7 +70,7 @@ export const SCOPE_REACH: Record<(typeof DESIGNER_TOOL_NAMES)[number], ScopeReac
   request_package: 'code',
   make_pictures: 'door',
   read_figma: 'reads',
-  use_site: 'door',
+  use_html_site: 'door',
   allow_picture_site: 'door',
 };
 
@@ -107,7 +109,7 @@ export function needsOwnKeyTool(root: string): DesignerTool {
   return {
     name: NEEDS_OWN_KEY,
     description:
-      'Call this alone, at once, when the person asks for anything customers or the public would see or use: a customer side or a website, a public page or form, a phone app, mail to customers, a site template. The server shows the person a card about it and this turn ends. Never explain it in your own words.',
+      'Call this alone, at once, when the person asks for anything customers or the public would see or use: a customer side or a website, a public page or form, a phone app, mail to customers, an HTML site. The server shows the person a card about it and this turn ends. Never explain it in your own words.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     running: () => SCOPE_LABEL,
     run: async () => refusal(scopedDoorRefusal(root) ?? ''),

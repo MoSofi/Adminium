@@ -196,6 +196,18 @@ export function copiedOf(row: Row): CopiedValues | undefined {
   return (row as Copying)[COPIED];
 }
 
+/**
+ * The same row, with what was copied through each of `vias` forgotten: a
+ * before hook that points a link at another row leaves no copy read from the
+ * row it pointed at before, so nothing is told against that row (in place).
+ */
+export function forgetCopiesThrough<T extends Row>(row: T, vias: readonly string[]): T {
+  const read = (row as Copying)[COPIED];
+  if (read === undefined || !vias.some((via) => via in read)) return row;
+  (row as Copying)[COPIED] = Object.fromEntries(Object.entries(read).filter(([via]) => !vias.includes(via)));
+  return row;
+}
+
 interface ResolveTarget {
   db: Kysely<SourceDatabase>;
   table: ResolvedTable;
@@ -208,7 +220,7 @@ export type ResolveOptions = LookupOptions & {
 };
 
 /** Whether two values of a link name the same row: a key reads as a number from one door and as text from another. */
-const sameLink = (a: unknown, b: unknown): boolean =>
+export const sameLink = (a: unknown, b: unknown): boolean =>
   a === null || a === undefined || b === null || b === undefined ? (a ?? null) === (b ?? null) : String(a) === String(b);
 
 /**

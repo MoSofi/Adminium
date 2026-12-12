@@ -368,3 +368,169 @@ ${body}
 </html>
 `;
 }
+
+/* ────────────────────────────────────────────────────── coming soon ── */
+
+/** One link of the coming-soon page's foot: the legal notice or the privacy text, served by the engine. */
+export interface ComingSoonLink {
+  href: string;
+  label: string;
+}
+
+export interface ComingSoonPageInput {
+  /** The business's name (the legal identity, else the owner's name for the app); null draws none. */
+  businessName: string | null;
+  /** The workspace's own logo as a `data:` address, or null without one. */
+  logo: string | null;
+  /** The owner's short message, as typed (drawn as text). */
+  message: string | null;
+  /** The opening day, already written out in the page's language; null when none is set. */
+  opensOn: string | null;
+  /** The legal notice and privacy links, those that are published. */
+  links: readonly ComingSoonLink[];
+  /** BCP-47 tag for `lang`; Arabic turns the page right to left. */
+  lang: string;
+  t: (key: string, fallback: string, args?: Record<string, unknown>) => string;
+}
+
+const SOON_STYLE = `
+:root{--bg:#fff;--fg:#191920;--muted:#5f5f6a;--line:#ececef;--mark:#52525b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f13;--fg:#f4f4f6;--muted:#a1a1ab;--line:#2a2a31;--mark:#52525b}}
+*{box-sizing:border-box}
+body{margin:0;min-block-size:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.5}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:48px 16px;text-align:center}
+.venue{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;line-height:normal}
+.mark{inline-size:44px;block-size:44px;border-radius:50%;background:var(--mark);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.logo{block-size:44px;inline-size:auto;max-inline-size:180px;object-fit:contain}
+h1{margin:0;font-size:30px;font-weight:800;line-height:1.2;letter-spacing:-.01em}
+.message{margin:0;max-inline-size:34em;font-size:17px;color:var(--fg);white-space:pre-line;overflow-wrap:anywhere}
+.opens{margin:0;font-size:15px;font-weight:600;color:var(--muted)}
+footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;padding:18px 16px 26px;border-block-start:1px solid var(--line);font-size:14px}
+footer a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+footer a:hover,footer a:focus-visible{color:var(--fg)}
+main.doc{justify-content:flex-start;padding:0}
+article{inline-size:100%;max-inline-size:44em;margin:0 auto;padding:40px 16px 56px;text-align:start;overflow-wrap:anywhere}
+article h1{font-size:26px;margin-block-end:18px}
+article h2{font-size:19px;margin:26px 0 8px}
+article h3{font-size:16px;margin:20px 0 6px}
+article p,article ul,article ol,article address{margin:0 0 12px;font-style:normal}
+article a{color:inherit}
+.back{display:inline-block;margin-block-end:22px;color:var(--muted)}
+`;
+
+function soonHead(lang: string, title: string): string {
+  const dir = lang.toLowerCase().startsWith('ar') ? 'rtl' : 'ltr';
+  return `<!doctype html>
+<html lang="${escapeHtml(lang)}" dir="${dir}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${escapeHtml(title)}</title>
+<style>${SOON_STYLE}</style>
+</head>
+<body>
+`;
+}
+
+function soonFoot(links: readonly ComingSoonLink[]): string {
+  if (links.length === 0) return '';
+  return `<footer>${links.map((link) => `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`).join('')}</footer>\n`;
+}
+
+/**
+ * What every public door of a customer address answers while its owner has
+ * it "coming soon" (`surfaces/coming-soon.ts`): the business's name and logo,
+ * one heading, the owner's message, the opening day, and links to the legal
+ * notice and the privacy text the engine serves from the legal-text store.
+ * No script, nothing that names the platform, `noindex`.
+ */
+export function renderComingSoonPage(input: ComingSoonPageInput): string {
+  const { t } = input;
+  const heading = t('studio:surfacePages.comingSoon.title', 'Opening soon');
+  const title = input.businessName === null ? heading : `${input.businessName} · ${heading}`;
+  const mark =
+    input.logo !== null
+      ? `<img class="logo" src="${escapeHtml(input.logo)}" alt="">`
+      : input.businessName === null
+        ? ''
+        : `<span class="mark" aria-hidden="true">${escapeHtml(initialOf(input.businessName))}</span>`;
+  const venue = mark === '' && input.businessName === null ? '' : `<div class="venue">${mark}${input.businessName === null ? '' : `<span>${escapeHtml(input.businessName)}</span>`}</div>\n`;
+  const message = input.message === null ? '' : `<p class="message">${escapeHtml(input.message)}</p>\n`;
+  const opens = input.opensOn === null ? '' : `<p class="opens">${escapeHtml(t('studio:surfacePages.comingSoon.opens', 'Opens on {date}', { date: input.opensOn }))}</p>\n`;
+  return `${soonHead(input.lang, title)}<main>
+${venue}<h1>${escapeHtml(heading)}</h1>
+${message}${opens}</main>
+${soonFoot(input.links)}</body>
+</html>
+`;
+}
+
+/** A block of a legal text, as `@adminium/legal-kit`'s `parse()` reads it. */
+export type LegalBlock =
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'para'; text: readonly LegalInline[] }
+  | { kind: 'list'; ordered: boolean; items: readonly (readonly LegalInline[])[] };
+export type LegalInline = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string };
+
+export interface ComingSoonLegalInput {
+  /** The page's heading: "Legal notice" or "Privacy". */
+  heading: string;
+  /** The identity lines drawn above a legal notice's text, each already labelled; empty for none. */
+  identity: readonly string[];
+  blocks: readonly LegalBlock[];
+  /** Where "Back" goes: the address's own coming-soon page. */
+  back: string;
+  links: readonly ComingSoonLink[];
+  lang: string;
+  t: (key: string, fallback: string, args?: Record<string, unknown>) => string;
+}
+
+function inlineHtml(parts: readonly LegalInline[]): string {
+  // `parse()` hands out only web, e-mail and phone addresses as links; every word is text.
+  return parts.map((part) => (part.kind === 'link' ? `<a href="${escapeHtml(part.href)}" rel="noopener noreferrer">${escapeHtml(part.text)}</a>` : escapeHtml(part.text))).join('');
+}
+
+/** A legal text of a coming-soon address, drawn by the engine: the app's own pages are not loaded until it opens. */
+export function renderComingSoonLegal(input: ComingSoonLegalInput): string {
+  const { t } = input;
+  // The page's own heading is the h1: the text's headings sit one below it.
+  const body = input.blocks
+    .map((block) => {
+      if (block.kind === 'heading') {
+        const level = Math.min(3, block.level + 1);
+        return `<h${String(level)}>${escapeHtml(block.text)}</h${String(level)}>`;
+      }
+      if (block.kind === 'para') return `<p>${inlineHtml(block.text)}</p>`;
+      const tag = block.ordered ? 'ol' : 'ul';
+      return `<${tag}>${block.items.map((item) => `<li>${inlineHtml(item)}</li>`).join('')}</${tag}>`;
+    })
+    .join('\n');
+  const identity = input.identity.length === 0 ? '' : `<address>${input.identity.map((line) => escapeHtml(line)).join('<br>')}</address>\n`;
+  return `${soonHead(input.lang, input.heading)}<main class="doc">
+<article>
+<a class="back" href="${escapeHtml(input.back)}">${escapeHtml(t('studio:surfacePages.comingSoon.back', 'Back'))}</a>
+<h1>${escapeHtml(input.heading)}</h1>
+${identity}${body}
+</article>
+</main>
+${soonFoot(input.links)}</body>
+</html>
+`;
+}
+
+export interface PreviewBarInput {
+  /** Where "End preview" goes. */
+  end: string;
+  t: (key: string, fallback: string, args?: Record<string, unknown>) => string;
+}
+
+/**
+ * The bar drawn at the foot of every page a staff preview of a coming-soon
+ * address opens: HTML and one style element, no script (the page's policy
+ * allows inline style). Orders placed while previewing are real, and it says so.
+ */
+export function previewBarHtml(input: PreviewBarInput): string {
+  const { t } = input;
+  return `<div id="adminium-preview-bar" role="status" style="position:fixed;inset-inline:0;inset-block-end:0;z-index:2147483647;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;padding:8px 14px;background:#191920;color:#fff;font:600 13px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans','Noto Sans Arabic',sans-serif;text-align:center"><span>${escapeHtml(t('studio:surfacePages.comingSoon.barTitle', 'Preview — not live yet.'))}</span><span style="font-weight:500;color:#f6c88f">${escapeHtml(t('studio:surfacePages.comingSoon.barOrders', 'Orders placed here are real.'))}</span><a href="${escapeHtml(input.end)}" style="color:#fff;text-decoration:underline">${escapeHtml(t('studio:surfacePages.comingSoon.barEnd', 'End preview'))}</a></div>`;
+}

@@ -9,6 +9,7 @@
 import { z } from 'zod';
 
 import { accentSchema, densitySchema, localeSchema, themeSchema } from './json-payloads.js';
+import { TRACKING_OFF, analyticsTrackingSchema, type AnalyticsTracking } from './analytics-tracking.js';
 
 export interface SettingDef<T = unknown> {
   schema: z.ZodType<T>;
@@ -120,6 +121,73 @@ export const surfaceInstanceSlug = z
   });
 
 /**
+ * A customer surface's id: what a domain, a session, a sign-in link and an
+ * app's own per-surface settings name it by. `main` is surface one, which
+ * every install has.
+ */
+export const customerSurfaceId = z
+  .string()
+  .min(1)
+  .max(32)
+  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'must start with a letter, then lowercase letters, digits and single hyphens');
+
+/** The id of surface one: an install's customer side as it always was. */
+export const MAIN_SURFACE = 'main';
+/** The most customer surfaces one install may have, surface one included. */
+export const CUSTOMER_SURFACES_MOST = 8;
+/** The longest name an owner may give a surface. */
+export const CUSTOMER_SURFACE_NAME_MOST = 60;
+/** Who may open a customer surface. */
+export const SURFACE_AUDIENCES = ['open', 'signed-in', 'group'] as const;
+export type SurfaceAudience = (typeof SURFACE_AUDIENCES)[number];
+
+export interface CustomerSurfaceSetting {
+  id: string;
+  /** The owner's name for it. Absent only on surface one: the app's own name is used. */
+  name?: string | undefined;
+  /** Absent is `open`. */
+  audience?: SurfaceAudience | undefined;
+  /** Switched off: only what an app keeps open on every surface answers. */
+  off?: true | undefined;
+  /** A skin package attached to this install; null is none; absent is the install's own. */
+  skin?: string | null | undefined;
+}
+
+export const customerSurfaceSchema = z
+  .object({
+    id: customerSurfaceId,
+    name: z.string().trim().min(1).max(CUSTOMER_SURFACE_NAME_MOST).optional(),
+    audience: z.enum(SURFACE_AUDIENCES).optional(),
+    off: z.literal(true).optional(),
+    skin: z.string().min(1).max(80).nullable().optional(),
+  })
+  .strict();
+
+/** The longest message an owner may show on a coming-soon page. */
+export const COMING_SOON_MESSAGE_MOST = 280;
+
+/** A calendar day as `YYYY-MM-DD` that is a real day (no 31 February). */
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+/** What a customer address that is "coming soon" shows: the owner's short message and the day it opens, both optional. */
+export interface ComingSoonSetting {
+  message?: string | undefined;
+  /** `YYYY-MM-DD`. */
+  opensOn?: string | undefined;
+}
+
+export const comingSoonSchema = z
+  .object({
+    message: z.string().trim().min(1).max(COMING_SOON_MESSAGE_MOST).optional(),
+    opensOn: z.string().refine(isCalendarDay, 'must be a day as YYYY-MM-DD').optional(),
+  })
+  .strict();
+
+/**
  * True when `value` is a web address a stranger's browser opens safely:
  * `https://`, a host, no user name or password in it.
  */
@@ -226,6 +294,18 @@ export const SETTINGS_REGISTRY = {
    * they already hold the newest strings.
    */
   'i18n.version': def(z.number().int().min(0), 0, 'Runtime-translation version stamp'),
+  /**
+   * The most tokens one AI fill of a language may spend, per role, for a
+   * person who may fill words with AI (`translations.ai`) but not choose the
+   * connection or model (`llm.run`): their fill runs on the default
+   * connection and its cap is this, read-only. A role not named here has the
+   * server's default limit. Keyed by role id, so not portable.
+   */
+  'translations.aiRunLimits': def<Record<string, number>>(
+    z.record(z.string().max(40), z.number().int().min(1_000).max(50_000_000)),
+    {},
+    'Tokens one AI fill of a language may spend, per role without llm.run',
+  ),
   'branding.appName': def(z.string().min(1).max(60), 'Adminium', 'Application display name', P),
   'branding.logoFileId': def<string | null>(z.string().nullable(), null, 'Logo file id', P),
   /**
@@ -389,6 +469,8 @@ export const SETTINGS_REGISTRY = {
         instances?: { slug: string; connectionId: string }[] | undefined;
         /** Sides switched off: not served, and their pages say "not available". */
         off?: ('staff' | 'customer')[] | undefined;
+        /** The install's customer surfaces beyond (or describing) surface one, `main`. */
+        customerSurfaces?: CustomerSurfaceSetting[] | undefined;
       }
     >
   >(
@@ -420,13 +502,18 @@ export const SETTINGS_REGISTRY = {
           .max(2)
           .refine((list) => new Set(list).size === list.length, { message: 'each side once' })
           .optional(),
+        customerSurfaces: z
+          .array(customerSurfaceSchema)
+          .max(CUSTOMER_SURFACES_MOST)
+          .refine((list) => new Set(list.map((surface) => surface.id)).size === list.length, { message: 'each surface id once' })
+          .optional(),
       }),
     ),
     {},
     'Per-app surface placement, display name, connection binding, extra instances and switched-off sides',
   ),
   'surfaces.domains': def<
-    Record<string, { appKey: string; side: 'staff' | 'customer'; instance?: string | undefined }>
+    Record<string, { appKey: string; side: 'staff' | 'customer'; instance?: string | undefined; surface?: string | undefined; primary?: true | undefined }>
   >(
     z.record(
       z.string(),
@@ -441,6 +528,13 @@ export const SETTINGS_REGISTRY = {
          * bundle to work it out.
          */
         instance: surfaceInstanceSlug.optional(),
+        /*
+         * Which of the install's CUSTOMER surfaces this host serves. Absent is
+         * surface one (`main`), which is what every mapping from before
+         * surfaces means. `primary` marks the host a surface's mail links use.
+         */
+        surface: customerSurfaceId.optional(),
+        primary: z.literal(true).optional(),
       }),
     ),
     {},
@@ -469,6 +563,46 @@ export const SETTINGS_REGISTRY = {
     z.record(z.string().min(1).max(255), z.object({ home: z.string().min(4).max(200).regex(/^\/x\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/, 'must be a page address under /x/') })),
     {},
     'Hosts that serve the add-on pages (/x/), each with its home page',
+  ),
+  /*
+   * Customer addresses that are COMING SOON, by install address then surface
+   * id: every public door of the address answers the engine's coming-soon
+   * page until the owner sets it live (`surfaces/coming-soon.ts`). A key of
+   * its own rather than a field of `surfaces.apps`' surfaces: that schema is
+   * strict, so a server older than 0.3.90 would refuse the whole map (and
+   * every mapped domain with it) over one field it does not know; this key
+   * it simply never reads. Not portable, for the reason the domains are not.
+   */
+  'surfaces.comingSoon': def<Record<string, Record<string, ComingSoonSetting>>>(
+    z.record(z.string().min(1).max(160), z.record(customerSurfaceId, comingSoonSchema)),
+    {},
+    'Customer addresses that answer a coming-soon page, with the owner’s message and opening day',
+  ),
+  /*
+   * The every-install switch of Studio's Skins view: per app, the skin
+   * package (key and exact version) every install of that app wears, on
+   * each surface set to "Same as the install". A read-time override
+   * (`plugins/surfaces.ts`, `skinPackageOf`): no install's own pick is
+   * rewritten, so switching it off brings each install's own choice back.
+   * Not portable: the packages it names are this server's.
+   */
+  'skins.everyInstall': def<Record<string, { key: string; version: string }>>(
+    z.record(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict()),
+    {},
+    'Per app, the skin package every install of it wears on surfaces that follow the install',
+  ),
+  /*
+   * Each shop's own skin choice: per install (its manifest row id), the skin
+   * package key its surfaces set to "Same as the install" wear, while that
+   * package is attached to it and switched on. Set by "Use on this shop" and
+   * "Use on…"; read after the every-install switch and before "the first
+   * attached" (`plugins/surfaces.ts`, `skinPackageOf`). A surface with a pick
+   * of its own keeps it. Not portable: the installs it names are this server's.
+   */
+  'skins.installChoice': def<Record<string, string>>(
+    z.record(z.string().min(1).max(80), z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)),
+    {},
+    'Per install, the skin package its surfaces that follow the install wear',
   ),
   'auth.passwordMinLength': def(z.number().int().min(8).max(128), 10, 'Minimum password length', P),
   'email.smtp': def<z.infer<typeof smtpSchema>>(smtpSchema, null, 'SMTP transport; email features degrade gracefully when unset', { secret: true, portable: true }),
@@ -676,6 +810,10 @@ export const SETTINGS_REGISTRY = {
   'addOns.catalogEnabled': def(z.boolean(), true, 'List and install add-ons from adminium.dev (an outbound call)', P),
   // The app catalog's own switch (two switches, not one), on the same terms.
   'apps.catalogEnabled': def(z.boolean(), true, 'List and install apps from adminium.dev (an outbound call)', P),
+  // The templates list's own switch, on the same terms. Asked only when someone
+  // opens the list or remixes a template, never in the background, so an
+  // upgraded install needs no stored `false` to stay quiet.
+  'templates.catalogEnabled': def(z.boolean(), true, 'List and remix templates from adminium.dev (an outbound call)', P),
   // ── NOT portable ──────────────────────────────────────────────────────────
   // Everything below identifies THIS instance, records that something already
   // happened to it, or answers a question about the MACHINE it runs on. A
@@ -995,7 +1133,26 @@ export const SETTINGS_REGISTRY = {
   // to them if they send a form). Per server, one banner and one notice for
   // all: portable, configuration the owner chose. "Per visitor" is refused
   // while the privacy notice is not set (the routes say so).
-  'privacy.tracking': def<'off' | 'counts' | 'visitor'>(z.enum(['off', 'counts', 'visitor']), 'counts', 'How visitors are counted: off, counts only, or per visitor', P),
+  'privacy.tracking': def<'off' | 'counts' | 'visitor'>(z.enum(['off', 'counts', 'visitor']), 'counts', 'How visitors are counted: off, counts only, or per visitor (a mirror of analytics.tracking)'),
+  // What is counted, measure by measure, place by place and region by region (`views/signals.ts`): the one
+  // setting the counter reads. `privacy.tracking` and the two keeping months above and below are its mirror, written
+  // only by `writeTracking` (`apps/server/src/views/tracking.ts`). Unset it is Off; a fresh install and an updated one
+  // are given theirs once at boot (`seedSystemSettings`). Instance state, not portable: an import never changes what a
+  // server counts.
+  'analytics.tracking': def<AnalyticsTracking>(analyticsTrackingSchema, TRACKING_OFF, 'What visitors are counted, per measure, place and region'),
+  // How long one figure on a board may run on its source before it is stopped and reads "This figure took too long"
+  // (`apps/server/src/widget-data/time-limit.ts`), in milliseconds: 2 to 60 seconds. PostgreSQL and MySQL
+  // only; SQLite has no way to stop a statement and refuses the heavy figures instead. Instance state: what one
+  // server's databases bear says nothing of another's.
+  'analytics.queryMs': def<number>(z.number().int().min(2_000).max(60_000), 10_000, 'How long one figure may run on its source, in ms (2–60 s)'),
+  // The privacy-notice paragraph for counting visits the admin last copied: its version, when, by whom.
+  // Tracking says "Your notice paragraph is out of date" while the paragraph built now has another version. Instance
+  // state, not portable: another server's switches make another paragraph.
+  'analytics.noticeCopied': def<{ version: string; at: number; by: string | null } | null>(
+    z.object({ version: z.string().regex(/^n-[0-9a-f]{16}$/), at: z.number().int().nonnegative(), by: z.string().max(64).nullable() }).strict().nullable(),
+    null,
+    'The privacy-notice paragraph for counting visits last copied: its version, when and by whom',
+  ),
   // When counting last started: set the first time counting is on (on boot,
   // when unset) and each time it goes up from Off. What "Counting started on"
   // reads, since a day with no views has no row. Instance state: not portable.
@@ -1005,14 +1162,12 @@ export const SETTINGS_REGISTRY = {
   'privacy.viewCountsMonths': def<number>(
     z.number().int().refine((months) => KEEPING_MONTHS.includes(months), 'must be one of 3, 6, 12, 13, 24 or 36 months'),
     13,
-    'How long view counts are kept, in months',
-    P,
+    'How long view counts are kept, in months (a mirror of analytics.tracking)',
   ),
   'privacy.visitsMonths': def<number>(
     z.number().int().refine((months) => KEEPING_MONTHS.includes(months), 'must be one of 3, 6, 12, 13, 24 or 36 months'),
     6,
-    'How long the pages one visitor saw are kept, in months',
-    P,
+    'How long the pages one visitor saw are kept, in months (a mirror of analytics.tracking)',
   ),
   // The owner's own words for the "Per visitor" banner, per language (the
   // `/x/` pages' eight); a language or a field not set reads the engine's

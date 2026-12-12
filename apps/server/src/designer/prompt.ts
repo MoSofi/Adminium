@@ -13,7 +13,7 @@
  * person's first message always stays, and a tool call never loses its
  * answer (a provider refuses a transcript like that).
  */
-import { planBrief, readTemplatePlan } from './site/template-plan.js';
+import { planBrief, readHtmlPlan } from './html-import/plan.js';
 import { designDocsLine, IMAGE_TOKENS, type Attachments } from './attachments.js';
 import { foldSpent } from './fold.js';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -23,7 +23,8 @@ import { ASSISTANT_INPUT_TOKEN_LIMIT, estimateTokens, ProviderError, type Provid
 import { namedAddOns, type Posting, type PostingMapping, type PostingPoint } from '@adminium/manifest';
 
 import { legacyPictures } from './pictures-apply.js';
-import { OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
+import { APP_LINES_MAX, OFFER_APP, readyMadeSection, type AppLine } from './offer-app.js';
+import { OFFER_TEMPLATE, OFFER_TEMPLATE_LINE } from './offer-template.js';
 import { checkApp, accessInWords } from '../project/apps/check-app.js';
 import { builtInStylesDir, skillGuidance } from '../project/apps/design-skills.js';
 import { missingFonts, readLook, resolveLook, sidesWithScreens } from '../project/apps/look.js';
@@ -32,6 +33,11 @@ import { hasOwnBuild } from '../project/apps/own-build.js';
 import { APPS_DIR } from '../project/apps/read-app.js';
 import { starterParts } from '../project/apps/scaffold-app.js';
 import type { DesignerSession } from './session-store.js';
+import { OFFER_SKIN, OFFER_SKIN_LINE } from './skin/offer.js';
+import { skinSystem } from './skin/prompt.js';
+import { plainWords } from './untrusted.js';
+import { siteSystem, templatesSection, TEMPLATE_LINES_MAX, type TemplateLine } from './site/prompt.js';
+import type { SiteRenderedReports } from './site/rendered.js';
 import type { Skills } from './skills.js';
 import { ownCodeAllows } from '../trial/own-code.js';
 
@@ -42,6 +48,29 @@ import { ownCodeAllows } from '../trial/own-code.js';
 export const DESIGNER_MAX_OUTPUT_TOKENS = 16_000;
 /** Room kept for what the estimate gets wrong. */
 const SLACK_TOKENS = 2000;
+/** The least a request must leave for the conversation itself; under it the window is too small to build with. */
+const CONVERSATION_FLOOR = 2000;
+
+/**
+ * The two offer lists (published apps, site templates) as they fit in `room` tokens: each at its cap and its words
+ * whole when there is room; else each entry's words shortened, down to 60 characters; else entries dropped from the
+ * end of whichever list is the fuller of its cap. Nothing when not even one line fits.
+ */
+export function fitOffers(apps: readonly AppLine[], templates: readonly TemplateLine[], room: number, templateOffer?: string): { apps: string; templates: string } {
+  let words = 240;
+  let appsShown = Math.min(apps.length, APP_LINES_MAX);
+  let templatesShown = Math.min(templates.length, TEMPLATE_LINES_MAX);
+  for (;;) {
+    const name = Math.min(80, Math.floor(words / 3));
+    const clip = <T extends { name: string; line: string }>(one: T): T => ({ ...one, name: plainWords(one.name, name), line: plainWords(one.line, Math.max(0, words - Math.min(name, one.name.length))) });
+    const shown = { apps: readyMadeSection(apps.slice(0, appsShown).map(clip)), templates: templatesSection(templates.slice(0, templatesShown).map(clip), templateOffer) };
+    if (estimateTokens(`\n\n${shown.apps}\n\n${shown.templates}`) <= room) return shown;
+    if (appsShown + templatesShown === 0) return { apps: '', templates: '' };
+    if (words > 60) words = Math.max(60, Math.floor(words * 0.75));
+    else if (templatesShown === 0 || (appsShown > 0 && appsShown / APP_LINES_MAX >= templatesShown / TEMPLATE_LINES_MAX)) appsShown -= 1;
+    else templatesShown -= 1;
+  }
+}
 /** How much of an old tool result is kept once it is cut. */
 const CUT_TO = 300;
 
@@ -92,7 +121,7 @@ const SIDES_LINE = `- For a screen of the app's own, call add_side ("staff" or "
  * the model asks for the server's card, and never words the refusal itself.
  */
 export const OPERATOR_SCOPE_LINE =
-  "- On this connection you build dashboards only: tables, rules, automations and dashboard pages, and no screens of the app's own. When the person asks for anything customers or the public would see or use (a customer side or a website, a public page or form, a phone app, mail to customers, a site template), call needs_own_ai_key alone, at once: the server answers them with a card of its own, and this turn ends. Never explain it in your own words, and never try another way.";
+  "- On this connection you build dashboards only: tables, rules, automations and dashboard pages, and no screens of the app's own. When the person asks for anything customers or the public would see or use (a customer side or a website, a public page or form, a phone app, mail to customers, an HTML site), call needs_own_ai_key alone, at once: the server answers them with a card of its own, and this turn ends. Never explain it in your own words, and never try another way.";
 
 /**
  * How a side's pages get addresses, exactly. The surface skill says the same, so it is said here only in a turn
@@ -122,6 +151,14 @@ export interface PromptDeps {
   needsName?: (session: DesignerSession) => boolean;
   /** The published apps this server could install: shown to the model while a new app has no name, so one can be offered before it is built. */
   listApps?: () => Promise<AppLine[]>;
+  /** The skin contract an app's served customer build speaks (a skin session's), or null. */
+  skinContractOf?: (appKey: string) => Promise<import('@adminium/skin-kit').SkinContract | null>;
+  /** The site templates this server could start a site from: shown beside the published apps while a new app has no name. */
+  listTemplates?: () => Promise<TemplateLine[]>;
+  /** What a site's canvas last saw (`site/rendered.ts`); this server's own when left out. */
+  siteRendered?: SiteRenderedReports;
+  /** This server's languages (BCP 47), in its order: what a site's "every language" means here. */
+  serverLanguages?: () => Promise<string[]>;
 }
 
 /** A skill file, or nothing. */
@@ -167,6 +204,11 @@ export const MENTIONS_OWN_ROW =
   /\b(track(s|ing)?|look(s|ing)? up|find(s|ing)?|check(s|ing)?|see(s|ing)?|view(s|ing)?|status of|cancel(s|ling)?|manage)\b[^.?!\n]{0,60}\b(their|his|her|my|own|your)\b[^.?!\n]{0,30}\b(orders?|bookings?|reservations?|appointments?|tickets?|requests?|rows?|status)\b|\b(order|booking|reservation|ticket) (status|tracking|lookup)\b|\btrack(ing)? (an? |the )?(order|booking|parcel|request)/i;
 /** The tested recipe for it, put in front of the model whole: left to find it, a model guessed, and published every order. */
 export const OWN_ROW_GUIDE = 'adminium-app/references/guides/manifest-by-task--let-a-customer-find-their-own-row.md';
+
+/** Words that ask to move a copy of an app onto the site page format: Studio's note gives the first. */
+export const MENTIONS_PAGE_FORMAT = /\b(?:new|site) page format\b|\bmove (?:this|the|my) copy\b|\b(?:landing )?pages? (?:in|to|into) the site format\b/i;
+/** The recipe for it, put in front of the model whole, only where the app's own code may be changed. */
+export const PAGE_FORMAT_GUIDE = 'adminium-surface/references/guides/building-a-side--moving-a-copy-to-the-site-page-format.md';
 
 /** The skills a request needs: always the entry and the app skill; screens and add-ons when they are in play. */
 export function skillsFor(session: DesignerSession, opts: { hasSides: boolean; mentionsAddOn: boolean; mentionsScreens?: boolean; namesAddOn?: boolean; hasPhone?: boolean; mentionsPhoneApp?: boolean }): string[] {
@@ -354,8 +396,8 @@ export const DESIGN_CHECKLIST = 'adminium-design/checklist.md';
 export function designSection(root: string, appKey: string, skills: Skills, stylesDir: string | null): string {
   const checklist = (skills.read(DESIGN_CHECKLIST) ?? '').replace(/^# .*\n+/, '').trim();
   const parts: string[] = checklist === '' ? [] : [`===== The design checklist (the full page: read_reference "adminium-design/SKILL.md") =====\n${checklist}`];
-  // An app built from a site template: what the person approved, so a later session neither asks again nor undoes it.
-  const plan = readTemplatePlan(root, appKey);
+  // An app built from an HTML site: what the person approved, so a later session neither asks again nor undoes it.
+  const plan = readHtmlPlan(root, appKey);
   if (plan !== null) parts.push(`===== From a template =====\n${planBrief(appKey, plan)}`);
   const file = join(root, APPS_DIR, appKey, 'design.md');
   const brief = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
@@ -546,8 +588,8 @@ export interface PromptOpts {
 }
 
 export function createPrompt(deps: PromptDeps) {
-  return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
-    const provider = await deps.providerOf(session);
+  /** The system text of an app session. */
+  const appSystem = async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts, room: number): Promise<string> => {
     const stylesDir = deps.stylesDir === undefined ? builtInStylesDir() : deps.stylesDir;
     const app = appNow(deps.root, deps.version, session.appKey, stylesDir, deps.needsName?.(session) === true);
     const said = messages.flatMap((message) => (message.role === 'user' ? [firstText(message)] : [])).join(' ');
@@ -564,6 +606,9 @@ export function createPrompt(deps: PromptDeps) {
     // The runner says what the person wrote for this turn: a line the server sent back mid-turn ("Before you finish…") is not theirs, and the recipe must not leave the prompt because of one.
     const lastSaid = [...messages].reverse().find((message) => message.role === 'user' && message.content.some((block) => block.type === 'text') && !message.content.some((block) => block.type === 'tool_result'));
     const ownRow = MENTIONS_OWN_ROW.test(opts.said ?? firstText(lastSaid)) ? skill(deps.skills, OWN_ROW_GUIDE) : '';
+    // Moving a copy to the site page format changes its own code: only where that is allowed.
+    const ownCode = ownCodeAllows('designerCode').allowed && opts.operatorScope !== true;
+    const pageFormat = ownCode && MENTIONS_PAGE_FORMAT.test(opts.said ?? firstText(lastSaid)) ? skill(deps.skills, PAGE_FORMAT_GUIDE) : '';
     // Design is for an app with screens of its own, or one about to have them; a dashboard-only app is told none of it.
     // A phone app has no theme file and no made parts: the design checklist is for the web sides.
     const designs = session.target !== 'dashboard' && (app.hasSides || session.target === 'web' || (session.target !== 'mobile' && !asksOnlyForPhoneApp(said) && MENTIONS_SCREENS.test(said)));
@@ -571,11 +616,32 @@ export function createPrompt(deps: PromptDeps) {
     // A design document outlives the message it came with: named in every request, since that message is folded away in a long session.
     const designDocs = designs && deps.attachments !== undefined ? designDocsLine(deps.attachments, session.id) : '';
     // The published apps, while one can still be offered: the app has no name yet, the turn's tools hold the offer, and none was made.
-    const offers = deps.needsName?.(session) === true && (opts.tools ?? []).some((tool) => tool.name === OFFER_APP) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_APP));
-    const readyMade = offers && deps.listApps !== undefined ? readyMadeSection(await deps.listApps().catch(() => [])) : '';
+    // One offer a session, of an app or of a template: once either was made, neither list is sent again.
+    const offering = (name: string): boolean => (opts.tools ?? []).some((tool) => tool.name === name);
+    const offers = deps.needsName?.(session) === true && (offering(OFFER_APP) || offering(OFFER_TEMPLATE)) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && (block.name === OFFER_APP || block.name === OFFER_TEMPLATE)));
+    const offeredApps = offers && offering(OFFER_APP) && deps.listApps !== undefined ? await deps.listApps().catch(() => []) : [];
+    // The site templates, at the same moment: a person who asked only for a website is told one could start it.
+    const offeredTemplates = offers && deps.listTemplates !== undefined ? await deps.listTemplates().catch(() => []) : [];
+    // A "Start with an app" copy is offered its source's skins before a new look is made.
+    const skinOffer = (opts.tools ?? []).some((tool) => tool.name === OFFER_SKIN) && !messages.some((message) => message.content.some((block) => block.type === 'tool_call' && block.name === OFFER_SKIN)) ? `\n\n${OFFER_SKIN_LINE}` : '';
     const scoped = opts.operatorScope === true;
     const preamble = PREAMBLE.replace('{{sides}}', scoped ? OPERATOR_SCOPE_LINE : SIDES_LINE).replace('{{addresses}}', names.includes('adminium-surface/SKILL.md') ? '' : ` ${ADDRESSES}`);
-    const system = `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    const compose = (readyMade: string, templates: string): string => `${preamble}\n\n${VERBS}\n\n${ownCodeAllows('designerCode').allowed && !scoped ? '' : `${DECLARATIVE_ONLY}\n\n`}${target}${names.map((name) => skill(deps.skills, name)).join('')}${design === '' ? '' : `\n\n${design}`}${designDocs === '' ? '' : `\n\n${designDocs}`}${ownRow === '' ? '' : `\n\nThis request is about a person seeing their own row. Do it exactly as this page says, and no other way:${ownRow}`}${pageFormat === '' ? '' : `\n\nThis request is to move this copy's pages to the site page format. Do every step this page lists, in the app's own code:${pageFormat}`}\n\n${taskGuides(deps.skills)}${readyMade === '' ? '' : `\n\n${readyMade}`}${templates === '' ? '' : `\n\n${templates}`}${skinOffer}\n\n===== The app now =====\n${app.text}${app.empty ? `\n\n${partExamples(session.appKey, deps.version)}` : ''}`;
+    if (offeredApps.length === 0 && offeredTemplates.length === 0) return compose('', '');
+    // The offer lists take the room the rest leaves, never more: shortened, then fewer, on a small window.
+    const lists = fitOffers(offeredApps, offeredTemplates, room - estimateTokens(compose('', '')), offering(OFFER_TEMPLATE) ? OFFER_TEMPLATE_LINE : undefined);
+    return compose(lists.apps, lists.templates);
+  };
+  return async (session: DesignerSession, messages: RunMessage[], opts: PromptOpts = {}): Promise<{ system: string; messages: RunMessage[] }> => {
+    const provider = await deps.providerOf(session);
+    // A skin session is told its own words, and none of the app's: an app session pays nothing for skins.
+    // A site session is told the site's words and none of the app skills: it writes through typed tools alone.
+    const system =
+      session.kind === 'skin'
+        ? await skinSystem({ root: deps.root, skills: deps.skills, contractOf: deps.skinContractOf ?? (() => Promise.resolve(null)) }, session)
+        : session.kind === 'site'
+          ? siteSystem({ root: deps.root, version: deps.version, languages: (await deps.serverLanguages?.().catch(() => [])) ?? [], ...(deps.siteRendered === undefined ? {} : { rendered: deps.siteRendered }) }, session)
+          : await appSystem(session, messages, opts, ASSISTANT_INPUT_TOKEN_LIMIT[provider] - SLACK_TOKENS - CONVERSATION_FLOOR - toolTokens(opts.tools ?? []));
 
     // The limit is what a request may carry; the reply has its own room beyond it. The tools go with every request.
     const limit = ASSISTANT_INPUT_TOKEN_LIMIT[provider];

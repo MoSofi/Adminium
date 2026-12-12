@@ -109,6 +109,7 @@ import { formsReach } from '../../forms/reach.js';
 import type { ListedWebsites } from '../../forms/websites.js';
 import { previewForm, type PreviewForm } from '../../forms/preview.js';
 import { businessToday, formLanguageFor, strangerBusiness, strangerForm, type StrangerForm } from '../../forms/view.js';
+import { offeredLanguages, publicI18n } from '../../i18n/public-words.js';
 import { servedEnding, type LandingEndings } from '../../landing/ending.js';
 import { requestHostOrigin } from '../../security/public-origin.js';
 import type { FileStore } from '../../files/store.js';
@@ -122,6 +123,7 @@ import { directionOf, type XHead } from '../x-door/head.js';
 import { xPages, type XPageWords } from '../x-door/page.js';
 import type { ViewCounter } from '../../views/counter.js';
 import type { VisitorDoor } from '../../views/visitor.js';
+import type { Choices } from '../../views/choice.js';
 import type { LandingCatalog } from '../../landing/catalog.js';
 import { mayPreview } from '../x-door/preview-reader.js';
 
@@ -149,6 +151,8 @@ export interface FormsDoorDeps {
   views?: Pick<ViewCounter, 'count'> | undefined;
   /** "Per visitor": the banner's words, the visitor's cookie and the join; absent, nothing of it. */
   visitors?: VisitorDoor | undefined;
+  /** What a visitor said and what they are asked here: sent with the form's read as `choice`. */
+  choices?: Pick<Choices, 'block'> | undefined;
   /** The landing pages a form block's `?on=` names (`landing/catalog.ts`); absent, `on` names no place. */
   landing?: Pick<LandingCatalog, 'formBlockOn'> | undefined;
   now?: () => number;
@@ -212,12 +216,15 @@ const FORMS_PAGE_WORDS: XPageWords = {
  * direction, and its title in that language when it is one line; undefined
  * (the bundle's own head) for a form with no such title.
  */
-function formHead(live: LiveForm, asked: unknown, acceptLanguage: string | undefined): XHead | undefined {
-  const language = formLanguageFor(live.form.definition, asked, acceptLanguage);
+function formHead(live: LiveForm, asked: unknown, acceptLanguage: string | undefined, offered: readonly string[]): XHead | undefined {
+  const language = formLanguageFor(live.form.definition, asked, acceptLanguage, offered);
   const title = live.form.definition.title[language];
   if (title === undefined || /[\r\n]/.test(title) || title.trim() === '') return undefined;
   return { lang: language, dir: directionOf(language), title, indexable: false };
 }
+
+/** The engine's words a form's page reads. */
+const X_NAMESPACES = ['x'] as const;
 
 /** The pages of this door a listed website may frame, with `?frame=1`: a form's page. */
 export const FORMS_FRAMED_PAGES: readonly RegExp[] = [/^\/x\/forms\/[^/]+$/];
@@ -345,7 +352,7 @@ export function formsDoorRoutes(deps: FormsDoorDeps): FastifyPluginAsyncZod {
       if (request.query.preview !== undefined) return page(request, reply, request.query.preview === '1' && (await previewOf(request, request.params.slug)) !== null ? 'live' : 'unavailable');
       const found = await lookUp(request, request.params.slug, request.query.t);
       // A live form's page is titled with the form's own title, in the language it is drawn in; never indexed.
-      if (found.state === 'live') return page(request, reply, 'live', formHead(found.live, request.query.lang, request.headers['accept-language']));
+      if (found.state === 'live') return page(request, reply, 'live', formHead(found.live, request.query.lang, request.headers['accept-language'], await offeredLanguages(meta)));
       // A survey answered already is a page the script draws its card on; a link that does not work is a page that is not there.
       return page(request, reply, found.state === 'already' ? 'live' : found.state === 'dead' ? 'unavailable' : found.state);
     });
@@ -354,11 +361,13 @@ export function formsDoorRoutes(deps: FormsDoorDeps): FastifyPluginAsyncZod {
       if (request.query.preview !== undefined) {
         const draft = request.query.preview === '1' ? await previewOf(request, request.params.slug) : null;
         if (draft === null) return unavailable(reply);
-        const language = formLanguageFor(draft.form.definition, request.query.lang, request.headers['accept-language']);
+        const offered = await offeredLanguages(meta);
+        const language = formLanguageFor(draft.form.definition, request.query.lang, request.headers['accept-language'], offered);
         return {
           state: 'live',
           ...(await strangerBusiness(meta)),
-          form: await withEnding(request, strangerForm(draft.form, language), draft.connectionId),
+          ...(await publicI18n(meta, language, X_NAMESPACES)),
+          form: await withEnding(request, strangerForm(draft.form, language, offered), draft.connectionId),
           today: await businessToday(meta, draft.connectionId, now()),
           // The page sends nothing, and says so; the questions the draft could not draw are named for the builder.
           preview: true,
@@ -370,19 +379,25 @@ export function formsDoorRoutes(deps: FormsDoorDeps): FastifyPluginAsyncZod {
       const shared = await strangerBusiness(meta);
       if (found.state === 'closed' || found.state === 'already' || found.state === 'dead') return { state: found.state, ...shared };
       const { live, invitation } = found;
-      const language = formLanguageFor(live.form.definition, request.query.lang, request.headers['accept-language']);
+      const offered = await offeredLanguages(meta);
+      const language = formLanguageFor(live.form.definition, request.query.lang, request.headers['accept-language'], offered);
       const frame = request.query.frame === '1';
       // One view of a live form: opened as a live landing page's form block (`?on=`, resolved), else on its own page or in a frame.
       const place = (await blockOn(request, request.params.slug))?.place ?? null;
       deps.views?.count({ installId: live.installId, kind: place === null ? 'form-page' : 'form-opened', thing: live.id, place: place ?? '', request, framed: frame });
       // The banner on a form's own page only: never in a frame (the block says nothing there), never for a form block a landing page draws.
       const visitor = deps.visitors === undefined || request.query.on !== undefined ? {} : await deps.visitors.block(request, { language, framed: frame });
+      // What this visitor is asked here, decided for them (never cached: an `/x/` answer is `no-store`); not in a frame or a block.
+      const choice = deps.choices === undefined || frame || request.query.on !== undefined ? {} : { choice: deps.choices.block(request, 'forms') };
       return {
         state: 'live',
         ...shared,
         ...visitor,
+        ...choice,
         // With the app's own boxes for texts, unticked, under the questions: only where the form fills the number they are about.
-        form: { ...(await withEnding(request, strangerForm(live.form, language), live.connectionId)), ...(await textBoxesOf(live, language)) },
+        // The words people changed for the page, in the language it is drawn in, and this server's languages.
+        ...(await publicI18n(meta, language, X_NAMESPACES)),
+        form: { ...(await withEnding(request, strangerForm(live.form, language, offered), live.connectionId)), ...(await textBoxesOf(live, language)) },
         today: await businessToday(meta, live.connectionId, now()),
         // Only a frame asks which websites it may answer: the loader's first message must come from one.
         ...(frame ? { frameOrigins: [...(await deps.websites())] } : {}),

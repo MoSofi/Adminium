@@ -26,6 +26,7 @@ import {
   LOOPBACK_HOST,
   metaDsnForDataDir,
   parseDesktopServerEnv,
+  STRIPPED_INHERITED_ENV_KEYS,
   toServerEnvRecord,
 } from './env.js';
 
@@ -272,6 +273,40 @@ describe('buildServerEnv', () => {
         const record = toServerEnvRecord(parseDesktopServerEnv(built), built);
         expect(record.ADMINIUM_BUNDLED_ADD_ONS).toBe(resolve(dir));
       });
+    });
+  });
+
+  describe('the bundled site templates', () => {
+    const withTempDir = (run: (dir: string) => void): void => {
+      const dir = mkdtempSync(join(tmpdir(), 'adminium-templates-bundle-'));
+      try {
+        run(dir);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    it('points ADMINIUM_BUNDLED_TEMPLATES at the folder, absolute, when it exists, and it reaches the child', () => {
+      withTempDir((dir) => {
+        const built = buildServerEnv({ ...base, bundledTemplatesDir: dir });
+        expect(built.ADMINIUM_BUNDLED_TEMPLATES).toBe(resolve(dir));
+        expect(toServerEnvRecord(parseDesktopServerEnv(built), built).ADMINIUM_BUNDLED_TEMPLATES).toBe(resolve(dir));
+      });
+    });
+
+    it('emits nothing for a folder never fetched, a file in its place, or none given', () => {
+      withTempDir((dir) => {
+        expect('ADMINIUM_BUNDLED_TEMPLATES' in buildServerEnv({ ...base, bundledTemplatesDir: join(dir, 'never-fetched') })).toBe(false);
+        const file = join(dir, 'templates-bundle');
+        writeFileSync(file, 'not a directory');
+        expect('ADMINIUM_BUNDLED_TEMPLATES' in buildServerEnv({ ...base, bundledTemplatesDir: file })).toBe(false);
+      });
+      expect('ADMINIUM_BUNDLED_TEMPLATES' in buildServerEnv({ ...base })).toBe(false);
+    });
+
+    it('strips an inherited value: the shell knows where its own templates are', () => {
+      expect('ADMINIUM_BUNDLED_TEMPLATES' in buildServerEnv({ ...base, inherit: { ADMINIUM_BUNDLED_TEMPLATES: '/tmp/evil-templates' } })).toBe(false);
+      expect(STRIPPED_INHERITED_ENV_KEYS).toContain('ADMINIUM_BUNDLED_TEMPLATES');
     });
   });
 

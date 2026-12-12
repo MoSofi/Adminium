@@ -11,6 +11,8 @@ export const SOURCE_KINDS = [
   'copy',
   'outbox',
   'consent',
+  // A tick on an app's public page waiting for, or confirmed by, the click in its mail (`people/confirm-tick.ts`).
+  'consent-confirmations',
   'stop-list',
   'campaign-mail',
   'campaign-failures',
@@ -40,6 +42,8 @@ export const SOURCE_KINDS = [
   'found-people-fields',
   // A reviews add-on's reviews one of their people rows left (`reviews.ts`): kept, without their name, by an erasure.
   'reviews',
+  // The customer surfaces their address was invited to (a shop's trade or members' list): each invitation is the membership.
+  'surface-invites',
 ] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 

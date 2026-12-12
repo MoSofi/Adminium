@@ -10,7 +10,7 @@
  * the one its install made, the session is claimed over HTTP.
  */
 import { onlyInstall } from './only-install.js';
-import { addOnSettingsRepo, documentProfilesRepo, documentsRepo, documentSequencesRepo, type DocumentProfile } from '@adminium/meta';
+import { addOnSettingsRepo, documentProfilesRepo, documentsRepo, documentSequencesRepo, translationsRepo, type DocumentProfile } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { installedShapes, makeAppProfiles, planAppProfiles, removeAppProfiles } from '../src/documents/app-profiles.js';
@@ -132,6 +132,28 @@ describe.each(LEGS)('documents for an app\'s own rows on %s', (dialect, reachabl
     expect(sheet.business).toEqual({ name: 'Studio North', lines: [], taxNumber: 'GB 123', paymentInstructions: 'Pay by transfer' });
     // The row's own number is the document's: the register's counter was never used.
     expect(await documentSequencesRepo(h.meta).peek(profile('invoice').id)).toBe(1);
+  });
+
+  it.skipIf(!reachable)('hands the provider the words people changed for it, and none an AI drafted that nobody approved', async () => {
+    const before = await renderDocument(h.pipeline, { profileId: profile('invoice').id, pk: { id: 2 } });
+    expect(before.status).toBe('rendered');
+    expect(h.drawn.at(-1)!.words).toBeUndefined();
+    const words = translationsRepo(h.meta);
+    await words.upsertMany([
+      { scope: 'addon:invoices', locale: 'en_US', namespace: 'customer', key: 'chrome.dueDate', value: 'Pay by' },
+      { scope: 'addon:invoices', locale: 'en_US', namespace: 'shared', key: 'chrome.total', value: 'Grand total' },
+      { scope: 'addon:invoices', locale: 'en_US', namespace: 'customer', key: 'chrome.total', value: 'Amount due' },
+      { scope: 'addon:invoices', locale: 'en_US', namespace: 'customer', key: 'chrome.tax', value: 'VAT (draft)', origin: 'ai' },
+    ]);
+    try {
+      const outcome = await renderDocument(h.pipeline, { profileId: profile('invoice').id, pk: { id: 2 } });
+      expect(outcome.status).toBe('rendered');
+      expect(h.drawn.at(-1)!.words).toEqual({ 'chrome.dueDate': 'Pay by', 'chrome.total': 'Amount due' });
+    } finally {
+      for (const [namespace, key] of [['customer', 'chrome.dueDate'], ['shared', 'chrome.total'], ['customer', 'chrome.total'], ['customer', 'chrome.tax']] as const) {
+        await words.remove({ scope: 'addon:invoices', locale: 'en_US', namespace, key });
+      }
+    }
   });
 
   it.skipIf(!reachable)('reads every line of a long invoice, in order, in pages', async () => {

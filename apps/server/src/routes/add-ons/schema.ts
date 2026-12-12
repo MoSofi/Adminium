@@ -15,6 +15,8 @@
 
 import { z } from 'zod';
 
+import { skinEntrySchema } from '../../skins/catalog.js';
+
 /** The manifest key grammar, restated for the wire (`@adminium/manifest`). */
 const addOnKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}$/);
 
@@ -99,6 +101,13 @@ export const addOnAttachmentDto = z.object({
   hostInstall: z.string().optional(),
 });
 
+/** The server operator's check of an uploaded package: `pending` until its verdict; `unreviewed` when it was never told. */
+export const packageReviewDto = z.object({
+  id: z.string(),
+  state: z.enum(['pending', 'passed', 'refused', 'unreviewed']),
+  reason: z.string().nullable(),
+});
+
 /**
  * One installed add-on.
  *
@@ -146,6 +155,16 @@ export const addOnDto = z.object({
    * older server.
    */
   notLoaded: z.array(z.object({ reason: z.string(), contract: z.string().nullable() })).optional(),
+  /**
+   * Uploaded as a file before uploads had to be `local` with a `local-` key,
+   * and not a package Adminium vouches for: it keeps working, and
+   * Studio says to upload it again under a `local-` key. Absent otherwise.
+   */
+  uploadedNotLocal: z.literal(true).optional(),
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): not served to visitors until it passes. Absent otherwise. */
+  review: packageReviewDto.optional(),
+  /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
+  skin: z.object({ app: z.string(), contract: z.string() }).optional(),
   /** Epoch ms; null for a credential that does not expire, or none at all. */
   connectionExpiresAt: z.number().nullable(),
   attachments: z.array(addOnAttachmentDto),
@@ -633,9 +652,53 @@ export const catalogBrowseReply = z.object({
   onlineEnabled: z.boolean(),
   /** Whether the list is being fetched right now: a page that opens before the first fetch has answered reads again. */
   refreshing: z.boolean(),
+  /**
+   * Uploads the server's operator refused in the last 30 days, newest first,
+   * with its words; their files are gone. Only where the operator checks
+   * uploads (`ADMINIUM_PACKAGE_REVIEW=operator`).
+   */
+  refusedUploads: z.array(z.object({ key: z.string(), version: z.string(), reason: z.string().nullable(), decidedAt: z.number() })).optional(),
 });
 
 export const refreshCatalogReply = z.object({ jobId: z.string() });
+
+/** "Use on…": a staged skin package, and the installs (addresses: `<app>` or `<app>~<slug>`) to wear it. */
+export const useSkinBody = z.object({ version: z.string().min(1).max(64), installs: z.union([z.literal('all'), z.array(z.string().min(1).max(160)).min(1).max(200)]) }).strict();
+export const useSkinReply = z.object({ key: z.string(), version: z.string(), app: z.string(), installs: z.array(z.object({ address: z.string(), change: z.enum(['installed', 'attached', 'enabled', 'unchanged']) })) });
+
+/** The every-install switch: a skin package for every install of the app, or off. */
+export const everyInstallParams = z.object({ appKey: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/) });
+export const everyInstallBody = z.object({ skin: z.object({ key: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/), version: z.string().min(1).max(64) }).strict().nullable() }).strict();
+export const everyInstallReply = z.object({
+  appKey: z.string(),
+  skin: z.object({ key: z.string(), version: z.string() }).nullable(),
+  /** Each install of the app: the surfaces it reaches, and those keeping their own pick. */
+  installs: z.array(z.object({ address: z.string(), follows: z.array(z.string()), keeps: z.array(z.object({ id: z.string(), skin: z.string().nullable() })) })),
+});
+
+/** `GET /add-ons/skins`: the apps to keep skins for, and whether to fetch the list again. */
+export const skinsQuery = z.object({ app: z.string().max(2000).optional(), refresh: z.enum(['true', 'false']).optional() }).strict();
+export const skinsReply = z.object({
+  online: z.boolean(),
+  fetchedAt: z.number().int().nullable(),
+  /** Why a refresh asked for failed (`CATALOG_UNREACHABLE`…); the kept list is still given. */
+  refusal: z.string().nullable(),
+  skins: z.array(
+    skinEntrySchema.extend({
+      /** Whether it fits the app this server serves: `NO_APP` (the app isn't here) or `CONTRACT` (the app's build speaks another contract). */
+      fit: z.object({ fits: z.boolean(), speaks: z.string().nullable(), why: z.enum(['NO_APP', 'CONTRACT']).nullable() }),
+      /** The versions of it installed on this server. */
+      installed: z.array(z.string()),
+      /** The shops (installs of its app) whose database has it, any version: what an update changes. */
+      shops: z.array(z.string()),
+    }),
+  ),
+  /** Each app's installs (shops) on this server, by address: what "Use on…" chooses from. */
+  installs: z.record(z.string(), z.array(z.string())),
+  withdrawn: z.array(z.object({ key: z.string(), app: z.string(), at: z.string(), reason: z.string() })),
+  /** The every-install switch, per app. */
+  everyInstall: z.record(z.string(), z.object({ key: z.string(), version: z.string() })),
+});
 
 /**
  * The online-catalog switch.
@@ -698,6 +761,8 @@ export const uploadAddOnQuery = z.object({
 });
 
 export const stagedPackageReply = z.object({
+  /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): installable once it passes. */
+  review: packageReviewDto.optional(),
   key: addOnKey,
   version: z.string(),
   /** The manifest's display name, so the operator sees what was read. */
@@ -885,4 +950,26 @@ export const addOnSettingsReply = z.object({
   key: addOnKey,
   values: z.record(z.string(), z.unknown()),
   updatedAt: z.number(),
+});
+
+/** A skin package's state on each shop it is attached to. */
+export const skinStateReply = z.object({
+  key: z.string(),
+  /** The contract the skin is written for. */
+  wants: z.string(),
+  shops: z.array(
+    z.object({
+      app: z.string(),
+      hostInstall: z.string(),
+      /** The install's address name; '' for an app's first install. */
+      slug: z.string(),
+      connectionId: z.string().nullable(),
+      enabled: z.boolean(),
+      /** Attached, switched on, and passing every check: the shop wears it. */
+      wears: z.boolean(),
+      /** The contract the app's served build speaks; null when it takes no skin. */
+      speaks: z.string().nullable(),
+      problems: z.array(z.object({ path: z.string(), message: z.string() })),
+    }),
+  ),
 });

@@ -26,12 +26,15 @@
  *   counts the same). A link whose payments keep failing locks for the hour.
  * - Nothing is ever cached, and no referrer leaves the page.
  */
+import { publicWords } from '../../i18n/public-words.js';
 import { subtractAmounts, type PaymentMode } from '@adminium/add-on-contracts';
 import { localeFromTag, type LocaleId } from '@adminium/i18n';
 import { createServerI18n, type I18nInstance } from '@adminium/i18n/server';
 import { guestBaseOn } from '../../public-api/guest-base.js';
 import { installOnConnection, installsOf } from '../../installs/resolve.js';
-import { translationsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentCountersRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, publicProofsRepo, type MetaDb, type PayableRef, type PaymentAttempt, type PaymentLink } from '@adminium/meta';
+import type { IdentityDeps } from '../../legal/identity.js';
+import { installOfPayable } from '../../payments/install-of.js';
+import { payableProfilesRepo, paymentAttemptsRepo, paymentCountersRepo, paymentLinksRepo, paymentMethodsRepo, paymentSettingsRepo, publicProofsRepo, type MetaDb, type PayableRef, type PaymentAttempt, type PaymentLink } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -68,6 +71,8 @@ export interface PayRoutesDeps {
   providerFor?: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
   /** The card-testing breakers (`card-testing.ts`): what a public start's link may still start. */
   cardTesting?: Pick<CardTesting, 'pausedUntil' | 'addressBlocked'>;
+  /** An install's own database, so its business name is read from its own settings while Studio has none. */
+  identity?: Omit<IdentityDeps, 'meta'> | undefined;
   now?: () => number;
 }
 
@@ -181,10 +186,12 @@ export function createPayPageReader(deps: PayRoutesDeps) {
   const proofs = publicProofsRepo(meta);
   const key = proofKey(deps.secret);
 
-  async function shop() {
+  /** The shop as the page shows it; `payable`: the record paid for, whose install's own business is named first. */
+  async function shop(payable?: PayableRef | null) {
     const page = await paymentSettingsRepo(meta).get(PAY_PAGE_DOC, payPageSchema);
     // The shop's name, never the software's: the one name every page a stranger sees uses.
-    const name = await businessName(meta);
+    const installId = payable === undefined || payable === null ? null : await installOfPayable(meta, payable);
+    const name = await businessName(meta, { installId, identity: deps.identity });
     return { name, email: page?.contactEmail ?? null, phone: page?.contactPhone ?? null, hasLogo: (page?.logoFileId ?? null) !== null, country: page?.shopCountry ?? null };
   }
 
@@ -297,10 +304,11 @@ export function createPayPageReader(deps: PayRoutesDeps) {
   }
 
   async function page(request: FastifyRequest, token: string): Promise<PageReply> {
-    const shopInfo = await shop();
+    const opened = await linkStateForToken(meta, token, now());
+    // The business of the install whose record this is, once the link names one.
+    const shopInfo = await shop(opened.state === 'open' ? opened.link.payable : null);
     const { country, ...shopView } = shopInfo;
     const base: PageReply = { state: 'unknown', test: false, shop: shopView, payable: null, ways: [], processing: null, attempt: null };
-    const opened = await linkStateForToken(meta, token, now());
     // A test link opens for signed-in staff only, so it needs no public
     // address: the staff preview and a test payment work on every install.
     // Everything else stops while customers cannot reach the pay address.
@@ -427,16 +435,23 @@ export function payRoutes(deps: PayRoutesDeps): FastifyPluginAsyncZod {
     // Doors anybody may open: hidden with the other public pages (`security/route-audience.ts`).
     tagRoutes(app, 'public');
     // The pay page's own words as the shop reworded them in Translations: this one namespace only, the
-    // words every customer already reads on the page, so anyone may ask. Nothing else is served here.
+    // words every customer already reads on the page, so anyone may ask; approved ones only, never a model's
+    // draft nobody approved. Beside them, this server's languages once they are not the shipped eight, for the
+    // page's language menu. Nothing else is served here.
     app.get(
       '/pay/api/words/:locale',
-      { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: z.object({ locale: z.enum(PAGE_LOCALES) }), response: { 200: z.object({ words: z.record(z.string(), z.string()) }) } } },
+      {
+        config: { rateLimitBucket: 'pay-page' },
+        schema: {
+          hide: true,
+          params: z.object({ locale: z.string().regex(/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8}){0,3}$/) }),
+          response: { 200: z.object({ words: z.record(z.string(), z.string()), languages: z.array(z.object({ tag: z.string(), name: z.string(), dir: z.enum(['ltr', 'rtl']), plurals: z.array(z.string()) })).optional() }) },
+        },
+      },
       async (request, reply) => {
         void reply.header('cache-control', 'public, max-age=60');
-        const rows = await translationsRepo(meta).listBundle(request.params.locale.replace('-', '_'), 'pay');
-        const words: Record<string, string> = {};
-        for (const row of rows) words[row.key] = row.value;
-        return { words };
+        const found = await publicWords(meta, request.params.locale.replaceAll('_', '-'), ['pay']);
+        return { words: found.words?.['pay'] ?? {}, ...(found.languages === undefined ? {} : { languages: found.languages }) };
       },
     );
 
@@ -546,9 +561,9 @@ export function payRoutes(deps: PayRoutesDeps): FastifyPluginAsyncZod {
       { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: nonceParams, response: { 200: pageReply } } },
       async (request, reply): Promise<PageReply> => {
         noStore(reply);
-        const { name, email, phone, hasLogo } = await shop();
-        const base: PageReply = { state: 'unknown', test: false, shop: { name, email, phone, hasLogo }, payable: null, ways: [], processing: null, attempt: null };
         const found = await attempts.byNonce(request.params.nonce);
+        const { name, email, phone, hasLogo } = await shop(found?.payable ?? null);
+        const base: PageReply = { state: 'unknown', test: false, shop: { name, email, phone, hasLogo }, payable: null, ways: [], processing: null, attempt: null };
         const link = found?.linkId == null ? null : await paymentLinksRepo(meta).byId(found.linkId);
         if (link?.mode !== 'test' && !(await reachable(request))) return { ...base, state: 'unavailable' };
         if (found === null || link === null || !(await mayOpen(request, link))) return base;

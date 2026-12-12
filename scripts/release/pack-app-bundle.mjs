@@ -84,6 +84,16 @@ if (sides.length === 0) {
   process.exit(1);
 }
 
+// Sample data rides along exactly when the manifest names it, as the app's own
+// release packs it: the install reads `seeds/<file>` from the unpacked tree, and
+// a file the tarball lacks is one the store never pinned (a 500 on "Add sample data").
+const sampleFile = manifest.sampleData?.file;
+if (sampleFile !== undefined && !existsSync(join(checkout, sampleFile))) {
+  console.error(`manifest.json names sample data at ${sampleFile}, and the checkout has no such file`);
+  process.exit(1);
+}
+const seeds = sampleFile === undefined ? [] : ['seeds'];
+
 const staging = mkdtempSync(join(tmpdir(), `app-pack-${key}-`));
 try {
   writeFileSync(
@@ -95,7 +105,7 @@ try {
         // A bundled tarball is read off disk and never leaves the image.
         private: true,
         description: `Built surfaces for the ${key} app.`,
-        files: ['manifest.json', ...sides],
+        files: ['manifest.json', ...sides, ...seeds],
       },
       null,
       2,
@@ -103,6 +113,7 @@ try {
   );
   cpSync(manifestPath, join(staging, 'manifest.json'));
   for (const side of sides) cpSync(join(built, side), join(staging, side), { recursive: true });
+  if (seeds.length > 0) cpSync(join(checkout, 'seeds'), join(staging, 'seeds'), { recursive: true });
 
   execFileSync('npm', ['pack', '--pack-destination', staging], { cwd: staging, stdio: 'pipe' });
   const packed = readdirSync(staging).find((f) => f.endsWith('.tgz'));
@@ -120,7 +131,7 @@ try {
   writeFileSync(`${target}.integrity`, `${integrity}\n`);
 
   console.log(`${key}@${version} → ${target}`);
-  console.log(`  sides:     ${sides.join(', ')}`);
+  console.log(`  sides:     ${[...sides, ...seeds].join(', ')}`);
   console.log(`  bytes:     ${bytes.length}`);
   console.log(`  integrity: ${integrity}`);
 } finally {

@@ -122,7 +122,6 @@ export function PictureGrid({ tiles, label, aspect, caption, cols, multiple, foc
             key={tile.id}
             id={idOf?.(index)}
             role="option"
-            aria-label={tile.name}
             aria-selected={multiple ? tile.on === true : tile.open === true}
             aria-disabled={tile.off === true ? true : undefined}
             aria-describedby={tile.refusal?.id}
@@ -132,6 +131,10 @@ export function PictureGrid({ tiles, label, aspect, caption, cols, multiple, foc
             data-part="picker-tile"
             className={`group flex min-w-0 flex-col gap-[7px] outline-none ${tile.off === true ? 'cursor-not-allowed' : 'cursor-pointer'}`}
           >
+            {/* Named by hidden text, not an aria-label: the caption is visible text, and an aria-label
+                that words it differently fails Label in Name (WCAG 2.5.3). The caption is hidden from a
+                screen reader instead, so it hears the name once; the refusal still describes the tile. */}
+            <span className="sr-only">{tile.name}</span>
             <span
               className={`relative block w-full overflow-hidden rounded-md bg-surface-3 group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent ${ASPECT[aspect]} ${tile.on === true || tile.open === true ? 'ring-2 ring-accent' : ''}`}
             >
@@ -162,7 +165,7 @@ export function PictureGrid({ tiles, label, aspect, caption, cols, multiple, foc
               ) : null}
             </span>
             {caption === 'under' ? (
-              <span className="flex min-w-0 flex-col gap-px">
+              <span aria-hidden className="flex min-w-0 flex-col gap-px">
                 <span className={`truncate ${tile.monoTitle === true ? 'font-mono text-xs font-semibold' : 'text-body-sm font-bold'} ${tile.off === true ? 'text-fg-muted' : 'text-fg'}`}>{tile.title}</span>
                 {tile.sub === undefined ? null : <span className="truncate font-mono text-caption text-fg-muted">{tile.sub}</span>}
                 {refused ? (

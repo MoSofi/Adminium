@@ -53,6 +53,8 @@ const ALLOWED: Record<string, string> = {
     "an app update's one-time carry of each person's newest old answer into their declared consent column, as a yes (or no) with no record: by key, in one transaction, never through a save, which would stamp the update's runner as the one who ticked it and tell the consent log a change nobody made",
   'apps/manifest-seeds.ts':
     "a starting row's link to a later starting row, filled once both are in: the rows themselves were written through the write service inside the same transaction, and the link is the value the file names, not anything a person typed",
+  'apps/retired-columns.ts':
+    "an app update's one-time link of the rows a retired column names: only the empty link column, set to the row the old value names, by key, in one transaction of the app's database, as the derived fill writes its columns; nobody changed the row, so no stamp moves, no rule is told and no hook or live frame is owed",
   'apps/sample-data.ts':
     "an app's sample-data ledger: Adminium's own list of the rows it added; the sample rows themselves go through the write service (and what a sample fills in a row already there, `@fillEmpty`, is written and emptied again as that list says)",
   'consent/apply-column.ts':
@@ -95,6 +97,8 @@ const ALLOWED: Record<string, string> = {
     "what keeping a found person half-wrote, taken away again as the engine when the rest could not be written (their tell mail, their found person's row, the contact the staff member's save had just made): the person was never kept, so no rule, screen or live frame is owed a removal of what nobody was told was there",
   'routes/leads/index.ts':
     "the company row the lead door had just added for a sole trader, removed as the engine when the person it is could not be kept, whoever asked: a person's details may not stay with nobody told, and a rep's missing delete grant must not keep them",
+  'landing/move-pages.ts':
+    "a landing pages add-on's pages rewritten in the format its update writes, and written back from the kept copies by `adminium pages restore-v1`: only the draft and published copies, by key, in one transaction, the same page in another notation with its dates untouched, its version 1 copy kept first in Adminium's own table and one audit entry for the whole move; no person changed a page, so no rule, hook or live frame is owed",
   'forms/files.ts':
     "a form answer's files in the forms add-on's own files table, which Adminium alone writes (the manifest refuses any role, grant, step or public entry that would): written with the answer they belong to and removed with it, as a ledger's receipts are — no rule, hook or live frame is owed for rows no person writes",
 };

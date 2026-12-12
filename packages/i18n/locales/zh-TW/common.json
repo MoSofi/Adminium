@@ -143,6 +143,7 @@
     "invoices": "發票",
     "reportBuilder": "報表建構器",
     "automations": "自動化",
+    "translations": "翻譯",
     "workflowLogs": "工作流程紀錄",
     "notificationSettings": "通知設定",
     "scheduledReports": "排程報表",
@@ -171,7 +172,9 @@
     "teams": "團隊",
     "otherDatabases": "其他資料庫",
     "recordKeeping": "紀錄保管",
-    "texts": "簡訊"
+    "texts": "簡訊",
+    "legalTexts": "法律文本",
+    "analytics": "分析"
   },
   "apps": {
     "frame": {
@@ -181,6 +184,7 @@
   "topbar": {
     "search": "搜尋…",
     "notifications": "通知",
+    "notificationsUnread": "通知，{count} 則未讀",
     "notificationsLoading": "正在載入通知",
     "notificationsError": "無法載入通知。",
     "notificationsEmpty": "沒有新通知。",
@@ -522,38 +526,6 @@
       "saveFailed": "無法儲存此變更。"
     },
     "translations": {
-      "title": "語言與翻譯",
-      "subtitle": "修改 Adminium 中的任何文字，決定使用者可以選哪些語言，並加入你自己的語言。",
-      "warning": "錯誤訊息與登入文字同樣可以編輯。出狀況時使用者讀到的正是這些內容，請謹慎修改。",
-      "editor": {
-        "heading": "編輯翻譯"
-      },
-      "localeLabel": "語言",
-      "groupLabel": "區域",
-      "allAreas": "所有區域",
-      "stateLabel": "顯示",
-      "state": {
-        "all": "全部",
-        "overridden": "僅已自訂",
-        "untranslated": "僅未翻譯",
-        "stale": "之後英文有變更"
-      },
-      "searchLabel": "搜尋",
-      "searchPlaceholder": "鍵名或英文原文",
-      "loading": "正在載入文字…",
-      "noMatches": "沒有符合這些篩選條件的文字。",
-      "count": "{total, plural, other {# 則文字}}",
-      "badge": {
-        "custom": "已自訂",
-        "stale": "英文已變更",
-        "a11y": "無障礙名稱"
-      },
-      "sourceLabel": "英文原文",
-      "valueLabel": "翻譯",
-      "save": "儲存",
-      "saved": "翻譯已儲存",
-      "resetAction": "還原為內建文字",
-      "reset": "已還原為內建文字",
       "locales": {
         "heading": "可用語言",
         "help": "關閉某個語言後，它會從所有語言選單中消失。已經在使用的人會繼續沿用，直到自己改選其他語言。"
@@ -583,6 +555,28 @@
         "arabic": "阿拉伯文",
         "cjk": "中文 / 日文 / 韓文",
         "intlHelp": "格式規則決定數字、日期與複數的呈現方式。請挑選最接近且已具備這些規則的語言——它不必和你的語言代碼一致。"
+      },
+      "legal": {
+        "lockedIn": "{language}中已鎖定。",
+        "lockedWhy": "這些是法律套件的文字，已針對其 8 種語言逐一核對。無法在此變更；法律套件的新版本會變更它們，應用程式從套件中讀取。",
+        "write": "撰寫…",
+        "writeTitle": "以{language}撰寫鎖定文字",
+        "wording": "法律措辭",
+        "why": "這是法律的措辭。法律套件以 8 種語言提供經核對的版本；{language}不在其中，因此由你撰寫一次，並聲明你對此負責。",
+        "english": "英文",
+        "model": "可參照的範本",
+        "checked": "已核對",
+        "whyLocked": "為何鎖定",
+        "whyLockedText": "企業必須告知客戶的內容，措辭已依法核對。",
+        "never": "「用 AI 填寫」從不撰寫鎖定文字，「匯出給 Adminium」也從不提供它們。",
+        "type": "輸入這句話以確認",
+        "copy": "複製這句話",
+        "matches": "已相符。儲存已開啟。",
+        "notYet": "尚未相符。相符之前儲存保持關閉。",
+        "audit": "將連同你的姓名、時間、這句話和文字儲存在稽核記錄中。",
+        "cancel": "取消",
+        "save": "儲存鎖定文字",
+        "saved": "鎖定文字已儲存"
       }
     }
   },
@@ -1004,7 +998,56 @@
         "flagKey": "鍵欄位",
         "flagValue": "開／關欄位"
       },
-      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。"
+      "roleColumnsRequired": "請填寫每個必填欄位，且在已填寫的欄位之前不能留空，因為這些欄位是依序讀取的。",
+      "readKind": "讀取內容",
+      "kind": {
+        "query": "資料表的列",
+        "cohort": "誰會回來（同期群）",
+        "funnel": "列能走多遠（漏斗）"
+      },
+      "lossyPeriodBody": "其固定期間不在此顯示，儲存後將被捨棄。",
+      "sectionCohort": "誰會回來",
+      "cohort": {
+        "first": "首個日期",
+        "firstHelper": "每一列歸入該日期所在週或月的群組。",
+        "firstRequired": "選擇每一列開始的日期。",
+        "returns": "回來所在的資料表",
+        "returnsHelper": "一個含有指向這些列之欄位的資料表。",
+        "noReturns": "沒有資料表指向此表。",
+        "returnsRequired": "選擇列回來所在的資料表。",
+        "returnsPlaceholder": "選擇資料表…",
+        "link": "關聯欄位",
+        "linkRequired": "選擇指向此資料表的欄位。",
+        "returnsDate": "回來的日期",
+        "returnsDateRequired": "選擇列回來的日期。",
+        "unit": "分組方式",
+        "periods": "顯示的期數",
+        "periodsHelper": "2 到 12 期，含目前這一期。",
+        "value": "每個儲存格顯示",
+        "percent": "佔該群組的比例",
+        "count": "回來的數量"
+      },
+      "sectionFunnel": "列能走多遠",
+      "funnel": {
+        "by": "步驟",
+        "byStages": "選項欄位的階段",
+        "byDates": "日期欄位，依序",
+        "stageColumn": "選項欄位",
+        "noChoices": "此資料表沒有選項欄位。",
+        "stageColumnRequired": "選擇一個選項欄位。",
+        "steps": "步驟，依序",
+        "stepsHelper": "位於較後步驟的列也計入之前的每一步。",
+        "stepsRequired": "選擇 2 到 12 個步驟。",
+        "dates": "當某列的該日期及之前所有日期都已填寫時，即視為到達該步驟。",
+        "step": "第 {n} 步",
+        "removeStep": "移除第 {n} 步",
+        "addStep": "新增步驟",
+        "datesRequired": "選擇 2 到 6 個不同的日期欄位，且不留空步驟。",
+        "follows": "僅限看板期間內的列",
+        "on": "期間讀取依據",
+        "onFirst": "第一步的日期",
+        "onRequired": "選擇讀取期間所依據的日期。"
+      }
     }
   },
   "setup": {
@@ -1136,8 +1179,11 @@
         "toast": {
           "available": "有新版本的 Adminium 可用",
           "view": "檢視",
+          "downloading": "正在背景下載更新",
           "downloaded": "更新已可安裝",
-          "restart": "立即重新啟動"
+          "downloadedBody": "重新啟動 Adminium 以完成更新。",
+          "restart": "立即重新啟動",
+          "failed": "無法下載更新"
         }
       },
       "legal": {
@@ -1171,6 +1217,10 @@
       "title": "將其上線",
       "body": "讓此安裝在它自己的公開位址上執行。",
       "cta": "將其上線…"
+    },
+    "countryCredit": {
+      "before": "訪客所在國家：",
+      "after": "（{licence}），資料來自 {month}。"
     }
   },
   "changelog": {
@@ -1651,7 +1701,8 @@
       "formsLimit": "表單已達到上限",
       "chatBudget": "聊天的自動回答今天已停止",
       "chatWaiting": "網站聊天正在等待真人",
-      "chatPaused": "新的網站聊天已暫停"
+      "chatPaused": "新的網站聊天已暫停",
+      "translationsFilled": "一次 AI 填寫已結束"
     }
   },
   "theme": {
@@ -2262,6 +2313,10 @@
     "sizeCapLimit": "上限 {limit} MB",
     "sizeCapReadOnly": "唯讀：資料庫已超過試用版的上限",
     "packageUploads": "營運方在此安裝中只從目錄安裝附加元件和應用程式，因此上傳已關閉。",
+    "serverCodeUploads": "此安裝只接受不含伺服器程式碼的上傳套件。此套件含有會在伺服器上執行的部分。",
+    "uploadLimit": "此安裝每天接受 {limit} 次套件上傳，今天的次數已用完。請稍後再試。",
+    "packageUnderReview": "營運方正在檢查此套件。檢查通過後即可安裝；通常只需幾分鐘。",
+    "packageRefused": "營運方的檢查拒絕了此套件：{reason}",
     "designerUploads": "營運方已為此安裝關閉向 Designer 上傳。",
     "designerCode": "營運方已為此安裝關閉自訂程式碼：Designer 只能依據設定建置。",
     "ownBuilds": "營運方已為此安裝關閉自訂建置。",
@@ -2303,6 +2358,247 @@
       "noDatabase": "資料庫不存在",
       "noPermission": "此登入無權讀取",
       "empty": "沒有任何資料表"
+    }
+  },
+  "analytics": {
+    "title": "分析",
+    "subtitle": "來自資料表和訪客的數字，集中在一處。",
+    "tab": {
+      "overview": "概覽",
+      "boards": "看板",
+      "visitors": "訪客"
+    },
+    "period": {
+      "menu": "時間段",
+      "today": "今天",
+      "days7": "7 天",
+      "days30": "30 天",
+      "month": "本月",
+      "lastMonth": "上個月",
+      "custom": "自訂…",
+      "customShort": "自訂",
+      "zoneNote": "「本月」按商家所在時區（{zone}）計算。",
+      "applies": "適用於 {m} 個數字中的 {n} 個"
+    },
+    "compare": {
+      "label": "對比：",
+      "menu": "對比",
+      "prior": "上一時段",
+      "year": "去年同期",
+      "note": "對比時段沒有資料的數字顯示為無變化，而不是 +100%。"
+    },
+    "custom": {
+      "title": "自訂時間段",
+      "from": "從",
+      "to": "到",
+      "note": "最多 {n} 天。",
+      "apply": "套用",
+      "order": "開始日期須早於結束日期。",
+      "future": "請選擇今天及以前的日期。",
+      "long": "最多選擇 {n} 天。"
+    },
+    "reach": {
+      "title": "訪客暫時無法存取此伺服器",
+      "body": "此伺服器沒有訪客可以開啟的公開位址，因此不會統計任何資料。一旦有了公開位址，造訪會在一分鐘內顯示在這裡。",
+      "check": "訪客能存取你的公開頁面嗎？",
+      "desktopTitle": "這台電腦不提供公開頁面",
+      "desktopBody": "Adminium Desktop 只在這台電腦上執行，外部無人能造訪，因此不會統計任何資料。把應用程式放到伺服器上即可統計訪客。你的看板和數字照常可用。",
+      "desktopLink": "如何遷移到伺服器"
+    },
+    "overview": {
+      "connection": "連線",
+      "automatic": "根據資料表自動產生的看板",
+      "savedNote": "已儲存為看板",
+      "firstEdit": "首次編輯會將其儲存為看板",
+      "edit": "編輯看板",
+      "saveFailed": "無法儲存看板。請再試一次。",
+      "visitorsTitle": "訪客",
+      "visitorsWhere": "你的網站和商店",
+      "vsPrior": "對比上一時段",
+      "vsYear": "對比去年同期",
+      "allVisitors": "全部訪客",
+      "allTime": "全部時間（固定）",
+      "fixedMonths": "最近 {n} 個月（固定）",
+      "fixedDays": "最近 {n} 天（固定）",
+      "fixedOwn": "自有時段（固定）",
+      "dayOne": {
+        "title": "今天開始計數。",
+        "body": "有人開啟你的網站和商店時，造訪會顯示在這裡。",
+        "link": "你的公開頁面"
+      },
+      "reachable": "訪客可以連上此伺服器",
+      "off": {
+        "title": "計數已關閉。",
+        "ask": "請讓負責隱私的人開啟它。",
+        "none": "此伺服器不統計任何訪客資料。",
+        "turnOn": "在「追蹤」中開啟"
+      },
+      "held": "部分數字已隱藏，因為你只能讀取部分列。",
+      "nothing": {
+        "title": "尚無可顯示的數字",
+        "body": "連線了包含你可讀取資料表的資料庫後，其數字會顯示在這裡。"
+      },
+      "none": {
+        "title": "這裡尚無可統計的內容",
+        "body": "此資料庫沒有含日期的資料表可用來產生數字。你建立的看板會顯示在「看板」分頁中。"
+      }
+    },
+    "boards": {
+      "figure": "1 個數字",
+      "figures": "{n} 個數字",
+      "fromApp": "來自 {app} 應用程式",
+      "savedFromOverview": "於 {date} 從概覽儲存",
+      "edited": "{when}編輯",
+      "editedBy": "{name}於{when}編輯",
+      "more": "{name}：更多",
+      "open": "開啟",
+      "edit": "在建構器中編輯",
+      "toPages": "移到「頁面」",
+      "toAnalytics": "移到「分析」",
+      "history": "歷史記錄",
+      "inAnalytics": "分析",
+      "inPages": "頁面",
+      "madeHere": "在此建立",
+      "fromApps": "來自應用程式",
+      "all": "全部",
+      "show": "顯示",
+      "new": "新增看板",
+      "newNote": "它會在建構器中開啟，並保存在「分析」中。",
+      "name": "名稱",
+      "newFailed": "無法建立看板。請再試一次。",
+      "make": "建立看板",
+      "none": "尚無看板",
+      "noneBody": "看板是由你挑選的數字組成的頁面。可在建構器中建立，或編輯概覽，它會儲存為你的第一個看板。",
+      "countOne": "你可開啟 1 個看板",
+      "count": "你可開啟 {n} 個看板",
+      "note": "看板是一個儀表板頁面。它只在側邊欄的一個位置顯示：「分析」或「頁面」。",
+      "moveFailed": "無法移動看板。請再試一次。"
+    },
+    "board": {
+      "gone": "此看板不存在",
+      "goneBody": "它已被移除，或你無權開啟。",
+      "back": "全部看板",
+      "breadcrumb": "階層導覽",
+      "edit": "編輯",
+      "menu": "看板選單",
+      "asPage": "以頁面開啟",
+      "share": "分享…",
+      "duplicate": "複製",
+      "copyName": "{name}（副本）",
+      "shareButton": "分享"
+    },
+    "history": {
+      "title": "歷史記錄 · 最近 10 個版本",
+      "made": "建立了看板",
+      "period": "變更了期間",
+      "added": "新增了「{title}」",
+      "removed": "移除了「{title}」",
+      "movedOne": "移動了「{title}」",
+      "moved": "移動了 {n} 個數字",
+      "changedOne": "變更了「{title}」",
+      "changed": "變更了看板",
+      "someone": "已不在此處的人",
+      "milo": "Milo，應 {name} 的要求",
+      "none": "尚無版本。看板的每次變更都會保存在這裡，最多最近 10 次。",
+      "restore": "還原",
+      "restored": "已還原",
+      "refused": "無法還原：看板此後已變更。",
+      "note": "開啟版本即可查看；「還原」會將其作為新版本放回。",
+      "now": "目前",
+      "preview": "此版本：{list}",
+      "restoredVersion": "還原了較早的版本"
+    },
+    "alert": {
+      "title": "提醒我",
+      "onOverview": "{figure} · 在概覽中",
+      "onBoard": "{figure} · 在 {board}",
+      "when": "在以下情況告訴我：",
+      "is": "為",
+      "direction": "方向",
+      "above": "高於",
+      "below": "低於",
+      "change": "變化幅度達 %",
+      "line": "界線",
+      "checked": "檢查頻率：每",
+      "often": "頻率",
+      "every15": "15 分鐘",
+      "everyHour": "小時",
+      "everyDay": "天",
+      "by": "通知方式",
+      "notice": "Adminium 內通知",
+      "email": "寄送電子郵件至 {email}",
+      "ruleAbove": "每次越過界線時觸發一次，然後等待數字回到 {line} 以下。每天最多 10 次提醒。",
+      "ruleBelow": "每次越過界線時觸發一次，然後等待數字回到 {line} 以上。每天最多 10 次提醒。",
+      "ruleChange": "每當數字相對上一期間變化 {line}% 或更多時觸發一次，然後等待其回到該範圍內。每天最多 10 次提醒。",
+      "failed": "無法儲存提醒。請再試一次。",
+      "savedIn": "以你的名義儲存：分析 › 你的提醒",
+      "save": "儲存提醒"
+    },
+    "email": {
+      "title": "每週以電子郵件寄送",
+      "from": "{board} · 來自分享",
+      "every": "每",
+      "at": "時間",
+      "period": "郵件中的期間",
+      "sevenDays": "之前 7 天",
+      "thirtyDays": "之前 30 天",
+      "monthBefore": "上個月",
+      "recipients": "收件人 · 僅限有帳戶的員工",
+      "add": "新增人員",
+      "addPlaceholder": "新增人員…",
+      "matches": "找到的人員",
+      "remove": "移除 {name}",
+      "all": "可看到全部 {count} 個數字",
+      "some": "{name} 將看到 {count} 個數字中的 {shown} 個 — {left} 個需要 {name} 無法讀取的表格",
+      "none": "{name} 無法讀取這 {count} 個數字中的任何一個：不寄送",
+      "noBoard": "{name} 無法開啟此看板",
+      "gone": "{name} 沒有有效帳戶：不寄送",
+      "shareWith": "與 {name} 共用看板",
+      "preview": "預覽",
+      "previewAs": "以 {name} 的身分預覽",
+      "mayNot": "只有管理排程報告的人才能啟動看板郵件。",
+      "note": "每個人收到其自身權限允許的數字，每次寄送時都會重新計算。失去權限的人會被略過，並會在執行記錄中告知你。",
+      "theirFigures": "寄送時，將依其自身權限讀取他們的數字。",
+      "leftOut": "為你省略：{list}。它們需要你無法讀取的表格。",
+      "openBoard": "開啟看板",
+      "failed": "無法啟動郵件。請再試一次。",
+      "listed": "在排程報告中顯示為「看板 · {board}」。",
+      "reportName": "看板 · {board}",
+      "start": "開始寄送"
+    },
+    "addTo": {
+      "title": "新增到看板",
+      "which": "哪個看板",
+      "new": "新看板",
+      "none": "沒有你可以變更的看板，你也不能建立看板。",
+      "add": "新增到看板",
+      "done": "已新增到看板底部。",
+      "open": "開啟看板",
+      "close": "完成",
+      "failed": "無法新增該數字。請再試一次。"
+    },
+    "alerts": {
+      "title": "你的提醒",
+      "subtitle": "以你的名義儲存。每則提醒都依你的權限讀取它的數字。",
+      "above": "高於 {line}",
+      "below": "低於 {line}",
+      "change": "變化幅度達 {line}%",
+      "every15": "每 15 分鐘檢查一次",
+      "everyHour": "每小時檢查一次",
+      "everyDay": "每天 09:00 檢查",
+      "byBoth": "Adminium 內通知和電子郵件",
+      "byEmail": "電子郵件",
+      "byNotice": "Adminium 內通知",
+      "pausedLostRead": "已暫停：你已無法讀取這個數字",
+      "pausedFailures": "已暫停：連續 3 次無法讀取",
+      "paused": "已暫停",
+      "loadFailed": "無法載入你的提醒。請再試一次。",
+      "none": "還沒有提醒。要設定提醒，請在數字的 ⋯ 選單中選擇「提醒我」。",
+      "never": "尚未提醒過你",
+      "lastFired": "上次提醒：{when}",
+      "deleteLabel": "刪除提醒「{figure}」",
+      "delete": "刪除",
+      "deleteFailed": "無法刪除提醒。請再試一次。"
     }
   }
 }

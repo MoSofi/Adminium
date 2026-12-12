@@ -870,6 +870,16 @@
     "notice": "如果不是你本人要求的，可以忽略這封郵件：沒有它，任何人都無法登入。",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "商店邀請",
+    "subject": "您受邀造訪 {surfaceName}",
+    "preheader": "連結僅能使用一次，有效期 {days} 天。",
+    "heading": "您受邀造訪 {surfaceName}",
+    "intro": "{appName} 已為您開放此商店。請按下按鈕登入。連結僅能使用一次，有效期 {days} 天。",
+    "action": "開啟商店",
+    "notice": "如果您沒有預期收到此郵件，可以忽略它。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "資料已刪除",
     "subject": "您在 {appName} 的資料已刪除",
@@ -1190,5 +1200,21 @@
   },
   "leaveFeed": {
     "away": "不在"
+  },
+  "boardEmail": {
+    "name": "看板郵件",
+    "subject": "{board}：數據",
+    "preheader": "{appName} 中 {board} 的數據（依您的權限顯示）",
+    "intro": "{name}，您好，以下是 {board} 的數據。",
+    "button": "開啟看板",
+    "footer": "您收到此郵件，是因為 {sender} 設定了 {appName} 寄送此看板給您。如需停止，請聯絡對方。",
+    "leftOut": "未向您顯示：{names}。",
+    "none": "此看板的數據皆無法向您顯示。"
+  },
+  "translationsFilled": {
+    "doneTitle": "已用{language}填寫 {name}",
+    "failedTitle": "用{language}填寫 {name} 失敗",
+    "stoppedTitle": "用{language}填寫 {name} 已停止",
+    "body": "已寫 {written}/{total} 個詞 · {needYou} 個需要你處理 · {failed} 個失敗"
   }
 }

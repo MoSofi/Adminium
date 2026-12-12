@@ -620,6 +620,34 @@ export interface AssistantAnswer {
   suggest: AssistantSuggestion[];
   /** What the answer asked the person to confirm, when it asked. */
   proposal: AssistantProposal | null;
+  /** Boards the turn changed, each a card with its Undo. */
+  boards: AssistantBoardChange[];
+}
+
+/** One change the assistant made to a board. */
+export interface AssistantBoardChange {
+  pageId: string;
+  slug: string;
+  title: string;
+  changeId: string;
+  tool: string;
+  summary: { figures: { id: string; title: string }[]; fields: string[] };
+}
+
+function readBoards(raw: unknown): AssistantBoardChange[] {
+  const out: AssistantBoardChange[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    const card = record(entry);
+    if (card === null || typeof card.pageId !== 'string' || typeof card.changeId !== 'string' || typeof card.slug !== 'string') continue;
+    const summary = record(card.summary);
+    const figures: { id: string; title: string }[] = [];
+    for (const one of Array.isArray(summary?.figures) ? summary.figures : []) {
+      const figure = record(one);
+      if (figure !== null && typeof figure.id === 'string' && typeof figure.title === 'string') figures.push({ id: figure.id, title: figure.title });
+    }
+    out.push({ pageId: card.pageId, slug: card.slug, title: typeof card.title === 'string' ? card.title : card.slug, changeId: card.changeId, tool: typeof card.tool === 'string' ? card.tool : '', summary: { figures, fields: strings(summary?.fields) } });
+  }
+  return out;
 }
 
 const strings = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string' && entry !== '') : []);
@@ -641,7 +669,7 @@ export function readAnswer(raw: Record<string, unknown> | null | undefined): Ass
     if (card === null || typeof card.key !== 'string' || typeof card.name !== 'string') continue;
     suggest.push({ key: card.key, name: card.name, line: typeof card.line === 'string' ? card.line : '', mayInstall: card.mayInstall === true });
   }
-  return { sources: strings(raw.sources), reads, forgot: count(raw.forgot) ?? 0, followups: strings(raw.followups), suggest, proposal: readProposal(raw.proposal) };
+  return { sources: strings(raw.sources), reads, forgot: count(raw.forgot) ?? 0, followups: strings(raw.followups), suggest, proposal: readProposal(raw.proposal), boards: readBoards(raw.boards) };
 }
 
 /**

@@ -46,6 +46,7 @@
 
 import {
   MARKETPLACE_FORMAT,
+  TEMPLATE_KEY_PREFIX,
   addOnItemWireSchema,
   compareSemver,
   parseShelf,
@@ -55,6 +56,7 @@ import {
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
+import { parseSkinsDocument, SKINS_ENDPOINT, SKINS_FORMAT, skinsUrl, type SkinsCatalog } from '../skins/catalog.js';
 import { APP_VERSION } from '../version.js';
 
 /**
@@ -128,6 +130,9 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 /** Every request says what it is; bot protection judges a bare runtime harshly.
  * */
 export const USER_AGENT = `Adminium/${APP_VERSION}`;
+
+/** Why the app and add-on feeds skip a `template-` key: templates have a list of their own. */
+export const TEMPLATE_IN_MAIN_FEED = 'a template is offered by the templates list only';
 
 export class AddOnCatalogError extends Error {
   override readonly name = 'AddOnCatalogError';
@@ -336,7 +341,13 @@ export function displayFactsOf(item: {
 export function addOnCatalogFromShelf(shelf: ParsedShelf<AddOnItemWire>): Catalog {
   const addOns: CatalogEntry[] = [];
   const unavailable: UnavailableEntry[] = [];
+  const skipped = [...shelf.skipped];
   for (const item of shelf.items) {
+    // A template is offered by the templates list only (`templates/catalog.ts`), never here.
+    if (item.key.startsWith(TEMPLATE_KEY_PREFIX)) {
+      skipped.push({ key: item.key, reason: TEMPLATE_IN_MAIN_FEED });
+      continue;
+    }
     const display = displayFactsOf(item);
     const listed = { key: item.key, name: item.name, tagline: item.tagline, capabilities: item.capabilities, ...display };
     if (item.availability === 'coming-soon') {
@@ -370,7 +381,7 @@ export function addOnCatalogFromShelf(shelf: ParsedShelf<AddOnItemWire>): Catalo
       });
     }
   }
-  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, addOns, unavailable, skipped: shelf.skipped };
+  return { format: MARKETPLACE_FORMAT, generatedAt: shelf.generatedAt, addOns, unavailable, skipped };
 }
 
 /**
@@ -401,6 +412,27 @@ export function unavailableRefusal(
  * parse alone would report; and a v2 row carries no `minAdminiumVersion`, so
  * reading one would mean either inventing a floor or reinstating the hole.
  */
+/**
+ * The releases the cached catalogue publishes, `key@version` → its integrity:
+ * the same rows a catalogue download is checked against. Read again only when
+ * the cache was fetched anew; empty without a readable cache.
+ */
+export function publishedReleases(store: { readCatalogCache(): Promise<{ fetchedAt: number; document: unknown } | null> }): () => Promise<ReadonlyMap<string, string>> {
+  let kept: { fetchedAt: number; releases: ReadonlyMap<string, string> } | null = null;
+  return async () => {
+    const cached = await store.readCatalogCache();
+    if (cached === null || !isCurrentCatalogFormat(cached.document)) return new Map();
+    if (kept?.fetchedAt === cached.fetchedAt) return kept.releases;
+    const releases = new Map<string, string>();
+    for (const row of (cached.document as { addOns: unknown[] }).addOns) {
+      const entry = row as { key?: unknown; version?: unknown; integrity?: unknown };
+      if (typeof entry.key === 'string' && typeof entry.version === 'string' && typeof entry.integrity === 'string') releases.set(`${entry.key}@${entry.version}`, entry.integrity);
+    }
+    kept = { fetchedAt: cached.fetchedAt, releases };
+    return releases;
+  };
+}
+
 export function isCurrentCatalogFormat(document: unknown): boolean {
   return (
     typeof document === 'object' &&
@@ -608,6 +640,8 @@ export interface CatalogClientDeps {
    */
   networkFeatures: boolean;
   endpoint?: string | undefined;
+  /** Tests only; production always reads {@link SKINS_ENDPOINT}. */
+  skinsEndpoint?: string | undefined;
   /** Tests only; production always downloads from {@link DOWNLOAD_HOST}. */
   downloadBase?: string | undefined;
   /** Injected so tests can observe calls; defaults to the global fetch. */
@@ -643,6 +677,12 @@ export interface CatalogClient {
    * here — this returns bytes, never a verdict on them.
    */
   fetchTarball(entry: Pick<CatalogEntry, 'key' | 'version'>, signal?: AbortSignal): Promise<Uint8Array>;
+  /**
+   * The skins list for these apps (`skins/catalog.ts`): behind the same two
+   * switches, through the same transport. Optional so a test's catalogue
+   * stand-in need not have one.
+   */
+  fetchSkins?(apps: readonly string[], signal?: AbortSignal): Promise<SkinsCatalog>;
 }
 
 export function createCatalogClient(deps: CatalogClientDeps): CatalogClient {
@@ -712,6 +752,20 @@ export function createCatalogClient(deps: CatalogClientDeps): CatalogClient {
         throw new AddOnCatalogError('CATALOG_MALFORMED', `${endpoint} did not answer in ${MARKETPLACE_FORMAT}`);
       }
       return addOnCatalogFromShelf(shelf);
+    },
+
+    async fetchSkins(apps, signal) {
+      await assertEnabled();
+      const { bytes } = await request(skinsUrl(apps, APP_VERSION, deps.skinsEndpoint ?? SKINS_ENDPOINT), 'application/json', MAX_CATALOG_BYTES, 'CATALOG_UNREACHABLE', signal);
+      let body: unknown;
+      try {
+        body = JSON.parse(Buffer.from(bytes).toString('utf8'));
+      } catch (err) {
+        throw new AddOnCatalogError('CATALOG_UNREACHABLE', `the skins list did not return JSON: ${String(err)}`);
+      }
+      const parsed = parseSkinsDocument(body, Date.now());
+      if (parsed === null) throw new AddOnCatalogError('CATALOG_MALFORMED', `the skins list did not answer in ${SKINS_FORMAT}`);
+      return parsed;
     },
 
     async fetchTarball(entry, signal) {

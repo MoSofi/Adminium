@@ -1259,6 +1259,19 @@ export default {
       "blockEmailFooter": {
         "emptyTitle": "沒有頁尾",
         "emptyBody": "法律條款、地址與取消訂閱資訊放在這裡。"
+      },
+      "visitorTiles": {
+        "description": "頁面時段內訪客的活動，彙總在一張卡片上：瀏覽量、訪客、已送出表單和商品瀏覽量。",
+        "views": "瀏覽量",
+        "visitors": "訪客",
+        "formsSent": "已送出表單",
+        "productViews": "商品瀏覽量",
+        "about": "約",
+        "estimateLabel": "為什麼是估計值",
+        "estimateTitle": "估計值",
+        "estimateBody": "不同訪客每天計一次，不使用 Cookie，所以這個數字接近但不精確。在另一天再來的人會在那天再計一次。",
+        "none": "尚無造訪",
+        "leftOut": "你只能讀取部分列的商品瀏覽量未計入。"
       }
     },
     "media": {
@@ -1653,6 +1666,10 @@ export default {
       "switchedOff": {
         "title": "已關閉",
         "body": "依團隊統計缺勤的報告已關閉。可在「設定」中開啟。"
+      },
+      "tooNew": {
+        "title": "請更新以檢視此數據",
+        "body": "此數據由較新版本的 Adminium 儲存。請重新載入頁面；如果提示仍在，伺服器需要更新。"
       }
     },
     "files": {
@@ -1689,6 +1706,11 @@ export default {
         "refused": "照片未被保留：{reason}",
         "removed": "照片 {n} 已移除。"
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

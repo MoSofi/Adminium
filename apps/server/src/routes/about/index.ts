@@ -22,6 +22,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import { APP_VERSION } from '../../version.js';
+import { COUNTRY_TABLE_CREDIT, countryTable } from '../../views/geo.js';
 import type { UpdateCheckService } from '../../telemetry/update-check.js';
 import { aboutReply, aboutUpdateCheckReply, type AboutReply, type AboutUpdateCheckReply } from './schema.js';
 import { effectiveValue, settingLock } from '../../trial/operator-lock.js';
@@ -37,6 +38,12 @@ export const LICENSE_SPDX = 'AGPL-3.0-only';
  */
 export const SOURCE_URL = 'https://github.com/MoSofi/Adminium';
 export const LICENSE_URL = 'https://github.com/MoSofi/Adminium/blob/main/LICENSE';
+
+/** The country table's build month and the credit DB-IP's licence asks for; null with no table read. */
+function countryTableAbout(): NonNullable<AboutReply['data']['countryTable']> | null {
+  const state = countryTable();
+  return state.state === 'ready' ? { month: state.table.month, credit: { ...COUNTRY_TABLE_CREDIT } } : null;
+}
 
 export interface AboutRoutesDeps {
   meta: MetaDb;
@@ -101,6 +108,7 @@ export function aboutRoutes(deps: AboutRoutesDeps): FastifyPluginAsyncZod {
             node: process.version,
             telemetry: { enabled: telemetryEnabled },
             updates: { checkEnabled: updateCheckEnabled },
+            countryTable: countryTableAbout(),
           },
         };
       },

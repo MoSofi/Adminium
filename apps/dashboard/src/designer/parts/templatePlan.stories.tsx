@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Building from a site template, in the chat: the plan card, the sheet it opens (a section open in
+ * Building from an HTML site, in the chat: the plan card, the sheet it opens (a section open in
  * each, and at phone width), building and answered; then "Check this before it goes live" asked,
  * after a plan, allowed and not allowed. Dark, right-to-left and density come from the Storybook
  * globals and the VRT matrix.
@@ -13,8 +13,8 @@ import { BAKERY_PLAN } from './templatePlan.fixture.js';
 import { TemplatePlanCard } from './templatePlan.js';
 
 const noop = (): void => undefined;
-const ANSWER: TemplatePlanAnswer & { type: 'template-plan' } = {
-  type: 'template-plan',
+const ANSWER: TemplatePlanAnswer & { type: 'html-plan' } = {
+  type: 'html-plan',
   tables: ['products', 'orders', 'order_lines', 'subscribers'],
   decisions: { 'card-payments': 'replace', search: 'replace', 'chat-widget': 'replace' },
   links: {},

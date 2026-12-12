@@ -53,7 +53,10 @@ describe.skipIf(i18nRuntime === null)('t() backed by the real i18next runtime', 
   });
 
   it('formats ICU args', async () => {
-    setI18nInstance(await i18nRuntime!.createI18n({ locale: 'en_US' }));
+    const i18n = await i18nRuntime!.createI18n({ locale: 'en_US' });
+    // `settings` is a group en-US delivers later: its screens wait for it.
+    await i18nRuntime!.wordsReady(i18n, 'common');
+    setI18nInstance(i18n);
     expect(
       t('settings.defaults.adoption', '{following} of {total} users', { following: 8, total: 12 }),
     ).toBe('8 of 12 users follow this default.');

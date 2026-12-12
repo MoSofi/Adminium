@@ -8,7 +8,7 @@
  * the page a stranger fills and the server's check can never disagree. Pure:
  * no I/O, no `node:` import.
  */
-export { FORM_LANGUAGES, FORM_WORDS_MAX, formLanguageSchema, wordsSchema, type FormLanguage, type Words } from './words.js';
+export { FORM_LANGUAGE_TAG, FORM_LANGUAGES, FORM_LANGUAGES_MAX, FORM_WORDS_MAX, formLanguageSchema, isFormLanguage, wordsSchema, type FormLanguage, type Words } from './words.js';
 
 export {
   ENDING_ADD_ON_KEY,

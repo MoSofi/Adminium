@@ -153,6 +153,7 @@ export default {
     "invoices": "Fakturaer",
     "reportBuilder": "Rapportbygger",
     "automations": "Automatiseringer",
+    "translations": "Oversættelser",
     "workflowLogs": "Arbejdsgangslog",
     "notificationSettings": "Notifikationsindstillinger",
     "scheduledReports": "Planlagte rapporter",
@@ -181,7 +182,9 @@ export default {
     "teams": "Teams",
     "otherDatabases": "Andre databaser",
     "recordKeeping": "Registrering",
-    "texts": "Sms"
+    "texts": "Sms",
+    "legalTexts": "Juridiske tekster",
+    "analytics": "Analyse"
   },
   "apps": {
     "frame": {
@@ -191,6 +194,7 @@ export default {
   "topbar": {
     "search": "Søg…",
     "notifications": "Notifikationer",
+    "notificationsUnread": "Notifikationer, {count} ulæste",
     "notificationsLoading": "Indlæser notifikationer",
     "notificationsError": "Notifikationerne kunne ikke indlæses.",
     "notificationsEmpty": "Du er helt ajour.",
@@ -532,38 +536,6 @@ export default {
       "saveFailed": "Denne ændring kunne ikke gemmes."
     },
     "translations": {
-      "title": "Sprog og oversættelser",
-      "subtitle": "Ret enhver formulering i Adminium, vælg hvilke sprog folk kan vælge, og tilføj dine egne.",
-      "warning": "Fejlmeddelelser og login-tekster kan også redigeres. Det er dem, folk læser, når noget går galt, så ret dem med omtanke.",
-      "editor": {
-        "heading": "Rediger oversættelser"
-      },
-      "localeLabel": "Sprog",
-      "groupLabel": "Område",
-      "allAreas": "Alle områder",
-      "stateLabel": "Vis",
-      "state": {
-        "all": "Alt",
-        "overridden": "Kun tilpassede",
-        "untranslated": "Kun uoversatte",
-        "stale": "Engelsk ændret siden"
-      },
-      "searchLabel": "Søg",
-      "searchPlaceholder": "Nøgle eller engelsk tekst",
-      "loading": "Indlæser tekster…",
-      "noMatches": "Ingen tekster matcher de filtre.",
-      "count": "{total, plural, one {# tekst} other {# tekster}}",
-      "badge": {
-        "custom": "Tilpasset",
-        "stale": "Engelsk ændret",
-        "a11y": "Tilgængeligt navn"
-      },
-      "sourceLabel": "Engelsk original",
-      "valueLabel": "Oversættelse",
-      "save": "Gem",
-      "saved": "Oversættelse gemt",
-      "resetAction": "Nulstil til indbygget",
-      "reset": "Nulstillet til den indbyggede tekst",
       "locales": {
         "heading": "Tilgængelige sprog",
         "help": "Slå et sprog fra for at fjerne det fra alle sprogvælgere. De, der allerede bruger det, beholder det, indtil de vælger et andet."
@@ -593,6 +565,28 @@ export default {
         "arabic": "Arabisk",
         "cjk": "Kinesisk / japansk / koreansk",
         "intlHelp": "Formatregler afgør, hvordan tal, datoer og flertalsformer opfører sig. Vælg det nærmeste sprog, der allerede har dem — det behøver ikke at matche din sprogkode."
+      },
+      "legal": {
+        "lockedIn": "Låst på {language}.",
+        "lockedWhy": "Det er det juridiske sæts tekster, kontrolleret for hvert af dets 8 sprog. De kan ikke ændres her; en ny udgave af det juridiske sæt ændrer dem, og apps læser dem fra sættet.",
+        "write": "Skriv den…",
+        "writeTitle": "Skriv en låst tekst på {language}",
+        "wording": "Juridisk ordlyd",
+        "why": "Det er lovens ordlyd. Det juridiske sæt leverer den kontrolleret på 8 sprog; {language} er ikke et af dem, så du skriver den én gang og står inde for den.",
+        "english": "Engelsk",
+        "model": "forlægget",
+        "checked": "kontrolleret",
+        "whyLocked": "Hvorfor låst",
+        "whyLockedText": "Det en virksomhed skal fortælle sine kunder, med ord kontrolleret efter loven.",
+        "never": "Udfyld med AI skriver aldrig låste tekster, og Eksport til Adminium tilbyder dem aldrig.",
+        "type": "Skriv denne sætning for at bekræfte",
+        "copy": "Kopiér sætningen",
+        "matches": "Passer. Gem er slået til.",
+        "notYet": "Passer ikke endnu. Gem er slået fra, indtil den gør.",
+        "audit": "Gemt i revisionsloggen med dit navn, tidspunktet, sætningen og teksten.",
+        "cancel": "Annuller",
+        "save": "Gem den låste tekst",
+        "saved": "Låst tekst gemt"
       }
     }
   },
@@ -1014,7 +1008,56 @@ export default {
         "flagKey": "Nøglekolonne",
         "flagValue": "Til/fra-kolonne"
       },
-      "roleColumnsRequired": "Udfyld hver påkrævet kolonne, og lad ingen stå tomme før en, du har udfyldt — disse kolonner læses i rækkefølge."
+      "roleColumnsRequired": "Udfyld hver påkrævet kolonne, og lad ingen stå tomme før en, du har udfyldt — disse kolonner læses i rækkefølge.",
+      "readKind": "Hvad der læses",
+      "kind": {
+        "query": "Tabellens rækker",
+        "cohort": "Hvem der kommer tilbage (en kohorte)",
+        "funnel": "Hvor langt rækker når (en tragt)"
+      },
+      "lossyPeriodBody": "Dens faste periode vises ikke her og forsvinder, hvis du gemmer.",
+      "sectionCohort": "Hvem der kommer tilbage",
+      "cohort": {
+        "first": "Første dato",
+        "firstHelper": "Hver række hører til gruppen for ugen eller måneden for denne dato.",
+        "firstRequired": "Vælg den dato, hver række starter på.",
+        "returns": "Kommer tilbage i",
+        "returnsHelper": "En tabel med en kolonne, der peger på disse rækker.",
+        "noReturns": "Ingen tabel peger på denne.",
+        "returnsRequired": "Vælg den tabel, rækker kommer tilbage i.",
+        "returnsPlaceholder": "Vælg en tabel…",
+        "link": "Forbundet via",
+        "linkRequired": "Vælg den kolonne, der peger på denne tabel.",
+        "returnsDate": "Dato for tilbagekomst",
+        "returnsDateRequired": "Vælg den dato, en række kom tilbage på.",
+        "unit": "Gruppér efter",
+        "periods": "Viste perioder",
+        "periodsHelper": "2 til 12, denne medregnet.",
+        "value": "Hver celle viser",
+        "percent": "Gruppens andel",
+        "count": "Hvor mange der kom tilbage"
+      },
+      "sectionFunnel": "Hvor langt rækker når",
+      "funnel": {
+        "by": "Trin",
+        "byStages": "En valgkolonnes stadier",
+        "byDates": "Datokolonner, i rækkefølge",
+        "stageColumn": "Valgkolonne",
+        "noChoices": "Denne tabel har ingen valgkolonne.",
+        "stageColumnRequired": "Vælg en valgkolonne.",
+        "steps": "Trin, i rækkefølge",
+        "stepsHelper": "En række på et senere trin tæller med ved hvert trin før det.",
+        "stepsRequired": "Vælg 2 til 12 trin.",
+        "dates": "En række har nået et trin, når dens dato og alle før den er udfyldt.",
+        "step": "Trin {n}",
+        "removeStep": "Fjern trin {n}",
+        "addStep": "Tilføj et trin",
+        "datesRequired": "Vælg 2 til 6 forskellige datokolonner uden tomme trin.",
+        "follows": "Kun rækker i boardets periode",
+        "on": "Periode læst på",
+        "onFirst": "Det første trins dato",
+        "onRequired": "Vælg den dato, perioden læses på."
+      }
     }
   },
   "setup": {
@@ -1146,8 +1189,11 @@ export default {
         "toast": {
           "available": "En ny version af Adminium er tilgængelig",
           "view": "Vis",
+          "downloading": "Opdateringen hentes i baggrunden",
           "downloaded": "Opdateringen er klar til installation",
-          "restart": "Genstart nu"
+          "downloadedBody": "Genstart Adminium for at gøre opdateringen færdig.",
+          "restart": "Genstart nu",
+          "failed": "Opdateringen kunne ikke hentes"
         }
       },
       "legal": {
@@ -1181,6 +1227,10 @@ export default {
       "title": "Læg det online",
       "body": "Kør denne installation på sin egen offentlige adresse.",
       "cta": "Læg det online…"
+    },
+    "countryCredit": {
+      "before": "Besøgendes lande:",
+      "after": "({licence}), data fra {month}."
     }
   },
   "changelog": {
@@ -1661,7 +1711,8 @@ export default {
       "formsLimit": "En formular har nået sin grænse",
       "chatBudget": "En chats automatiske svar er stoppet for i dag",
       "chatWaiting": "En chat på hjemmesiden venter på en person",
-      "chatPaused": "Nye chats på hjemmesiden blev sat på pause"
+      "chatPaused": "Nye chats på hjemmesiden blev sat på pause",
+      "translationsFilled": "En udfyldning med AI er afsluttet"
     }
   },
   "theme": {
@@ -2272,6 +2323,10 @@ export default {
     "sizeCapLimit": "Grænse på {limit} MB",
     "sizeCapReadOnly": "Skrivebeskyttet: databasen er over prøvens grænse",
     "packageUploads": "Operatøren installerer kun tilføjelser og apps fra kataloget på denne installation, så upload er slået fra.",
+    "serverCodeUploads": "Denne installation tager kun imod uploadede pakker uden serverkode. Denne pakke har en del, der ville køre på serveren.",
+    "uploadLimit": "Denne installation tager imod {limit} pakke-uploads om dagen, og de er brugt. Prøv igen senere.",
+    "packageUnderReview": "Operatøren tjekker denne pakke. Den kan installeres, når tjekket er godkendt; det tager som regel nogle få minutter.",
+    "packageRefused": "Operatørens tjek afviste denne pakke: {reason}",
     "designerUploads": "Operatøren har slået upload til Designeren fra for denne installation.",
     "designerCode": "Operatøren har slået egen kode fra for denne installation: Designeren bygger kun ud fra indstillinger.",
     "ownBuilds": "Operatøren har slået egne builds fra for denne installation.",
@@ -2313,6 +2368,247 @@ export default {
       "noDatabase": "databasen findes ikke",
       "noPermission": "dette login må ikke læse den",
       "empty": "den har ingen tabeller"
+    }
+  },
+  "analytics": {
+    "title": "Analyse",
+    "subtitle": "Tal fra dine tabeller og fra dine besøgende, samlet ét sted.",
+    "tab": {
+      "overview": "Overblik",
+      "boards": "Tavler",
+      "visitors": "Besøgende"
+    },
+    "period": {
+      "menu": "Periode",
+      "today": "I dag",
+      "days7": "7 dage",
+      "days30": "30 dage",
+      "month": "Denne måned",
+      "lastMonth": "Sidste måned",
+      "custom": "Tilpasset…",
+      "customShort": "Tilpasset",
+      "zoneNote": "“Denne måned” tælles i virksomhedens tidszone ({zone}).",
+      "applies": "Gælder {n} af {m} tal"
+    },
+    "compare": {
+      "label": "Sammenlign med:",
+      "menu": "Sammenlign med",
+      "prior": "Perioden før",
+      "year": "Samme periode sidste år",
+      "note": "Et tal uden data for den sammenlignede periode viser ingen ændring frem for +100 %."
+    },
+    "custom": {
+      "title": "Tilpasset periode",
+      "from": "Fra",
+      "to": "Til",
+      "note": "Op til {n} dage.",
+      "apply": "Anvend",
+      "order": "Den første dag skal komme før den sidste.",
+      "future": "Vælg dage til og med i dag.",
+      "long": "Vælg højst {n} dage."
+    },
+    "reach": {
+      "title": "Besøgende kan ikke nå denne server endnu",
+      "body": "Denne server har ingen offentlig adresse, som besøgende kan åbne, så intet tælles. Når den får en, vises besøg her inden for et minut.",
+      "check": "Kan besøgende nå dine offentlige sider?",
+      "desktopTitle": "Denne computer viser ikke offentlige sider",
+      "desktopBody": "Adminium Desktop kører kun på denne computer, så ingen udefra kan besøge den, og intet tælles. Læg din app på en server for at tælle besøgende. Dine tavler og tal virker som sædvanligt.",
+      "desktopLink": "Sådan flytter du til en server"
+    },
+    "overview": {
+      "connection": "Forbindelse",
+      "automatic": "En automatisk tavle fra dine tabeller",
+      "savedNote": "Gemt som en tavle",
+      "firstEdit": "Din første ændring gemmer den som en tavle",
+      "edit": "Rediger tavle",
+      "saveFailed": "Tavlen kunne ikke gemmes. Prøv igen.",
+      "visitorsTitle": "Besøgende",
+      "visitorsWhere": "Dit websted og din butik",
+      "vsPrior": "mod perioden før",
+      "vsYear": "mod samme periode sidste år",
+      "allVisitors": "Alle besøgende",
+      "allTime": "Hele tiden (fast)",
+      "fixedMonths": "Seneste {n} måneder (fast)",
+      "fixedDays": "Seneste {n} dage (fast)",
+      "fixedOwn": "Sin egen periode (fast)",
+      "dayOne": {
+        "title": "Optællingen startede i dag.",
+        "body": "Besøg vises her, når folk åbner dit websted og din butik.",
+        "link": "Dine offentlige sider"
+      },
+      "reachable": "Besøgende kan nå denne server",
+      "off": {
+        "title": "Optællingen er slået fra.",
+        "ask": "Bed dem, der står for privatlivet, om at slå den til.",
+        "none": "Intet om besøgende tælles på denne server.",
+        "turnOn": "Slå til under Sporing"
+      },
+      "held": "Nogle tal er skjult, fordi du kun kan læse nogle rækker.",
+      "nothing": {
+        "title": "Ingen tal at vise endnu",
+        "body": "Når en database med tabeller, du kan læse, er forbundet, vises dens tal her."
+      },
+      "none": {
+        "title": "Intet at tælle her endnu",
+        "body": "Denne database har ingen tabel med datoer at tegne tal ud fra. Tavler, du laver, vises under fanen Tavler."
+      }
+    },
+    "boards": {
+      "figure": "1 tal",
+      "figures": "{n} tal",
+      "fromApp": "Fra appen {app}",
+      "savedFromOverview": "Gemt fra Overblik den {date}",
+      "edited": "Redigeret {when}",
+      "editedBy": "Redigeret {when} af {name}",
+      "more": "{name}: mere",
+      "open": "Åbn",
+      "edit": "Rediger i byggeren",
+      "toPages": "Flyt til Sider",
+      "toAnalytics": "Flyt til Analyse",
+      "history": "Historik",
+      "inAnalytics": "Analyse",
+      "inPages": "Sider",
+      "madeHere": "Lavet her",
+      "fromApps": "Fra apps",
+      "all": "Alle",
+      "show": "Vis",
+      "new": "Ny tavle",
+      "newNote": "Den åbner i byggeren og ligger under Analyse.",
+      "name": "Navn",
+      "newFailed": "Tavlen kunne ikke oprettes. Prøv igen.",
+      "make": "Opret tavle",
+      "none": "Ingen tavler endnu",
+      "noneBody": "En tavle er en side med tal, du vælger. Lav en i byggeren, eller rediger Overblik, så gemmes det som din første tavle.",
+      "countOne": "1 tavle, du kan åbne",
+      "count": "{n} tavler, du kan åbne",
+      "note": "En tavle er en dashboardside. Den vises ét sted i sidepanelet: under Analyse eller Sider.",
+      "moveFailed": "Tavlen kunne ikke flyttes. Prøv igen."
+    },
+    "board": {
+      "gone": "Denne tavle findes ikke",
+      "goneBody": "Den er fjernet, eller du må ikke åbne den.",
+      "back": "Alle tavler",
+      "breadcrumb": "Brødkrumme",
+      "edit": "Rediger",
+      "menu": "Tavlemenu",
+      "asPage": "Åbn som side",
+      "share": "Del…",
+      "duplicate": "Dupliker",
+      "copyName": "{name} (kopi)",
+      "shareButton": "Del"
+    },
+    "history": {
+      "title": "Historik · de seneste 10 versioner",
+      "made": "Oprettede tavlen",
+      "period": "Ændrede perioden",
+      "added": "Tilføjede “{title}”",
+      "removed": "Fjernede “{title}”",
+      "movedOne": "Flyttede “{title}”",
+      "moved": "Flyttede {n} tal",
+      "changedOne": "Ændrede “{title}”",
+      "changed": "Ændrede tavlen",
+      "someone": "En, der ikke længere er her",
+      "milo": "Milo, bedt af {name}",
+      "none": "Ingen versioner endnu. Hver ændring af tavlen gemmes her, de seneste 10.",
+      "restore": "Gendan",
+      "restored": "Sat tilbage",
+      "refused": "Det kan ikke sættes tilbage: tavlen er ændret siden.",
+      "note": "Åbn en version for at se den; “Gendan” sætter den tilbage som en ny version.",
+      "now": "Nu",
+      "preview": "Denne version: {list}",
+      "restoredVersion": "Satte en tidligere version tilbage"
+    },
+    "alert": {
+      "title": "Giv mig besked",
+      "onOverview": "{figure} · i Overblik",
+      "onBoard": "{figure} · på {board}",
+      "when": "Giv mig besked, når",
+      "is": "er",
+      "direction": "Retning",
+      "above": "over",
+      "below": "under",
+      "change": "ændrer sig med %",
+      "line": "Grænse",
+      "checked": "Tjekkes hver",
+      "often": "Hvor ofte",
+      "every15": "15. minut",
+      "everyHour": "time",
+      "everyDay": "dag",
+      "by": "Giv mig besked via",
+      "notice": "Besked i Adminium",
+      "email": "E-mail til {email}",
+      "ruleAbove": "Den udløses én gang, hver gang grænsen krydses, og venter så, til tallet er under {line} igen. Højst 10 beskeder om dagen.",
+      "ruleBelow": "Den udløses én gang, hver gang grænsen krydses, og venter så, til tallet er over {line} igen. Højst 10 beskeder om dagen.",
+      "ruleChange": "Den udløses én gang, hver gang tallet ændrer sig med {line} % eller mere i forhold til perioden før, og venter så, til det er inden for igen. Højst 10 beskeder om dagen.",
+      "failed": "Beskeden kunne ikke gemmes. Prøv igen.",
+      "savedIn": "Gemmes i dit navn: Analyse › Dine beskeder",
+      "save": "Gem besked"
+    },
+    "email": {
+      "title": "Send dette som e-mail hver uge",
+      "from": "{board} · fra Del",
+      "every": "Hver",
+      "at": "Kl.",
+      "period": "Periode i e-mailen",
+      "sevenDays": "De 7 dage før",
+      "thirtyDays": "De 30 dage før",
+      "monthBefore": "Måneden før",
+      "recipients": "Modtagere · kun ansatte med en konto",
+      "add": "Tilføj en person",
+      "addPlaceholder": "Tilføj en person…",
+      "matches": "Fundne personer",
+      "remove": "Fjern {name}",
+      "all": "Ser alle {count} tal",
+      "some": "{name} vil se {shown} af {count} tal — {left} kræver tabeller, {name} ikke kan læse",
+      "none": "{name} kan ikke læse nogen af de {count} tal: sendes ikke",
+      "noBoard": "{name} kan ikke åbne denne tavle",
+      "gone": "{name} har ingen aktiv konto: sendes ikke",
+      "shareWith": "Del tavlen med {name}",
+      "preview": "Eksempel",
+      "previewAs": "Eksempel som {name}",
+      "mayNot": "Kun en, der administrerer Planlagte rapporter, kan starte en tavle-e-mail.",
+      "note": "Hver person får de tal, deres egen adgang tillader, beregnet igen ved hver afsendelse. Den, der mister adgang, springes over, og du får det at vide i kørselsloggen.",
+      "theirFigures": "Deres tal læses med deres egen adgang, når den sendes.",
+      "leftOut": "Udeladt for dig: {list}. De kræver tabeller, du ikke kan læse.",
+      "openBoard": "Åbn tavle",
+      "failed": "E-mailen kunne ikke startes. Prøv igen.",
+      "listed": "Vises i Planlagte rapporter som “Tavle · {board}”.",
+      "reportName": "Tavle · {board}",
+      "start": "Begynd at sende"
+    },
+    "addTo": {
+      "title": "Føj til en tavle",
+      "which": "Hvilken tavle",
+      "new": "En ny tavle",
+      "none": "Der er ingen tavle, du må ændre, og du må ikke lave en.",
+      "add": "Føj til tavle",
+      "done": "Tilføjet nederst på tavlen.",
+      "open": "Åbn tavlen",
+      "close": "Færdig",
+      "failed": "Tallet kunne ikke tilføjes. Prøv igen."
+    },
+    "alerts": {
+      "title": "Dine beskeder",
+      "subtitle": "Gemt i dit navn. Hver læser sit tal med din adgang.",
+      "above": "Over {line}",
+      "below": "Under {line}",
+      "change": "Ændrer sig med {line} %",
+      "every15": "tjekkes hvert 15. minut",
+      "everyHour": "tjekkes hver time",
+      "everyDay": "tjekkes hver dag kl. 09:00",
+      "byBoth": "Besked i Adminium og e-mail",
+      "byEmail": "E-mail",
+      "byNotice": "Besked i Adminium",
+      "pausedLostRead": "Sat på pause: du kan ikke længere læse dette tal",
+      "pausedFailures": "Sat på pause: det kunne ikke læses 3 gange i træk",
+      "paused": "Sat på pause",
+      "loadFailed": "Dine beskeder kunne ikke indlæses. Prøv igen.",
+      "none": "Ingen beskeder endnu. Vælg Giv mig besked i et tals ⋯-menu for at oprette en.",
+      "never": "Har ikke givet dig besked endnu",
+      "lastFired": "Gav dig sidst besked {when}",
+      "deleteLabel": "Slet beskeden “{figure}”",
+      "delete": "Slet",
+      "deleteFailed": "Beskeden kunne ikke slettes. Prøv igen."
     }
   }
 } as const;

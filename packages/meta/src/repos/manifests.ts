@@ -152,6 +152,71 @@ export function readAppModules(value: unknown): AppModules | null {
   return { defs, on, ...(Object.keys(doors).length === 0 ? {} : { doors }), ...(leftOut === undefined ? {} : { leftOut }) };
 }
 
+/** Who made an own copy, when, and from which version of the app. */
+export interface AppForkMark {
+  at: number;
+  /** The person's id; null when they have since been removed. */
+  by: string | null;
+  /** Their e-mail (or name) when they did it: kept, so the record reads after they are gone. */
+  byLabel: string;
+  /** The version the install ran when the copy was made. */
+  version: string;
+}
+
+/** The owner's own build of an install's customer screens, as it was taken in. */
+export interface AppForkBuild {
+  /** The folder it is kept in, under the install's own (`<data>/app-forks/<install>/<id>/`). */
+  id: string;
+  /** `sha512-<base64>` of the file uploaded. */
+  integrity: string;
+  /** The bytes uploaded. */
+  bytes: number;
+  /** How many files the build carries. */
+  files: number;
+  at: number;
+  by: string | null;
+  byLabel: string;
+}
+
+/**
+ * The owner's own copy of an installed app (wave 0159). `app`: the whole
+ * app, detached in place; it takes no update from its publisher. `customer`:
+ * the customer screens only, served from `build` once one is uploaded; the
+ * rest of the app keeps its updates.
+ */
+export interface AppFork {
+  app?: AppForkMark;
+  customer?: AppForkMark & { build?: AppForkBuild };
+}
+
+function readForkMark(value: unknown): AppForkMark | null {
+  const one = value as { at?: unknown; by?: unknown; byLabel?: unknown; version?: unknown } | null;
+  if (one === null || typeof one !== 'object' || typeof one.at !== 'number' || typeof one.version !== 'string') return null;
+  return { at: one.at, by: typeof one.by === 'string' ? one.by : null, byLabel: typeof one.byLabel === 'string' ? one.byLabel : '', version: one.version };
+}
+
+function readForkBuild(value: unknown): AppForkBuild | null {
+  const one = value as Partial<Record<keyof AppForkBuild, unknown>> | null;
+  if (one === null || typeof one !== 'object') return null;
+  if (typeof one.id !== 'string' || typeof one.integrity !== 'string' || typeof one.bytes !== 'number' || typeof one.files !== 'number' || typeof one.at !== 'number') return null;
+  return { id: one.id, integrity: one.integrity, bytes: one.bytes, files: one.files, at: one.at, by: typeof one.by === 'string' ? one.by : null, byLabel: typeof one.byLabel === 'string' ? one.byLabel : '' };
+}
+
+/** An install's own-copy record, or null when it follows its publisher (or the value is not one). */
+export function readAppFork(value: unknown): AppFork | null {
+  if (value === null || value === undefined) return null;
+  const read = readJson<{ app?: unknown; customer?: unknown }>(value);
+  if (read === null || typeof read !== 'object') return null;
+  const app = readForkMark(read.app);
+  const customerMark = readForkMark(read.customer);
+  const build = customerMark === null ? null : readForkBuild((read.customer as { build?: unknown }).build);
+  if (app === null && customerMark === null) return null;
+  return {
+    ...(app === null ? {} : { app }),
+    ...(customerMark === null ? {} : { customer: { ...customerMark, ...(build === null ? {} : { build }) } }),
+  };
+}
+
 /** `installing` → `installed` ⇄ `disabled`; `error` is kept for a broken row. */
 /**
  * `updating`: an add-on whose install, update or uninstall is under way. Its
@@ -431,6 +496,23 @@ export function manifestsRepo(meta: MetaDb, crypto: CredentialCrypto) {
     async modulesOfRow(id: string): Promise<AppModules | null> {
       const row = await db.selectFrom('adminium_manifests').select('modules').where('id', '=', id).executeTakeFirst();
       return readAppModules(row?.modules);
+    },
+
+    /**
+     * The own-copy record of a row, changed by `change` over what the row
+     * holds NOW (read and written in one breath, as a part's switch is), so a
+     * build taken in a moment ago is not lost to a mark written beside it.
+     * Answers the record as it then stands.
+     */
+    async changeFork(id: string, change: (held: AppFork | null) => AppFork | null, at: number = Date.now()): Promise<AppFork | null> {
+      const row = await db.selectFrom('adminium_manifests').select('fork').where('id', '=', id).executeTakeFirst();
+      const next = change(readAppFork(row?.fork));
+      await db
+        .updateTable('adminium_manifests')
+        .set({ fork: next === null ? null : packJson(next), updatedAt: at })
+        .where('id', '=', id)
+        .execute();
+      return next;
     },
 
     /** Move a row along its life. */

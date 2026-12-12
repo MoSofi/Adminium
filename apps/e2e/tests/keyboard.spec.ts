@@ -22,11 +22,16 @@ async function focused(page: Page): Promise<{ role: string; name: string; tag: s
   return await page.evaluate(() => {
     const element = document.activeElement;
     if (element === null) return { role: '', name: '', tag: '' };
+    // The text a screen reader hears: what is hidden from it (an avatar's initials) is left out.
+    const heard = (node: Node): string =>
+      node.nodeType === Node.TEXT_NODE
+        ? (node.textContent ?? '')
+        : node instanceof Element && node.getAttribute('aria-hidden') !== 'true'
+          ? [...node.childNodes].map(heard).join('')
+          : '';
     return {
       role: element.getAttribute('role') ?? '',
-      name:
-        element.getAttribute('aria-label') ??
-        (element.textContent ?? '').trim().slice(0, 60),
+      name: element.getAttribute('aria-label') ?? heard(element).trim().slice(0, 60),
       tag: element.tagName.toLowerCase(),
     };
   });

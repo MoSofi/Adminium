@@ -50,6 +50,7 @@ const COLUMN_OPS: ReadonlySet<string> = new Set([
   'column.scale',
   'column.normalize',
   'column.retryKey',
+  'column.legalVersion',
   'column.bounds',
   'column.lookup',
   'column.band',

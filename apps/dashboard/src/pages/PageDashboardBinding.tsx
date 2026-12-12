@@ -23,20 +23,28 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
 import type { WidgetDataState, WidgetEvent } from '@adminium/widgets';
 import { staffLinkPath } from '@adminium/widgets/page-config';
 
 import { extractBindings } from '../api/pageDocument.js';
 import { addOnNavOf, bootstrapQuery, findPageBySlug } from '../app/bootstrap.js';
 import { splitAddress } from '../apps/installAddress.js';
+import { useFigureMenu } from '../analytics/figureMenu.js';
+import { useCommonWords } from '../i18n/commonWords.js';
+import { t } from '../i18n/t.js';
 import { DashboardBuilder } from './dashboard-builder/index.js';
 import { openStaffTarget, staffTargetFor } from './staffLink.js';
 import type { PageTemplateProps } from './template-types.js';
 
+
 export function PageDashboardBinding({ page, adapters, canEditLayout, currency }: PageTemplateProps) {
+  // A board's ⋯ menu draws Alert me, Add to a board and the board email: the Analytics words, deferred.
+  useCommonWords();
   const dashboard = adapters.dashboard;
   const router = useRouter();
+  // `?edit=board`: opened to be changed (the Analytics place's "Edit board", a board's "Edit in the builder").
+  const startEditing = (useSearch({ strict: false }) as { edit?: unknown }).edit === 'board';
   /*
    * `@staff`: the owning app's staff screens, opened where the sidebar opens
    * them. Resolved here, in the dashboard template's own chunk, rather than in
@@ -80,23 +88,29 @@ export function PageDashboardBinding({ page, adapters, canEditLayout, currency }
     },
     [adapters, router, staffAt],
   );
-  const { requests, invalid } = useMemo(() => extractBindings(page), [page]);
+  const { requests, invalid, tooNew } = useMemo(() => extractBindings(page), [page]);
 
   const states = useMemo(() => {
     if (dashboard === null) return undefined;
     const record: Record<string, WidgetDataState> = {};
-    const instanceIds = [...requests.map((request) => request.instanceId), ...invalid.keys()];
+    const instanceIds = [...requests.map((request) => request.instanceId), ...invalid.keys(), ...tooNew];
     for (const instanceId of instanceIds) {
       const state = dashboard.stateFor(instanceId);
       if (state !== null) record[instanceId] = state;
     }
     return record;
-  }, [dashboard, requests, invalid]);
+  }, [dashboard, requests, invalid, tooNew]);
+
+  // A figure's own ⋯ items on a board: Alert me, and its Excel file.
+  const figureMenu = useFigureMenu(page.id === '' ? null : { pageId: page.id, title: t(page.title.key, page.title.fallback) });
 
   return (
+    <>
     <DashboardBuilder
       page={page}
       canEditLayout={canEditLayout ?? false}
+      startEditing={startEditing}
+      decorate={figureMenu.decorate}
       states={states}
       day={adapters.dashboardDay ?? null}
       // An `@staff` link (`@staff/<path>` too) is drawn only when the owning app has staff screens.
@@ -108,5 +122,7 @@ export function PageDashboardBinding({ page, adapters, canEditLayout, currency }
         return onEvent(event);
       }}
     />
+    {figureMenu.dialog}
+    </>
   );
 }

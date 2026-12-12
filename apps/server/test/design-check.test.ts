@@ -609,7 +609,7 @@ describe('a side with more than one page and one address', () => {
   });
 });
 
-describe('a side that follows its site template', () => {
+describe('a side that follows its HTML site', () => {
   const PAGE = "// Made by Adminium Designer's use_site from the template's page \"index.html\": the markup and words are the template's.\nexport default function HomePage() { return (<><section className={\"hero-banner\"} style={{ \"backgroundColor\": \"#123456\" }}>{\"Fresh\"}</section></>); }\n";
 
   it('reads every stylesheet of its copy whatever its size, says nothing of the template’s colours, fonts or a page’s inline style, and asks for no logo', async () => {

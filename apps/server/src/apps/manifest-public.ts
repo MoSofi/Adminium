@@ -24,7 +24,7 @@
  * stop the key working — the public API off, no `self` in the origin list,
  * a database with no time zone — before anything is written.
  */
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -42,6 +42,7 @@ import {
 
 import { SELF_ORIGIN_SENTINEL } from '../config/env.js';
 import type { PublicWidening } from '../add-ons/public-wider.js';
+import { confirmMailReason, type MailDoorReachFacts, type MailDoorShut } from '../email/door-reach.js';
 import { isEmailConfigured } from '../email/send.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { copyPlainText } from '../public-api/anonymous-caps.js';
@@ -61,16 +62,18 @@ export type PublicAccessEntry = NonNullable<Extract<Manifest, { kind: 'app' }>['
 /**
  * The entries the public API serves: every one but those under the reserved
  * keys `forms` and `chat`, which open a table to a form's answers or to a
- * chat's question left outside hours, and are read by that door alone. No
+ * chat's question left outside hours, and `site`, which opens it to what an
+ * app's site shows: each is read by its door alone. No
  * endpoint is planned for one and no key is made for it, so a request that
  * would reach one is answered as for a table nobody opened. Every reader that
  * numbers the entries into endpoints numbers these.
  *
- * `chat` is reserved only from the manifest's floor on (`doorKeysOf`): an app
- * written for an older Adminium that named a key `chat` keeps its entries.
+ * `chat` and `site` are reserved only from the manifest's floor on
+ * (`unservedKeysOf`): an app written for an older Adminium that named a key
+ * either way keeps its entries.
  */
 export function servedPublicEntries(manifest: { publicAccess?: readonly PublicAccessEntry[] | undefined; compatibility?: { minAdminiumVersion?: string | undefined } | undefined }): PublicAccessEntry[] {
-  const doors = doorKeysOf(manifest);
+  const doors = unservedKeysOf(manifest);
   return (manifest.publicAccess ?? []).filter((entry) => entry.key === undefined || !doors.includes(entry.key));
 }
 
@@ -111,12 +114,34 @@ export interface PlannedPublicEndpoint {
   definition: PublicEndpointDefinition | null;
 }
 
+/** Why a confirmation mail cannot go: see {@link PublicAccessPlan}'s `reason`. */
+export type ConfirmMailReason = MailDoorShut | 'no-mail-server';
+
+/** The reason in the server's own English (the studio words it in the reader's language). */
+const CONFIRM_MAIL_WHY: Readonly<Record<ConfirmMailReason, string>> = {
+  'no-mail-server': 'no mail server is set up',
+  'not-set': 'no public address is set',
+  'not-https': 'its public address is not https, so the link in the email would not open',
+  'this-computer': 'its public address points at this computer, so the link in the email would not open',
+  'private-network': 'its public address is on a private network, so the link in the email would not open',
+  'dot-local': 'its public address is a .local name, so the link in the email would not open',
+  'network-off': 'network features are switched off, so the link in the email would not open',
+  desktop: 'the desktop app cannot be reached from the internet, so the link in the email would not open',
+};
+
 export interface PublicAccessPlan {
   endpoints: PlannedPublicEndpoint[];
   /** What would stop the key working, though the install goes ahead. */
   warnings: {
-    code: 'PUBLIC_API_OFF' | 'ORIGIN_SELF_MISSING' | 'NO_TIME_ZONE' | 'NO_CURRENCY' | 'NO_EMAIL' | 'NO_EMAIL_SIGN_IN' | 'NO_PUBLIC_ADDRESS';
+    code: 'PUBLIC_API_OFF' | 'ORIGIN_SELF_MISSING' | 'NO_TIME_ZONE' | 'NO_CURRENCY' | 'NO_EMAIL' | 'NO_EMAIL_SIGN_IN' | 'NO_PUBLIC_ADDRESS' | 'NO_EMAIL_CONFIRM';
     message: string;
+    /**
+     * `NO_EMAIL_CONFIRM` only: why the mail cannot go, for the studio to word
+     * (`email/door-reach.ts` `confirmMailReason`): `no-mail-server`, or why the
+     * page its link opens could not open (`not-set`, `not-https`,
+     * `this-computer`, `private-network`, `dot-local`, `network-off`, `desktop`).
+     */
+    reason?: ConfirmMailReason;
   }[];
 }
 
@@ -386,6 +411,10 @@ function definitionOf(
         }),
     ...(entry.pictures === undefined ? {} : { pictures: [...entry.pictures] }),
     ...(entry.assets === undefined ? {} : { assets: [...entry.assets] }),
+    // Open on every customer surface, a closed one too (the legal pages, "Cancel a contract").
+    ...(entry.everySurface === true ? { every_surface: true } : {}),
+    // A look at one row counted for the Visitors tab, under the entry's own name for its rows.
+    ...(entry.counted === undefined ? {} : { counted: entry.counted }),
     // An add-on's entry held to the app whose key serves it.
     ...(entry.appColumn === undefined ? {} : { app_column: entry.appColumn }),
     ...(entry.heldBy === undefined ? {} : { held_by: entry.heldBy.address, ...(entry.heldBy.from === undefined ? {} : { held_from: entry.heldBy.from }) }),
@@ -453,6 +482,15 @@ function definitionOf(
           },
         }),
   } as PublicEndpointDefinition;
+}
+
+/**
+ * The endpoint a `site` entry becomes against its real table: the same
+ * mapping the public API's endpoints are made by, so the site door reads
+ * through the very definition a key would (`sites/scope.ts`).
+ */
+export function siteEntryDefinition(manifest: Manifest, entry: PublicAccessEntry, ref: string, tableId: string, primaryKey: readonly string[]): PublicEndpointDefinition {
+  return definitionOf(manifest, entry, ref, tableId, primaryKey);
 }
 
 /** Through a row's own link, the `stopped` column of the other own link its new link makes again, if that link has one. */
@@ -741,6 +779,11 @@ export async function publicWideningsOf(
   return out;
 }
 
+/** Whether a tick of an app's public entries waits for a click in a mail (`consent.confirm`). */
+export function confirmsTicks(manifest: Manifest): boolean {
+  return manifest.kind === 'app' && (manifest.publicAccess ?? []).some((entry) => entry.consent?.confirm !== undefined);
+}
+
 /** Whether an app signs its people in by an emailed link. */
 export function signsInByLink(manifest: Manifest): boolean {
   return manifest.kind === 'app' && (manifest.publicAccess ?? []).some((entry) => entry.claim !== undefined && 'verify' in entry.claim && entry.claim.verify === 'email-link');
@@ -783,8 +826,21 @@ export async function publicAccessWarnings(
    * its switch nor its origins are said.
    */
   servesPublicApi = true,
+  /**
+   * A tick of the app's waits for a click in a mail (`consent.confirm`): the
+   * mail needs a mail server, and the mail door's page its link opens must
+   * open (an https public address the outside reaches, network features on).
+   */
+  confirmsTicks = false,
+  /** The facts the mail door's rule reads; absent (a composition that says none), network features on and not the desktop app. */
+  reach: MailDoorReachFacts = { networkFeatures: true, desktop: false, trustProxy: false },
 ): Promise<PublicAccessPlan['warnings']> {
   const out: PublicAccessPlan['warnings'] = [];
+  // Nobody is signed up until the mail can go and its link can open: a tick held with no mail to confirm it is never a yes.
+  const confirmBlocked = confirmsTicks ? await confirmMailReason(meta, null, reach) : null;
+  if (confirmBlocked !== null) {
+    out.push({ code: 'NO_EMAIL_CONFIRM', reason: confirmBlocked, message: `A sign-up on this app is confirmed by email, and this server cannot send that email yet (${CONFIRM_MAIL_WHY[confirmBlocked]}), so nobody is signed up until it can.` });
+  }
   const byLink = signIn?.byLink === true;
   // Its own code when it is the sign-in link that cannot go: the studio words the two apart.
   if ((sendsEmail || byLink) && !(await isEmailConfigured(meta, null))) {
@@ -1065,7 +1121,7 @@ export async function installPublicAccess(input: {
   const mine = (entry: PlannedPublicEndpoint) => entry.owner === manifest.key;
   // A key is made for what the manifest itself declares: an app's key is never made for an add-on's entries alone.
   const purposes = [...new Set(planned.filter(mine).map((entry) => entry.key))].filter(
-    (purpose) => !doorKeysOf(manifest).includes(purpose) && (manifest.kind === 'app' || (purpose === ownLink && opensByToken(manifest, purpose))),
+    (purpose) => !unservedKeysOf(manifest).includes(purpose) && (manifest.kind === 'app' || (purpose === ownLink && opensByToken(manifest, purpose))),
   );
   /*
    * The app's live keys, given what this version adds once the operator
@@ -1151,6 +1207,7 @@ export async function installPublicAccess(input: {
         installId: input.install.id,
         // A key the app itself names `chat`, under a floor where that is an ordinary name.
         ...(purpose === CHAT_KEY && !chatKeyReserved(manifest) ? { chatOrdinary: true } : {}),
+        ...(purpose === SITE_KEY && !siteKeyReserved(manifest) ? { siteOrdinary: true } : {}),
         purpose,
         ...(binding === null ? {} : binding),
       });

@@ -37,6 +37,8 @@ export const ShownInHeader = app.ShownInHeader;
 export const WorkspaceFilter = app.WorkspaceFilter;
 /** Undefined on a host older than it. */
 export const DocumentPaymentPanel = app.DocumentPaymentPanel;
+/** The landing page canvas. Undefined on a host older than it. */
+export const LandingCanvas = app.LandingCanvas;
 export const PageActions = app.PageActions;
 export const PageSurface = app.PageSurface;
 export const api = app.api;

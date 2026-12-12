@@ -37,7 +37,7 @@
  * reads its row once every few seconds. A change by staff (published,
  * switched off) reaches strangers within that time.
  */
-import { formBlocksOf, hasMiloMarks, isLandingSlug, parseLandingPage, type LandingPage } from '@adminium/add-on-contracts/landing';
+import { isLandingSlug } from '@adminium/add-on-contracts/landing';
 import { landingOf, type AddOnLanding, type AddOnManifest } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -46,6 +46,8 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { DataHandle } from '../connections/manager.js';
 import { jsonOf } from '../forms/catalog.js';
 import { privacyNoticeReady } from '../privacy/business.js';
+import { sitesEnabled } from '../sites/document.js';
+import { factsOf, readStoredPage, siteOfStored, storedHasMarks, type ServedLanding } from './format.js';
 
 /** The longest a lookup is kept. */
 export const PAGE_CACHE_MS = 5_000;
@@ -73,7 +75,12 @@ export interface LivePage {
   pk: string;
   /** The one language the page is written in (a BCP 47 tag, as stored). */
   language: string;
-  page: LandingPage;
+  /**
+   * The page as strangers are served it: version 1 on a server without sites;
+   * on one with them, always the site format (a version 1 row converted by
+   * rule), so a visitor is never sent version 1 there.
+   */
+  page: ServedLanding;
 }
 
 export type PageLookup = { state: 'live'; live: LivePage } | { state: 'unavailable' };
@@ -218,9 +225,11 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
     const language = pageLanguageOf(row.language);
     if (language === null) return null;
     // Read whole at every draw: a copy written past the seal (by hand, by an older engine) that does not parse draws nothing.
-    const parsed = parseLandingPage(jsonOf(row.published) ?? null);
-    if (!parsed.ok || hasMiloMarks(parsed.page)) return null;
-    return { key: row.key, slug, addOn: addOn.addOn, installId: addOn.installId, connectionId: addOn.connectionId, pagesTable: addOn.pagesTable, pk: addOn.pk, language, page: parsed.page };
+    const stored = readStoredPage(jsonOf(row.published) ?? null);
+    if (stored === null || storedHasMarks(stored)) return null;
+    const page = sitesEnabled() ? siteOfStored(stored, language) : stored.format === 1 ? stored.page : null;
+    if (page === null) return null;
+    return { key: row.key, slug, addOn: addOn.addOn, installId: addOn.installId, connectionId: addOn.connectionId, pagesTable: addOn.pagesTable, pk: addOn.pk, language, page };
   }
 
   /** The installs that serve pages now: switched on and vouched for, oldest first. */
@@ -287,7 +296,7 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
    */
   async function formBlockOn(on: string, slug: string, formSlugOf: (addOn: string, key: string) => Promise<string | null>): Promise<{ addOn: string; form: string; page: LivePage } | null> {
     for (const page of await liveByKey(on)) {
-      for (const block of formBlocksOf(page.page)) {
+      for (const block of factsOf(page.page, page.language).forms) {
         if ((await formSlugOf(block.addOn, block.form)) === slug) return { addOn: block.addOn, form: block.form, page };
       }
     }
@@ -365,6 +374,28 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
   }
 
   /**
+   * The installs among `installIds` that may serve pages now: installed
+   * landing pages add-ons with their pages table, vouched for, oldest first.
+   * Whether each is switched on is the caller's to ask (per place it is
+   * attached to: `shop-pages.ts` asks it of one app install).
+   */
+  async function servingAmong(installIds: readonly string[]): Promise<LandingAddOn[]> {
+    if (installIds.length === 0) return [];
+    const out: LandingAddOn[] = [];
+    for (const addOn of await landingAddOns()) {
+      if (installIds.includes(addOn.installId) && (await deps.vouched({ key: addOn.addOn, version: addOn.version, manifest: addOn.manifest }))) out.push(addOn);
+    }
+    return out;
+  }
+
+  /** One add-on's live page at a slug, judged whole as the door judges it (see the header); null when it has none it may serve. */
+  async function liveOf(addOn: LandingAddOn, slug: string): Promise<LivePage | null> {
+    if (!isLandingSlug(slug)) return null;
+    const row = await readRow(addOn, { slug, live: true });
+    return row === null ? null : judged(addOn, row, slug);
+  }
+
+  /**
    * A landing pages add-on by its key, for staff: installed with its pages
    * table, whether or not it is switched on or vouched for; on the install
    * `installId` names, when given. Never cached.
@@ -394,6 +425,8 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
     liveSlugs,
     livePagesOf,
     liveByKey,
+    servingAmong,
+    liveOf,
     formBlockOn,
     forStaff,
     pageByKey,

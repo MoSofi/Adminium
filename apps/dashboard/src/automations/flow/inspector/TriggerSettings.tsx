@@ -81,7 +81,7 @@ type TriggerKind = RecordEvent | 'schedule';
 
 export function TriggerSettings({ trigger, sources, table, onChange }: TriggerSettingsProps): ReactNode {
   const several = (sources?.connections.length ?? 0) > 1;
-  const kind: TriggerKind = trigger.kind === 'schedule' ? 'schedule' : trigger.event;
+  const kind: TriggerKind = trigger.kind === 'record' ? trigger.event : 'schedule';
 
   const pickKind = (next: TriggerKind): void => {
     if (next === 'schedule') {
@@ -143,9 +143,9 @@ export function TriggerSettings({ trigger, sources, table, onChange }: TriggerSe
           sources={sources}
           onChange={onChange}
         />
-      ) : (
+      ) : trigger.kind === 'schedule' ? (
         <ScheduleTrigger trigger={trigger} sources={sources} onChange={onChange} />
-      )}
+      ) : null}
     </Card>
   );
 }

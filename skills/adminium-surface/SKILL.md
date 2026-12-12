@@ -15,7 +15,7 @@ side yet, add the folder, and add `{ "side": "<side>", "kind": "spa" }` to `fron
 Read `references/guides/building-a-side--*.md` before writing a screen. The verbs are in
 `commands.md`.
 
-**From an HTML template or a static site?** Follow `references/guides/from-a-template--*.md`:
+**From an HTML site or a static site?** Follow `references/guides/from-an-html-site--*.md`:
 its look stays, its content becomes tables.
 
 ## The two sides are different programs

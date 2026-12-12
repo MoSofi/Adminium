@@ -179,7 +179,8 @@ export default {
       "daily": "يوميًا في {time}",
       "weekly": "أسبوعيًا يوم {day} في {time}",
       "monthly": "شهريًا في اليوم {day} الساعة {time}",
-      "sub": "المُشغِّل · {event}"
+      "sub": "المُشغِّل · {event}",
+      "figure": "عندما يتجاوز {figure} حدًّا"
     },
     "document": {
       "summary": "ينشئ مستندًا"
@@ -379,11 +380,24 @@ export default {
       "recordCreated": "يتم إنشاء سجل",
       "recordUpdated": "يتم تحديث سجل",
       "recordDeleted": "يتم حذف سجل",
-      "schedule": "وفق جدول زمني"
+      "schedule": "وفق جدول زمني",
+      "figure": "رقم يتجاوز حدًّا"
     },
     "connection": "{connection} · {table}",
     "tablePlaceholder": "ابحث في الجداول…",
-    "tableEmpty": "لا يوجد جدول مطابق"
+    "tableEmpty": "لا يوجد جدول مطابق",
+    "figure": {
+      "board": "اللوحة",
+      "pickBoard": "اختر لوحة",
+      "card": "الرقم",
+      "pick": "اختر رقمًا",
+      "none": "لا تحتوي هذه اللوحة على أرقام مفردة",
+      "direction": "الاتجاه",
+      "above": "أعلى من",
+      "below": "أقل من",
+      "change": "يتغيّر بنسبة %",
+      "line": "الحد"
+    }
   },
   "logs": {
     "title": "سجلات سير العمل",

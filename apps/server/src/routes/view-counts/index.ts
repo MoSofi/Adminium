@@ -25,7 +25,7 @@
  * person or a staff key (`requireAuth`); staff only.
  */
 import { formsOf, isAddOnManifest, landingOf, validateManifest, type AddOnManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, realTableOf, settingsRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, oldLevelOf, realTableOf, settingsRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -34,7 +34,13 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { INSTALL_HEADER } from '../../installs/resolve.js';
-import { VIEW_KINDS, type ViewKind } from '../../views/counter.js';
+
+/**
+ * The kinds an add-on's funnel reads here, closed: the counter's own list grows with a site's page, and
+ * this door's contract with the Pages add-on and sales-crm does not. Analytics reads the rest.
+ */
+export const FUNNEL_KINDS = ['page', 'form-page', 'form-opened', 'form-sent'] as const;
+export type FunnelKind = (typeof FUNNEL_KINDS)[number];
 
 export interface ViewCountsRouteDeps {
   meta: MetaDb;
@@ -49,7 +55,7 @@ const DAY_MS = 86_400_000;
 
 const viewsQuery = z.object({
   installId: z.string().min(1).max(64).optional(),
-  kind: z.enum(VIEW_KINDS),
+  kind: z.enum(FUNNEL_KINDS),
   things: z.string().min(1).max(VIEWS_THINGS_MAX * 65),
   from: z.string().regex(DAY),
   to: z.string().regex(DAY),
@@ -74,7 +80,7 @@ const NO_SECRETS = {
 };
 
 /** The ref of the table a kind's things are rows of, as an add-on's manifest names it; null when it names none. */
-export function countedTableRef(manifest: AddOnManifest, kind: ViewKind): string | null {
+export function countedTableRef(manifest: AddOnManifest, kind: FunnelKind): string | null {
   // A page is a row of the landing word's pages table (`addOn.landing.pages`), read as the pages door reads it.
   if (kind === 'page') return landingOf(manifest)?.pages ?? null;
   return formsOf(manifest)?.forms ?? null;
@@ -126,7 +132,8 @@ export function viewCountsRoutes(deps: ViewCountsRouteDeps): FastifyPluginAsyncZ
 
       const rows = await viewDaysRepo(meta).read({ installId, kind, things, from, to, place });
       const settings = settingsRepo(meta);
-      const [level, countingSince] = await Promise.all([settings.get('privacy.tracking'), settings.get('privacy.countingSince')]);
+      const [tracking, countingSince] = await Promise.all([settings.get('analytics.tracking'), settings.get('privacy.countingSince')]);
+      const level = oldLevelOf(tracking);
       return {
         data: {
           level,

@@ -1249,6 +1249,19 @@
       "blockEmailFooter": {
         "emptyTitle": "Ingen sidefod",
         "emptyBody": "Juridisk tekst, adresse og afmelding hører til her."
+      },
+      "visitorTiles": {
+        "description": "Hvad besøgende gjorde i sidens periode, samlet på ét kort: visninger, besøgende, sendte formularer og produktvisninger.",
+        "views": "Visninger",
+        "visitors": "Besøgende",
+        "formsSent": "Sendte formularer",
+        "productViews": "Produktvisninger",
+        "about": "Cirka",
+        "estimateLabel": "Hvorfor et skøn",
+        "estimateTitle": "Et skøn",
+        "estimateBody": "Forskellige besøgende tælles én gang om dagen, uden en cookie, så tallet er tæt på, men ikke præcist. En person, der kommer igen en anden dag, tælles igen den dag.",
+        "none": "Ingen besøg endnu",
+        "leftOut": "Produktvisninger af rækker, du kun kan læse nogle af, er udeladt."
       }
     },
     "media": {
@@ -1643,6 +1656,10 @@
       "switchedOff": {
         "title": "Slået fra",
         "body": "Rapporten over fravær pr. team er slået fra. Den kan slås til under Indstillinger."
+      },
+      "tooNew": {
+        "title": "Opdatér for at se dette tal",
+        "body": "Dette tal blev gemt af en nyere version af Adminium. Genindlæs siden; hvis beskeden bliver, skal serveren opdateres."
       }
     },
     "files": {
@@ -1679,6 +1696,11 @@
         "refused": "Billedet blev ikke gemt: {reason}",
         "removed": "Billede {n} er fjernet."
       }
+    },
+    "download": {
+      "png": "PNG",
+      "csv": "CSV",
+      "excel": "Excel"
     }
   },
   "grid": {

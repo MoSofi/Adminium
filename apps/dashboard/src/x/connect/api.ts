@@ -7,6 +7,7 @@
  * it out of the address at once: the browser leaves for the provider and comes
  * back to another address, and "Try again" needs it.
  */
+import type { ServerWords } from '../words.js';
 
 export interface ConnectOpened {
   business: string;
@@ -18,6 +19,10 @@ export interface ConnectOpened {
   calendar: string | null;
   purpose: 'connect' | 'reconnect';
   providers: { key: string; name: string }[];
+  /** The language of the reader's the server offers, which the page is drawn in. */
+  language?: string;
+  /** The words people changed for the page, in that language, and this server's languages. */
+  i18n?: ServerWords;
 }
 
 export type ConnectOutcome =
@@ -71,8 +76,8 @@ async function post(path: string, body: unknown): Promise<Response> {
 }
 
 /** What a link is for. Null: it does not work any more, whichever the reason. */
-export async function openLink(token: string): Promise<ConnectOpened | null> {
-  const response = await post('open', { token });
+export async function openLink(token: string, languages: readonly string[] = []): Promise<ConnectOpened | null> {
+  const response = await post('open', { token, languages: languages.slice(0, 12) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('offline');
   return (await response.json()) as ConnectOpened;

@@ -870,6 +870,16 @@
     "notice": "Pokud jste o něj nežádali, můžete tento e-mail ignorovat: bez něj se nikdo nepřihlásí.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "Pozvánka do obchodu",
+    "subject": "Jste pozváni do {surfaceName}",
+    "preheader": "Odkaz funguje jednou, po dobu {days} dní.",
+    "heading": "Jste pozváni do {surfaceName}",
+    "intro": "{appName} vám otevřel tento obchod. Stiskněte tlačítko a přihlaste se. Odkaz funguje jednou, po dobu {days} dní.",
+    "action": "Otevřít obchod",
+    "notice": "Pokud jste to nečekali, můžete tento e-mail ignorovat.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Údaje smazány",
     "subject": "Vaše údaje u {appName} byly smazány",
@@ -1190,5 +1200,21 @@
   },
   "leaveFeed": {
     "away": "Nepřítomnost"
+  },
+  "boardEmail": {
+    "name": "Nástěnka e-mailem",
+    "subject": "{board}: čísla",
+    "preheader": "Čísla z {board} v {appName}, jak je smíte vidět",
+    "intro": "Dobrý den, {name}, zde jsou čísla z {board}.",
+    "button": "Otevřít nástěnku",
+    "footer": "Tento e-mail dostáváte, protože {sender} nastavil(a) {appName}, aby vám tuto nástěnku posílal. Požádejte o zrušení.",
+    "leftOut": "Pro vás nezobrazeno: {names}.",
+    "none": "Žádné z čísel této nástěnky vám nelze zobrazit."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} vyplněno v jazyce {language}",
+    "failedTitle": "Vyplňování {name} v jazyce {language} selhalo",
+    "stoppedTitle": "Vyplňování {name} v jazyce {language} se zastavilo",
+    "body": "Napsáno {written} z {total} slov · {needYou} čeká na vás · {failed} selhalo"
   }
 }

@@ -5,9 +5,9 @@
  * screen" in, so that it reads exactly those rows through the same route
  * machinery the grid read them with.
  *
- * Remembered per page for the life of the app, like the grid's own state: the
- * record page replaces the list, and "this order, and the list it came from"
- * is one context there.
+ * Remembered per page for the life of the app (`listViewMemory.ts`), like the
+ * grid's own state: the record page replaces the list, and "this order, and
+ * the list it came from" is one context there.
  */
 import type { CrudFilter, CrudFilterCondition, CrudSort } from '@adminium/widgets';
 
@@ -35,16 +35,4 @@ export function listViewOf(input: {
     ...(where === undefined ? {} : { where: JSON.stringify(where) }),
     ...(input.selectedIds.length === 0 || input.selectedIds.length > LIST_VIEW_MAX_SELECTED ? {} : { selectedIds: [...input.selectedIds] }),
   };
-}
-
-const lastListView = new Map<string, PageAssistantView>();
-
-/** Keep what a page's list last showed, without the ticks: a selection does not outlive the list. */
-export function rememberListView(pageId: string, view: PageAssistantView): void {
-  const { selectedIds: _ticks, ...rest } = view;
-  lastListView.set(pageId, rest);
-}
-
-export function rememberedListView(pageId: string): PageAssistantView {
-  return lastListView.get(pageId) ?? {};
 }

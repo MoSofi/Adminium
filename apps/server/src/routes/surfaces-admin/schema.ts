@@ -6,6 +6,8 @@
  */
 import { z } from 'zod';
 
+import { COMING_SOON_MESSAGE_MOST } from '@adminium/meta';
+
 export const surfaceSide = z.enum(['staff', 'customer']);
 export type SurfaceSideDto = z.infer<typeof surfaceSide>;
 
@@ -22,6 +24,10 @@ export const surfaceAppTarget = z.object({
   side: surfaceSide,
   /** Which instance this host serves; absent is the app's own mount. */
   instance: z.string().min(1).max(32).optional(),
+  /** Which customer surface of the install this host serves; absent is surface one (`main`). */
+  surface: z.string().min(1).max(32).optional(),
+  /** The host the surface's mail links use. */
+  primary: z.literal(true).optional(),
 });
 
 /**
@@ -185,3 +191,89 @@ export const surfaceConnectionReply = z.object({
   appKey: z.string(),
   connectionId: z.string().nullable(),
 });
+
+/* ------------------------------------------------------- customer surfaces */
+
+export const customerSurfaceDto = z.object({
+  id: z.string(),
+  /** The owner's name; null for surface one when none was given (the app's own name shows). */
+  name: z.string().nullable(),
+  audience: z.enum(['open', 'signed-in', 'group']),
+  open: z.boolean(),
+  /** A skin package key; null for the shop's own look; absent for the install's own. */
+  skin: z.string().nullable().optional(),
+  /** Its hosts, the primary first. */
+  domains: z.array(z.string()),
+  primary: z.string().nullable(),
+  /** How many addresses are invited to its group. */
+  members: z.number().int(),
+  /** Coming soon: the message and opening day its page shows; null while live or closed. */
+  soon: z.object({ message: z.string().nullable(), opensOn: z.string().nullable() }).nullable(),
+});
+
+export const customerSurfacesReply = z.object({
+  surfaces: z.array(customerSurfaceDto),
+  /** The skin packages attached to this install, for each surface's Skin select. */
+  skins: z.array(z.object({ key: z.string(), name: z.string() })),
+  most: z.number().int(),
+  /** The skin the server's admin chose for every install of this app, worn on surfaces with no pick (Studio locks their select). */
+  everyInstall: z.object({ key: z.string(), version: z.string() }).nullable(),
+  /** The skin a surface set to "Same as the install" wears in this shop (its own choice, else the first attached); null for none. */
+  installSkin: z.string().nullable(),
+});
+
+export const customerSurfacesBody = z.object({
+  surfaces: z
+    .array(
+      z
+        .object({
+          id: z.string().min(1).max(32),
+          name: z.string().max(60).nullable().optional(),
+          audience: z.enum(['open', 'signed-in', 'group']).optional(),
+          open: z.boolean().optional(),
+          skin: z.string().min(1).max(80).nullable().optional(),
+          /** Coming soon, with what its page says; null or absent is live (or closed, with `open: false`). */
+          soon: z
+            .object({
+              message: z.string().max(COMING_SOON_MESSAGE_MOST * 2).nullable().optional(),
+              opensOn: z.string().max(10).nullable().optional(),
+            })
+            .strict()
+            .nullable()
+            .optional(),
+        })
+        .strict(),
+    )
+    .min(1)
+    .max(8),
+});
+
+/** A staff preview of a coming-soon surface: the one-use address to open, and when it stops working. */
+export const surfacePreviewReply = z.object({ url: z.string(), expiresAt: z.number().int() });
+/** What a preview wears in place of the surface's own skin: a stored package (`key@version`) or a staged draft. */
+export const surfacePreviewBody = z
+  .object({
+    skin: z
+      .union([
+        z.object({ pkg: z.string().regex(/^[a-z][a-z0-9-]{1,79}@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/) }).strict(),
+        z.object({ draft: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/) }).strict(),
+      ])
+      .optional(),
+  })
+  .strict()
+  .nullish();
+/** A skin draft staged for a preview: every file by its package path, base64. */
+export const skinDraftBody = z.object({ files: z.record(z.string().max(200), z.string().max(28 * 1024 * 1024)) }).strict();
+export const skinDraftReply = z.object({ draftId: z.string(), bytes: z.number().int() });
+
+export const surfaceMemberDto = z.object({ id: z.string(), email: z.string(), invitedAt: z.number().int() });
+export const surfaceMembersReply = z.object({ members: z.array(surfaceMemberDto) });
+export const surfaceMemberBody = z.object({ email: z.string().trim().min(3).max(254) }).strict();
+export const surfaceMemberReply = z.object({
+  member: surfaceMemberDto,
+  created: z.boolean(),
+  /** What became of the invitation's e-mail: sent, held by the per-address caps, or why none could go. */
+  mail: z.enum(['sent', 'held', 'no-key', 'no-sign-in', 'no-address', 'no-mail']),
+});
+export const surfaceMemberParams = z.object({ appKey: z.string().min(1).max(160), surface: z.string().min(1).max(32) });
+export const surfaceMemberIdParams = surfaceMemberParams.extend({ id: z.string().min(1).max(64) });

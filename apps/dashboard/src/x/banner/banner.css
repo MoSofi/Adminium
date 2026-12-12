@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /*
- * The visitor banner (`VisitorBanner.tsx`), loaded with its chunk only.
+ * Visit counting (`VisitCounting.tsx`), loaded with its chunk only.
  *
- * Docked: the page is one window high, its own part (`.x-scroll`) scrolls,
- * and the band sits at the bottom of the window under it, never over it
- * (comp boards 1g: a band of 12px round a card of at most 440px; title
- * 15/700, text 13.5; two equal outlined buttons, 44 high). The band comes
- * right after the header in the document; `order` draws it last.
+ * Docked: the page is one window high, its own part (`.x-scroll`) scrolls, and the banner's band sits at the bottom
+ * of the window under it, never over it. The band: title 14.5/800, text 13/1.55, three buttons the same size (130 wide
+ * at least, 44 high, a 1.5px outline); on a phone the text sits above the buttons, which share the width. The Choose
+ * sheet comes up from the bottom (radius 20 at its top, title 17/800); the panel is a card of at most 420px (title
+ * 16/800, a "yes" in the text colour and bold, a "no" muted). "Say no" on the notice line is 44 high.
  */
 .x-page[data-docked] {
   height: 100vh;
@@ -22,91 +22,325 @@
   flex-direction: column;
 }
 
-.x-banner-band {
-  order: 2;
-  flex: 0 0 auto;
-  padding: 12px;
-  background: var(--bg);
-  border-block-start: 1px solid var(--border);
+.x-vc-band {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 20;
+  background: var(--surface);
+  color: var(--fg);
+  border-block-start: 1px solid var(--border-strong);
+  box-shadow: 0 -10px 30px rgba(10, 10, 20, 0.14);
+  padding: 18px 24px;
+}
+
+.x-vc-band-in {
+  max-inline-size: 1040px;
+  margin-inline: auto;
   display: flex;
-  flex-direction: column;
+  gap: 16px 28px;
   align-items: center;
 }
 
-.x-banner {
-  width: 100%;
-  max-width: 440px;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  padding: 20px;
-  box-shadow: var(--shadow-md);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.x-vc-grow {
+  flex: 1;
+  min-inline-size: 0;
 }
 
-.x-banner-title {
+.x-vc-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: normal;
   border-radius: 6px;
 }
 
-.x-banner-text {
-  margin: 0;
-  font-size: 13.5px;
+.x-vc-text {
+  margin: 3px 0 0;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--fg-muted);
   text-wrap: pretty;
 }
 
-.x-banner-buttons {
+.x-vc-buttons {
+  display: flex;
+  gap: 10px;
+  flex: none;
+}
+
+/* All the same: saying no is as easy as saying yes. */
+.x-vc-button {
+  min-inline-size: 130px;
+  min-block-size: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.x-vc-button:hover {
+  border-color: var(--fg-subtle);
+}
+
+.x-vc-button[aria-pressed='true'] {
+  border-color: var(--fg);
+  background: var(--surface-2);
+}
+
+.x-vc-button[aria-disabled='true'] {
+  cursor: wait;
+}
+
+/* In the shell's page: under its scrolling part, never over it. */
+.x-vc-band[data-docked] {
+  position: static;
+  order: 2;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .x-vc-band {
+    padding: 16px;
+  }
+
+  .x-vc-band-in {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .x-vc-buttons {
+    inline-size: 100%;
+  }
+
+  .x-vc-button {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0 8px;
+  }
+}
+
+.x-vc-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* "Say no" where a measure only tells: a full-size target. */
+.x-vc-say {
+  min-block-size: 44px;
+}
+
+.x-vc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  padding: 10px 16px 18px;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.x-vc-said,
+.x-vc-failed {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--fg-muted);
+}
+
+.x-vc-failed {
+  color: var(--danger);
+}
+
+.x-vc-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--scrim, rgba(10, 10, 20, 0.45));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.x-vc-sheet {
+  inline-size: 100%;
+  max-inline-size: 560px;
+  max-block-size: 90vh;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--fg);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.x-vc-sheet .x-vc-title {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.x-vc-panel .x-vc-title {
+  font-size: 16px;
+}
+
+.x-vc-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 16px 14px;
+  border-block-end: 1px solid var(--border);
+}
+
+.x-vc-close {
+  min-block-size: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.x-vc-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-block-end: 1px solid var(--border);
+}
+
+.x-vc-group-name {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.x-vc-switch {
+  flex: none;
+  margin-block-start: 2px;
+  inline-size: 44px;
+  block-size: 26px;
+  border-radius: 99px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-3, var(--border));
+  position: relative;
+  cursor: pointer;
+}
+
+.x-vc-switch::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: inset-inline-start 0.15s ease;
+}
+
+.x-vc-switch[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.x-vc-switch[aria-checked='true']::after {
+  inset-inline-start: 20px;
+}
+
+.x-vc-sheet-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 18px;
+  background: var(--surface-2);
+}
+
+.x-vc-panel {
+  inline-size: calc(100% - 32px);
+  max-inline-size: 420px;
+  margin-block-end: 66px;
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -12px rgba(10, 10, 20, 0.4);
+  padding-block-end: 16px;
+}
+
+.x-vc-panel > .x-vc-text,
+.x-vc-rows,
+.x-vc-panel-buttons,
+.x-vc-panel-foot {
+  margin-inline: 16px;
+}
+
+.x-vc-rows {
+  margin-block: 6px 12px;
+}
+
+.x-vc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-block-end: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.x-vc-row:last-child {
+  border-block-end: 0;
+}
+
+.x-vc-row dt {
+  font-weight: 700;
+}
+
+.x-vc-row dd {
+  margin: 0;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.x-vc-row dd[data-yes] {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.x-vc-panel-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-/* Both the same: saying no is as easy as saying yes. */
-.x-banner-button {
-  min-height: 44px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--fg);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
+.x-vc-panel-buttons .x-vc-button {
+  min-inline-size: 0;
 }
 
-.x-banner-button:hover {
-  border-color: var(--fg-subtle);
-}
-
-.x-banner-button[aria-disabled="true"] {
-  cursor: wait;
-}
-
-.x-banner-notice {
-  align-self: flex-start;
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
+.x-vc-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-block-start: 10px;
   font-size: 13px;
-  font-weight: 700;
-}
-
-.x-banner-failed {
-  margin: 0;
-  font-size: 13px;
-  color: var(--danger);
-}
-
-.x-banner-saved {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--fg-muted);
-  text-align: center;
 }

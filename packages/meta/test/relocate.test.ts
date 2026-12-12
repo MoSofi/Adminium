@@ -428,13 +428,17 @@ for (const dialect of available) {
  * runs an Adminium — keep what is there, and start beside it.
  */
 for (const dialect of available) {
-  describe(`parkAdminiumTables [${dialect.name}]`, () => {
+  // MySQL creates each meta table one DDL round trip at a time, and a test here
+  // builds the whole schema twice (before parking, and again after it): over
+  // 30 s on a busy CI-sized box. The other engines keep the suite's 30 s.
+  const slow = dialect.name === 'mysql' ? 120_000 : undefined;
+  describe(`parkAdminiumTables [${dialect.name}]`, slow === undefined ? {} : { timeout: slow }, () => {
     let db: TestDb;
     beforeEach(async () => {
       db = await dialect.make();
       await applyMigrations(db.meta.db, { dialect: db.meta.dialect });
       await seed(db.meta);
-    });
+    }, slow);
     afterEach(async () => {
       await db.destroy();
     });

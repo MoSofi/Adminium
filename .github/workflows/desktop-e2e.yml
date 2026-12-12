@@ -23,7 +23,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: desktop-e2e-${{ github.workflow }}-${{ github.ref }}
+  # The event is in the group so a late scheduled run never cancels a push run
+  # on the same branch (GitHub can start a cron hours late).
+  group: desktop-e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:

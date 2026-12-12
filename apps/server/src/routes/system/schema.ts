@@ -102,6 +102,11 @@ export const systemInfoReply = z.object({
      * epoch); null when nothing waits. The wizard says when, and starts nothing.
      */
     startPromptWaitsUntil: z.number().nullable(),
+    /**
+     * The operator's start template is set, sites are on, and it was not offered yet: the first-run wizard opens its
+     * Remix card (`POST /designer/start-template`). Absent from a server older than 0.3.96.
+     */
+    startTemplate: z.boolean(),
   }),
   node: z.string(),
   dialect: metaDialect.nullable(),
@@ -112,6 +117,8 @@ export const systemInfoReply = z.object({
   smtpConfigured: z.boolean(),
   /** Operator policy for outbound features. NOT a reachability claim — see above. */
   networkFeaturesAllowed: z.boolean(),
+  /** This server has sites (`ADMINIUM_EXPERIMENTAL_SITES` and the operator's `ADMINIUM_SITES`): Studio offers Templates then. */
+  sites: z.boolean(),
   /**
    * This desktop process is bound to every interface, so other devices on the
    * LAN can reach it. Always `false` off the desktop runtime — see
@@ -201,6 +208,11 @@ export const systemInfoReply = z.object({
    * `OFF_BY_OPERATOR` carries in `details.question`. Drawn disabled with the
    * reason, never hidden.
    */
+  /**
+   * `ADMINIUM_PACKAGE_REVIEW=operator`: an uploaded package is held until the
+   * server's operator has checked its bytes, and is installed after that.
+   */
+  packageReview: z.boolean(),
   offByOperator: z.object({
     /** A SQLite file as a source, and making one: the connect wizards' SQLite choice. */
     sqliteSources: settingLockSchema,

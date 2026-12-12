@@ -44,6 +44,8 @@ export interface ResolvedKey {
   origins: readonly string[];
   /** The app that made this key at install, or null for an operator's own. */
   managedBy: string | null;
+  /** The install of that app the key was made for, when it names one: whose customer surfaces it serves. */
+  installId?: string | null;
   /** Which of an app's browser keys: `customer` (its public side) or a name the app gave (`kiosk`). */
   purpose: string;
   /** Every request must also come from a signed-in staff member holding this app role. */
@@ -67,6 +69,8 @@ export interface PublicKeyRow {
   kind?: string;
   /** Absent on rows written before apps made their own keys. */
   managedBy?: string | null;
+  /** Absent on rows written before keys named their install. */
+  installId?: string | null;
   /** Absent on rows written before an app could have a second key. */
   purpose?: string;
   requiresStaff?: string | null;
@@ -238,6 +242,7 @@ export function createPublicKeyResolver(deps: ResolverDeps): PublicKeyResolver {
       scope,
       origins,
       managedBy: matched.managedBy ?? null,
+      installId: matched.installId ?? null,
       purpose: matched.purpose ?? CUSTOMER_KEY_PURPOSE,
       // Stored but unreadable binds the key to nobody, and an unreadable switch
       // reads as off: a malformed column must never open a key wider.

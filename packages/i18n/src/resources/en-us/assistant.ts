@@ -529,5 +529,31 @@ export default {
   "leftOut": {
     "title": "What I left out, and why",
     "nothing": "Nothing."
+  },
+  "board": {
+    "region": "Change made by Milo",
+    "changed": "Board changed",
+    "made": "I made the board “{board}”.",
+    "did": "{change} on {board}.",
+    "madeDetail": "Undo removes the board again.",
+    "addedDetail": "Added 1 figure. Nothing else moved.",
+    "undo": "Undo",
+    "lasts": "Undo lasts 24 hours",
+    "undone": "Undone",
+    "refused": "Undo isn’t possible: the board changed since.",
+    "openHistory": "Open history",
+    "failed": "Undo did not go through. Try again.",
+    "added": "I added “{title}” to {board}.",
+    "change": {
+      "made": "Made the board",
+      "restoredVersion": "Put an earlier version back",
+      "period": "Changed the period",
+      "added": "Added “{title}”",
+      "removed": "Took off “{title}”",
+      "movedOne": "Moved “{title}”",
+      "moved": "Moved {n} figures",
+      "changedOne": "Changed “{title}”",
+      "changed": "Changed the board"
+    }
   }
 } as const;

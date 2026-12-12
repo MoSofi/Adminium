@@ -638,6 +638,7 @@ const WRAPPED: Readonly<Record<string, [keyof ColumnRules, string]>> = {
   'column.normalize': ['normalize', 'normalize'],
   'column.mentions': ['mentions', 'mentions'],
   'column.plainText': ['plainText', 'plainText'],
+  'column.legalVersion': ['legalVersion', 'legalVersion'],
   'column.changes': ['changes', 'guards'],
   'column.history': ['history', 'history'],
   'column.pii': ['personal', 'masked'],

@@ -9,7 +9,7 @@
  * context, option groups, a token hint) and the `assistant` words.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Ban, Blocks, Camera, Check, ChevronDown, CircleAlert, CirclePause, CircleSlash2, CircleStop, CircleX, Copy, FileSpreadsheet, Gauge, GitCommitHorizontal, Globe, Image as ImageIcon, ImageMinus, Images, Info, LayoutGrid, ListChecks, ListPlus, LoaderCircle, MessageCircleQuestion, Minus, Package, Palette, Play, Plug, RotateCcw, RotateCw, Shapes, ShieldAlert, Sparkles, TriangleAlert, Type, Undo2, UserPlus, UsersRound, Wind } from 'lucide-react';
+import { ArrowDown, ArrowRight, Ban, Blocks, Camera, Check, ChevronDown, CircleAlert, CirclePause, CircleSlash2, CircleStop, CircleX, Copy, Eye, FileSpreadsheet, Gauge, GitCommitHorizontal, Globe, Image as ImageIcon, ImageMinus, Images, Info, LayoutGrid, ListChecks, ListPlus, LoaderCircle, MessageCircleQuestion, Minus, Package, Palette, Play, Plug, RotateCcw, RotateCw, Shapes, ShieldAlert, Sparkles, TriangleAlert, Type, Undo2, UserPlus, UsersRound, Wind } from 'lucide-react';
 import { AdminiumMark } from '@adminium/ui';
 
 import { getI18nInstance, t } from '../../i18n/t.js';
@@ -952,6 +952,137 @@ export function AppOfferCard({
   );
 }
 
+/** A site template offered before an app is built: a yes leaves this session for a remix of it, which asks before it writes. */
+export function TemplateOfferCard({
+  card,
+  answered,
+  closed = false,
+  accepted,
+  busy,
+  onRemix,
+  onSkip,
+}: {
+  card: Extract<DesignerCard, { type: 'template' }>;
+  answered: boolean;
+  /** The turn ended without an answer. */
+  closed?: boolean;
+  accepted?: boolean | undefined;
+  busy: boolean;
+  onRemix: () => void;
+  onSkip: () => void;
+}): ReactNode {
+  return (
+    <CardShell cardId={card.id} icon={<LayoutGrid className="size-[15px]" />} title={t('designer:card.template', 'There is a site template for this: {name}', { name: card.name })}>
+      <p className="m-0 text-[12px] text-fg-subtle">{t('designer:remix.by', 'by {author}', { author: card.author })}</p>
+      {card.line === '' ? null : (
+        <p dir="auto" className="m-0 text-[12.5px] leading-normal text-fg">
+          {card.line}
+        </p>
+      )}
+      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">
+        {t('designer:card.templateSends', 'Remix it to make it your own site: you see what it shows and takes before anything is made, and none of your AI is spent on building it.')}
+      </p>
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{accepted === true ? t('designer:card.templateYes', 'You chose to remix {name}.', { name: card.name }) : t('designer:card.appNo', 'Your own app is being built instead.')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={onRemix} className={PRIMARY}>
+            {t('designer:card.templateRemix', 'Remix {name}', { name: card.name })}
+          </button>
+          <button type="button" disabled={busy} onClick={onSkip} className={SECONDARY}>
+            {t('designer:card.appOwn', 'Build my own')}
+          </button>
+        </div>
+      )}
+    </CardShell>
+  );
+}
+
+/** Where Studio lists skins to install and use: Add-ons, on its Skins tab. */
+export const SKINS_PAGE = '/studio/add-ons#skins';
+
+/**
+ * Skins that already fit the shop: each with "Use it" (installed and used in Studio › Add-ons › Skins)
+ * and, for one installed here, "Start from this one" (a skin session copying it); or a new look of their own.
+ */
+export function SkinsOfferCard({
+  card,
+  answered,
+  closed = false,
+  picked,
+  busy,
+  onUse,
+  onStart,
+  onNew,
+}: {
+  card: Extract<DesignerCard, { type: 'skins' }>;
+  answered: boolean;
+  closed?: boolean;
+  /** The answer given: the skin taken, or null for a new one. */
+  picked?: { key: string; action: 'use' | 'start' } | null | undefined;
+  busy: boolean;
+  onUse: (key: string) => void;
+  onStart: (key: string) => void;
+  onNew: () => void;
+}): ReactNode {
+  const chosen = picked === null || picked === undefined ? undefined : card.skins.find((skin) => skin.key === picked.key);
+  return (
+    <CardShell cardId={card.id} icon={<LayoutGrid className="size-[15px]" />} title={t('designer:card.skins', '{count, plural, one {A skin already fits this shop} other {# skins already fit this shop}}', { count: card.skins.length })}>
+      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">{t('designer:card.skinsSends', 'Taking one spends none of your AI. A skin from the catalog is installed in Studio › Add-ons › Skins first.')}</p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {card.skins.map((skin) => (
+          <li key={skin.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-border px-2.5 py-2">
+            <span className="flex min-w-0 flex-[1_1_180px] flex-col">
+              <span dir="auto" className="text-[13px] font-bold text-fg">
+                {skin.name}
+              </span>
+              <span dir="auto" className="text-[12px] text-fg-muted">
+                {skin.source === 'installed' ? t('designer:card.skinHere', 'By {author}, on this server', { author: skin.author }) : t('designer:card.skinCatalog', 'By {author}, in the catalog', { author: skin.author })}
+                {skin.line === undefined ? null : ` · ${skin.line}`}
+              </span>
+            </span>
+            {answered || closed ? null : (
+              <span className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => onUse(skin.key)} className={SECONDARY}>
+                  {t('designer:card.skinUse', 'Use it')}
+                </button>
+                {skin.source === 'installed' ? (
+                  <button type="button" disabled={busy} onClick={() => onStart(skin.key)} className={SECONDARY}>
+                    {t('designer:card.skinStart', 'Start from this one')}
+                  </button>
+                ) : null}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        chosen === undefined ? (
+          <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.skinsNew', 'A new look is being made instead.')}</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.appYes', 'You chose {name}.', { name: chosen.name })}</p>
+            {picked?.action === 'use' ? (
+              <a href={SKINS_PAGE} className={SECONDARY}>
+                {t('designer:card.skinsOpen', 'Open Studio › Add-ons › Skins')}
+                <ArrowRight aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
+              </a>
+            ) : null}
+          </div>
+        )
+      ) : (
+        <button type="button" disabled={busy} onClick={onNew} className={`${PRIMARY} self-start`}>
+          {t('designer:card.skinsMake', 'Make a new one')}
+        </button>
+      )}
+    </CardShell>
+  );
+}
+
 /** What a press of an add-on's step sends the Designer: the add-on by the server's name, and what it is for. */
 export function addOnStepMessage(step: Extract<NextStep, { kind: 'add-on' }>): string {
   return step.installed
@@ -1069,6 +1200,63 @@ export function RowsCard({
           </button>
           <button type="button" disabled={busy} onClick={onSkip} className={SECONDARY}>
             {t('designer:card.rowsSkip', 'Do not load')}
+          </button>
+        </div>
+      )}
+    </CardShell>
+  );
+}
+
+/**
+ * A site change that would show more to anyone, asked before it is written. Every word on it is the server's (the
+ * table and its columns by the app's labels). The safe answer comes first: "Don't" leaves the site as it was.
+ */
+export function SiteReachCard({
+  card,
+  answered,
+  closed = false,
+  accepted,
+  busy,
+  onShow,
+  onDont,
+}: {
+  card: Extract<DesignerCard, { type: 'site-reach' }>;
+  answered: boolean;
+  /** The turn ended without an answer. */
+  closed?: boolean;
+  accepted?: boolean | undefined;
+  busy: boolean;
+  onShow: () => void;
+  onDont: () => void;
+}): ReactNode {
+  const columns = card.columns.map((column) => column.label).join(', ');
+  return (
+    <CardShell cardId={card.id} role="alert" icon={<Eye className="size-[15px]" />} title={t('designer:siteReach.title', 'This change shows more to anyone')}>
+      {card.columns.length === 0 ? null : (
+        <p dir="auto" data-part="site-reach-chip" className="m-0 self-start rounded-[9px] border border-border bg-surface-2 px-2.5 py-[5px] text-[13px] font-bold">
+          {card.opens ? t('designer:siteReach.opens', '{table}: {columns}', { table: card.table.label, columns }) : t('designer:siteReach.more', '{table}: + {columns}', { table: card.table.label, columns })}
+        </p>
+      )}
+      {card.columns.length === 0 ? null : (
+        <p dir="auto" className="m-0 text-[13px] leading-normal text-fg-muted">
+          {t('designer:siteReach.line', '{count, plural, one {Visitors will see this column on every page that lists {table}.} other {Visitors will see these columns on every page that lists {table}.}}', {
+            count: card.columns.length,
+            table: card.table.label,
+          })}
+        </p>
+      )}
+      {card.rows ? <p className="m-0 text-[13px] leading-normal text-fg-muted">{t('designer:siteReach.rows', 'Rows its filters kept back may show too.')}</p> : null}
+      {closed && !answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
+      ) : answered ? (
+        <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{accepted === true ? t('designer:siteReach.shown', 'Shown.') : t('designer:siteReach.notShown', 'Not shown.')}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={onDont} className={SECONDARY}>
+            {t('designer:siteReach.dont', 'Don’t')}
+          </button>
+          <button type="button" disabled={busy} onClick={onShow} className={PRIMARY}>
+            {t('designer:siteReach.show', 'Show it')}
           </button>
         </div>
       )}

@@ -24,6 +24,7 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   'ADMINIUM_STATIC_ROOT',
   'ADMINIUM_BUNDLED_ADD_ONS',
   'ADMINIUM_BUNDLED_APPS',
+  'ADMINIUM_BUNDLED_TEMPLATES',
   'ADMINIUM_DEMO_SEED_SCRIPT',
   'ADMINIUM_TRUST_PROXY',
   'ADMINIUM_TRUSTED_PROXIES',
@@ -47,6 +48,12 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   // Whether due jobs run, and whether the dashboard says someone is using it: the host's to say.
   'ADMINIUM_SCHEDULER',
   'ADMINIUM_PRESENCE',
+  // Whether sites exist on this server at all, and whether their doors answer: the host's to say.
+  'ADMINIUM_EXPERIMENTAL_SITES',
+  'ADMINIUM_SITES',
+  // Where site templates come from: a catalog's list is offered as reviewed, so never a folder's to choose.
+  'ADMINIUM_TEMPLATES_CATALOG_URL',
+  'ADMINIUM_TEMPLATES_DOWNLOAD_URL',
   'NODE_OPTIONS',
   'PATH',
   'ELECTRON_RUN_AS_NODE',

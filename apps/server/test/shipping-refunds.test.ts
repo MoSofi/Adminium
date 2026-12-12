@@ -18,6 +18,7 @@ import { addWorkingDays, claimByOf, refundView } from '../src/shipping/refund-vi
 import { retireDeletedRow, retireDroppedTables } from '../src/shipping/labels.js';
 import { checkRefund, requestRefund, settleRefund } from '../src/shipping/refunds.js';
 import { ShippingRefusal } from '../src/shipping/refusals.js';
+import { socketsClosed } from './pg-pool-closed.js';
 
 type Dialect = 'sqlite' | 'postgres' | 'mysql';
 const LEGS: [Dialect, boolean][] = [
@@ -48,12 +49,15 @@ async function metaOn(dialect: Dialect): Promise<{ meta: MetaDb; destroy: () => 
     await admin.end();
     const url = new URL(base);
     url.pathname = `/${database}`;
-    const meta = createPostgresMetaDb({ pool: new pg.Pool({ connectionString: url.toString(), max: 4, types: postgresInt8AsNumber(pg as unknown as Record<string, unknown>) }) });
+    const pool = new pg.Pool({ connectionString: url.toString(), max: 4, types: postgresInt8AsNumber(pg as unknown as Record<string, unknown>) });
+    const closed = socketsClosed(pool);
+    const meta = createPostgresMetaDb({ pool });
     await applyMigrations(meta.db, { dialect: meta.dialect });
     return {
       meta,
       destroy: async () => {
         await meta.db.destroy();
+        await closed();
         const drop = new pg.Client({ connectionString: base });
         await drop.connect();
         await drop.query(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);

@@ -97,7 +97,10 @@ export default {
     "shippingManage": "Konfigurere forsendelse",
     "privacyManage": "Finde, downloade og administrere en persons data",
     "privacyPeople": "Find, hent og slet en persons data",
-    "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer"
+    "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer",
+    "analyticsView": "Se besøgende, og hvad der tælles",
+    "translationsManage": "Redigere, importere og eksportere oversættelser",
+    "translationsAi": "Udfylde oversættelser med AI"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",
@@ -206,5 +209,13 @@ export default {
     "refused": "Du kan kun give tilladelser, du selv har, og du kan ikke ændre en rolle, der har flere tilladelser end dig.",
     "noTargets": "Der er ingen rolle, du kan give, som disse medlemmer kan flyttes til, så denne rolle kan ikke slettes endnu.",
     "fullAccess": "“Installer og administrer apps og tilføjelser” svarer til fuld adgang: apps og tilføjelser kører kode på denne server. Giv det kun til en, du ville gøre til Super Admin."
+  },
+  "aiLimit": {
+    "tokens": "tokens",
+    "bad": "Et helt tal fra {min} til {max}, eller tomt for standarden.",
+    "failed": "Grænsen kunne ikke gemmes.",
+    "title": "AI-grænse pr. kørsel (tokens)",
+    "help": "Hvad én udfyldning fra en rolle uden “Kør AI-assistance” må bruge. Den bruger standardforbindelsen. Tomt betyder standarden, {n} tokens.",
+    "none": "Ingen rolle udfylder oversættelser med AI uden “Kør AI-assistance”: en rolle med begge vælger sit eget loft."
   }
 } as const;

@@ -30,6 +30,7 @@ import {
   permissionsRepo,
   overridesRepo,
   textTemplatesRepo,
+  translationsRepo,
   workspacesRepo,
 } from '@adminium/meta';
 
@@ -557,6 +558,15 @@ describe('42 — the automations routes', () => {
       // The editor reads users and may not add one: the step is shown as not theirs to use.
       const asEditor = (await get('/automations/sources', asUser(t.users.editor))).json().connections[0].steps as Record<string, unknown>[];
       expect(asEditor[0]).toMatchObject({ key: 'invite', canCreate: false });
+      // A step reworded here reads as it was reworded, in the reader's language only.
+      await translationsRepo(t.meta).upsertMany([
+        { scope: 'addon:kit', locale: 'en_US', namespace: 'manifest', key: 'Invite a friend', value: 'Invite a guest' },
+        { scope: 'addon:kit', locale: 'en_US', namespace: 'manifest', key: 'Send to', value: 'Their e-mail' },
+      ]);
+      const reworded = (await get('/automations/sources')).json().connections[0].steps as { name: Record<string, string>; inputs: { label: Record<string, string> }[] }[];
+      expect(reworded[0]!.name).toEqual({ ...words('Invite a friend'), 'en-US': 'Invite a guest' });
+      expect(reworded[0]!.inputs[0]!.label).toEqual({ ...words('Send to'), 'en-US': 'Their e-mail' });
+      expect(reworded[0]!.inputs[1]!.label).toEqual(words('Name'));
       // With no add-on that gives one, there is none.
       installed = NOTHING_INSTALLED;
       expect((await get('/automations/sources')).json().connections[0].steps).toEqual([]);

@@ -78,9 +78,11 @@ import {
   isRowHeld,
   readLogRepo,
   sweepRunsRepo,
+  translationsRepo,
   type HeldKeys,
   shippingBookingsRepo,
   shippingRepo,
+  packageReviewsRepo,
 } from '@adminium/meta';
 
 import { z } from 'zod';
@@ -89,9 +91,11 @@ import type { HostedSurface } from './cli/surfaces-root.js';
 import type { Env } from './config/env.js';
 import { holdOperatorSecrets, operatorSecret } from './config/operator-secrets.js';
 import { buildOperatorEndpoint, hiddenPageLogoReader, OPERATOR_ACTOR_LABEL, operatorListener } from './operator/endpoint.js';
+import { operatorPackages } from './operator/packages.js';
 import { addOnReinstallSide, appReinstallSide, createPackageReinstaller } from './operator/reinstall.js';
 import { createOperatorEvents, registerOperatorEventsHandler, turnEndOf } from './operator/events.js';
-import { buildPublicContent } from './operator/public-content.js';
+import { buildPublicContent, packageFiles, PUBLIC_CONTENT_TEXT_MAX } from './operator/public-content.js';
+import { skinBlockOf } from './skins/state.js';
 import { operatorStatus } from './operator/status.js';
 import { decryptSecret, deriveKey, encryptSecret } from './config/secrets.js';
 import { seedStorageDestination } from './config/storage-seed.js';
@@ -105,7 +109,8 @@ import { privilegesOf } from './connections/privileges.js';
 import { addOnWriteJudges } from './crud/add-on-write-judges.js';
 import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
-import { seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
+import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
+import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
 import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
@@ -145,6 +150,19 @@ import { framingWebsites } from './trial/operator-hosts.js';
 import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
 import { viewCountsRoutes } from './routes/view-counts/index.js';
+import { startCountryTable } from './views/geo.js';
+import { analyticsActivityRoutes } from './routes/analytics/activity.js';
+import { analyticsNoticeRoutes } from './routes/analytics/notice.js';
+import { analyticsTrackingCheckRoutes } from './routes/analytics/tracking-check.js';
+import { analyticsAlertsRoutes } from './routes/analytics/alerts.js';
+import { analyticsBoardsRoutes } from './routes/analytics/boards.js';
+import { analyticsOverviewRoutes } from './routes/analytics/overview.js';
+import { analyticsPlaceRoutes } from './routes/analytics/place.js';
+import { analyticsTrackingRoutes } from './routes/analytics/tracking.js';
+import { analyticsVisitorsRoutes } from './routes/analytics/visitors.js';
+import { thingNameSources } from './views/thing-names.js';
+import { landingClicks, siteClicks } from './views/site-clicks.js';
+import type { NoteArrival } from './views/arrival.js';
 import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
 import { chatDoorRoutes } from './routes/chat-door/index.js';
@@ -177,11 +195,15 @@ import { objectDoorRoutes } from './routes/mail-door/object.js';
 import { landingPagesTable } from './landing/seal.js';
 import { createLandingEndings } from './landing/ending.js';
 import { createLandingCatalog } from './landing/catalog.js';
+import { createShopPages } from './landing/shop-pages.js';
 import { pagePictureOf } from './landing/pictures.js';
 import { pagesDoorRoutes } from './routes/pages-door/index.js';
+import { sitesDoorRoutes } from './routes/sites-door/index.js';
+import { sitesStudioRoutes } from './routes/sites-studio/index.js';
 import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
+import { landingVisitsRoutes } from './routes/landing/visits.js';
 import { createLedgerRuntime } from './ledgers/registry.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
@@ -202,8 +224,12 @@ import { carryOverTrust, trustCarryOverCandidates } from './add-ons/trust-carry-
 import { createPackageCopies } from './add-ons/package-copies.js';
 import { createAppFiles } from './apps/app-files.js';
 import { createInstalledApps } from './apps/installed.js';
+import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
-import { createAppCatalogClient } from './apps/catalog.js';
+import { createAppCatalogClient, isCurrentAppCatalogFormat } from './apps/catalog.js';
+import { bundledTemplatesDir, createBundledTemplates, type BundledTemplates } from './templates/bundled.js';
+import { createTemplateCatalog } from './templates/catalog.js';
+import { createTemplateListing } from './templates/listing.js';
 import { createAppStore } from './apps/store.js';
 import { createAppsBuildReader, folderAppsOf } from './project/apps/build-apps.js';
 import { stopOwnBuilds } from './project/apps/own-build.js';
@@ -221,6 +247,10 @@ import { gitProgram } from './project/programs.js';
 import { createPictureSites } from './designer/picture-sites.js';
 import type { PictureSites } from './designer/tool-types.js';
 import { createDesignerTools } from './designer/tools.js';
+import { createSkinTools } from './designer/skin/tools.js';
+import { createSkinSources } from './designer/skin/sources.js';
+import { OFFER_SKIN, offerSkinTool, readOrigins } from './designer/skin/offer.js';
+import { readSkinsCache } from './skins/catalog.js';
 import { createNeedsAsker } from './designer/ask-needs.js';
 import { figmaPicturesIn } from './designer/figma/tool.js';
 import { createRegistry } from './designer/registry.js';
@@ -239,10 +269,13 @@ import { createStartPromptRetry, type StartPromptRetry } from './designer/start-
 import { designerLiveRoutes } from './routes/designer/live.js';
 import { pickLocalized } from './add-ons/catalog.js';
 import { designerRoutes } from './routes/designer/index.js';
+import { templatesRoutes } from './routes/templates/index.js';
+import { templatesListRoutes } from './routes/templates/list.js';
 import { designSessionRoutes } from './routes/auth/design-session.js';
 import { hostRole } from './designer/design-mode.js';
 import { onPreviewHost } from './designer/live-preview.js';
 import { registerPreview } from './designer/preview.js';
+import { skinRenderedReports } from './designer/skin/rendered.js';
 import { registerPhonePreview } from './plugins/phone-preview.js';
 import { createPhoneDoor, type PhoneDoor } from './designer/phone-door.js';
 import { createPhoneService } from './designer/phone-service.js';
@@ -295,6 +328,8 @@ import { createAccountRoleWatch, reconcileEach } from './people-accounts/reconci
 import { stepLookupOf } from './automations/add-on-steps.js';
 import { registerAutomationRunHandler } from './jobs/automation-run.js';
 import { recountReviewsOf } from './reviews/recount.js';
+import { moveLandingPages } from './landing/move-pages.js';
+import { createOldPageReaders } from './landing/format-notes.js';
 import { registerDigestSendHandler } from './automations/digest.js';
 import { automationsRoutes } from './routes/automations/index.js';
 import { automationRunsRoutes } from './routes/automations/runs.js';
@@ -305,6 +340,8 @@ import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, re
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
+import { createTickConfirm } from './people/confirm-tick.js';
+import { publishPublicWrite } from './public-api/publish.js';
 import { PAYMENTS_RECORD_PICKUP_CRON, PAYMENTS_RECORD_PICKUP_NAME, pickUpRecordings, registerPaymentsRecordHandler } from './payments/record.js';
 import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, registerOutboxSendHandler } from './outbox/sender.js';
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
@@ -313,9 +350,12 @@ import { announceEffects } from './states/effects.js';
 import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
+import { customerHostIn } from './public-api/guest-base.js';
+import { sendSurfaceInvite } from './public-api/surface-invite.js';
 import { createIdentityEmailWatch } from './public-api/identity-email-watch.js';
 import { createSwitches } from './public-api/switches.js';
 import { withOutboxMoves } from './outbox/moves.js';
+import { withLegalVersions } from './legal/order-version.js';
 import {
   AUTOMATION_POLL_CRON,
   AUTOMATION_SCHEDULE_JITTER_MS,
@@ -325,6 +365,8 @@ import {
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
 import { scanDueSchedules } from './automations/schedule.js';
+import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
+import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
 import {
   SCHEDULED_REPORTS_POLL_CRON,
   SCHEDULED_REPORTS_POLL_NAME,
@@ -357,13 +399,13 @@ import { createAddOnSchemaTarget } from './add-ons/schema-target.js';
 import { addOnRoutes } from './routes/add-ons/index.js';
 import { readReachedRow } from './crud/row-reached.js';
 import { factsViewFor } from './routes/pages/column-facts.js';
-import { fetchByPk, parseRecordId } from './crud/records.js';
+import { fetchByPk, parseRecordId, pkLabel } from './crud/records.js';
 import { rowLimitContextOf } from './crud/row-limit-context.js';
 import { fetchVisible } from './crud/row-limit.js';
 import { rowKeyOf } from './payments/payables.js';
 import { tableIdOrNull } from './installs/table-id.js';
 import { reachability } from './payments/reachability.js';
-import { storedPublicOrigin } from './email/door-reach.js';
+import { storedPublicOrigin, type MailDoorReachFacts } from './email/door-reach.js';
 import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
@@ -396,6 +438,8 @@ import { connectRoutes } from './routes/connect/index.js';
 import { connectionsRoutes } from './routes/connections/index.js';
 import { dataRoutes } from './routes/data/index.js';
 import { emailTemplatesRoutes } from './routes/email-templates/index.js';
+import type { ResolveCatalogTemplate } from './templates/remix.js';
+import type { OfferedTemplate } from './designer/offer-template.js';
 import { exportsRoutes } from './routes/exports/index.js';
 import { filesRoutes } from './routes/files/index.js';
 import { generateRoutes } from './routes/generate/index.js';
@@ -421,6 +465,7 @@ import { teamsRoutes } from './routes/teams/index.js';
 import { workspacesRoutes } from './routes/workspaces/index.js';
 import { rowReachRoutes } from './routes/teams/reach.js';
 import { scheduledReportsRoutes } from './routes/scheduled-reports/index.js';
+import { boardChangesRoutes } from './routes/board-changes/index.js';
 import { schemaDdlRoutes } from './routes/schema-ddl/index.js';
 import { installCustomerKey } from './public-api/customer-key.js';
 import { ledgerRoutes } from './routes/ledgers/index.js';
@@ -462,6 +507,7 @@ import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
 import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
+import { legalRoutes } from './routes/legal/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
@@ -514,6 +560,8 @@ import { paymentActivityRoutes } from './routes/payments/activity.js';
 import { keyAppRoutes } from './routes/payments/key-app.js';
 import { testPaymentsRoutes } from './routes/payments/test-payments.js';
 import { storageRoutes } from './routes/storage/index.js';
+import { instanceLanguages } from './i18n/instance-languages.js';
+import { offeredLanguages } from './i18n/public-words.js';
 import { i18nRoutes } from './routes/i18n/index.js';
 import { settingsRoutes } from './routes/settings/index.js';
 import { localDatabasesRoutes } from './routes/settings/local-databases.js';
@@ -531,6 +579,7 @@ import { appSaveRoutes } from './routes/apps/save.js';
 import { exportEverythingRoutes } from './routes/export/everything.js';
 import { createExportEverything } from './export/everything.js';
 import { archiveSigningKey } from './archive/mac.js';
+import { appForkRoutes } from './routes/apps/forks.js';
 import { ownSurfaceRoutes } from './routes/apps/own-surfaces.js';
 import { publicApiRegistrationBlocked, publicRoutes } from './routes/public/index.js';
 import type { PublicRateLimiter } from './public-api/limiter.js';
@@ -548,6 +597,12 @@ import type { OnMetaRelocated } from './meta/relocate.js';
 import { sqlitePathFromUrl, type MetaStoreHandle } from './meta/store.js';
 import { LEAD_SOURCE_DEMO_ENV, leadSourceDemoKeys } from './lead-sources/demo-seam.js';
 import { forgetSources } from './lead-sources/state.js';
+import { isSiteApp, publishedSite, useSites, workingSite } from './sites/document.js';
+import { siteTools } from './designer/site/session.js';
+import { createSiteTools } from './designer/site/tools.js';
+import { createSiteStaffRows } from './sites/staff-rows.js';
+import { createSiteReadCache } from './sites/read-cache.js';
+import { createSiteScopes } from './sites/scope.js';
 
 /**
  * Daily, at 04:00 UTC, with an hour of jitter (below). Telemetry is the least
@@ -600,6 +655,13 @@ export const APP_CATALOG_REFRESH_CRON = '30 5 * * *';
  * dev checkout, where {@link seedBundledPackages} is simply a no-op.
  */
 export const BUNDLED_ADD_ONS_DIR = process.env['ADMINIUM_BUNDLED_ADD_ONS'] ?? './add-ons-bundle';
+/**
+ * Where the image and the desktop build park the launch site templates
+ * (`ADMINIUM_BUNDLED_TEMPLATES`, `./templates-bundle` from the process CWD as
+ * the add-ons'): listed and remixed while the templates list can't be read
+ * (`templates/bundled.ts`). Absent on a dev checkout, where none is bundled.
+ */
+export const BUNDLED_TEMPLATES_DIR = bundledTemplatesDir(process.env);
 /**
  * Apps shipped with the build.
  *
@@ -768,6 +830,23 @@ export interface ComposeServerOptions {
   /** For tests: how long such a piece of work may hold the project folder before it is told to stop. */
   designerHoldCapMs?: number | undefined;
   /**
+   * Where a remix reads a site template the catalog lists (`templates/remix.ts`): the templates catalog, asked at that
+   * moment, by key and version; null when it no longer lists it. Absent, the server's own templates list
+   * (`templates/catalog.ts`): tests hand in a fake.
+   */
+  resolveCatalogTemplate?: ResolveCatalogTemplate | undefined;
+  /**
+   * The site templates that came with this build: those in {@link BUNDLED_TEMPLATES_DIR}, held to the compiled pins,
+   * when omitted. Tests hand in their own folder and pins.
+   */
+  bundledTemplates?: BundledTemplates | undefined;
+  /**
+   * The site templates the templates catalog publishes now, each with its version and author: offered to a new app's
+   * session before it is built (`designer/offer-template.ts`). Absent, the server's own templates list in its
+   * language (`templates/listing.ts`): tests hand in a fake.
+   */
+  listCatalogTemplates?: (() => Promise<OfferedTemplate[]>) | undefined;
+  /**
    * For tests only: how Figma's API is reached (the safe fetch's own `resolve` and `connect`), so a
    * fake answers in its place. There is no setting for this: a server always calls api.figma.com.
    */
@@ -929,7 +1008,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * one. An empty registry serves nothing extra and the next install refreshes
    * it.
    */
+  // Sites exist unless the host turned them off: set before any app's surfaces are read.
+  useSites(env.ADMINIUM_EXPERIMENTAL_SITES);
   const appStore = createAppStore({ dataDir: env.ADMINIUM_DATA_DIR });
+  // The owners' own builds of an install's customer screens (`apps/forks.ts`).
+  const forkBuilds = createForkBuilds({ dataDir: env.ADMINIUM_DATA_DIR });
   /*
    * A project folder can carry apps of its own. Their files are the folder's
    * and its build's, never a package in the store, so every reader of an
@@ -971,11 +1054,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     list: async () => {
       outboxesChanged();
       publicSidesChanged();
-      return (await appManifests.list('app')).map((installed) => ({
-        key: installed.row.manifestKey,
-        version: installed.row.version,
-        status: installed.row.status,
-      }));
+      return (await appManifests.list('app')).map((installed) => installedRefOf(installed, forkBuilds));
     },
   });
 
@@ -1100,6 +1179,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   if (devTrusted.length > 0) app.log.warn({ addOns: devTrusted }, `${DEV_TRUST_ENV} is on: these add-ons' server code runs whatever its bytes, for test and development servers only`);
   const devTrustIgnored = devTrustIgnoredKeys();
   if (devTrustIgnored.length > 0) app.log.warn({ addOns: devTrustIgnored }, `${DEV_TRUST_ENV} is ignored: NODE_ENV is production, so these add-ons' code runs only from a package this server vouches for. Remove it.`);
+  // Sites are on by default; an operator who turns them off is told what that costs, once, at boot.
+  if (!env.ADMINIUM_EXPERIMENTAL_SITES) {
+    app.log.warn(
+      'ADMINIUM_EXPERIMENTAL_SITES is off: no site, canvas or template, and Landing pages are read and written in version 1 only. Pages already moved to the site format are neither shown nor published while it is off.',
+    );
+  }
   try {
     // Once per release and translation change, not on every start (see the function).
     await seedBuiltinEmailTemplatesIfChanged(meta, process.env['NODE_ENV'] === 'production' ? APP_VERSION : null, Date.now());
@@ -1577,15 +1662,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     leave: () => leaveRuntime,
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
+    // …and an order's legal texts are a version of its own install's, kept once (`legal/order-version.ts`).
     hooks: () =>
-      withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
-        meta,
-        manager,
-        secret: env.ADMINIUM_SECRET,
-        reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-        // Asked on every create and update (each line of an import): the stamp is read at most once a second.
-        installs: () => addOnInstalls.recent(),
-      }),
+      withLegalVersions(
+        withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
+          meta,
+          manager,
+          secret: env.ADMINIUM_SECRET,
+          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          // Asked on every create and update (each line of an import): the stamp is read at most once a second.
+          installs: () => addOnInstalls.recent(),
+        }),
+        { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+      ),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).
@@ -1597,6 +1686,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         await accountRoles.written(write);
       },
       textBoxesOn: (target) => (peopleConsent === null ? Promise.resolve(false) : peopleConsent.hasTextBoxes(target)),
+      // A public tick that asks for confirmation: held always, or by the business's country (made below, with the log).
+      holdsTick: (connectionId, tick) => (peopleConsent === null ? Promise.resolve(true) : peopleConsent.holdsTick(connectionId, tick)),
     },
     // An update of a table an app's email watches for a change reads the row first.
     // …and so does one of a table a rule watches for one column's change ("status became paid").
@@ -1697,7 +1788,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
       const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
-      return Object.entries(settings.domains).find(([, target]) => target.appKey === appKey && target.side === 'customer' && target.instance === undefined)?.[0];
+      return customerHostIn(settings.domains, appKey);
     },
     // The app's staff side on its own host, for a notice's link to the desk.
     staffHostFor: async (appKey) => {
@@ -1815,6 +1906,28 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     });
 
   const addOnStore = createAddOnStore({ dataDir: env.ADMINIUM_DATA_DIR });
+  /*
+   * The templates list (`templates/catalog.ts`): the one place a `template-`
+   * key resolves, read live at every remix. Constructing it makes no call:
+   * every method checks the sites switch, `ADMINIUM_NETWORK_FEATURES` and
+   * `templates.catalogEnabled` before a URL exists.
+   */
+  const templateCatalog = createTemplateCatalog({
+    meta,
+    networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+    store: addOnStore,
+    // A staging or local catalog where the operator moved it: what it lists is not credited as reviewed by Adminium.
+    endpoint: env.ADMINIUM_TEMPLATES_CATALOG_URL,
+    downloadBase: env.ADMINIUM_TEMPLATES_DOWNLOAD_URL?.replace(/\/$/, ''),
+    reviewedList: env.ADMINIUM_TEMPLATES_CATALOG_URL === undefined,
+    // The launch templates that came with this build: they stand in for the list while it can't be read.
+    bundled: opts.bundledTemplates ?? createBundledTemplates({ dir: BUNDLED_TEMPLATES_DIR }),
+  });
+  // Where a remix reads a catalog template (always the live list), and the templates a site can start from in the
+  // server's language (the kept list while young): a test hands in its own of either.
+  const resolveCatalogTemplate = opts.resolveCatalogTemplate ?? templateCatalog.resolveCatalogTemplate;
+  const listCatalogTemplates =
+    opts.listCatalogTemplates ?? createTemplateListing({ catalog: templateCatalog, locale: async () => (await settingsRepo(meta).get('locale.default')) ?? null });
   // What the assistant is told of add-ons: installed here, in this server's store, and in the
   // catalogue as it was last read (never the network, and nothing of the catalogue while its
   // switch is off). The same list the Designer reads, a line an add-on.
@@ -1976,7 +2089,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       : {
           assistant: {
             manager,
+            // A board Milo changed: open screens refetch it, as after a person's own edit.
+            onBoardChanged: (connectionId: string | null) => {
+              columnBlocks.clear();
+              if (!app.hasDecorator('realtime')) return;
+              void pagesRepo(meta)
+                .configVersion()
+                .then((configVersion) => app.realtime.publish('config-changed', 'config-changed', { connectionId, configVersion }))
+                .catch(() => undefined);
+            },
             // The saved connection, else the model the environment selects; the address is checked at the dial.
+            // The same connection as a runner, for Anthropic's own tool calls (the job decides when).
+            resolveRunner: async () => {
+              const chosen = await aiConnections.default();
+              if (chosen === null) throw new ProviderNotConfiguredError();
+              return aiConnections.runner(chosen.connection.id, chosen.model ?? '');
+            },
             resolveClient: async () => {
               const chosen = await aiConnections.default();
               if (chosen === null) throw new ProviderNotConfiguredError();
@@ -2107,6 +2235,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
+  // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
+  const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
+  // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
+  if (app.hasDecorator('comingSoon')) app.comingSoon.attach(installIdentity);
   // Consent and the do-not-email list: one door for the mail door, the send
   // ledger, the erasure and the staff routes alike.
   const consentTables = consentTableSource({ meta, manager });
@@ -2130,6 +2262,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     conversations: textConversationDeps({ meta, manager, hub: jobs.hub }),
   });
   // Marketing texts: their consent and double opt-in, the audience, runs through the one send path (`sms/marketing/`).
+  /**
+   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
+   * open on them, and every confirmation mail whose button leads to one goes
+   * on them too (`forms/mail.ts` `confirmMailBlocked`).
+   */
+  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2148,11 +2286,33 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     // The mail door's do-not-email list: a confirmation mail never goes to an address on it.
     mailStopped: (address) => consent.stop.has(address),
+    reach: mailDoorFacts,
     logger: app.log,
   });
   textMarketing.registerJobs(jobs.registry);
   const rowApp = appOfRow(meta);
   const tableBoxes = createConsentTicks(meta);
+  /*
+   * A PUBLIC TICK HELD FOR ITS CONFIRMATION (double opt-in): kept, mailed by a
+   * short job, confirmed on the mail door's `/m/s/` page; the click's columns
+   * are announced as changes of their rows, so an app's outbox and rules hear them.
+   */
+  const tickConfirm = createTickConfirm({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    consent,
+    tables: consentTables,
+    enqueue: (job) => jobs.enqueue(job),
+    reach: mailDoorFacts,
+    logger: app.log,
+    announce: async ({ connectionId, table, before, after }) => {
+      const pk = Object.fromEntries(table.primaryKey.map((column) => [column, after[column]]));
+      invalidateWidgetData(app, connectionId, table.id);
+      publishPublicWrite(app.hasDecorator('realtime') ? app.realtime : null, { connectionId, table, action: 'update', pk, row: after });
+      await emitRecordEvent(app, { connectionId, table, action: 'update', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before, after, origin: 'public' });
+    },
+  });
+  tickConfirm.registerJobs(jobs.registry);
   peopleConsent = createPeopleConsent({
     meta,
     consent,
@@ -2163,6 +2323,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     textConsent: sms.consent,
     textCountry: () => sms.readingCountry(),
     textMarketingYes: (person) => textMarketing.afterFormYes(person),
+    // A tick an entry asks to be confirmed: kept, and its mail asked for.
+    askToConfirm: (tick) => tickConfirm.ask(tick),
     textAppOf: rowApp,
     // A staff change of a box's column: the boxes the row's app declares on its table.
     textBoxesOn: async (target) => {
@@ -2260,7 +2422,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     writes: recordWrites,
     app,
     log: app.log,
-    onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address) }, attempt),
+    // The receipt names the install's business as its pay page does: its own settings read live.
+    onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
   });
   // ── The demo payment service ─────────────────────────────────────────────
   // Pretend money in test mode, with no account: the staff preview and a test
@@ -2635,6 +2798,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { jitterMs: AUTOMATION_SCHEDULE_JITTER_MS },
   );
 
+  // A figure crossing its line: due checks claimed every minute, each one a job of its own.
+  registerFigureCheckHandler(jobs.registry, { meta, manager, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input), hub: app.realtime });
+  jobs.scheduler.registerSchedule(
+    FIGURE_SCAN_NAME,
+    AUTOMATION_POLL_CRON,
+    async () => {
+      const tick = await scanDueFigures({ meta, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
+      if (tick.started > 0 || tick.waiting > 0) app.log.info(tick, 'automation figure tick');
+    },
+    { jitterMs: FIGURE_SCAN_JITTER_MS },
+  );
+
+  // The Insights cards' lines, read once a night over the boards shown lately (`jobs/insights.ts`).
+  registerInsightsHandler(jobs.registry, { meta, manager, written: widgetDataCache });
+  jobs.scheduler.registerSchedule(INSIGHTS_SCHEDULE_NAME, insightsCron(), async () => jobs.enqueue({ kind: INSIGHTS_JOB_KIND, payload: {}, dedupeKey: INSIGHTS_SCHEDULE_NAME, maxAttempts: 1 }));
+
   const undoStore = new UndoStore();
 
   /**
@@ -2780,6 +2959,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * kept working for up to the cache TTL.
    */
   const publicViews = createPublicViews(meta);
+  // What each site app's site may read and write, compiled once for the door, Studio and the Designer's canvas alike.
+  const siteScopes = createSiteScopes({
+    meta,
+    modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
+  });
   const publicResolver = createPublicResolver(meta, publicViews);
   // Saving endpoints and making keys: one service for the API keys page and
   // the app installer, so both check against the same views.
@@ -2827,7 +3013,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * visitor" the pages one visitor saw. Counted in memory by the doors,
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
-  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log });
+  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
+  // The country table, read and checked whole once: a missing or damaged one is said here, once.
+  startCountryTable(app.log);
+  // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
+  if (!app.hasDecorator('noteArrival')) app.decorate('noteArrival', ((request, doors) => counting.arrivals.note(request, doors)) satisfies NoteArrival);
   const publicGate = createPublicApiGate({
     read: async () => {
       await watchPublicRevision();
@@ -2971,7 +3161,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(importsRoutes({ meta, manager, storage, enqueue: enqueueDataIo, writes: recordWrites }));
       await api.register(notificationsRoutes({ meta, hub: jobs.hub }));
       await api.register(summariesRoutes({ meta, manager, secret: env.ADMINIUM_SECRET }));
-      await api.register(scheduledReportsRoutes({ meta }));
+      await api.register(scheduledReportsRoutes({ meta, manager }));
+      // Milo's changes to a board, and their Undo.
+      await api.register(boardChangesRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
       // `onRulesChanged` is what keeps the matcher's in-memory index honest:
       // a rule saved through this route is matched by the next write.
       await api.register(
@@ -3239,7 +3431,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Download the app template a shop uploads to its own provider account to make its key.
       await api.register(keyAppRoutes({ meta, runtime: () => addOnRuntime }));
       // Email a record's pay link to its customer, under the links' own rights.
-      await api.register(paymentLinkEmailRoutes({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, assertMayLink: createLinkRights({ meta, sources: paymentSources }), logger: app.log, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, untold: (address) => untoldBy({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address) }));
+      await api.register(paymentLinkEmailRoutes({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, assertMayLink: createLinkRights({ meta, sources: paymentSources }), logger: app.log, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, untold: (address) => untoldBy({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }));
       // Send a test payment, and the pay page's full preview: a throwaway payable and a test link.
       await api.register(
         testPaymentsRoutes({
@@ -3347,10 +3539,72 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           liveOn: () => anyLiveOn({ meta, manifests: appManifests, runtime: () => addOnRuntime }),
         }),
       );
-      await api.register(i18nRoutes({ meta }));
+      // An edit to a word a built-in e-mail uses draws those e-mails again, a few seconds after the last such edit.
+      const emailReseed = builtinEmailReseeder(meta, process.env['NODE_ENV'] === 'production' ? APP_VERSION : null, {
+        onError: (error) => app.log.warn({ err: error }, 'could not draw the built-in emails again after a translation edit; the next start will'),
+      });
+      app.addHook('onClose', async () => {
+        emailReseed.stop();
+      });
+      // Installed packages' files by their pinned copies: where their words are read from.
+      const installedPackageFiles = {
+        app: async (key: string, version: string, path: string) => (await appFiles.readVerifiedFile(key, version, path)).bytes,
+        addOn: async (key: string, version: string, path: string) => (await addOnStore.readVerifiedFile(key, version, path)).bytes,
+      };
+      await api.register(
+        i18nRoutes({
+          meta,
+          version: APP_VERSION,
+          emailWordsChanged: () => emailReseed.request(),
+          // A package's locked keys are named in its own folder, read from the copy its newest install pinned.
+          packageFolder: (scope) => installedFolderOf(meta, installedPackageFiles, scope),
+          packageFiles: installedPackageFiles,
+          // Export for Adminium flags an install's business identity, read live from its own settings.
+          dataFor: installIdentity.dataFor,
+          // Fill with AI: a run's batches are jobs, on the connections every AI feature uses.
+          fill: { connections: aiConnections, operatorAi, registry: jobs.registry },
+          // A site keeps its words in the site: Translations lists its languages and pages.
+          siteOf: async (key, version) => {
+            let dir: string;
+            try {
+              dir = appFiles.dirFor(key, version);
+            } catch {
+              return null;
+            }
+            if (!isSiteApp(dir)) return null;
+            const document = (await workingSite(dir)) ?? (await publishedSite(dir));
+            return document === null ? { languages: [], pages: 0 } : { languages: [document.defaultLanguage, ...document.languages.filter((tag) => tag !== document.defaultLanguage)], pages: document.pages.length };
+          },
+        }),
+      );
       await api.register(viewsRoutes({ meta }));
       // Strangers' views per day, for whoever may read what was counted (`views/counter.ts`).
       await api.register(viewCountsRoutes({ meta }));
+      // Every install's counts at once, for the Analytics place.
+      await api.register(
+        analyticsVisitorsRoutes({
+          meta,
+          // Each thing listed by its own name, and whether strangers can reach this server at all.
+          names: thingNameSources({ landing: landingCatalog, forms: formsCatalog, surfaces: () => installedApps.current(), data: (connectionId) => manager.data(connectionId) }),
+          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+        }),
+      );
+      // What is counted, read and changed with a typed sentence per lowering.
+      await api.register(analyticsTrackingRoutes({ meta, counting: counting.counter }));
+      await api.register(analyticsTrackingCheckRoutes({ meta, trustProxy: env.ADMINIUM_TRUST_PROXY }));
+      await api.register(analyticsActivityRoutes({ meta }));
+      // The Analytics place's own facts: the business's zone, and for who may see visitors, reach and counting.
+      await api.register(
+        analyticsPlaceRoutes({ meta, reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY } }),
+      );
+      // The place's Overview: the automatic board per database, and saving it as a board of its own.
+      await api.register(analyticsOverviewRoutes({ meta, manager, onPageChanged: () => { columnBlocks.clear(); } }));
+      // Its Boards: every board the person may open, a new empty one, and where each shows.
+      await api.register(analyticsBoardsRoutes({ meta, onPageChanged: () => { columnBlocks.clear(); } }));
+      // A person's own figure alerts ("Alert me"), apart from managing automations.
+      await api.register(analyticsAlertsRoutes({ meta, manager, onRulesChanged: () => automations.matcher.onRulesChanged() }));
+      // The privacy-notice paragraph from the switches, in the reviewed words.
+      await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
       await api.register(onboardingRoutes({ meta }));
       // Managing the public surface. Always registered, even when the public
@@ -3397,7 +3651,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // The host editor's home picker lists the live forms' addresses.
-      await api.register(surfacesAdminRoutes({ meta, liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
+      await api.register(surfacesAdminRoutes({ meta, addressSecret: addressKey(env.ADMINIUM_SECRET), invite: (input) => sendSurfaceInvite({ meta, manager, views: publicViews, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET), addressSecret: addressKey(env.ADMINIUM_SECRET) }, input), liveForms: () => formsCatalog.liveSlugs(), livePages: () => landingCatalog.liveSlugs() }));
       // A file a stranger sent with a form, opened by staff who read its answer.
       await api.register(formsFilesRoutes({ uploads: publicUploads, storage, forms: formsFiles, reachesRecord: fileRecordCheck(meta, manager) }));
       // Installing an app. Registered on the same
@@ -3414,6 +3668,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
         // A reviews add-on's totals, worked out again once it is installed or updated.
         recountReviews: (connectionId: string, addOnKey: string) => recountReviewsOf({ meta, manager, installs: () => addOnInstalls.fresh() }, connectionId, addOnKey),
+        // A landing pages add-on's stored pages, moved to the site format when its new version writes it.
+        movePages: (install: Parameters<typeof moveLandingPages>[1], actor: Parameters<typeof moveLandingPages>[2]) =>
+          moveLandingPages({ meta, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId) as never, changed: () => landingCatalog.forget() }, install, actor),
         // Where an add-on's tables are planned against and created.
         schemaTarget: createAddOnSchemaTarget({
           meta,
@@ -3422,6 +3679,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
         rebuildRuntime: () => rebuildAddOnRuntime(),
         core: () => installCore,
+        // Uploaded bytes the server's operator has not passed are not installed (`add-ons/package-review.ts`).
+        packageReviews: app.packageReviews,
       };
       // The same client the acquisition jobs use, so the routes' gate check
       // and the jobs' cannot disagree about whether browsing is on.
@@ -3431,10 +3690,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       });
       const appDeps: AppRoutesDeps = {
         meta,
+        packageReviews: app.packageReviews,
         retireShippingTables: (connectionId, tableNames) => retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now()),
         store: appStore,
         files: appFiles,
         installed: installedApps,
+        forkBuilds,
         mapsAnswered: () => {
           if (app.hasDecorator('maps')) app.maps.drop();
         },
@@ -3463,6 +3724,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           viewFor: publicViews.viewFor,
           crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           origins: env.ADMINIUM_PUBLIC_API_ORIGINS ?? [],
+          reach: mailDoorFacts,
           onChange: () => {
             apiCatalogue.invalidate();
           },
@@ -3481,6 +3743,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             }),
       };
       await api.register(appRoutes(appDeps));
+      // What a door asks of the live templates list before it offers a remix (the desktop's `adminium://` link).
+      await api.register(templatesRoutes({ templates: templateCatalog }));
+      // Studio › Templates: the list (the kept copy, or a fresh one when asked) and its switch.
+      await api.register(templatesListRoutes({ meta, templates: templateCatalog }));
       // Export everything (Studio): the archive's export variant, made here and downloaded once.
       // Whatever an earlier process left in its folder goes first.
       const everything = createExportEverything({
@@ -3528,6 +3794,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             dialectOf: saveDialectOf,
             displayName: async () => settingsRepo(meta).get('branding.appName'),
           }),
+        }),
+      );
+      // The owner's own copy of an installed app, or of its customer screens, and the build that serves them.
+      await api.register(
+        appForkRoutes({
+          meta,
+          store: appStore,
+          files: appFiles,
+          builds: forkBuilds,
+          installed: installedApps,
+          surfacesChanged: () => app.surfaceSettings?.invalidate(),
         }),
       );
       // An app's own screens as a file: Download of a project app, and Make it editable here of an installed one.
@@ -3937,7 +4214,39 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // Set where it is not obeyed: said on the Designer's Home with the others.
         const figmaIgnored = (designerOpts.mode !== 'local' && figmaEnvToken !== '') || readDotEnv(root)?.['ADMINIUM_FIGMA_TOKEN'] !== undefined ? ['ADMINIUM_FIGMA_TOKEN'] : [];
         if (designerOpts.mode !== 'local' && figmaEnvToken !== '') app.log.warn('ADMINIUM_FIGMA_TOKEN is used only by `adminium design`: on a server each person connects their own Figma token.');
+        // The contract an app's served customer build speaks: what a skin session's skin is held to (`designer/skin/`).
+        const skinContractOf = async (appKey: string) => (app.hasDecorator('servedSkinContractOf') ? await app.servedSkinContractOf(appKey) : null);
+        // The skins installed here a skin session can start from (`designer/skin/sources.ts`).
+        const skinSources = createSkinSources({ addOns: async () => (await appManifests.list('add-on')).map((one) => ({ row: { key: one.row.manifestKey, version: one.row.version, status: one.row.status }, document: one.document })), readFile: (key, version, path) => addOnStore.readFile(key, version, path) });
+        // Skins that already fit, offered before a new look is made (`designer/skin/offer.ts`): in a skin session, and in a "Start with an app" copy.
+        const skinOffer = () =>
+          offerSkinTool({
+            root,
+            sources: skinSources,
+            catalog: () => readSkinsCache(addOnStore),
+            contractOf: skinContractOf,
+            allowed: async (by) => by.id !== null && permissionSetAllows(await permissionsOf(by.id), 'system:manifests:manage'),
+            offered: (id) => {
+              const blocks = designer?.store.messages(id).flatMap((entry) => entry.message.content) ?? [];
+              const calls = new Set(blocks.flatMap((block) => (block.type === 'tool_call' && block.name === OFFER_SKIN ? [block.id] : [])));
+              return blocks.some((block) => block.type === 'tool_result' && calls.has(block.callId) && block.isError !== true);
+            },
+          });
         designer = createDesigner({
+          skinContractOf,
+          skinSources,
+          // A skin's preview is the shop's own pages: with the public API off they read nothing, and the Designer says why.
+          publicApiState: async () => (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
+          installedApps: async () => {
+            const seen = new Map<string, string>();
+            for (const one of await appManifests.list('app')) {
+              const name = (one.document as { name?: unknown } | null)?.name;
+              if (!seen.has(one.row.manifestKey)) seen.set(one.row.manifestKey, typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, 80) : one.row.manifestKey);
+            }
+            return [...seen].map(([key, name]) => ({ key, name }));
+          },
+          // A Publish changes what strangers get: the operator's events look again.
+          publicChanged: () => publicSidesChanged(),
           root,
           version: APP_VERSION,
           meta,
@@ -3955,6 +4264,26 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             await samples.add(target, { locale: 'en-US', userId: null, userLabel: 'Adminium Designer' });
           },
           ...(pictureSites === undefined ? {} : { pictureSites }),
+          remix: {
+            resolveCatalogTemplate,
+            // A remix's key is refused when the app list names it (a template's key starts `template-`, refused anyway):
+            // what the list said when it was last fetched, never a call out for it.
+            listedKeys: async () => {
+              const cached = await appStore.readCatalogCache().catch(() => null);
+              if (cached === null || !isCurrentAppCatalogFormat(cached.document)) return [];
+              const listed = cached.document as { apps: { key?: unknown }[]; unavailable?: { key?: unknown }[] };
+              return [...listed.apps, ...(listed.unavailable ?? [])].flatMap((entry) => (typeof entry.key === 'string' ? [entry.key] : []));
+            },
+            installedKeys: async () => (await designerService.manifests.list('app')).map((installed) => installed.row.manifestKey),
+            // An add-on a template needs, by the name the add-on list gives it: else by its key.
+            addOnInfo: async (key) => {
+              const cached = await addOnStore.readCatalogCache().catch(() => null);
+              const row = ((cached?.document as { addOns?: { key?: unknown; name?: unknown; author?: unknown }[] } | undefined)?.addOns ?? []).find((entry) => entry.key === key);
+              if (row === undefined) return null;
+              const name = typeof row.name === 'object' && row.name !== null ? pickLocalized(row.name as Record<string, string>, 'en-US') : null;
+              return { name: name ?? key, publisher: typeof row.author === 'string' ? row.author : '' };
+            },
+          },
           connections: aiConnections,
           // The operator's AI builds dashboards only, where the operator says so (`designer/operator-scope.ts`).
           ...(env.ADMINIUM_AI_OPERATOR_SCOPE === 'dashboard' ? { operatorScope: true } : {}),
@@ -4005,11 +4334,31 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             readsImages: (session) => aiConnections.readsImages(session.connectionId as Parameters<typeof aiConnections.readsImages>[0], session.model).catch(() => null),
             needsName: (session) => designer?.needsName(session) === true,
             listApps: designerApps,
+            listTemplates: listCatalogTemplates,
+            skinContractOf,
+            serverLanguages: async () => (await instanceLanguages(meta)).languages.map((language) => language.tag),
           }),
           attachments: designerAttachments,
           windowOf: async (session) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(session.connectionId))?.provider ?? 'openai-compatible'],
           tools: (session) =>
-            createDesignerTools(
+            session.kind === 'skin'
+              ? createSkinTools(
+                  {
+                    root,
+                    skills: designerSkills,
+                    contractOf: skinContractOf,
+                    // Fonts come from Fontsource's packages on the npm registry, where this server may call outside.
+                    ...(designerOutside() ? { fetchFont: (url: string, fetchOpts: { maxBytes: number; timeoutMs: number; signal?: AbortSignal }) => safeFetch(url, fetchOpts) } : {}),
+                    offer: skinOffer(),
+                    rendered: skinRenderedReports,
+                    // Chromium, where Playwright and its browser are installed beside the server (`adminium design`).
+                    cssBrowsers: async () => (await import('@adminium/skin-kit/testing')).browsersAvailable(['chromium']),
+                  },
+                  session,
+                )
+              : siteTools(
+                  session,
+                  createDesignerTools(
               {
                 root,
                 version: APP_VERSION,
@@ -4027,6 +4376,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 mode: designerOpts.mode,
                 listApps: designerApps,
+                listTemplates: listCatalogTemplates,
                 addOnGetter: designerAddOns,
                 attachments: designerAttachments,
                 rowLoader: designerRows,
@@ -4041,11 +4391,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                 readAddOn: (key) => readAddOnManifest({ meta, credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), store: addOnStore }, key),
                 figma: { reader: figmaReader, cache: figmaCache, windowOf: async (forSession) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(forSession.connectionId))?.provider ?? 'openai-compatible'] },
                 windowOf: async (forSession) => ASSISTANT_INPUT_TOKEN_LIMIT[(await aiConnections.find(forSession.connectionId))?.provider ?? 'openai-compatible'],
+                ...(session.kind === 'site' ? { site: true } : {}),
               },
               session.appKey,
               session.id,
-            ),
+            ).concat(readOrigins(root)[session.appKey] === undefined ? [] : [skinOffer()]),
+                  () => createSiteTools({ root, version: APP_VERSION, attachments: designerAttachments, reseed: (key) => designer?.reseedAfterApply(key) }, session.appKey),
+                ),
         });
+        // A start template where sites are off is never offered: said once at boot, so the operator learns why.
+        if (env.ADMINIUM_DESIGNER_START_TEMPLATE !== undefined && !env.ADMINIUM_EXPERIMENTAL_SITES) {
+          app.log.warn('ADMINIUM_DESIGNER_START_TEMPLATE is set, but sites are off (ADMINIUM_EXPERIMENTAL_SITES=off): its Remix card is not offered.');
+        }
         const startPromptText = env.ADMINIUM_DESIGNER_START_PROMPT_B64 ?? env.ADMINIUM_DESIGNER_START_PROMPT_FILE ?? null;
         if (startPromptText !== null) {
           const retry = createStartPromptRetry({ meta, designer, connections: aiConnections, prompt: startPromptText, log: (message, error) => app.log.warn({ err: error }, message) });
@@ -4062,9 +4419,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           designerRoutes({
             designer,
             versions: designerVersions,
+            // What a site's data elements draw on the canvas: its entries' rows, read by staff (`sites/staff-rows.ts`).
+            siteRows: createSiteStaffRows({ scopes: siteScopes, viewFor: (connectionId) => publicViews.viewFor(connectionId), data: (connectionId) => manager.data(connectionId) }),
             connections: aiConnections,
             // The operator's first request, run once after the first-run account step (`designer/start-prompt.ts`).
             startPrompt: { meta, prompt: startPromptText, retry: startPromptRetry },
+            // The catalog template a new instance offers to remix once, at the end of setup (`designer/start-template.ts`).
+            startTemplate: { meta, template: env.ADMINIUM_DESIGNER_START_TEMPLATE ?? null },
             mode: designerOpts.mode,
             ignoredEnv: [...(opts.designer?.ignoredEnv ?? []), ...figmaIgnored],
             attachments: designerAttachments,
@@ -4112,6 +4473,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
                   }),
                 }
               : {}),
+            templates: listCatalogTemplates,
             starter: createStarter({
               root,
               log: (message, error) => app.log.warn({ err: error }, message),
@@ -4171,6 +4533,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         addOnRoutes({
           meta,
           store: addOnStore,
+          packageReviews: app.packageReviews,
           sampleData: sampleDataDeps,
           // A record panel's code is served for one row the reader reaches, as the data routes judge a row's read.
           panels: {
@@ -4217,6 +4580,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
           schemaTarget: addOnInstaller.schemaTarget,
+          movePages: addOnInstaller.movePages,
           catalog: addOnCatalog,
         }),
       );
@@ -4362,6 +4726,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     receiptSent: (attempt) => receiptSentFor(meta, attempt),
     providerFor: paymentProviderLookup,
     cardTesting,
+    // An install's own settings name its business while Studio's Legal texts have none.
+    identity: installIdentity,
   };
   await app.register(payRoutes(payDeps));
 
@@ -4407,21 +4773,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     switches: publicSwitches,
     websites: formsWebsites,
     invitations: surveyInvitations,
+    reach: mailDoorFacts,
     // The files a file question names: attached in the answer's own transaction.
     files: formsFiles,
     hub: () => (app.hasDecorator('realtime') ? app.realtime : undefined),
     realtime: () => (app.hasDecorator('realtime') ? app.realtime : null),
   });
-  // A sign-up waiting for its click lets go after thirty days; the forms' counts older than any cap reads go too.
+  // A sign-up waiting for its click lets go after thirty days, and so does a public tick nobody confirmed; the forms' counts older than any cap reads go too.
   jobs.scheduler.registerSchedule(FORMS_SWEEP_NAME, FORMS_SWEEP_CRON, async () => {
-    const expired = await formsConfirm.expirePending();
+    const expired = (await formsConfirm.expirePending()) + (await tickConfirm.sweep());
     const pruned = (await formMarksRepo(meta).prune(Date.now() - 2 * DAY_MS)) + (await chatCaps.prune(Date.now()));
     if (expired > 0 || pruned > 0) app.log.info({ expired, pruned }, 'forms sweep');
   });
 
   await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
   await app.register(
-    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY, confirm: formsConfirm }),
+    mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), ...mailDoorFacts, confirm: formsConfirm, tickConfirm }),
   );
   /*
    * A PERSON'S ONE ERASURE, for the engine's own callers: the Object page and
@@ -4465,9 +4832,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       meta,
       secret: env.ADMINIUM_SECRET,
       consent,
-      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
-      desktop: env.ADMINIUM_RUNTIME === 'desktop',
-      trustProxy: env.ADMINIUM_TRUST_PROXY,
+      ...mailDoorFacts,
       texts: textMarketing.confirm,
     }),
   );
@@ -4519,6 +4884,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A live form's views and sends are counted; at "Per visitor" its own page asks first.
       views: counting.counter,
       visitors: counting.visitors,
+      choices: counting.choices,
       // A form block's `?on=`: the live landing page that holds it.
       landing: landingCatalog,
     }),
@@ -4532,9 +4898,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       key: counting.visitors.key,
       // Read again within the last few seconds: another process's change reaches this one's "yes" at once.
       levelNow: () => counting.counter.levelNow(),
+      // What is counted and what each visitor said: `/x/choice`.
+      snapshot: () => counting.counter.snapshot(),
+      choices: counting.choices,
+      // What a page showed and measured (`POST /x/m`).
+      counter: counting.counter,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
+      // A click is counted only under a name the app's published site gives the button or link.
+      clicks: siteClicks(() => installedApps.current()),
+      // And on a landing page, only under a name the live page gives it.
+      landingClicks: landingClicks(landingCatalog),
     }),
   );
 
@@ -4554,11 +4929,45 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A live page's views are counted, and at "Per visitor" its data says what the banner reads.
       views: counting.counter,
       visitors: counting.visitors,
+      choices: counting.choices,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
     }),
   );
+  // THE SITE DOOR (`/x/sites/api/`): what a site's page reads, gated per request like the pages door (`routes/sites-door/`).
+  const siteReads = createSiteReadCache();
+  app.decorate('sitesDoor', {
+    onRecordEvent(event: { connectionId: string; table: { id: string } }) {
+      siteReads.forget(event.connectionId, event.table.id);
+    },
+  });
+  await app.register(
+    sitesDoorRoutes({
+      meta,
+      surfaces: () => installedApps.current(),
+      open: env.ADMINIUM_SITES,
+      networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+      desktop: env.ADMINIUM_RUNTIME === 'desktop',
+      trustProxy: env.ADMINIUM_TRUST_PROXY,
+      scopes: siteScopes,
+      viewFor: (connectionId) => publicViews.viewFor(connectionId),
+      data: (connectionId) => manager.data(connectionId),
+      switches: publicSwitches,
+      surfaceSettings: async () => (app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()),
+      previewHolds: async (request, address, surface) => app.hasDecorator('comingSoon') && (await app.comingSoon.previewHolds(request, address, surface)),
+      cache: siteReads,
+      secret: env.ADMINIUM_SECRET,
+      writes: recordWrites,
+      storage,
+      views: counting.counter,
+      choices: counting.choices,
+    }),
+  );
+  // The customer sides that read pages the old way on a server with sites, for Studio to name (`landing/format-notes.ts`).
+  const oldPageReaders = createOldPageReaders();
+  // A shop's own pages: the live Landing pages an app's customer side shows, per install, read beside its skin (`landing/shop-pages.ts`).
+  app.decorate('shopPages', createShopPages({ meta, catalog: landingCatalog, storage, views: counting.counter, oldReaders: oldPageReaders }));
   // A write to a landing pages table or a forms table: what the pages door keeps of a page is read again (`crud/after-record-write.ts`).
   app.decorate('landingDoor', {
     onRecordEvent(event: { connectionId: string; table: { id: string } }) {
@@ -4580,8 +4989,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reachesRecord: fileRecordCheck(meta, manager),
           privateFile: privateFileCheck(meta, manager),
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          oldPageReaders,
         }),
       );
+      // What Studio says of a site app: what anyone can see of it and where its forms go (`routes/sites-studio`).
+      await api.register(sitesStudioRoutes({ surfaces: () => installedApps.current(), scopes: siteScopes }));
+      // The legal texts the apps' customers read: per install, beside the server's own set (`routes/legal`).
+      await api.register(legalRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
     },
     { prefix: API_PREFIX },
   );
@@ -4706,7 +5120,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           install: async (addOn, installId) => {
             const chat = await chatCatalog.forStaff(addOn, installId);
             if (chat === null) return null;
-            const defaultLanguage = chatLanguageOf(await settingsRepo(meta).get('locale.default'));
+            const defaultLanguage = chatLanguageOf(await settingsRepo(meta).get('locale.default'), await offeredLanguages(meta));
             return {
               installId: chat.installId,
               connectionId: chat.connectionId,
@@ -4751,6 +5165,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           ai: { connections: opts.landingSeams?.drafts ?? aiConnections, offHere: chatAiOffHere(() => false, env.ADMINIUM_AI_OPERATOR_SCOPE ?? null, (connectionId) => aiConnections.isOperator(connectionId)) },
         }),
       );
+      // Its funnels' visit steps: a site's pages, product views and counted clicks, per day (`routes/landing/visits.ts`).
+      await api.register(
+        landingVisitsRoutes({
+          meta,
+          installs: () => addOnInstalls.fresh(),
+          catalog: landingCatalog,
+          siteApps: () => installedApps.current().flatMap((one) => (one.site === true && one.side === 'customer' ? [one.appKey] : [])),
+          names: thingNameSources({ landing: landingCatalog, forms: formsCatalog, surfaces: () => installedApps.current(), data: (connectionId) => manager.data(connectionId) }),
+        }),
+      );
     },
     { prefix: API_PREFIX },
   );
@@ -4791,6 +5215,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         uploads: { store: publicUploads, columns: columnUploads },
         // A guest's own draft removed through its link: its files to the bin, as a staff delete sends them.
         files: fileReconciler,
+        // A look at one row of an entry marked `counted`, for the Visitors tab.
+        counter: counting.counter,
       }));
       },
       { prefix: API_PREFIX },
@@ -5059,6 +5485,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       });
 
       let restoredApp = false;
@@ -5464,6 +5891,27 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: document purge failed');
     }
+    // Words a package stopped using long ago, and the words of a package whose last install went.
+    let translationWords: { unused: number; uninstalled: number } | null = null;
+    try {
+      // First, which words the installed packages no longer have, read from their own files.
+      const settled = await settleUnusedWords(
+        meta,
+        {
+          app: async (key, version, path) => (await appFiles.readVerifiedFile(key, version, path)).bytes,
+          addOn: async (key, version, path) => (await addOnStore.readVerifiedFile(key, version, path)).bytes,
+        },
+        at,
+      );
+      if (Object.keys(settled.unread).length > 0) app.log.warn({ unread: settled.unread }, 'retention sweep: the words of some packages could not be read, and were left as they were');
+      // Then whose package is gone (its keeping time starts) or back (it stops), then what is past its time.
+      const installed = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'kind']).execute();
+      const scopes = installed.flatMap((row) => (row.kind === 'app' ? [`app:${row.manifestKey}`] : row.kind === 'add-on' ? [`addon:${row.manifestKey}`] : []));
+      await translationsRepo(meta).settleKeeping(new Set(scopes), at);
+      translationWords = await translationsRepo(meta).gc(at);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: translations purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
     const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
@@ -5487,6 +5935,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         readLogRows,
         shortKept,
         documentBytes,
+        translationWords,
         jobsDays,
         auditLogDays,
         automationRunsDays,
@@ -5561,15 +6010,96 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           app.log[level](data ?? {}, message);
         },
         trust: keptCopyTrust(meta),
+        reviews: app.packageReviews,
       }).keep(installed),
     log: (message, data) => app.log.warn(data, message),
   });
+  // A published site's hosts as the operator reads them: every host mapped to the app's own customer side.
+  const siteHosts = async (appKey: string): Promise<string[]> => {
+    const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
+    return Object.entries(settings.domains)
+      .filter(([, mapping]) => mapping.appKey === appKey && mapping.side === 'customer' && mapping.instance === undefined)
+      .map(([host]) => host);
+  };
   // The live landing pages as the operator reads them: their words, the pictures they show and where their buttons lead.
   const landingPublic = {
     liveSlugs: () => landingCatalog.liveSlugs(),
     find: (slug: string) => landingCatalog.find(slug),
     picture: (owner: { connectionId: string; pagesTable: string; page: string }, file: string) => pagePictureOf(meta, owner, file),
     forget: (slug?: string) => landingCatalog.forget(slug),
+  };
+  /*
+   * The packages the operator checks before they are served (`add-ons/package-review.ts`): what the operator
+   * endpoint answers of them, what their event carries, and the skins attached to customer sides that the
+   * public content lists.
+   */
+  const packageReviews = app.packageReviews;
+  const reviewStores = { 'add-on': addOnStore, app: appStore } as const;
+  const packageFilePaths = async (kind: 'add-on' | 'app', key: string, version: string): Promise<string[]> => {
+    const pin = await reviewStores[kind].verifyTree(key, version);
+    return Object.keys(pin.files);
+  };
+  const customerMounts = async (appKey: string): Promise<string[]> => {
+    if (!app.surfaces.some((surface) => surface.appKey === appKey && surface.side === 'customer')) return [];
+    // key-wide: every install of the app, each one's customer mount.
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['instanceSlug']).where('kind', '=', 'app').where('manifestKey', '=', appKey).where('status', '=', 'installed').execute();
+    return rows.map((row) => (row.instanceSlug === '' ? `/apps/${appKey}/customer/` : `/apps/${appKey}/${row.instanceSlug}/customer/`)).sort();
+  };
+  const reviewedPackages = {
+    async contentOf(reviewId: string): Promise<Record<string, unknown> | null> {
+      const review = await packageReviewsRepo(meta).get(reviewId);
+      if (review === null) return null;
+      // The bytes on disk must still be the ones the row names: other bytes are another review.
+      if ((await packageReviews.integrityOf(review.kind, review.key, review.version)) !== review.sha512) return null;
+      let manifest: unknown = null;
+      try {
+        manifest = JSON.parse((await reviewStores[review.kind].readFile(review.key, review.version, 'manifest.json')).toString('utf8'));
+      } catch {
+        return null;
+      }
+      const skin = skinBlockOf(manifest);
+      const read = await packageFiles(await packageFilePaths(review.kind, review.key, review.version), (path) => reviewStores[review.kind].readFile(review.key, review.version, path), { left: PUBLIC_CONTENT_TEXT_MAX });
+      return {
+        review: { id: review.id, kind: review.kind, key: review.key, version: review.version, sha512: review.sha512, source: review.source, createdAt: review.createdAt },
+        skinOf: skin?.of.app ?? null,
+        pages: skin === null ? [] : await customerMounts(skin.of.app),
+        ...read,
+      };
+    },
+  };
+  const publicPackages = {
+    async list() {
+      const rows = await meta.db
+        .selectFrom('adminium_manifest_attachments as a')
+        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+        .select(['m.manifestKey as key', 'm.version', 'm.manifest', 'a.attachedTo'])
+        .where('a.disabledAt', 'is', null)
+        .where('m.kind', '=', 'add-on')
+        .where('m.status', '=', 'installed')
+        .execute();
+      const byPackage = new Map<string, { kind: 'add-on'; key: string; version: string; sha512: string | null; attachedTo: string[]; held: boolean }>();
+      for (const row of rows) {
+        const document = typeof row.manifest === 'string' ? (JSON.parse(row.manifest) as unknown) : (row.manifest as unknown);
+        if (skinBlockOf(document) === null) continue;
+        const id = `${row.key}@${row.version}`;
+        const seen = byPackage.get(id);
+        if (seen !== undefined) {
+          if (!seen.attachedTo.includes(row.attachedTo)) seen.attachedTo.push(row.attachedTo);
+          continue;
+        }
+        byPackage.set(id, {
+          kind: 'add-on',
+          key: row.key,
+          version: row.version,
+          sha512: await packageReviews.integrityOf('add-on', row.key, row.version),
+          attachedTo: [row.attachedTo],
+          held: (await packageReviews.held('add-on', row.key, row.version)) !== null,
+        });
+      }
+      return [...byPackage.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    },
+    paths: packageFilePaths,
+    read: (kind: 'add-on' | 'app', key: string, version: string, path: string) => reviewStores[kind].readFile(key, version, path),
   };
   // The operator endpoint, on a listener of its own and only with the operator's token (`operator/endpoint.ts`).
   const operatorToken = env.ADMINIUM_OPERATOR_TOKEN ?? operatorSecret('ADMINIUM_OPERATOR_TOKEN');
@@ -5582,8 +6112,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           token: operatorToken,
           holds: app.operatorHolds,
           status: () => operatorStatus({ meta, dataDir: env.ADMINIUM_DATA_DIR, projectRoot, publicPages: () => app.operatorHolds.publicPages() }),
-          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic }),
+          publicContent: () => buildPublicContent({ surfaces: () => app.surfaces, forms: formsCatalog, pages: landingPublic, packages: publicPackages, siteHosts }),
           reinstall: () => operatorReinstaller.reinstall(),
+          packages: packageReviews.on
+            ? operatorPackages({
+                reviews: packageReviews,
+                list: (state) => packageReviewsRepo(meta).list(state === undefined ? {} : { state }),
+                get: (id) => packageReviewsRepo(meta).get(id),
+                manifestOf: async (key, version) => JSON.parse((await addOnStore.readFile(key, version, 'manifest.json')).toString('utf8')) as unknown,
+                customerMounts,
+                previewOrigin: app.livePreview?.origin ?? null,
+              })
+            : null,
           logger: app.log.child({ listener: 'operator' }),
         });
   app.decorate('operatorEndpoint', operatorEndpoint === null || operatorListen === undefined ? null : operatorListener(operatorEndpoint, operatorListen));
@@ -5602,7 +6142,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     formsTable: async (connectionId: string, tableId: string) => formsTablesOn(addOnInstalls.current(), connectionId).some((tables) => tables.forms === tableId),
     // ...and a write to a landing pages table, a page.
     pages: landingPublic,
+    // A published site's hosts, read when the scan runs.
+    siteHosts,
     landingPagesTable: async (connectionId: string, tableId: string) => landingPagesTable(addOnInstalls.current(), connectionId, tableId),
+    // A package to check: its review and its files, read when the event is sent.
+    packages: reviewedPackages,
     log: app.log,
   };
   registerOperatorEventsHandler(jobs.registry, operatorEventsOptions);
@@ -5622,6 +6166,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     );
     // The user's own database changing state: a state and a class, never its host or login.
     const stopSource = YOUR_DATABASE_STATUS.onChange((state) => operatorEvents.sourceStatusChanged({ state: state.state, reason: state.reason }));
+    // A package to check is told as its row is made; a verdict may change what strangers are served.
+    packageReviews.setTeller((reviewId) => operatorEvents.packageUploaded(reviewId));
+    const stopDecided = packageReviews.onDecided(() => operatorEvents.publicMayHaveChanged());
+    app.addHook('onClose', async () => {
+      packageReviews.setTeller(null);
+      stopDecided();
+    });
     app.addHook('onReady', async () => {
       await operatorEvents.start();
     });
@@ -5631,6 +6182,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       stopAssist();
       stopSource();
       await operatorEvents.stop();
+    });
+  }
+
+  // Installed packages held for the operator's check and never told (restored, put back, from before the switch): told now.
+  if (packageReviews.on) {
+    app.addHook('onReady', async () => {
+      try {
+        const installed = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version']).where('kind', '=', 'add-on').execute();
+        const unique = [...new Map(installed.map((row) => [`${row.manifestKey}@${row.version}`, { kind: 'add-on' as const, key: row.manifestKey, version: row.version }])).values()];
+        const told = await packageReviews.sweep(unique);
+        if (told > 0) app.log.info({ told }, 'installed packages held for the operator\'s check were told to it');
+      } catch (error) {
+        app.log.warn({ err: error }, 'the installed packages could not be checked for a verdict');
+      }
     });
   }
 

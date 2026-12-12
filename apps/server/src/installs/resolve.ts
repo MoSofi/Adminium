@@ -155,6 +155,29 @@ export function grantKeyOf(install: Pick<InstalledManifest['row'], 'manifestKey'
   return install.instanceSlug === BARE_SLUG ? install.manifestKey : `${install.manifestKey}${INSTALL_SLUG_SEPARATOR}${install.instanceSlug}`;
 }
 
+/**
+ * The grant key of a key's install on a database (a key is installed once per
+ * database), else its server-wide one; the bare key when neither is found.
+ * What a text, its conversation and the `texts:` grants name an app by.
+ */
+export async function grantKeyOn(meta: MetaDb, key: string, connectionId: string | null): Promise<string> {
+  if (connectionId === null) return key;
+  const install = await installOnConnection(installsOf(meta), key, connectionId);
+  return install === null ? key : grantKeyOf(install.row);
+}
+
+/** The grant key of an install, by its id; the bare key when it is gone or of another key. */
+export async function grantKeyOfInstall(meta: MetaDb, key: string, installId: string): Promise<string> {
+  const install = await installsOf(meta).findById(installId);
+  return install === null || install.row.manifestKey !== key ? key : grantKeyOf(install.row);
+}
+
+/** The install a grant key names: `shop` the bare one (`''` slug), `shop~b` the later one called `b`; null when there is none. */
+export async function installOfGrantKey(meta: MetaDb, grantKey: string): Promise<InstalledManifest | null> {
+  const { key, slug } = splitInstallKey(grantKey);
+  return (await installsOf(meta).listByKey(key)).find((one) => one.row.instanceSlug === (slug ?? BARE_SLUG)) ?? null;
+}
+
 /** The selector a request carries: the header, a `~slug` in the key param, and `?connectionId=`. */
 export function selectorOf(request: { headers: Record<string, unknown>; query?: unknown }, keyParam?: string): InstallSelector {
   const header = request.headers[INSTALL_HEADER];

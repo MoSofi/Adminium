@@ -4,10 +4,17 @@
  * one to the host: the add-on's words are readable, and no add-on can read
  * another's.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const packageWords = { byScope: new Map<string, Record<string, string>>(), asked: [] as string[] };
 
 import { installTestI18n } from '../i18n/testing.js';
-import { addOnNamespaceFor, registerMessages } from './messages.js';
+import { addOnNamespaceFor, readEditsFrom, registerMessages } from './messages.js';
+
+readEditsFrom(async (locale, scope) => {
+  packageWords.asked.push(`${scope} ${locale}`);
+  return packageWords.byScope.get(scope) ?? {};
+});
 
 const GERMAN = {
   'en-US': { 'manager.title': 'Invoices', 'editor.save': 'Save invoice' },
@@ -59,5 +66,41 @@ describe('an add-on catalogue', () => {
     registerMessages('invoices', { 'en-US': { 'manager.title': 'Old' } });
     const t = registerMessages('invoices', { 'en-US': { 'manager.title': 'New' } });
     expect(t('manager.title', 'x')).toBe('New');
+  });
+
+  it('keeps its words when the running instance is replaced', () => {
+    // An override change, a reconnect or a late language switch builds a new
+    // instance from the catalogue and the overrides; an add-on registers only
+    // once, so its words have to be carried over to the new one.
+    restore = installTestI18n();
+    const t = registerMessages('keeper', { 'en-US': { 'manager.title': 'Kept' } });
+    restore = installTestI18n();
+    expect(t('manager.title', 'fallback')).toBe('Kept');
+  });
+
+  it('keeps every part of words handed over in parts', () => {
+    restore = installTestI18n();
+    const first = registerMessages('parts', { 'en-US': { 'list.title': 'Forms' } });
+    registerMessages('parts', { 'en-US': { 'editor.title': 'Edit form' } });
+    restore = installTestI18n();
+    expect(first('list.title', 'x')).toBe('Forms');
+    expect(first('editor.title', 'x')).toBe('Edit form');
+  });
+
+  it("lays the words people changed here over the add-on's own, and keeps them when the instance is replaced", async () => {
+    packageWords.byScope.set('addon:edited', { 'manager.title': 'Our forms' });
+    restore = installTestI18n();
+    const t = registerMessages('edited', { 'en-US': { 'manager.title': 'Forms', 'list.empty': 'No forms yet' } });
+    await vi.waitFor(() => expect(t('manager.title', 'x')).toBe('Our forms'));
+    expect(t('list.empty', 'x')).toBe('No forms yet');
+    expect(packageWords.asked).toContain('addon:edited en_US');
+    // Handed over again (another screen of the add-on): the edit stays on top.
+    registerMessages('edited', { 'en-US': { 'manager.title': 'Forms' } });
+    expect(t('manager.title', 'x')).toBe('Our forms');
+    // A new instance: the add-on's words, the edit over them, and a fresh read of the edits.
+    packageWords.byScope.set('addon:edited', {});
+    restore = installTestI18n();
+    expect(t('manager.title', 'x')).toBe('Our forms');
+    await vi.waitFor(() => expect(t('manager.title', 'x')).toBe('Forms'));
   });
 });

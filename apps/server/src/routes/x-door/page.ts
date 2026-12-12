@@ -22,6 +22,7 @@ import { strangerBusiness } from '../../forms/view.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { loadOverrideMap } from '../../i18n/server-i18n.js';
 import { negotiateLocale } from '../../plugins/surfaces.js';
+import { noteArrivalOn } from '../../views/arrival.js';
 import { escapeHtml, withHead, type XHead } from './head.js';
 
 /** The page while the bundle is not built: plain words, nothing to load. */
@@ -94,6 +95,8 @@ export function xPages(app: FastifyInstance, meta: MetaDb, words: XPageWords) {
     }
     const swapped = noscript === null ? html : html.replace(/<noscript>[\s\S]*?<\/noscript>/, () => `<noscript>${noscript}</noscript>`);
     const body = head === undefined ? swapped : withHead(swapped, head);
+    // Where the visitor came from, for the page's first counted read: a landing page's or a form's.
+    if (state === 'live') noteArrivalOn(app, request, ['pages', 'forms']);
     return reply
       .status(state === 'unavailable' ? 404 : 200)
       .type('text/html; charset=utf-8')

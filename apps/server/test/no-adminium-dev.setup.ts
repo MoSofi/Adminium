@@ -20,7 +20,7 @@ globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeo
     // Not an absolute address: nothing of ours.
   }
   if (OURS.test(host)) {
-    return Promise.reject(new Error(`a test reached ${host}: give the catalogue client a fetchImpl, or switch the list off (apps.catalogEnabled, addOns.catalogEnabled)`));
+    return Promise.reject(new Error(`a test reached ${host}: give the catalogue client a fetchImpl, or switch the list off (apps.catalogEnabled, addOns.catalogEnabled, templates.catalogEnabled)`));
   }
   return REAL(input, init);
 }) as typeof fetch;

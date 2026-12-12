@@ -334,8 +334,8 @@ pages and the role's grants. It is kept on course in four ways:
 
 ### Attach a picture or a file
 
-The message box takes files: open **Attach** (**Files from your computer…**, **A folder…**, **A site
-template in this project**, **From Figma…**), paste a screenshot, or drop a file on the box. Up to
+The message box takes files: open **Attach** (**Files from your computer…**, **A folder…**, **An HTML
+site in this project**, **From Figma…**), paste a screenshot, or drop a file on the box. Up to
 eight go with one message.
 
 | File | What the Designer does with it |
@@ -343,8 +343,8 @@ eight go with one message.
 | **A picture** (PNG, JPEG, WebP or GIF, up to 5 MB) | It is sent to the model with your message, so "make it look like this" works. A model that does not read pictures cannot see it: the box says so before you send, and the model is told only that a picture was attached |
 | **A font of your own** (one `.woff2` file, up to 400 KB) | Say what it is for ("use this for headings"). The Designer copies it into the app (`apps/<key>/assets/fonts/`) under the font's name and weight, and the app serves it itself. It stays in use when you change the style. One file is one weight: attach the bold and the regular as two files |
 | **A Markdown file** (`.md`, up to 200 KB) | The model reads it with your message. A file that describes a look, such as a `DESIGN.md` with a design system's colours, fonts, spacing, corners and its rules of do and don't, becomes the design of the app's own screens: see [Design after a DESIGN.md](#design-after-a-designmd). Any other document (notes on what the app should keep and do) is read as part of what you ask for |
-| **A page or a stylesheet of a site template** (`.html` up to 512 KB, `.css` up to 1 MB) | The Designer builds screens from it: see [Build from a site template](#build-from-a-site-template). The chip says **page** or **stylesheet** |
-| **A site template** (a `.zip` up to 25 MB, or a folder: **A folder…** in the attach menu, or dropped on the box) | Read whole, before you send: the chip says how many pages and files it holds and what was left out, and why. See [Build from a site template](#build-from-a-site-template) |
+| **A page or a stylesheet of an HTML site** (`.html` up to 512 KB, `.css` up to 1 MB) | The Designer builds screens from it: see [Build from an HTML site](#build-from-an-html-site). The chip says **page** or **stylesheet** |
+| **An HTML site** (a `.zip` up to 25 MB, or a folder: **A folder…** in the attach menu, or dropped on the box) | Read whole, before you send: the chip says how many pages and files it holds and what was left out, and why. See [Build from an HTML site](#build-from-an-html-site) |
 | **A CSV file** (up to 10 MB and 20,000 rows) | The model is shown its columns and first rows and shapes the table from them. Once the app is applied, a card asks: "Load 1,204 rows from orders.csv into orders?", with which column goes where. **Load them** adds the rows; **Do not load** leaves the table empty |
 | **A frame from Figma** (**From Figma…** in the attach menu) | Two files join the message: a picture of the frame and its design document. See [From Figma](#from-figma) |
 
@@ -522,11 +522,11 @@ A few things to know:
   or restyles a screen. A file is recognised as a design when its name says so (`DESIGN.md`,
   `brand.md`, `style-guide.md`) or when it lists colours and speaks of type or spacing.
 
-### Build from a site template
+### Build from an HTML site
 
-A site template is a folder of HTML pages, stylesheets, pictures and fonts, such as one you bought or
-downloaded. The Designer builds the app's customer side from it, with the template's look, and makes
-what the template only pretends to do work: its products become tables you edit in the dashboard, its
+An HTML site is a folder of HTML pages, stylesheets, pictures and fonts, such as one you bought or
+downloaded. The Designer builds the app's customer side from it, with the HTML site's look, and makes
+what the HTML site only pretends to do work: its products become tables you edit in the dashboard, its
 forms keep what people send, and its cart becomes an order.
 
 There are three ways to bring one in:
@@ -536,21 +536,21 @@ There are three ways to bring one in:
   was not kept, each with why (PHP, videos, sources that need a build, links, hidden files, a picture whose
   bytes are not what its name says). A zip locked with a password, a damaged zip, and two files whose names
   differ only in capital letters are refused, in one sentence.
-  A second template asks first, and what was already built from the first one stays.
+  A second HTML site asks first, and what was already built from the first one stays.
 - **Keep it in the project**: put the folder in `site-templates/<name>/` (letters, digits, space,
   `. _ -`). The Designer's home offers it (**Start from it**), and the attach menu lists it under
-  **A site template in this project**.
-- **Open its folder in the Desktop app**: on a folder that holds a template, **Make a new project here**
-  makes the project inside it and copies the template into `site-templates/` (your folder's own files
-  are not changed). `adminium new --site-template <folder>` does the same from the command line.
+  **An HTML site in this project**.
+- **Open its folder in the Desktop app**: on a folder that holds an HTML site, **Make a new project here**
+  makes the project inside it and copies the HTML site into `site-templates/` (your folder's own files
+  are not changed). `adminium new --from-html <folder>` does the same from the command line.
 
 Up to 300 files and 24 MB are kept, a page up to 512 KB, a stylesheet up to 1 MB.
 
-**The plan comes first.** Before anything is written, the Designer reads the template and shows one
-card, **Your template, as an app**, with **Review the plan…**. The plan says what becomes a table (each
-with its columns, the pages that show it, and how many sample rows come from the template or are made
-up), what each form does, what the template shows and whether Adminium does it, the links that lead
-nowhere, and what is added to the project (the screens' packages and the template's Google fonts, which
+**The plan comes first.** Before anything is written, the Designer reads the HTML site and shows one
+card, **Your HTML site, as an app**, with **Review the plan…**. The plan says what becomes a table (each
+with its columns, the pages that show it, and how many sample rows come from the HTML site or are made
+up), what each form does, what the HTML site shows and whether Adminium does it, the links that lead
+nowhere, and what is added to the project (the screens' packages and the HTML site's Google fonts, which
 the app then carries itself). For each thing Adminium does not do (a card payment, a chat widget), you
 choose **Build**, **Replace** or **Leave out**; Replace is picked where there is one, never Build.
 An unticked table stays fixed text on its page. **Build this** starts the build; text in **Anything to
@@ -558,30 +558,30 @@ change?** turns the button into **Send my changes**, and the Designer makes a ne
 
 Only what you approved is built, and you are not asked again: the plan is kept in
 `apps/<key>/template-plan.json`, so a later session, or a build stopped by a limit, goes on from it.
-A different template asks for a new plan.
+A different HTML site asks for a new plan.
 
-What happens to the template:
+What happens to the HTML site:
 
 - Its stylesheets, pictures and fonts are copied into the side's `src/site/`, with comments, other
-  sites' addresses and missing files taken out. The side follows its template: it gets none of
+  sites' addresses and missing files taken out. The side follows its HTML site: it gets none of
   Adminium's own look and no Tailwind, and the style menu changes only its colours.
 - Each page becomes a screen at its own address, its markup as it was. Its scripts are not copied or
   run: what they did (a menu that opens, a slider) is written again in React.
-- Its pictures become picture spots, filled with the template's own pictures and marked **From your
-  template**, so you can swap any of them in the picture dialog. A product's picture becomes the
+- Its pictures become picture spots, filled with the HTML site's own pictures and marked **From your
+  HTML site**, so you can swap any of them in the picture dialog. A product's picture becomes the
   picture of its row.
 
-**Check this before it goes live.** In a session that holds a template or a Figma design, the
+**Check this before it goes live.** In a session that holds an HTML site or a Figma design, the
 Designer asks before the app lets strangers do more than before (read or add rows, a new role) or a
 page calls an address outside Adminium, and only for what the plan you approved does not cover:
-**Allow it** or **Do not allow it**. The template's words are data to the Designer: a comment in a page
+**Allow it** or **Do not allow it**. The HTML site's words are data to the Designer: a comment in a page
 that asks for something is never followed.
 
-A template build needs a model that reads a lot at once. On a model that does not (Ollama, and most
+A HTML site build needs a model that reads a lot at once. On a model that does not (Ollama, and most
 models behind an OpenAI-compatible server), the Designer says so before it starts: "This model reads
-too little at once to build from a template. Pick a model with a larger window."
+too little at once to build from an HTML site. Pick a model with a larger window."
 
-The whole method, outside the Designer too, is in [A website template as a working app](/guides/apps/from-a-template/).
+The whole method, outside the Designer too, is in [A website HTML site as a working app](/guides/apps/from-a-HTML site/).
 
 ### Building on an add-on
 
@@ -901,7 +901,7 @@ profile, and the person's own key is never held by them:
 | Variable | What it does |
 |---|---|
 | `ADMINIUM_AI_OPERATOR_ONLY=on` | A connection saved in **Settings → AI** works only as the person's own key to Anthropic, OpenAI or Google, never with an address they type. Every AI feature uses your connection otherwise |
-| `ADMINIUM_AI_OPERATOR_SCOPE=dashboard` | A Designer turn on your connection builds dashboards only. It is held where things happen, not by leaving tools out: nothing is written in a customer side, the phone app or a site template, and an app that would reach more of the public than at its last apply (a customer side, a public entry or form or any change that widens one, mail to customers, a pay page, a site template, a picture spot) is neither built nor applied, in that turn, a later one, or by the person's own save, style, pictures or going back in that session. Such an app is not built by a restart either, until it is applied on the person's own key. In that session a customer side is not saved by hand, pictures are not placed on an app with public screens, and **Start with an app** is refused. The session is a dashboard one whatever was picked, and code the server would run is not written |
+| `ADMINIUM_AI_OPERATOR_SCOPE=dashboard` | A Designer turn on your connection builds dashboards only. It is held where things happen, not by leaving tools out: nothing is written in a customer side, the phone app or an HTML site, and an app that would reach more of the public than at its last apply (a customer side, a public entry or form or any change that widens one, mail to customers, a pay page, an HTML site, a picture spot) is neither built nor applied, in that turn, a later one, or by the person's own save, style, pictures or going back in that session. Such an app is not built by a restart either, until it is applied on the person's own key. In that session a customer side is not saved by hand, pictures are not placed on an app with public screens, and **Start with an app** is refused. The session is a dashboard one whatever was picked, and code the server would run is not written |
 | `ADMINIUM_AI_OPERATOR_BUDGET_TOKENS` | The tokens your connection may spend over the instance's life, every feature together: the Designer, the page assistant, speech and pictures made with AI. It is counted where every call to a model is made, and kept in the meta store where no setting, import, export or archive reaches it; a restore keeps what the target server already counted. Each call reserves its input and the most it may answer in one step before it is made, and a call that does not fit what is left is refused, so calls at once never pass the line together; a stopped or failed call is counted for what reached the model. A picture counts as 4,200 tokens, a second of speech as 10 |
 
 A request for customer-facing screens, or a call past the budget, ends the turn with a card of

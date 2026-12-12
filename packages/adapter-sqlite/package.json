@@ -1,6 +1,6 @@
 {
   "name": "@adminium/adapter-sqlite",
-  "version": "0.3.81",
+  "version": "0.4.0-rc.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
@@ -28,8 +28,8 @@
   },
   "dependencies": {
     "@adminium/engine": "workspace:*",
-    "better-sqlite3": "^13.0.3",
-    "kysely": "^0.29.5"
+    "better-sqlite3": "^13.2.0",
+    "kysely": "^0.29.9"
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",

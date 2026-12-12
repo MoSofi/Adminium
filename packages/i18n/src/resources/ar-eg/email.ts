@@ -880,6 +880,16 @@ export default {
     "notice": "إذا لم تطلبه، يمكنك تجاهل هذه الرسالة: لا يمكن لأحد تسجيل الدخول بدونها.",
     "footer": "{appName}"
   },
+  "surfaceInvite": {
+    "name": "دعوة إلى متجر",
+    "subject": "أنت مدعو إلى {surfaceName}",
+    "preheader": "يعمل الرابط مرة واحدة لمدة {days} أيام.",
+    "heading": "أنت مدعو إلى {surfaceName}",
+    "intro": "فتح {appName} هذا المتجر لك. اضغط الزر لتسجيل الدخول. يعمل الرابط مرة واحدة لمدة {days} أيام.",
+    "action": "افتح المتجر",
+    "notice": "إذا لم تكن تتوقع هذا، يمكنك تجاهل هذه الرسالة.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "تم حذف البيانات",
     "subject": "تم حذف بياناتك لدى {appName}",
@@ -1200,5 +1210,21 @@ export default {
   },
   "leaveFeed": {
     "away": "غياب"
+  },
+  "boardEmail": {
+    "name": "اللوحة بالبريد",
+    "subject": "{board}: الأرقام",
+    "preheader": "أرقام {board} في {appName} كما يُسمح لك برؤيتها",
+    "intro": "مرحبًا {name}، إليك أرقام {board}.",
+    "button": "افتح اللوحة",
+    "footer": "تتلقى هذه الرسالة لأن {sender} ضبط {appName} ليرسل إليك هذه اللوحة. اطلب منه إيقافها.",
+    "leftOut": "لا تُعرض لك: {names}.",
+    "none": "لا يمكن عرض أي من أرقام هذه اللوحة لك."
+  },
+  "translationsFilled": {
+    "doneTitle": "تمت تعبئة {name} باللغة {language}",
+    "failedTitle": "فشلت تعبئة {name} باللغة {language}",
+    "stoppedTitle": "توقفت تعبئة {name} باللغة {language}",
+    "body": "كُتبت {written} من {total} كلمة · {needYou} تحتاج إليك · {failed} فشلت"
   }
 } as const;

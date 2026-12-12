@@ -1,5 +1,83 @@
 # @adminium/public-client
 
+## 0.4.0-rc.1
+
+No changes in this release.
+
+## 0.4.0-rc.0
+
+No changes in this release.
+
+## 0.3.99
+
+No changes in this release.
+
+## 0.3.98
+
+No changes in this release.
+
+## 0.3.97
+
+No changes in this release.
+
+## 0.3.96
+
+No changes in this release.
+
+## 0.3.95
+
+No changes in this release.
+
+## 0.3.94
+
+No changes in this release.
+
+## 0.3.93
+
+## 0.3.93-rc.1
+
+## 0.3.93-rc.0
+
+## 0.3.92
+
+## 0.3.91
+
+### Patch Changes
+
+- a0508b7: **The customer surface's gate, written once, and who a session is signed in as.** `@adminiumjs/public-client/gate` carries what each app wrote in its own `gate.ts`: the served surface (`surfaceOf`), the served config with its closed answer (`readSurfaceConfig`), the gate as a small store every surface refusal moves (`createGate`, the client's new `onSurfaceRefused` option, `listenForSurface` for a page's own fetches), the screen drawn (`drawnView`, `OPEN_PAST_GATE`) and the safe leave to another surface (`leaveForHome`). Apps that keep their own `gate.ts` keep working. `GET /public/session`, a sign-in door, answers the session held (its level, its surface and the address it proved), so a page on a surface for invited customers can say who is signed in; the client asks it with `signedInAs()`.
+
+## 0.3.90
+
+### Patch Changes
+
+- d5d8675: **A customer address can be "coming soon".** Each customer surface (an install's customer side, or one of its surfaces) now has three states in Studio: live, coming soon, closed. While it is coming soon, every public door of the address (its domains, its `/apps/<key>/customer/` address, the install's pay pages, the public API asked from anywhere else) answers a plain page drawn by Adminium with the business's name, the server's logo, the owner's message, the opening day and links to the legal notice and privacy texts it serves from the legal-text store; the app's own pages are not loaded. Anything that is not a page load gets `404 SURFACE_COMING_SOON`; everything is `no-store` and `noindex`. Inbound payment webhooks, a checkout already begun, staff test payments, the mail door and sign-in callbacks keep working, and the operator's hold, a trial's end and anything switched off win as before. **Preview the site** gives a person with the app's staff access a one-use link that opens the shop on that one domain, for that one surface, for at most four hours, with a bar saying it is a preview and that orders placed are real; it ends on sign-out or when the access is taken away. The state lives in a setting of its own (`surfaces.comingSoon`), so a server older than 0.3.90 simply serves the address live.
+
+## 0.3.89
+
+## 0.3.88
+
+## 0.3.87
+
+### Patch Changes
+
+- 0fb19b3: **The public client reads an install's legal texts and knows their refusals.** `client.legal()` reads the newest published version and `client.legal({ version })` one by its number; `config().legal` is typed. An order refused because the legal texts changed while the page was open now arrives as `LEGAL_VERSION_MOVED` (with `error.legalVersionMoved.latest`, the newest number) and a change of an order's version as `LEGAL_VERSION_FIXED`; before, both arrived as `PUBLIC_UPSTREAM_UNAVAILABLE`, which reads as "try again later". The review refusals `PUBLIC_REVIEW_DONE` and `PUBLIC_REVIEW_NOT_YET` are known too.
+
+## 0.3.86
+
+## 0.3.86-rc.0
+
+## 0.3.85
+
+## 0.3.84
+
+## 0.3.83
+
+### Patch Changes
+
+- 1fd528d: **A closed customer surface can take a cancellation, and a sign-in link opened on the wrong address is no longer spent.** On a customer surface that is switched off (or whose host names a surface that is gone), an app that keeps entries open on every surface (`everySurface`) now gets two more answers there. `GET /public/config` answers with only those entries, the shop's zone and currency, and no sign-in or documents, so the closed page can draw its legal pages. Every config now also marks such an entry `everySurface: true` (the reply used to drop the mark). `GET /public/challenge?purpose=write` answers when one of those entries asks for the human check ("Cancel a contract"), and the proof it hands out is marked, inside its signature, so it is spent only on an entry kept open everywhere; any other purpose is still refused with `SURFACE_CLOSED`. The write check a signed-in or invited-only surface gives a visitor it keeps out is marked the same way. A shop that keeps nothing open everywhere answers neither, as before. `POST /public/claim/link/verify` with a link for another surface of the same install, opened on this surface's address, no longer spends the link or opens a session that would not work there: it answers `409 SURFACE_ELSEWHERE` with `params.home` (the link's surface's address) and `params.surface`, so the page takes the same link to `<home>/c#<token>`. The code from the same e-mail, typed on the wrong surface's address, is handled the same way: the right code is not used up and opens no session, and the same `409 SURFACE_ELSEWHERE` sends the page to `home` to type it there. Both are decided on the link alone, before its person is read, so a decoy's link or code answers exactly as a real one does; a surface with no address to send anyone to opens the link or code where it is used, as before. `@adminium/public-client` now knows `SURFACE_CLOSED`, `SURFACE_SIGN_IN_REQUIRED`, `SURFACE_NOT_MEMBER`, `SURFACE_ELSEWHERE` and `SURFACE_INVITE_REFUSED`, which it used to report as `PUBLIC_UPSTREAM_UNAVAILABLE`, each with its status and `params.surface`. `openLink` now answers `{ surface, home }` on success instead of `true` (still `false` for a used link, so `if (!opened)` keeps working; a check for `=== true` must change), and throws `SURFACE_ELSEWHERE` with `error.elsewhere` holding `{ surface, home }`; `verifyLinkCode` throws the same.
+
+## 0.3.82
+
 ## 0.3.81
 
 ## 0.3.80

@@ -29,7 +29,7 @@
  *
  * ─── Why two phases ────────────────────────────────────────────────────────
  *
- * Ten of these files need a built workspace package (engine, widgets, meta,
+ * Eleven of these files need a built workspace package (engine, widgets, meta,
  * i18n, the adapters), so they can only run once `turbo run build` has. The
  * other six touch no workspace `dist/` at all: traced, including existence
  * probes, and run green in a fresh clone with no build. generate-notices.test.ts
@@ -214,6 +214,15 @@ const TESTS = [
     file: 'test/strip-image-comments.test.ts',
     reads: ['scripts/release/strip-image-comments.mjs'],
     phase: 'source',
+  },
+  {
+    // The bundled site templates' build side: the pins compiled into the server
+    // are the pin file's, and the fetch script writes the folder it reads.
+    // Both scripts and the pin file are at the repo root.
+    dir: 'apps/server',
+    file: 'test/templates-bundle-script.test.ts',
+    reads: ['scripts/release/templates-bundle.json', 'scripts/release/fetch-templates-bundle.mjs', 'scripts/release/templates-pins.mjs'],
+    phase: 'dist',
   },
   {
     // The acceptance test seeds with the REAL desktop demo script.

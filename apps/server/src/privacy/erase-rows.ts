@@ -30,7 +30,9 @@
  *    sentence a message to a person who deleted their details gets.
  *  - A table the app marks kept by law (`keep: {law}`) is left whole, their
  *    copies on it included: "What stays" lists it. The one exception is a copy
- *    declared `evenIfKept`, a detail the record does not need.
+ *    declared `evenIfKept`, a detail the record does not need (the words
+ *    printed on a line of their kept order, reached through the order).
+ *    The preview counts these very rows: it reads what this file finds.
  *
  * The writes are the erasure's own: one UPDATE per row, as the system, in
  * one transaction per database. Not a staff save: a save would run under a
@@ -57,7 +59,8 @@ import type { DeclaredPeopleTable } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { forgetOf, forgetsOn, type TableForgets } from '../public-api/forgets-on.js';
 import { findRowsByPhone } from '../sms/consent/find-rows.js';
-import { inList, linkColumnsOf, phoneColumnsOf, theirCopyRows } from './copy-rows.js';
+import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneColumnsOf, theirCopyRows } from './copy-rows.js';
+import type { CopyLink } from './erase-meta.js';
 import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, type ErasedRole } from './erase-values.js';
 import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
@@ -88,7 +91,7 @@ export interface ErasedSource {
   label: string;
   /** For a people source: the declared entry (consent, files, sign-ins read it). */
   entry?: DeclaredPeopleTable;
-  /** For a copy source: each copy column and the link it is kept through. */
+  /** For a copy source: each copy column and the link it is kept through (a chain's links joined by dots). */
   copies?: { column: string; via: string | null }[];
   /** For an outbox source: its status column (a waiting message is skipped only while it still waits). */
   status?: string;
@@ -127,7 +130,15 @@ export interface KeptPhoneRows {
 
 export interface PersonRows {
   address: string;
-  databases: { connectionId: string; db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; sources: ErasedSource[] }[];
+  databases: {
+    connectionId: string;
+    db: Kysely<SourceDatabase>;
+    dialect: Dialect;
+    view: SnapshotView;
+    sources: ErasedSource[];
+    /** Chained copies, by the parent rows of theirs their rows link to: a row removed while it linked to one loses the copies too. */
+    chainLinks?: CopyLink[];
+  }[];
   left: LeftColumn[];
   /** An erasure by phone: rows of a table the law keeps. */
   keptByPhone?: KeptPhoneRows[];
@@ -241,7 +252,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
   const { meta } = deps;
   const out: PersonRows = { address, databases: [], left: [], ...(phone === undefined ? {} : { keptByPhone: [] }) };
   // Only the apps of the scope (`scope.ts`), as the search reads them.
-  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.manifestKey));
+  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.id));
   const outboxes = await appOutboxesRepo(meta).list();
   const connections = [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort();
 
@@ -253,13 +264,14 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
       continue;
     }
     const apps: AppOnDatabase[] = installed.filter((entry) => entry.row.connectionId === connectionId).map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => inScope(scope, entry.appKey));
+    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => scope === undefined || scope === null || apps.some((app) => app.appKey === entry.appKey));
     const ownOutboxes = outboxes.filter((one) => one.connectionId === connectionId && apps.some((app) => app.appKey === one.appKey));
     if (declared.length === 0 && ownOutboxes.length === 0) continue;
     const { db, dialect } = await deps.manager.data(connectionId);
     const kept = await keptTablesOf(meta, connectionId, apps, view);
     const forgets = await forgetsOn(meta, connectionId);
     const sources: ErasedSource[] = [];
+    const chainLinks: CopyLink[] = [];
     const left = new Map<string, Map<string, number>>();
     const leftOf = (table: ResolvedTable) => {
       let held = left.get(table.id);
@@ -338,7 +350,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
           app: entry.appKey,
           ref: copies[0]!.ref,
           label: table.table.label ?? table.name,
-          copies: copies.map((copy) => ({ column: copy.column, via: copy.via })),
+          copies: copies.map((copy) => ({ column: copy.column, via: copy.path === undefined ? copy.via : copy.path.map((step) => step.column).join('.') })),
           rows: [],
         };
         for (const theirs of rows) {
@@ -347,6 +359,13 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
           source.rows.push({ key: theirs.key, pk: pkOf(table, theirs.row), before: theirs.row, ...blankRow(table, theirs.row, columns, dialect, deps.erasedName, leftOf(table)) });
         }
         if (source.rows.length > 0) sources.push(source);
+      }
+      // A chained copy's row removed while its parent was theirs (an order line taken off their order) is theirs too.
+      for (const copies of owner === null || pks.length === 0 ? [] : chainedGroups(entry.copies)) {
+        const steps = chainOf(view, copies[0]!.path!, owner!.id, (id) => tableOf(view, id));
+        if (steps === null || steps.length < 2) continue;
+        const parentKeys = (await chainParentKeys(db, steps, pks)).map((key) => String(key));
+        if (parentKeys.length > 0) chainLinks.push({ connectionId, copyTable: steps[0]!.table.id, via: steps[0]!.column, columns: copies.map((copy) => copy.column), parentTable: steps[0]!.to.id, parentKeys });
       }
     }
 
@@ -389,7 +408,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
     }
 
     for (const [tableId, columns] of left) for (const [column, rows] of columns) out.left.push({ connectionId, table: tableId, column, rows });
-    if (sources.length > 0) out.databases.push({ connectionId, db, dialect, view, sources });
+    if (sources.length > 0) out.databases.push({ connectionId, db, dialect, view, sources, chainLinks });
   }
   return out;
 }

@@ -50,6 +50,7 @@ const EXPECTED: Record<PolicyQuestion, [true | PolicyReason, true | PolicyReason
   customAiProviders: [true, 'trial-mode', true],
   // A3: kept by the hosted profile
   packageUploads: [true, 'trial-mode', 'hosted-mode'],
+  serverCodeUploads: [true, 'trial-mode', 'hosted-mode'],
   designerUploads: [true, 'trial-mode', 'hosted-mode'],
   designerCode: [true, 'trial-mode', 'hosted-mode'],
   ownBuilds: [true, 'trial-mode', 'hosted-mode'],
@@ -106,6 +107,26 @@ describe('every question, for every profile', () => {
         if (reason !== null) expect(POLICY_REASONS).toContain(reason);
       }
     }
+  });
+});
+
+describe('uploads the operator checks', () => {
+  const review = { ADMINIUM_PACKAGE_REVIEW: 'operator', ADMINIUM_OPERATOR_LISTEN: '10.0.0.2:4601', ADMINIUM_OPERATOR_TOKEN: 'ab'.repeat(32) };
+
+  it('allows uploads under trial and hosted only while the operator checks them, and server parts never', () => {
+    for (const extra of [TRIAL, HOSTED, {}]) {
+      const policy = trialPolicy(makeEnv({ ...extra, ...review }));
+      expect(policy.allows('packageUploads'), JSON.stringify(extra)).toEqual({ allowed: true, reason: null });
+      expect(policy.allows('serverCodeUploads').allowed, JSON.stringify(extra)).toBe(extra === TRIAL || extra === HOSTED ? false : true);
+    }
+    expect(trialPolicy(makeEnv(TRIAL)).allows('packageUploads')).toEqual({ allowed: false, reason: 'trial-mode' });
+    expect(trialPolicy(makeEnv(HOSTED)).allows('packageUploads')).toEqual({ allowed: false, reason: 'hosted-mode' });
+  });
+
+  it('answers the same before the environment is parsed', () => {
+    expect(allowsIn('trial', 'packageUploads', true)).toEqual({ allowed: true, reason: null });
+    expect(allowsIn('trial', 'packageUploads')).toEqual({ allowed: false, reason: 'trial-mode' });
+    expect(allowsIn('hosted', 'serverCodeUploads', true)).toEqual({ allowed: false, reason: 'hosted-mode' });
   });
 });
 

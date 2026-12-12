@@ -497,15 +497,24 @@ jobs:
     # into five shards, each with its own limit:
     #
     #   server shards  40  a fifth of the test time, plus install and the
-    #                      dependency builds every shard repeats. With MySQL on
-    #                      (the nightly) a balanced shard is ~25 minutes.
+    #                      dependency builds every shard repeats.
+    #                  60  with MySQL on (the nightly, or a dispatch with
+    #                      `mysql`). A balanced shard was ~25 minutes on
+    #                      2026-11-20; by 2026-12-02 a shard's tests took 34-38
+    #                      minutes, and three nightlies and both attempts of
+    #                      dispatch 46858520202 lost one shard at 40 (that last
+    #                      one seconds after its final file passed, while it
+    #                      wrote its coverage). These runs wait for meta anyway,
+    #                      which took 57 minutes with MySQL on 2026-12-02, so
+    #                      20 minutes more on a shard costs the run no time.
     #   meta/dashboard 80  unchanged: meta's nightly took 38 minutes on
-    #                      2026-11-20, dashboard about 12.
+    #                      2026-11-20 and 57 on 2026-12-02, dashboard about 13.
     #
-    # If a server shard nears 40, first refresh the timings it is dealt by
-    # (scripts/shard-timings.mjs), then add a shard (a matrix entry, `shards`
+    # If a server shard nears its limit, first refresh the timings it is dealt
+    # by (scripts/shard-timings.mjs), then add a shard (a matrix entry, `shards`
     # on every server entry, and SHARDS in `suite (server)`), not more minutes.
-    timeout-minutes: ${{ matrix.timeout }}
+    # The MySQL-on 60 is the exception: there the run's length is meta's.
+    timeout-minutes: ${{ matrix.shard && (github.event_name == 'schedule' || inputs.mysql) && 60 || matrix.timeout }}
     strategy:
       # One red suite must not hide the state of the other legs.
       fail-fast: false
@@ -774,7 +783,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download the shards' blob reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: server-blob-*
           path: apps/server/.vitest-reports
@@ -825,6 +834,45 @@ jobs:
           path: apps/server/coverage/
           retention-days: 7
           if-no-files-found: ignore
+
+  skin-kit-browser:
+    name: skin-kit browser
+    runs-on: ubuntu-latest
+    # WHY THIS JOB EXISTS. The skin kit's browser suite (the CSS filter, the
+    # slot frames, the contract-button lock) ran nowhere but on a laptop. Its
+    # lock test went stale in 0.3.89 and stayed red, unnoticed, through 0.3.91.
+    # Chromium only, to keep it cheap; WebKit and Firefox stay a local run
+    # (`KIT_BROWSERS=chromium,webkit,firefox`). It loads the kit's `dist/`, so
+    # the kit and what it imports are built first.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
+        # Bounds the whole composite action (see its header).
+        timeout-minutes: 8
+        with:
+          filter: '@adminium/skin-kit'
+
+      - name: Build the skin kit
+        run: pnpm turbo run build --filter=@adminium/skin-kit...
+
+      - name: Skin-kit browser suite (Chromium)
+        run: pnpm --filter @adminium/skin-kit test:browser
 
   a11y:
     name: a11y

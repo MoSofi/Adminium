@@ -9,6 +9,12 @@
  *
  * Edit this file, then run  pnpm run skills-references.
  */
+
+/**
+ * Skills whose verbs are one sub-command's (`adminium skin …`, `adminium template …`): each keeps a
+ * `commands.md` of its own. Every other skill carries a copy of the first skill's.
+ */
+export const ownCommands = ['adminium-skin', 'adminium-template'];
 const PROJECT_PAGES = ['index', 'folder', 'page-files', 'pull-and-check', 'hooks-and-actions', 'pages-and-widgets', 'deploy'];
 
 export default {
@@ -36,20 +42,34 @@ export default {
     { area: 'guides', page: 'guides/apps/shared-menu.md' },
     { area: 'guides', page: 'guides/apps/emails.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
     { area: 'guides', page: 'guides/apps/maps.md' },
     { area: 'guides', page: 'guides/apps/working-days.md' },
     { area: 'guides', page: 'guides/apps/quantity-prices.md' },
     { area: 'guides', page: 'guides/apps/public-assets.md' },
     { area: 'guides', page: 'guides/apps/guest-uploads.md' },
+    { area: 'guides', page: 'guides/package-words.md' },
     { area: 'install', page: 'self-hosting/installing-apps.md', flat: true },
     { area: 'manifest', page: 'reference/manifest.md', flat: true },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
+  'adminium-skin': [
+    { area: 'guides', page: 'guides/shop-skins.md' },
+    { area: 'contracts', generator: 'skin-contracts' },
+    { area: 'cli', page: 'reference/cli.md', flat: true },
+  ],
+  'adminium-template': [
+    { area: 'guides', page: 'guides/apps/site-templates.md' },
+    { area: 'guides', page: 'guides/apps/public-access.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
+    { area: 'cli', page: 'reference/cli.md', flat: true },
+  ],
   'adminium-surface': [
     { area: 'guides', page: 'guides/apps/building-a-side.md' },
-    { area: 'guides', page: 'guides/apps/from-a-template.md' },
+    { area: 'guides', page: 'guides/apps/from-an-html-site.md' },
     { area: 'guides', page: 'guides/apps/public-access.md' },
     { area: 'guides', page: 'guides/apps/identity-and-own-links.md' },
+    { area: 'guides', page: 'guides/apps/counting-visits.md' },
     { area: 'guides', page: 'guides/apps/public-pictures.md' },
     { area: 'guides', page: 'guides/apps/public-assets.md' },
     { area: 'guides', page: 'guides/apps/guest-uploads.md' },
@@ -63,7 +83,7 @@ export default {
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-design': [
-    { area: 'guides', page: 'guides/apps/from-a-template.md' },
+    { area: 'guides', page: 'guides/apps/from-an-html-site.md' },
     { area: 'cli', page: 'reference/cli.md', flat: true },
   ],
   'adminium-mobile': [

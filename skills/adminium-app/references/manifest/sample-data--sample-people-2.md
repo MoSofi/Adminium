@@ -4,7 +4,7 @@
 
 | Directive | Value |
 |---|---|
-| `{ "@ref": "<label>" }` | The key of an earlier row with that label. In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
+| `{ "@ref": "<label>" }` | The key of an earlier row with that label. In an add-on's sample it may also be the label of one of the add-on's `seeds` rows (a unit the install wrote). In an app's sample, and in the file it ships for an add-on (`sampleData.addOns`), it may also be the label of one of the app's own `seeds` rows (a category the install wrote); a row the operator deleted since is not there, and the row naming it is left out. In a column, and anywhere inside a json value (a funnel's step, a page's link) down to 16 levels, where it is the key as text (`"7"`, not `7`): a json document names a row by a text key. A row whose key has several columns cannot be named inside json. |
 | `{ "@person": "<key>" }` | One of the manifest's [sample people](https://docs.adminium.dev/reference/manifest/#sample-people): the staff member made for that key. In a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) or another text column that holds a staff member's id, and anywhere inside a json value (a saved filter that names a rep). Only in the app's own sample file, not in its rows for an add-on. |
 | `{ "@ago": "PT19M" }` | An ISO 8601 duration before now. |
 | `{ "@in": "PT20M", "@grid": 15 }` | An ISO 8601 duration after now. With `@grid`, rounded up to the next step of that many minutes on the venue's own clock, counted from its midnight (never past the next midnight): the first pickup slot at least 20 minutes away. |
@@ -71,8 +71,3 @@ sample's values: a settings row the install wrote with its defaults ([`seeds`](h
 gets the sample's depot name and address in the columns it holds nothing in. A column that holds a
 value is never written over. "Remove sample data" empties those columns again where nobody
 changed them since, and leaves the row.
-
-A table of many rows the operator sets up themselves (a kitchen's opening hours, one row a
-weekday) takes `"onlyIfEmpty": true` on the table instead: its rows go in only when the table holds
-none, and otherwise all of them stay out. No row may `@ref` a row of such a table, since it may not
-be written.

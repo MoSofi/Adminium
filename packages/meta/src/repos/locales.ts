@@ -41,6 +41,8 @@ export interface LocaleRow {
   fontHint: LocaleFontHint | null;
   intlTag: string | null;
   pluralCategories: string[] | null;
+  /** A model's drafts nobody approved yet are shown to customers in this language. */
+  aiDrafts: boolean;
   updatedBy: string | null;
   createdAt: number;
   updatedAt: number;
@@ -80,6 +82,7 @@ function decode(row: Selectable<AdminiumLocalesTable>): LocaleRow {
     fontHint: row.fontHint === null ? null : (row.fontHint as LocaleFontHint),
     intlTag: row.intlTag,
     pluralCategories: Array.isArray(plural) ? plural : null,
+    aiDrafts: readBool(row.aiDrafts),
     updatedBy: row.updatedBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -165,6 +168,48 @@ export function localesRepo(meta: MetaDb) {
       const row = await this.get(locale);
       if (row === null) throw new Error(`locale row vanished after upsert: ${locale}`);
       return row;
+    },
+
+    /**
+     * Whether a model's unapproved drafts are shown to customers in one
+     * language. A built-in language with no row yet is given one (enabled,
+     * first in order, as it was); a custom language must have its row. False
+     * when there is no such language. Moves the words' version, so every
+     * kept answer for customers is read again.
+     */
+    async setAiDrafts(locale: string, on: boolean, opts: { builtin: boolean; updatedBy?: string | null; at?: number }): Promise<boolean> {
+      const at = opts.at ?? Date.now();
+      const updatedBy = opts.updatedBy ?? null;
+      let found = false;
+      await meta.db.transaction().execute(async (trx) => {
+        const res = await trx.updateTable('adminium_locales').set({ aiDrafts: writeBool(meta, on), updatedBy, updatedAt: at }).where('locale', '=', locale).executeTakeFirst();
+        found = affected(res.numUpdatedRows) > 0;
+        if (!found && opts.builtin) {
+          await trx
+            .insertInto('adminium_locales')
+            .values({
+              id: newId('loc'),
+              locale,
+              isBuiltin: writeBool(meta, true),
+              enabled: writeBool(meta, true),
+              sortOrder: 0,
+              english: null,
+              native: null,
+              dir: null,
+              fontHint: null,
+              intlTag: null,
+              pluralCategories: null,
+              aiDrafts: writeBool(meta, on),
+              updatedBy,
+              createdAt: at,
+              updatedAt: at,
+            })
+            .execute();
+          found = true;
+        }
+        if (found) await bumpI18nVersion(trx, at, updatedBy);
+      });
+      return found;
     },
 
     /** Create or update a CUSTOM locale row (the full record). */

@@ -9,6 +9,53 @@ block is under that section.
 A package that declares landing pages serves them only when Adminium can vouch for its bytes, as
 forms and chat are.
 
+**The site format (`format: 2`).** On a server with sites switched on, an add-on may write its pages in
+the site page format instead, by saying so in its block, with `compatibility.minAdminiumVersion`
+`0.3.96` or later:
+
+```json
+"addOn": {
+  "landing": { "pages": "pages", "funnels": "funnels", "format": 2 }
+}
+```
+
+`format` is `1` (the page document above, the default) or `2`. The choice is the install's: two
+installs of one add-on, on two databases, can be at different versions and formats. At format 2:
+
+- `draft` and `published` hold a site document (`"v": 2`) in its landing profile, read by
+  `@adminium/site`. A version 1 page written to either column is converted as it is written, its
+  Milo marks carried onto the sections that held them.
+- The seal checks the same three things of a site document: it parses in the landing profile, no
+  section carries an `ai` mark, and the slug keeps the rule. Through the assistant's door, every
+  section Milo adds or changes (any text or picture under it) is marked `"ai": true`, and a mark is
+  never taken off.
+- `POST /api/v1/landing/<add-on>/draft` answers the draft as a site document; a format 1 install
+  still gets a version 1 page.
+- When an install is updated to a version that writes format 2, Adminium moves its stored pages as
+  part of the update: every valid version 1 copy is rewritten in the site format, in one
+  transaction, its dates kept, and the version 1 copy of each row is kept by the server first. A
+  row holding neither format is left as it is and named in the audit row
+  (`landing.converted`). `adminium pages restore-v1 <install>` writes the kept copies back, for an
+  install put back on an older version.
+
+Visitors are served the site format on such a server, whichever format a page is stored in: the
+pages door draws it, and an app's customer side reads it from `_pages/` only when it asks for it
+(see "Showing pages in a customer side").
+
+**Visits as funnel steps.** An add-on whose `compatibility.minAdminiumVersion` is `0.3.98` or later
+may read more of what Adminium counts, as a funnel's steps: `GET /api/v1/landing/<add-on>/visits/steps`
+lists what may be a step (each app's site with its pages and counted buttons and links, each app's
+counted entries with their most seen rows, and the add-on's own pages' counted buttons and links),
+and `GET /api/v1/landing/<add-on>/visits?kind=site-page|row-view|click` answers one kind's views or
+clicks per day. These are counts summed over every visitor, never one visitor's visits, and each
+answer says whether its measure is counted now (Analytics › Tracking). Who may read them is who may
+read the add-on's funnels and, for an app's site, the Analytics grant, and for its counted rows,
+also the read of their table. An add-on with an older floor, or an older Adminium, is answered 404:
+offer these steps only once the steps read answers. The kinds, the floor and the answers' shapes are
+in `@adminium/add-on-contracts/landing` (`VISIT_STEP_KINDS`, `VISIT_STEPS_FLOOR`). A button or link
+of a page marked **Count clicks** (`"measure": "<name>"` in the site format) has its clicks counted
+on a live page, under that name, for visitors who said yes to measuring.
+
 #### The pages door
 
 A live page answers at `/x/pages/<slug>`, on the public address, on every host mapped to the add-on

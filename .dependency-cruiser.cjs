@@ -67,6 +67,30 @@ module.exports = {
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/tokens/'] },
     },
     {
+      name: 'legal-kit-imports-nothing',
+      comment:
+        '@adminium/legal-kit is MIT, for apps and skin authors to build on: its shipped code imports no workspace package (its tests may read the manifest validator).',
+      severity: 'error',
+      from: { path: '^packages/legal-kit/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/legal-kit/'] },
+    },
+    {
+      name: 'site-imports-nothing',
+      comment:
+        '@adminium/site is MIT, for apps, skins and templates to build on: its shipped code imports no workspace package, so the AGPL engine and the MIT kit can both read one format.',
+      severity: 'error',
+      from: { path: '^packages/site/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/site/'] },
+    },
+    {
+      name: 'skin-kit-imports-only-site',
+      comment:
+        '@adminium/skin-kit is MIT, for apps and skin authors to build on: its shipped code imports no workspace package but the MIT site format.',
+      severity: 'error',
+      from: { path: '^packages/skin-kit/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/skin-kit/', '^packages/site/'] },
+    },
+    {
       name: 'i18n-no-ui-server',
       comment: '@adminium/i18n must never import ui or server.',
       severity: 'error',
