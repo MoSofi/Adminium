@@ -116,7 +116,7 @@ const LEAVE_REPORT = /^leave:@:report$/;
 const LEGAL_EDIT = /^legal:@:edit$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
-/** What a role may do at the app's desk beyond answering a ticket (plan 82, D29). */
+/** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings. */
 const DESK = /^desk:@:(assign|merge|release|macros|reports|settings)$/;
 
 /**
