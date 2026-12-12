@@ -1220,5 +1220,11 @@ export default {
     "footer": "Du modtager denne e-mail, fordi {sender} har sat {appName} til at sende dig denne tavle. Bed dem om at stoppe den.",
     "leftOut": "Ikke vist for dig: {names}.",
     "none": "Ingen af tavlens tal kan vises for dig."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} udfyldt på {language}",
+    "failedTitle": "Udfyldning af {name} på {language} mislykkedes",
+    "stoppedTitle": "Udfyldning af {name} på {language} stoppede",
+    "body": "{written} af {total} ord skrevet · {needYou} venter på dig · {failed} mislykkedes"
   }
 } as const;

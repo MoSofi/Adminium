@@ -1220,5 +1220,11 @@ export default {
     "footer": "تتلقى هذه الرسالة لأن {sender} ضبط {appName} ليرسل إليك هذه اللوحة. اطلب منه إيقافها.",
     "leftOut": "لا تُعرض لك: {names}.",
     "none": "لا يمكن عرض أي من أرقام هذه اللوحة لك."
+  },
+  "translationsFilled": {
+    "doneTitle": "تمت تعبئة {name} باللغة {language}",
+    "failedTitle": "فشلت تعبئة {name} باللغة {language}",
+    "stoppedTitle": "توقفت تعبئة {name} باللغة {language}",
+    "body": "كُتبت {written} من {total} كلمة · {needYou} تحتاج إليك · {failed} فشلت"
   }
 } as const;

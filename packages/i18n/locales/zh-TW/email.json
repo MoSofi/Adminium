@@ -1210,5 +1210,11 @@
     "footer": "您收到此郵件，是因為 {sender} 設定了 {appName} 寄送此看板給您。如需停止，請聯絡對方。",
     "leftOut": "未向您顯示：{names}。",
     "none": "此看板的數據皆無法向您顯示。"
+  },
+  "translationsFilled": {
+    "doneTitle": "已用{language}填寫 {name}",
+    "failedTitle": "用{language}填寫 {name} 失敗",
+    "stoppedTitle": "用{language}填寫 {name} 已停止",
+    "body": "已寫 {written}/{total} 個詞 · {needYou} 個需要你處理 · {failed} 個失敗"
   }
 }

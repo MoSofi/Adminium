@@ -1220,5 +1220,11 @@ export default {
     "footer": "Tento e-mail dostáváte, protože {sender} nastavil(a) {appName}, aby vám tuto nástěnku posílal. Požádejte o zrušení.",
     "leftOut": "Pro vás nezobrazeno: {names}.",
     "none": "Žádné z čísel této nástěnky vám nelze zobrazit."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} vyplněno v jazyce {language}",
+    "failedTitle": "Vyplňování {name} v jazyce {language} selhalo",
+    "stoppedTitle": "Vyplňování {name} v jazyce {language} se zastavilo",
+    "body": "Napsáno {written} z {total} slov · {needYou} čeká na vás · {failed} selhalo"
   }
 } as const;

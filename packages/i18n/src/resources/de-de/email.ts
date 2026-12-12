@@ -1220,5 +1220,11 @@ export default {
     "footer": "Sie erhalten diese E-Mail, weil {sender} {appName} so eingerichtet hat, dass Ihnen dieses Board gesendet wird. Bitten Sie {sender}, es zu beenden.",
     "leftOut": "Für Sie nicht sichtbar: {names}.",
     "none": "Keine der Zahlen dieses Boards kann Ihnen gezeigt werden."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} in {language} ausgefüllt",
+    "failedTitle": "Ausfüllen von {name} in {language} fehlgeschlagen",
+    "stoppedTitle": "Ausfüllen von {name} in {language} angehalten",
+    "body": "{written} von {total} Wörtern geschrieben · {needYou} brauchen Sie · {failed} fehlgeschlagen"
   }
 } as const;

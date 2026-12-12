@@ -1220,5 +1220,11 @@ export default {
     "footer": "Vous recevez cet e-mail parce que {sender} a demandé à {appName} de vous envoyer ce tableau. Demandez-lui d’arrêter.",
     "leftOut": "Non affichés pour vous : {names}.",
     "none": "Aucun chiffre de ce tableau ne peut vous être montré."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} rempli en {language}",
+    "failedTitle": "Le remplissage de {name} en {language} a échoué",
+    "stoppedTitle": "Le remplissage de {name} en {language} s’est arrêté",
+    "body": "{written} mots écrits sur {total} · {needYou} vous attendent · {failed} en échec"
   }
 } as const;

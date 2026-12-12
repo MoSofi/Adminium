@@ -26011,6 +26011,22 @@
     "status": "mt",
     "srcHash": "d7361f353559"
   },
+  "email.translationsFilled.body": {
+    "status": "mt",
+    "srcHash": "72a5a0848f2d"
+  },
+  "email.translationsFilled.doneTitle": {
+    "status": "mt",
+    "srcHash": "d503bb0bf133"
+  },
+  "email.translationsFilled.failedTitle": {
+    "status": "mt",
+    "srcHash": "e3bf06558b1b"
+  },
+  "email.translationsFilled.stoppedTitle": {
+    "status": "mt",
+    "srcHash": "5b3026d89c11"
+  },
   "email.trialRelay.footer": {
     "status": "mt",
     "srcHash": "d3fe28c6915b"

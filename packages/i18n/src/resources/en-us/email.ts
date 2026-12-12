@@ -1220,5 +1220,11 @@ export default {
     "footer": "You are receiving this because {sender} set {appName} to email you this board. Ask them to stop it.",
     "leftOut": "Not shown to you: {names}.",
     "none": "None of this board’s figures can be shown to you."
+  },
+  "translationsFilled": {
+    "doneTitle": "{name} filled in {language}",
+    "failedTitle": "Filling {name} in {language} failed",
+    "stoppedTitle": "Filling {name} in {language} stopped",
+    "body": "{written} of {total} words written · {needYou} need you · {failed} failed"
   }
 } as const;
