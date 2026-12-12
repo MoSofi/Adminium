@@ -98,7 +98,8 @@ describe('adminium template new', () => {
       publisher: { id: 'local', name: 'Ana' },
       license: 'MIT',
       categories: ['template'],
-      compatibility: { minAdminiumVersion: APP_VERSION },
+      // A new app's floor is the release, without a pre-release tail; the template keeps it.
+      compatibility: { minAdminiumVersion: APP_VERSION.replace(/[-+].*$/, '') },
       addOn: { template: { app: 'app', site: 'site', pictures: 'assets/pictures' } },
     });
     expect((manifest['addOn'] as { template: Record<string, unknown> }).template['seeds']).toBeUndefined();
