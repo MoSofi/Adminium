@@ -154,7 +154,7 @@ const DESCRIPTIONS = {
     'towns of up to 200 addresses at once, and the legs between 2 to 50 stops: straight-line ' +
     'estimates unless routes along roads are switched on in Settings → Maps',
   healthz: 'Liveness',
-  i18n: 'Runtime translations — locales, keys, bundles, import/export, format errors, and every package’s words per language and install (counts, the editor, approving drafts, copying to every install)',
+  i18n: 'Runtime translations — locales, keys, bundles, import/export, format errors, and every package’s words per language and install (counts, the editor, approving drafts, copying to every install), and filling a language with AI (the estimate, its runs, undo, the drafts customers see, each role’s limit)',
   imports: 'CSV/spreadsheet imports — upload, dry run, run, error report',
   invoices:
     'Invoice templates and invoices — the documents, their language variations, the starters, ' +

@@ -161503,6 +161503,4239 @@
         }
       }
     },
+    "/api/v1/i18n/fill/estimate": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "install": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "parts": {
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "terms": {
+                    "type": "object",
+                    "properties": {
+                      "keep": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "map": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "to": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "capTokens": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 50000000
+                  }
+                },
+                "required": [
+                  "scope",
+                  "locale"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "connection": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "operator": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "provider",
+                            "model",
+                            "operator"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "noConnection": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mayChoose": {
+                      "type": "boolean"
+                    },
+                    "limit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "words": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "words"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "leftAlone": {
+                      "type": "object",
+                      "properties": {
+                        "locked": {
+                          "type": "number"
+                        },
+                        "drafts": {
+                          "type": "number"
+                        },
+                        "people": {
+                          "type": "number"
+                        },
+                        "shipped": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "locked",
+                        "drafts",
+                        "people",
+                        "shipped"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "words": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "tokensIn": {
+                      "type": "number"
+                    },
+                    "tokensOut": {
+                      "type": "number"
+                    },
+                    "thinking": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "cap": {
+                      "type": "object",
+                      "properties": {
+                        "tokens": {
+                          "type": "number"
+                        },
+                        "suggested": {
+                          "type": "number"
+                        },
+                        "overspend": {
+                          "type": "number"
+                        },
+                        "overLimit": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "tokens",
+                        "suggested",
+                        "overspend",
+                        "overLimit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "room": {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "usedBytes": {
+                              "type": "number"
+                            },
+                            "budgetBytes": {
+                              "type": "number"
+                            },
+                            "expectedBytes": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "usedBytes",
+                            "budgetBytes",
+                            "expectedBytes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "allowance": {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "operator": {
+                              "type": "boolean"
+                            },
+                            "left": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "operator",
+                            "left"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "drafts": {
+                          "type": "object",
+                          "properties": {
+                            "shown": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "shown"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "room",
+                        "allowance",
+                        "drafts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "language",
+                    "connection",
+                    "noConnection",
+                    "mayChoose",
+                    "limit",
+                    "parts",
+                    "leftAlone",
+                    "terms",
+                    "words",
+                    "batches",
+                    "tokensIn",
+                    "tokensOut",
+                    "thinking",
+                    "price",
+                    "cap",
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/fill": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
+                  },
+                  "install": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "parts": {
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "terms": {
+                    "type": "object",
+                    "properties": {
+                      "keep": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "map": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "to": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "capTokens": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 50000000
+                  }
+                },
+                "required": [
+                  "scope",
+                  "locale"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            },
+            "in": "query",
+            "name": "scope",
+            "required": true
+          },
+          {
+            "schema": {
+              "default": "",
+              "type": "string",
+              "maxLength": 120
+            },
+            "in": "query",
+            "name": "install",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 35
+            },
+            "in": "query",
+            "name": "locale",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "type": "string"
+                          },
+                          "install": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "tag": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "paused",
+                              "done",
+                              "cancelled",
+                              "failed",
+                              "undone"
+                            ]
+                          },
+                          "stopped": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "cap",
+                                  "allowance",
+                                  "room"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "connectionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "model": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "capTokens": {
+                            "type": "number"
+                          },
+                          "reservedTokens": {
+                            "type": "number"
+                          },
+                          "spentIn": {
+                            "type": "number"
+                          },
+                          "spentOut": {
+                            "type": "number"
+                          },
+                          "price": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "usd": {
+                                    "type": "number"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "inPerMillion": {
+                                    "type": "number"
+                                  },
+                                  "outPerMillion": {
+                                    "type": "number"
+                                  },
+                                  "listPriceOn": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "usd",
+                                  "model",
+                                  "name",
+                                  "inPerMillion",
+                                  "outPerMillion",
+                                  "listPriceOn"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "terms": {
+                            "type": "object",
+                            "properties": {
+                              "keep": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "map": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "keep",
+                              "map"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "written": {
+                            "type": "number"
+                          },
+                          "left": {
+                            "type": "number"
+                          },
+                          "skipped": {
+                            "type": "number"
+                          },
+                          "batches": {
+                            "type": "number"
+                          },
+                          "drafts": {
+                            "type": "number"
+                          },
+                          "needYou": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "part": {
+                                  "type": "string"
+                                },
+                                "key": {
+                                  "type": "string"
+                                },
+                                "english": {
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "suggestion": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "text": {
+                                          "type": "string"
+                                        },
+                                        "problems": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "text",
+                                        "problems",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "resolved": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "part",
+                                "key",
+                                "english",
+                                "text",
+                                "problems",
+                                "suggestion",
+                                "resolved"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "failed": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "part": {
+                                  "type": "string"
+                                },
+                                "key": {
+                                  "type": "string"
+                                },
+                                "why": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "part",
+                                "key",
+                                "why"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "waitUntil": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "undone": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "number"
+                                  },
+                                  "removed": {
+                                    "type": "number"
+                                  },
+                                  "approvedKept": {
+                                    "type": "number"
+                                  },
+                                  "personKept": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "removed",
+                                  "approvedKept",
+                                  "personKept"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "startedBy": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "number"
+                          },
+                          "updatedAt": {
+                            "type": "number"
+                          },
+                          "finishedAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "scope",
+                          "install",
+                          "locale",
+                          "tag",
+                          "status",
+                          "stopped",
+                          "connectionId",
+                          "model",
+                          "capTokens",
+                          "reservedTokens",
+                          "spentIn",
+                          "spentOut",
+                          "price",
+                          "parts",
+                          "terms",
+                          "total",
+                          "written",
+                          "left",
+                          "skipped",
+                          "batches",
+                          "drafts",
+                          "needYou",
+                          "failed",
+                          "waitUntil",
+                          "error",
+                          "undone",
+                          "startedBy",
+                          "createdAt",
+                          "updatedAt",
+                          "finishedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/pause": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/resume": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "capTokens": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 50000000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/undo": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "stoppedFirst": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt",
+                    "stoppedFirst"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/suggest": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "part": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "rejected": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "part",
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "part": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "english": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "part",
+                    "key",
+                    "english",
+                    "text",
+                    "problems"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/runs/{id}/retry": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "default": {},
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "part": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "part",
+                        "key"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "install": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "tag": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "running",
+                        "paused",
+                        "done",
+                        "cancelled",
+                        "failed",
+                        "undone"
+                      ]
+                    },
+                    "stopped": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cap",
+                            "allowance",
+                            "room"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "connectionId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "capTokens": {
+                      "type": "number"
+                    },
+                    "reservedTokens": {
+                      "type": "number"
+                    },
+                    "spentIn": {
+                      "type": "number"
+                    },
+                    "spentOut": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "usd": {
+                              "type": "number"
+                            },
+                            "model": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "inPerMillion": {
+                              "type": "number"
+                            },
+                            "outPerMillion": {
+                              "type": "number"
+                            },
+                            "listPriceOn": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "usd",
+                            "model",
+                            "name",
+                            "inPerMillion",
+                            "outPerMillion",
+                            "listPriceOn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "parts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "keep": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "map": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "keep",
+                        "map"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "written": {
+                      "type": "number"
+                    },
+                    "left": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "number"
+                    },
+                    "batches": {
+                      "type": "number"
+                    },
+                    "drafts": {
+                      "type": "number"
+                    },
+                    "needYou": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "english": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "problems": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestion": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "problems": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "at": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "problems",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resolved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "english",
+                          "text",
+                          "problems",
+                          "suggestion",
+                          "resolved"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "part": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "part",
+                          "key",
+                          "why"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "waitUntil": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "undone": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "approvedKept": {
+                              "type": "number"
+                            },
+                            "personKept": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "removed",
+                            "approvedKept",
+                            "personKept"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "startedBy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "number"
+                    },
+                    "updatedAt": {
+                      "type": "number"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "scope",
+                    "install",
+                    "locale",
+                    "tag",
+                    "status",
+                    "stopped",
+                    "connectionId",
+                    "model",
+                    "capTokens",
+                    "reservedTokens",
+                    "spentIn",
+                    "spentOut",
+                    "price",
+                    "parts",
+                    "terms",
+                    "total",
+                    "written",
+                    "left",
+                    "skipped",
+                    "batches",
+                    "drafts",
+                    "needYou",
+                    "failed",
+                    "waitUntil",
+                    "error",
+                    "undone",
+                    "startedBy",
+                    "createdAt",
+                    "updatedAt",
+                    "finishedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/ai": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "provider",
+                            "model"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "noConnection": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mayFill": {
+                      "type": "boolean"
+                    },
+                    "mayChoose": {
+                      "type": "boolean"
+                    },
+                    "limit": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "locale": {
+                            "type": "string"
+                          },
+                          "tag": {
+                            "type": "string"
+                          },
+                          "showDrafts": {
+                            "type": "boolean"
+                          },
+                          "hiddenDrafts": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "locale",
+                          "tag",
+                          "showDrafts",
+                          "hiddenDrafts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "connection",
+                    "noConnection",
+                    "mayFill",
+                    "mayChoose",
+                    "limit",
+                    "languages"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/ai/drafts": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35
+                  },
+                  "show": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "locale",
+                  "show"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "show": {
+                      "type": "boolean"
+                    },
+                    "hiddenDrafts": {
+                      "type": "number"
+                    },
+                    "version": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "locale",
+                    "show",
+                    "hiddenDrafts",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/ai/limits": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "default": {
+                      "type": "number"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "tokens": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "fills": {
+                            "type": "boolean"
+                          },
+                          "chooses": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "tokens",
+                          "fills",
+                          "chooses"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "default",
+                    "roles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/i18n/ai/limits/{roleId}": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tokens": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 50000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "tokens"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "roleId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "default": {
+                      "type": "number"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "tokens": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "fills": {
+                            "type": "boolean"
+                          },
+                          "chooses": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "slug",
+                          "tokens",
+                          "fills",
+                          "chooses"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "default",
+                    "roles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/i18n/manifest": {
       "get": {
         "responses": {
