@@ -1234,6 +1234,10 @@ export default {
     "failingBody": "Adminium has not been able to read {address} for ten minutes. Nothing is lost: mail waits in the mailbox until it can be read again. Open the mailbox to see why.",
     "numberingBody": "The mail server renumbered every message in {address}, so Adminium stopped reading it rather than take old mail for new. Open the mailbox to choose where reading goes on.",
     "gapBody": "Nothing read {address} for more than a week, and mail is waiting. Open the mailbox to bring it in, or to start from now.",
+    "resendFailingTitle": "Resend stopped handing over mail",
+    "resendWindowTitle": "Mail is waiting at Resend unread",
+    "resendFailingBody": "Adminium has not been able to read your Resend account for ten minutes. Mail waits at Resend for 30 days, so nothing is lost yet. Open the Resend account to see why.",
+    "resendWindowBody": "Some mail has waited at Resend for three weeks without being read. Resend keeps received mail for 30 days, then it is gone. Choose an app to read it, or open the Resend account to see why it waits.",
     "signedOutBody": "The sign-in of {account}, which Adminium reads {address} with, has ended. Nothing is lost: mail waits in the mailbox. Open the mailbox and sign in again as {account}."
   },
   "sending": {

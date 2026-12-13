@@ -301,6 +301,8 @@ export function createMailboxService(deps: MailboxServiceDeps) {
       return MAILBOX_WAYS.map((way) => {
         if (!policy.allowed) return { way, available: false, reason: policy.reason ?? 'trial-mode' };
         if (way === 'imap') return { way, available: true, reason: null };
+        // Resend's own screen connects it (`email/resend`).
+        if (way === 'resend' && deps.networkFeatures) return { way, available: true, reason: null };
         // Mailbox login reaches a mail server on the install's own network; the others need the provider's.
         if (!deps.networkFeatures) return { way, available: false, reason: 'network-off' };
         if (way === 'microsoft' || way === 'google') return { way, available: deps.api !== undefined, reason: deps.api !== undefined ? null : 'later' };

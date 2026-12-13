@@ -73,6 +73,7 @@ export function ConnectMailbox({
   onClose,
   onConnected,
   onSignIn,
+  onOpenResend,
 }: {
   ways: readonly MailboxWayView[];
   /** A mailbox whose connection is changed, or null to connect a new one. */
@@ -82,6 +83,8 @@ export function ConnectMailbox({
   onConnected: (mailbox: Mailbox, fresh: boolean) => void;
   /** Microsoft or Google was chosen: their sign-in takes over. */
   onSignIn?: ((provider: 'microsoft' | 'google') => void) | undefined;
+  /** A Resend address is set up on a page of its own. */
+  onOpenResend?: (() => void) | undefined;
 }): ReactNode {
   const ids = useId();
   const [phase, setPhase] = useState<Phase>(editing === null ? 'choose' : 'form');
@@ -342,7 +345,7 @@ export function ConnectMailbox({
             <Button variant="secondary" onClick={close}>
               {t('studio:mailboxes.cancel', 'Cancel')}
             </Button>
-            <Button onClick={() => (way === 'microsoft' || way === 'google') && onSignIn !== undefined ? onSignIn(way) : setPhase('form')} disabled={!ways.some((one) => one.way === way && one.available)}>
+            <Button onClick={() => (way === 'resend' && onOpenResend !== undefined ? onOpenResend() : (way === 'microsoft' || way === 'google') && onSignIn !== undefined ? onSignIn(way) : setPhase('form'))} disabled={!ways.some((one) => one.way === way && one.available)}>
               {t('studio:mailboxes.choose.continue', 'Continue')}
             </Button>
           </>

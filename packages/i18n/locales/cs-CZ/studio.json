@@ -8904,6 +8904,107 @@
       "continue": "Pokračovat"
     },
     "done": "Hotovo",
+    "resend": {
+      "health": {
+        "window": "Pošta čeká příliš dlouho"
+      },
+      "fail": {
+        "auth": "Resend tento klíč nepřijímá. Zkontrolujte ho v Resendu v části API Keys, nebo vytvořte nový.",
+        "sendingOnly": "Tento klíč smí pouze odesílat poštu. Vytvořte klíč s plným přístupem, aby Adminium mohl číst, co Resend přijímá.",
+        "rateLimited": "Resend požádal Adminium, aby zpomalil. Za minutu to zkusí znovu.",
+        "quota": "Váš účet u Resendu dosáhl limitu. Pošta čeká v Resendu, dokud ji limit zase nepovolí.",
+        "aboveQuota": "Resend přijal poštu nad váš limit a její obsah neuchovává.",
+        "window": "Resend tak starou poštu už neuchovává.",
+        "notFound": "Resend nenašel poštu, kterou sám uvedl. Adminium to za minutu zkusí znovu.",
+        "tooLarge": "Jedna zpráva byla příliš velká, než aby šla načíst celá.",
+        "unavailable": "Resend teď neodpovídá. Adminium to za minutu zkusí znovu.",
+        "network": "Tento server se k Resendu nedokázal připojit.",
+        "answer": "Resend odpověděl způsobem, kterému Adminium nerozumí.",
+        "tooMany": "Dorazilo naráz víc pošty, než dokáže Adminium vypsat v pořadí. Zkouší to dál, po částech."
+      },
+      "webhook": {
+        "on": "Resend dá Adminiu vědět hned, jak pošta dorazí. Adminium navíc kontroluje každou minutu.",
+        "unreachable": "Resend se k tomuto serveru nedostane, proto Adminium kontroluje novou poštu každou minutu. Nic se neztratí.",
+        "failed": "Resend se nepodařilo nastavit, aby Adminiu oznamoval příchozí poštu, proto Adminium kontroluje každou minutu. Nic se neztratí.",
+        "retry": "Nastavit znovu"
+      },
+      "copied": "Zkopírováno",
+      "copy": "Kopírovat",
+      "fwd": {
+        "gmail1": "V Gmailu otevřete Nastavení › Zobrazit všechna nastavení › Přeposílání a POP/IMAP.",
+        "gmail2": "Vyberte Přidat adresu pro přeposílání a vložte adresu Resend.",
+        "gmail3": "Gmail na tuto adresu pošle potvrzovací kód. Do minuty se zobrazí tady, níže.",
+        "gmail4": "Vložte kód do Gmailu, pak zvolte „Přeposílat kopie příchozí pošty na“ a kopii v Gmailu ponechte v doručené poště.",
+        "ms1": "V Outlooku na webu otevřete Nastavení › Pošta › Přeposílání.",
+        "ms2": "Zapněte přeposílání a vložte adresu Resend.",
+        "ms3": "Zaškrtněte „Ponechat kopii přeposlaných zpráv“ a uložte.",
+        "ms4": "Pokud je přeposílání odmítnuto, správce vašeho Microsoftu 365 musí povolit přeposílání na externí adresy.",
+        "other1": "V nastavení svého poštovního serveru přidejte pravidlo, které kopii každé zprávy přepošle na adresu Resend.",
+        "other2": "Ponechte kopii v původní schránce.",
+        "other3": "Pošlete si zprávu na svou obvyklou adresu a ověřte, že se tady zobrazí jako poslední.",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "Jiné",
+        "title": "Přeposílejte sem poštu podpory",
+        "body": "Ponechte si obvyklou adresu. Nechte její poštovní službu přeposílat kopii každé zprávy na adresu Resend.",
+        "where": "Kde je vaše pošta podpory",
+        "held": "Kvůli přeposílání může část skutečné pošty neprojít kontrolou odesílatele, takže se občas pravá zpráva objeví v Zadržené poště. Gmail nepřeposílá to, co označí jako spam."
+      },
+      "key": {
+        "invalid": "To není klíč API Resend. Začíná na re_.",
+        "title": "Vložte svůj klíč API Resend",
+        "saved": "Klíč uložen, končí na {hint}. Klíče Resend se už nikdy nezobrazí.",
+        "replace": "Nahradit",
+        "label": "Klíč API",
+        "help": "Vytvořte ho v Resendu v části API Keys s plným přístupem, aby Adminium mohl číst, co Resend přijímá. Na tomto serveru je uložen šifrovaně.",
+        "save": "Uložit klíč"
+      },
+      "address": {
+        "invalid": "To není jedna prostá e-mailová adresa.",
+        "title": "Vaše adresa Resend",
+        "waits": "Zobrazí se tady po uložení klíče.",
+        "copy": "Kopírovat adresu Resend",
+        "change": "Změnit",
+        "label": "Adresa",
+        "help": "V Resendu otevřete Emails › Receiving a zkopírujte adresu končící na .resend.app, nebo adresu na doméně, kterou tam pro příjem nastavíte.",
+        "save": "Uložit adresu",
+        "note": "Pošta odeslaná sem přijde do Adminia. Adresa patří k vašemu účtu Resend: Resend poštu přijme a uchová 30 dní. Nemusíte přidávat žádné záznamy DNS."
+      },
+      "code": {
+        "title": "Potvrzovací kód z Gmailu dorazil sem",
+        "copy": "Kopírovat potvrzovací kód",
+        "why": "Gmail ho posílá na novou adresu, aby ověřil, že jí vlastníte. Ta adresa patří k vašemu účtu Resend a nemá schránku, proto kód zobrazí Adminium tady. Zapomene se, jakmile dorazí přeposlaná pošta, nebo po jednom dni."
+      },
+      "reader": {
+        "title": "Vyberte aplikaci, která ji čte",
+        "waits": "Po uložení klíče.",
+        "label": "Čte ji",
+        "note": "Dokud ji žádná aplikace nečte, pošta čeká v Resendu. Čte se od okamžiku uložení klíče: co Resend přijal dřív, tam zůstane."
+      },
+      "status": "Příjem",
+      "waitsThere": "Zatím se nic neztratilo: pošta čeká v Resendu 30 dní.",
+      "window": {
+        "title": "Pošta čeká v Resendu nepřečtená už týdny",
+        "body": "Resend uchovává přijatou poštu 30 dní. Nejstarší čekající pošta zmizí po {at}. Do té doby vyberte aplikaci, která ji přečte."
+      },
+      "remove": {
+        "title": "Odebrat adresu Resend?",
+        "stops1": "Adminium přestane číst váš účet Resend a zapomene jeho klíč.",
+        "stops2": "Adminium smaže webhook, který v Resendu nastavil.",
+        "stops3": "Žádná nová pošta na {address} se nedostane do žádné aplikace.",
+        "stays1": "Resend si přijatou poštu ponechá ve vašem účtu Resend, dokud ji po 30 dnech nesmaže.",
+        "stays2": "Klíč zůstává v Resendu platný. Pokud ho nic jiného nepoužívá, zrušte ho tam v části API Keys.",
+        "stays3": "Přeposílání z vaší obvyklé adresy pokračuje, dokud ho tam nevypnete.",
+        "confirm": "Odebrat",
+        "action": "Odebrat adresu Resend"
+      },
+      "title": "Adresa Resend",
+      "subtitle": "Nová adresa, na kterou přeposíláte poštu. Resend ji přijme a Adminium ji odtud čte.",
+      "off": "Resend není na tomto serveru k dispozici.",
+      "removed": "Odebráno. Adminium už váš účet Resend nečte.",
+      "removedHook": "Odebráno, ale Resend se nepodařilo požádat o smazání jeho webhooku. Smažte ho v Resendu v části Webhooks.",
+      "noAddress": "Adresa Resend zatím není zadána"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

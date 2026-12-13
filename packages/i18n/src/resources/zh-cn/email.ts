@@ -1234,6 +1234,10 @@ export default {
     "failingBody": "Adminium 已有十分钟无法读取 {address}。不会丢失任何邮件：邮件会留在邮箱中，直到可以再次读取。打开该邮箱查看原因。",
     "numberingBody": "邮件服务器对 {address} 中的所有邮件重新编号，因此 Adminium 停止了读取，以免把旧邮件当作新邮件。打开该邮箱，选择从哪里继续读取。",
     "gapBody": "{address} 已超过一周没有被读取，且有邮件在等待。打开该邮箱，将邮件导入，或从现在开始。",
+    "resendFailingTitle": "Resend 已停止交付邮件",
+    "resendWindowTitle": "邮件在 Resend 未读等待",
+    "resendFailingBody": "Adminium 已有十分钟无法读取你的 Resend 账户。邮件会在 Resend 等待 30 天，因此目前没有任何丢失。请打开 Resend 账户查看原因。",
+    "resendWindowBody": "部分邮件已在 Resend 未读等待三周。Resend 将收到的邮件保留 30 天，之后即消失。请选择一个应用来读取，或打开 Resend 账户查看为何在等待。",
     "signedOutBody": "Adminium 用来读取 {address} 的 {account} 的登录已结束。不会丢失任何内容：邮件会留在邮箱中。请打开该邮箱，并以 {account} 重新登录。"
   },
   "sending": {

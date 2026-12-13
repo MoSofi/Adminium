@@ -13,5 +13,5 @@ export { mailScrubScope } from './scope.js';
 export { MICROSOFT_AUTH_AS, parseIdlessAuthResults, senderCheckOf } from './trust.js';
 export { scrubPatterns, scrubText, SCRUBBED_ADDRESS, SCRUBBED_LINK, type ScrubScope } from './scrub.js';
 export { REPLY_MARKER_CLOSE, REPLY_MARKER_OPEN, trimReply, type TrimCut, type Trimmed } from './trim.js';
-export { parseAuthResults, senderTrust, SENDER_TRUSTS, type AuthResult, type AuthResults, type MailTrustRule, type SenderTrust, type TrustVerdict, type TrustWhy } from './trust.js';
+export { parseAuthResults, senderTrust, SENDER_TRUSTS, SERVICE_AUTH_HEADER, type AuthResult, type AuthResults, type MailTrustRule, type SenderTrust, type TrustVerdict, type TrustWhy } from './trust.js';
 export { htmlToText, parseHere, parseInWorker, type ParsedMail, type ParsedMailbox, type ParsedPart, type WorkerAnswer, type WorkerLimits } from './worker.js';

@@ -8914,6 +8914,107 @@ export default {
       "continue": "Continuer"
     },
     "done": "Terminé",
+    "resend": {
+      "health": {
+        "window": "Courrier en attente depuis trop longtemps"
+      },
+      "fail": {
+        "auth": "Resend n’accepte pas cette clé. Vérifiez-la dans Resend sous API Keys, ou créez-en une nouvelle.",
+        "sendingOnly": "Cette clé ne peut qu’envoyer du courrier. Créez-en une avec un accès complet, pour qu’Adminium puisse lire ce que Resend reçoit.",
+        "rateLimited": "Resend a demandé à Adminium de ralentir. Il réessaie dans une minute.",
+        "quota": "Votre compte Resend a atteint son quota. Le courrier attend chez Resend jusqu’à ce que le quota le permette à nouveau.",
+        "aboveQuota": "Resend a reçu un e-mail au-delà de votre quota et n’en conserve pas le contenu.",
+        "window": "Resend ne conserve plus un courrier aussi ancien.",
+        "notFound": "Resend n’a pas trouvé un e-mail qu’il avait listé. Adminium réessaie dans une minute.",
+        "tooLarge": "Un e-mail était trop volumineux pour être récupéré en entier.",
+        "unavailable": "Resend ne répond pas pour le moment. Adminium réessaie dans une minute.",
+        "network": "Ce serveur n’a pas pu joindre Resend.",
+        "answer": "Resend a répondu d’une façon qu’Adminium ne comprend pas.",
+        "tooMany": "Plus de courrier est arrivé d’un coup qu’Adminium ne peut en lister dans l’ordre. Il continue d’essayer, par morceaux."
+      },
+      "webhook": {
+        "on": "Resend prévient Adminium dès que du courrier arrive. Adminium vérifie aussi chaque minute.",
+        "unreachable": "Resend ne peut pas joindre ce serveur, donc Adminium vérifie le nouveau courrier chaque minute. Rien n’est manqué.",
+        "failed": "Resend n’a pas pu être configuré pour prévenir Adminium de l’arrivée du courrier, donc Adminium vérifie chaque minute. Rien n’est manqué.",
+        "retry": "Reconfigurer"
+      },
+      "copied": "Copié",
+      "copy": "Copier",
+      "fwd": {
+        "gmail1": "Dans Gmail, ouvrez Paramètres › Voir tous les paramètres › Transfert et POP/IMAP.",
+        "gmail2": "Choisissez Ajouter une adresse de transfert et collez l’adresse Resend.",
+        "gmail3": "Gmail envoie un code de confirmation à cette adresse. Il s’affiche ici, plus bas, en moins d’une minute.",
+        "gmail4": "Collez le code dans Gmail, puis choisissez « Transférer une copie du courrier entrant à » et gardez la copie de Gmail dans la boîte de réception.",
+        "ms1": "Dans Outlook sur le web, ouvrez Paramètres › Courrier › Transfert.",
+        "ms2": "Activez le transfert et collez l’adresse Resend.",
+        "ms3": "Cochez « Conserver une copie des messages transférés », puis enregistrez.",
+        "ms4": "Si le transfert est refusé, votre administrateur Microsoft 365 doit autoriser le transfert vers des adresses externes.",
+        "other1": "Dans les paramètres de votre messagerie, ajoutez une règle qui transfère une copie de chaque message à l’adresse Resend.",
+        "other2": "Gardez une copie dans la boîte aux lettres d’origine.",
+        "other3": "Envoyez-vous un e-mail à votre adresse habituelle et vérifiez qu’il apparaît ici comme dernier message.",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "Autre",
+        "title": "Transférez ici votre courrier d’assistance",
+        "body": "Gardez votre adresse habituelle. Faites transférer une copie de chaque message par son service de messagerie vers l’adresse Resend.",
+        "where": "Où se trouve votre courrier d’assistance",
+        "held": "Le transfert peut faire échouer la vérification de l’expéditeur pour du vrai courrier : un message légitime peut donc parfois atterrir dans Courrier retenu. Gmail ne transfère pas ce qu’il classe comme spam."
+      },
+      "key": {
+        "invalid": "Ce n’est pas une clé API Resend. Elle commence par re_.",
+        "title": "Collez votre clé API Resend",
+        "saved": "Clé enregistrée, se terminant par {hint}. Les clés Resend ne sont plus jamais affichées.",
+        "replace": "Remplacer",
+        "label": "Clé API",
+        "help": "Créez-en une dans Resend sous API Keys, avec un accès complet pour qu’Adminium puisse lire ce que Resend reçoit. Stockée chiffrée sur ce serveur.",
+        "save": "Enregistrer la clé"
+      },
+      "address": {
+        "invalid": "Ce n’est pas une simple adresse e-mail unique.",
+        "title": "Votre adresse Resend",
+        "waits": "Apparaît ici une fois la clé enregistrée.",
+        "copy": "Copier l’adresse Resend",
+        "change": "Modifier",
+        "label": "Adresse",
+        "help": "Dans Resend, ouvrez Emails › Receiving et copiez l’adresse qui se termine par .resend.app, ou une adresse d’un domaine que vous y avez configuré pour la réception.",
+        "save": "Enregistrer l’adresse",
+        "note": "Le courrier envoyé ici arrive dans Adminium. L’adresse appartient à votre compte Resend : Resend reçoit le courrier et le conserve 30 jours. Il n’y a aucun enregistrement DNS à ajouter."
+      },
+      "code": {
+        "title": "Le code de confirmation de Gmail est arrivé ici",
+        "copy": "Copier le code de confirmation",
+        "why": "Gmail l’envoie à la nouvelle adresse pour prouver que vous en êtes propriétaire. Cette adresse appartient à votre compte Resend et n’a pas de boîte de réception, donc Adminium affiche le code ici. Il est oublié dès que le courrier transféré arrive, ou après un jour."
+      },
+      "reader": {
+        "title": "Choisissez l’application qui le lit",
+        "waits": "Une fois la clé enregistrée.",
+        "label": "Lue par",
+        "note": "Tant qu’aucune application ne le lit, le courrier attend chez Resend. Il est lu à partir du moment où la clé est enregistrée : ce que Resend a reçu avant y reste."
+      },
+      "status": "Réception",
+      "waitsThere": "Rien n’est encore perdu : le courrier attend chez Resend pendant 30 jours.",
+      "window": {
+        "title": "Du courrier attend chez Resend, non lu, depuis des semaines",
+        "body": "Resend conserve le courrier reçu 30 jours. Le plus ancien courrier en attente disparaît après {at}. Choisissez une application pour le lire avant."
+      },
+      "remove": {
+        "title": "Retirer l’adresse Resend ?",
+        "stops1": "Adminium cesse de lire votre compte Resend et oublie sa clé.",
+        "stops2": "Adminium supprime le webhook qu’il a configuré dans Resend.",
+        "stops3": "Aucun nouveau courrier envoyé à {address} n’atteint une application.",
+        "stays1": "Resend conserve le courrier reçu, dans votre compte Resend, jusqu’à ce qu’il le supprime au bout de 30 jours.",
+        "stays2": "La clé reste valide dans Resend. Révoquez-la là-bas sous API Keys si rien d’autre ne l’utilise.",
+        "stays3": "Le transfert depuis votre adresse habituelle continue jusqu’à ce que vous le désactiviez là-bas.",
+        "confirm": "Retirer",
+        "action": "Retirer l’adresse Resend"
+      },
+      "title": "Adresse Resend",
+      "subtitle": "Une nouvelle adresse vers laquelle vous transférez du courrier. Resend le reçoit, et Adminium le lit à partir de là.",
+      "off": "Resend n’est pas disponible sur ce serveur.",
+      "removed": "Retirée. Adminium ne lit plus votre compte Resend.",
+      "removedHook": "Retirée, mais Resend n’a pas pu être invité à supprimer son webhook. Supprimez-le dans Resend sous Webhooks.",
+      "noAddress": "Adresse Resend pas encore indiquée"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

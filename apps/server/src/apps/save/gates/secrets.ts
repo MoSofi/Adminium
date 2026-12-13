@@ -39,6 +39,7 @@ import { FIGMA_TOKEN_SALT } from '../../../designer/figma/tokens.js';
 import { emailSecretKey } from '../../../email/config.js';
 import { mailboxSecretKey } from '../../../email/mailbox/guard.js';
 import { tokensOf } from '../../../email/mailbox/providers.js';
+import { resendKey } from '../../../email/resend/key.js';
 import { NOTICE_KEY_SALT } from '../../../email/notices/endpoints.js';
 import { DKIM_KEY_SALT } from '../../../email/sender/dkim-keys.js';
 import { storageCryptoFromSecret } from '../../../files/crypto.js';
@@ -83,6 +84,8 @@ export const SECRET_SOURCES = [
   'adminium_mailbox_apps.sealedSecret',
   'adminium_mailbox_sign_ins.verifierSealed',
   'adminium_mail_send_grants.sealedTokens',
+  'adminium_resend_accounts.sealedKey',
+  'adminium_resend_accounts.sealedWebhookSecret',
   'adminium_text_stop_list.phoneEncrypted',
   'adminium_inbound_events.sealedBody',
   'adminium_text_threads.phoneEncrypted',
@@ -370,6 +373,7 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   const link = opener(linkSealFromSecret(masterSecret).unseal);
   const smsAccount = opener(withKey(smsSecretKey(masterSecret)));
   const mailbox = opener(withKey(mailboxSecretKey(masterSecret)));
+  const resend = opener(withKey(resendKey(masterSecret)));
   const textStop = await ringOpener(meta, masterSecret, TEXT_STOP_PHONE_PURPOSE);
   const inboundBody = await ringOpener(meta, masterSecret, INBOUND_BODY_PURPOSE);
   const threadPhone = await ringOpener(meta, masterSecret, TEXT_THREAD_PHONE_PURPOSE);
@@ -478,6 +482,10 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
       list.add('the sign-in mail goes out through', tokens.refresh, 'opaque');
       if (tokens.access !== null) list.add('the sign-in mail goes out through', tokens.access, 'opaque');
     }
+  }
+  for (const row of await db.selectFrom('adminium_resend_accounts').select(['sealedKey', 'sealedWebhookSecret']).execute()) {
+    list.add('the Resend API key', resend(row.sealedKey), 'opaque');
+    if (row.sealedWebhookSecret !== null) list.add('the Resend webhook\'s signing secret', resend(row.sealedWebhookSecret), 'opaque');
   }
   for (const row of await db.selectFrom('adminium_text_stop_list').select(['phoneEncrypted']).execute()) {
     list.add('a number on the do-not-text list', textStop(row.phoneEncrypted), 'whole');

@@ -1224,6 +1224,10 @@
     "failingBody": "Adminium 已有十分鐘無法讀取 {address}。不會遺失任何郵件：郵件會留在信箱中，直到可以再次讀取。開啟該信箱查看原因。",
     "numberingBody": "郵件伺服器將 {address} 中的所有郵件重新編號，因此 Adminium 停止讀取，以免把舊郵件當成新郵件。開啟該信箱，選擇從哪裡繼續讀取。",
     "gapBody": "{address} 已超過一週沒有被讀取，且有郵件在等待。開啟該信箱，將郵件匯入，或從現在開始。",
+    "resendFailingTitle": "Resend 已停止交付郵件",
+    "resendWindowTitle": "郵件在 Resend 未讀等待",
+    "resendFailingBody": "Adminium 已有十分鐘無法讀取你的 Resend 帳戶。郵件會在 Resend 等待 30 天，因此目前沒有任何遺失。請開啟 Resend 帳戶查看原因。",
+    "resendWindowBody": "部分郵件已在 Resend 未讀等待三週。Resend 將收到的郵件保留 30 天，之後即消失。請選擇一個應用程式來讀取，或開啟 Resend 帳戶查看為何在等待。",
     "signedOutBody": "Adminium 用來讀取 {address} 的 {account} 的登入已結束。不會遺失任何內容：郵件會留在信箱中。請開啟該信箱，並以 {account} 重新登入。"
   },
   "sending": {

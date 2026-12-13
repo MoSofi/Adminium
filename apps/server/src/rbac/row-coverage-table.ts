@@ -360,6 +360,13 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   // --- /inbound
   'POST /api/v1/inbound/sms/:source/:token': noRows('A text message provider calling back: the event is stored once in meta; no source row is read.'),
   'POST /api/v1/inbound/mail/:source/:token': noRows('A mail provider handing over a received mail: its bytes are stored once in meta; no source row is read.'),
+  'GET /api/v1/mail/resend': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'POST /api/v1/mail/resend': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'PUT /api/v1/mail/resend/key': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'PUT /api/v1/mail/resend/address': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'PUT /api/v1/mail/resend/reader': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'POST /api/v1/mail/resend/webhook': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
+  'DELETE /api/v1/mail/resend': noRows('Settings → Mailboxes → Resend: the server\'s Resend account in meta, and Resend\'s API; no source row is read.'),
   // --- /sms
   'GET /api/v1/sms/setup': noRows('The server\'s text message account, as hints, and whether replies can arrive: kept in meta.'),
   'PUT /api/v1/sms/account': noRows('The server\'s text message provider key, kept encrypted in meta.'),

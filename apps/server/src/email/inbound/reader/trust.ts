@@ -16,6 +16,11 @@
  *     so neither can be told from the other);
  *   - for DMARC, aligned with the `From` this server read: the verdict's
  *     `header.from` names the same domain.
+ * A source that receives through a service's API rather than as mail (Resend)
+ * gets the service's own verdict, which the source itself writes as the
+ * stored mail's FIRST line (`X-Adminium-Resend-Auth`) after taking out any
+ * copy the mail carried: only line one is believed, and a second copy
+ * anywhere makes it `unknown`.
  * A source with no rule (a plain mailbox whose server writes no results, a
  * way in not yet proved) gives `unknown`. So does anything short of a clear
  * `pass` or `fail`.
@@ -53,6 +58,8 @@ export type MailTrustRule =
   | { kind: 'microsoft-365' }
   /** The topmost `Authentication-Results`, when its server ID is one of these. */
   | { kind: 'authentication-results'; authservIds: readonly string[] }
+  /** The first line a receiving service's source writes, `X-Adminium-Resend-Auth: spf=…; dkim=…; dmarc=…`, and only it. */
+  | { kind: 'resend-auth' }
   /** Nothing this server can believe: every mail is `unknown`. */
   | { kind: 'none' };
 
@@ -219,6 +226,26 @@ export interface TrustInput {
   rule: MailTrustRule;
 }
 
+/** The header a receiving service's source writes as the stored mail's first line. */
+export const SERVICE_AUTH_HEADER = 'x-adminium-resend-auth';
+
+/**
+ * The service's own DMARC verdict, from the first header line only. The
+ * service checked DMARC on the `From` it received, which is the one read here
+ * (a second reading of `From` already failed above).
+ */
+function serviceVerdict(headers: TrustInput['headers']): TrustVerdict {
+  const first = headers[0];
+  if (first?.name !== SERVICE_AUTH_HEADER) return { trust: 'unknown', why: 'no-results' };
+  if (headers.filter((one) => one.name === SERVICE_AUTH_HEADER).length > 1) return { trust: 'unknown', why: 'results-repeated' };
+  const dmarc = /(?:^|;)\s*dmarc=([a-z_]+)\s*(?:;|$)/u.exec(first.value.toLowerCase())?.[1];
+  if (dmarc === undefined) return { trust: 'unknown', why: 'dmarc-absent' };
+  if (dmarc === 'pass') return { trust: 'pass', why: 'dmarc-pass' };
+  if (dmarc === 'fail') return { trust: 'fail', why: 'dmarc-fail' };
+  if (dmarc === 'processing_failed') return { trust: 'unknown', why: 'dmarc-error' };
+  return { trust: 'unknown', why: 'dmarc-other' };
+}
+
 /** The verdict (see the header). */
 export function senderTrust(input: TrustInput): TrustVerdict {
   if (input.from === null) return { trust: 'fail', why: 'from-unreadable' };
@@ -226,6 +253,7 @@ export function senderTrust(input: TrustInput): TrustVerdict {
   if (parsed.length !== 1 || parsed[0] !== input.from.toLowerCase()) return { trust: 'fail', why: 'from-disagrees' };
   if (input.rule.kind === 'microsoft-365') return microsoftVerdict({ ...input, from: input.from });
   if (input.rule.kind === 'none') return { trust: 'unknown', why: 'no-rule' };
+  if (input.rule.kind === 'resend-auth') return serviceVerdict(input.headers);
 
   const trusted = new Set(input.rule.authservIds.map((one) => one.trim().toLowerCase()).filter((one) => one !== ''));
   const all = input.headers.filter((one) => one.name === 'authentication-results').map((one) => parseAuthResults(one.value));
