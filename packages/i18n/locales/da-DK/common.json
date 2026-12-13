@@ -1707,7 +1707,10 @@
       "mailMailbox": "En postkasse modtager ikke længere mail",
       "mailSending": "Mail sendes ikke længere via et login",
       "deskReplyUndelivered": "Et svar nåede ikke frem til kunden",
-      "deskMailHeld": "En mail er holdt tilbage i helpdesken"
+      "deskMailHeld": "En mail er holdt tilbage i helpdesken",
+      "deskAssigned": "En ticket er tildelt dig",
+      "deskAtRisk": "Et mål for en ticket er i fare",
+      "deskWeek": "Dit teams uge i helpdesken"
     }
   },
   "theme": {

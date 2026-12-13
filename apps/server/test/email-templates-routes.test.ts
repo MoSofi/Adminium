@@ -172,7 +172,7 @@ describe('email document routes', () => {
     // two payment emails, then `sign-up-confirm`, then `chat-reply`, then the two account mails, then `email-change-confirm`,
     // then `text-marketing-confirm`, then `person-link-confirm`, then `surface-invite`, then `board-email`, then the
     // help desk's reply and acknowledgement).
-    expect(body.counts).toEqual({ template: 176, campaign: 0, archived: 0 });
+    expect(body.counts).toEqual({ template: 240, campaign: 0, archived: 0 });
     const reset = body.items.filter((i) => i.key === 'password-reset');
     expect(reset).toHaveLength(8);
     expect(reset[0]?.locale).toBe('en_US');

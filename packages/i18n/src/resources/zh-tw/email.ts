@@ -1276,30 +1276,10 @@ export default {
     "bouncedBody": "客戶的郵件伺服器退回了這封郵件。工單已重新開啟。請核對地址，或透過其他方式聯絡客戶。",
     "failedBody": "無法寄出。工單已重新開啟，按下「重試」會寄出同一則回覆。",
     "hardBouncedBody": "未寄出：先前寄往該地址的郵件已被永久退回。工單已重新開啟。請透過其他方式與客戶核對地址。",
-    "replyName": "服務台回覆",
-    "replySubject": "回覆：{subject} [{code}]",
-    "replyPreheader": "{business} 已回覆您的請求 {code}。",
     "replyAbove": "請在此行上方輸入您的回覆",
-    "receivedName": "服務台：已收到請求",
-    "receivedSubject": "我們已收到您的請求 [{code}]",
-    "receivedPreheader": "{business} 已收到您的請求 {code}。",
-    "receivedHeading": "我們已收到您的請求",
-    "receivedBody": "感謝您聯絡 {business}。您的請求編號為 {code}，我們會盡快回覆。如需補充內容，請直接回覆此郵件。",
-    "receivedStored": "我們已收到您的請求，會盡快回覆。",
     "heldTitle": "有一封郵件等待處理",
     "heldOnTitle": "{code} 的一封郵件等待處理",
-    "heldBody": "它在進入工單之前被暫扣。開啟暫扣郵件查看，然後放行或攔截。",
-    "linkLabel": "查看您的請求"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "確認你傳送給 {business} 的請求",
-      "body": "你好：\n\n你向 {business} 傳送了一個請求。確認此電子郵件地址屬於你之後，請求才會開始處理。請開啟下方的連結，然後點按「確認」：\n\n{link}\n\n此連結僅可使用一次，有效期 24 小時。如果你沒有傳送過請求，請忽略這封郵件：不點按按鈕，什麼都不會發生。\n\n{business}"
-    },
-    "link": {
-      "subject": "你的請求 {code} 的新連結",
-      "body": "你好：\n\n這是你在 {business} 的請求 {code} 的新連結：\n\n{link}\n\n此連結 30 天內有效。先前寄給你的連結已無法再開啟此請求。如果你沒有申請新連結，可以忽略這封郵件。\n\n{business}"
-    }
+    "heldBody": "它在進入工單之前被暫扣。開啟暫扣郵件查看，然後放行或攔截。"
   },
   "scanner": {
     "downTitle": "檔案正在未經惡意軟體掃描就被儲存",
@@ -1307,5 +1287,161 @@ export default {
     "foundTitle": "已移除一個檔案：惡意軟體掃描器在其中發現了問題",
     "foundBody": "掃描器沒有回應期間，「{name}」被標記為未掃描後儲存。現在掃描後發現其中含有 {finding}，因此已將其移除。",
     "foundBodyUnnamed": "掃描器沒有回應期間，「{name}」被標記為未掃描後儲存。現在掃描後在其中發現了問題，因此已將其移除。"
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\n您收到這封郵件的原因：{why}",
+      "replyHint": "回覆這封郵件，您的回覆會直接進入您的請求。",
+      "see": "查看此請求",
+      "personal": "這是您的個人連結。任何擁有這封郵件的人都能開啟它，請勿轉寄。"
+    },
+    "confirm": {
+      "name": "客服中心：確認請求",
+      "subject": "請為請求 {code} 確認您的地址",
+      "preheader": "確認您的地址後，您的請求就會送達 {business}。",
+      "heading": "確認您的地址",
+      "sent": "有人透過我們的網站，用這個地址向 {business} 送出了一個請求。",
+      "held": "在您確認是您本人之前，我們會暫留請求 {code}。在此之前沒有人會處理它。",
+      "button": "確認並送出我的請求",
+      "again": "這會開啟我們網站上的一個頁面，請在頁面上按「確認我的請求」。此連結只能使用一次，24 小時內有效。",
+      "ignore": "如果不是您本人，請忽略這封郵件。該請求不會送出。",
+      "why": "有人在 {business} 的說明網站上填寫了這個地址。"
+    },
+    "ask": {
+      "name": "客服中心：請確認您的地址",
+      "subject": "{business}：請確認您的地址",
+      "preheader": "確認後，{business} 才能寄郵件給您。",
+      "heading": "請確認您的地址",
+      "chat": "您在聊天中聯絡了 {business}，並留下了這個地址。確認後，我們就能透過郵件告訴您請求的進度。",
+      "wrote": "您曾從這個地址寫信給 {business}。確認這是您的地址後，我們就能透過郵件告訴您請求的進度。",
+      "button": "確認我的地址",
+      "again": "這會開啟我們網站上的一個頁面，請在頁面上再按一次「確認」。此連結只能使用一次，24 小時內有效。",
+      "ignoreChat": "如果您沒有和我們聊天，請忽略這封郵件。",
+      "ignoreWrote": "如果您沒有寫信給我們，請忽略這封郵件。",
+      "why": "有人把這個地址提供給了 {business}，我們在寄信之前先請您確認。"
+    },
+    "link": {
+      "name": "客服中心：請求的新連結",
+      "subject": "您的請求 {code} 的新連結",
+      "preheader": "30 天內有效。",
+      "heading": "您的請求的新連結",
+      "body": "這是您在 {business} 的請求 {code} 的新連結，30 天內有效。我們之前寄給您的連結已無法再開啟它。",
+      "ignore": "如果您沒有申請新連結，可以忽略這封郵件。",
+      "why": "有人申請了此請求的新連結。"
+    },
+    "received": {
+      "name": "客服中心：已收到請求",
+      "subject": "{business}：我們已收到您的請求 {code}",
+      "preheader": "您的請求有一個編號，請保留以備後用。",
+      "heading": "我們已收到您的請求",
+      "body": "您的請求編號為 {code}。{business} 會盡快回覆您。",
+      "why": "您向 {business} 送出了一個請求。",
+      "stored": "我們已收到您的請求，會盡快回覆。"
+    },
+    "reply": {
+      "name": "客服中心回覆",
+      "subject": "回覆：{subject} [{code}]",
+      "preheader": "{business} 回覆了您的請求 {code}。",
+      "author": "{agent}，{business}",
+      "why": "您在 {business} 有一個尚未關閉的請求。"
+    },
+    "solved": {
+      "name": "客服中心：請求已解決",
+      "subject": "{business}：您的請求 {code} 已解決",
+      "preheader": "如果沒有解決，請回覆，我們會繼續處理。",
+      "heading": "您的請求已解決",
+      "body": "我們已將請求 {code} 標記為已解決。",
+      "again": "如果沒有解決，請回覆，我們會繼續處理。",
+      "days": "如果您在 {days} 天後再寫信給我們，我們會建立一個新請求，並將它與此請求連結。",
+      "why": "您在 {business} 有一個請求。",
+      "stored": "我們已將您的請求標記為已解決。"
+    },
+    "survey": {
+      "name": "客服中心：我們幫到您了嗎？",
+      "subject": "{business}：關於 {code}，我們幫到您了嗎？",
+      "preheader": "關於您的請求的一個問題。",
+      "heading": "我們幫到您了嗎？",
+      "question": "我們解決了您的請求 {code} 嗎？",
+      "yes": "是",
+      "no": "否",
+      "page": "每個回答都會開啟我們網站上的一個頁面。在您按下該頁面上的按鈕之前，不會儲存任何內容。",
+      "why": "我們只問一次，在請求解決 24 小時後。",
+      "stored": "我們詢問了是否解決了您的請求。"
+    },
+    "followUp": {
+      "name": "客服中心：已建立後續請求",
+      "subject": "{business}：我們已建立後續請求 {code}",
+      "preheader": "您先前的請求 {earlier} 已關閉。",
+      "heading": "我們已建立後續請求",
+      "body": "您先前的請求 {earlier} 已經關閉，因此我們把您的新訊息放入了請求 {code}。",
+      "there": "{business} 會在那裡回覆您。團隊也能看到您先前的請求。",
+      "why": "您就一個已關閉的請求寫信給 {business}。",
+      "stored": "由於您先前的請求已關閉，我們為您的訊息建立了此請求。"
+    },
+    "cc": {
+      "name": "客服中心：寄給副本收件人的副本",
+      "subject": "來自 {business} 的訊息（{code}）",
+      "preheader": "您是 {business} 某個請求的副本收件人。",
+      "copied": "您是此請求的副本收件人。從現在起，您會收到它的新訊息。先前的訊息不會分享。",
+      "added": "{business} 將您加入了此請求的副本。從現在起，您會收到它的新訊息。先前的訊息不會分享。",
+      "held": "如果您回覆，{business} 的工作人員會先閱讀您的回覆，再將它加入。如果不想再收到這些郵件，請回覆告訴我們。",
+      "why": "這個地址是 {business} 某個請求的副本收件人。"
+    },
+    "week": {
+      "name": "客服中心：團隊的一週",
+      "subject": "{business}：您團隊的一週，{from} 至 {to}",
+      "preheader": "建立 {created}，解決 {solved}。",
+      "heading": "您團隊的一週",
+      "span": "{from} 至 {to}",
+      "created": "建立",
+      "solved": "已解決",
+      "met": "達成目標",
+      "same": "團隊中每個人收到的這份簡報都相同，其中沒有任何個人的數據。",
+      "why": "您是 {business} 客服中心某個團隊的成員。您可以在通知設定中關閉此簡報。"
+    },
+    "hours": {
+      "span": "{from}至{to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "我們的回覆時間為{when}（{zone}）。",
+      "allDay": "全天"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} 已指派給您"
+    },
+    "line": {
+      "priority": "優先順序：{value}",
+      "team": "團隊：{value}",
+      "inbox": "收件匣：{value}",
+      "created": "建立時間：{value}",
+      "due": "截止：{value}"
+    },
+    "noWords": "這裡不包含客戶所寫的內容。請開啟工單查看。",
+    "atRisk": {
+      "titleNoDue": "目標有風險：{code}，{clock}",
+      "title": "目標有風險：{code}，{clock}截止於 {when}",
+      "reason": "目標 {target}，還剩 {left}。",
+      "why": "當目標只剩 {share} 時，我們會傳送此通知。目標只計算客服中心的工作時間。"
+    },
+    "week": {
+      "noTargets": "本週沒有目標計時結束。",
+      "metLine": "{of} 個目標中達成 {met} 個，{pct}。",
+      "ratings": "評價：本週 {answers} 個回答，{pct} 表示我們幫到了他們。",
+      "ratingsFew": "評價：本週 {answers} 個回答。回答達到 {floor} 個時才顯示比例。",
+      "team": "{name}：建立 {created}，解決 {solved}，{of} 個目標中達成 {met} 個"
+    },
+    "priority": {
+      "low": "低",
+      "high": "高",
+      "urgent": "緊急",
+      "normal": "一般"
+    },
+    "clock": {
+      "first": "首次回覆",
+      "next": "下一次回覆",
+      "resolution": "解決"
+    }
   }
 } as const;

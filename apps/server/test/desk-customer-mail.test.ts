@@ -169,13 +169,18 @@ for (const [dialect, available] of LEGS) {
       expect(queued).toHaveLength(1);
       const sent = await delivered(queued[0]!);
       expect(sent.to).toBe('pia0003@guest.example');
-      expect(sent.subject).toMatch(/^Bestätigen Sie Ihre Anfrage an /);
+      expect(sent.subject).toMatch(/^Bestätigen Sie Ihre Adresse für die Anfrage /);
       expect(sent.autoSubmitted).toBe(true);
       expect(sent.messageId).toMatch(/^<edm\.[a-z0-9]+@hearth\.example>$/);
       expect(sent.from).toContain('desk@hearth.example');
       // Nothing of the request: the address is a stranger's typing until it is pressed.
-      expect(sent.text).not.toContain('lid');
-      expect(sent.html).not.toContain('lid');
+      for (const words of ['The lid is loose', 'kettle']) {
+        expect(sent.subject).not.toContain(words);
+        expect(sent.text).not.toContain(words);
+        expect(sent.html).not.toContain(words);
+      }
+      // It names the request by its code, which is the desk's and not the guest's words.
+      expect(sent.subject).toContain(made.code ?? '');
       expect(sent.html).toContain(`<a href="${ORIGIN}`);
       const token = linkIn(sent.text, '/confirm');
       expect(await mail.links.takeConfirm(async () => desk, { keyId, token, at: clock })).toBe('confirmed');
@@ -193,7 +198,7 @@ for (const [dialect, available] of LEGS) {
       await door.confirmAgain(desk, 'mail-form-0000-0004', keyId);
       expect(queued.at(-1)!.id).not.toBe(first.id);
       const sent = await delivered(queued.at(-1)!);
-      expect(sent.subject).toMatch(/^Confirm your request to /);
+      expect(sent.subject).toMatch(/^Confirm your address for request /);
       expect(sent.text).toContain('24 hours');
     });
 

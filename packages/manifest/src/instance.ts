@@ -69,6 +69,14 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'board-email',
   'desk-reply',
   'desk-received',
+  'desk-confirm',
+  'desk-confirm-ask',
+  'desk-link',
+  'desk-solved',
+  'desk-survey',
+  'desk-follow-up',
+  'desk-cc',
+  'desk-week',
 ] as const;
 
 /**

@@ -1276,30 +1276,10 @@ export default {
     "bouncedBody": "Poštovní server zákazníka ji vrátil. Požadavek je znovu otevřený. Ověřte adresu, nebo zákazníka kontaktujte jinak.",
     "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď.",
     "hardBouncedBody": "Nebyla odeslána: dřívější e-mail na tuto adresu se natrvalo vrátil. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
-    "replyName": "Odpověď podpory",
-    "replySubject": "Re: {subject} [{code}]",
-    "replyPreheader": "{business} odpověděl(a) na váš požadavek {code}.",
     "replyAbove": "Odpověď prosím napište nad tento řádek",
-    "receivedName": "Podpora: požadavek přijat",
-    "receivedSubject": "Váš požadavek jsme přijali [{code}]",
-    "receivedPreheader": "{business} přijal(a) váš požadavek {code}.",
-    "receivedHeading": "Váš požadavek jsme přijali",
-    "receivedBody": "Děkujeme, že jste napsali {business}. Váš požadavek má číslo {code} a odpovíme na něj co nejdříve. Chcete-li něco doplnit, odpovězte na tento e-mail.",
-    "receivedStored": "Váš požadavek jsme přijali a odpovíme na něj co nejdříve.",
     "heldTitle": "E-mail čeká na člověka",
     "heldOnTitle": "E-mail k {code} čeká na člověka",
-    "heldBody": "Byl zadržen dřív, než se dostal k tiketu. Otevřete zadrženou poštu, přečtěte si ho a pak ho propusťte, nebo zablokujte.",
-    "linkLabel": "Zobrazit váš požadavek"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "Potvrďte svůj požadavek pro {business}",
-      "body": "Dobrý den,\n\nposlali jste požadavek pro {business}. Začneme se mu věnovat, jakmile potvrdíte, že tato adresa patří vám. Otevřete odkaz a stiskněte Potvrdit:\n\n{link}\n\nOdkaz funguje jednou, po dobu 24 hodin. Pokud jste žádný požadavek neposlali, tento e-mail ignorujte: bez stisknutí tlačítka se nic nestane.\n\n{business}"
-    },
-    "link": {
-      "subject": "Nový odkaz na váš požadavek {code}",
-      "body": "Dobrý den,\n\nposíláme nový odkaz na váš požadavek {code} pro {business}:\n\n{link}\n\nFunguje 30 dní. Dříve zaslané odkazy už požadavek neotevřou. Pokud jste o nový odkaz nežádali, můžete tento e-mail ignorovat.\n\n{business}"
-    }
+    "heldBody": "Byl zadržen dřív, než se dostal k tiketu. Otevřete zadrženou poštu, přečtěte si ho a pak ho propusťte, nebo zablokujte."
   },
   "scanner": {
     "downTitle": "Soubory se ukládají bez kontroly malwaru",
@@ -1307,5 +1287,161 @@ export default {
     "foundTitle": "Soubor byl odstraněn: skener malwaru v něm něco našel",
     "foundBody": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a obsahoval {finding}, proto byl odstraněn.",
     "foundBodyUnnamed": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a něco se v něm našlo, proto byl odstraněn."
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\nProč vám tento e-mail přišel: {why}",
+      "replyHint": "Odpovězte na tento e-mail a vaše odpověď půjde rovnou k vašemu požadavku.",
+      "see": "Zobrazit tento požadavek",
+      "personal": "Toto je váš osobní odkaz. Otevřít ho může každý, kdo má tento e-mail, proto ho prosím nepřeposílejte."
+    },
+    "confirm": {
+      "name": "Helpdesk: potvrzení požadavku",
+      "subject": "Potvrďte svou adresu pro požadavek {code}",
+      "preheader": "Potvrďte svou adresu a váš požadavek dorazí k {business}.",
+      "heading": "Potvrďte svou adresu",
+      "sent": "Z našeho webu byl s touto adresou odeslán požadavek pro {business}.",
+      "held": "Požadavek {code} podržíme, dokud nepotvrdíte, že jste to vy. Do té doby na něm nikdo nepracuje.",
+      "button": "Potvrdit a odeslat můj požadavek",
+      "again": "Otevře se stránka na našem webu, kde stisknete „Potvrdit můj požadavek“. Odkaz funguje jednou, po dobu 24 hodin.",
+      "ignore": "Pokud jste to nebyli vy, tento e-mail ignorujte. Požadavek se neodešle.",
+      "why": "Někdo zadal tuto adresu na stránce nápovědy {business}."
+    },
+    "ask": {
+      "name": "Helpdesk: potvrďte prosím svou adresu",
+      "subject": "{business}: potvrďte prosím svou adresu",
+      "preheader": "Potvrďte ji, aby vám {business} mohl psát.",
+      "heading": "Potvrďte prosím svou adresu",
+      "chat": "Chatovali jste s {business} a dali nám tuto adresu. Potvrďte ji a budeme vám moci psát o vašem požadavku.",
+      "wrote": "Napsali jste {business} z této adresy. Potvrďte, že je vaše, a budeme vám moci psát o vašem požadavku.",
+      "button": "Potvrdit mou adresu",
+      "again": "Otevře se stránka na našem webu, kde ještě jednou stisknete Potvrdit. Odkaz funguje jednou, po dobu 24 hodin.",
+      "ignoreChat": "Pokud jste s námi nechatovali, tento e-mail ignorujte.",
+      "ignoreWrote": "Pokud jste nám nepsali, tento e-mail ignorujte.",
+      "why": "Někdo dal tuto adresu {business} a my se ptáme, než na ni napíšeme."
+    },
+    "link": {
+      "name": "Helpdesk: nový odkaz na požadavek",
+      "subject": "Nový odkaz na váš požadavek {code}",
+      "preheader": "Funguje 30 dní.",
+      "heading": "Nový odkaz na váš požadavek",
+      "body": "Zde je nový odkaz na váš požadavek {code} u {business}. Funguje 30 dní. Odkazy, které jsme vám poslali dříve, ho už neotevřou.",
+      "ignore": "Pokud jste o nový odkaz nežádali, můžete tento e-mail ignorovat.",
+      "why": "Někdo požádal o nový odkaz na tento požadavek."
+    },
+    "received": {
+      "name": "Helpdesk: požadavek přijat",
+      "subject": "{business}: váš požadavek {code} jsme přijali",
+      "preheader": "Váš požadavek má číslo. Uschovejte si ho.",
+      "heading": "Váš požadavek jsme přijali",
+      "body": "Váš požadavek má číslo {code}. {business} odpoví, jakmile to bude možné.",
+      "why": "Odeslali jste požadavek {business}.",
+      "stored": "Váš požadavek jsme přijali a odpovíme, jakmile to bude možné."
+    },
+    "reply": {
+      "name": "Odpověď helpdesku",
+      "subject": "Re: {subject} [{code}]",
+      "preheader": "{business} odpověděl na váš požadavek {code}.",
+      "author": "{agent}, {business}",
+      "why": "Máte otevřený požadavek u {business}."
+    },
+    "solved": {
+      "name": "Helpdesk: požadavek vyřešen",
+      "subject": "{business}: váš požadavek {code} je vyřešen",
+      "preheader": "Pokud není, odpovězte a znovu se mu budeme věnovat.",
+      "heading": "Váš požadavek je vyřešen",
+      "body": "Požadavek {code} jsme označili jako vyřešený.",
+      "again": "Pokud vyřešen není, odpovězte a znovu se mu budeme věnovat.",
+      "days": "Pokud nám napíšete po {days} dnech, založíme nový požadavek a propojíme ho s tímto.",
+      "why": "Máte požadavek u {business}.",
+      "stored": "Váš požadavek jsme označili jako vyřešený."
+    },
+    "survey": {
+      "name": "Helpdesk: pomohli jsme?",
+      "subject": "{business}: pomohli jsme s {code}?",
+      "preheader": "Jedna otázka k vašemu požadavku.",
+      "heading": "Pomohli jsme?",
+      "question": "Vyřešili jsme váš požadavek {code}?",
+      "yes": "Ano",
+      "no": "Ne",
+      "page": "Každá odpověď otevře stránku na našem webu. Nic se neuloží, dokud tam nestisknete tlačítko.",
+      "why": "Ptáme se jednou, 24 hodin po vyřešení požadavku.",
+      "stored": "Zeptali jsme se, zda jsme váš požadavek vyřešili."
+    },
+    "followUp": {
+      "name": "Helpdesk: založen navazující požadavek",
+      "subject": "{business}: založili jsme navazující požadavek {code}",
+      "preheader": "Váš dřívější požadavek {earlier} byl uzavřen.",
+      "heading": "Založili jsme navazující požadavek",
+      "body": "Váš dřívější požadavek {earlier} už byl uzavřen, proto jsme vaši novou zprávu vložili do požadavku {code}.",
+      "there": "{business} vám odpoví tam. Tým vidí i váš dřívější požadavek.",
+      "why": "Napsali jste {business} k požadavku, který byl uzavřen.",
+      "stored": "Pro vaši zprávu jsme založili tento požadavek, protože váš dřívější požadavek byl uzavřen."
+    },
+    "cc": {
+      "name": "Helpdesk: kopie pro osobu v kopii",
+      "subject": "Zpráva od {business} ({code})",
+      "preheader": "Jste v kopii požadavku u {business}.",
+      "copied": "Jste v kopii tohoto požadavku. Od této chvíle dostáváte jeho nové zprávy. Dřívější zprávy se nesdílejí.",
+      "added": "{business} vás přidal do kopie tohoto požadavku. Od této chvíle dostáváte jeho nové zprávy. Dřívější zprávy se nesdílejí.",
+      "held": "Pokud odpovíte, někdo z {business} vaši odpověď přečte, než ji přidá. Pokud už tyto e-maily nechcete dostávat, odpovězte a řekněte nám to.",
+      "why": "Tato adresa je v kopii jednoho požadavku u {business}."
+    },
+    "week": {
+      "name": "Helpdesk: týden týmu",
+      "subject": "{business}: týden vašeho týmu, {from} až {to}",
+      "preheader": "Vytvořeno {created}, vyřešeno {solved}.",
+      "heading": "Týden vašeho týmu",
+      "span": "{from} až {to}",
+      "created": "Vytvořeno",
+      "solved": "Vyřešeno",
+      "met": "Splněné cíle",
+      "same": "Tato zpráva je pro všechny v týmu stejná. Neobsahuje žádná čísla o jednotlivých lidech.",
+      "why": "Jste v týmu helpdesku {business}. Tuto zprávu můžete vypnout v nastavení oznámení."
+    },
+    "hours": {
+      "span": "{from} až {to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "Odpovídáme {when}, {zone}.",
+      "allDay": "celý den"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} je přidělen vám"
+    },
+    "line": {
+      "priority": "Priorita: {value}",
+      "team": "Tým: {value}",
+      "inbox": "Schránka: {value}",
+      "created": "Vytvořeno: {value}",
+      "due": "Termín: {value}"
+    },
+    "noWords": "Není zde, co zákazník napsal. Otevřete tiket a přečtěte si to.",
+    "atRisk": {
+      "titleNoDue": "Cíl v ohrožení: {code}, {clock}",
+      "title": "Cíl v ohrožení: {code}, {clock} do {when}",
+      "reason": "Zbývá {left} z cíle {target}.",
+      "why": "Posíláme to, když zbývá {share} cíle. Cíle počítají jen pracovní dobu helpdesku."
+    },
+    "week": {
+      "noTargets": "Tento týden se nezastavily žádné hodiny cíle.",
+      "metLine": "Splněno {met} z {of} cílů, {pct}.",
+      "ratings": "Hodnocení: tento týden {answers} odpovědí, {pct} uvedlo, že jsme pomohli.",
+      "ratingsFew": "Hodnocení: tento týden {answers} odpovědí. Podíl se ukazuje od {floor} odpovědí.",
+      "team": "{name}: vytvořeno {created}, vyřešeno {solved}, splněno {met} z {of} cílů"
+    },
+    "priority": {
+      "low": "Nízká",
+      "high": "Vysoká",
+      "urgent": "Naléhavá",
+      "normal": "Běžná"
+    },
+    "clock": {
+      "first": "první odpověď",
+      "next": "další odpověď",
+      "resolution": "vyřešení"
+    }
   }
 } as const;

@@ -1276,30 +1276,10 @@ export default {
     "bouncedBody": "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way.",
     "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply.",
     "hardBouncedBody": "It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way.",
-    "replyName": "Help desk reply",
-    "replySubject": "Re: {subject} [{code}]",
-    "replyPreheader": "{business} answered your request {code}.",
     "replyAbove": "Please type your reply above this line",
-    "receivedName": "Help desk: request received",
-    "receivedSubject": "We received your request [{code}]",
-    "receivedPreheader": "{business} received your request {code}.",
-    "receivedHeading": "We received your request",
-    "receivedBody": "Thank you for writing to {business}. Your request has the number {code}, and we will answer it as soon as we can. To add something, reply to this e-mail.",
-    "receivedStored": "We received your request and will answer it as soon as we can.",
     "heldTitle": "A mail is waiting for a person",
     "heldOnTitle": "A mail on {code} is waiting for a person",
-    "heldBody": "It was held before it reached a ticket. Open held mail to read it, then release it or block it.",
-    "linkLabel": "See your request"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "Confirm your request to {business}",
-      "body": "Hello,\n\nYou sent a request to {business}. It starts once you confirm that this address is yours. Open the link, then press Confirm:\n\n{link}\n\nThe link works once, for 24 hours. If you didn’t send a request, ignore this email: nothing happens unless the button is pressed.\n\n{business}"
-    },
-    "link": {
-      "subject": "A new link to your request {code}",
-      "body": "Hello,\n\nHere is a new link to your request {code} at {business}:\n\n{link}\n\nIt works for 30 days. Links sent to you before no longer open it. If you didn’t ask for a new link, you can ignore this email.\n\n{business}"
-    }
+    "heldBody": "It was held before it reached a ticket. Open held mail to read it, then release it or block it."
   },
   "scanner": {
     "downTitle": "Files are being kept without a malware scan",
@@ -1307,5 +1287,161 @@ export default {
     "foundTitle": "A file was removed: the malware scanner found something in it",
     "foundBody": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, it was found to hold {finding}, so it was removed.",
     "foundBodyUnnamed": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, something was found in it, so it was removed."
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\nWhy you got this: {why}",
+      "replyHint": "Reply to this email and it goes straight to your request.",
+      "see": "See this request",
+      "personal": "This is your personal link. Anyone who has this email can open it, so please don’t forward it."
+    },
+    "confirm": {
+      "name": "Help desk: confirm a request",
+      "subject": "Confirm your address for request {code}",
+      "preheader": "Confirm your address, and your request reaches {business}.",
+      "heading": "Confirm your address",
+      "sent": "A request was sent to {business} from our website with this address.",
+      "held": "We hold request {code} until you confirm it’s you. Nobody works on it before then.",
+      "button": "Confirm and send my request",
+      "again": "This opens a page on our site, where you press “Confirm my request”. The link works once, for 24 hours.",
+      "ignore": "If this wasn’t you, ignore this email. The request won’t be sent.",
+      "why": "Someone entered this address on the help site of {business}."
+    },
+    "ask": {
+      "name": "Help desk: please confirm your address",
+      "subject": "{business}: please confirm your address",
+      "preheader": "Confirm it so {business} can email you.",
+      "heading": "Please confirm your address",
+      "chat": "You chatted with {business} and gave us this address. Confirm it, and we can email you about your request.",
+      "wrote": "You wrote to {business} from this address. Confirm it’s yours, and we can email you about your request.",
+      "button": "Confirm my address",
+      "again": "This opens a page on our site, where you press Confirm once more. The link works once, for 24 hours.",
+      "ignoreChat": "If you didn’t chat with us, ignore this email.",
+      "ignoreWrote": "If you didn’t write to us, ignore this email.",
+      "why": "Someone gave this address to {business}, and we ask before we email it."
+    },
+    "link": {
+      "name": "Help desk: a new link to a request",
+      "subject": "A new link to your request {code}",
+      "preheader": "It works for 30 days.",
+      "heading": "A new link to your request",
+      "body": "Here is a new link to your request {code} with {business}. It works for 30 days. Links we sent you before no longer open it.",
+      "ignore": "If you didn’t ask for a new link, you can ignore this email.",
+      "why": "Someone asked for a new link to this request."
+    },
+    "received": {
+      "name": "Help desk: request received",
+      "subject": "{business}: we got your request {code}",
+      "preheader": "Your request has a code. Keep it for later.",
+      "heading": "We got your request",
+      "body": "Your request is {code}. {business} will reply as soon as we can.",
+      "why": "You sent a request to {business}.",
+      "stored": "We got your request and will reply as soon as we can."
+    },
+    "reply": {
+      "name": "Help desk reply",
+      "subject": "Re: {subject} [{code}]",
+      "preheader": "{business} answered your request {code}.",
+      "author": "{agent}, {business}",
+      "why": "You have an open request with {business}."
+    },
+    "solved": {
+      "name": "Help desk: request solved",
+      "subject": "{business}: your request {code} is solved",
+      "preheader": "Reply if it isn’t, and we’ll pick it up again.",
+      "heading": "Your request is solved",
+      "body": "We’ve marked request {code} as solved.",
+      "again": "Reply if it isn’t, and we’ll pick it up again.",
+      "days": "If you write to us after {days} days, we’ll open a new request and link it to this one.",
+      "why": "You have a request with {business}.",
+      "stored": "We marked your request as solved."
+    },
+    "survey": {
+      "name": "Help desk: did we help?",
+      "subject": "{business}: did we help with {code}?",
+      "preheader": "One question about your request.",
+      "heading": "Did we help?",
+      "question": "Did we solve your request {code}?",
+      "yes": "Yes",
+      "no": "No",
+      "page": "Each answer opens a page on our site. Nothing is saved until you press the button there.",
+      "why": "We ask once, 24 hours after a request is solved.",
+      "stored": "We asked whether we solved your request."
+    },
+    "followUp": {
+      "name": "Help desk: follow-up opened",
+      "subject": "{business}: we’ve opened follow-up request {code}",
+      "preheader": "Your earlier request {earlier} was closed.",
+      "heading": "We’ve opened a follow-up",
+      "body": "Your earlier request {earlier} was already closed, so we’ve put your new message in request {code}.",
+      "there": "{business} will reply there. The team can see your earlier request too.",
+      "why": "You wrote to {business} about a request that was closed.",
+      "stored": "We opened this request for your message, because your earlier request was closed."
+    },
+    "cc": {
+      "name": "Help desk: a copy to a Cc",
+      "subject": "A message from {business} ({code})",
+      "preheader": "You’re copied on a request with {business}.",
+      "copied": "You were copied on this request. You get new messages on it from here on. Earlier messages are not shared.",
+      "added": "{business} copied you in on this request. You get new messages on it from here on. Earlier messages are not shared.",
+      "held": "If you reply, a person at {business} reads it before it’s added. To stop getting these, reply and tell us.",
+      "why": "This address is a copy on one request with {business}."
+    },
+    "week": {
+      "name": "Help desk: the team’s week",
+      "subject": "{business}: your team’s week, {from} to {to}",
+      "preheader": "{created} created, {solved} solved.",
+      "heading": "Your team’s week",
+      "span": "{from} to {to}",
+      "created": "Created",
+      "solved": "Solved",
+      "met": "Targets met",
+      "same": "This note is the same for everyone on the team. It has no figures about individual people.",
+      "why": "You’re on a team at the help desk of {business}. You can turn this note off in your notification settings."
+    },
+    "hours": {
+      "span": "{from} to {to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "We answer {when}, {zone}.",
+      "allDay": "all day"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} is assigned to you"
+    },
+    "line": {
+      "priority": "Priority: {value}",
+      "team": "Team: {value}",
+      "inbox": "Inbox: {value}",
+      "created": "Created: {value}",
+      "due": "Due: {value}"
+    },
+    "noWords": "This doesn’t include what the customer wrote. Open the ticket to read it.",
+    "atRisk": {
+      "titleNoDue": "Target at risk: {code}, {clock}",
+      "title": "Target at risk: {code}, {clock} due {when}",
+      "reason": "{left} left of a {target} target.",
+      "why": "We send this when {share} of a target is left. Targets count the desk’s working hours only."
+    },
+    "week": {
+      "noTargets": "No target clock stopped this week.",
+      "metLine": "{met} of {of} targets met, {pct}.",
+      "ratings": "Ratings: {answers} answers this week, {pct} said we helped.",
+      "ratingsFew": "Ratings: {answers} answers this week. A share is shown from {floor} answers.",
+      "team": "{name}: {created} created, {solved} solved, {met} of {of} targets met"
+    },
+    "priority": {
+      "low": "Low",
+      "high": "High",
+      "urgent": "Urgent",
+      "normal": "Normal"
+    },
+    "clock": {
+      "first": "first reply",
+      "next": "next reply",
+      "resolution": "resolution"
+    }
   }
 } as const;

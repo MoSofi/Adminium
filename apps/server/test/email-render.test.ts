@@ -13,7 +13,9 @@
  * `createServerI18n` path is asserted separately, and behaviourally, by the
  * override test below.
  */
-import { DESK_RECEIVED_TEMPLATE_KEY, DESK_REPLY_TEMPLATE_KEY } from '../src/desk/mail/send.js';
+import { DESK_CONFIRM_ASK_MAIL_KEY, DESK_CONFIRM_MAIL_KEY, DESK_LINK_MAIL_KEY } from '../src/desk/mail/customer-mail.js';
+import { DESK_CC_TEMPLATE_KEY, DESK_FOLLOW_UP_TEMPLATE_KEY, DESK_RECEIVED_TEMPLATE_KEY, DESK_REPLY_TEMPLATE_KEY, DESK_SOLVED_TEMPLATE_KEY, DESK_SURVEY_TEMPLATE_KEY } from '../src/desk/mail/send.js';
+import { DESK_WEEK_TEMPLATE_KEY } from '../src/desk/notices.js';
 import BetterSqlite3 from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import {
@@ -36,7 +38,7 @@ import {
   translatorForLocale,
   type BuiltinEmailTemplate,
 } from '../src/email/builtins.js';
-import { renderEmail } from '../src/email/render.js';
+import { DARK_MAIL_COLOURS, DARK_MAIL_STYLE, renderEmail } from '../src/email/render.js';
 import {
   BOARD_EMAIL_TEMPLATE_KEY,
   DOCUMENT_READY_TEMPLATE_KEY,
@@ -138,6 +140,28 @@ describe('renderEmail — direction', () => {
     expect(ltr.html).toContain('<html lang="en-US" dir="ltr">');
     expect(ltr.html).toContain('text-align:left;');
     expect(ltr.html).not.toContain('text-align:right;');
+  });
+});
+
+describe('renderEmail — the server’s own mail in a dark mail client', () => {
+  it('carries a dark stylesheet keyed to its own inline colours; a template a person built keeps one palette', () => {
+    const own = renderEmail({ document: builtin('password-reset'), locale: 'en_US', vars: RESET_VARS, dir: 'ltr', serverMail: true });
+    expect(own.html).toContain('<meta name="color-scheme" content="light dark">');
+    expect(own.html).toContain(DARK_MAIL_STYLE);
+    expect(own.html).toContain('<body class="adm-mail"');
+    expect(own.html).toContain('class="adm-mail-card"');
+    // Every light colour the renderer writes has its dark one.
+    for (const { light, dark } of DARK_MAIL_COLOURS) {
+      expect(DARK_MAIL_STYLE).toContain(light);
+      expect(DARK_MAIL_STYLE).toContain(dark);
+    }
+    // Outlook on Windows reads a button's padding from its own property.
+    expect(own.html).toContain('mso-padding-alt:12px 24px;');
+    // The plain text is the same either way.
+    const plain = renderEmail({ document: builtin('password-reset'), locale: 'en_US', vars: RESET_VARS, dir: 'ltr' });
+    expect(plain.text).toBe(own.text);
+    expect(plain.html).not.toContain('prefers-color-scheme');
+    expect(plain.html).not.toContain('adm-mail');
   });
 });
 
@@ -472,6 +496,14 @@ describe('built-in coverage', () => {
         BOARD_EMAIL_TEMPLATE_KEY,
         DESK_REPLY_TEMPLATE_KEY,
         DESK_RECEIVED_TEMPLATE_KEY,
+        DESK_CC_TEMPLATE_KEY,
+        DESK_FOLLOW_UP_TEMPLATE_KEY,
+        DESK_SOLVED_TEMPLATE_KEY,
+        DESK_SURVEY_TEMPLATE_KEY,
+        DESK_CONFIRM_MAIL_KEY,
+        DESK_CONFIRM_ASK_MAIL_KEY,
+        DESK_LINK_MAIL_KEY,
+        DESK_WEEK_TEMPLATE_KEY,
       ].sort(),
     );
     expect(builtins().map((tpl) => tpl.key).sort()).toEqual([...BUILTIN_EMAIL_TEMPLATE_KEYS].sort());

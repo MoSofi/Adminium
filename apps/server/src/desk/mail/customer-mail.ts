@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE TWO MAILS A DESK SENDS A CUSTOMER BY ITSELF, beside the agents' replies:
+ * THE MAILS A DESK SENDS A CUSTOMER OUTSIDE A TICKET'S THREAD:
  *
- *  - The confirm mail: a guest sent the web form, and their request starts
- *    when they press the link in it. It carries the business's name and the
- *    link, and nothing of the request: the address is anybody's typing until
- *    it is pressed.
- *  - The new personal link: an old one ended and its holder asked for
- *    another. It goes only to the ticket's own proved address (the route
- *    decides that), with a new code, so the old link stays shut whoever holds it.
+ *  - The confirm mail (`desk-confirm`): a guest sent the web form, and their
+ *    request starts when they press the link in it. It carries the business's
+ *    name, the request's code and the link, and nothing the guest wrote: the
+ *    address is anybody's typing until it is pressed.
+ *  - The confirm a person on the staff asks for (`desk-confirm-ask`), for an
+ *    address a chat or a mail gave: which of the two it says, and no code.
+ *  - The new personal link (`desk-link`): an old one ended and its holder
+ *    asked for another. It goes only to the ticket's own proved address (the
+ *    route decides that), with a new code, so the old link stays shut whoever holds it.
  *
- * Both are plain text in the ticket's language (one of the 8, else US
- * English), from the business as its legal pages name it, sent through the
- * desk's own outgoing mail: the workspace's sender, service mail, marked
- * `Auto-Submitted`, under a desk `Message-ID` of their own. Neither is a
- * message of the ticket's thread, and neither carries a reply token.
+ * Each is a built-in Email template in the ticket's language (one of the 8,
+ * else US English), from the business as its legal pages name it, sent
+ * through the desk's own outgoing mail: the workspace's sender, service mail,
+ * marked `Auto-Submitted`, under a desk `Message-ID` of its own. None is a
+ * message of the ticket's thread, and none carries a reply token.
  *
  * Nothing is sent, and a guest's request is not taken ({@link DeskCustomerMail.ready}),
  * while the server has no sender that works or the app's customer side has
@@ -24,13 +26,13 @@ import type { MetaDb } from '@adminium/meta';
 
 import { bareAddress } from '../../email/document.js';
 import { emailSenderReady } from '../../email/send-ready.js';
-import { enqueueRenderedEmail, senderFor, type EmailLogger, type EnqueueEmailDeps } from '../../email/send.js';
+import { enqueueEmail, senderFor, type EmailLogger, type EnqueueEmailDeps } from '../../email/send.js';
 import { domainOfAddress } from '../../email/sender/free-mail.js';
-import { translatorForLocale } from '../../email/builtins.js';
+import { postalAddressOf } from '../../email/sender/marketing-settings.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
 import { withNamedLocks } from '../../crud/capacity/locks.js';
 import type { DeskConfirmMail } from '../customer.js';
-import { deskDoorRows } from '../door-rows.js';
+import { deskDoorRows, textOf } from '../door-rows.js';
 import { ticketLock } from '../locks.js';
 import { confirmLinkOf, deskMailIdentity, requestLinkOf } from './identity.js';
 import { mintMessageId } from './keys.js';
@@ -38,8 +40,9 @@ import { confirmMailDedupe, linkExpiresAt, newLinkCode } from './links.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
 import type { DeskLinkMail } from './wiring.js';
 
-/** The template keys the two mails are queued under (what the send log and the job name them by). */
+/** The templates the mails go out as (what the send log and the job name them by). */
 export const DESK_CONFIRM_MAIL_KEY = 'desk-confirm';
+export const DESK_CONFIRM_ASK_MAIL_KEY = 'desk-confirm-ask';
 export const DESK_LINK_MAIL_KEY = 'desk-link';
 
 /** The languages a desk writes its own mail in: a ticket's language as the mail layer names it. */
@@ -70,15 +73,6 @@ export interface DeskCustomerMail {
   link: DeskLinkMail;
 }
 
-/** Text as HTML: escaped, its paragraphs kept, the link made one. */
-function htmlOf(text: string, link: string): string {
-  const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  return text
-    .split(/\n{2,}/)
-    .map((paragraph) => (paragraph.trim() === link ? `<p><a href="${escape(link)}">${escape(link)}</a></p>` : `<p>${escape(paragraph).replaceAll('\n', '<br>')}</p>`))
-    .join('\n');
-}
-
 export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomerMail {
   const senderReady = deps.senderReady ?? (() => emailSenderReady(deps.meta, deps.secret));
 
@@ -90,19 +84,21 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
     return { app, ...identity };
   }
 
-  async function send(target: DeskTarget, input: { key: string; to: string; locale: string; subject: string; text: string; link: string; dedupe: string | null }): Promise<boolean> {
-    const { from } = await senderFor(deps.meta, null, { connectionId: target.connectionId });
+  async function send(target: DeskTarget, input: { key: string; to: string; locale: string; vars: Record<string, string>; dedupe: string | null }): Promise<boolean> {
+    // As the workspace of the desk's database sends, else as the server's relay: the From is said here, as a reply's is.
+    const { from, sender } = await senderFor(deps.meta, null, { connectionId: target.connectionId, templateKey: input.key });
     const domain = from === null ? null : domainOfAddress(bareAddress(from));
-    const job = await enqueueRenderedEmail(
+    const postal = (await postalAddressOf(deps.meta)) ?? input.vars['business'] ?? '';
+    const job = await enqueueEmail(
       { meta: deps.meta, secret: deps.secret, ...(deps.logger === undefined ? {} : { logger: deps.logger }), ...(deps.enqueue === undefined ? {} : { enqueue: deps.enqueue }) },
       {
         to: input.to,
         templateKey: input.key,
         locale: input.locale,
-        rendered: { subject: input.subject, text: input.text, html: htmlOf(input.text, input.link), inline: [] },
-        ...(from === null ? {} : { from }),
+        vars: { postal, ...input.vars },
+        sender: { ...sender, from },
         mailClass: 'service',
-        dedupeKey: input.dedupe,
+        ...(input.dedupe === null ? {} : { dedupeKey: input.dedupe }),
         thread: { messageId: mintMessageId(domain ?? 'localhost') },
         autoSubmitted: true,
       },
@@ -126,16 +122,17 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
         return;
       }
       const locale = deskMailLocale(ticket?.['language']);
-      const { t } = await translatorForLocale(deps.meta, locale);
       const link = confirmLinkOf(identity.base, token);
-      const values = { business: identity.business, link };
+      // The web form's guest is told of their request; an address a chat or a mail gave is asked about alone.
+      const source = textOf(ticket?.['source']);
+      const asked = source === 'chat' || source === 'email';
       await send(target, {
-        key: DESK_CONFIRM_MAIL_KEY,
+        key: asked ? DESK_CONFIRM_ASK_MAIL_KEY : DESK_CONFIRM_MAIL_KEY,
         to,
         locale,
-        subject: t('email:deskMail.confirm.subject', { ...values, defaultValue: "Confirm your request to {business}" }),
-        text: t('email:deskMail.confirm.body', { ...values, defaultValue: "Hello,\n\nYou sent a request to {business}. It starts once you confirm that this address is yours. Open the link, then press Confirm:\n\n{link}\n\nThe link works once, for 24 hours. If you didn’t send a request, ignore this email: nothing happens unless the button is pressed.\n\n{business}" }),
-        link,
+        vars: asked
+          ? { business: identity.business, link, chat: source === 'chat' ? 'yes' : '', wrote: source === 'email' ? 'yes' : '' }
+          : { business: identity.business, link, code: textOf(ticket?.['code']) ?? '' },
         dedupe: confirmMailDedupe(target, ticketId),
       });
     },
@@ -159,16 +156,12 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
       });
       if (renewed === null) return;
       const locale = deskMailLocale(renewed.language);
-      const { t } = await translatorForLocale(deps.meta, locale);
       const link = requestLinkOf(identity.base, renewed.code);
-      const values = { business: identity.business, link, code: renewed.ticketCode };
       await send(target, {
         key: DESK_LINK_MAIL_KEY,
         to: renewed.to,
         locale,
-        subject: t('email:deskMail.link.subject', { ...values, defaultValue: "A new link to your request {code}" }),
-        text: t('email:deskMail.link.body', { ...values, defaultValue: "Hello,\n\nHere is a new link to your request {code} at {business}:\n\n{link}\n\nIt works for 30 days. Links sent to you before no longer open it. If you didn’t ask for a new link, you can ignore this email.\n\n{business}" }),
-        link,
+        vars: { business: identity.business, link, code: renewed.ticketCode },
         // Never collapsed: a second ask made the code again, and only its own mail carries the code that opens.
         dedupe: null,
       });

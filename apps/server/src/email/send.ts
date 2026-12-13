@@ -60,7 +60,7 @@ import { namesAPlaceholder } from '@adminium/manifest';
 
 import { deriveKey, encryptSecret } from '../config/secrets.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
-import { builtinEmailTemplates, resolveEmailTemplate, translatorForLocale } from './builtins.js';
+import { BUILTIN_EMAIL_TEMPLATE_KEYS, builtinEmailTemplates, resolveEmailTemplate, translatorForLocale } from './builtins.js';
 import { proseNumber } from '../i18n/bcp47.js';
 import { qrCarries } from '../qr/index.js';
 import { configureSmtpNetwork, emailSecretKey, resolveSmtpConfig } from './config.js';
@@ -845,6 +845,9 @@ async function queueEnvelope(deps: EnqueueEmailDeps, secret: string, input: Enqu
  * secret, no template row, or a template the operator disabled. NEVER throws
  * for any of those: the caller's own fallback is the contract.
  */
+/** The keys of the server's own mail (its built-ins), drawn with a dark stylesheet too. */
+const SERVER_MAIL_KEYS: ReadonlySet<string> = new Set(BUILTIN_EMAIL_TEMPLATE_KEYS);
+
 export async function enqueueEmail(
   deps: EnqueueEmailDeps,
   input: EnqueueEmailInput,
@@ -921,6 +924,8 @@ export async function enqueueEmail(
     dir: isLocaleId(locale) ? dirForLocale(locale) : 'ltr',
     ...(input.rows === undefined ? {} : { rows: input.rows }),
     ...(input.marketing === undefined ? {} : { locked: input.marketing.locked }),
+    // The server's own mail also reads well in a dark mail client; a template a person built keeps one palette.
+    ...(SERVER_MAIL_KEYS.has(input.templateKey) ? { serverMail: true } : {}),
   });
 
   return await queueRendered(

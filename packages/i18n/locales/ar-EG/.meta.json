@@ -8799,6 +8799,14 @@
     "status": "mt",
     "srcHash": "b7e54201390f"
   },
+  "common.notifications.event.deskAssigned": {
+    "status": "mt",
+    "srcHash": "dba6567b50d4"
+  },
+  "common.notifications.event.deskAtRisk": {
+    "status": "mt",
+    "srcHash": "fc14963cc8d7"
+  },
   "common.notifications.event.deskMailHeld": {
     "status": "mt",
     "srcHash": "bd9c2efa4604"
@@ -8806,6 +8814,10 @@
   "common.notifications.event.deskReplyUndelivered": {
     "status": "mt",
     "srcHash": "ccdbe25d4ce1"
+  },
+  "common.notifications.event.deskWeek": {
+    "status": "mt",
+    "srcHash": "f9659e891393"
   },
   "common.notifications.event.formsAnswer": {
     "status": "mt",
@@ -23383,49 +23395,9 @@
     "status": "mt",
     "srcHash": "321b5f1ce679"
   },
-  "email.desk.linkLabel": {
-    "status": "mt",
-    "srcHash": "282115cf4918"
-  },
-  "email.desk.receivedBody": {
-    "status": "mt",
-    "srcHash": "2eca06480354"
-  },
-  "email.desk.receivedHeading": {
-    "status": "mt",
-    "srcHash": "bd9e0668494e"
-  },
-  "email.desk.receivedName": {
-    "status": "mt",
-    "srcHash": "98d7034fa36f"
-  },
-  "email.desk.receivedPreheader": {
-    "status": "mt",
-    "srcHash": "ae96470f31b7"
-  },
-  "email.desk.receivedStored": {
-    "status": "mt",
-    "srcHash": "18726db6441f"
-  },
-  "email.desk.receivedSubject": {
-    "status": "mt",
-    "srcHash": "8062a8ccfe56"
-  },
   "email.desk.replyAbove": {
     "status": "mt",
     "srcHash": "cfcaa3379c9a"
-  },
-  "email.desk.replyName": {
-    "status": "mt",
-    "srcHash": "3d5115b22ef4"
-  },
-  "email.desk.replyPreheader": {
-    "status": "mt",
-    "srcHash": "378ab90f8abd"
-  },
-  "email.desk.replySubject": {
-    "status": "mt",
-    "srcHash": "f9f6fab37c67"
   },
   "email.desk.suppressedBody": {
     "status": "mt",
@@ -23499,21 +23471,469 @@
     "status": "mt",
     "srcHash": "e1d355054357"
   },
-  "email.deskMail.confirm.body": {
+  "email.deskMails.ask.again": {
     "status": "mt",
-    "srcHash": "2e1709f5a213"
+    "srcHash": "dd26074cbd60"
   },
-  "email.deskMail.confirm.subject": {
+  "email.deskMails.ask.button": {
     "status": "mt",
-    "srcHash": "1134203b536e"
+    "srcHash": "a0bb5ee3ffa1"
   },
-  "email.deskMail.link.body": {
+  "email.deskMails.ask.chat": {
     "status": "mt",
-    "srcHash": "9abd229de9df"
+    "srcHash": "b2c591a90bbf"
   },
-  "email.deskMail.link.subject": {
+  "email.deskMails.ask.heading": {
+    "status": "mt",
+    "srcHash": "366efc5532bc"
+  },
+  "email.deskMails.ask.ignoreChat": {
+    "status": "mt",
+    "srcHash": "95b907787e3c"
+  },
+  "email.deskMails.ask.ignoreWrote": {
+    "status": "mt",
+    "srcHash": "c66f37c10e79"
+  },
+  "email.deskMails.ask.name": {
+    "status": "mt",
+    "srcHash": "d1e916e2a6aa"
+  },
+  "email.deskMails.ask.preheader": {
+    "status": "mt",
+    "srcHash": "69fc37c3e303"
+  },
+  "email.deskMails.ask.subject": {
+    "status": "mt",
+    "srcHash": "d7a1a2f73bff"
+  },
+  "email.deskMails.ask.why": {
+    "status": "mt",
+    "srcHash": "ca0e63f08515"
+  },
+  "email.deskMails.ask.wrote": {
+    "status": "mt",
+    "srcHash": "a7707d4d96ea"
+  },
+  "email.deskMails.cc.added": {
+    "status": "mt",
+    "srcHash": "850f59d9e325"
+  },
+  "email.deskMails.cc.copied": {
+    "status": "mt",
+    "srcHash": "7e253647973c"
+  },
+  "email.deskMails.cc.held": {
+    "status": "mt",
+    "srcHash": "aff271435fcf"
+  },
+  "email.deskMails.cc.name": {
+    "status": "mt",
+    "srcHash": "5a4647089642"
+  },
+  "email.deskMails.cc.preheader": {
+    "status": "mt",
+    "srcHash": "46911001a433"
+  },
+  "email.deskMails.cc.subject": {
+    "status": "mt",
+    "srcHash": "577d7891686e"
+  },
+  "email.deskMails.cc.why": {
+    "status": "mt",
+    "srcHash": "ca3443c7bfb9"
+  },
+  "email.deskMails.common.footer": {
+    "status": "mt",
+    "srcHash": "74b513735f37"
+  },
+  "email.deskMails.common.personal": {
+    "status": "mt",
+    "srcHash": "f71b716d8e04"
+  },
+  "email.deskMails.common.replyHint": {
+    "status": "mt",
+    "srcHash": "ffbc1935a7d8"
+  },
+  "email.deskMails.common.see": {
+    "status": "mt",
+    "srcHash": "0aa6aee62beb"
+  },
+  "email.deskMails.confirm.again": {
+    "status": "mt",
+    "srcHash": "fbe069f33b95"
+  },
+  "email.deskMails.confirm.button": {
+    "status": "mt",
+    "srcHash": "3d45c30ce9c7"
+  },
+  "email.deskMails.confirm.heading": {
+    "status": "mt",
+    "srcHash": "b18d4b33453e"
+  },
+  "email.deskMails.confirm.held": {
+    "status": "mt",
+    "srcHash": "dd22919ef82a"
+  },
+  "email.deskMails.confirm.ignore": {
+    "status": "mt",
+    "srcHash": "d682b3ed06a9"
+  },
+  "email.deskMails.confirm.name": {
+    "status": "mt",
+    "srcHash": "04caa98ac6d1"
+  },
+  "email.deskMails.confirm.preheader": {
+    "status": "mt",
+    "srcHash": "2ecb21ad8e14"
+  },
+  "email.deskMails.confirm.sent": {
+    "status": "mt",
+    "srcHash": "2af3124a50cb"
+  },
+  "email.deskMails.confirm.subject": {
+    "status": "mt",
+    "srcHash": "96490ee92874"
+  },
+  "email.deskMails.confirm.why": {
+    "status": "mt",
+    "srcHash": "fdd746633c7f"
+  },
+  "email.deskMails.followUp.body": {
+    "status": "mt",
+    "srcHash": "c2e81a2e9940"
+  },
+  "email.deskMails.followUp.heading": {
+    "status": "mt",
+    "srcHash": "3b6111211daf"
+  },
+  "email.deskMails.followUp.name": {
+    "status": "mt",
+    "srcHash": "5abbb0780bdb"
+  },
+  "email.deskMails.followUp.preheader": {
+    "status": "mt",
+    "srcHash": "00c56e504a90"
+  },
+  "email.deskMails.followUp.stored": {
+    "status": "mt",
+    "srcHash": "b40b7fb96152"
+  },
+  "email.deskMails.followUp.subject": {
+    "status": "mt",
+    "srcHash": "f0efec063514"
+  },
+  "email.deskMails.followUp.there": {
+    "status": "mt",
+    "srcHash": "dfb8c396f77a"
+  },
+  "email.deskMails.followUp.why": {
+    "status": "mt",
+    "srcHash": "d5506721376a"
+  },
+  "email.deskMails.hours.allDay": {
+    "status": "mt",
+    "srcHash": "bb352a4ffbb7"
+  },
+  "email.deskMails.hours.days": {
+    "status": "src",
+    "srcHash": "ac72d0a95187"
+  },
+  "email.deskMails.hours.line": {
+    "status": "mt",
+    "srcHash": "909b3c74b377"
+  },
+  "email.deskMails.hours.range": {
+    "status": "src",
+    "srcHash": "96dc340fa907"
+  },
+  "email.deskMails.hours.span": {
+    "status": "mt",
+    "srcHash": "06f3df106dbd"
+  },
+  "email.deskMails.link.body": {
+    "status": "mt",
+    "srcHash": "3b1b5d7c0ec7"
+  },
+  "email.deskMails.link.heading": {
+    "status": "mt",
+    "srcHash": "9564b4e664e6"
+  },
+  "email.deskMails.link.ignore": {
+    "status": "mt",
+    "srcHash": "a524fee37922"
+  },
+  "email.deskMails.link.name": {
+    "status": "mt",
+    "srcHash": "854bae7f864b"
+  },
+  "email.deskMails.link.preheader": {
+    "status": "mt",
+    "srcHash": "39c1c10aca0f"
+  },
+  "email.deskMails.link.subject": {
     "status": "mt",
     "srcHash": "f585b41ed5fa"
+  },
+  "email.deskMails.link.why": {
+    "status": "mt",
+    "srcHash": "cb9da8708383"
+  },
+  "email.deskMails.received.body": {
+    "status": "mt",
+    "srcHash": "1c7a980bc090"
+  },
+  "email.deskMails.received.heading": {
+    "status": "mt",
+    "srcHash": "386455130b00"
+  },
+  "email.deskMails.received.name": {
+    "status": "mt",
+    "srcHash": "98d7034fa36f"
+  },
+  "email.deskMails.received.preheader": {
+    "status": "mt",
+    "srcHash": "fe65686b7023"
+  },
+  "email.deskMails.received.stored": {
+    "status": "mt",
+    "srcHash": "003b02cb2fea"
+  },
+  "email.deskMails.received.subject": {
+    "status": "mt",
+    "srcHash": "fb6ca90883b2"
+  },
+  "email.deskMails.received.why": {
+    "status": "mt",
+    "srcHash": "50b9d90a9f5d"
+  },
+  "email.deskMails.reply.author": {
+    "status": "mt",
+    "srcHash": "c71124385c2e"
+  },
+  "email.deskMails.reply.name": {
+    "status": "mt",
+    "srcHash": "3d5115b22ef4"
+  },
+  "email.deskMails.reply.preheader": {
+    "status": "mt",
+    "srcHash": "378ab90f8abd"
+  },
+  "email.deskMails.reply.subject": {
+    "status": "mt",
+    "srcHash": "f9f6fab37c67"
+  },
+  "email.deskMails.reply.why": {
+    "status": "mt",
+    "srcHash": "9b023ef0f032"
+  },
+  "email.deskMails.solved.again": {
+    "status": "mt",
+    "srcHash": "1f15e8feaf12"
+  },
+  "email.deskMails.solved.body": {
+    "status": "mt",
+    "srcHash": "afe187f69faf"
+  },
+  "email.deskMails.solved.days": {
+    "status": "mt",
+    "srcHash": "6a2274374866"
+  },
+  "email.deskMails.solved.heading": {
+    "status": "mt",
+    "srcHash": "20d7ba277883"
+  },
+  "email.deskMails.solved.name": {
+    "status": "mt",
+    "srcHash": "e1a985946674"
+  },
+  "email.deskMails.solved.preheader": {
+    "status": "mt",
+    "srcHash": "1f15e8feaf12"
+  },
+  "email.deskMails.solved.stored": {
+    "status": "mt",
+    "srcHash": "ed496b7af575"
+  },
+  "email.deskMails.solved.subject": {
+    "status": "mt",
+    "srcHash": "65f955560182"
+  },
+  "email.deskMails.solved.why": {
+    "status": "mt",
+    "srcHash": "fc61f38bc85b"
+  },
+  "email.deskMails.survey.heading": {
+    "status": "mt",
+    "srcHash": "983053beef40"
+  },
+  "email.deskMails.survey.name": {
+    "status": "mt",
+    "srcHash": "8a1852fcdbd3"
+  },
+  "email.deskMails.survey.no": {
+    "status": "mt",
+    "srcHash": "816c52fd2bdd"
+  },
+  "email.deskMails.survey.page": {
+    "status": "mt",
+    "srcHash": "c6cb804767d2"
+  },
+  "email.deskMails.survey.preheader": {
+    "status": "mt",
+    "srcHash": "d23b5e0e86d3"
+  },
+  "email.deskMails.survey.question": {
+    "status": "mt",
+    "srcHash": "88dcb9910080"
+  },
+  "email.deskMails.survey.stored": {
+    "status": "mt",
+    "srcHash": "8fda9abea048"
+  },
+  "email.deskMails.survey.subject": {
+    "status": "mt",
+    "srcHash": "b697fab7e2d4"
+  },
+  "email.deskMails.survey.why": {
+    "status": "mt",
+    "srcHash": "8a6a02c30ff0"
+  },
+  "email.deskMails.survey.yes": {
+    "status": "mt",
+    "srcHash": "5397e0583f14"
+  },
+  "email.deskMails.week.created": {
+    "status": "mt",
+    "srcHash": "accf40c89baa"
+  },
+  "email.deskMails.week.heading": {
+    "status": "mt",
+    "srcHash": "f0b1cd5ecc73"
+  },
+  "email.deskMails.week.met": {
+    "status": "mt",
+    "srcHash": "8c7657ec18f9"
+  },
+  "email.deskMails.week.name": {
+    "status": "mt",
+    "srcHash": "1845ef502e36"
+  },
+  "email.deskMails.week.preheader": {
+    "status": "mt",
+    "srcHash": "ca1227eca4f6"
+  },
+  "email.deskMails.week.same": {
+    "status": "mt",
+    "srcHash": "d02783684895"
+  },
+  "email.deskMails.week.solved": {
+    "status": "mt",
+    "srcHash": "e1d355054357"
+  },
+  "email.deskMails.week.span": {
+    "status": "mt",
+    "srcHash": "06f3df106dbd"
+  },
+  "email.deskMails.week.subject": {
+    "status": "mt",
+    "srcHash": "590590ce81b8"
+  },
+  "email.deskMails.week.why": {
+    "status": "mt",
+    "srcHash": "d9dbea83f834"
+  },
+  "email.deskNotices.assigned.title": {
+    "status": "mt",
+    "srcHash": "c8f239bf25d5"
+  },
+  "email.deskNotices.atRisk.reason": {
+    "status": "mt",
+    "srcHash": "196586e11673"
+  },
+  "email.deskNotices.atRisk.title": {
+    "status": "mt",
+    "srcHash": "3e8c918f29d5"
+  },
+  "email.deskNotices.atRisk.titleNoDue": {
+    "status": "mt",
+    "srcHash": "fabbef3434ff"
+  },
+  "email.deskNotices.atRisk.why": {
+    "status": "mt",
+    "srcHash": "722917e5d565"
+  },
+  "email.deskNotices.clock.first": {
+    "status": "mt",
+    "srcHash": "7a9c8bf7dcbf"
+  },
+  "email.deskNotices.clock.next": {
+    "status": "mt",
+    "srcHash": "41a342ec7eef"
+  },
+  "email.deskNotices.clock.resolution": {
+    "status": "mt",
+    "srcHash": "4680cad3c1a2"
+  },
+  "email.deskNotices.line.created": {
+    "status": "mt",
+    "srcHash": "27facd8bc777"
+  },
+  "email.deskNotices.line.due": {
+    "status": "mt",
+    "srcHash": "b3812726f9ed"
+  },
+  "email.deskNotices.line.inbox": {
+    "status": "mt",
+    "srcHash": "f41d9e36241f"
+  },
+  "email.deskNotices.line.priority": {
+    "status": "mt",
+    "srcHash": "2477379df23e"
+  },
+  "email.deskNotices.line.team": {
+    "status": "mt",
+    "srcHash": "cc31647c2968"
+  },
+  "email.deskNotices.noWords": {
+    "status": "mt",
+    "srcHash": "9cf9057ec508"
+  },
+  "email.deskNotices.priority.high": {
+    "status": "mt",
+    "srcHash": "b1a5954a483f"
+  },
+  "email.deskNotices.priority.low": {
+    "status": "mt",
+    "srcHash": "a124947cbd2d"
+  },
+  "email.deskNotices.priority.normal": {
+    "status": "mt",
+    "srcHash": "45e118d0563e"
+  },
+  "email.deskNotices.priority.urgent": {
+    "status": "mt",
+    "srcHash": "ecb26f46e394"
+  },
+  "email.deskNotices.week.metLine": {
+    "status": "mt",
+    "srcHash": "c10d361f7ccf"
+  },
+  "email.deskNotices.week.noTargets": {
+    "status": "mt",
+    "srcHash": "3c73de4f9ae1"
+  },
+  "email.deskNotices.week.ratings": {
+    "status": "mt",
+    "srcHash": "c96b6416f394"
+  },
+  "email.deskNotices.week.ratingsFew": {
+    "status": "mt",
+    "srcHash": "789ac6bf7827"
+  },
+  "email.deskNotices.week.team": {
+    "status": "mt",
+    "srcHash": "7f2a3f155629"
   },
   "email.detailsDeleted.footer": {
     "status": "src",

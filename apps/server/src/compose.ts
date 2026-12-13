@@ -147,7 +147,8 @@ import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
 import { createDeskCc } from './desk/cc.js';
 import { createDeskSpam } from './desk/spam.js';
 import { createDeskMailSend } from './desk/mail/send.js';
-import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
+import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, DESK_SURVEY_JOB, type DeskPlace, type DeskStaff } from './desk/staff.js';
+import { createDeskNotices, DESK_AT_RISK_CRON, DESK_AT_RISK_JOB, DESK_WEEK_CRON, DESK_WEEK_JOB } from './desk/notices.js';
 import { createDeskWebFiles } from './desk/web-files.js';
 import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
@@ -2453,6 +2454,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
+  // What the desk tells its staff by itself: a ticket assigned, a target at risk, the week's note.
+  const deskNotices = createDeskNotices({ meta, hub: jobs.hub, logger: app.log });
+  deskStaff.joinAssigned((input) => deskNotices.assigned(input));
+  // A change the desk made by itself (the intake, the customer side, a chat): announced, and its new assignee told.
+  const announceDeskHeard = async (change: DeskTicketChange): Promise<void> => {
+    await announceDesk(change);
+    await deskNotices.heard(change);
+  };
   // Spam and the senders always let through, and a ticket's Cc's as staff set them.
   const deskSpam = createDeskSpam({ keys: deskMail.keys });
   const deskCc = createDeskCc({ keys: deskMail.keys, ownAddress: (address) => deskMail.ownAddress(address) });
@@ -2473,7 +2482,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A customer's files from the web form or the portal, judged as a mail's are (`desk/web-files.ts`).
     webFiles: createDeskWebFiles({ meta, log: app.log }),
     log: app.log,
-    announce: announceDesk,
+    announce: announceDeskHeard,
   });
   deskMail.joinIntake(deskIntake);
   // The two mails a desk sends a customer by itself (a guest's confirm, a new personal link), through the desk's own sender.
@@ -2494,7 +2503,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     links: deskMail.links,
     ownAddress: (address) => deskMail.ownAddress(address),
     mailReady: (target) => deskCustomerMail.ready(target),
-    announce: announceDesk,
+    announce: announceDeskHeard,
     log: app.log,
   });
   deskCustomers.joinConfirmMail(deskCustomerMail.confirm);
@@ -2575,6 +2584,32 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { internal: true },
   );
   jobs.scheduler.registerSchedule(DESK_SEND_SWEEP_JOB, '*/5 * * * *', () => jobs.enqueue({ kind: DESK_SEND_SWEEP_JOB, payload: {}, dedupeKey: DESK_SEND_SWEEP_JOB, maxAttempts: 1 }), { jitterMs: 30_000 });
+  // "Did we help?" a day after a solve, the targets at risk, and the week's note: each desk in turn, one failing stopping none.
+  const everyDesk = (kind: string, run: (target: DeskPlace, at: number) => Promise<number>) =>
+    jobs.registry.registerJobHandler(
+      kind,
+      z.object({}).strict(),
+      async () => {
+        let done = 0;
+        for (const reader of await deskReaders()) {
+          try {
+            const target = await deskMail.target(reader.key);
+            if (target !== null) done += await run({ ...target, key: reader.key }, Date.now());
+          } catch (error) {
+            app.log.warn({ err: error, desk: reader.key, kind }, 'desk: a sweep of one desk failed');
+          }
+        }
+        return { done };
+      },
+      { internal: true },
+    );
+  everyDesk(DESK_SURVEY_JOB, (target, at) => deskStaff.askSurveys(target, at));
+  jobs.scheduler.registerSchedule(DESK_SURVEY_JOB, '20 * * * *', () => jobs.enqueue({ kind: DESK_SURVEY_JOB, payload: {}, dedupeKey: DESK_SURVEY_JOB, maxAttempts: 1 }), { jitterMs: 60_000 });
+  everyDesk(DESK_AT_RISK_JOB, (target, at) => deskNotices.atRisk(target, at));
+  jobs.scheduler.registerSchedule(DESK_AT_RISK_JOB, DESK_AT_RISK_CRON, () => jobs.enqueue({ kind: DESK_AT_RISK_JOB, payload: {}, dedupeKey: DESK_AT_RISK_JOB, maxAttempts: 1 }), { jitterMs: 20_000 });
+  // Once an hour, so the hour that holds a desk's Monday start of business runs it once.
+  everyDesk(DESK_WEEK_JOB, (target, at) => deskNotices.week(target, at));
+  jobs.scheduler.registerSchedule(DESK_WEEK_JOB, DESK_WEEK_CRON, () => jobs.enqueue({ kind: DESK_WEEK_JOB, payload: {}, dedupeKey: DESK_WEEK_JOB, maxAttempts: 1 }), { jitterMs: 60_000 });
   // A person who leaves hands their open tickets back to their team, on every desk.
   app.decorate('deskHandBack', async (userId: string, at: number) => {
     for (const reader of await deskReaders()) {
@@ -5391,7 +5426,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // "A chat is waiting": once per conversation until someone opens it (`chat/waiting.ts`).
   const chatWaiting = createChatWaiting({ meta, secret: env.ADMINIUM_SECRET, caps: chatCaps, hub: () => (app.hasDecorator('realtime') ? app.realtime : undefined), logger: app.log });
   // A chat made into a desk's ticket, or added to one: the desk writes the ticket, and keeps the chat's lines on it.
-  const deskChat = createDeskChat({ intake: deskIntake, announce: announceDesk, log: app.log });
+  const deskChat = createDeskChat({ intake: deskIntake, announce: announceDeskHeard, log: app.log });
   let chatTickets: ChatTickets | null = null;
   const chatStore = createChatStore({
     writes: recordWrites,

@@ -352,6 +352,8 @@ interface RenderCtx {
   rows: Readonly<Record<string, readonly Readonly<Record<string, string>>[]>> | undefined;
   /** The QR codes drawn so far, by their text: one image per code however often it is shown. */
   qr: Map<string, string>;
+  /** The server's own mail ({@link RenderEmailInput.serverMail}): Outlook's padding on a button's cell. */
+  serverMail: boolean;
 }
 
 function htmlOf(source: string, ctx: RenderCtx): string {
@@ -447,7 +449,7 @@ function renderButton(data: Record<string, unknown>, ctx: RenderCtx): BlockOut |
     `border-radius:10px;`;
   const html =
     `<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="${ctx.align}">` +
-    `<tr><td bgcolor="${ctx.accent}" style="background-color:${ctx.accent};border-radius:10px;">` +
+    `<tr><td bgcolor="${ctx.accent}" style="background-color:${ctx.accent};border-radius:10px;${ctx.serverMail ? 'mso-padding-alt:12px 24px;' : ''}">` +
     `<a href="${href}" style="${anchorStyle}">${htmlOf(label, ctx)}</a>` +
     `</td></tr></table>`;
   // `label: url` — the whole point of the text part. A reset link that exists
@@ -1097,7 +1099,59 @@ export interface RenderEmailInput {
    * `{{…}}` in them is filled, and nothing of the document can remove them.
    */
   locked?: LockedFooter | undefined;
+  /**
+   * The server's own mail (a built-in: a reset, a desk's reply, a notice): it
+   * also carries a dark stylesheet for the clients that follow the reader's
+   * setting (see {@link DARK_MAIL_STYLE}), and a button's padding on its cell
+   * as well, which is the only padding Outlook's Word engine draws. A
+   * template a person built keeps the one light palette.
+   */
+  serverMail?: boolean | undefined;
 }
+
+/**
+ * Each light colour of the mail palette, and what it reads as on a dark page
+ * (the comp's dark values). Every style here is inline and spelled the same
+ * way, so the stylesheet finds a colour by how its attribute writes it.
+ */
+export const DARK_MAIL_COLOURS: readonly { light: string; dark: string; as: 'color' | 'background-color' | 'border-color' }[] = [
+  { light: PALETTE.heading, dark: '#f4f4f6', as: 'color' },
+  { light: PALETTE.body, dark: '#c4c4ce', as: 'color' },
+  { light: PALETTE.muted, dark: '#a1a1ad', as: 'color' },
+  { light: PALETTE.pos, dark: '#3ecf8e', as: 'color' },
+  { light: PALETTE.soft, dark: '#1a1a20', as: 'background-color' },
+  { light: PALETTE.softer, dark: '#24242c', as: 'background-color' },
+  { light: PALETTE.posSoft, dark: '#10261d', as: 'background-color' },
+  { light: PALETTE.rule, dark: '#25252a', as: 'border-color' },
+  { light: PALETTE.ruleStrong, dark: '#333338', as: 'border-color' },
+];
+
+const DARK_PAGE = '#0a0a0d';
+const DARK_CARD = '#141419';
+
+/** A colour's selectors inside the card: `color:` at the start or after a `;`, so never inside `background-color:`. */
+function darkSelectors(entry: (typeof DARK_MAIL_COLOURS)[number]): string {
+  const inCard = (attribute: string): string => `.adm-mail-card [style${attribute}]`;
+  if (entry.as === 'color') return `${inCard(`^="color:${entry.light}"`)},${inCard(`*=";color:${entry.light}"`)}`;
+  if (entry.as === 'background-color') return inCard(`*="background-color:${entry.light}"`);
+  return inCard(`*="solid ${entry.light}"`);
+}
+
+/**
+ * The dark stylesheet of the server's own mail. A client that strips it
+ * (Gmail's web app, a forward) shows the light mail as it always did; one that
+ * honours it (Apple Mail, iOS Mail, Outlook for Mac) shows the dark mail, and
+ * does not invert the light one by rules of its own. The accent banner and
+ * buttons keep their colour: white on the accent reads on either page.
+ */
+export const DARK_MAIL_STYLE = [
+  ':root{color-scheme:light dark;supported-color-schemes:light dark;}',
+  '@media (prefers-color-scheme: dark){',
+  `body.adm-mail,.adm-mail-page{background-color:${DARK_PAGE} !important;}`,
+  `.adm-mail-card{background-color:${DARK_CARD} !important;border-color:#25252a !important;color:#c4c4ce !important;}`,
+  ...DARK_MAIL_COLOURS.map((entry) => `${darkSelectors(entry)}{${entry.as}:${entry.dark} !important;}`),
+  '}',
+].join('\n');
 
 /** What a marketing mail ends with (see {@link RenderEmailInput.locked}). */
 export interface LockedFooter {
@@ -1158,6 +1212,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     used: [],
     rows: input.rows,
     qr: new Map(),
+    serverMail: input.serverMail === true,
   };
 
   const rows: string[] = [];
@@ -1217,14 +1272,15 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(subject)}</title>`,
+    ...(ctx.serverMail ? ['<meta name="color-scheme" content="light dark">', '<meta name="supported-color-schemes" content="light dark">', `<style>\n${DARK_MAIL_STYLE}\n</style>`] : []),
     '</head>',
-    `<body style="margin:0;padding:0;background-color:${PALETTE.page};">`,
+    `<body${ctx.serverMail ? ' class="adm-mail"' : ''} style="margin:0;padding:0;background-color:${PALETTE.page};">`,
     ...(preheaderHtml === '' ? [] : [preheaderHtml]),
-    `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" ` +
+    `<table role="presentation"${ctx.serverMail ? ' class="adm-mail-page"' : ''} border="0" cellpadding="0" cellspacing="0" width="100%" ` +
       `style="width:100%;background-color:${PALETTE.page};">`,
     '  <tr>',
     '    <td align="center" style="padding:24px 12px;">',
-    `      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" dir="${input.dir}" ` +
+    `      <table role="presentation"${ctx.serverMail ? ' class="adm-mail-card"' : ''} border="0" cellpadding="0" cellspacing="0" width="600" dir="${input.dir}" ` +
       `style="width:600px;max-width:100%;background-color:${PALETTE.card};` +
       `border:1px solid ${PALETTE.rule};border-radius:12px;border-collapse:separate;font-family:${FONT};color:${PALETTE.body};">`,
     ...(header === '' ? [] : [header]),

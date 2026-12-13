@@ -86,8 +86,8 @@ export interface DeskTicketChange {
   verb: string;
 }
 
-/** An acknowledgement of a new request: its words and its sending are the desk's mail (joined later). */
-export type DeskAcknowledge = (input: { target: DeskTarget & { key: string }; ticketId: string; at: number }) => Promise<void>;
+/** An acknowledgement of a new request, or of a follow-up opened: its words and its sending are the desk's mail (joined later). */
+export type DeskAcknowledge = (input: { target: DeskTarget & { key: string }; ticketId: string; at: number; kind?: 'received' | 'follow-up' | undefined }) => Promise<unknown>;
 
 /** A mail was held: who may release it is told, with its reason and never its words or its sender. */
 export type DeskHeldNotice = (input: { target: DeskTarget & { key: string }; heldId: string; ticketId: string | null; reason: string; at: number }) => Promise<void>;
@@ -504,7 +504,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     if (decision.act === 'attach') {
       const ticket = await outside.byId('tickets', decision.ticket);
       if (ticket !== null && deskCore.customerMessageMove({ state: String(ticket['state']), solvedAt: solvedAtOf(ticket), receivedAt: at, reopenDays }) === 'follow-up') {
-        act = { act: 'follow-up', of: decision.ticket, acknowledge: false, addressState: decision.confirms ? 'confirmed' : String(ticket['address_state']) === 'confirmed' ? 'confirmed' : 'unverified', cc: decision.cc };
+        // It is told so, as a follow-up of a closed one is, when the mail may be answered at all.
+        act = { act: 'follow-up', of: decision.ticket, acknowledge: input.noAutoReply !== true, addressState: decision.confirms ? 'confirmed' : String(ticket['address_state']) === 'confirmed' ? 'confirmed' : 'unverified', cc: decision.cc };
       }
     }
 
@@ -537,7 +538,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     const { held, files } = act.act === 'hold' ? { held: null, files: [] } : await holdFiles(desk, event, reading, input.parts);
     const changes: DeskTicketChange[] = [];
     let written: { fileId: string; row: Row }[] = [];
-    let acknowledged: string | null = null;
+    let acknowledged: { id: string; kind: 'received' | 'follow-up' } | null = null;
     let becameWork: string | null = null;
     let heldRow: string | null = null;
     try {
@@ -621,7 +622,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
         written = opened.files;
         if (act.act === 'follow-up') await history(rows, act.of, 'follow_up', { ticket: String(opened.ticket['id']) }, at);
         changes.push({ target: desk, action: 'create', before: null, after: opened.ticket, verb: 'intake' });
-        if (act.acknowledge) acknowledged = String(opened.ticket['id']);
+        if (act.acknowledge) acknowledged = { id: String(opened.ticket['id']), kind: act.act === 'follow-up' ? 'follow-up' : 'received' };
         return 'done';
       });
       if (outcome === 'already') await held?.release();
@@ -635,7 +636,9 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     await announce(changes);
     // Mail from a sender a person marked as spam tells nobody: it is listed under held mail, and a spammer's flood is no one's notice.
     if (heldRow !== null && act.act === 'hold' && act.reason !== 'spam') await tellHeld(desk, heldRow, act.ticket, act.reason, at);
-    if (acknowledged !== null) await sendAcknowledgement(desk, acknowledged, at);
+    // Set inside the transaction's callback, which the compiler cannot follow.
+    const toAcknowledge = acknowledged as { id: string; kind: 'received' | 'follow-up' } | null;
+    if (toAcknowledge !== null) await sendAcknowledgement(desk, toAcknowledge.id, at, toAcknowledge.kind);
     // A guest's reply proved the address: their request is somebody's work from now, as a press of the link makes it.
     if (becameWork !== null) await confirmed(desk, becameWork, at);
     return { outcome: 'processed' };
@@ -800,14 +803,14 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     return out;
   }
 
-  async function sendAcknowledgement(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void> {
+  async function sendAcknowledgement(target: DeskTarget & { key: string }, ticketId: string, at: number, kind: 'received' | 'follow-up' = 'received'): Promise<void> {
     const send = deps.acknowledge?.() ?? null;
     if (send === null) {
       deps.log?.info?.({ ticket: ticketId, connectionId: target.connectionId }, 'a new request could be acknowledged, and no desk mail is joined to send it');
       return;
     }
     try {
-      await send({ target, ticketId, at });
+      await send({ target, ticketId, at, kind });
     } catch (error) {
       deps.log?.warn({ err: error, ticket: ticketId }, 'a new request could not be acknowledged');
     }

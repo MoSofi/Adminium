@@ -9,9 +9,13 @@
  * Message-ID, so the customer gets one mail.
  *
  * What it goes out as:
- *  - `desk-reply`, an agent's reply: their words under the `##- … -##` line;
- *  - `desk-received`, the acknowledgement of a new request: no person's words.
- * Both are service mail, as the sender of the workspace the desk's database
+ *  - `desk-reply`, an agent's reply: their first name and their words under
+ *    the `##- … -##` line, and `desk-cc`, the copy each Cc gets of it;
+ *  - the desk's own mail (`DeskOwnMail`, told by its retry key): `desk-received`
+ *    the acknowledgement of a new request, `desk-follow-up` a follow-up opened,
+ *    `desk-solved` a request solved, `desk-survey` the one question after it.
+ *    No person's words, and no copy to a Cc.
+ * All are service mail, as the sender of the workspace the desk's database
  * is in, in the ticket's language; their wording is the Email templates'.
  *
  * Nothing goes while mail is not set up: the reply is marked failed, which
@@ -24,6 +28,7 @@
  * desk whose customer side has no address get no link; neither does a Cc copy,
  * since the link opens the customer's whole thread.
  */
+import { deskCore } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 
 import { emailSecretKey, resolveSmtpConfig } from '../../email/config.js';
@@ -43,6 +48,8 @@ import { deskSendPlan, replyAboveLine } from './outbound.js';
 import { deskMailIdentity, requestLinkOf } from './identity.js';
 import { linkExpiresAt, newLinkCode } from './links.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
+import { calendarOf, hoursOfTeam } from '../clocks.js';
+import { deskHoursLine } from './words.js';
 
 /**
  * A chat's ticket whose typed address nobody confirmed: no mail goes to it,
@@ -55,6 +62,41 @@ export const unconfirmedChat = (ticket: Readonly<Record<string, unknown>>): bool
 export const DESK_REPLY_TEMPLATE_KEY = 'desk-reply';
 /** The acknowledgement of a new request. */
 export const DESK_RECEIVED_TEMPLATE_KEY = 'desk-received';
+/** The copy of an agent's reply a Cc gets. */
+export const DESK_CC_TEMPLATE_KEY = 'desk-cc';
+/** A follow-up opened for a message to a closed request, a request solved, and the one question after it. */
+export const DESK_FOLLOW_UP_TEMPLATE_KEY = 'desk-follow-up';
+export const DESK_SOLVED_TEMPLATE_KEY = 'desk-solved';
+export const DESK_SURVEY_TEMPLATE_KEY = 'desk-survey';
+
+/** The mail a desk writes itself, each a message of the desk's own on its ticket. */
+export type DeskOwnMail = 'received' | 'follow-up' | 'solved' | 'survey';
+
+const OWN_TEMPLATE: Readonly<Record<DeskOwnMail, string>> = {
+  received: DESK_RECEIVED_TEMPLATE_KEY,
+  'follow-up': DESK_FOLLOW_UP_TEMPLATE_KEY,
+  solved: DESK_SOLVED_TEMPLATE_KEY,
+  survey: DESK_SURVEY_TEMPLATE_KEY,
+};
+
+/**
+ * The retry key a desk's own message is written under, which makes it once:
+ * once a ticket for the receipt, the follow-up and the question; once a solve
+ * for the solved mail, so a request solved again is told again.
+ */
+export function deskOwnMailKey(kind: DeskOwnMail, ticketId: string, solvedAt: number | null): string {
+  return kind === 'solved' ? `solved:${ticketId}:${String(solvedAt ?? 0)}` : `${kind}:${ticketId}`;
+}
+
+/** Which of the desk's own mails a system message is, by its retry key: a receipt when it names none. */
+export function deskOwnMailOf(retryKey: unknown): DeskOwnMail {
+  const prefix = typeof retryKey === 'string' ? retryKey.slice(0, retryKey.indexOf(':')) : '';
+  return prefix === 'follow-up' || prefix === 'solved' || prefix === 'survey' ? prefix : 'received';
+}
+
+/** How long a solved request takes a reply before it opens a new one, when the settings say nothing. */
+const REOPEN_DAYS = 7;
+const CLOSE_AFTER_DAYS = 7;
 
 export type DeskMailed = 'queued' | 'failed' | 'gone';
 
@@ -83,8 +125,8 @@ export interface DeskMailSend {
   messageDomain(target: DeskTarget & { key: string }): Promise<string>;
   /** An undelivered message marked to go again, as it was: false when it is not undelivered. */
   again(target: DeskTarget, messageId: string, at: number): Promise<boolean>;
-  /** The words of the acknowledgement in a language, as its message row keeps them. */
-  receivedWords(locale: string | null): Promise<string>;
+  /** The words of one of the desk's own mails in a language, as its message row keeps them. */
+  ownWords(kind: DeskOwnMail, locale: string | null): Promise<string>;
 }
 
 /**
@@ -127,6 +169,60 @@ export function domainOf(address: string | null): string {
   return address === null || at < 0 ? 'localhost' : address.slice(at + 1).replace(/[>\s].*$/, '');
 }
 
+/**
+ * The values one kind of mail reads beyond the shared ones: who answered (a
+ * reply's first name), the desk's hours (a receipt), how long a reply opens a
+ * solved request again, the earlier request a follow-up names.
+ */
+async function ownValues(
+  place: DeskDoorPlace,
+  rows: ReturnType<typeof deskDoorRows>,
+  own: DeskOwnMail | null,
+  ticket: Record<string, unknown>,
+  message: Record<string, unknown>,
+  settings: Record<string, unknown> | null,
+  locale: string,
+  t: Awaited<ReturnType<typeof translatorForLocale>>['t'],
+): Promise<Record<string, string>> {
+  if (own === null) {
+    const author = textOf(message['author_id']);
+    const agent = author === null ? null : await rows.byId('agents', author);
+    return { agent: deskCore.firstNameOf(textOf(agent?.['name'])) ?? '' };
+  }
+  if (own === 'received') {
+    const { input } = await calendarOf(place, await hoursOfTeam(place, textOf(ticket['team_id'])));
+    return { hours: deskHoursLine(t, locale, input) };
+  }
+  if (own === 'solved') {
+    const reopen = wholeOf(settings?.['reopen_days'], REOPEN_DAYS);
+    const close = wholeOf(settings?.['close_after_days'], CLOSE_AFTER_DAYS);
+    return { days: String(Math.max(1, Math.min(reopen, close))) };
+  }
+  if (own === 'follow-up') {
+    const of = textOf(ticket['follow_up_of']);
+    const earlier = of === null ? null : await rows.byId('tickets', of);
+    return { earlier: textOf(earlier?.['code']) ?? of ?? '' };
+  }
+  return {};
+}
+
+/**
+ * The Cc's the staff added (`cc.ts`), by address: their copy says so. Every
+ * other Cc came on the customer's own mail. A staff edit writes its history
+ * line in the same moment as the people it adds.
+ */
+async function addedByStaff(rows: ReturnType<typeof deskDoorRows>, ticketId: string, people: readonly Record<string, unknown>[]): Promise<Set<string>> {
+  if (people.length === 0) return new Set();
+  const edits = (await rows.where('events', { ticket_id: ticketId, kind: 'cc' }, 500)).filter((row) => textOf(row['by_user_id']) !== null).map((row) => instantOf(row['at']));
+  const out = new Set<string>();
+  for (const person of people) {
+    const added = instantOf(person['added_at']);
+    const address = textOf(person['address']);
+    if (address !== null && added !== null && edits.includes(added)) out.add(address.toLowerCase());
+  }
+  return out;
+}
+
 export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
   const failed = async (target: DeskTarget, id: string, reason: string, at: number): Promise<DeskMailed> => {
     await deps.delivery().moved(target, { message: { id }, event: 'failed', source: 'send', reason, at });
@@ -146,9 +242,12 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
     async again(target, id, at) {
       return (await deps.delivery().moved(target, { message: { id }, event: 'queued-again', source: 'send', reason: 'retry', at })) === 'moved';
     },
-    async receivedWords(locale) {
-      const i18n = await translatorForLocale(deps.meta, (locale ?? 'en-US').replace('-', '_'));
-      return i18n.t('email:desk.receivedStored', { defaultValue: 'We received your request and will answer it as soon as we can.' });
+    async ownWords(kind, locale) {
+      const { t } = await translatorForLocale(deps.meta, (locale ?? 'en-US').replace('-', '_'));
+      if (kind === 'follow-up') return t('email:deskMails.followUp.stored', { defaultValue: 'We opened this request for your message, because your earlier request was closed.' });
+      if (kind === 'solved') return t('email:deskMails.solved.stored', { defaultValue: 'We marked your request as solved.' });
+      if (kind === 'survey') return t('email:deskMails.survey.stored', { defaultValue: 'We asked whether we solved your request.' });
+      return t('email:deskMails.received.stored', { defaultValue: 'We got your request and will reply as soon as we can.' });
     },
     async send(target, id, at) {
       const rows = deskDoorRows(placeOf(target));
@@ -169,14 +268,16 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         return failed(target, id, 'address-unconfirmed', at);
       }
 
-      const templateKey = side === 'system' ? DESK_RECEIVED_TEMPLATE_KEY : DESK_REPLY_TEMPLATE_KEY;
+      const own = side === 'system' ? deskOwnMailOf(message['retry_key']) : null;
+      const templateKey = own === null ? DESK_REPLY_TEMPLATE_KEY : OWN_TEMPLATE[own];
       // The thread before it, oldest first: every message with a Message-ID, the customer's and ours.
       const thread = (await rows.where('messages', { ticket_id: ticketId }, 2000))
         .filter((row) => String(row['id']) !== id && textOf(row['message_id']) !== null)
         .sort((a, b) => (instantOf(a['created_at']) ?? 0) - (instantOf(b['created_at']) ?? 0) || Number(a['id']) - Number(b['id']))
         .map((row) => String(row['message_id']));
-      // The desk's own mail (an acknowledgement) goes to the sender alone: a Cc a mail put on the ticket is mailed once a person answers.
-      const cc = side === 'system' ? [] : (await rows.where('people', { ticket_id: ticketId, state: 'kept' }, 50)).map((row) => textOf(row['address'])).filter((one): one is string => one !== null);
+      // The desk's own mail (an acknowledgement) goes to the sender alone; a Cc gets the agents' messages once a person keeps them.
+      const people = side === 'system' ? [] : await rows.where('people', { ticket_id: ticketId, state: 'kept' }, 50);
+      const cc = people.map((row) => textOf(row['address'])).filter((one): one is string => one !== null);
       const files = (await rows.where('files', { message_id: id }, 50)).filter((row) => String(row['ticket_id']) === ticketId);
 
       const mailbox = await deps.mailboxOf(target.key);
@@ -206,7 +307,7 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         inbox: { address: fromAddress ?? to, replyAddressing: mailbox?.replyAddressing ?? 'plain' },
         automatic: side === 'system',
       });
-      const vars = {
+      const vars: Record<string, string> = {
         link: '',
         business,
         reply: String(message['body'] ?? ''),
@@ -214,20 +315,27 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         code: textOf(ticket['code']) ?? ticketId,
         subject: textOf(ticket['subject']) ?? '',
         postal: sender.postal ?? (await postalAddressOf(deps.meta)) ?? business,
+        ...(await ownValues(placeOf(target), rows, own, ticket, message, settings ?? null, locale, i18n.t)),
       };
+      // The question is the request's page with each answer chosen: no page, no question.
+      if (own === 'survey') {
+        if (link === null) return (await rows.update('messages', id, { delivery: 'failed' }), 'failed');
+        Object.assign(vars, { yes: `${link}&answer=yes`, no: `${link}&answer=no` });
+      }
       const attachments = files.map((row) => ({ fileId: String(row['file_id']), filename: textOf(row['name']) ?? 'file' }));
+      const ccAdded = await addedByStaff(rows, ticketId, people);
       let mainQueued = false;
       for (const plan of plans) {
         const queued = await enqueueEmail(
           { meta: deps.meta, secret: deps.secret, ...(deps.logger === undefined ? {} : { logger: deps.logger }), ...(deps.enqueue === undefined ? {} : { enqueue: deps.enqueue }) },
           {
             to: plan.to,
-            templateKey,
+            templateKey: plan.ccCopy ? DESK_CC_TEMPLATE_KEY : templateKey,
             locale,
             mailClass: 'service',
             sender,
             // The personal link goes to the ticket's own address alone.
-            vars: plan.ccCopy || link === null ? vars : { ...vars, link },
+            vars: plan.ccCopy ? { ...vars, added: ccAdded.has(plan.to.toLowerCase()) ? 'yes' : '' } : link === null ? vars : { ...vars, link },
             thread: plan.thread,
             ...(mailbox === null && !plan.ccCopy ? {} : { replyTo: plan.replyTo }),
             ...(plan.autoSubmitted === undefined ? {} : { autoSubmitted: plan.autoSubmitted }),
