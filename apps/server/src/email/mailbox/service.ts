@@ -24,12 +24,14 @@ import type { MetaDb } from '@adminium/meta';
 import { MAIL_INBOUND_CHANNEL } from '../inbound/index.js';
 import { PLAIN_DOTTED } from '../plain-address.js';
 import { isImapPort, openMailboxSecret, sealMailboxSecret, type MailboxHostCheck } from './guard.js';
+import { ApiFailure, type ApiFailureCode } from './api-http.js';
+import type { ApiContext, ApiReader } from './api-readers.js';
 import { ImapFailure, IMAP_STEPS, type ImapFailureCode, type ImapNet, type ImapStep } from './imap-client.js';
 import { MAILBOX_POLL_MAX, MAILBOX_POLL_MS, openMailbox } from './poll.js';
-import { MailboxConflictError, type MailboxHold, type MailboxPause, type MailboxRow, type MailboxStore, type PlusAddressing } from './store.js';
+import { MailboxConflictError, type MailboxFailureCode, type MailboxHold, type MailboxPause, type MailboxRow, type MailboxStore, type PlusAddressing } from './store.js';
 import { sendMailboxTest, testStateOf, type MailboxTestDeps, type MailboxTestState } from './test-mail.js';
 
-/** The ways a mailbox can be connected. Only `imap` is read by this version; the others are named so a screen can say why not. */
+/** The ways a mailbox can be connected: a password (`imap`), a Microsoft or Google sign-in, or Resend (not in this version). */
 export const MAILBOX_WAYS = ['imap', 'microsoft', 'google', 'resend'] as const;
 export type MailboxWay = (typeof MAILBOX_WAYS)[number];
 
@@ -42,6 +44,12 @@ export type MailboxWayReason =
   | 'hosted-mode'
   /** Not in this version. */
   | 'later';
+
+/** Microsoft and Google mailboxes: the context a reader calls with, and the reader. */
+export interface MailboxApiDeps {
+  context(mailbox: MailboxRow, deadline: number): Promise<ApiContext>;
+  reader(kind: 'microsoft' | 'google'): ApiReader;
+}
 
 export interface MailboxWayView {
   way: MailboxWay;
@@ -59,13 +67,18 @@ export interface MailboxView {
   address: string;
   host: string;
   port: number;
+  /** The sign-in: over IMAP the user name, with Microsoft or Google the account that signed in. */
   username: string;
-  /** Always true: a password is saved. It is never shown. */
+  /** Always true: a password or a sign-in is saved. It is never shown. */
   passwordSaved: true;
+  /** Microsoft: a shared mailbox, read with `username`'s sign-in. */
+  shared: boolean;
+  /** When the provider ends the sign-in by itself (Google, for an app still in testing); null when it did not say. */
+  signInEndsAt: number | null;
   reader: string | null;
   health: MailboxHealth;
   paused: { reason: MailboxPause; at: number; count: number | null } | null;
-  error: { code: ImapFailureCode | 'numbering-changed'; step: ImapStep | null; detail: string | null; at: number } | null;
+  error: { code: MailboxFailureCode; step: ImapStep | null; detail: string | null; at: number } | null;
   failingSince: number | null;
   checkedAt: number | null;
   okAt: number | null;
@@ -82,7 +95,7 @@ export interface MailboxView {
 
 export interface MailboxFailureView {
   step: ImapStep;
-  code: ImapFailureCode;
+  code: ImapFailureCode | ApiFailureCode;
   detail: string | null;
 }
 
@@ -109,7 +122,7 @@ export class MailboxStateError extends Error {
   override readonly name = 'MailboxStateError';
 
   constructor(
-    readonly reason: 'not-paused' | 'too-many' | 'unknown-reader' | 'gone',
+    readonly reason: 'not-paused' | 'too-many' | 'unknown-reader' | 'gone' | 'wrong-kind',
     message: string,
   ) {
     super(message);
@@ -130,6 +143,7 @@ export interface MailboxServiceDeps {
   hostCheck?: MailboxHostCheck | undefined;
   net?: ImapNet | undefined;
   transport?: MailboxTestDeps['transport'];
+  api?: MailboxApiDeps | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -162,6 +176,8 @@ export function mailboxView(row: MailboxRow, allowed: boolean, at: number): Mail
     port: row.port,
     username: row.username,
     passwordSaved: true,
+    shared: row.kind !== 'imap' && row.address !== row.username.toLowerCase(),
+    signInEndsAt: row.signInEndsAt,
     reader: row.reader,
     health: healthOf(row, allowed),
     paused: row.paused,
@@ -275,7 +291,9 @@ export function createMailboxService(deps: MailboxServiceDeps) {
         if (!policy.allowed) return { way, available: false, reason: policy.reason ?? 'trial-mode' };
         if (way === 'imap') return { way, available: true, reason: null };
         // Mailbox login reaches a mail server on the install's own network; the others need the provider's.
-        return { way, available: false, reason: deps.networkFeatures ? 'later' : 'network-off' };
+        if (!deps.networkFeatures) return { way, available: false, reason: 'network-off' };
+        if (way === 'microsoft' || way === 'google') return { way, available: deps.api !== undefined, reason: deps.api !== undefined ? null : 'later' };
+        return { way, available: false, reason: 'later' };
       });
     },
 
@@ -305,6 +323,7 @@ export function createMailboxService(deps: MailboxServiceDeps) {
 
     async change(id: string, revision: number, input: Omit<MailboxConnectInput, 'address' | 'password'> & { password?: string | undefined }): Promise<MailboxConnectResult> {
       const before = await need(id);
+      if (before.kind !== 'imap') throw new MailboxStateError('wrong-kind', 'This mailbox reads with a sign-in: sign in again instead.');
       const password = input.password === undefined || input.password.length === 0 ? openMailboxSecret(before.sealedSecret, deps.secret) : input.password;
       const fields = inputOf({ ...input, address: before.address, password });
       const checked = await check(fields);
@@ -328,6 +347,18 @@ export function createMailboxService(deps: MailboxServiceDeps) {
     /** "Start from now": what waits in the mailbox stays there, and reading begins after the newest message. */
     async startFromNow(id: string, revision: number): Promise<MailboxConnectResult> {
       const before = await need(id);
+      if (before.kind !== 'imap') {
+        const api = deps.api;
+        if (api === undefined) throw new MailboxStateError('wrong-kind', 'This server does not read that kind of mailbox.');
+        try {
+          const context = await api.context(before, now() + MAILBOX_POLL_MS);
+          const cursor = await api.reader(before.kind).start(context, now());
+          return { connected: true, mailbox: view(await deps.store.restart(id, revision, { uidValidity: null, lastUid: null, uidNext: null, cursor }, now())), passed: [], failure: null };
+        } catch (error) {
+          if (!(error instanceof ApiFailure)) throw error;
+          return { connected: false, mailbox: null, passed: [], failure: { step: error.step, code: error.code, detail: error.detail } };
+        }
+      }
       const checked = await check({ host: before.host, port: before.port, username: before.username, password: openMailboxSecret(before.sealedSecret, deps.secret) });
       if (!checked.ok) return { connected: false, mailbox: null, passed: checked.passed, failure: checked.failure };
       return { connected: true, mailbox: view(await deps.store.restart(id, revision, checked.place, now())), passed: checked.passed, failure: null };
@@ -342,7 +373,7 @@ export function createMailboxService(deps: MailboxServiceDeps) {
     async bringIn(id: string, revision: number): Promise<MailboxConnectResult> {
       const before = await need(id);
       if (before.paused === null) throw new MailboxStateError('not-paused', 'Reading is not stopped.');
-      if (before.paused.reason === 'gap') return { connected: true, mailbox: view(await deps.store.resume(id, revision, null, now())), passed: [], failure: null };
+      if (before.paused.reason === 'gap' || before.kind !== 'imap') return { connected: true, mailbox: view(await deps.store.resume(id, revision, null, now())), passed: [], failure: null };
       const password = openMailboxSecret(before.sealedSecret, deps.secret);
       let session;
       try {

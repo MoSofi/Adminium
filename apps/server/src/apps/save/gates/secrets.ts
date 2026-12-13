@@ -38,6 +38,7 @@ import { addressKeyRing, addressKeysWrapKey, INBOUND_BODY_PURPOSE, stopListAddre
 import { FIGMA_TOKEN_SALT } from '../../../designer/figma/tokens.js';
 import { emailSecretKey } from '../../../email/config.js';
 import { mailboxSecretKey } from '../../../email/mailbox/guard.js';
+import { tokensOf } from '../../../email/mailbox/providers.js';
 import { NOTICE_KEY_SALT } from '../../../email/notices/endpoints.js';
 import { DKIM_KEY_SALT } from '../../../email/sender/dkim-keys.js';
 import { storageCryptoFromSecret } from '../../../files/crypto.js';
@@ -79,6 +80,8 @@ export const SECRET_SOURCES = [
   'adminium_email_dkim_keys.privateKeyEncrypted',
   'adminium_sms_accounts.sealedCredentials',
   'adminium_mailboxes.sealedSecret',
+  'adminium_mailbox_apps.sealedSecret',
+  'adminium_mailbox_sign_ins.verifierSealed',
   'adminium_text_stop_list.phoneEncrypted',
   'adminium_inbound_events.sealedBody',
   'adminium_text_threads.phoneEncrypted',
@@ -456,7 +459,16 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
     list.addOpened('the text message provider\'s key', smsAccount(row.sealedCredentials));
   }
   for (const row of await db.selectFrom('adminium_mailboxes').select(['sealedSecret']).execute()) {
-    list.add('a mailbox\'s password', mailbox(row.sealedSecret), 'opaque');
+    const opened = mailbox(row.sealedSecret);
+    const tokens = opened === null ? null : tokensOf(opened);
+    if (tokens === null) list.add('a mailbox\'s password', opened, 'opaque');
+    else {
+      list.add('a mailbox\'s sign-in', tokens.refresh, 'opaque');
+      if (tokens.access !== null) list.add('a mailbox\'s sign-in', tokens.access, 'opaque');
+    }
+  }
+  for (const row of await db.selectFrom('adminium_mailbox_apps').select(['sealedSecret']).execute()) {
+    list.add('a mailbox app\'s client secret', mailbox(row.sealedSecret), 'opaque');
   }
   for (const row of await db.selectFrom('adminium_text_stop_list').select(['phoneEncrypted']).execute()) {
     list.add('a number on the do-not-text list', textStop(row.phoneEncrypted), 'whole');

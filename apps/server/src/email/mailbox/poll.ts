@@ -41,8 +41,12 @@ import type { MetaDb } from '@adminium/meta';
 
 import type { InboundAccept, InboundCandidate } from '../../inbound/index.js';
 import { mailCandidate, mailTooLargeCandidate, MAIL_INBOUND_CHANNEL, type MailSource } from '../inbound/index.js';
+import { ApiFailure } from './api-http.js';
+import { createApiPollOne } from './api-poll.js';
+import type { ApiContext, ApiReader } from './api-readers.js';
 import { guardMailboxHost, isImapPort, openMailboxSecret, type MailboxHostCheck } from './guard.js';
 import { ImapFailure, ImapSession, type ImapInbox, type ImapNet } from './imap-client.js';
+import { MAILBOX_MESSAGE_MAX } from './limits.js';
 import type { MailboxPause, MailboxPollFields, MailboxRow, MailboxStore } from './store.js';
 
 /** The source's name, on its events and in the failed list. */
@@ -53,8 +57,7 @@ export const MAILBOX_POLL_MAX = 500;
 export const MAILBOX_POLL_MS = 30_000;
 /** While this many of a mailbox's mail wait for the reader, a poll fetches nothing more. */
 export const MAILBOX_WAITING_MAX = 200;
-/** The largest message read whole. A larger one is stored as its header block. */
-export const MAILBOX_MESSAGE_MAX = 25 * 1024 * 1024;
+export { MAILBOX_MESSAGE_MAX } from './limits.js';
 /** Fetched and stored together: at most this many messages… */
 const BATCH_COUNT = 20;
 /** …or this many bytes. */
@@ -88,7 +91,8 @@ export function imapProviderId(uidValidity: string, uid: number): string {
   return `${IMAP_SOURCE}:${uidValidity}:${uid}`;
 }
 
-export type MailboxAlert = 'failing' | MailboxPause;
+/** Why the admins are told: reading has failed for a while, a sign-in ended, or a person must decide. */
+export type MailboxAlert = 'failing' | 'signed-out' | MailboxPause;
 
 export interface MailboxPollDeps {
   meta: MetaDb;
@@ -103,6 +107,8 @@ export interface MailboxPollDeps {
   net?: ImapNet | undefined;
   now?: (() => number) | undefined;
   pollMs?: number | undefined;
+  /** Microsoft and Google mailboxes: the context a reader calls with, and the reader. Absent: only IMAP is read. */
+  api?: { context(mailbox: MailboxRow, deadline: number): Promise<ApiContext>; reader(kind: 'microsoft' | 'google'): ApiReader; sweep?(): Promise<unknown> } | undefined;
 }
 
 /** How many of this account's mail wait for the reader, up to the limit. */
@@ -168,17 +174,21 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
   const now = deps.now ?? Date.now;
   const pollMs = deps.pollMs ?? MAILBOX_POLL_MS;
 
-  /** Records a failure, and tells the admins once it has lasted. */
-  async function failed(mailbox: MailboxRow, failure: ImapFailure, at: number): Promise<void> {
+  /**
+   * Records a failure, and tells the admins once it has lasted. An ended
+   * sign-in is told at once: waiting cannot mend it, only a person signing in.
+   */
+  async function failed(mailbox: MailboxRow, failure: ImapFailure | ApiFailure, at: number): Promise<void> {
     const since = mailbox.failingSince ?? at;
-    const due = mailbox.alertedAt === null && at - since >= MAILBOX_ALERT_AFTER_MS;
+    const ended = failure instanceof ApiFailure && (failure.code === 'signed-out' || failure.code === 'app-refused');
+    const due = mailbox.alertedAt === null && (ended || at - since >= MAILBOX_ALERT_AFTER_MS);
     await deps.store.record(
       mailbox.id,
       mailbox.accountKey,
       { checkedAt: at, error: { code: failure.code, step: failure.step, detail: failure.detail, at }, failingSince: since, ...(due ? { alertedAt: at } : {}) },
       at,
     );
-    if (due) await deps.alert(mailbox, 'failing');
+    if (due) await deps.alert(mailbox, ended ? 'signed-out' : 'failing');
   }
 
   async function pause(mailbox: MailboxRow, reason: MailboxPause, count: number | null, fields: MailboxPollFields, at: number): Promise<void> {
@@ -253,8 +263,29 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
     return { stored, fields: { lastUid, uidValidity: inbox.uidValidity, backlog: Math.max(0, waiting.length - done), ...(lastMessageAt === null ? {} : { lastMessageAt }) } };
   }
 
+  const pollApi =
+    deps.api === undefined
+      ? null
+      : createApiPollOne({
+          meta: deps.meta,
+          store: deps.store,
+          now,
+          pollMs,
+          pollMax: MAILBOX_POLL_MAX,
+          waitingMax: MAILBOX_WAITING_MAX,
+          gapMs: MAILBOX_GAP_MS,
+          testWindowMs: MAILBOX_TEST_WINDOW_MS,
+          context: deps.api.context,
+          reader: deps.api.reader,
+          failed,
+          pause,
+          waiting: (accountKey) => waitingFor(deps.meta, accountKey),
+          testMailOf,
+        });
+
   async function pollOne(mailbox: MailboxRow, accept: InboundAccept): Promise<MailboxPollResult> {
     if (mailbox.paused !== null) return { outcome: 'skipped', stored: 0 };
+    if (mailbox.kind !== 'imap') return pollApi === null ? { outcome: 'skipped', stored: 0 } : pollApi(mailbox as MailboxRow & { kind: 'microsoft' | 'google' }, accept);
     const at = now();
     const deadline = at + pollMs;
     let session: ImapSession;
@@ -309,10 +340,10 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
     }
   }
 
-  /** Every mailbox this server reads, a few side by side. One's trouble never stops another. */
-  async function pollAll(accept: InboundAccept): Promise<MailboxPollResult[]> {
+  /** Every mailbox of these kinds this server reads, a few side by side. One's trouble never stops another. */
+  async function pollAll(accept: InboundAccept, kinds: readonly MailboxRow['kind'][] = ['imap']): Promise<MailboxPollResult[]> {
       if (!deps.allowed()) return [];
-      const mailboxes = (await deps.store.list()).filter((one) => one.paused === null);
+      const mailboxes = (await deps.store.list()).filter((one) => one.paused === null && kinds.includes(one.kind));
       const results: MailboxPollResult[] = [];
       let next = 0;
       const worker = async (): Promise<void> => {
@@ -344,11 +375,29 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
     source(): MailSource {
       const source = {
         name: IMAP_SOURCE,
-        connected: async () => deps.allowed() && (await deps.store.list()).some((one) => one.paused === null),
+        connected: async () => deps.allowed() && (await deps.store.list()).some((one) => one.paused === null && one.kind === 'imap'),
         poll: (accept: InboundAccept) => pollAll(accept),
         addresses: async (): Promise<string[]> => [...new Set((await deps.store.list()).map((one) => one.address.toLowerCase()))],
       };
       return source;
+    },
+
+    /** The `graph` and `gmail` sources: Microsoft and Google mailboxes, read through their APIs. */
+    apiSources(): MailSource[] {
+      return (
+        [
+          ['graph', 'microsoft'],
+          ['gmail', 'google'],
+        ] as const
+      ).map(([name, kind]) => ({
+        name,
+        connected: async () => deps.api !== undefined && deps.allowed() && (await deps.store.list()).some((one) => one.paused === null && one.kind === kind),
+        poll: async (accept: InboundAccept) => {
+          // Ended sign-ins are cleared a minute at a time; never in a test's way.
+          await deps.api?.sweep?.().catch(() => undefined);
+          return pollAll(accept, [kind]);
+        },
+      }));
     },
   };
 }

@@ -520,7 +520,7 @@ describe('the whole server, with a mailbox', () => {
     fake.add(mail('before'), Date.now());
     const listed = said(await s.get('owner', '/api/v1/mailboxes'));
     expect(listed.statusCode, listed.body).toBe(200);
-    expect(dataOf<Record<string, unknown>>(listed)).toMatchObject({ mailboxes: [], sending: true, readers: [{ key: 'desk', name: 'Desk' }], ways: [{ way: 'imap', available: true, reason: null }, { way: 'microsoft', reason: 'later' }, { way: 'google', reason: 'later' }, { way: 'resend', reason: 'later' }] });
+    expect(dataOf<Record<string, unknown>>(listed)).toMatchObject({ mailboxes: [], sending: true, readers: [{ key: 'desk', name: 'Desk' }], ways: [{ way: 'imap', available: true, reason: null }, { way: 'microsoft', available: true, reason: null }, { way: 'google', available: true, reason: null }, { way: 'resend', reason: 'later' }] });
 
     const failed = said(await s.send('owner', 'POST', '/api/v1/mailboxes', { address: ADDRESS, host: 'imap.desk.example', port: 993, password: 'not-it' }));
     expect(dataOf<Record<string, unknown>>(failed)).toMatchObject({ connected: false, mailbox: null, failure: { step: 'sign-in', code: 'auth' } });

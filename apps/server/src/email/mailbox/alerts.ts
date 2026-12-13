@@ -44,7 +44,13 @@ export function createMailboxAlerts(deps: MailboxAlertDeps): (mailbox: MailboxRo
         const address = mailbox.address;
         const title = i18n.t('email:mailbox.alertTitle', { address, defaultValue: '{address} stopped receiving mail' });
         const body =
-          why === 'failing'
+          why === 'signed-out'
+            ? i18n.t('email:mailbox.signedOutBody', {
+                address,
+                account: mailbox.username,
+                defaultValue: 'The sign-in of {account}, which Adminium reads {address} with, has ended. Nothing is lost: mail waits in the mailbox. Open the mailbox and sign in again as {account}.',
+              })
+            : why === 'failing'
             ? i18n.t('email:mailbox.failingBody', {
                 address,
                 defaultValue: 'Adminium has not been able to read {address} for ten minutes. Nothing is lost: mail waits in the mailbox until it can be read again. Open the mailbox to see why.',
