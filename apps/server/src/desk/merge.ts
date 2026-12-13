@@ -159,7 +159,13 @@ async function workable(rows: DeskDoorRows, ticketId: string): Promise<Row> {
   const ticket = await rows.byId('tickets', ticketId);
   if (ticket === null) throw new NotFoundError('Ticket not found.');
   if (textOf(ticket['merged_into']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_MERGED', 'This ticket was merged into another: work on that one.', { into: textOf(ticket['merged_into']) });
+  notSpam(ticket);
   return ticket;
+}
+
+/** A ticket marked as spam is moved by nothing: it is someone's to mark "not spam" first. */
+export function notSpam(ticket: Row): void {
+  if (ticket['spam_at'] !== undefined && ticket['spam_at'] !== null) throw new DeskRefusedError(409, 'DESK_TICKET_SPAM', 'This request is marked as spam: mark it “not spam” first.');
 }
 
 const bump = (rows: DeskDoorRows, ticket: Row, at: number, more: Row = {}) =>
@@ -294,6 +300,8 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       if (source === null || textOf(source['merged_into']) !== intoId) throw new DeskRefusedError(409, 'DESK_MERGE_MOVED', 'This merge changed while you looked: look again.', { retry: true });
       const into = await rows.byId('tickets', intoId);
       if (into === null) throw new NotFoundError('Ticket not found.');
+      notSpam(source);
+      notSpam(into);
       const moves = await allOf(rows, 'mergeMoves', { from_ticket: ticketId });
       const mergedAt = moves.reduce<number | null>((first, move) => {
         const when = instantOf(move['at']);

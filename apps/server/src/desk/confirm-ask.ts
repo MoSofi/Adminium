@@ -13,7 +13,7 @@
  * `confirmed`).
  *
  * Refused for an address proved already, a ticket with no address, one
- * merged away, closed, or whose links an erase stopped; while the desk can
+ * merged away, marked as spam, closed, or whose links an erase stopped; while the desk can
  * send no mail or its customer side has no address or key; and within ten
  * minutes of the last ask, so a double press sends one mail. Each ask is a
  * line of the ticket's history.
@@ -27,6 +27,7 @@ import type { DeskConfirmMail } from './customer.js';
 import { deskDoorRows, flagOf, textOf } from './door-rows.js';
 import type { DeskLinks } from './mail/links.js';
 import { deskMailRows } from './mail/rows.js';
+import { notSpam } from './merge.js';
 import { DeskRefusedError, type DeskPlace } from './staff.js';
 
 /** How long after one ask the next is refused. */
@@ -53,6 +54,7 @@ export function createDeskConfirmAsk(deps: DeskConfirmAskDeps) {
       const ticket = await rows.byId('tickets', ticketId);
       if (ticket === null) throw new NotFoundError('Ticket not found.');
       if (textOf(ticket['merged_into']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_MERGED', 'This ticket was merged into another: ask there.', { into: textOf(ticket['merged_into']) });
+      notSpam(ticket);
       if (ticket['state'] === 'closed') throw new DeskRefusedError(409, 'DESK_TICKET_CLOSED', 'This request is closed.');
       if (flagOf(ticket['link_stopped'])) throw new DeskRefusedError(409, 'DESK_LINK_STOPPED', 'A customer of this request was erased: nothing is sent to it.');
       if (ticket['address_state'] === 'confirmed') throw new DeskRefusedError(409, 'DESK_ADDRESS_CONFIRMED', 'This address is confirmed already.');
