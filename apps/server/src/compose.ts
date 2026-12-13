@@ -1595,6 +1595,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     checkHost: (host) => checkSmtpHost(host),
     manageGrant: PERMISSIONS.storageManage,
     allowed: () => app.trialPolicy.allows('fileScanner').allowed,
+    strictNetwork: manager.networkPolicy === 'strict',
     hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) },
     logger: app.log,
   });

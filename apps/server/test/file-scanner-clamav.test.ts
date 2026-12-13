@@ -140,6 +140,19 @@ describe.each(META_ENGINES)('the ClamAV scanner — $name', (engine) => {
     expect((await scanState(scanner, { bytes: new Uint8Array(5_000), name: 'a.pdf' })).state).toBe('not-scanned');
   });
 
+  only('lets a kept file go when the scanner gives no answer, and dials no socket under a strict network', async () => {
+    const { Readable } = await import('node:stream');
+    fake.mode = 'down';
+    const kept = Readable.from([Buffer.from('a stored file')]);
+    expect((await scanState(scanner, { open: async () => kept, name: 'kept.txt' })).state).toBe('not-scanned');
+    expect(kept.destroyed).toBe(true);
+    fake.mode = 'ok';
+    const strict = createClamavScanner({ meta: handle.meta, manageGrant: PERMISSIONS.storageManage, checkHost: async () => null, strictNetwork: true, now: () => clock });
+    expect(await strict.scan({ bytes: new Uint8Array(4), name: 'a.pdf' })).toEqual({ verdict: 'unavailable', reason: 'network-policy' });
+    expect(await strict.health()).toMatchObject({ state: 'down', reason: 'network-policy' });
+    expect(fake.commands).toEqual([]);
+  });
+
   only('reads a kept file as it scans, and a file it cannot read is not scanned', async () => {
     async function* stored(): AsyncIterable<Uint8Array> {
       yield new TextEncoder().encode('part one, ');

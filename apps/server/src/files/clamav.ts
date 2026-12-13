@@ -78,6 +78,8 @@ export interface ClamavDeps {
   manageGrant: string;
   hub?: NotificationPublisher | undefined;
   logger?: EmailLogger | undefined;
+  /** `ADMINIUM_NETWORK_POLICY=strict`: a socket on this machine is never dialled, even one saved before. */
+  strictNetwork?: boolean | undefined;
   /** The operator's word (`fileScanner`): false on a trial, where one saved before is never dialled. Default: allowed. */
   allowed?: (() => boolean) | undefined;
   connect?: ClamdConnect | undefined;
@@ -104,7 +106,7 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
   const saved = async (): Promise<ScannerSetting | null> => (allowed() ? settings.get('files.scanner') : null);
 
   async function targetOf(setting: ScannerSetting): Promise<ClamdTarget | { failure: 'network-policy' }> {
-    if (setting.via === 'socket') return { path: setting.path };
+    if (setting.via === 'socket') return deps.strictNetwork === true ? { failure: 'network-policy' } : { path: setting.path };
     try {
       const address = await deps.checkHost(setting.host);
       return { host: address ?? setting.host, port: setting.port };
@@ -162,7 +164,13 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
       } catch {
         return { verdict: 'unavailable', reason: 'unreadable' };
       }
-      const verdict = await scanWith(setting, source, timeoutMs);
+      let verdict: Awaited<ReturnType<typeof scanWith>>;
+      try {
+        verdict = await scanWith(setting, source, timeoutMs);
+      } finally {
+        // A kept file opened for the scan and not read to its end (no answer, a refusal): its handle is let go here.
+        (source as { destroy?: () => void }).destroy?.();
+      }
       if (verdict.verdict === 'unavailable') {
         if (verdict.failure !== undefined && verdict.failure !== 'too-big') await toldDown(verdict.failure);
         return { verdict: 'unavailable', reason: verdict.reason };
