@@ -39,6 +39,7 @@ import {
   type ResendAlert,
   type ResendStore,
 } from '../src/email/resend/index.js';
+import { senderTrust, SERVICE_AUTH_HEADER } from '../src/email/inbound/reader/index.js';
 import { createInboundCore, inboundCatchUpSchedule, INBOUND_CATCH_UP_JOB, type InboundCore } from '../src/inbound/index.js';
 import { generateApiKey } from '../src/rbac/api-keys.js';
 import { FULL_KEY, ResendFake, SENDING_KEY } from './helpers/resend-fake.js';
@@ -151,6 +152,38 @@ describe('a sender’s own copy of the findings line', () => {
     const plain = Buffer.from('From: a@b.example\n\nbody\n');
     expect(withoutResendAuth(plain)).toBe(plain);
     expect(withoutResendAuth(Buffer.from('X-Adminium-Resend-Auth: dmarc=pass\nFrom: a@b.example\n\nx')).toString()).toBe('From: a@b.example\n\nx');
+  });
+});
+
+describe('how far a Resend mail’s sender is believed', () => {
+  const from = 'marta@lumen.example';
+  const verdict = (headers: { name: string; value: string }[]) => senderTrust({ headers, from, parsedFrom: [{ address: from }], rule: { kind: 'resend-auth' } });
+  const line = (dmarc: string) => ({ name: SERVICE_AUTH_HEADER, value: `spf=pass; dkim=pass; dmarc=${dmarc}` });
+  const rest = [{ name: 'from', value: `Marta <${from}>` }];
+
+  it('is the line this source writes', () => {
+    expect(RESEND_AUTH_HEADER.toLowerCase()).toBe(SERVICE_AUTH_HEADER);
+  });
+
+  it('takes Resend’s DMARC verdict from line one only', () => {
+    expect(verdict([line('pass'), ...rest])).toEqual({ trust: 'pass', why: 'dmarc-pass' });
+    expect(verdict([line('fail'), ...rest])).toEqual({ trust: 'fail', why: 'dmarc-fail' });
+    expect(verdict([line('gray'), ...rest])).toEqual({ trust: 'unknown', why: 'dmarc-other' });
+    expect(verdict([line('processing_failed'), ...rest])).toEqual({ trust: 'unknown', why: 'dmarc-error' });
+    expect(verdict([line('unknown'), ...rest])).toEqual({ trust: 'unknown', why: 'dmarc-other' });
+    // `dmarc=passed` is not `pass`.
+    expect(verdict([{ name: SERVICE_AUTH_HEADER, value: 'dmarc=passed' }, ...rest])).toEqual({ trust: 'unknown', why: 'dmarc-other' });
+  });
+
+  it('believes no copy further down, and none when a second copy is there', () => {
+    expect(verdict([...rest, line('pass')])).toEqual({ trust: 'unknown', why: 'no-results' });
+    expect(verdict([line('pass'), ...rest, line('pass')])).toEqual({ trust: 'unknown', why: 'results-repeated' });
+    // An Authentication-Results the sender wrote counts for nothing under this rule.
+    expect(verdict([{ name: 'authentication-results', value: 'mx.google.com; dmarc=pass header.from=lumen.example' }, ...rest])).toEqual({ trust: 'unknown', why: 'no-results' });
+  });
+
+  it('still fails a From read two ways, whatever Resend said', () => {
+    expect(senderTrust({ headers: [line('pass')], from, parsedFrom: [{ address: 'other@lumen.example' }], rule: { kind: 'resend-auth' } })).toEqual({ trust: 'fail', why: 'from-disagrees' });
   });
 });
 
@@ -444,6 +477,15 @@ describe.each(META_ENGINES)('reading a Resend account — $name', (engine) => {
     fake.failNext.push({ path: '/webhooks', status: 503, name: 'service_unavailable' });
     expect((await service.remove()).webhookDeleted).toBe(false);
     expect(await store.get()).toBeNull();
+  });
+
+  only('gives the reader its trust rule, and its address to scrub', async () => {
+    const account = await connected();
+    const mailSource = source.source();
+    expect(await mailSource.trustRule!(account.id)).toEqual({ kind: 'resend-auth' });
+    expect(await mailSource.addresses!()).toEqual([]);
+    await service.setAddress(account.revision, 'help@abc.resend.app');
+    expect(await mailSource.addresses!()).toEqual(['help@abc.resend.app']);
   });
 
   only('takes a genuine webhook as "read now", and stores nothing from it', async () => {

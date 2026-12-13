@@ -408,6 +408,13 @@ export function createResendSource(deps: ResendSourceDeps): ResendSource {
       name: RESEND_SOURCE,
       connected: async () => deps.allowed() && (await deps.store.get()) !== null,
       door: { account, prove },
+      // Resend's own verdict, which this source writes as each stored mail's first line (`candidateOf`).
+      trustRule: async () => ({ kind: 'resend-auth' }),
+      // The address mail comes in at, so a reply's quote of it is scrubbed of its tag.
+      addresses: async () => {
+        const address = (await deps.store.get())?.address ?? null;
+        return address === null ? [] : [address];
+      },
       poll: (accept) => poll(accept),
     }),
   };

@@ -61,7 +61,7 @@ interface Call {
 }
 type Reply = { status: number; body: unknown };
 
-function mount(stage: { state?: ResendState | ResendState[]; replies?: Record<string, Reply | Reply[]>; mailboxId?: string; list?: MailboxesList } = {}) {
+function mount(stage: { state?: ResendState | ResendState[]; replies?: Record<string, Reply | Reply[]>; mailboxId?: string | undefined; list?: MailboxesList } = {}) {
   const calls: Call[] = [];
   const replies = stage.replies ?? {};
   const states = Array.isArray(stage.state) ? stage.state : [stage.state ?? stateOf()];
