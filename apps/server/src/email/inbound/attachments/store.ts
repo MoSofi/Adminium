@@ -385,6 +385,19 @@ export function createMailFiles(deps: MailFilesDeps) {
     },
 
     /**
+     * A held mail's waiting files kept as long as it is held, rather than gone
+     * with the mail's keep (35 days): whoever releases it later still finds
+     * them. Its release adopts them, a block lets them go. Never throws.
+     */
+    async keepWhileHeld(eventId: string): Promise<void> {
+      try {
+        await repo.keepWaiting(eventId);
+      } catch (error) {
+        warn({ err: error, event: eventId }, 'mail files: a held mail’s files could not be kept with it');
+      }
+    },
+
+    /**
      * How a stored file of kind `mail` is served: `preview` (shown on a page)
      * only for a checked picture, `download` for every other file, and null
      * while no app row has made it its own, or for a file this store does not
