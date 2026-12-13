@@ -19,6 +19,7 @@ import type { TableDeskRule } from '../../connections/effective-schema.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
+import { readInstant } from '../../crud/moments.js';
 import { bindWriteValue } from '../../crud/write-values.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -68,11 +69,8 @@ export interface DeskTarget {
 
 const MESSAGE_COLUMNS = ['id', 'ticket_id', 'side', 'delivery', 'message_id', 'dedupe_key'];
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
-const instantOf = (value: unknown): number | null => {
-  if (value === null || value === undefined || value === '') return null;
-  const at = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(String(value).includes('T') || String(value).endsWith('Z') ? String(value) : `${String(value).replace(' ', 'T')}Z`);
-  return Number.isFinite(at) ? at : null;
-};
+/** A stored time as its instant, read the way the write path stores one (`crud/moments.ts`). */
+const instantOf = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
 const ADDRESS_STATES = new Set<string>(deskCore.DESK_ADDRESS_STATES);
 const DELIVERIES = new Set<string>(deskCore.DESK_DELIVERY_STATES);
 

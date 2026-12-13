@@ -18,6 +18,7 @@ import type { DeskIntakeInput } from '../src/desk/mail/inbound.js';
 import { deskSendPlan, replyAboveLine } from '../src/desk/mail/outbound.js';
 import { ccCopyMessageId, mintMessageId, readReplyToken } from '../src/desk/mail/keys.js';
 import { isOwnAddress } from '../src/desk/mail/own-addresses.js';
+import { deskMailRows } from '../src/desk/mail/rows.js';
 import { createMailReader, MAIL_WORKER_LIMITS, parseHere, trimReply, type MailEventRef, type MailReading, type MailTrustRule } from '../src/email/inbound/index.js';
 import { mailOptionsOf } from '../src/email/config.js';
 import { InboundDeferError } from '../src/inbound/types.js';
@@ -361,7 +362,8 @@ for (const [dialect, available] of LEGS) {
         expect(String(after['link_code'])).toHaveLength(20);
         expect(Number(after['epoch'])).toBe(1);
         expect([true, 1].includes(after['link_stopped'] as never)).toBe(true);
-        expect(after['link_expires_at']).toBeNull();
+        // Ended now, never emptied: an empty end would leave the link open for ever.
+        expect((await deskMailRows(desk).ticket(String(id)))?.linkExpiresAt).toBe(T0);
         expect(await mail.links.peekConfirm({ keyId, token: token!, at: T0 + 1 })).toBe(false);
       });
     });
