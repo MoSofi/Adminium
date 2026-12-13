@@ -72,6 +72,7 @@ async function workOf(place: DeskDoorPlace, agentId: string): Promise<{ open: nu
     .where(ref('assignee_id'), '=', id as never)
     .where(ref('state'), 'in', [...DESK_OPEN_STATES] as never)
     .where(ref('merged_into'), 'is', null)
+    .where(ref('spam_at'), 'is', null)
     .executeTakeFirst()) as Row | undefined;
   // The newest ticket of theirs, open or not, says how long they have waited: one handed on since counts for whoever has it now.
   const ever = (await db

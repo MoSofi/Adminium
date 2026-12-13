@@ -14,6 +14,9 @@
  *   POST tickets/:ticket/take               to oneself
  *   POST tickets/:ticket/team
  *   POST tickets/:ticket/tags
+ *   POST tickets/:ticket/cc                 Cc's added, kept, taken off
+ *   POST tickets/:ticket/spam               marked as spam: out of the queue, under held mail
+ *   POST tickets/:ticket/not-spam           let back in (the release right)
  *   POST tickets/:ticket/messages/:message/resend
  *   POST tickets/:ticket/merge              into another ticket (the merge right)
  *   POST tickets/:ticket/unmerge            the merge undone (the merge right)
@@ -25,6 +28,8 @@
  *   POST bulk                               one action on many tickets
  *   GET  held                               held mail (the release right)
  *   POST held/:held/release | held/:held/block
+ *   GET  allowed                            the senders always let through (the release right)
+ *   DELETE allowed/:held                    one taken off that list
  */
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -38,10 +43,12 @@ import { pkLabel } from '../../crud/records.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskReaderKey } from '../../desk/mail/inbound.js';
+import type { DeskCc } from '../../desk/cc.js';
 import type { DeskHeld } from '../../desk/held.js';
 import type { DeskMacros } from '../../desk/macros.js';
 import type { DeskMerge } from '../../desk/merge.js';
 import { holdsDeskRight } from '../../desk/rights.js';
+import type { DeskSpam } from '../../desk/spam.js';
 import type { DeskDone, DeskPlace, DeskStaff, DeskStaffChange } from '../../desk/staff.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
 import { deskOf } from './index.js';
@@ -54,6 +61,8 @@ export interface DeskVerbRouteDeps {
   macros: DeskMacros;
   held: DeskHeld;
   merge: DeskMerge;
+  spam: DeskSpam;
+  cc: DeskCc;
   now?: () => number;
 }
 
@@ -81,8 +90,19 @@ const bulkAction = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('team'), team: key.nullable() }).strict(),
   z.object({ kind: z.literal('tags'), add: z.array(key).max(20).default([]), remove: z.array(key).max(20).default([]) }).strict(),
   z.object({ kind: z.literal('macro'), macro: key }).strict(),
+  z.object({ kind: z.literal('spam') }).strict(),
+  z.object({ kind: z.literal('not_spam'), always: z.boolean().default(false) }).strict(),
 ]);
-const heldLine = z.object({ id: z.string(), reason: z.string(), ticket: z.string().nullable(), subject: z.string().nullable(), address: z.string().nullable(), body: z.string(), senderTrust: z.string().nullable(), receivedAt: z.string().nullable() });
+const heldLine = z.object({ id: z.string(), reason: z.string(), ticket: z.string().nullable(), subject: z.string().nullable(), address: z.string().nullable(), body: z.string(), senderTrust: z.string().nullable(), receivedAt: z.string().nullable(), marked: z.boolean() });
+const allowedLine = z.object({ id: z.string(), address: z.string().nullable(), ticket: z.string().nullable(), decidedBy: z.string().nullable(), decidedAt: z.string().nullable() });
+const ccBody = z
+  .object({
+    add: z.array(z.object({ address: z.string().min(3).max(254), name: z.string().max(200).nullable().default(null) }).strict()).max(10).default([]),
+    keep: z.array(key).max(10).default([]),
+    remove: z.array(key).max(10).default([]),
+  })
+  .strict();
+const ccReply = z.object({ data: z.object({ people: z.array(z.object({ id: z.string(), address: z.string().nullable(), name: z.string().nullable(), state: z.string() })) }) });
 
 export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
@@ -335,7 +355,7 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         },
       },
       async (request) => {
-        const { target, actor, reaches } = await deskFor(request, request.params);
+        const { target, actor, reaches } = request.body.action.kind === 'not_spam' ? await releaser(request, request.params) : await deskFor(request, request.params);
         const lines = await deps.macros.bulk(target, actor, request.body.tickets, request.body.action, reaches, async (done) => void (await finish(request, done)));
         return { data: lines };
       },
@@ -367,16 +387,17 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         ...verb,
         schema: {
           params: deskParams.extend({ held: key }),
-          body: z.object({ as: z.enum(['message', 'note', 'new']).nullable().default(null), ticket: key.nullable().default(null), confirm: z.boolean().default(false) }).strict(),
-          response: { 200: z.object({ data: z.object({ ticketId: z.string(), messageId: z.string().nullable(), noteId: z.string().nullable(), created: z.boolean(), as: z.string() }) }) },
+          body: z.object({ as: z.enum(['message', 'note', 'new']).nullable().default(null), ticket: key.nullable().default(null), confirm: z.boolean().default(false), always: z.boolean().default(false) }).strict(),
+          response: { 200: z.object({ data: z.object({ ticketId: z.string(), messageId: z.string().nullable(), noteId: z.string().nullable(), created: z.boolean(), as: z.string(), allowed: z.boolean() }) }) },
         },
       },
       async (request) => {
         const { target, actor, reaches } = await releaser(request, request.params);
         if (request.body.ticket !== null && !(await reaches(request.body.ticket))) throw new NotFoundError('Ticket not found.');
         const own = await deps.staff.agentOf(target, actor.userId);
-        const released = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm }, reaches, now());
-        await auditVerb(request, target, 'desk.held.release', released.ticketId, { held: request.params.held, as: released.as });
+        const { done, ...released } = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm, always: request.body.always }, reaches, now());
+        if (done !== null) await finish(request, done);
+        await auditVerb(request, target, released.allowed ? 'desk.held.allow' : 'desk.held.release', released.ticketId, { held: request.params.held, as: released.as, allowed: released.allowed });
         return { data: released };
       },
     );
@@ -386,6 +407,53 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
       await deps.held.block(target, actor, request.params.held, reaches, now());
       await auditVerb(request, target, 'desk.held.block', null, { held: request.params.held });
       return { data: { blocked: true } };
+    });
+
+    app.post('/desk/:connectionId/:table/tickets/:ticket/cc', { ...verb, schema: { params: ticketParams, body: ccBody, response: { 200: ccReply } } }, async (request) => {
+      const { target, actor } = await ticketFor(request, request.params);
+      const done = await deps.cc.cc(target, actor, request.params.ticket, request.body, now());
+      // How many, never who: the people are on the ticket, and the audit keeps no address.
+      await auditVerb(request, target, 'desk.cc', request.params.ticket, { added: request.body.add.length, kept: request.body.keep.length, removed: request.body.remove.length });
+      return { data: await finish(request, done) };
+    });
+
+    app.post('/desk/:connectionId/:table/tickets/:ticket/spam', { ...verb, schema: { params: ticketParams, response: { 200: okReply } } }, async (request) => {
+      const { target, actor } = await ticketFor(request, request.params);
+      const done = await deps.spam.mark(target, actor, request.params.ticket, now());
+      await auditVerb(request, target, 'desk.spam', request.params.ticket, { held: done.result.held });
+      return { data: await finish(request, done) };
+    });
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/not-spam',
+      { ...verb, schema: { params: ticketParams, body: z.object({ always: z.boolean().default(false) }).strict(), response: { 200: okReply } } },
+      async (request) => {
+        const { target, actor, reaches } = await releaser(request, request.params);
+        if (!(await reaches(request.params.ticket))) throw new NotFoundError('Ticket not found.');
+        const done = await deps.spam.unmark(target, actor, request.params.ticket, { always: request.body.always }, now());
+        await auditVerb(request, target, request.body.always ? 'desk.held.allow' : 'desk.not-spam', request.params.ticket, { held: done.result.held, allowed: done.result.allowed });
+        return { data: await finish(request, done) };
+      },
+    );
+
+    app.get(
+      '/desk/:connectionId/:table/allowed',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt("reading a desk's always-allowed senders: nothing changes") },
+        schema: { params: deskParams, querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }), response: { 200: z.object({ data: z.object({ lines: z.array(allowedLine), count: z.number() }) }) } },
+      },
+      async (request) => {
+        const { target, reaches } = await releaser(request, request.params);
+        return { data: await deps.spam.allowed(target, reaches, request.query.limit) };
+      },
+    );
+
+    app.delete('/desk/:connectionId/:table/allowed/:held', { ...verb, schema: { params: deskParams.extend({ held: key }), response: { 200: okReply } } }, async (request) => {
+      const { target, actor, reaches } = await releaser(request, request.params);
+      await deps.spam.disallow(target, actor, request.params.held, reaches, now());
+      await auditVerb(request, target, 'desk.held.allow.remove', null, { held: request.params.held });
+      return { data: { removed: true } };
     });
   };
 }

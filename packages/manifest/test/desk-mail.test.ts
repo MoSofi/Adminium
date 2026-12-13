@@ -120,6 +120,16 @@ describe('threads, merges and copies', () => {
     expect(threadDecision(facts({ trust: 'pass', byCcCopy: ticket(), byMessageId: ticket() }))).toMatchObject({ act: 'hold', reason: 'from-cc', ticket: '7' });
   });
 
+  it('holds mail on a ticket marked as spam, or from a sender marked as spam, after every check of who wrote', () => {
+    expect(threadDecision(facts({ byToken: ticket({ spam: true }) }))).toMatchObject({ act: 'hold', reason: 'spam', ticket: '7' });
+    expect(threadDecision(facts({ spamSender: true, byToken: ticket() }))).toMatchObject({ act: 'hold', reason: 'spam', ticket: '7' });
+    expect(threadDecision(facts({ trust: 'pass', spamSender: true }))).toMatchObject({ act: 'hold', reason: 'spam', ticket: null });
+    // A failed sender check, another address or a Cc keeps its own reason: letting a sender always through lifts only the spam hold.
+    expect(threadDecision(facts({ trust: 'fail', spamSender: true }))).toMatchObject({ act: 'hold', reason: 'sender-check' });
+    expect(threadDecision(facts({ spamSender: true, byToken: ticket({ senderIsTicket: false }) }))).toMatchObject({ act: 'hold', reason: 'different-sender' });
+    expect(threadDecision(facts({ trust: 'pass', spamSender: false }))).toMatchObject({ act: 'new' });
+  });
+
   it('a stale token opens a new ticket, and says so', () => {
     expect(threadDecision(facts({ staleToken: true }))).toMatchObject({ act: 'new', staleToken: true });
   });

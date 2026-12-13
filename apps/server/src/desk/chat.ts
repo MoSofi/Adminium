@@ -299,6 +299,7 @@ export async function searchChatTickets(
     .selectAll()
     .where(ref('state'), 'in', [...DESK_OPEN_STATES] as never)
     .where(ref('merged_into'), 'is', null)
+    .where(ref('spam_at'), 'is', null)
     .where((eb) => eb.or(columns.map((column) => matches(column) as never)));
   if (input.refine !== undefined) query = input.refine(query as never) as typeof query;
   const found = (await query.orderBy(ref('updated_at'), 'desc').orderBy(ref('id'), 'desc').limit(CANDIDATES_MAX).execute()) as Row[];

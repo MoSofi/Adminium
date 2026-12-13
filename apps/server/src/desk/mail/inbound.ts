@@ -154,7 +154,7 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
     const { ticket } = found;
     const senderIsTicket = from !== null && ticket.email !== null && normaliseAddress(ticket.email) === from;
     const senderIsCustomer = !senderIsTicket && ticket.customerId !== null && (await rows.customerHolds(ticket.customerId, fromKeys));
-    return { id: ticket.id, mergedFrom: found.mergedFrom, state: ticket.state, addressState: ticket.addressState, senderIsTicket, senderIsCustomer, ccCount: await rows.ccCount(ticket.id) };
+    return { id: ticket.id, mergedFrom: found.mergedFrom, state: ticket.state, addressState: ticket.addressState, senderIsTicket, senderIsCustomer, ccCount: await rows.ccCount(ticket.id), spam: ticket.spam };
   }
 
   async function duplicateOf(rows: DeskMailRows, reading: MailReading, dedupe: string): Promise<'same' | 'different-text' | null> {
@@ -213,6 +213,7 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
       duplicate: tooLarge ? null : await duplicateOf(rows, reading, dedupe),
       others,
       noAutoReply: loop.noAutoReply || now() - reading.receivedAt > DESK_AUTO_REPLY_WITHIN_MS,
+      spamSender: (await rows.senderMark(fromKeys)) === 'spam',
     };
     const decided = deskCore.threadDecision(facts);
     if (decided.act === 'ignore') return ignored(decided.reason);

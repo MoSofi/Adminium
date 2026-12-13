@@ -141,6 +141,8 @@ import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
 import { withDeskMacrosGuard } from './desk/macros-guard.js';
 import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
+import { createDeskCc } from './desk/cc.js';
+import { createDeskSpam } from './desk/spam.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { createDeskWebFiles } from './desk/web-files.js';
@@ -2443,12 +2445,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
-  const deskMacros = createDeskMacros(deskStaff);
+  // Spam and the senders always let through, and a ticket's Cc's as staff set them.
+  const deskSpam = createDeskSpam({ keys: deskMail.keys });
+  const deskCc = createDeskCc({ keys: deskMail.keys, ownAddress: (address) => deskMail.ownAddress(address) });
+  const deskMacros = createDeskMacros(deskStaff, Date.now, () => deskSpam);
   // A merge, its undo, a split and a follow-up: rows moved between tickets, each ticket's links made again after.
   // …and the chats linked to a merged ticket follow it (joined below, once the live chat's store is made).
   let deskMergeChats: DeskMergeChats | null = null;
   const deskMerge = createDeskMerge({ meta, links: deskMail.links, chats: () => deskMergeChats, log: app.log });
-  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
+  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, spam: () => deskSpam, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
   const deskIntake = createDeskIntake({
@@ -3347,7 +3352,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

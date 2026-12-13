@@ -92,6 +92,8 @@ export const DESK_HOLD_REASONS = [
   'same-id-different-text',
   // Too large to read: only its header block was kept.
   'too-large',
+  // Its ticket, or its sender, was marked as spam by a person (and the sender is not always allowed).
+  'spam',
 ] as const;
 export type DeskHoldReason = (typeof DESK_HOLD_REASONS)[number];
 
@@ -160,6 +162,8 @@ export interface DeskThreadTicket {
   senderIsCustomer: boolean;
   /** Cc's already on the ticket. */
   ccCount: number;
+  /** A person marked it as spam: nothing joins it until it is let back in. */
+  spam?: boolean | undefined;
 }
 
 export interface DeskThreadFacts {
@@ -180,6 +184,8 @@ export interface DeskThreadFacts {
   others: readonly string[];
   /** Nothing automatic may answer it (the loop guard's word, or mail too old for an answer). */
   noAutoReply: boolean;
+  /** A person marked mail from this sender as spam, and nobody let them always through since. */
+  spamSender?: boolean | undefined;
 }
 
 /** What becomes of each other person on the mail. */
@@ -226,7 +232,9 @@ export function threadDecision(facts: DeskThreadFacts): DeskThreadDecision {
   // A Cc answering the copy they were sent (whose References name the thread too): theirs to read, not the customer's to post.
   if (facts.byToken === null && facts.byCcCopy !== null) return hold('from-cc');
 
+  // A sender marked as spam waits, last of all, so letting them always through lifts this hold and no check of who they are.
   if (named === null) {
+    if (facts.spamSender === true) return hold('spam');
     const addressState: DeskAddressState = facts.trust === 'pass' ? 'confirmed' : 'unverified';
     return { act: 'new', acknowledge: facts.trust === 'pass' && !facts.noAutoReply, addressState, staleToken: facts.staleToken, cc: ccPlan(facts.trust, facts.others, 0) };
   }
@@ -236,6 +244,7 @@ export function threadDecision(facts: DeskThreadFacts): DeskThreadDecision {
   if (via === 'message-id' && facts.trust !== 'pass') return hold(named.state === 'closed' ? 'closed-unverified' : 'not-verified');
   if (!named.senderIsTicket && !named.senderIsCustomer) return hold('different-sender');
   if (named.addressState === 'pending') return hold('unconfirmed');
+  if (named.spam === true || facts.spamSender === true) return hold('spam');
 
   if (named.state === 'closed') {
     if (facts.trust !== 'pass') return hold('closed-unverified');
