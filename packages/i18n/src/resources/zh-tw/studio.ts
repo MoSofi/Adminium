@@ -8589,14 +8589,20 @@ export default {
       "password": "密碼",
       "passwordSaved": "已儲存，不會顯示",
       "checked": "上次檢查",
-      "never": "尚未檢查"
+      "never": "尚未檢查",
+      "way": "連接方式",
+      "signedInAs": "登入為",
+      "shared": "信箱",
+      "sharedValue": "共用，使用此登入讀取",
+      "signInEnds": "登入結束時間"
     },
     "way": {
       "imapLong": "信箱登入（IMAP）",
       "imap": "信箱登入",
       "microsoft": "使用 Microsoft 登入",
       "google": "使用 Google 登入",
-      "resend": "Resend 地址"
+      "resend": "Resend 地址",
+      "signedInAs": "{way} · 已登入為 {who}"
     },
     "action": {
       "chooseApp": "選擇應用程式",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "移除 {address}",
       "remove": "移除",
       "change": "變更連線",
-      "reader": "變更應用程式"
+      "reader": "變更應用程式",
+      "signInAgain": "重新登入"
     },
     "test": {
       "needsSending": "請先在電子郵件設定中設定寄信。",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium 無法讀取它：{why}。郵件不會遺失，會留在信箱中，直到可以再次讀取。",
       "gap": "超過一週沒有讀取，且有郵件正在等待。你可以把它們收進來，或從現在開始。",
       "numbering": "它的郵件伺服器重新編號了所有郵件，為了避免把舊郵件當成新郵件，讀取已停止。請選擇要從哪裡繼續讀取。",
-      "open": "開啟信箱"
+      "open": "開啟信箱",
+      "signedOut": "Adminium 用來讀取它的 {account} 的登入已結束。不會遺失任何內容：郵件會留在信箱中。請以 {account} 重新登入。"
     },
     "title": "信箱",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "伺服器拒絕了密碼",
       "noInbox": "無法開啟收件匣",
       "dropped": "郵件伺服器關閉了連線",
-      "numbering": "郵件伺服器重新編號了信箱"
+      "numbering": "郵件伺服器重新編號了信箱",
+      "signedOut": "登入已結束",
+      "appRefused": "服務提供者拒絕了你的應用程式",
+      "noAccess": "此登入可能無權讀取該信箱",
+      "rateLimited": "服務提供者要求放慢速度",
+      "providerError": "服務提供者回傳了錯誤",
+      "unreachable": "無法連線到服務提供者"
     },
     "advice": {
       "notFound": "請檢查收件伺服器的名稱。你的郵件主機會在其 IMAP 設定中列出。",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "該連接埠上有服務回應，但不是郵件伺服器。請檢查收件伺服器和連接埠。",
       "appPassword": "如果此信箱使用兩步驟登入，請建立應用程式密碼，並用它取代一般密碼。",
       "imapOn": "請確認你的郵件主機設定中已為此信箱開啟 IMAP。",
-      "microsoft": "Microsoft 365 通常已關閉密碼登入。「使用 Microsoft 登入」將在後續版本推出。",
       "noInbox": "帳戶已登入，但沒有可讀取的收件匣。請確認它是信箱，而不是別名。",
-      "dropped": "請過一分鐘再試。如果持續發生，郵件主機可能限制了連線數。"
+      "dropped": "請過一分鐘再試。如果持續發生，郵件主機可能限制了連線數。",
+      "microsoftSignIn": "Microsoft 365 已關閉密碼登入。請改用「使用 Microsoft 登入」來連接。",
+      "signedOut": "請以同一個帳號重新登入。不會遺失任何內容：在此之前郵件會留在信箱中。",
+      "appRefused": "用戶端密鑰可能已過期或被取代。請在你的應用程式中建立新的，並貼到這裡。",
+      "noAccess": "某項權限被收回，或該帳號失去了此信箱的存取權。請以能開啟它的人的身分重新登入。",
+      "provider": "Adminium 每分鐘重試一次。不會遺失任何內容：郵件會留在信箱中。"
     },
     "health": {
       "healthy": "正常",
@@ -8867,6 +8885,113 @@ export default {
       "label": "連接方式",
       "continue": "繼續"
     },
-    "done": "完成"
+    "done": "完成",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "此伺服器還沒有公開位址，所以服務提供者無法把你送回來。請先在「設定 → 一般」中設定，然後再回來。",
+      "callbackNotHttps": "此伺服器的位址是一般的 http。Microsoft 和 Google 只會把你送回 https 位址，或本機（localhost）。",
+      "callbackRawIp": "此伺服器的位址是純 IP 位址。Microsoft 和 Google 只會把你送回網域名稱（例如 mail.example.com），或本機（localhost）。",
+      "callbackLocalName": "此伺服器的位址是只有你的網路認得的名稱。Google 只會把你送回公開網域名稱，或本機（localhost）。",
+      "connectedAs": "已連接。已登入為 {who}。",
+      "otherAccount": "你登入的是 {who}，不是 {address}。請以 {address} 登入，或把 {who} 連接為獨立的信箱。",
+      "anotherAccount": "你登入的是 {who}，與此信箱所用的帳號不同。若要讀取該帳號，請把它連接為新信箱。",
+      "noAccess": "{who} 無法開啟 {address}。請在 Exchange 中授予 {who} 對它的完整存取權（Full Access），然後重新登入。",
+      "missingPermission": "尚未授予讀取郵件的權限。請重新登入，並保持所有選項勾選。",
+      "declined": "登入已取消。沒有連接任何項目。",
+      "appRefused": "服務提供者拒絕了你的應用程式。請檢查用戶端 ID 和密鑰，並確認重新導向位址與所示完全一致地註冊。",
+      "alreadyConnected": "{address} 已在此期間被連接。",
+      "expired": "登入花了超過 10 分鐘。請重新開始。",
+      "failed": "無法完成登入。請再試一次。",
+      "copyAria": "複製 {value}",
+      "copied": "已複製",
+      "copy": "複製",
+      "startFailed": "無法開始登入。請再試一次。",
+      "againTitle": "重新登入 {address}",
+      "msTitle": "使用 Microsoft 登入",
+      "googleTitle": "使用 Google 登入",
+      "stepOf": "第 {n} 步，共 4 步",
+      "cannotTitle": "此位址目前還無法使用登入",
+      "intro": "{provider} 頁面會在新分頁中開啟。請以能開啟該信箱的人的身分登入。在你移除信箱或登入結束之前，Adminium 會一直保留存取權。",
+      "which": "Adminium 應該讀取哪個信箱？",
+      "own": "此位址自己的信箱",
+      "ownBody": "以此位址登入。",
+      "shared": "共用信箱",
+      "sharedBody": "以你自己的身分登入；你需要在 Exchange 中擁有它的完整存取權（Full Access）。Adminium 使用你的登入來讀取，所以你離開或失去存取權後就會停止。",
+      "againBody": "以 {who} 登入，也就是連接此信箱時使用的帳號。換一個帳號就是另一個信箱。",
+      "waiting": "正在等你登入。請在開啟的分頁中完成；此頁面會自動更新。",
+      "openAgain": "開啟登入頁面",
+      "changeApp": "變更應用程式的詳細資料",
+      "againDone": "讀取會從中斷的地方繼續。等待中的郵件會依由舊到新的順序進來。",
+      "endsTitle": "Google 將在 {at} 結束此登入",
+      "endsBody": "你的應用程式處於 Testing 狀態，所以 Google 會在 7 天後結束每次登入。請發布它，或把它的 Audience 設為 Internal，然後重新登入。",
+      "registered": "我已註冊",
+      "back": "返回",
+      "waitingButton": "等待中…",
+      "msButton": "使用 Microsoft 登入",
+      "googleButton": "使用 Google 登入",
+      "returnGood": "已登入。你可以關閉此分頁。",
+      "returnOther": "此次登入沒有連接任何信箱。你可以關閉此分頁。",
+      "returnBody": "你開始操作的視窗會顯示發生了什麼事。",
+      "againButton": "以 {who} 重新登入"
+    },
+    "walk": {
+      "ms1": "在 Microsoft Entra admin center 中，開啟 App registrations，然後選擇 New registration。",
+      "msOpen": "開啟 Entra admin center",
+      "ms2": "取一個你認得出的名稱。大家登入時會看到這個名稱。",
+      "ms3": "Supported account types：Microsoft 365 請選擇「Accounts in this organizational directory only」。Outlook.com 信箱請選擇「Personal Microsoft accounts only」。",
+      "ms4": "Redirect URI：選擇「Web」，並原樣貼上此位址。",
+      "ms5": "在 API permissions 下，新增這些 Microsoft Graph 委派權限。只有讀取共用信箱時才需要 Mail.Read.Shared。",
+      "ms6": "在 Certificates & secrets 下，建立用戶端密鑰並複製其 Value。Microsoft 只會顯示一次。請記下它的到期時間：到期前請在這裡貼上新的。",
+      "g1": "在 Google Cloud console 中，為此建立一個專案。",
+      "gOpen": "開啟 Google Cloud console",
+      "g2": "在 APIs & Services 下，啟用 Gmail API。",
+      "g3": "開啟 Google Auth platform 並設定同意畫面。Audience 請為你的 Google Workspace 組織選擇 Internal：不需要 Google 審查。External 適用於任何 Google 帳號，但應用程式處於 Testing 狀態時，Google 會在 7 天後結束每次登入。",
+      "g4": "在 Data access 下，新增此 scope：",
+      "g5": "在 Clients 下，建立類型為「Web application」的 OAuth 用戶端，並新增此重新導向 URI：",
+      "g6": "複製 Client ID 和 Client secret，供下一步使用。",
+      "msIntro": "郵件透過你在自己的 Microsoft 租用戶中註冊的應用程式讀取。只需做一次；每個 Microsoft 信箱都可以使用它。",
+      "gIntro": "郵件透過你在自己的 Google Cloud 帳號中建立的專案讀取。只需做一次；你組織中的每個信箱都可以使用它。",
+      "msOwn": "這個應用程式位於你的 Microsoft 租用戶中。Adminium 公司不為它代管任何內容，也看不到你的郵件。",
+      "gOwn": "這個專案位於你的 Google Cloud 帳號中。Adminium 公司不為它代管任何內容，也看不到你的郵件。",
+      "personalTitle": "個人 Gmail 帳號？",
+      "personalBody": "這些你都不需要。開啟兩步驟驗證，建立應用程式密碼，然後使用信箱登入來連接。",
+      "useLogin": "改用信箱登入"
+    },
+    "consent": {
+      "gmail": "檢視你的電子郵件和設定",
+      "readShared": "讀取你能開啟的郵件，包括共用信箱",
+      "read": "讀取你的郵件",
+      "offline": "保留你授予它的存取權",
+      "user": "讓你登入並讀取你的個人資料",
+      "head": "{provider} 會請你允許你的應用程式：",
+      "readOnly": "唯讀。有了此存取權，Adminium 無法傳送、移動或刪除任何內容。"
+    },
+    "ids": {
+      "clientIdError": "請貼上用戶端 ID。",
+      "tenantError": "請貼上目錄（租用戶）ID。",
+      "secretError": "請貼上用戶端密鑰。",
+      "msIntro": "貼上你從應用程式註冊複製的內容。",
+      "gIntro": "貼上你從 OAuth 用戶端複製的內容。",
+      "audience": "哪些帳號可以登入",
+      "work": "工作或學校帳號（Microsoft 365）",
+      "workBody": "透過你所屬組織的目錄登入。",
+      "personal": "個人帳號（Outlook.com、Hotmail）",
+      "personalBody": "使用個人 Microsoft 帳號登入。不需要貼上目錄。",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "在應用程式的 Overview 頁面上。",
+      "gClientHint": "在 Clients 下，你建立的用戶端上。",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "同樣在應用程式的 Overview 頁面上。",
+      "msSecret": "用戶端密鑰的 Value",
+      "gSecret": "Client secret",
+      "msSecretHint": "是 Value，不是 Secret ID。",
+      "gSecretHint": "建立用戶端時會顯示。",
+      "secretSaved": "用戶端密鑰已儲存。它不會再次顯示。",
+      "replace": "取代",
+      "sealed": "已加密儲存在此伺服器上。密鑰不會再次顯示。",
+      "save": "儲存並繼續"
+    }
   }
 } as const;

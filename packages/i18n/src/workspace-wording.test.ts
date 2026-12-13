@@ -172,6 +172,7 @@ const GROUP_FILES: ReadonlyMap<string, string> = new Map([
   ['apps/dashboard/src/email/editor/inspector/panels/SendAsField.tsx', '"Send as": a workspace’s sender, or the server’s'],
   ['apps/docs/src/content/docs/guides/workspaces/', 'the guides to workspaces: the menu, a workspace’s sender, workspace files'],
   ['apps/docs/src/content/docs/guides/your-own-apps/', 'Save as app and its install: a database’s workspace chips, and saving a whole workspace'],
+  ['apps/docs/src/content/docs/guides/email/mailboxes.md', 'Mailboxes: Google Workspace is Google’s product, not a group of databases'],
   // A skill's references are copies of the docs, made by `pnpm skills-references`: their words are checked at the source.
   ...['adminium', 'adminium-add-ons', 'adminium-app', 'adminium-design', 'adminium-mobile', 'adminium-project', 'adminium-skin', 'adminium-surface', 'adminium-template'].map(
     (skill): [string, string] => [`skills/${skill}/references/`, 'copies of the docs, checked where they are written'],
@@ -181,6 +182,7 @@ const GROUP_FILES: ReadonlyMap<string, string> = new Map([
 /** Exact source strings that are about the groups. */
 const GROUP_STRINGS: ReadonlyMap<string, string> = new Map([
   ['Google Workspace organisations. Personal Gmail can use Mailbox login.', 'Settings → Mailboxes: Google Workspace is Google’s product, not a group of databases'],
+  ['Open Google Auth platform and set up the consent screen. For Audience, choose Internal for your Google Workspace organisation: no Google review is needed. External works for any Google account, but while the app is in Testing, Google ends each sign-in after 7 days.', 'Settings → Mailboxes, registering a Google app: Google Workspace is Google’s product'],
   ['name one database, or a list of them, or a workspace', 'the public API lists narrowed by a `workspaceId`: one database, a list of them, or a workspace'],
   ['No app is installed on this workspace’s databases', 'Hosted apps in One at a time: the apps on the tab’s workspace’s databases'],
   ['There is no such workspace.', 'a `workspaceId` the person cannot see (assistant host, last-chosen workspace)'],

@@ -8589,14 +8589,20 @@ export default {
       "password": "Mot de passe",
       "passwordSaved": "Enregistré, jamais affiché",
       "checked": "Dernière vérification",
-      "never": "Pas encore"
+      "never": "Pas encore",
+      "way": "Connectée avec",
+      "signedInAs": "Connecté en tant que",
+      "shared": "Boîte aux lettres",
+      "sharedValue": "Partagée, lue avec cette connexion",
+      "signInEnds": "Fin de la connexion"
     },
     "way": {
       "imapLong": "Connexion à la boîte (IMAP)",
       "imap": "Connexion à la boîte",
       "microsoft": "Se connecter avec Microsoft",
       "google": "Se connecter avec Google",
-      "resend": "Adresse Resend"
+      "resend": "Adresse Resend",
+      "signedInAs": "{way} · connecté en tant que {who}"
     },
     "action": {
       "chooseApp": "Choisir une application",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "Retirer {address}",
       "remove": "Retirer",
       "change": "Modifier la connexion",
-      "reader": "Changer d’application"
+      "reader": "Changer d’application",
+      "signInAgain": "Se reconnecter"
     },
     "test": {
       "needsSending": "Configurez d’abord l’envoi dans les paramètres e-mail.",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium ne peut pas la lire : {why}. Rien n’est perdu : le courrier attend dans la boîte aux lettres jusqu’à ce qu’elle puisse être relue.",
       "gap": "Personne ne l’a lue depuis plus d’une semaine, et du courrier attend. Récupérez-le, ou repartez de maintenant.",
       "numbering": "Son serveur de messagerie a renuméroté tous les messages : la lecture s’est arrêtée plutôt que de prendre l’ancien courrier pour du nouveau. Choisissez où la lecture reprend.",
-      "open": "Ouvrir la boîte aux lettres"
+      "open": "Ouvrir la boîte aux lettres",
+      "signedOut": "La connexion de {account}, avec laquelle Adminium la lit, a pris fin. Rien n’est perdu : le courrier attend dans la boîte aux lettres. Reconnectez-vous en tant que {account}."
     },
     "title": "Boîtes aux lettres",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "Le serveur a refusé le mot de passe",
       "noInbox": "Impossible d’ouvrir la boîte de réception",
       "dropped": "Le serveur de messagerie a fermé la connexion",
-      "numbering": "Le serveur de messagerie a renuméroté la boîte aux lettres"
+      "numbering": "Le serveur de messagerie a renuméroté la boîte aux lettres",
+      "signedOut": "La connexion a pris fin",
+      "appRefused": "Le fournisseur a refusé votre application",
+      "noAccess": "Cette connexion n’a peut-être pas le droit de lire la boîte",
+      "rateLimited": "Le fournisseur demande de ralentir",
+      "providerError": "Le fournisseur a répondu par une erreur",
+      "unreachable": "Le fournisseur est injoignable"
     },
     "advice": {
       "notFound": "Vérifiez le nom du serveur entrant. Votre hébergeur de messagerie l’indique dans ses paramètres IMAP.",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "Quelque chose a répondu sur ce port, mais pas un serveur de messagerie. Vérifiez le serveur entrant et le port.",
       "appPassword": "Si cette boîte aux lettres utilise la connexion en deux étapes, créez un mot de passe d’application et utilisez-le à la place du mot de passe habituel.",
       "imapOn": "Vérifiez qu’IMAP est activé pour cette boîte aux lettres dans les paramètres de votre hébergeur de messagerie.",
-      "microsoft": "Microsoft 365 désactive généralement la connexion par mot de passe. La connexion avec Microsoft arrivera dans une prochaine version.",
       "noInbox": "Le compte s’est connecté mais n’a aucune boîte de réception à lire. Vérifiez qu’il s’agit d’une boîte aux lettres, et non d’un alias.",
-      "dropped": "Réessayez dans une minute. Si cela se reproduit, l’hébergeur de messagerie limite peut-être les connexions."
+      "dropped": "Réessayez dans une minute. Si cela se reproduit, l’hébergeur de messagerie limite peut-être les connexions.",
+      "microsoftSignIn": "Microsoft 365 a désactivé la connexion par mot de passe. Connectez-la plutôt avec Se connecter avec Microsoft.",
+      "signedOut": "Reconnectez-vous avec le même compte. Rien n’est perdu : le courrier attend dans la boîte aux lettres d’ici là.",
+      "appRefused": "Le secret client a peut-être expiré ou été remplacé. Créez-en un nouveau dans votre application et collez-le ici.",
+      "noAccess": "Une autorisation a été retirée, ou le compte a perdu son accès à cette boîte aux lettres. Reconnectez-vous avec un compte qui peut l’ouvrir.",
+      "provider": "Adminium réessaie chaque minute. Rien n’est perdu : le courrier attend dans la boîte aux lettres."
     },
     "health": {
       "healthy": "En bonne santé",
@@ -8867,6 +8885,113 @@ export default {
       "label": "Méthode de connexion",
       "continue": "Continuer"
     },
-    "done": "Terminé"
+    "done": "Terminé",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "Ce serveur n’a pas encore d’adresse publique, le fournisseur ne peut donc pas vous y ramener. Définissez-la dans Paramètres → Général, puis revenez.",
+      "callbackNotHttps": "L’adresse de ce serveur est en http simple. Microsoft et Google ne vous ramènent qu’à une adresse https, ou à cet ordinateur (localhost).",
+      "callbackRawIp": "L’adresse de ce serveur est une adresse IP brute. Microsoft et Google ne vous ramènent qu’à un nom, comme mail.example.com, ou à cet ordinateur (localhost).",
+      "callbackLocalName": "L’adresse de ce serveur est un nom que seul votre réseau connaît. Google ne vous ramène qu’à un nom public, ou à cet ordinateur (localhost).",
+      "connectedAs": "Connecté. Connexion en tant que {who}.",
+      "otherAccount": "Vous vous êtes connecté en tant que {who}, et non {address}. Connectez-vous en tant que {address}, ou connectez {who} comme boîte aux lettres à part.",
+      "anotherAccount": "Vous vous êtes connecté en tant que {who}, un autre compte que celui de cette boîte aux lettres. Pour lire ce compte, connectez-le comme nouvelle boîte aux lettres.",
+      "noAccess": "{who} ne peut pas ouvrir {address}. Dans Exchange, donnez à {who} l’accès total (Full Access), puis reconnectez-vous.",
+      "missingPermission": "L’autorisation de lire le courrier n’a pas été accordée. Reconnectez-vous et laissez toutes les cases cochées.",
+      "declined": "La connexion a été annulée. Rien n’a été connecté.",
+      "appRefused": "Le fournisseur a refusé votre application. Vérifiez l’ID client et le secret, et que l’adresse de redirection est enregistrée exactement comme indiqué.",
+      "alreadyConnected": "{address} a été connectée entre-temps.",
+      "expired": "La connexion a pris plus de 10 minutes. Recommencez.",
+      "failed": "La connexion n’a pas pu aboutir. Réessayez.",
+      "copyAria": "Copier {value}",
+      "copied": "Copié",
+      "copy": "Copier",
+      "startFailed": "La connexion n’a pas pu être lancée. Réessayez.",
+      "againTitle": "Se reconnecter à {address}",
+      "msTitle": "Se connecter avec Microsoft",
+      "googleTitle": "Se connecter avec Google",
+      "stepOf": "Étape {n} sur 4",
+      "cannotTitle": "La connexion ne peut pas encore fonctionner avec cette adresse",
+      "intro": "Une page {provider} s’ouvre dans un nouvel onglet. Connectez-vous avec un compte qui peut ouvrir la boîte aux lettres. Adminium garde l’accès jusqu’à ce que vous retiriez la boîte ou que la connexion prenne fin.",
+      "which": "Quelle boîte aux lettres Adminium doit-il lire ?",
+      "own": "La boîte propre à cette adresse",
+      "ownBody": "Connectez-vous avec cette adresse.",
+      "shared": "Une boîte partagée",
+      "sharedBody": "Connectez-vous avec votre propre compte ; il vous faut l’accès total (Full Access) dans Exchange. Adminium la lit avec votre connexion : elle s’arrête si vous partez ou perdez l’accès.",
+      "againBody": "Connectez-vous en tant que {who}, le compte avec lequel cette boîte a été connectée. Un autre compte est une autre boîte.",
+      "waiting": "En attente de votre connexion. Terminez dans l’onglet ouvert ; cette page se met à jour toute seule.",
+      "openAgain": "Ouvrir la page de connexion",
+      "changeApp": "Modifier les détails de votre application",
+      "againDone": "La lecture reprend là où elle s’était arrêtée. Le courrier en attente arrive, du plus ancien au plus récent.",
+      "endsTitle": "Google met fin à cette connexion le {at}",
+      "endsBody": "Votre application est en Testing, donc Google met fin à chaque connexion au bout de 7 jours. Publiez-la, ou réglez son audience sur Internal, puis reconnectez-vous.",
+      "registered": "Je l’ai enregistrée",
+      "back": "Retour",
+      "waitingButton": "En attente…",
+      "msButton": "Se connecter avec Microsoft",
+      "googleButton": "Se connecter avec Google",
+      "returnGood": "Connecté. Vous pouvez fermer cet onglet.",
+      "returnOther": "La connexion n’a connecté aucune boîte aux lettres. Vous pouvez fermer cet onglet.",
+      "returnBody": "La fenêtre d’où vous êtes parti montre ce qui s’est passé.",
+      "againButton": "Se reconnecter en tant que {who}"
+    },
+    "walk": {
+      "ms1": "Dans le Microsoft Entra admin center, ouvrez App registrations et choisissez New registration.",
+      "msOpen": "Ouvrir le Entra admin center",
+      "ms2": "Donnez-lui un nom que vous reconnaîtrez. Les gens voient ce nom quand ils se connectent.",
+      "ms3": "Supported account types : pour Microsoft 365, choisissez “Accounts in this organizational directory only”. Pour une boîte Outlook.com, choisissez “Personal Microsoft accounts only”.",
+      "ms4": "Redirect URI : choisissez “Web” et collez cette adresse telle quelle.",
+      "ms5": "Sous API permissions, ajoutez ces autorisations déléguées Microsoft Graph. Mail.Read.Shared n’est nécessaire que pour lire une boîte partagée.",
+      "ms6": "Sous Certificates & secrets, créez un secret client et copiez son Value. Microsoft ne l’affiche qu’une fois. Notez sa date de fin : vous en collerez un nouveau ici avant.",
+      "g1": "Dans Google Cloud console, créez un projet pour cela.",
+      "gOpen": "Ouvrir Google Cloud console",
+      "g2": "Sous APIs & Services, activez l’API Gmail.",
+      "g3": "Ouvrez Google Auth platform et configurez l’écran de consentement. Pour Audience, choisissez Internal pour votre organisation Google Workspace : aucun examen par Google n’est nécessaire. External fonctionne pour tout compte Google, mais tant que l’application est en Testing, Google met fin à chaque connexion au bout de 7 jours.",
+      "g4": "Sous Data access, ajoutez ce scope :",
+      "g5": "Sous Clients, créez un client OAuth de type “Web application” et ajoutez cette URI de redirection :",
+      "g6": "Copiez le Client ID et le Client secret pour l’étape suivante.",
+      "msIntro": "Le courrier est lu via une application que vous enregistrez dans votre propre locataire Microsoft. Vous le faites une seule fois ; toute boîte Microsoft peut l’utiliser.",
+      "gIntro": "Le courrier est lu via un projet que vous créez dans votre propre compte Google Cloud. Vous le faites une seule fois ; toute boîte de votre organisation peut l’utiliser.",
+      "msOwn": "Cette application vit dans votre locataire Microsoft. Adminium, l’entreprise, n’héberge rien pour elle et ne voit jamais votre courrier.",
+      "gOwn": "Ce projet vit dans votre compte Google Cloud. Adminium, l’entreprise, n’héberge rien pour lui et ne voit jamais votre courrier.",
+      "personalTitle": "Un compte Gmail personnel ?",
+      "personalBody": "Vous n’avez besoin de rien de tout cela. Activez la validation en deux étapes, créez un mot de passe d’application et connectez-vous avec la connexion à la boîte.",
+      "useLogin": "Utiliser plutôt la connexion à la boîte"
+    },
+    "consent": {
+      "gmail": "Consulter vos e-mails et vos paramètres",
+      "readShared": "Lire le courrier que vous pouvez ouvrir, y compris les boîtes partagées",
+      "read": "Lire votre courrier",
+      "offline": "Conserver l’accès que vous lui avez donné",
+      "user": "Vous connecter et lire votre profil",
+      "head": "{provider} vous demandera d’autoriser votre application à :",
+      "readOnly": "Lecture seule. Avec cet accès, Adminium ne peut rien envoyer, déplacer ni supprimer."
+    },
+    "ids": {
+      "clientIdError": "Collez l’ID client.",
+      "tenantError": "Collez l’ID du répertoire (locataire).",
+      "secretError": "Collez le secret client.",
+      "msIntro": "Collez ce que vous avez copié depuis l’enregistrement de votre application.",
+      "gIntro": "Collez ce que vous avez copié depuis votre client OAuth.",
+      "audience": "Quels comptes se connectent",
+      "work": "Professionnel ou scolaire (Microsoft 365)",
+      "workBody": "Connexion via l’annuaire de votre organisation.",
+      "personal": "Personnel (Outlook.com, Hotmail)",
+      "personalBody": "Connexion avec un compte Microsoft personnel. Aucun annuaire à coller.",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "Sur la page Overview de l’application.",
+      "gClientHint": "Sous Clients, sur le client que vous avez créé.",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "Aussi sur la page Overview de l’application.",
+      "msSecret": "Value du secret client",
+      "gSecret": "Client secret",
+      "msSecretHint": "Le Value, pas le Secret ID.",
+      "gSecretHint": "Affiché à la création du client.",
+      "secretSaved": "Secret client enregistré. Il n’est plus jamais affiché.",
+      "replace": "Remplacer",
+      "sealed": "Enregistré chiffré sur ce serveur. Le secret n’est plus jamais affiché.",
+      "save": "Enregistrer et continuer"
+    }
   }
 } as const;

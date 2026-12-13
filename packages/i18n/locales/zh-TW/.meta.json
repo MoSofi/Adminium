@@ -24539,6 +24539,10 @@
     "status": "mt",
     "srcHash": "0d4490f53937"
   },
+  "email.mailbox.signedOutBody": {
+    "status": "mt",
+    "srcHash": "b35f9912f3d3"
+  },
   "email.mailbox.testBody": {
     "status": "mt",
     "srcHash": "e33b86d3abed"
@@ -40035,6 +40039,10 @@
     "status": "mt",
     "srcHash": "395d5153bfb7"
   },
+  "studio.mailboxes.action.signInAgain": {
+    "status": "mt",
+    "srcHash": "7842ff560609"
+  },
   "studio.mailboxes.action.test": {
     "status": "mt",
     "srcHash": "55bc381e9443"
@@ -40047,6 +40055,10 @@
     "status": "mt",
     "srcHash": "dcc44bf70b48"
   },
+  "studio.mailboxes.advice.appRefused": {
+    "status": "mt",
+    "srcHash": "97f87f0153d2"
+  },
   "studio.mailboxes.advice.dropped": {
     "status": "mt",
     "srcHash": "56b6839952ec"
@@ -40055,13 +40067,17 @@
     "status": "mt",
     "srcHash": "18cf9b2d0742"
   },
-  "studio.mailboxes.advice.microsoft": {
+  "studio.mailboxes.advice.microsoftSignIn": {
     "status": "mt",
-    "srcHash": "4609d032a8ea"
+    "srcHash": "6878ff314d16"
   },
   "studio.mailboxes.advice.networkPolicy": {
     "status": "mt",
     "srcHash": "4c2c58576116"
+  },
+  "studio.mailboxes.advice.noAccess": {
+    "status": "mt",
+    "srcHash": "bfc37d31a205"
   },
   "studio.mailboxes.advice.noInbox": {
     "status": "mt",
@@ -40079,9 +40095,17 @@
     "status": "mt",
     "srcHash": "ab6cba7d7ef4"
   },
+  "studio.mailboxes.advice.provider": {
+    "status": "mt",
+    "srcHash": "23833ca57877"
+  },
   "studio.mailboxes.advice.reach": {
     "status": "mt",
     "srcHash": "4d6a837b131b"
+  },
+  "studio.mailboxes.advice.signedOut": {
+    "status": "mt",
+    "srcHash": "64a3546831bc"
   },
   "studio.mailboxes.advice.tls": {
     "status": "mt",
@@ -40130,6 +40154,34 @@
   "studio.mailboxes.connection": {
     "status": "mt",
     "srcHash": "6512ee1541e9"
+  },
+  "studio.mailboxes.consent.gmail": {
+    "status": "mt",
+    "srcHash": "9a67819d8e00"
+  },
+  "studio.mailboxes.consent.head": {
+    "status": "mt",
+    "srcHash": "ca8199b548e0"
+  },
+  "studio.mailboxes.consent.offline": {
+    "status": "mt",
+    "srcHash": "77675f9c1e3b"
+  },
+  "studio.mailboxes.consent.read": {
+    "status": "mt",
+    "srcHash": "6aab3ba57e2c"
+  },
+  "studio.mailboxes.consent.readOnly": {
+    "status": "mt",
+    "srcHash": "61b0474a1c43"
+  },
+  "studio.mailboxes.consent.readShared": {
+    "status": "mt",
+    "srcHash": "553d68dfc47f"
+  },
+  "studio.mailboxes.consent.user": {
+    "status": "mt",
+    "srcHash": "45f529315dbf"
   },
   "studio.mailboxes.day.caption": {
     "status": "mt",
@@ -40227,6 +40279,22 @@
     "status": "mt",
     "srcHash": "182ef2c2d1d3"
   },
+  "studio.mailboxes.fact.shared": {
+    "status": "mt",
+    "srcHash": "2f5c26f8354e"
+  },
+  "studio.mailboxes.fact.sharedValue": {
+    "status": "mt",
+    "srcHash": "49f8b8b75f2e"
+  },
+  "studio.mailboxes.fact.signInEnds": {
+    "status": "mt",
+    "srcHash": "ab80dfc6593a"
+  },
+  "studio.mailboxes.fact.signedInAs": {
+    "status": "mt",
+    "srcHash": "a02107c35fb1"
+  },
   "studio.mailboxes.fact.since": {
     "status": "mt",
     "srcHash": "7e75783ab15b"
@@ -40235,9 +40303,17 @@
     "status": "mt",
     "srcHash": "9b270d113a94"
   },
+  "studio.mailboxes.fact.way": {
+    "status": "mt",
+    "srcHash": "8fd8c9e59a8c"
+  },
   "studio.mailboxes.failingSince": {
     "status": "mt",
     "srcHash": "e3e904af094c"
+  },
+  "studio.mailboxes.failure.appRefused": {
+    "status": "mt",
+    "srcHash": "19addc147ba1"
   },
   "studio.mailboxes.failure.auth": {
     "status": "mt",
@@ -40254,6 +40330,10 @@
   "studio.mailboxes.failure.networkPolicy": {
     "status": "mt",
     "srcHash": "dd390f343a57"
+  },
+  "studio.mailboxes.failure.noAccess": {
+    "status": "mt",
+    "srcHash": "983410941f77"
   },
   "studio.mailboxes.failure.noInbox": {
     "status": "mt",
@@ -40275,9 +40355,21 @@
     "status": "mt",
     "srcHash": "8cf71a4c94f3"
   },
+  "studio.mailboxes.failure.providerError": {
+    "status": "mt",
+    "srcHash": "94ac186fae31"
+  },
+  "studio.mailboxes.failure.rateLimited": {
+    "status": "mt",
+    "srcHash": "28c62e50e242"
+  },
   "studio.mailboxes.failure.refused": {
     "status": "mt",
     "srcHash": "8d40befa3f72"
+  },
+  "studio.mailboxes.failure.signedOut": {
+    "status": "mt",
+    "srcHash": "8083e00cc775"
   },
   "studio.mailboxes.failure.timeout": {
     "status": "mt",
@@ -40286,6 +40378,10 @@
   "studio.mailboxes.failure.tls": {
     "status": "mt",
     "srcHash": "8be181393c20"
+  },
+  "studio.mailboxes.failure.unreachable": {
+    "status": "mt",
+    "srcHash": "46bed58b163f"
   },
   "studio.mailboxes.form.address": {
     "status": "mt",
@@ -40523,6 +40619,102 @@
     "status": "mt",
     "srcHash": "d291aa23cfde"
   },
+  "studio.mailboxes.ids.audience": {
+    "status": "mt",
+    "srcHash": "f587aed2058a"
+  },
+  "studio.mailboxes.ids.clientIdError": {
+    "status": "mt",
+    "srcHash": "1e9d35119888"
+  },
+  "studio.mailboxes.ids.gClient": {
+    "status": "src",
+    "srcHash": "a766cd7ff02c"
+  },
+  "studio.mailboxes.ids.gClientHint": {
+    "status": "mt",
+    "srcHash": "5c18a24d8c96"
+  },
+  "studio.mailboxes.ids.gIntro": {
+    "status": "mt",
+    "srcHash": "e553fa0d3efa"
+  },
+  "studio.mailboxes.ids.gSecret": {
+    "status": "src",
+    "srcHash": "4b468ec67f32"
+  },
+  "studio.mailboxes.ids.gSecretHint": {
+    "status": "mt",
+    "srcHash": "6d2660ff3b96"
+  },
+  "studio.mailboxes.ids.msClient": {
+    "status": "src",
+    "srcHash": "fe8590f83cd8"
+  },
+  "studio.mailboxes.ids.msClientHint": {
+    "status": "mt",
+    "srcHash": "ec025b9b3026"
+  },
+  "studio.mailboxes.ids.msIntro": {
+    "status": "mt",
+    "srcHash": "8517a39a74d8"
+  },
+  "studio.mailboxes.ids.msSecret": {
+    "status": "mt",
+    "srcHash": "5ba902e679a7"
+  },
+  "studio.mailboxes.ids.msSecretHint": {
+    "status": "mt",
+    "srcHash": "1b9fb34f404a"
+  },
+  "studio.mailboxes.ids.personal": {
+    "status": "mt",
+    "srcHash": "28f9b7e6b534"
+  },
+  "studio.mailboxes.ids.personalBody": {
+    "status": "mt",
+    "srcHash": "bd6226edb1de"
+  },
+  "studio.mailboxes.ids.replace": {
+    "status": "mt",
+    "srcHash": "a7cf7b25a703"
+  },
+  "studio.mailboxes.ids.save": {
+    "status": "mt",
+    "srcHash": "3b033f4c0bb9"
+  },
+  "studio.mailboxes.ids.sealed": {
+    "status": "mt",
+    "srcHash": "d7ca188b95ce"
+  },
+  "studio.mailboxes.ids.secretError": {
+    "status": "mt",
+    "srcHash": "2a32b5067d9f"
+  },
+  "studio.mailboxes.ids.secretSaved": {
+    "status": "mt",
+    "srcHash": "f3e90edf26fd"
+  },
+  "studio.mailboxes.ids.tenant": {
+    "status": "src",
+    "srcHash": "d2f5738c7519"
+  },
+  "studio.mailboxes.ids.tenantError": {
+    "status": "mt",
+    "srcHash": "b2ef0a09f8ea"
+  },
+  "studio.mailboxes.ids.tenantHint": {
+    "status": "mt",
+    "srcHash": "75718e175cdd"
+  },
+  "studio.mailboxes.ids.work": {
+    "status": "mt",
+    "srcHash": "080112471fce"
+  },
+  "studio.mailboxes.ids.workBody": {
+    "status": "mt",
+    "srcHash": "edf497ff7711"
+  },
   "studio.mailboxes.inOut.in": {
     "status": "mt",
     "srcHash": "58355545e751"
@@ -40739,6 +40931,194 @@
     "status": "mt",
     "srcHash": "3f1776c8613e"
   },
+  "studio.mailboxes.signIn.againBody": {
+    "status": "mt",
+    "srcHash": "43349c6a1e8c"
+  },
+  "studio.mailboxes.signIn.againButton": {
+    "status": "mt",
+    "srcHash": "abc91c3c0ed9"
+  },
+  "studio.mailboxes.signIn.againDone": {
+    "status": "mt",
+    "srcHash": "d46751cb3b3b"
+  },
+  "studio.mailboxes.signIn.againTitle": {
+    "status": "mt",
+    "srcHash": "3b58bebef7f4"
+  },
+  "studio.mailboxes.signIn.alreadyConnected": {
+    "status": "mt",
+    "srcHash": "46bdd7a184cf"
+  },
+  "studio.mailboxes.signIn.anotherAccount": {
+    "status": "mt",
+    "srcHash": "526d2ca86269"
+  },
+  "studio.mailboxes.signIn.appRefused": {
+    "status": "mt",
+    "srcHash": "377b682d77b0"
+  },
+  "studio.mailboxes.signIn.back": {
+    "status": "mt",
+    "srcHash": "b52b36b7269f"
+  },
+  "studio.mailboxes.signIn.callbackLocalName": {
+    "status": "mt",
+    "srcHash": "df98c7505f3e"
+  },
+  "studio.mailboxes.signIn.callbackNotHttps": {
+    "status": "mt",
+    "srcHash": "0f29f63d3d6d"
+  },
+  "studio.mailboxes.signIn.callbackNotSet": {
+    "status": "mt",
+    "srcHash": "d4a4fae37b29"
+  },
+  "studio.mailboxes.signIn.callbackRawIp": {
+    "status": "mt",
+    "srcHash": "70f59fb51dcc"
+  },
+  "studio.mailboxes.signIn.cannotTitle": {
+    "status": "mt",
+    "srcHash": "a9a1a04fac99"
+  },
+  "studio.mailboxes.signIn.changeApp": {
+    "status": "mt",
+    "srcHash": "51273dd118a2"
+  },
+  "studio.mailboxes.signIn.connectedAs": {
+    "status": "mt",
+    "srcHash": "42ab38b6482e"
+  },
+  "studio.mailboxes.signIn.copied": {
+    "status": "mt",
+    "srcHash": "8e3df45a49db"
+  },
+  "studio.mailboxes.signIn.copy": {
+    "status": "mt",
+    "srcHash": "af74f7c5362a"
+  },
+  "studio.mailboxes.signIn.copyAria": {
+    "status": "mt",
+    "srcHash": "07377340c3ec"
+  },
+  "studio.mailboxes.signIn.declined": {
+    "status": "mt",
+    "srcHash": "b8495420979e"
+  },
+  "studio.mailboxes.signIn.endsBody": {
+    "status": "mt",
+    "srcHash": "41e31a290697"
+  },
+  "studio.mailboxes.signIn.endsTitle": {
+    "status": "mt",
+    "srcHash": "27c54ca08d68"
+  },
+  "studio.mailboxes.signIn.expired": {
+    "status": "mt",
+    "srcHash": "76354b00a28b"
+  },
+  "studio.mailboxes.signIn.failed": {
+    "status": "mt",
+    "srcHash": "1baf114b4bf6"
+  },
+  "studio.mailboxes.signIn.google": {
+    "status": "src",
+    "srcHash": "2b681c0a24ba"
+  },
+  "studio.mailboxes.signIn.googleButton": {
+    "status": "mt",
+    "srcHash": "4a0b7281397f"
+  },
+  "studio.mailboxes.signIn.googleTitle": {
+    "status": "mt",
+    "srcHash": "4a0b7281397f"
+  },
+  "studio.mailboxes.signIn.intro": {
+    "status": "mt",
+    "srcHash": "7dfb0642789b"
+  },
+  "studio.mailboxes.signIn.microsoft": {
+    "status": "src",
+    "srcHash": "11f3242118ff"
+  },
+  "studio.mailboxes.signIn.missingPermission": {
+    "status": "mt",
+    "srcHash": "1eac4cc43dab"
+  },
+  "studio.mailboxes.signIn.msButton": {
+    "status": "mt",
+    "srcHash": "fd62c61f849b"
+  },
+  "studio.mailboxes.signIn.msTitle": {
+    "status": "mt",
+    "srcHash": "fd62c61f849b"
+  },
+  "studio.mailboxes.signIn.noAccess": {
+    "status": "mt",
+    "srcHash": "6ced40b63225"
+  },
+  "studio.mailboxes.signIn.openAgain": {
+    "status": "mt",
+    "srcHash": "cd4254c13bf6"
+  },
+  "studio.mailboxes.signIn.otherAccount": {
+    "status": "mt",
+    "srcHash": "9ab1b74400b5"
+  },
+  "studio.mailboxes.signIn.own": {
+    "status": "mt",
+    "srcHash": "c69dd3d36a5e"
+  },
+  "studio.mailboxes.signIn.ownBody": {
+    "status": "mt",
+    "srcHash": "c6d74ea3e00a"
+  },
+  "studio.mailboxes.signIn.registered": {
+    "status": "mt",
+    "srcHash": "e36a0cd293df"
+  },
+  "studio.mailboxes.signIn.returnBody": {
+    "status": "mt",
+    "srcHash": "0ab05e10dec4"
+  },
+  "studio.mailboxes.signIn.returnGood": {
+    "status": "mt",
+    "srcHash": "65e1ef9b3288"
+  },
+  "studio.mailboxes.signIn.returnOther": {
+    "status": "mt",
+    "srcHash": "92548f6b7200"
+  },
+  "studio.mailboxes.signIn.shared": {
+    "status": "mt",
+    "srcHash": "19c71375e1c6"
+  },
+  "studio.mailboxes.signIn.sharedBody": {
+    "status": "mt",
+    "srcHash": "de7a2846310a"
+  },
+  "studio.mailboxes.signIn.startFailed": {
+    "status": "mt",
+    "srcHash": "650a0e6b008d"
+  },
+  "studio.mailboxes.signIn.stepOf": {
+    "status": "mt",
+    "srcHash": "3a05637ae352"
+  },
+  "studio.mailboxes.signIn.waiting": {
+    "status": "mt",
+    "srcHash": "ccd75ac41b7b"
+  },
+  "studio.mailboxes.signIn.waitingButton": {
+    "status": "mt",
+    "srcHash": "3650b57a63bc"
+  },
+  "studio.mailboxes.signIn.which": {
+    "status": "mt",
+    "srcHash": "4008495b02a5"
+  },
   "studio.mailboxes.step.find": {
     "status": "mt",
     "srcHash": "2d0671eb9ee6"
@@ -40790,6 +41170,10 @@
   "studio.mailboxes.stopped.open": {
     "status": "mt",
     "srcHash": "748157b1bb05"
+  },
+  "studio.mailboxes.stopped.signedOut": {
+    "status": "mt",
+    "srcHash": "cc06e4a66f3d"
   },
   "studio.mailboxes.stopped.title": {
     "status": "mt",
@@ -40871,6 +41255,90 @@
     "status": "mt",
     "srcHash": "f4de32abfe19"
   },
+  "studio.mailboxes.walk.g1": {
+    "status": "mt",
+    "srcHash": "c84a5d81e523"
+  },
+  "studio.mailboxes.walk.g2": {
+    "status": "mt",
+    "srcHash": "1aa007080e6c"
+  },
+  "studio.mailboxes.walk.g3": {
+    "status": "mt",
+    "srcHash": "34b9a6f41b3c"
+  },
+  "studio.mailboxes.walk.g4": {
+    "status": "mt",
+    "srcHash": "6ede31dc3e21"
+  },
+  "studio.mailboxes.walk.g5": {
+    "status": "mt",
+    "srcHash": "ad389616833d"
+  },
+  "studio.mailboxes.walk.g6": {
+    "status": "mt",
+    "srcHash": "d2767e24e301"
+  },
+  "studio.mailboxes.walk.gIntro": {
+    "status": "mt",
+    "srcHash": "6ad7f617b60d"
+  },
+  "studio.mailboxes.walk.gOpen": {
+    "status": "mt",
+    "srcHash": "db59dc832714"
+  },
+  "studio.mailboxes.walk.gOwn": {
+    "status": "mt",
+    "srcHash": "a53d1feccd69"
+  },
+  "studio.mailboxes.walk.ms1": {
+    "status": "mt",
+    "srcHash": "36382b8b7182"
+  },
+  "studio.mailboxes.walk.ms2": {
+    "status": "mt",
+    "srcHash": "74261383abac"
+  },
+  "studio.mailboxes.walk.ms3": {
+    "status": "mt",
+    "srcHash": "65b73f168d68"
+  },
+  "studio.mailboxes.walk.ms4": {
+    "status": "mt",
+    "srcHash": "4563d25ad814"
+  },
+  "studio.mailboxes.walk.ms5": {
+    "status": "mt",
+    "srcHash": "2405907ae5e9"
+  },
+  "studio.mailboxes.walk.ms6": {
+    "status": "mt",
+    "srcHash": "6cd2f5bb3b00"
+  },
+  "studio.mailboxes.walk.msIntro": {
+    "status": "mt",
+    "srcHash": "3aaeb6634ea0"
+  },
+  "studio.mailboxes.walk.msOpen": {
+    "status": "mt",
+    "srcHash": "550ca3843fd3"
+  },
+  "studio.mailboxes.walk.msOwn": {
+    "status": "mt",
+    "srcHash": "e09e8cbe7458"
+  },
+  "studio.mailboxes.walk.personalBody": {
+    "status": "mt",
+    "srcHash": "e94def304acf"
+  },
+  "studio.mailboxes.walk.personalTitle": {
+    "status": "mt",
+    "srcHash": "0d7d05ed98c6"
+  },
+  "studio.mailboxes.walk.useLogin": {
+    "status": "mt",
+    "srcHash": "0dc19e9d28de"
+  },
   "studio.mailboxes.way.google": {
     "status": "mt",
     "srcHash": "4a0b7281397f"
@@ -40890,6 +41358,10 @@
   "studio.mailboxes.way.resend": {
     "status": "mt",
     "srcHash": "35907c96a19b"
+  },
+  "studio.mailboxes.way.signedInAs": {
+    "status": "mt",
+    "srcHash": "f0bdac05b9db"
   },
   "studio.mailboxes.wayReason.hosted": {
     "status": "mt",

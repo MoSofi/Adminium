@@ -1233,6 +1233,7 @@ export default {
     "alertTitle": "{address} empfängt keine E-Mails mehr",
     "failingBody": "Adminium kann {address} seit zehn Minuten nicht lesen. Nichts geht verloren: Die E-Mails warten im Postfach, bis es wieder gelesen werden kann. Öffnen Sie das Postfach, um den Grund zu sehen.",
     "numberingBody": "Der Mailserver hat alle Nachrichten in {address} neu nummeriert. Adminium hat das Lesen deshalb angehalten, statt alte E-Mails für neue zu halten. Öffnen Sie das Postfach und wählen Sie, wo das Lesen weitergeht.",
-    "gapBody": "{address} wurde über eine Woche lang nicht gelesen, und es warten E-Mails. Öffnen Sie das Postfach, um sie zu übernehmen oder ab jetzt zu beginnen."
+    "gapBody": "{address} wurde über eine Woche lang nicht gelesen, und es warten E-Mails. Öffnen Sie das Postfach, um sie zu übernehmen oder ab jetzt zu beginnen.",
+    "signedOutBody": "Die Anmeldung von {account}, mit der Adminium {address} liest, ist beendet. Nichts geht verloren: Die E-Mails warten im Postfach. Öffnen Sie das Postfach und melden Sie sich erneut als {account} an."
   }
 } as const;

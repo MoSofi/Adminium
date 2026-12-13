@@ -8589,14 +8589,20 @@ export default {
       "password": "Passwort",
       "passwordSaved": "Gespeichert, nie angezeigt",
       "checked": "Zuletzt geprüft",
-      "never": "Noch nicht"
+      "never": "Noch nicht",
+      "way": "Verbunden über",
+      "signedInAs": "Angemeldet als",
+      "shared": "Postfach",
+      "sharedValue": "Freigegeben, mit dieser Anmeldung gelesen",
+      "signInEnds": "Anmeldung endet"
     },
     "way": {
       "imapLong": "Postfach-Anmeldung (IMAP)",
       "imap": "Postfach-Anmeldung",
       "microsoft": "Mit Microsoft anmelden",
       "google": "Mit Google anmelden",
-      "resend": "Resend-Adresse"
+      "resend": "Resend-Adresse",
+      "signedInAs": "{way} · angemeldet als {who}"
     },
     "action": {
       "chooseApp": "App wählen",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "{address} entfernen",
       "remove": "Entfernen",
       "change": "Verbindung ändern",
-      "reader": "App ändern"
+      "reader": "App ändern",
+      "signInAgain": "Erneut anmelden"
     },
     "test": {
       "needsSending": "Richten Sie zuerst das Senden in den E-Mail-Einstellungen ein.",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium kann es nicht lesen: {why}. Nichts geht verloren: Die E-Mails warten im Postfach, bis es wieder gelesen werden kann.",
       "gap": "Seit über einer Woche hat es niemand gelesen, und es warten E-Mails. Holen Sie sie herein oder beginnen Sie ab jetzt.",
       "numbering": "Sein Mailserver hat alle Nachrichten neu nummeriert. Daher wurde das Lesen angehalten, statt alte E-Mails für neue zu halten. Wählen Sie, wo das Lesen weitergeht.",
-      "open": "Postfach öffnen"
+      "open": "Postfach öffnen",
+      "signedOut": "Die Anmeldung von {account}, mit der Adminium es liest, ist beendet. Nichts geht verloren: Die E-Mails warten im Postfach. Melden Sie sich erneut als {account} an."
     },
     "title": "Postfächer",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "Der Server hat das Passwort abgelehnt",
       "noInbox": "Der Posteingang konnte nicht geöffnet werden",
       "dropped": "Der Mailserver hat die Verbindung getrennt",
-      "numbering": "Der Mailserver hat das Postfach neu nummeriert"
+      "numbering": "Der Mailserver hat das Postfach neu nummeriert",
+      "signedOut": "Die Anmeldung ist beendet",
+      "appRefused": "Der Anbieter hat Ihre App abgelehnt",
+      "noAccess": "Diese Anmeldung darf das Postfach womöglich nicht lesen",
+      "rateLimited": "Der Anbieter bittet, langsamer zu machen",
+      "providerError": "Der Anbieter hat mit einem Fehler geantwortet",
+      "unreachable": "Der Anbieter war nicht erreichbar"
     },
     "advice": {
       "notFound": "Prüfen Sie den Namen des Posteingangsservers. Ihr E-Mail-Anbieter nennt ihn in seinen IMAP-Einstellungen.",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "Auf diesem Port hat etwas geantwortet, aber kein Mailserver. Prüfen Sie Posteingangsserver und Port.",
       "appPassword": "Nutzt dieses Postfach eine Anmeldung in zwei Schritten, erstellen Sie ein App-Passwort und verwenden Sie es statt des normalen Passworts.",
       "imapOn": "Prüfen Sie, ob IMAP für dieses Postfach in den Einstellungen Ihres E-Mail-Anbieters eingeschaltet ist.",
-      "microsoft": "Bei Microsoft 365 ist die Passwort-Anmeldung meist abgeschaltet. „Mit Microsoft anmelden“ kommt in einer späteren Version.",
       "noInbox": "Die Anmeldung hat geklappt, aber das Konto hat keinen Posteingang zum Lesen. Prüfen Sie, ob es ein Postfach ist und kein Alias.",
-      "dropped": "Versuchen Sie es in einer Minute erneut. Passiert es immer wieder, begrenzt Ihr E-Mail-Anbieter vielleicht die Verbindungen."
+      "dropped": "Versuchen Sie es in einer Minute erneut. Passiert es immer wieder, begrenzt Ihr E-Mail-Anbieter vielleicht die Verbindungen.",
+      "microsoftSignIn": "Bei Microsoft 365 ist die Anmeldung per Passwort ausgeschaltet. Verbinden Sie es stattdessen mit „Mit Microsoft anmelden“.",
+      "signedOut": "Melden Sie sich erneut mit demselben Konto an. Nichts geht verloren: Die E-Mails warten bis dahin im Postfach.",
+      "appRefused": "Das Client Secret ist womöglich abgelaufen oder ersetzt worden. Erstellen Sie in Ihrer App ein neues und fügen Sie es hier ein.",
+      "noAccess": "Eine Berechtigung wurde zurückgenommen, oder das Konto hat den Zugriff auf dieses Postfach verloren. Melden Sie sich erneut als jemand an, der es öffnen kann.",
+      "provider": "Adminium versucht es jede Minute erneut. Nichts geht verloren: Die E-Mails warten im Postfach."
     },
     "health": {
       "healthy": "In Ordnung",
@@ -8867,6 +8885,113 @@ export default {
       "label": "Verbindungsweg",
       "continue": "Weiter"
     },
-    "done": "Fertig"
+    "done": "Fertig",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "Dieser Server hat noch keine öffentliche Adresse, deshalb kann der Anbieter Sie nicht zurückschicken. Legen Sie sie unter Einstellungen → Allgemein fest und kommen Sie dann zurück.",
+      "callbackNotHttps": "Die Adresse dieses Servers ist reines http. Microsoft und Google schicken Sie nur zu https oder zu diesem Computer (localhost) zurück.",
+      "callbackRawIp": "Die Adresse dieses Servers ist eine rohe IP-Adresse. Microsoft und Google schicken Sie nur zu einem Namen wie mail.example.com oder zu diesem Computer (localhost) zurück.",
+      "callbackLocalName": "Die Adresse dieses Servers ist ein Name, den nur Ihr Netzwerk kennt. Google schickt Sie nur zu einem öffentlichen Namen oder zu diesem Computer (localhost) zurück.",
+      "connectedAs": "Verbunden. Angemeldet als {who}.",
+      "otherAccount": "Sie haben sich als {who} angemeldet, nicht als {address}. Melden Sie sich als {address} an oder verbinden Sie {who} als eigenes Postfach.",
+      "anotherAccount": "Sie haben sich als {who} angemeldet, einem anderen Konto als dem dieses Postfachs. Um dieses Konto zu lesen, verbinden Sie es als neues Postfach.",
+      "noAccess": "{who} kann {address} nicht öffnen. Geben Sie {who} in Exchange Vollzugriff darauf und melden Sie sich dann erneut an.",
+      "missingPermission": "Die Berechtigung zum Lesen von E-Mails wurde nicht erteilt. Melden Sie sich erneut an und lassen Sie alle Kästchen angehakt.",
+      "declined": "Die Anmeldung wurde abgebrochen. Es wurde nichts verbunden.",
+      "appRefused": "Der Anbieter hat Ihre App abgelehnt. Prüfen Sie Client-ID und Geheimnis und ob die Weiterleitungsadresse genau so eingetragen ist wie angezeigt.",
+      "alreadyConnected": "{address} wurde inzwischen verbunden.",
+      "expired": "Die Anmeldung hat länger als 10 Minuten gedauert. Starten Sie sie erneut.",
+      "failed": "Die Anmeldung konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
+      "copyAria": "{value} kopieren",
+      "copied": "Kopiert",
+      "copy": "Kopieren",
+      "startFailed": "Die Anmeldung konnte nicht gestartet werden. Versuchen Sie es erneut.",
+      "againTitle": "Erneut bei {address} anmelden",
+      "msTitle": "Mit Microsoft anmelden",
+      "googleTitle": "Mit Google anmelden",
+      "stepOf": "Schritt {n} von 4",
+      "cannotTitle": "Anmelden funktioniert mit dieser Adresse noch nicht",
+      "intro": "Eine {provider}-Seite öffnet sich in einem neuen Tab. Melden Sie sich als jemand an, der das Postfach öffnen kann. Adminium behält den Zugriff, bis Sie das Postfach entfernen oder die Anmeldung endet.",
+      "which": "Welches Postfach soll Adminium lesen?",
+      "own": "Das eigene Postfach dieser Adresse",
+      "ownBody": "Melden Sie sich als diese Adresse an.",
+      "shared": "Ein freigegebenes Postfach",
+      "sharedBody": "Melden Sie sich als Sie selbst an; Sie brauchen dafür Vollzugriff in Exchange. Adminium liest es mit Ihrer Anmeldung, daher hört es auf, wenn Sie gehen oder den Zugriff verlieren.",
+      "againBody": "Melden Sie sich als {who} an, mit dem Konto, mit dem dieses Postfach verbunden wurde. Ein anderes Konto ist ein anderes Postfach.",
+      "waiting": "Wir warten auf Ihre Anmeldung. Schließen Sie sie im geöffneten Tab ab; diese Seite aktualisiert sich von selbst.",
+      "openAgain": "Anmeldeseite öffnen",
+      "changeApp": "Details Ihrer App ändern",
+      "againDone": "Das Lesen geht dort weiter, wo es aufgehört hat. E-Mails, die gewartet haben, kommen herein, die ältesten zuerst.",
+      "endsTitle": "Google beendet diese Anmeldung am {at}",
+      "endsBody": "Ihre App ist im Status Testing, daher beendet Google jede Anmeldung nach 7 Tagen. Veröffentlichen Sie sie oder setzen Sie ihre Audience auf Internal und melden Sie sich dann erneut an.",
+      "registered": "Ich habe sie registriert",
+      "back": "Zurück",
+      "waitingButton": "Warten …",
+      "msButton": "Mit Microsoft anmelden",
+      "googleButton": "Mit Google anmelden",
+      "returnGood": "Angemeldet. Sie können diesen Tab schließen.",
+      "returnOther": "Die Anmeldung hat kein Postfach verbunden. Sie können diesen Tab schließen.",
+      "returnBody": "Das Fenster, von dem aus Sie gestartet haben, zeigt, was passiert ist.",
+      "againButton": "Erneut als {who} anmelden"
+    },
+    "walk": {
+      "ms1": "Öffnen Sie im Microsoft Entra admin center App registrations und wählen Sie New registration.",
+      "msOpen": "Entra admin center öffnen",
+      "ms2": "Geben Sie einen Namen, den Sie wiedererkennen. Er wird bei der Anmeldung angezeigt.",
+      "ms3": "Supported account types: Wählen Sie für Microsoft 365 „Accounts in this organizational directory only“. Für ein Outlook.com-Postfach wählen Sie „Personal Microsoft accounts only“.",
+      "ms4": "Redirect URI: Wählen Sie „Web“ und fügen Sie diese Adresse genau so ein.",
+      "ms5": "Fügen Sie unter API permissions diese delegierten Microsoft-Graph-Berechtigungen hinzu. Mail.Read.Shared wird nur zum Lesen eines freigegebenen Postfachs gebraucht.",
+      "ms6": "Erstellen Sie unter Certificates & secrets ein Client Secret und kopieren Sie dessen Value. Microsoft zeigt es nur einmal an. Notieren Sie, wann es abläuft: Vorher fügen Sie hier ein neues ein.",
+      "g1": "Erstellen Sie in der Google Cloud console ein Projekt dafür.",
+      "gOpen": "Google Cloud console öffnen",
+      "g2": "Aktivieren Sie unter APIs & Services die Gmail API.",
+      "g3": "Öffnen Sie Google Auth platform und richten Sie den Zustimmungsbildschirm ein. Wählen Sie als Audience Internal für Ihre Google-Workspace-Organisation: Eine Google-Prüfung ist nicht nötig. External funktioniert für jedes Google-Konto, aber solange die App im Status Testing ist, beendet Google jede Anmeldung nach 7 Tagen.",
+      "g4": "Fügen Sie unter Data access diesen Scope hinzu:",
+      "g5": "Erstellen Sie unter Clients einen OAuth-Client vom Typ „Web application“ und fügen Sie diese Redirect-URI hinzu:",
+      "g6": "Kopieren Sie Client ID und Client secret für den nächsten Schritt.",
+      "msIntro": "E-Mails werden über eine App gelesen, die Sie in Ihrem eigenen Microsoft-Mandanten registrieren. Das tun Sie einmal; jedes Microsoft-Postfach kann sie nutzen.",
+      "gIntro": "E-Mails werden über ein Projekt gelesen, das Sie in Ihrem eigenen Google-Cloud-Konto anlegen. Das tun Sie einmal; jedes Postfach Ihrer Organisation kann es nutzen.",
+      "msOwn": "Diese App liegt in Ihrem Microsoft-Mandanten. Adminium als Unternehmen hostet dafür nichts und sieht Ihre E-Mails nie.",
+      "gOwn": "Dieses Projekt liegt in Ihrem Google-Cloud-Konto. Adminium als Unternehmen hostet dafür nichts und sieht Ihre E-Mails nie.",
+      "personalTitle": "Ein privates Gmail-Konto?",
+      "personalBody": "Dann brauchen Sie das alles nicht. Schalten Sie die Bestätigung in zwei Schritten ein, erstellen Sie ein App-Passwort und verbinden Sie sich mit der Postfach-Anmeldung.",
+      "useLogin": "Stattdessen Postfach-Anmeldung nutzen"
+    },
+    "consent": {
+      "gmail": "Ihre E-Mails und Einstellungen ansehen",
+      "readShared": "E-Mails lesen, die Sie öffnen können, auch aus freigegebenen Postfächern",
+      "read": "Ihre E-Mails lesen",
+      "offline": "Den erteilten Zugriff behalten",
+      "user": "Sie anmelden und Ihr Profil lesen",
+      "head": "{provider} fragt Sie, ob Ihre App Folgendes darf:",
+      "readOnly": "Nur lesen. Adminium kann mit diesem Zugriff nichts senden, verschieben oder löschen."
+    },
+    "ids": {
+      "clientIdError": "Fügen Sie die Client-ID ein.",
+      "tenantError": "Fügen Sie die Verzeichnis-ID (Mandanten-ID) ein.",
+      "secretError": "Fügen Sie das Client-Geheimnis ein.",
+      "msIntro": "Fügen Sie ein, was Sie aus Ihrer App-Registrierung kopiert haben.",
+      "gIntro": "Fügen Sie ein, was Sie aus Ihrem OAuth-Client kopiert haben.",
+      "audience": "Welche Konten sich anmelden",
+      "work": "Geschäfts- oder Schulkonto (Microsoft 365)",
+      "workBody": "Meldet sich über das Verzeichnis Ihrer Organisation an.",
+      "personal": "Privat (Outlook.com, Hotmail)",
+      "personalBody": "Meldet sich mit einem privaten Microsoft-Konto an. Kein Verzeichnis einzufügen.",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "Auf der Overview-Seite der App.",
+      "gClientHint": "Unter Clients, beim erstellten Client.",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "Ebenfalls auf der Overview-Seite der App.",
+      "msSecret": "Value des Client Secrets",
+      "gSecret": "Client secret",
+      "msSecretHint": "Der Value, nicht die Secret ID.",
+      "gSecretHint": "Wird beim Erstellen des Clients angezeigt.",
+      "secretSaved": "Client-Geheimnis gespeichert. Es wird nie wieder angezeigt.",
+      "replace": "Ersetzen",
+      "sealed": "Verschlüsselt auf diesem Server gespeichert. Das Geheimnis wird nie wieder angezeigt.",
+      "save": "Speichern und weiter"
+    }
   }
 } as const;

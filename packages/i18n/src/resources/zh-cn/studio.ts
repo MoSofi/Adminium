@@ -8589,14 +8589,20 @@ export default {
       "password": "密码",
       "passwordSaved": "已保存，不再显示",
       "checked": "上次检查",
-      "never": "尚未检查"
+      "never": "尚未检查",
+      "way": "连接方式",
+      "signedInAs": "登录为",
+      "shared": "邮箱",
+      "sharedValue": "共享，使用此登录读取",
+      "signInEnds": "登录结束时间"
     },
     "way": {
       "imapLong": "邮箱登录（IMAP）",
       "imap": "邮箱登录",
       "microsoft": "使用 Microsoft 登录",
       "google": "使用 Google 登录",
-      "resend": "Resend 地址"
+      "resend": "Resend 地址",
+      "signedInAs": "{way} · 已登录为 {who}"
     },
     "action": {
       "chooseApp": "选择应用",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "移除 {address}",
       "remove": "移除",
       "change": "更改连接",
-      "reader": "更改应用"
+      "reader": "更改应用",
+      "signInAgain": "重新登录"
     },
     "test": {
       "needsSending": "请先在电子邮件设置中设置发送。",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium 无法读取它：{why}。不会丢失任何内容：邮件会留在邮箱中，直到可以再次读取。",
       "gap": "已有一周多没有读取它，且有邮件在等待。可以把它们收进来，或从现在开始。",
       "numbering": "它的邮件服务器给每封邮件重新编了号，因此读取已停止，以免把旧邮件当成新邮件。请选择从哪里继续读取。",
-      "open": "打开邮箱"
+      "open": "打开邮箱",
+      "signedOut": "Adminium 用来读取它的 {account} 的登录已结束。不会丢失任何内容：邮件会留在邮箱中。请以 {account} 重新登录。"
     },
     "title": "邮箱",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "服务器拒绝了密码",
       "noInbox": "无法打开收件箱",
       "dropped": "邮件服务器关闭了连接",
-      "numbering": "邮件服务器给邮箱重新编了号"
+      "numbering": "邮件服务器给邮箱重新编了号",
+      "signedOut": "登录已结束",
+      "appRefused": "服务商拒绝了你的应用",
+      "noAccess": "此登录可能无权读取该邮箱",
+      "rateLimited": "服务商要求放慢速度",
+      "providerError": "服务商返回了错误",
+      "unreachable": "无法连接到服务商"
     },
     "advice": {
       "notFound": "请检查收件服务器的名称。你的邮件服务商会在其 IMAP 设置中列出它。",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "该端口上有服务响应，但不是邮件服务器。请检查收件服务器和端口。",
       "appPassword": "如果此邮箱使用两步验证登录，请创建应用专用密码，用它代替普通密码。",
       "imapOn": "请在邮件服务商的设置中检查此邮箱是否已开启 IMAP。",
-      "microsoft": "Microsoft 365 通常已关闭密码登录。使用 Microsoft 登录将在后续版本中提供。",
       "noInbox": "账户已登录，但没有可读取的收件箱。请确认它是邮箱，而不是别名。",
-      "dropped": "请一分钟后重试。如果反复出现，可能是邮件服务商限制了连接数。"
+      "dropped": "请一分钟后重试。如果反复出现，可能是邮件服务商限制了连接数。",
+      "microsoftSignIn": "Microsoft 365 已关闭密码登录。请改用“使用 Microsoft 登录”来连接。",
+      "signedOut": "请以同一账号重新登录。不会丢失任何内容：在此之前邮件会留在邮箱中。",
+      "appRefused": "客户端密钥可能已过期或被替换。请在你的应用中创建新的，并粘贴到这里。",
+      "noAccess": "某项权限被收回，或该账号失去了对此邮箱的访问权限。请以能打开它的人的身份重新登录。",
+      "provider": "Adminium 每分钟重试一次。不会丢失任何内容：邮件会留在邮箱中。"
     },
     "health": {
       "healthy": "正常",
@@ -8867,6 +8885,113 @@ export default {
       "label": "连接方式",
       "continue": "继续"
     },
-    "done": "完成"
+    "done": "完成",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "此服务器还没有公开地址，所以服务商无法把你送回来。请先在“设置 → 常规”中设置，然后再回来。",
+      "callbackNotHttps": "此服务器的地址是普通的 http。Microsoft 和 Google 只会把你送回 https 地址，或本机（localhost）。",
+      "callbackRawIp": "此服务器的地址是纯 IP 地址。Microsoft 和 Google 只会把你送回域名（例如 mail.example.com），或本机（localhost）。",
+      "callbackLocalName": "此服务器的地址是只有你的网络认识的名称。Google 只会把你送回公开域名，或本机（localhost）。",
+      "connectedAs": "已连接。已登录为 {who}。",
+      "otherAccount": "你登录的是 {who}，不是 {address}。请以 {address} 登录，或把 {who} 连接为单独的邮箱。",
+      "anotherAccount": "你登录的是 {who}，与此邮箱所用的账号不同。要读取该账号，请把它连接为新邮箱。",
+      "noAccess": "{who} 无法打开 {address}。请在 Exchange 中授予 {who} 对它的完全访问权限（Full Access），然后重新登录。",
+      "missingPermission": "没有授予读取邮件的权限。请重新登录，并保持所有选项勾选。",
+      "declined": "登录已取消。没有连接任何内容。",
+      "appRefused": "服务商拒绝了你的应用。请检查客户端 ID 和密钥，并确认重定向地址与所示完全一致地注册。",
+      "alreadyConnected": "{address} 在此期间已被连接。",
+      "expired": "登录用时超过 10 分钟。请重新开始。",
+      "failed": "无法完成登录。请重试。",
+      "copyAria": "复制 {value}",
+      "copied": "已复制",
+      "copy": "复制",
+      "startFailed": "无法开始登录。请重试。",
+      "againTitle": "重新登录 {address}",
+      "msTitle": "使用 Microsoft 登录",
+      "googleTitle": "使用 Google 登录",
+      "stepOf": "第 {n} 步，共 4 步",
+      "cannotTitle": "此地址暂时无法使用登录",
+      "intro": "{provider} 页面会在新标签页中打开。请以能打开该邮箱的人的身份登录。在你移除邮箱或登录结束之前，Adminium 会一直保留访问权限。",
+      "which": "Adminium 应该读取哪个邮箱？",
+      "own": "此地址自己的邮箱",
+      "ownBody": "以此地址登录。",
+      "shared": "共享邮箱",
+      "sharedBody": "以你自己的身份登录；你需要在 Exchange 中拥有它的完全访问权限（Full Access）。Adminium 使用你的登录来读取，所以你离开或失去访问权限后就会停止。",
+      "againBody": "以 {who} 登录，即连接此邮箱时使用的账号。换一个账号就是另一个邮箱。",
+      "waiting": "正在等你登录。请在打开的标签页中完成；此页面会自动更新。",
+      "openAgain": "打开登录页面",
+      "changeApp": "更改应用的详细信息",
+      "againDone": "读取会从中断的地方继续。等待中的邮件会按从旧到新的顺序进来。",
+      "endsTitle": "Google 将在 {at} 结束此登录",
+      "endsBody": "你的应用处于 Testing 状态，所以 Google 会在 7 天后结束每次登录。请发布它，或把它的 Audience 设为 Internal，然后重新登录。",
+      "registered": "我已注册",
+      "back": "返回",
+      "waitingButton": "等待中…",
+      "msButton": "使用 Microsoft 登录",
+      "googleButton": "使用 Google 登录",
+      "returnGood": "已登录。你可以关闭此标签页。",
+      "returnOther": "此次登录没有连接任何邮箱。你可以关闭此标签页。",
+      "returnBody": "你开始操作的窗口会显示发生了什么。",
+      "againButton": "以 {who} 重新登录"
+    },
+    "walk": {
+      "ms1": "在 Microsoft Entra admin center 中，打开 App registrations，然后选择 New registration。",
+      "msOpen": "打开 Entra admin center",
+      "ms2": "起一个你认得出的名称。人们登录时会看到这个名称。",
+      "ms3": "Supported account types：对于 Microsoft 365，选择“Accounts in this organizational directory only”。对于 Outlook.com 邮箱，选择“Personal Microsoft accounts only”。",
+      "ms4": "Redirect URI：选择“Web”，并原样粘贴此地址。",
+      "ms5": "在 API permissions 下，添加这些 Microsoft Graph 委托权限。只有读取共享邮箱时才需要 Mail.Read.Shared。",
+      "ms6": "在 Certificates & secrets 下，创建客户端密钥并复制其 Value。Microsoft 只显示一次。请记下它的到期时间：到期前在这里粘贴新的。",
+      "g1": "在 Google Cloud console 中，为此创建一个项目。",
+      "gOpen": "打开 Google Cloud console",
+      "g2": "在 APIs & Services 下，启用 Gmail API。",
+      "g3": "打开 Google Auth platform 并设置同意屏幕。Audience 请为你的 Google Workspace 组织选择 Internal：无需 Google 审核。External 适用于任何 Google 账号，但应用处于 Testing 状态时，Google 会在 7 天后结束每次登录。",
+      "g4": "在 Data access 下，添加此 scope：",
+      "g5": "在 Clients 下，创建类型为“Web application”的 OAuth 客户端，并添加此重定向 URI：",
+      "g6": "复制 Client ID 和 Client secret，供下一步使用。",
+      "msIntro": "邮件通过你在自己的 Microsoft 租户中注册的应用读取。只需做一次；每个 Microsoft 邮箱都可以使用它。",
+      "gIntro": "邮件通过你在自己的 Google Cloud 账号中创建的项目读取。只需做一次；你组织中的每个邮箱都可以使用它。",
+      "msOwn": "这个应用位于你的 Microsoft 租户中。Adminium 公司不为它托管任何内容，也看不到你的邮件。",
+      "gOwn": "这个项目位于你的 Google Cloud 账号中。Adminium 公司不为它托管任何内容，也看不到你的邮件。",
+      "personalTitle": "个人 Gmail 账号？",
+      "personalBody": "这些你都不需要。开启两步验证，创建应用专用密码，然后使用邮箱登录来连接。",
+      "useLogin": "改用邮箱登录"
+    },
+    "consent": {
+      "gmail": "查看你的电子邮件和设置",
+      "readShared": "读取你能打开的邮件，包括共享邮箱",
+      "read": "读取你的邮件",
+      "offline": "保留你授予它的访问权限",
+      "user": "让你登录并读取你的个人资料",
+      "head": "{provider} 会请你允许你的应用：",
+      "readOnly": "只读。有了此访问权限，Adminium 无法发送、移动或删除任何内容。"
+    },
+    "ids": {
+      "clientIdError": "请粘贴客户端 ID。",
+      "tenantError": "请粘贴目录（租户）ID。",
+      "secretError": "请粘贴客户端密钥。",
+      "msIntro": "粘贴你从应用注册中复制的内容。",
+      "gIntro": "粘贴你从 OAuth 客户端复制的内容。",
+      "audience": "哪些账号可以登录",
+      "work": "工作或学校账号（Microsoft 365）",
+      "workBody": "通过你所在组织的目录登录。",
+      "personal": "个人账号（Outlook.com、Hotmail）",
+      "personalBody": "使用个人 Microsoft 账号登录。无需粘贴目录。",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "在应用的 Overview 页面上。",
+      "gClientHint": "在 Clients 下，你创建的客户端上。",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "同样在应用的 Overview 页面上。",
+      "msSecret": "客户端密钥的 Value",
+      "gSecret": "Client secret",
+      "msSecretHint": "是 Value，不是 Secret ID。",
+      "gSecretHint": "创建客户端时显示。",
+      "secretSaved": "客户端密钥已保存。它不会再次显示。",
+      "replace": "替换",
+      "sealed": "已加密保存在此服务器上。密钥不会再次显示。",
+      "save": "保存并继续"
+    }
   }
 } as const;

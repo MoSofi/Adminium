@@ -8589,14 +8589,20 @@ export default {
       "password": "Password",
       "passwordSaved": "Saved, never shown",
       "checked": "Last checked",
-      "never": "Not yet"
+      "never": "Not yet",
+      "way": "Connected with",
+      "signedInAs": "Signed in as",
+      "shared": "Mailbox",
+      "sharedValue": "Shared, read with this sign-in",
+      "signInEnds": "Sign-in ends"
     },
     "way": {
       "imapLong": "Mailbox login (IMAP)",
       "imap": "Mailbox login",
       "microsoft": "Sign in with Microsoft",
       "google": "Sign in with Google",
-      "resend": "Resend address"
+      "resend": "Resend address",
+      "signedInAs": "{way} · signed in as {who}"
     },
     "action": {
       "chooseApp": "Choose an app",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "Remove {address}",
       "remove": "Remove",
       "change": "Change connection",
-      "reader": "Change app"
+      "reader": "Change app",
+      "signInAgain": "Sign in again"
     },
     "test": {
       "needsSending": "Set up sending in Email settings first.",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium cannot read it: {why}. Nothing is lost: mail waits in the mailbox until it can be read again.",
       "gap": "Nothing read it for more than a week, and mail is waiting. Bring it in, or start from now.",
       "numbering": "Its mail server renumbered every message, so reading stopped rather than take old mail for new. Choose where reading goes on.",
-      "open": "Open the mailbox"
+      "open": "Open the mailbox",
+      "signedOut": "The sign-in of {account}, which Adminium reads it with, has ended. Nothing is lost: mail waits in the mailbox. Sign in again as {account}."
     },
     "title": "Mailboxes",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "The server refused the password",
       "noInbox": "The inbox could not be opened",
       "dropped": "The mail server closed the connection",
-      "numbering": "The mail server renumbered the mailbox"
+      "numbering": "The mail server renumbered the mailbox",
+      "signedOut": "The sign-in has ended",
+      "appRefused": "The provider refused your app",
+      "noAccess": "This sign-in may not read the mailbox",
+      "rateLimited": "The provider asked to slow down",
+      "providerError": "The provider answered with an error",
+      "unreachable": "The provider could not be reached"
     },
     "advice": {
       "notFound": "Check the incoming server’s name. Your mail host lists it in its IMAP settings.",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "Something answered on that port, but not a mail server. Check the incoming server and the port.",
       "appPassword": "If this mailbox uses two-step sign-in, create an app password and use it instead of the normal password.",
       "imapOn": "Check that IMAP is switched on for this mailbox in your mail host’s settings.",
-      "microsoft": "Microsoft 365 usually has password sign-in switched off. Sign in with Microsoft comes in a later version.",
       "noInbox": "The account signed in but has no inbox to read. Check that it is a mailbox, not an alias.",
-      "dropped": "Try again in a minute. If it keeps happening, the mail host may be limiting connections."
+      "dropped": "Try again in a minute. If it keeps happening, the mail host may be limiting connections.",
+      "microsoftSignIn": "Microsoft 365 has password sign-in switched off. Connect it with Sign in with Microsoft instead.",
+      "signedOut": "Sign in again as the same account. Nothing is lost: mail waits in the mailbox until then.",
+      "appRefused": "The client secret may have ended or been replaced. Create a new one in your app and paste it here.",
+      "noAccess": "A permission was taken back, or the account lost its access to this mailbox. Sign in again as someone who can open it.",
+      "provider": "Adminium tries again every minute. Nothing is lost: mail waits in the mailbox."
     },
     "health": {
       "healthy": "Healthy",
@@ -8867,6 +8885,113 @@ export default {
       "label": "Way to connect",
       "continue": "Continue"
     },
-    "done": "Done"
+    "done": "Done",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "This server has no public address yet, so the provider cannot send you back. Set it in Settings → General, then come back.",
+      "callbackNotHttps": "This server’s address is plain http. Microsoft and Google send you back only to https, or to this computer (localhost).",
+      "callbackRawIp": "This server’s address is a raw IP address. Microsoft and Google send you back only to a name, like mail.example.com, or to this computer (localhost).",
+      "callbackLocalName": "This server’s address is a name only your network knows. Google sends you back only to a public name, or to this computer (localhost).",
+      "connectedAs": "Connected. Signed in as {who}.",
+      "otherAccount": "You signed in as {who}, not {address}. Sign in as {address}, or connect {who} as its own mailbox.",
+      "anotherAccount": "You signed in as {who}, another account than this mailbox’s. To read that account, connect it as a new mailbox.",
+      "noAccess": "{who} cannot open {address}. In Exchange, give {who} Full Access to it, then sign in again.",
+      "missingPermission": "The permission to read mail was not given. Sign in again and leave every box ticked.",
+      "declined": "The sign-in was cancelled. Nothing was connected.",
+      "appRefused": "The provider refused your app. Check the client ID and secret, and that the redirect address is registered exactly as shown.",
+      "alreadyConnected": "{address} was connected meanwhile.",
+      "expired": "The sign-in took longer than 10 minutes. Start it again.",
+      "failed": "The sign-in could not be finished. Try again.",
+      "copyAria": "Copy {value}",
+      "copied": "Copied",
+      "copy": "Copy",
+      "startFailed": "The sign-in could not be started. Try again.",
+      "againTitle": "Sign in again to {address}",
+      "msTitle": "Sign in with Microsoft",
+      "googleTitle": "Sign in with Google",
+      "stepOf": "Step {n} of 4",
+      "cannotTitle": "Signing in can’t work on this address yet",
+      "intro": "A {provider} page opens in a new tab. Sign in as someone who can open the mailbox. Adminium keeps the access until you remove the mailbox or the sign-in ends.",
+      "which": "Which mailbox should Adminium read?",
+      "own": "This address’s own mailbox",
+      "ownBody": "Sign in as this address.",
+      "shared": "A shared mailbox",
+      "sharedBody": "Sign in as yourself; you need Full Access to it in Exchange. Adminium reads it with your sign-in, so it stops if you leave or lose access.",
+      "againBody": "Sign in as {who}, the account this mailbox was connected with. Another account is another mailbox.",
+      "waiting": "Waiting for you to sign in. Finish in the tab that opened; this updates by itself.",
+      "openAgain": "Open the sign-in page",
+      "changeApp": "Change your app’s details",
+      "againDone": "Reading goes on from where it stopped. Mail that waited comes in, oldest first.",
+      "endsTitle": "Google ends this sign-in on {at}",
+      "endsBody": "Your app is in Testing, so Google ends each sign-in after 7 days. Publish it, or set its audience to Internal, then sign in again.",
+      "registered": "I’ve registered it",
+      "back": "Back",
+      "waitingButton": "Waiting…",
+      "msButton": "Sign in with Microsoft",
+      "googleButton": "Sign in with Google",
+      "returnGood": "Signed in. You can close this tab.",
+      "returnOther": "The sign-in did not connect a mailbox. You can close this tab.",
+      "returnBody": "The window you started from shows what happened.",
+      "againButton": "Sign in again as {who}"
+    },
+    "walk": {
+      "ms1": "In the Microsoft Entra admin center, open App registrations and choose New registration.",
+      "msOpen": "Open the Entra admin center",
+      "ms2": "Name it something you’ll recognise. People see this name when they sign in.",
+      "ms3": "Supported account types: for Microsoft 365, choose “Accounts in this organizational directory only”. For an Outlook.com mailbox, choose “Personal Microsoft accounts only”.",
+      "ms4": "Redirect URI: choose “Web” and paste this address exactly.",
+      "ms5": "Under API permissions, add these Microsoft Graph delegated permissions. Mail.Read.Shared is needed only to read a shared mailbox.",
+      "ms6": "Under Certificates & secrets, create a client secret and copy its Value. Microsoft shows it only once. Note when it ends: you paste a new one here before then.",
+      "g1": "In Google Cloud console, create a project for this.",
+      "gOpen": "Open Google Cloud console",
+      "g2": "Under APIs & Services, enable the Gmail API.",
+      "g3": "Open Google Auth platform and set up the consent screen. For Audience, choose Internal for your Google Workspace organisation: no Google review is needed. External works for any Google account, but while the app is in Testing, Google ends each sign-in after 7 days.",
+      "g4": "Under Data access, add this scope:",
+      "g5": "Under Clients, create an OAuth client of type “Web application” and add this redirect URI:",
+      "g6": "Copy the Client ID and Client secret for the next step.",
+      "msIntro": "Mail is read through an app you register in your own Microsoft tenant. You do this once; every Microsoft mailbox can use it.",
+      "gIntro": "Mail is read through a project you create in your own Google Cloud account. You do this once; every mailbox in your organisation can use it.",
+      "msOwn": "This app lives in your Microsoft tenant. Adminium the company hosts nothing for it and never sees your mail.",
+      "gOwn": "This project lives in your Google Cloud account. Adminium the company hosts nothing for it and never sees your mail.",
+      "personalTitle": "A personal Gmail account?",
+      "personalBody": "You don’t need any of this. Turn on 2-Step Verification, create an app password, and connect with Mailbox login.",
+      "useLogin": "Use Mailbox login instead"
+    },
+    "consent": {
+      "gmail": "View your email messages and settings",
+      "readShared": "Read mail you can open, including shared mailboxes",
+      "read": "Read your mail",
+      "offline": "Keep the access you gave it",
+      "user": "Sign you in and read your profile",
+      "head": "{provider} will ask you to let your app:",
+      "readOnly": "Read only. Adminium can’t send, move or delete anything with this access."
+    },
+    "ids": {
+      "clientIdError": "Paste the client ID.",
+      "tenantError": "Paste the directory (tenant) ID.",
+      "secretError": "Paste the client secret.",
+      "msIntro": "Paste what you copied from your app registration.",
+      "gIntro": "Paste what you copied from your OAuth client.",
+      "audience": "Which accounts sign in",
+      "work": "Work or school (Microsoft 365)",
+      "workBody": "Signs in through your organisation’s directory.",
+      "personal": "Personal (Outlook.com, Hotmail)",
+      "personalBody": "Signs in with a personal Microsoft account. No directory to paste.",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "On the app’s Overview page.",
+      "gClientHint": "Under Clients, on the client you created.",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "Also on the app’s Overview page.",
+      "msSecret": "Client secret Value",
+      "gSecret": "Client secret",
+      "msSecretHint": "The Value, not the Secret ID.",
+      "gSecretHint": "Shown when you created the client.",
+      "secretSaved": "Client secret saved. It is never shown again.",
+      "replace": "Replace",
+      "sealed": "Saved encrypted on this server. The secret is never shown again.",
+      "save": "Save and continue"
+    }
   }
 } as const;

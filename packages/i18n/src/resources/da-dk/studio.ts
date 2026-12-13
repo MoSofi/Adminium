@@ -8589,14 +8589,20 @@ export default {
       "password": "Adgangskode",
       "passwordSaved": "Gemt, vises aldrig",
       "checked": "Senest tjekket",
-      "never": "Endnu ikke"
+      "never": "Endnu ikke",
+      "way": "Forbundet med",
+      "signedInAs": "Logget ind som",
+      "shared": "Postkasse",
+      "sharedValue": "Delt, læses med dette login",
+      "signInEnds": "Login udløber"
     },
     "way": {
       "imapLong": "Postkasselogin (IMAP)",
       "imap": "Postkasselogin",
       "microsoft": "Log ind med Microsoft",
       "google": "Log ind med Google",
-      "resend": "Resend-adresse"
+      "resend": "Resend-adresse",
+      "signedInAs": "{way} · logget ind som {who}"
     },
     "action": {
       "chooseApp": "Vælg en app",
@@ -8607,7 +8613,8 @@ export default {
       "removeFor": "Fjern {address}",
       "remove": "Fjern",
       "change": "Skift forbindelse",
-      "reader": "Skift app"
+      "reader": "Skift app",
+      "signInAgain": "Log ind igen"
     },
     "test": {
       "needsSending": "Opsæt afsendelse i E-mail-indstillinger først.",
@@ -8632,7 +8639,8 @@ export default {
       "failing": "Adminium kan ikke læse den: {why}. Intet går tabt: mail venter i postkassen, til den kan læses igen.",
       "gap": "Intet har læst den i mere end en uge, og der venter mail. Hent den ind, eller start fra nu.",
       "numbering": "Mailserveren nummererede alle beskeder om, så læsningen stoppede i stedet for at tage gammel mail for ny. Vælg, hvor læsningen fortsætter.",
-      "open": "Åbn postkassen"
+      "open": "Åbn postkassen",
+      "signedOut": "Loginnet for {account}, som Adminium læser den med, er udløbet. Intet går tabt: mail venter i postkassen. Log ind igen som {account}."
     },
     "title": "Postkasser",
     "noPermission": {
@@ -8793,7 +8801,13 @@ export default {
       "auth": "Serveren afviste adgangskoden",
       "noInbox": "Indbakken kunne ikke åbnes",
       "dropped": "Mailserveren lukkede forbindelsen",
-      "numbering": "Mailserveren nummererede postkassen om"
+      "numbering": "Mailserveren nummererede postkassen om",
+      "signedOut": "Loginnet er udløbet",
+      "appRefused": "Udbyderen afviste din app",
+      "noAccess": "Dette login må muligvis ikke læse postkassen",
+      "rateLimited": "Udbyderen bad om at sætte farten ned",
+      "providerError": "Udbyderen svarede med en fejl",
+      "unreachable": "Udbyderen kunne ikke nås"
     },
     "advice": {
       "notFound": "Tjek navnet på den indgående server. Din mailudbyder angiver det i sine IMAP-indstillinger.",
@@ -8804,9 +8818,13 @@ export default {
       "notImap": "Noget svarede på den port, men ikke en mailserver. Tjek den indgående server og porten.",
       "appPassword": "Hvis postkassen bruger totrinslogin, så opret en app-adgangskode, og brug den i stedet for den normale adgangskode.",
       "imapOn": "Tjek, at IMAP er slået til for denne postkasse i din mailudbyders indstillinger.",
-      "microsoft": "Microsoft 365 har som regel login med adgangskode slået fra. Log ind med Microsoft kommer i en senere version.",
       "noInbox": "Kontoen loggede ind, men har ingen indbakke at læse. Tjek, at det er en postkasse og ikke et alias.",
-      "dropped": "Prøv igen om et minut. Hvis det bliver ved, begrænser mailudbyderen måske forbindelserne."
+      "dropped": "Prøv igen om et minut. Hvis det bliver ved, begrænser mailudbyderen måske forbindelserne.",
+      "microsoftSignIn": "Microsoft 365 har slået login med adgangskode fra. Forbind den i stedet med Log ind med Microsoft.",
+      "signedOut": "Log ind igen som den samme konto. Intet går tabt: mail venter i postkassen, indtil da.",
+      "appRefused": "Klienthemmeligheden kan være udløbet eller erstattet. Opret en ny i din app, og indsæt den her.",
+      "noAccess": "En tilladelse blev trukket tilbage, eller kontoen mistede adgangen til denne postkasse. Log ind igen som en, der kan åbne den.",
+      "provider": "Adminium prøver igen hvert minut. Intet går tabt: mail venter i postkassen."
     },
     "health": {
       "healthy": "I orden",
@@ -8867,6 +8885,113 @@ export default {
       "label": "Måde at forbinde på",
       "continue": "Fortsæt"
     },
-    "done": "Færdig"
+    "done": "Færdig",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "Serveren har endnu ingen offentlig adresse, så udbyderen kan ikke sende dig tilbage. Angiv den i Indstillinger → Generelt, og kom så tilbage.",
+      "callbackNotHttps": "Serverens adresse er almindelig http. Microsoft og Google sender dig kun tilbage til https eller til denne computer (localhost).",
+      "callbackRawIp": "Serverens adresse er en rå IP-adresse. Microsoft og Google sender dig kun tilbage til et navn, som mail.example.com, eller til denne computer (localhost).",
+      "callbackLocalName": "Serverens adresse er et navn, kun dit netværk kender. Google sender dig kun tilbage til et offentligt navn eller til denne computer (localhost).",
+      "connectedAs": "Forbundet. Logget ind som {who}.",
+      "otherAccount": "Du loggede ind som {who}, ikke {address}. Log ind som {address}, eller forbind {who} som en egen postkasse.",
+      "anotherAccount": "Du loggede ind som {who}, en anden konto end postkassens. Vil du læse den konto, så forbind den som en ny postkasse.",
+      "noAccess": "{who} kan ikke åbne {address}. Giv {who} fuld adgang (Full Access) til den i Exchange, og log så ind igen.",
+      "missingPermission": "Tilladelsen til at læse mail blev ikke givet. Log ind igen, og lad alle felter være afkrydset.",
+      "declined": "Loginnet blev afbrudt. Intet blev forbundet.",
+      "appRefused": "Udbyderen afviste din app. Tjek klient-ID og hemmelighed, og at omdirigeringsadressen er registreret præcis som vist.",
+      "alreadyConnected": "{address} blev forbundet i mellemtiden.",
+      "expired": "Loginnet tog mere end 10 minutter. Start forfra.",
+      "failed": "Loginnet kunne ikke gennemføres. Prøv igen.",
+      "copyAria": "Kopiér {value}",
+      "copied": "Kopieret",
+      "copy": "Kopiér",
+      "startFailed": "Loginnet kunne ikke startes. Prøv igen.",
+      "againTitle": "Log ind igen på {address}",
+      "msTitle": "Log ind med Microsoft",
+      "googleTitle": "Log ind med Google",
+      "stepOf": "Trin {n} af 4",
+      "cannotTitle": "Login kan ikke virke på denne adresse endnu",
+      "intro": "En {provider}-side åbner i et nyt faneblad. Log ind som en, der kan åbne postkassen. Adminium beholder adgangen, til du fjerner postkassen, eller loginnet udløber.",
+      "which": "Hvilken postkasse skal Adminium læse?",
+      "own": "Denne adresses egen postkasse",
+      "ownBody": "Log ind som denne adresse.",
+      "shared": "En delt postkasse",
+      "sharedBody": "Log ind som dig selv; du skal have fuld adgang (Full Access) til den i Exchange. Adminium læser den med dit login, så det stopper, hvis du forlader virksomheden eller mister adgangen.",
+      "againBody": "Log ind som {who}, den konto, postkassen blev forbundet med. En anden konto er en anden postkasse.",
+      "waiting": "Venter på, at du logger ind. Afslut i det faneblad, der åbnede; siden opdaterer sig selv.",
+      "openAgain": "Åbn loginsiden",
+      "changeApp": "Skift din apps oplysninger",
+      "againDone": "Læsningen fortsætter, hvor den stoppede. Mail, der ventede, kommer ind, den ældste først.",
+      "endsTitle": "Google afslutter dette login {at}",
+      "endsBody": "Din app er i Testing, så Google afslutter hvert login efter 7 dage. Udgiv den, eller sæt dens Audience til Internal, og log så ind igen.",
+      "registered": "Jeg har registreret den",
+      "back": "Tilbage",
+      "waitingButton": "Venter…",
+      "msButton": "Log ind med Microsoft",
+      "googleButton": "Log ind med Google",
+      "returnGood": "Logget ind. Du kan lukke dette faneblad.",
+      "returnOther": "Loginnet forbandt ingen postkasse. Du kan lukke dette faneblad.",
+      "returnBody": "Vinduet, du startede fra, viser, hvad der skete.",
+      "againButton": "Log ind igen som {who}"
+    },
+    "walk": {
+      "ms1": "Åbn App registrations i Microsoft Entra admin center, og vælg New registration.",
+      "msOpen": "Åbn Entra admin center",
+      "ms2": "Giv den et navn, du kan genkende. Folk ser navnet, når de logger ind.",
+      "ms3": "Supported account types: Vælg “Accounts in this organizational directory only” til Microsoft 365. Til en Outlook.com-postkasse vælger du “Personal Microsoft accounts only”.",
+      "ms4": "Redirect URI: Vælg “Web”, og indsæt denne adresse præcis som den er.",
+      "ms5": "Under API permissions skal du tilføje disse delegerede Microsoft Graph-tilladelser. Mail.Read.Shared skal kun bruges til at læse en delt postkasse.",
+      "ms6": "Under Certificates & secrets opretter du en klienthemmelighed og kopierer dens Value. Microsoft viser den kun én gang. Notér, hvornår den udløber: Du indsætter en ny her inden da.",
+      "g1": "Opret et projekt til det i Google Cloud console.",
+      "gOpen": "Åbn Google Cloud console",
+      "g2": "Aktivér Gmail API under APIs & Services.",
+      "g3": "Åbn Google Auth platform, og opsæt samtykkeskærmen. Vælg Internal som Audience for din Google Workspace-organisation: Der skal ingen gennemgang hos Google til. External virker for alle Google-konti, men mens appen er i Testing, afslutter Google hvert login efter 7 dage.",
+      "g4": "Tilføj dette scope under Data access:",
+      "g5": "Opret en OAuth-klient af typen “Web application” under Clients, og tilføj denne redirect URI:",
+      "g6": "Kopiér Client ID og Client secret til næste trin.",
+      "msIntro": "Mail læses via en app, du registrerer i din egen Microsoft-tenant. Det gør du én gang; alle Microsoft-postkasser kan bruge den.",
+      "gIntro": "Mail læses via et projekt, du opretter i din egen Google Cloud-konto. Det gør du én gang; alle postkasser i din organisation kan bruge det.",
+      "msOwn": "Appen ligger i din Microsoft-tenant. Adminium som virksomhed hoster intet til den og ser aldrig din mail.",
+      "gOwn": "Projektet ligger i din Google Cloud-konto. Adminium som virksomhed hoster intet til det og ser aldrig din mail.",
+      "personalTitle": "En privat Gmail-konto?",
+      "personalBody": "Så behøver du ikke noget af dette. Slå totrinsbekræftelse til, opret en app-adgangskode, og forbind med postkasselogin.",
+      "useLogin": "Brug postkasselogin i stedet"
+    },
+    "consent": {
+      "gmail": "Se dine mails og indstillinger",
+      "readShared": "Læse mail, du kan åbne, også delte postkasser",
+      "read": "Læse din mail",
+      "offline": "Beholde den adgang, du har givet den",
+      "user": "Logge dig ind og læse din profil",
+      "head": "{provider} vil bede dig lade din app:",
+      "readOnly": "Kun læsning. Med denne adgang kan Adminium ikke sende, flytte eller slette noget."
+    },
+    "ids": {
+      "clientIdError": "Indsæt klient-ID’et.",
+      "tenantError": "Indsæt mappe-ID’et (tenant-ID).",
+      "secretError": "Indsæt klienthemmeligheden.",
+      "msIntro": "Indsæt det, du kopierede fra din appregistrering.",
+      "gIntro": "Indsæt det, du kopierede fra din OAuth-klient.",
+      "audience": "Hvilke konti der logger ind",
+      "work": "Arbejde eller skole (Microsoft 365)",
+      "workBody": "Logger ind via din organisations mappe.",
+      "personal": "Privat (Outlook.com, Hotmail)",
+      "personalBody": "Logger ind med en privat Microsoft-konto. Ingen mappe at indsætte.",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "På appens Overview-side.",
+      "gClientHint": "Under Clients, på den klient, du oprettede.",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "Også på appens Overview-side.",
+      "msSecret": "Klienthemmelighedens Value",
+      "gSecret": "Client secret",
+      "msSecretHint": "Value, ikke Secret ID.",
+      "gSecretHint": "Vises, når du opretter klienten.",
+      "secretSaved": "Klienthemmeligheden er gemt. Den vises aldrig igen.",
+      "replace": "Erstat",
+      "sealed": "Gemt krypteret på denne server. Hemmeligheden vises aldrig igen.",
+      "save": "Gem og fortsæt"
+    }
   }
 } as const;

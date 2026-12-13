@@ -1233,6 +1233,7 @@ export default {
     "alertTitle": "{address} 已停止接收邮件",
     "failingBody": "Adminium 已有十分钟无法读取 {address}。不会丢失任何邮件：邮件会留在邮箱中，直到可以再次读取。打开该邮箱查看原因。",
     "numberingBody": "邮件服务器对 {address} 中的所有邮件重新编号，因此 Adminium 停止了读取，以免把旧邮件当作新邮件。打开该邮箱，选择从哪里继续读取。",
-    "gapBody": "{address} 已超过一周没有被读取，且有邮件在等待。打开该邮箱，将邮件导入，或从现在开始。"
+    "gapBody": "{address} 已超过一周没有被读取，且有邮件在等待。打开该邮箱，将邮件导入，或从现在开始。",
+    "signedOutBody": "Adminium 用来读取 {address} 的 {account} 的登录已结束。不会丢失任何内容：邮件会留在邮箱中。请打开该邮箱，并以 {account} 重新登录。"
   }
 } as const;
