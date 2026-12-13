@@ -1325,6 +1325,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   if (descriptor.kind === 'booking-occupancy' || descriptor.occupancy !== undefined) {
     reject('`occupancy` belongs to a `booking-occupancy` binding, answered from the table\'s booking rule.', { kind: descriptor.kind });
   }
+  if (descriptor.kind === 'desk-figures' || descriptor.desk !== undefined) {
+    reject('`desk` belongs to a `desk-figures` binding, answered from the desk\'s tickets and clocks.', { kind: descriptor.kind });
+  }
   if (descriptor.kind === 'leave-figures' || descriptor.leave !== undefined) {
     reject('`leave` belongs to a `leave-figures` binding, answered from the table\'s leave rows.', { kind: descriptor.kind });
   }

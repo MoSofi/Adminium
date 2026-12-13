@@ -1195,6 +1195,29 @@ export default {
       "confidential": "Confidential documents falling due"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "Open",
+      "atRisk": "At risk",
+      "missed": "Missed",
+      "created": "Created",
+      "solved": "Solved",
+      "firstReplyMedian": "First reply, median minutes",
+      "targetsMet": "Targets met, %",
+      "rating": "Rated good, %"
+    },
+    "weeks": {
+      "created": "Created",
+      "solved": "Solved"
+    },
+    "needsYou": {
+      "what": "What",
+      "atRisk": "About to miss its target",
+      "privacy": "Data-protection request at risk",
+      "mailbox": "Mailbox not bringing mail in",
+      "held": "Mail held for a person"
+    }
+  },
   "leaveWeekly": {
     "heading": "Away next week · {range}",
     "range": "{first} to {last}",

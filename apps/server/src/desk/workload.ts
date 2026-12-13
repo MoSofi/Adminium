@@ -130,7 +130,8 @@ export function personColumnsTouched(view: SnapshotView, table: ResolvedTable, d
 }
 
 /** Whether a desk's per-person switch is on: its one settings row says so. */
-async function switchOn(db: Kysely<SourceDatabase>, rule: TableDeskRule): Promise<boolean> {
+/** Whether a desk's per-person switch is on: its settings' first row says so. */
+export async function deskSwitchOn(db: Kysely<SourceDatabase>, rule: TableDeskRule): Promise<boolean> {
   const rows = (await db
     .selectFrom(rule.tables.settings as never)
     .select('per_person' as never)
@@ -163,7 +164,7 @@ export async function refusePersonSplit(db: Kysely<SourceDatabase>, view: Snapsh
     if (desk !== undefined) desks.set(desk.ticket, desk);
   }
   for (const desk of desks.values()) {
-    if (await switchOn(db, desk.rule)) continue;
+    if (await deskSwitchOn(db, desk.rule)) continue;
     const columns = touched.filter((one) => known.get(one.table)?.desk.ticket === desk.ticket).map((one) => one.column);
     const named = switchLabel(view.model, desk.rule);
     throw new PerPersonOffError(`This figure splits by a person (${columns.join(', ')}). The desk keeps its figures to teams while "${named}" is off.`, { columns, switch: named });

@@ -1195,6 +1195,29 @@ export default {
       "confidential": "Documents confidentiels arrivant à échéance"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "Ouverts",
+      "atRisk": "À risque",
+      "missed": "Manqués",
+      "created": "Créés",
+      "solved": "Résolus",
+      "firstReplyMedian": "Première réponse, médiane en minutes",
+      "targetsMet": "Objectifs atteints, %",
+      "rating": "Jugés bons, %"
+    },
+    "weeks": {
+      "created": "Créés",
+      "solved": "Résolus"
+    },
+    "needsYou": {
+      "what": "Quoi",
+      "atRisk": "Va bientôt manquer son objectif",
+      "privacy": "Demande de protection des données à risque",
+      "mailbox": "Boîte mail qui ne relève plus le courrier",
+      "held": "Courrier retenu pour une personne"
+    }
+  },
   "leaveWeekly": {
     "heading": "Absents la semaine prochaine · {range}",
     "range": "du {first} au {last}",

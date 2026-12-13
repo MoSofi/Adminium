@@ -16,6 +16,8 @@
  * reader's locale.
  */
 
+import { answerDeskFigures } from '../../widget-data/desk-figures.js';
+import { holdsDeskRight } from '../../desk/rights.js';
 import { closedToOthers } from '../../connections/closed-to-others.js';
 import { createHash } from 'node:crypto';
 
@@ -352,6 +354,30 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
        * once per reader's scope and day and picked by each binding
        * (`widget-data/leave-figures.ts`).
        */
+      /*
+       * A desk's figures: whole or refused, worked out by the function its
+       * Reports use (`widget-data/desk-figures.ts`). Their bands move with
+       * the minute, so an answer is never kept.
+       */
+      if (descriptor.kind === 'desk-figures') {
+        const { db, dialect } = await manager.data(connectionId);
+        const { t } = await translatorOf(request);
+        const shaped = await answerDeskFigures({
+          descriptor,
+          meta: deps.meta,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          reach: rowsCtx,
+          holdsReports: await holdsDeskRight(deps.meta, request, connectionId, table.id, 'reports'),
+          now: (deps.now?.() ?? new Date()).getTime(),
+          word: (key) => t(key),
+        });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
       if (descriptor.kind === 'leave-figures') {
         const { db, dialect } = await manager.data(connectionId);
         const runtime = deps.leave?.();

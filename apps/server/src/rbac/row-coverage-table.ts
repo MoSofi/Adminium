@@ -54,6 +54,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/leave/:connectionId/:table/record-past': rows('safe', LEAVE_VERB),
   'POST /api/v1/leave/:connectionId/notices/:id/read': rows('safe', 'Marks one notice read, only for the person it was written to; anyone else is told it is not there.'),
   'GET /api/v1/leave/:connectionId/:table/queue': rows('safe', LEAVE_DOOR),
+  'GET /api/v1/desk/:connectionId/:table/reports': rows('list', 'For a holder of the desk\'s reports right: the reader\'s row test on the ticket table holds every ticket, round and answer counted, and the per-person open counts.'),
   'GET /api/v1/desk/:connectionId/:table/queue': rows('list', 'The reader\'s row test on the ticket table is ANDed into the page and into every view\'s count.'),
   'GET /api/v1/leave/:connectionId/:table/team': rows('safe', 'A manager\'s direct reports or, for HR, anyone, found from the people table; a discreet type shows only for days since they became the manager.'),
   'GET /api/v1/leave/:connectionId/:table/away': rows('safe', 'The one colleague answer: a name, "Away" and the days, with no type, state or return date.'),

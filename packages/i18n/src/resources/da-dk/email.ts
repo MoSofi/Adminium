@@ -1195,6 +1195,29 @@ export default {
       "confidential": "Fortrolige dokumenter, der forfalder"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "Åbne",
+      "atRisk": "I fare",
+      "missed": "Overskredet",
+      "created": "Oprettet",
+      "solved": "Løst",
+      "firstReplyMedian": "Første svar, median i minutter",
+      "targetsMet": "Mål nået, %",
+      "rating": "Vurderet godt, %"
+    },
+    "weeks": {
+      "created": "Oprettet",
+      "solved": "Løst"
+    },
+    "needsYou": {
+      "what": "Hvad",
+      "atRisk": "Overskrider snart sit mål",
+      "privacy": "Anmodning om databeskyttelse i fare",
+      "mailbox": "Postkasse henter ikke post",
+      "held": "Post tilbageholdt til en person"
+    }
+  },
   "leaveWeekly": {
     "heading": "Fraværende i næste uge · {range}",
     "range": "{first} til {last}",

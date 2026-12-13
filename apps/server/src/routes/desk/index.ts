@@ -6,7 +6,8 @@
  *   GET /queue    the open tickets this person reaches, banded and ordered
  *                 by the server's now, with each view's count
  *   GET /reports  the desk's figures over a period, for a holder of its
- *                 reports right, over the tickets they reach
+ *                 reports right, over the tickets they reach; with each
+ *                 person's open tickets while the per-person switch is on
  *
  * A table that is not a desk, or one this person may not read, is not there.
  */
@@ -22,11 +23,13 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { canReadPii } from '../../crud/mask.js';
 import { readViewFor } from '../../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
+import { deskCore } from '@adminium/manifest';
+
+import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/figures.js';
 import { readDeskQueue } from '../../desk/queue.js';
-import { ForbiddenError, NotFoundError } from '../../errors.js';
-import { grantKeyOn } from '../../installs/resolve.js';
-import { appKeyOfTable } from '../../leave/runtime.js';
-import { appDeskPermission, type DeskAction } from '../../rbac/permissions.js';
+import { deskSwitchOn } from '../../desk/workload.js';
+import { holdsDeskRight } from '../../desk/rights.js';
+import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
 
 export interface DeskRouteDeps {
@@ -55,6 +58,38 @@ const queueReply = z.object({
   }),
 });
 
+const DAY = 86_400_000;
+/** The longest period one report covers: a year, a leap day included. */
+const MAX_DAYS = 366;
+
+const reportQuery = z.object({ from: z.string().datetime({ offset: true }).optional(), to: z.string().datetime({ offset: true }).optional() });
+
+const stat = z.object({ count: z.number(), met: z.number(), metPct: z.number().nullable(), medianMinutes: z.number().nullable() });
+const part = z.object({
+  created: z.number(),
+  solved: z.number(),
+  firstReply: stat,
+  nextReply: stat,
+  resolution: stat,
+  dataProtection: z.object({ answered: z.number(), met: z.number() }),
+  targetsMet: z.object({ met: z.number(), of: z.number(), pct: z.number().nullable() }),
+  rating: z.object({ answers: z.number(), shown: z.boolean(), pct: z.number().nullable() }),
+});
+const reportReply = z.object({
+  data: z.object({
+    from: z.string(),
+    to: z.string(),
+    figures: part,
+    weeks: z.array(z.object({ from: z.string(), to: z.string(), created: z.number(), solved: z.number() })),
+    byTopic: z.array(z.object({ topic: z.string(), name: z.string(), count: z.number() })),
+    byTeam: z.array(part.extend({ team: z.string(), name: z.string() })),
+    /** Teams with too few active people to have their own figures: how many, never which. */
+    teamsWithheld: z.number(),
+    describesIndividuals: z.boolean(),
+    workload: z.array(z.object({ agent: z.string(), name: z.string(), open: z.number() })).nullable(),
+  }),
+});
+
 /** The desk a route names, for somebody signed in who may read its tickets. Anything else is not there. */
 export async function deskOf(
   deps: DeskRouteDeps,
@@ -76,13 +111,6 @@ export async function deskOf(
   if (rule === undefined) throw missing();
   if (!(await request.can(`table:${params.connectionId}:${table.id}:read`))) throw missing();
   return { view, table, rule, userId: principal.id };
-}
-
-/** Whether this person holds one of a desk's rights, by its install. */
-export async function holdsDeskRight(meta: MetaDb, request: FastifyRequest, connectionId: string, tableId: string, action: DeskAction): Promise<boolean> {
-  const appKey = await appKeyOfTable(meta, connectionId, tableId);
-  if (appKey === null) return false;
-  return request.can(appDeskPermission(await grantKeyOn(meta, appKey, connectionId), action));
 }
 
 export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
@@ -116,6 +144,51 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
           now: deps.now?.() ?? Date.now(),
         });
         return { data: queue };
+      },
+    );
+
+    app.get(
+      '/desk/:connectionId/:table/reports',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading a desk\'s reports: nothing changes') },
+        schema: { params: deskParams, querystring: reportQuery, response: { 200: reportReply } },
+      },
+      async (request) => {
+        const { connectionId } = request.params;
+        const { view, table, rule } = await deskOf(deps, request, request.params);
+        if (!(await holdsDeskRight(deps.meta, request, connectionId, table.id, 'reports'))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_REPORTS_ACCESS' });
+        const now = deps.now?.() ?? Date.now();
+        const to = request.query.to === undefined ? now : Date.parse(request.query.to);
+        const from = request.query.from === undefined ? to - 30 * DAY : Date.parse(request.query.from);
+        if (!(from < to) || to - from > MAX_DAYS * DAY) throw new ValidationFailedError(`A report covers up to ${String(MAX_DAYS)} days, from before to.`, { fields: { from: { code: 'invalid' } } });
+
+        const resolution = await app.rbac.resolve(request);
+        const rows = await rowLimitContextOf(deps.meta, resolution, connectionId, view.model);
+        const { db, dialect } = await deps.manager.data(connectionId);
+        const place = { db, dialect, table, rule, rowTest: rowTestOf(rows, table.id, 'read') };
+        const window = { from, to };
+        const weeks = deskCore.windowsBack(to, 8, 7);
+        // One read for the period and the eight weeks before its end.
+        const facts = await deskFacts(place, { from: Math.min(from, weeks[0]!.from), to });
+        const teams = await deskTeams(place);
+        const topics = await deskTopicNames(place);
+        const iso = (at: number) => new Date(at).toISOString();
+        const byTeam = deskCore.byTeam(facts, teams.teams, window);
+        return {
+          data: {
+            from: iso(from),
+            to: iso(to),
+            figures: deskCore.reportPart(facts, window),
+            weeks: deskCore.createdAndSolved(facts, weeks).map((week) => ({ ...week, from: iso(week.from), to: iso(week.to) })),
+            byTopic: deskCore.byTopic(facts.tickets, window, (topic) => topics.get(topic) ?? topic).map((one) => ({ topic: one.topic, name: topics.get(one.topic) ?? one.topic, count: one.count })),
+            byTeam,
+            teamsWithheld: teams.teams.length - byTeam.length,
+            describesIndividuals: deskCore.describesIndividuals(teams.activePeople),
+            // Who works how many open tickets, in name order and never ranked: only while the desk's switch is on.
+            workload: (await deskSwitchOn(db, rule)) ? await openByPerson(place, teams.agentNames) : null,
+          },
+        };
       },
     );
   };

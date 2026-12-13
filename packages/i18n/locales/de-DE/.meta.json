@@ -23343,6 +23343,66 @@
     "status": "mt",
     "srcHash": "7fd57c94c8dc"
   },
+  "email.deskFigures.needsYou.atRisk": {
+    "status": "mt",
+    "srcHash": "57178cbea27a"
+  },
+  "email.deskFigures.needsYou.held": {
+    "status": "mt",
+    "srcHash": "1e7ab0f4acf1"
+  },
+  "email.deskFigures.needsYou.mailbox": {
+    "status": "mt",
+    "srcHash": "6c04ef07ad2d"
+  },
+  "email.deskFigures.needsYou.privacy": {
+    "status": "mt",
+    "srcHash": "894a38bd7950"
+  },
+  "email.deskFigures.needsYou.what": {
+    "status": "mt",
+    "srcHash": "97211a888812"
+  },
+  "email.deskFigures.tiles.atRisk": {
+    "status": "mt",
+    "srcHash": "b04189af9434"
+  },
+  "email.deskFigures.tiles.created": {
+    "status": "mt",
+    "srcHash": "accf40c89baa"
+  },
+  "email.deskFigures.tiles.firstReplyMedian": {
+    "status": "mt",
+    "srcHash": "249eb1273479"
+  },
+  "email.deskFigures.tiles.missed": {
+    "status": "mt",
+    "srcHash": "b564001a58dc"
+  },
+  "email.deskFigures.tiles.open": {
+    "status": "mt",
+    "srcHash": "cf9b77061f7b"
+  },
+  "email.deskFigures.tiles.rating": {
+    "status": "mt",
+    "srcHash": "6b4519eb325e"
+  },
+  "email.deskFigures.tiles.solved": {
+    "status": "mt",
+    "srcHash": "e1d355054357"
+  },
+  "email.deskFigures.tiles.targetsMet": {
+    "status": "mt",
+    "srcHash": "d7608242f502"
+  },
+  "email.deskFigures.weeks.created": {
+    "status": "mt",
+    "srcHash": "accf40c89baa"
+  },
+  "email.deskFigures.weeks.solved": {
+    "status": "mt",
+    "srcHash": "e1d355054357"
+  },
   "email.detailsDeleted.footer": {
     "status": "src",
     "srcHash": "401110dbbabf"

@@ -219,6 +219,36 @@ export const leaveFiguresSchema = z
   .strict();
 
 /**
+ * `kind: 'desk-figures'` — a help desk's figures, worked out on the server by
+ * the same function as its Reports. `source` is the table carrying the desk
+ * word (its tickets). Whole or refused: answered only to a holder of the
+ * desk's reports right who reaches every ticket (`403 TEAM_FIGURE_WHOLE_ONLY`),
+ * never the part they reach under the desk's heading. No figure names or
+ * ranks a person.
+ *
+ * `figure` picks one, each answered in one shape:
+ *
+ * - `tiles` — `record` (open, atRisk, missed, created, solved,
+ *   firstReplyMedian in minutes, targetsMet in percent, rating in percent or
+ *   null under ten answers) over the last `days`, or one of them as a
+ *   `single-metric` named by `metric`;
+ * - `weeks` — `multi-timeseries`: `created` and `solved`, the eight weeks
+ *   ending now;
+ * - `topics` — `categorical`: the tickets made in the last `days` by topic,
+ *   every topic, ties by name;
+ * - `needs-you` — `record-list`: the two at-risk tickets due soonest, every
+ *   at-risk data-protection request, each stopped mailbox, and the mail held
+ *   for a person when there is any; by when each is due, then the rest.
+ */
+export const deskFiguresSchema = z
+  .object({
+    figure: z.enum(['tiles', 'weeks', 'topics', 'needs-you']),
+    days: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional(),
+    metric: z.enum(['open', 'atRisk', 'missed', 'created', 'solved', 'firstReplyMedian', 'targetsMet', 'rating']).optional(),
+  })
+  .strict();
+
+/**
  * `kind: 'calendar-connections'` — how many people of a table have a connected
  * calendar, by state; `source` is the table whose rows may connect. Answered
  * only to a reader no row limit holds on it (`403 TEAM_FIGURE_WHOLE_ONLY`), as
@@ -252,7 +282,7 @@ export const queryDescriptorSchema = z.object({
    * read without the word it does not know.
    */
   v: z.number().int().min(1).max(99).optional(),
-  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'visitor-figures', 'cohort', 'funnel', 'insights']).default('table-query'),
+  kind: z.enum(['table-query', 'capacity-counts', 'team-figures', 'booking-occupancy', 'calendar-connections', 'leave-figures', 'desk-figures', 'visitor-figures', 'cohort', 'funnel', 'insights']).default('table-query'),
   connectionId: z.string(), // adminium_connections.id
   source: z.object({
     /**
@@ -373,6 +403,8 @@ export const queryDescriptorSchema = z.object({
   occupancy: bookingOccupancySchema.optional(),
   /** `kind: 'leave-figures'` only (and required there): which figure. */
   leave: leaveFiguresSchema.optional(),
+  /** `kind: 'desk-figures'` only (and required there): which figure. */
+  desk: deskFiguresSchema.optional(),
   /**
    * `kind: 'team-figures'` — figures of a WHOLE team: what every person owns
    * of a table, added up, with a target from a second table and the cover of
@@ -479,3 +511,4 @@ export type BucketUnit = z.infer<typeof bucketUnitSchema>;
 export type CapacityCountsAsk = z.infer<typeof capacityCountsSchema>;
 export type CountsJoin = z.infer<typeof countsJoinSchema>;
 export type LeaveFiguresAsk = z.infer<typeof leaveFiguresSchema>;
+export type DeskFiguresAsk = z.infer<typeof deskFiguresSchema>;

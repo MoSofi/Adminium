@@ -1195,6 +1195,29 @@ export default {
       "confidential": "Důvěrné dokumenty s blížícím se termínem"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "Otevřené",
+      "atRisk": "Ohrožené",
+      "missed": "Zmeškané",
+      "created": "Vytvořené",
+      "solved": "Vyřešené",
+      "firstReplyMedian": "První odpověď, medián v minutách",
+      "targetsMet": "Splněné cíle, %",
+      "rating": "Hodnoceno dobře, %"
+    },
+    "weeks": {
+      "created": "Vytvořené",
+      "solved": "Vyřešené"
+    },
+    "needsYou": {
+      "what": "Co",
+      "atRisk": "Brzy nesplní svůj cíl",
+      "privacy": "Ohrožená žádost o ochranu údajů",
+      "mailbox": "Schránka nestahuje poštu",
+      "held": "Pošta zadržená pro člověka"
+    }
+  },
   "leaveWeekly": {
     "heading": "Příští týden nepřítomni · {range}",
     "range": "{first} až {last}",
