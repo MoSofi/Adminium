@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "Aufbewahrung",
     "texts": "SMS",
     "legalTexts": "Rechtstexte",
-    "analytics": "Analysen"
+    "analytics": "Analysen",
+    "mailboxes": "Postfächer"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "Die automatischen Antworten eines Chats sind für heute beendet",
       "chatWaiting": "Ein Website-Chat wartet auf eine Person",
       "chatPaused": "Neue Website-Chats wurden pausiert",
-      "translationsFilled": "Eine Füllung mit KI ist beendet"
+      "translationsFilled": "Eine Füllung mit KI ist beendet",
+      "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr"
     }
   },
   "theme": {

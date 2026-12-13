@@ -2629,6 +2629,51 @@ export interface AdminiumInboundEventsTable {
   retainUntil: Ts | null;
 }
 
+/** A mailbox this server reads mail from (0177). */
+export interface AdminiumMailboxesTable {
+  id: Id;
+  revision: number;
+  kind: string;
+  address: string;
+  /** What its stored mail is filed under: a new one when it is pointed at another account. */
+  accountKey: string;
+  host: string;
+  port: number;
+  username: string;
+  /** `enc:v1:` under the mailbox key: its password. */
+  sealedSecret: string;
+  reader: string | null;
+  pausedReason: string | null;
+  pausedAt: Ts | null;
+  pausedCount: number | null;
+  uidValidity: string | null;
+  lastUid: number | string | null;
+  uidNext: number | string | null;
+  baselineAt: Ts;
+  movedAt: Ts;
+  checkedAt: Ts | null;
+  okAt: Ts | null;
+  lastMessageAt: Ts | null;
+  backlog: number;
+  heldBack: string | null;
+  errorCode: string | null;
+  errorStep: string | null;
+  errorDetail: string | null;
+  errorAt: Ts | null;
+  failingSince: Ts | null;
+  alertedAt: Ts | null;
+  plusAddressing: string;
+  /** A hash of the plus-address test's secret, never the secret. */
+  testHash: string | null;
+  testSentAt: Ts | null;
+  testFromUid: number | string | null;
+  testPlainAt: Ts | null;
+  testPlusAt: Ts | null;
+  createdBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
 /** What became of one text. Holds no body and no number (0128). */
 export interface AdminiumTextDeliveriesTable {
   id: Id;
@@ -3533,6 +3578,7 @@ export interface MetaDB {
   adminium_text_stop_list: AdminiumTextStopListTable;
   adminium_text_consent_log: AdminiumTextConsentLogTable;
   adminium_inbound_events: AdminiumInboundEventsTable;
+  adminium_mailboxes: AdminiumMailboxesTable;
   adminium_text_deliveries: AdminiumTextDeliveriesTable;
   adminium_text_send_days: AdminiumTextSendDaysTable;
   adminium_text_runs: AdminiumTextRunsTable;
@@ -3694,6 +3740,7 @@ export const META_TABLE_NAMES = [
   'adminium_text_stop_list',
   'adminium_text_consent_log',
   'adminium_inbound_events',
+  'adminium_mailboxes',
   'adminium_text_deliveries',
   'adminium_text_send_days',
   'adminium_text_runs',

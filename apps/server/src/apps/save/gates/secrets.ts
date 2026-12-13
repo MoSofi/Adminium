@@ -37,6 +37,7 @@ import { dsnCryptoFromSecret } from '../../../connections/crypto.js';
 import { addressKeyRing, addressKeysWrapKey, INBOUND_BODY_PURPOSE, stopListAddressKey, TEXT_STOP_PHONE_PURPOSE, TEXT_THREAD_BODY_PURPOSE, TEXT_THREAD_PHONE_PURPOSE } from '../../../consent/keys.js';
 import { FIGMA_TOKEN_SALT } from '../../../designer/figma/tokens.js';
 import { emailSecretKey } from '../../../email/config.js';
+import { mailboxSecretKey } from '../../../email/mailbox/guard.js';
 import { NOTICE_KEY_SALT } from '../../../email/notices/endpoints.js';
 import { DKIM_KEY_SALT } from '../../../email/sender/dkim-keys.js';
 import { storageCryptoFromSecret } from '../../../files/crypto.js';
@@ -77,6 +78,7 @@ export const SECRET_SOURCES = [
   'adminium_email_notice_endpoints.secretEncrypted',
   'adminium_email_dkim_keys.privateKeyEncrypted',
   'adminium_sms_accounts.sealedCredentials',
+  'adminium_mailboxes.sealedSecret',
   'adminium_text_stop_list.phoneEncrypted',
   'adminium_inbound_events.sealedBody',
   'adminium_text_threads.phoneEncrypted',
@@ -363,6 +365,7 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   const stopList = opener(withKey(stopListAddressKey(masterSecret)));
   const link = opener(linkSealFromSecret(masterSecret).unseal);
   const smsAccount = opener(withKey(smsSecretKey(masterSecret)));
+  const mailbox = opener(withKey(mailboxSecretKey(masterSecret)));
   const textStop = await ringOpener(meta, masterSecret, TEXT_STOP_PHONE_PURPOSE);
   const inboundBody = await ringOpener(meta, masterSecret, INBOUND_BODY_PURPOSE);
   const threadPhone = await ringOpener(meta, masterSecret, TEXT_THREAD_PHONE_PURPOSE);
@@ -451,6 +454,9 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   }
   for (const row of await db.selectFrom('adminium_sms_accounts').select(['sealedCredentials']).execute()) {
     list.addOpened('the text message provider\'s key', smsAccount(row.sealedCredentials));
+  }
+  for (const row of await db.selectFrom('adminium_mailboxes').select(['sealedSecret']).execute()) {
+    list.add('a mailbox\'s password', mailbox(row.sealedSecret), 'opaque');
   }
   for (const row of await db.selectFrom('adminium_text_stop_list').select(['phoneEncrypted']).execute()) {
     list.add('a number on the do-not-text list', textStop(row.phoneEncrypted), 'whole');

@@ -139006,6 +139006,3131 @@
         }
       }
     },
+    "/api/v1/mailboxes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mailboxes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "number"
+                              },
+                              "way": {
+                                "type": "string",
+                                "enum": [
+                                  "imap",
+                                  "microsoft",
+                                  "google",
+                                  "resend"
+                                ]
+                              },
+                              "address": {
+                                "type": "string"
+                              },
+                              "host": {
+                                "type": "string"
+                              },
+                              "port": {
+                                "type": "number"
+                              },
+                              "username": {
+                                "type": "string"
+                              },
+                              "passwordSaved": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "reader": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "health": {
+                                "type": "string",
+                                "enum": [
+                                  "off",
+                                  "needs-person",
+                                  "failing",
+                                  "waiting-for-app",
+                                  "held-back",
+                                  "catching-up",
+                                  "healthy"
+                                ]
+                              },
+                              "paused": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "numbering-changed",
+                                          "gap"
+                                        ]
+                                      },
+                                      "at": {
+                                        "type": "number"
+                                      },
+                                      "count": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "reason",
+                                      "at",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string",
+                                        "enum": [
+                                          "not-found",
+                                          "network-policy",
+                                          "refused",
+                                          "timeout",
+                                          "tls",
+                                          "no-starttls",
+                                          "not-imap",
+                                          "login-disabled",
+                                          "auth",
+                                          "no-inbox",
+                                          "dropped",
+                                          "numbering-changed"
+                                        ]
+                                      },
+                                      "step": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "find",
+                                              "secure",
+                                              "sign-in",
+                                              "open",
+                                              "read"
+                                            ]
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "detail": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "at": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "code",
+                                      "step",
+                                      "detail",
+                                      "at"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "failingSince": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "checkedAt": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "okAt": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "lastMessageAt": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "backlog": {
+                                "type": "number"
+                              },
+                              "heldBack": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "backpressure",
+                                      "no-reader"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "plusAddressing": {
+                                "type": "string",
+                                "enum": [
+                                  "unknown",
+                                  "yes",
+                                  "no"
+                                ]
+                              },
+                              "test": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "waiting",
+                                          "passed",
+                                          "plus-failed",
+                                          "not-arrived"
+                                        ]
+                                      },
+                                      "sentAt": {
+                                        "type": "number"
+                                      },
+                                      "plainAt": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "plusAt": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "sentAt",
+                                      "plainAt",
+                                      "plusAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "baselineAt": {
+                                "type": "number"
+                              },
+                              "createdAt": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "revision",
+                              "way",
+                              "address",
+                              "host",
+                              "port",
+                              "username",
+                              "passwordSaved",
+                              "reader",
+                              "health",
+                              "paused",
+                              "error",
+                              "failingSince",
+                              "checkedAt",
+                              "okAt",
+                              "lastMessageAt",
+                              "backlog",
+                              "heldBack",
+                              "plusAddressing",
+                              "test",
+                              "baselineAt",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "ways": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "way": {
+                                "type": "string",
+                                "enum": [
+                                  "imap",
+                                  "microsoft",
+                                  "google",
+                                  "resend"
+                                ]
+                              },
+                              "available": {
+                                "type": "boolean"
+                              },
+                              "reason": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "network-off",
+                                      "trial-mode",
+                                      "hosted-mode",
+                                      "later"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "way",
+                              "available",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "sending": {
+                          "type": "boolean"
+                        },
+                        "readers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mailboxes",
+                        "ways",
+                        "sending",
+                        "readers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  },
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "username": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  }
+                },
+                "required": [
+                  "address",
+                  "host",
+                  "port",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "mailbox": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "way": {
+                                  "type": "string",
+                                  "enum": [
+                                    "imap",
+                                    "microsoft",
+                                    "google",
+                                    "resend"
+                                  ]
+                                },
+                                "address": {
+                                  "type": "string"
+                                },
+                                "host": {
+                                  "type": "string"
+                                },
+                                "port": {
+                                  "type": "number"
+                                },
+                                "username": {
+                                  "type": "string"
+                                },
+                                "passwordSaved": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "needs-person",
+                                    "failing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "paused": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "type": "string",
+                                          "enum": [
+                                            "numbering-changed",
+                                            "gap"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        },
+                                        "count": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "reason",
+                                        "at",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "not-found",
+                                            "network-policy",
+                                            "refused",
+                                            "timeout",
+                                            "tls",
+                                            "no-starttls",
+                                            "not-imap",
+                                            "login-disabled",
+                                            "auth",
+                                            "no-inbox",
+                                            "dropped",
+                                            "numbering-changed"
+                                          ]
+                                        },
+                                        "step": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "find",
+                                                "secure",
+                                                "sign-in",
+                                                "open",
+                                                "read"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "detail": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "step",
+                                        "detail",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "plusAddressing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unknown",
+                                    "yes",
+                                    "no"
+                                  ]
+                                },
+                                "test": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "waiting",
+                                            "passed",
+                                            "plus-failed",
+                                            "not-arrived"
+                                          ]
+                                        },
+                                        "sentAt": {
+                                          "type": "number"
+                                        },
+                                        "plainAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "plusAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "sentAt",
+                                        "plainAt",
+                                        "plusAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "way",
+                                "address",
+                                "host",
+                                "port",
+                                "username",
+                                "passwordSaved",
+                                "reader",
+                                "health",
+                                "paused",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "backlog",
+                                "heldBack",
+                                "plusAddressing",
+                                "test",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "passed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "find",
+                              "secure",
+                              "sign-in",
+                              "open",
+                              "read"
+                            ]
+                          }
+                        },
+                        "failure": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "find",
+                                    "secure",
+                                    "sign-in",
+                                    "open",
+                                    "read"
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped"
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "code",
+                                "detail"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "connected",
+                        "mailbox",
+                        "passed",
+                        "failure"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mailbox": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "revision": {
+                              "type": "number"
+                            },
+                            "way": {
+                              "type": "string",
+                              "enum": [
+                                "imap",
+                                "microsoft",
+                                "google",
+                                "resend"
+                              ]
+                            },
+                            "address": {
+                              "type": "string"
+                            },
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "number"
+                            },
+                            "username": {
+                              "type": "string"
+                            },
+                            "passwordSaved": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "reader": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "needs-person",
+                                "failing",
+                                "waiting-for-app",
+                                "held-back",
+                                "catching-up",
+                                "healthy"
+                              ]
+                            },
+                            "paused": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "numbering-changed",
+                                        "gap"
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "count": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "reason",
+                                    "at",
+                                    "count"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": [
+                                        "not-found",
+                                        "network-policy",
+                                        "refused",
+                                        "timeout",
+                                        "tls",
+                                        "no-starttls",
+                                        "not-imap",
+                                        "login-disabled",
+                                        "auth",
+                                        "no-inbox",
+                                        "dropped",
+                                        "numbering-changed"
+                                      ]
+                                    },
+                                    "step": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "find",
+                                            "secure",
+                                            "sign-in",
+                                            "open",
+                                            "read"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "detail": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "step",
+                                    "detail",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "failingSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "okAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "lastMessageAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "backlog": {
+                              "type": "number"
+                            },
+                            "heldBack": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "backpressure",
+                                    "no-reader"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "plusAddressing": {
+                              "type": "string",
+                              "enum": [
+                                "unknown",
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "test": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "waiting",
+                                        "passed",
+                                        "plus-failed",
+                                        "not-arrived"
+                                      ]
+                                    },
+                                    "sentAt": {
+                                      "type": "number"
+                                    },
+                                    "plainAt": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "plusAt": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "state",
+                                    "sentAt",
+                                    "plainAt",
+                                    "plusAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "baselineAt": {
+                              "type": "number"
+                            },
+                            "createdAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "revision",
+                            "way",
+                            "address",
+                            "host",
+                            "port",
+                            "username",
+                            "passwordSaved",
+                            "reader",
+                            "health",
+                            "paused",
+                            "error",
+                            "failingSince",
+                            "checkedAt",
+                            "okAt",
+                            "lastMessageAt",
+                            "backlog",
+                            "heldBack",
+                            "plusAddressing",
+                            "test",
+                            "baselineAt",
+                            "createdAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hours": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number"
+                              },
+                              "received": {
+                                "type": "number"
+                              },
+                              "done": {
+                                "type": "number"
+                              },
+                              "ignored": {
+                                "type": "number"
+                              },
+                              "failed": {
+                                "type": "number"
+                              },
+                              "waiting": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "received",
+                              "done",
+                              "ignored",
+                              "failed",
+                              "waiting"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "recent": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "done",
+                                  "ignored",
+                                  "failed",
+                                  "waiting",
+                                  "erased"
+                                ]
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "tooLarge": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "state",
+                              "reason",
+                              "tooLarge"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mailbox",
+                        "hours",
+                        "recent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "username": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                },
+                "required": [
+                  "revision",
+                  "host",
+                  "port"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "mailbox": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "way": {
+                                  "type": "string",
+                                  "enum": [
+                                    "imap",
+                                    "microsoft",
+                                    "google",
+                                    "resend"
+                                  ]
+                                },
+                                "address": {
+                                  "type": "string"
+                                },
+                                "host": {
+                                  "type": "string"
+                                },
+                                "port": {
+                                  "type": "number"
+                                },
+                                "username": {
+                                  "type": "string"
+                                },
+                                "passwordSaved": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "needs-person",
+                                    "failing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "paused": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "type": "string",
+                                          "enum": [
+                                            "numbering-changed",
+                                            "gap"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        },
+                                        "count": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "reason",
+                                        "at",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "not-found",
+                                            "network-policy",
+                                            "refused",
+                                            "timeout",
+                                            "tls",
+                                            "no-starttls",
+                                            "not-imap",
+                                            "login-disabled",
+                                            "auth",
+                                            "no-inbox",
+                                            "dropped",
+                                            "numbering-changed"
+                                          ]
+                                        },
+                                        "step": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "find",
+                                                "secure",
+                                                "sign-in",
+                                                "open",
+                                                "read"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "detail": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "step",
+                                        "detail",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "plusAddressing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unknown",
+                                    "yes",
+                                    "no"
+                                  ]
+                                },
+                                "test": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "waiting",
+                                            "passed",
+                                            "plus-failed",
+                                            "not-arrived"
+                                          ]
+                                        },
+                                        "sentAt": {
+                                          "type": "number"
+                                        },
+                                        "plainAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "plusAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "sentAt",
+                                        "plainAt",
+                                        "plusAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "way",
+                                "address",
+                                "host",
+                                "port",
+                                "username",
+                                "passwordSaved",
+                                "reader",
+                                "health",
+                                "paused",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "backlog",
+                                "heldBack",
+                                "plusAddressing",
+                                "test",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "passed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "find",
+                              "secure",
+                              "sign-in",
+                              "open",
+                              "read"
+                            ]
+                          }
+                        },
+                        "failure": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "find",
+                                    "secure",
+                                    "sign-in",
+                                    "open",
+                                    "read"
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped"
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "code",
+                                "detail"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "connected",
+                        "mailbox",
+                        "passed",
+                        "failure"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/{id}/reader": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reader": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "revision",
+                  "reader"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "number"
+                        },
+                        "way": {
+                          "type": "string",
+                          "enum": [
+                            "imap",
+                            "microsoft",
+                            "google",
+                            "resend"
+                          ]
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "number"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "passwordSaved": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "reader": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "health": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "needs-person",
+                            "failing",
+                            "waiting-for-app",
+                            "held-back",
+                            "catching-up",
+                            "healthy"
+                          ]
+                        },
+                        "paused": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "numbering-changed",
+                                    "gap"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "count": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "at",
+                                "count"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped",
+                                    "numbering-changed"
+                                  ]
+                                },
+                                "step": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "find",
+                                        "secure",
+                                        "sign-in",
+                                        "open",
+                                        "read"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "step",
+                                "detail",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "failingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "okAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lastMessageAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "backlog": {
+                          "type": "number"
+                        },
+                        "heldBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "backpressure",
+                                "no-reader"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "plusAddressing": {
+                          "type": "string",
+                          "enum": [
+                            "unknown",
+                            "yes",
+                            "no"
+                          ]
+                        },
+                        "test": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "waiting",
+                                    "passed",
+                                    "plus-failed",
+                                    "not-arrived"
+                                  ]
+                                },
+                                "sentAt": {
+                                  "type": "number"
+                                },
+                                "plainAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "plusAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "sentAt",
+                                "plainAt",
+                                "plusAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "baselineAt": {
+                          "type": "number"
+                        },
+                        "createdAt": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision",
+                        "way",
+                        "address",
+                        "host",
+                        "port",
+                        "username",
+                        "passwordSaved",
+                        "reader",
+                        "health",
+                        "paused",
+                        "error",
+                        "failingSince",
+                        "checkedAt",
+                        "okAt",
+                        "lastMessageAt",
+                        "backlog",
+                        "heldBack",
+                        "plusAddressing",
+                        "test",
+                        "baselineAt",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/{id}/start-from-now": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "mailbox": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "way": {
+                                  "type": "string",
+                                  "enum": [
+                                    "imap",
+                                    "microsoft",
+                                    "google",
+                                    "resend"
+                                  ]
+                                },
+                                "address": {
+                                  "type": "string"
+                                },
+                                "host": {
+                                  "type": "string"
+                                },
+                                "port": {
+                                  "type": "number"
+                                },
+                                "username": {
+                                  "type": "string"
+                                },
+                                "passwordSaved": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "needs-person",
+                                    "failing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "paused": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "type": "string",
+                                          "enum": [
+                                            "numbering-changed",
+                                            "gap"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        },
+                                        "count": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "reason",
+                                        "at",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "not-found",
+                                            "network-policy",
+                                            "refused",
+                                            "timeout",
+                                            "tls",
+                                            "no-starttls",
+                                            "not-imap",
+                                            "login-disabled",
+                                            "auth",
+                                            "no-inbox",
+                                            "dropped",
+                                            "numbering-changed"
+                                          ]
+                                        },
+                                        "step": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "find",
+                                                "secure",
+                                                "sign-in",
+                                                "open",
+                                                "read"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "detail": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "step",
+                                        "detail",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "plusAddressing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unknown",
+                                    "yes",
+                                    "no"
+                                  ]
+                                },
+                                "test": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "waiting",
+                                            "passed",
+                                            "plus-failed",
+                                            "not-arrived"
+                                          ]
+                                        },
+                                        "sentAt": {
+                                          "type": "number"
+                                        },
+                                        "plainAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "plusAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "sentAt",
+                                        "plainAt",
+                                        "plusAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "way",
+                                "address",
+                                "host",
+                                "port",
+                                "username",
+                                "passwordSaved",
+                                "reader",
+                                "health",
+                                "paused",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "backlog",
+                                "heldBack",
+                                "plusAddressing",
+                                "test",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "passed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "find",
+                              "secure",
+                              "sign-in",
+                              "open",
+                              "read"
+                            ]
+                          }
+                        },
+                        "failure": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "find",
+                                    "secure",
+                                    "sign-in",
+                                    "open",
+                                    "read"
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped"
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "code",
+                                "detail"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "connected",
+                        "mailbox",
+                        "passed",
+                        "failure"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/{id}/bring-in": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "revision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "mailbox": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "way": {
+                                  "type": "string",
+                                  "enum": [
+                                    "imap",
+                                    "microsoft",
+                                    "google",
+                                    "resend"
+                                  ]
+                                },
+                                "address": {
+                                  "type": "string"
+                                },
+                                "host": {
+                                  "type": "string"
+                                },
+                                "port": {
+                                  "type": "number"
+                                },
+                                "username": {
+                                  "type": "string"
+                                },
+                                "passwordSaved": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "needs-person",
+                                    "failing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "paused": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "type": "string",
+                                          "enum": [
+                                            "numbering-changed",
+                                            "gap"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        },
+                                        "count": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "reason",
+                                        "at",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "not-found",
+                                            "network-policy",
+                                            "refused",
+                                            "timeout",
+                                            "tls",
+                                            "no-starttls",
+                                            "not-imap",
+                                            "login-disabled",
+                                            "auth",
+                                            "no-inbox",
+                                            "dropped",
+                                            "numbering-changed"
+                                          ]
+                                        },
+                                        "step": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "find",
+                                                "secure",
+                                                "sign-in",
+                                                "open",
+                                                "read"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "detail": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "step",
+                                        "detail",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "plusAddressing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "unknown",
+                                    "yes",
+                                    "no"
+                                  ]
+                                },
+                                "test": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "waiting",
+                                            "passed",
+                                            "plus-failed",
+                                            "not-arrived"
+                                          ]
+                                        },
+                                        "sentAt": {
+                                          "type": "number"
+                                        },
+                                        "plainAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "plusAt": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "sentAt",
+                                        "plainAt",
+                                        "plusAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "way",
+                                "address",
+                                "host",
+                                "port",
+                                "username",
+                                "passwordSaved",
+                                "reader",
+                                "health",
+                                "paused",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "backlog",
+                                "heldBack",
+                                "plusAddressing",
+                                "test",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "passed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "find",
+                              "secure",
+                              "sign-in",
+                              "open",
+                              "read"
+                            ]
+                          }
+                        },
+                        "failure": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "find",
+                                    "secure",
+                                    "sign-in",
+                                    "open",
+                                    "read"
+                                  ]
+                                },
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped"
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "code",
+                                "detail"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "connected",
+                        "mailbox",
+                        "passed",
+                        "failure"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/{id}/test": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "number"
+                        },
+                        "way": {
+                          "type": "string",
+                          "enum": [
+                            "imap",
+                            "microsoft",
+                            "google",
+                            "resend"
+                          ]
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "host": {
+                          "type": "string"
+                        },
+                        "port": {
+                          "type": "number"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "passwordSaved": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "reader": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "health": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "needs-person",
+                            "failing",
+                            "waiting-for-app",
+                            "held-back",
+                            "catching-up",
+                            "healthy"
+                          ]
+                        },
+                        "paused": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "numbering-changed",
+                                    "gap"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                },
+                                "count": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "at",
+                                "count"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "not-found",
+                                    "network-policy",
+                                    "refused",
+                                    "timeout",
+                                    "tls",
+                                    "no-starttls",
+                                    "not-imap",
+                                    "login-disabled",
+                                    "auth",
+                                    "no-inbox",
+                                    "dropped",
+                                    "numbering-changed"
+                                  ]
+                                },
+                                "step": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "find",
+                                        "secure",
+                                        "sign-in",
+                                        "open",
+                                        "read"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "detail": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "step",
+                                "detail",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "failingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "okAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lastMessageAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "backlog": {
+                          "type": "number"
+                        },
+                        "heldBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "backpressure",
+                                "no-reader"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "plusAddressing": {
+                          "type": "string",
+                          "enum": [
+                            "unknown",
+                            "yes",
+                            "no"
+                          ]
+                        },
+                        "test": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "waiting",
+                                    "passed",
+                                    "plus-failed",
+                                    "not-arrived"
+                                  ]
+                                },
+                                "sentAt": {
+                                  "type": "number"
+                                },
+                                "plainAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "plusAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "sentAt",
+                                "plainAt",
+                                "plusAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "baselineAt": {
+                          "type": "number"
+                        },
+                        "createdAt": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision",
+                        "way",
+                        "address",
+                        "host",
+                        "port",
+                        "username",
+                        "passwordSaved",
+                        "reader",
+                        "health",
+                        "paused",
+                        "error",
+                        "failingSince",
+                        "checkedAt",
+                        "okAt",
+                        "lastMessageAt",
+                        "backlog",
+                        "heldBack",
+                        "plusAddressing",
+                        "test",
+                        "baselineAt",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sms/marketing/setup": {
       "get": {
         "responses": {

@@ -215,6 +215,8 @@ export const ID_PREFIXES = {
   tcn: 'adminium_text_consent_log',
   // wave 0127 — one event a provider handed this server.
   ibe: 'adminium_inbound_events',
+  // wave 0177 — a mailbox this server reads mail from.
+  mbx: 'adminium_mailboxes',
   // wave 0128 — one text's delivery. Also the Telnyx `Idempotency-Key`, so it keeps to `[A-Za-z0-9_-]`.
   tdl: 'adminium_text_deliveries',
   // waves 0130–0132 — a marketing text run, one person it reaches, and a marketing yes waiting to be confirmed.

@@ -130,6 +130,7 @@ import {
 } from './add-ons/runtime.js';
 import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailInboundChannel, mailInboundRoutes } from './email/inbound/index.js';
+import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
 import { keepAddOnInstalls } from './apps/table-ref.js';
@@ -882,6 +883,11 @@ export interface ComposeServerOptions {
   chatSeams?: { answerer?: ChatAnswerer | undefined; ai?: (() => Promise<ChatAi>) | undefined; drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
   /** For tests only: the AI connections a landing page's draft is written with (`routes/landing`). There is no setting for this. */
   landingSeams?: { drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
+  /**
+   * For tests only: how a mailbox is dialled (a local fake on its own port, with its own certificate authority), how its
+   * host is checked, and the transport "Send a test" sends through (`email/mailbox`). There is no setting for this.
+   */
+  mailboxSeams?: Pick<MailboxWiringDeps, 'net' | 'hostCheck' | 'transport' | 'readers'> | undefined;
 }
 
 export interface ComposedServer {
@@ -2274,6 +2280,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
   inboundEvents.addChannel(mailIn);
   const mailInErasure = createMailErasure(inboundEvents.core);
+  // The mailboxes this server reads, joined to the mail channel as its `imap` source: read once a minute, from the moment each was connected.
+  const mailboxes = createMailboxWiring({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    channel: mailIn,
+    policy: () => {
+      const answer = app.trialPolicy.allows('mailboxes');
+      return { allowed: answer.allowed, reason: answer.reason === 'hosted-mode' ? 'hosted-mode' : answer.allowed ? null : 'trial-mode' };
+    },
+    networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+    manageGrant: PERMISSIONS.settingsManage,
+    hub: jobs.hub,
+    logger: app.log,
+    ...(opts.mailboxSeams ?? {}),
+  });
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -3430,6 +3451,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(sms.consoleRoutes());
       // Mail that came in and could not be acted on, under the grant the mail server's settings are.
       await api.register(mailInboundRoutes({ inbound: inboundEvents.core, manageGrant: PERMISSIONS.settingsManage }));
+      // Settings → Mailboxes: connect, change and remove the mailboxes this server reads, and their health.
+      await api.register(mailboxes.routes());
       await api.register(textMarketing.routes());
       // Texts → Conversations, the replies switches, and "Send a text" on a record, read under the person's row limits.
       await api.register(sms.conversationRoutes({ recordPhone: recordPhoneReader({ meta, manager, resolve: (request) => app.rbac.resolve(request) }) }));

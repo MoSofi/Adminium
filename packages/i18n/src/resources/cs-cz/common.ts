@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "Vedení záznamů",
     "texts": "SMS",
     "legalTexts": "Právní texty",
-    "analytics": "Analytika"
+    "analytics": "Analytika",
+    "mailboxes": "Poštovní schránky"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "Automatické odpovědi chatu jsou pro dnešek zastavené",
       "chatWaiting": "Chat na webu čeká na člověka",
       "chatPaused": "Nové chaty na webu byly pozastaveny",
-      "translationsFilled": "Vyplnění pomocí AI skončilo"
+      "translationsFilled": "Vyplnění pomocí AI skončilo",
+      "mailMailbox": "Schránka přestala přijímat poštu"
     }
   },
   "theme": {

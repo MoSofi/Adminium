@@ -1759,7 +1759,8 @@ export default {
       "chatBudget": "A chat’s automatic answers stopped for the day",
       "chatWaiting": "A website chat is waiting for a person",
       "chatPaused": "New website chats were paused",
-      "translationsFilled": "A fill with AI ended"
+      "translationsFilled": "A fill with AI ended",
+      "mailMailbox": "A mailbox stopped receiving mail"
     }
   },
   "desktop": {

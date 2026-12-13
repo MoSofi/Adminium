@@ -1226,5 +1226,13 @@ export default {
     "failedTitle": "用{language}填寫 {name} 失敗",
     "stoppedTitle": "用{language}填寫 {name} 已停止",
     "body": "已寫 {written}/{total} 個詞 · {needYou} 個需要你處理 · {failed} 個失敗"
+  },
+  "mailbox": {
+    "testSubject": "來自 Adminium 的測試",
+    "testBody": "Adminium 寄出這封郵件，用來確認郵件能否送達 {address}。不需要做任何事，它也不會被儲存為訊息。",
+    "alertTitle": "{address} 已停止接收郵件",
+    "failingBody": "Adminium 已有十分鐘無法讀取 {address}。不會遺失任何郵件：郵件會留在信箱中，直到可以再次讀取。開啟該信箱查看原因。",
+    "numberingBody": "郵件伺服器將 {address} 中的所有郵件重新編號，因此 Adminium 停止讀取，以免把舊郵件當成新郵件。開啟該信箱，選擇從哪裡繼續讀取。",
+    "gapBody": "{address} 已超過一週沒有被讀取，且有郵件在等待。開啟該信箱，將郵件匯入，或從現在開始。"
   }
 } as const;

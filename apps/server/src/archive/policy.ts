@@ -205,6 +205,7 @@ const NOT_NULL_SEALED: ReadonlySet<string> = new Set([
   'adminium_email_dkim_keys.privateKeyEncrypted',
   'adminium_payment_links.tokenSealed',
   'adminium_sms_accounts.sealedCredentials',
+  'adminium_mailboxes.sealedSecret',
 ]);
 
 function bump(record: Record<string, number>, key: string, by = 1): void {

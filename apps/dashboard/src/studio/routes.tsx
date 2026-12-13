@@ -425,6 +425,14 @@ function MapsSettingsRouteComponent() {
   );
 }
 
+function MailboxesRouteComponent() {
+  return (
+    <StudioBody>
+      <StudioSettingsPageLazy mailboxes />
+    </StudioBody>
+  );
+}
+
 function ProjectSettingsRouteComponent() {
   const navigate = useNavigate();
   return (
@@ -698,6 +706,23 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: MapsSettingsRouteComponent,
   });
 
+  /*
+   * `/settings/mailboxes` and one mailbox at `/settings/mailboxes/$id`. No
+   * `StudioGuard`: the page gates on `settings.manage` itself and says who may.
+   * It rides the settings hub's chunk, which reads the id, so it adds no lazy ref to the entry.
+   */
+  const mailboxesRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/settings/mailboxes',
+    component: MailboxesRouteComponent,
+  });
+
+  const mailboxRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/settings/mailboxes/$id',
+    component: MailboxesRouteComponent,
+  });
+
   const projectSettingsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/settings/project',
@@ -862,6 +887,8 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     projectSettingsRoute,
     exportEverythingRoute,
     mapsSettingsRoute,
+    mailboxesRoute,
+    mailboxRoute,
     doNotEmailRoute,
     privacyRoute,
     recordKeepingRoute,

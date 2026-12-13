@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "حفظ السجلات",
     "texts": "الرسائل النصية",
     "legalTexts": "النصوص القانونية",
-    "analytics": "التحليلات"
+    "analytics": "التحليلات",
+    "mailboxes": "صناديق البريد"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "توقفت الردود التلقائية لدردشة لهذا اليوم",
       "chatWaiting": "دردشة على الموقع تنتظر شخصًا",
       "chatPaused": "تم إيقاف دردشات الموقع الجديدة مؤقتًا",
-      "translationsFilled": "انتهى ملء بالذكاء الاصطناعي"
+      "translationsFilled": "انتهى ملء بالذكاء الاصطناعي",
+      "mailMailbox": "توقف صندوق بريد عن استقبال البريد"
     }
   },
   "theme": {

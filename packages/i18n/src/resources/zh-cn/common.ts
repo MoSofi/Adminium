@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "记录保管",
     "texts": "短信",
     "legalTexts": "法律文本",
-    "analytics": "分析"
+    "analytics": "分析",
+    "mailboxes": "邮箱"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "聊天的自动回答今天已停止",
       "chatWaiting": "网站聊天正在等待人工",
       "chatPaused": "新的网站聊天已暂停",
-      "translationsFilled": "一次 AI 填写已结束"
+      "translationsFilled": "一次 AI 填写已结束",
+      "mailMailbox": "某个邮箱已停止接收邮件"
     }
   },
   "theme": {

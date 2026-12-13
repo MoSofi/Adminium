@@ -2932,7 +2932,9 @@
         "body": "Denne server logger på Microsoft 365 med en adgangskode for at sende mail. Microsoft planlægger at slå det fra som standard i slutningen af december 2026 og har endnu ikke oplyst den præcise dag. Når det er slået fra, holder Adminium op med at sende mail, også nulstilling af adgangskoder og kvitteringer.",
         "options": "Det kan du gøre i dag: Din Microsoft 365-administrator kan indtil videre lade SMTP AUTH være slået til for denne postkasse, eller du kan skifte til en anden mailrelay i felterne nedenfor. Microsoft oplyser, at en endelig dato for fjernelsen bliver annonceret i andet halvår af 2027.",
         "guide": "Sådan forbereder du dig"
-      }
+      },
+      "mailboxes": "Dette er til afsendelse. Indgående mail læses fra en postkasse.",
+      "mailboxesLink": "Postkasser"
     },
     "identity": {
       "appName": {
@@ -8559,5 +8561,302 @@
     "app": "{name} viser ingen landingssider i sin butik, før den er opdateret.",
     "copy": "{name} er din egen kopi: Den viser ingen landingssider i sin butik, før den er bygget om med det nye sideformat. Bed Designeren: „Move this copy to the new page format“.",
     "title": "Landingssider i det nye format"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "Postkasser henter mail ind.",
+      "out": "Afsendelse af mail er en separat indstilling.",
+      "link": "E-mail-indstillinger"
+    },
+    "fact": {
+      "last": "Seneste besked",
+      "none": "Ingen endnu",
+      "reader": "Læses af",
+      "since": "Mail læst siden",
+      "error": "Seneste fejl",
+      "server": "Indgående server",
+      "username": "Loginnavn",
+      "password": "Adgangskode",
+      "passwordSaved": "Gemt, vises aldrig",
+      "checked": "Senest tjekket",
+      "never": "Endnu ikke"
+    },
+    "way": {
+      "imapLong": "Postkasselogin (IMAP)",
+      "imap": "Postkasselogin",
+      "microsoft": "Log ind med Microsoft",
+      "google": "Log ind med Google",
+      "resend": "Resend-adresse"
+    },
+    "action": {
+      "chooseApp": "Vælg en app",
+      "testFor": "Send en test til {address}",
+      "test": "Send en test",
+      "detailsFor": "Detaljer om {address}",
+      "details": "Detaljer",
+      "removeFor": "Fjern {address}",
+      "remove": "Fjern",
+      "change": "Skift forbindelse",
+      "reader": "Skift app"
+    },
+    "test": {
+      "needsSending": "Opsæt afsendelse i E-mail-indstillinger først.",
+      "waiting": "Test sendt {at}. Venter på, at den kommer frem, i op til 15 minutter.",
+      "passed": "Begge testmails kom frem. Svar kan gå til en plusadresse for denne postkasse.",
+      "plusFailed": "Testmailen kom frem, men den, der blev sendt til en plusadresse, gjorde ikke. Svar går til den almindelige adresse.",
+      "notArrived": "Ingen testmail kom frem inden for 15 minutter. Tjek, at mail sendt til denne adresse når frem til postkassen.",
+      "sent": "To testmails er på vej til {address}. Denne side viser, når de kommer frem.",
+      "sendingOff": "Denne server sender ingen mail endnu. Opsæt afsendelse i E-mail-indstillinger først.",
+      "sendFailed": "Serverens mailindstillinger kunne ikke sende testen. Tjek dem i E-mail-indstillinger.",
+      "label": "Testen",
+      "checking": "Tjekker {address} på {host}:{port}. Læser kun: intet i postkassen ændres.",
+      "replied": "{host} svarede:",
+      "whatToDo": "Det kan du gøre",
+      "works": "Det virker. {address} er gemt.",
+      "fromNow": "Mail fra nu af læses. Det, der allerede ligger i postkassen, bliver der, og intet i den blev ændret. Vælg derefter, hvilken app der læser den.",
+      "changed": "Den nye forbindelse er gemt. Intet i postkassen blev ændret.",
+      "chooseApp": "Vælg, hvilken app der læser den"
+    },
+    "stopped": {
+      "title": "{address} modtager ikke længere mail",
+      "failing": "Adminium kan ikke læse den: {why}. Intet går tabt: mail venter i postkassen, til den kan læses igen.",
+      "gap": "Intet har læst den i mere end en uge, og der venter mail. Hent den ind, eller start fra nu.",
+      "numbering": "Mailserveren nummererede alle beskeder om, så læsningen stoppede i stedet for at tage gammel mail for ny. Vælg, hvor læsningen fortsætter.",
+      "open": "Åbn postkassen"
+    },
+    "title": "Postkasser",
+    "noPermission": {
+      "title": "Kun personer, der administrerer serverens indstillinger, kan administrere postkasser",
+      "body": "En postkasses adgangskode er en hemmelighed for hele serveren, så det kræver den rettighed at forbinde, ændre eller fjerne en. Spørg den, der driver serveren. Dit arbejde i dine apps påvirkes ikke."
+    },
+    "subtitle": "Sådan når mail frem til Adminium. Apps, du giver lov, læser herfra.",
+    "loadFailed": "Postkasserne kunne ikke indlæses. Genindlæs siden.",
+    "connect": "Forbind en postkasse",
+    "off": "Postkasser er slået fra på denne server.",
+    "empty": {
+      "title": "Forbind en postkasse",
+      "body": "En postkasse er den vej, kundemail når frem til Adminium. Forbind en, og vælg så, hvilken app der læser den. Adminium læser kun: intet slettes fra postkassen, og mail venter der, mens Adminium er slukket.",
+      "imap": "Enhver postkasse med IMAP: en adresse og dens adgangskode."
+    },
+    "fromNow": "Mail læses fra det øjeblik, en postkasse forbindes. Det, der allerede ligger i den, bliver der.",
+    "connected": "Forbundet",
+    "straight": "Svar sendt direkte fra en postkasse, uden om Adminium, vises ikke her eller i nogen app.",
+    "event": {
+      "done": "Læst af appen",
+      "waiting": "Venter på appen",
+      "ignored": "Sprunget over af appen",
+      "failed": "Appen kunne ikke læse den",
+      "erased": "Slettet"
+    },
+    "day": {
+      "caption": "{count} beskeder kom ind de seneste 24 timer.",
+      "table": "Beskeder pr. time",
+      "hour": "Time",
+      "received": "Modtaget",
+      "failed": "Kunne ikke læses",
+      "title": "De seneste 24 timer"
+    },
+    "paused": {
+      "tooMany": "Mere end {max} beskeder venter, for mange til at hente ind. Start fra nu i stedet.",
+      "gapTitle": "Læsningen stoppede efter en lang pause",
+      "numberingTitle": "Mailserveren nummererede denne postkasse om",
+      "gapBody": "Intet har læst denne postkasse siden {at} i mere end en uge. Mail, der kom i mellemtiden, ligger der stadig.",
+      "numberingBody": "Alle beskeder ser nu nye ud for Adminium. Læsningen stoppede i stedet for at tage gammel mail for ny, så intet blev læst to gange.",
+      "count": "{count} beskeder ligger i indbakken.",
+      "fromNowTitle": "Start fra nu",
+      "fromNowBody": "Læs kun mail, der kommer fra nu af. Det, der ligger i indbakken, bliver der, ulæst af alle apps.",
+      "fromNow": "Start fra nu",
+      "bringInTitle": "Hent den ind",
+      "bringInGap": "Læs den mail, der kom under pausen, op til {max} beskeder, og fortsæt så som før.",
+      "bringInNumbering": "Læs alle beskeder i indbakken igen, op til {max}. En app kan se mail, den allerede har læst.",
+      "bringIn": "Hent den ind"
+    },
+    "saveFailed": "Dette kunne ikke gemmes. Prøv igen.",
+    "back": "Alle postkasser",
+    "gone": "Denne postkasse er ikke længere forbundet.",
+    "failingSince": "Siden {at}. Mail venter i postkassen, til den kan læses igen.",
+    "noReader": "Ingen app læser denne postkasse. Dens mail bliver i postkassen, indtil du vælger en.",
+    "backpressure": "Appen har meget mail at læse. Mere hentes ind, efterhånden som den indhenter det.",
+    "connection": "Forbindelse",
+    "recent": {
+      "title": "Hvad der skete",
+      "subtitle": "De seneste beskeder, og hvad der blev af dem. Selve mailen ligger i den app, der læser den.",
+      "none": "Der er ikke kommet mail, siden den blev forbundet.",
+      "tooLarge": "Over 25 MB: kun at den kom, gemmes"
+    },
+    "reader": {
+      "none": "Ingen app endnu",
+      "title": "Hvilken app læser den",
+      "body": "Mail til {address} går til den app, du vælger. Andre apps kan ikke læse den.",
+      "noneTitle": "Ingen app indtil videre",
+      "noneBody": "Behold forbindelsen. Mail venter i postkassen, indtil en app læser den.",
+      "noApps": "Ingen installeret app læser mail endnu. Når en gør, vises den her.",
+      "save": "Gem"
+    },
+    "close": "Luk",
+    "cancel": "Annuller",
+    "remove": {
+      "title": "Fjern {address}?",
+      "stops": "Det stopper",
+      "stops1": "Adminium holder op med at læse {address} og glemmer dens adgangskode.",
+      "stops2": "Ingen ny mail fra den når frem til {app}.",
+      "stays": "Det bliver",
+      "stays1": "Alle beskeder bliver i postkassen. Intet i den ændres.",
+      "stays2": "Mail, som en app allerede har læst, bliver i den app.",
+      "failed": "Den kunne ikke fjernes. Prøv igen.",
+      "confirm": "Fjern postkasse"
+    },
+    "provider": {
+      "own": "Egen server",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ Mail",
+      "n163": "163 Mail"
+    },
+    "password": {
+      "app": "App-adgangskode",
+      "appSpecific": "App-specifik adgangskode",
+      "code": "Godkendelseskode (授权码)",
+      "plain": "Adgangskode",
+      "own": "Adgangskode eller app-adgangskode"
+    },
+    "help": {
+      "own": {
+        "title": "Brug din egen mailserver",
+        "1": "Brug postkassens adgangskode eller en app-adgangskode, hvis din udbyder tilbyder det.",
+        "2": "Hvis serveren ikke er rigtig, så spørg den, der driver din mail, om den indgående (IMAP) server."
+      },
+      "google": {
+        "title": "Google eller Gmail",
+        "1": "Slå totrinsbekræftelse til for kontoen.",
+        "2": "Opret en app-adgangskode under Google-konto › Sikkerhed › App-adgangskoder.",
+        "3": "Indsæt app-adgangskoden på 16 bogstaver her."
+      },
+      "microsoft": {
+        "title": "Microsoft 365 eller Outlook.com",
+        "1": "De fleste Microsoft 365-organisationer har slået login med adgangskode til postkasser fra.",
+        "2": "Hvis din har, afvises denne test. Log ind med Microsoft kommer i en senere version."
+      },
+      "icloud": {
+        "title": "iCloud Mail",
+        "1": "Log ind på account.apple.com, og åbn Log ind og sikkerhed.",
+        "2": "Vælg Appspecifikke adgangskoder, og opret en til Adminium.",
+        "3": "Indsæt den her. Adgangskoden til din Apple-konto virker ikke."
+      },
+      "yahoo": {
+        "title": "Yahoo Mail",
+        "1": "Åbn Account security i din Yahoo-konto.",
+        "2": "Vælg Generate app password, og kald den Adminium.",
+        "3": "Indsæt den her."
+      },
+      "qq": {
+        "title": "QQ Mail",
+        "1": "Åbn Settings › Account i QQ Mail.",
+        "2": "Slå IMAP/SMTP-tjenesten til, og generér en godkendelseskode.",
+        "3": "Indsæt godkendelseskoden her, ikke din QQ-adgangskode."
+      },
+      "n163": {
+        "title": "163 Mail",
+        "1": "Åbn Settings › POP3/SMTP/IMAP i 163 Mail.",
+        "2": "Slå IMAP/SMTP-tjenesten til, og angiv en godkendelseskode.",
+        "3": "Indsæt godkendelseskoden her, ikke din loginadgangskode."
+      }
+    },
+    "step": {
+      "find": "Find serveren",
+      "secure": "Åbn en sikker forbindelse",
+      "signIn": "Log ind",
+      "open": "Åbn indbakken",
+      "read": "Læs den nyeste besked"
+    },
+    "failure": {
+      "notFound": "Mailserveren kunne ikke findes",
+      "networkPolicy": "Denne server må ikke forbinde til den adresse",
+      "refused": "Mailserveren afviste forbindelsen",
+      "timeout": "Mailserveren svarede ikke i tide",
+      "tls": "Den sikre forbindelse mislykkedes",
+      "noStarttls": "Mailserveren tilbyder ingen sikker forbindelse på port 143",
+      "notImap": "Det er ikke en IMAP-mailserver",
+      "loginDisabled": "Mailserveren tager ikke imod adgangskoder",
+      "auth": "Serveren afviste adgangskoden",
+      "noInbox": "Indbakken kunne ikke åbnes",
+      "dropped": "Mailserveren lukkede forbindelsen",
+      "numbering": "Mailserveren nummererede postkassen om"
+    },
+    "advice": {
+      "notFound": "Tjek navnet på den indgående server. Din mailudbyder angiver det i sine IMAP-indstillinger.",
+      "networkPolicy": "Denne server er sat til kun at forbinde til offentlige adresser, og det navn fører til en privat eller reserveret adresse. Brug mailserverens offentlige navn, eller spørg den, der driver denne server.",
+      "reach": "Tjek serveren og porten: 993 til TLS, 143 til STARTTLS. En firewall kan være i vejen.",
+      "tls": "Serverens certifikat er ikke betroet for det navn. Brug præcis det navn, certifikatet er udstedt til, ofte det, din mailudbyder angiver.",
+      "noStarttls": "Adminium logger aldrig ind uden kryptering. Brug port 993 i stedet.",
+      "notImap": "Noget svarede på den port, men ikke en mailserver. Tjek den indgående server og porten.",
+      "appPassword": "Hvis postkassen bruger totrinslogin, så opret en app-adgangskode, og brug den i stedet for den normale adgangskode.",
+      "imapOn": "Tjek, at IMAP er slået til for denne postkasse i din mailudbyders indstillinger.",
+      "microsoft": "Microsoft 365 har som regel login med adgangskode slået fra. Log ind med Microsoft kommer i en senere version.",
+      "noInbox": "Kontoen loggede ind, men har ingen indbakke at læse. Tjek, at det er en postkasse og ikke et alias.",
+      "dropped": "Prøv igen om et minut. Hvis det bliver ved, begrænser mailudbyderen måske forbindelserne."
+    },
+    "health": {
+      "healthy": "I orden",
+      "catchingUp": "Indhenter",
+      "heldBack": "Venter på appen",
+      "noApp": "Ingen app læser den",
+      "failing": "Modtager ikke mail",
+      "needsPerson": "Stoppet: har brug for dig",
+      "off": "Slået fra på denne server"
+    },
+    "wayWho": {
+      "imap": "Enhver postkasse med IMAP. Virker overalt, også i desktopappen.",
+      "microsoft": "Microsoft 365 og Outlook.com, uden at gemme en adgangskode.",
+      "google": "Google Workspace-organisationer. Personlig Gmail kan bruge Postkasselogin.",
+      "resend": "En ny adresse, du videresender mail til. Ingen DNS-ændringer."
+    },
+    "wayReason": {
+      "later": "Kommer i en senere version.",
+      "networkOff": "Ikke tilgængelig: netværksfunktioner er slået fra på denne server (ADMINIUM_NETWORK_FEATURES=off).",
+      "trial": "Slået fra på en prøveserver: den læser ingen postkasse.",
+      "hosted": "Slået fra af den, der driver denne server."
+    },
+    "stepState": {
+      "done": "fuldført",
+      "run": "i gang",
+      "fail": "mislykkedes",
+      "wait": "ikke forsøgt"
+    },
+    "form": {
+      "addressError": "Indtast én e-mailadresse, f.eks. help@example.com.",
+      "hostError": "Angiv den indgående (IMAP) server.",
+      "passwordError": "Indtast adgangskoden.",
+      "taken": "Den adresse er allerede forbundet.",
+      "changed": "Nogen har ændret denne postkasse i mellemtiden. Luk dette, og åbn den igen.",
+      "failed": "Dette kunne ikke tjekkes. Prøv igen.",
+      "changeTitle": "Skift, hvordan {address} nås",
+      "title": "Postkasselogin",
+      "subtitle": "Adminium læser kun. Intet i postkassen ændres.",
+      "address": "E-mailadresse",
+      "who": "Hvem hoster denne postkasse?",
+      "whoHelp": "Gættet ud fra adressen. Skift det, hvis det er forkert.",
+      "host": "Indgående server (IMAP)",
+      "port": "Port",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "De fleste Microsoft 365-organisationer har slået login med adgangskode til postkasser fra. Hvis din har, afvises denne test.",
+      "username": "Loginnavn",
+      "usernameHelp": "Lad feltet stå tomt for at logge ind med adressen.",
+      "passwordHelp": "Gemmes krypteret på denne server. Den vises aldrig igen, når du har gemt.",
+      "passwordKeep": "Gemt, vises aldrig. Lad feltet stå tomt for at beholde den.",
+      "testing": "Tester…",
+      "retry": "Prøv igen",
+      "submit": "Test og gem"
+    },
+    "choose": {
+      "title": "Forbind en postkasse",
+      "body": "Alle måder læser postkassen og lader mailen blive, hvor den er. Vælg den, der passer til, hvordan postkassen hostes.",
+      "label": "Måde at forbinde på",
+      "continue": "Fortsæt"
+    },
+    "done": "Færdig"
   }
 }

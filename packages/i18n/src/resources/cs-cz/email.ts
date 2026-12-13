@@ -1226,5 +1226,13 @@ export default {
     "failedTitle": "Vyplňování {name} v jazyce {language} selhalo",
     "stoppedTitle": "Vyplňování {name} v jazyce {language} se zastavilo",
     "body": "Napsáno {written} z {total} slov · {needYou} čeká na vás · {failed} selhalo"
+  },
+  "mailbox": {
+    "testSubject": "Test od Adminium",
+    "testBody": "Adminium odeslal tuto zprávu, aby ověřil, že pošta dorazí na {address}. Není třeba nic dělat a neukládá se jako zpráva.",
+    "alertTitle": "Schránka {address} přestala přijímat poštu",
+    "failingBody": "Adminium už deset minut nemůže číst schránku {address}. Nic se neztratí: pošta čeká ve schránce, dokud ji nebude možné znovu přečíst. Otevřete schránku a podívejte se proč.",
+    "numberingBody": "Poštovní server přečísloval všechny zprávy ve schránce {address}, a tak ji Adminium přestal číst, aby starou poštu nepovažoval za novou. Otevřete schránku a zvolte, odkud má čtení pokračovat.",
+    "gapBody": "Schránku {address} nic nečetlo déle než týden a čeká v ní pošta. Otevřete schránku a poštu převezměte, nebo začněte od teď."
   }
 } as const;

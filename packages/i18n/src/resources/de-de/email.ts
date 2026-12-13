@@ -1226,5 +1226,13 @@ export default {
     "failedTitle": "Ausfüllen von {name} in {language} fehlgeschlagen",
     "stoppedTitle": "Ausfüllen von {name} in {language} angehalten",
     "body": "{written} von {total} Wörtern geschrieben · {needYou} brauchen Sie · {failed} fehlgeschlagen"
+  },
+  "mailbox": {
+    "testSubject": "Ein Test von Adminium",
+    "testBody": "Adminium hat diese Nachricht gesendet, um zu prüfen, ob E-Mails {address} erreichen. Es ist nichts zu tun, und sie wird nicht als Nachricht gespeichert.",
+    "alertTitle": "{address} empfängt keine E-Mails mehr",
+    "failingBody": "Adminium kann {address} seit zehn Minuten nicht lesen. Nichts geht verloren: Die E-Mails warten im Postfach, bis es wieder gelesen werden kann. Öffnen Sie das Postfach, um den Grund zu sehen.",
+    "numberingBody": "Der Mailserver hat alle Nachrichten in {address} neu nummeriert. Adminium hat das Lesen deshalb angehalten, statt alte E-Mails für neue zu halten. Öffnen Sie das Postfach und wählen Sie, wo das Lesen weitergeht.",
+    "gapBody": "{address} wurde über eine Woche lang nicht gelesen, und es warten E-Mails. Öffnen Sie das Postfach, um sie zu übernehmen oder ab jetzt zu beginnen."
   }
 } as const;

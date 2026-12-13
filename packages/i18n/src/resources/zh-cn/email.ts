@@ -1226,5 +1226,13 @@ export default {
     "failedTitle": "用{language}填写 {name} 失败",
     "stoppedTitle": "用{language}填写 {name} 已停止",
     "body": "已写 {written}/{total} 个词 · {needYou} 个需要你处理 · {failed} 个失败"
+  },
+  "mailbox": {
+    "testSubject": "来自 Adminium 的测试",
+    "testBody": "Adminium 发送此邮件，用于检查邮件能否送达 {address}。无需任何操作，它也不会被保存为消息。",
+    "alertTitle": "{address} 已停止接收邮件",
+    "failingBody": "Adminium 已有十分钟无法读取 {address}。不会丢失任何邮件：邮件会留在邮箱中，直到可以再次读取。打开该邮箱查看原因。",
+    "numberingBody": "邮件服务器对 {address} 中的所有邮件重新编号，因此 Adminium 停止了读取，以免把旧邮件当作新邮件。打开该邮箱，选择从哪里继续读取。",
+    "gapBody": "{address} 已超过一周没有被读取，且有邮件在等待。打开该邮箱，将邮件导入，或从现在开始。"
   }
 } as const;

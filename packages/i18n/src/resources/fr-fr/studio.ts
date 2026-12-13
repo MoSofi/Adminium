@@ -2942,7 +2942,9 @@ export default {
         "body": "Ce serveur se connecte à Microsoft 365 avec un mot de passe pour envoyer des e-mails. Microsoft prévoit de désactiver cette méthode par défaut fin décembre 2026 et n’a pas encore précisé le jour exact. Une fois désactivée, Adminium n’enverra plus d’e-mails, y compris les réinitialisations de mot de passe et les reçus.",
         "options": "Ce que vous pouvez faire dès aujourd’hui : votre administrateur Microsoft 365 peut laisser SMTP AUTH activé pour cette boîte aux lettres pour le moment, ou vous pouvez passer à un autre relais de messagerie dans les champs ci-dessous. Microsoft indique qu’il annoncera une date de retrait définitive au second semestre 2027.",
         "guide": "Comment s’y préparer"
-      }
+      },
+      "mailboxes": "Ceci sert à l’envoi. Le courrier entrant est lu depuis une boîte aux lettres.",
+      "mailboxesLink": "Boîtes aux lettres"
     },
     "identity": {
       "appName": {
@@ -8569,5 +8571,302 @@ export default {
     "app": "{name} n’affiche aucune page d’atterrissage dans sa boutique tant qu’il n’est pas mis à jour.",
     "copy": "{name} est votre propre copie : elle n’affiche aucune page d’atterrissage dans sa boutique tant qu’elle n’est pas reconstruite avec le nouveau format de page. Demandez au Designer : « Move this copy to the new page format ».",
     "title": "Les pages d’atterrissage au nouveau format"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "Les boîtes aux lettres font entrer le courrier.",
+      "out": "L’envoi du courrier est un réglage distinct.",
+      "link": "Paramètres e-mail"
+    },
+    "fact": {
+      "last": "Dernier message",
+      "none": "Aucun pour l’instant",
+      "reader": "Lue par",
+      "since": "Courrier lu depuis",
+      "error": "Dernière erreur",
+      "server": "Serveur entrant",
+      "username": "Identifiant",
+      "password": "Mot de passe",
+      "passwordSaved": "Enregistré, jamais affiché",
+      "checked": "Dernière vérification",
+      "never": "Pas encore"
+    },
+    "way": {
+      "imapLong": "Connexion à la boîte (IMAP)",
+      "imap": "Connexion à la boîte",
+      "microsoft": "Se connecter avec Microsoft",
+      "google": "Se connecter avec Google",
+      "resend": "Adresse Resend"
+    },
+    "action": {
+      "chooseApp": "Choisir une application",
+      "testFor": "Envoyer un test à {address}",
+      "test": "Envoyer un test",
+      "detailsFor": "Détails de {address}",
+      "details": "Détails",
+      "removeFor": "Retirer {address}",
+      "remove": "Retirer",
+      "change": "Modifier la connexion",
+      "reader": "Changer d’application"
+    },
+    "test": {
+      "needsSending": "Configurez d’abord l’envoi dans les paramètres e-mail.",
+      "waiting": "Test envoyé à {at}. En attente de son arrivée, jusqu’à 15 minutes.",
+      "passed": "Les deux e-mails de test sont arrivés. Les réponses peuvent aller à une adresse plus de cette boîte aux lettres.",
+      "plusFailed": "L’e-mail de test est arrivé, mais pas celui envoyé à une adresse plus. Les réponses vont à l’adresse simple.",
+      "notArrived": "Aucun e-mail de test n’est arrivé en 15 minutes. Vérifiez que le courrier envoyé à cette adresse parvient bien à la boîte aux lettres.",
+      "sent": "Deux e-mails de test sont en route vers {address}. Cette page indique quand ils arrivent.",
+      "sendingOff": "Ce serveur n’envoie pas encore d’e-mails. Configurez d’abord l’envoi dans les paramètres e-mail.",
+      "sendFailed": "Les paramètres e-mail de ce serveur n’ont pas permis d’envoyer le test. Vérifiez-les dans les paramètres e-mail.",
+      "label": "Le test",
+      "checking": "Vérification de {address} sur {host}:{port}. Lecture seule : rien ne change dans la boîte aux lettres.",
+      "replied": "{host} a répondu :",
+      "whatToDo": "Que faire",
+      "works": "Ça fonctionne. {address} est enregistrée.",
+      "fromNow": "Le courrier est lu à partir de maintenant. Ce qui est déjà dans la boîte aux lettres y reste, et rien n’y a été modifié. Ensuite, choisissez l’application qui la lit.",
+      "changed": "La nouvelle connexion est enregistrée. Rien n’a été modifié dans la boîte aux lettres.",
+      "chooseApp": "Choisir l’application qui la lit"
+    },
+    "stopped": {
+      "title": "{address} ne reçoit plus de courrier",
+      "failing": "Adminium ne peut pas la lire : {why}. Rien n’est perdu : le courrier attend dans la boîte aux lettres jusqu’à ce qu’elle puisse être relue.",
+      "gap": "Personne ne l’a lue depuis plus d’une semaine, et du courrier attend. Récupérez-le, ou repartez de maintenant.",
+      "numbering": "Son serveur de messagerie a renuméroté tous les messages : la lecture s’est arrêtée plutôt que de prendre l’ancien courrier pour du nouveau. Choisissez où la lecture reprend.",
+      "open": "Ouvrir la boîte aux lettres"
+    },
+    "title": "Boîtes aux lettres",
+    "noPermission": {
+      "title": "Seules les personnes qui gèrent les paramètres de ce serveur peuvent gérer les boîtes aux lettres",
+      "body": "Le mot de passe d’une boîte aux lettres est un secret de tout le serveur : en connecter, en modifier ou en retirer une demande ce droit. Adressez-vous à la personne qui gère ce serveur. Votre travail dans vos applications n’est pas affecté."
+    },
+    "subtitle": "Comment le courrier parvient à Adminium. Les applications que vous autorisez lisent à partir d’ici.",
+    "loadFailed": "Impossible de lire les boîtes aux lettres. Rechargez la page.",
+    "connect": "Connecter une boîte aux lettres",
+    "off": "Les boîtes aux lettres sont désactivées sur ce serveur.",
+    "empty": {
+      "title": "Connecter une boîte aux lettres",
+      "body": "Une boîte aux lettres permet au courrier des clients de parvenir à Adminium. Connectez-en une, puis choisissez l’application qui la lit. Adminium ne fait que lire : rien n’est supprimé de la boîte, et le courrier y attend tant qu’Adminium est arrêté.",
+      "imap": "Toute boîte aux lettres avec IMAP : une adresse et son mot de passe."
+    },
+    "fromNow": "Le courrier est lu dès qu’une boîte aux lettres est connectée. Ce qui s’y trouve déjà y reste.",
+    "connected": "Connectée",
+    "straight": "Les réponses envoyées directement depuis une boîte aux lettres, hors d’Adminium, n’apparaissent ni ici ni dans aucune application.",
+    "event": {
+      "done": "Lu par l’application",
+      "waiting": "En attente de l’application",
+      "ignored": "Ignoré par l’application",
+      "failed": "L’application n’a pas pu le lire",
+      "erased": "Effacé"
+    },
+    "day": {
+      "caption": "{count} messages sont arrivés ces dernières 24 heures.",
+      "table": "Messages par heure",
+      "hour": "Heure",
+      "received": "Arrivés",
+      "failed": "Illisibles",
+      "title": "Les dernières 24 heures"
+    },
+    "paused": {
+      "tooMany": "Plus de {max} messages attendent, trop pour les récupérer. Repartez plutôt de maintenant.",
+      "gapTitle": "La lecture s’est arrêtée après une longue pause",
+      "numberingTitle": "Le serveur de messagerie a renuméroté cette boîte aux lettres",
+      "gapBody": "Personne n’a lu cette boîte aux lettres depuis le {at}, soit plus d’une semaine. Le courrier arrivé entre-temps s’y trouve toujours.",
+      "numberingBody": "Chaque message paraît désormais nouveau à Adminium. La lecture s’est arrêtée plutôt que de prendre l’ancien courrier pour du nouveau : rien n’a été lu deux fois.",
+      "count": "{count} messages sont dans la boîte de réception.",
+      "fromNowTitle": "Repartir de maintenant",
+      "fromNowBody": "Ne lire que le courrier qui arrive à partir de maintenant. Ce qui est dans la boîte de réception y reste, sans être lu par aucune application.",
+      "fromNow": "Repartir de maintenant",
+      "bringInTitle": "Le récupérer",
+      "bringInGap": "Lire le courrier arrivé pendant la pause, jusqu’à {max} messages, puis continuer comme avant.",
+      "bringInNumbering": "Relire chaque message de la boîte de réception, jusqu’à {max}. Une application peut voir du courrier qu’elle a déjà lu.",
+      "bringIn": "Récupérer"
+    },
+    "saveFailed": "Impossible d’enregistrer. Réessayez.",
+    "back": "Toutes les boîtes aux lettres",
+    "gone": "Cette boîte aux lettres n’est plus connectée.",
+    "failingSince": "Depuis le {at}. Le courrier attend dans la boîte aux lettres jusqu’à ce qu’elle puisse être relue.",
+    "noReader": "Aucune application ne lit cette boîte aux lettres. Son courrier y reste jusqu’à ce que vous en choisissiez une.",
+    "backpressure": "L’application a beaucoup de courrier à lire. La suite arrive à mesure qu’elle rattrape son retard.",
+    "connection": "Connexion",
+    "recent": {
+      "title": "Ce qui s’est passé",
+      "subtitle": "Les derniers messages et ce qu’ils sont devenus. Le courrier lui-même se trouve dans l’application qui le lit.",
+      "none": "Aucun courrier n’est arrivé depuis la connexion.",
+      "tooLarge": "Plus de 25 Mo : seule son arrivée est conservée"
+    },
+    "reader": {
+      "none": "Pas encore d’application",
+      "title": "Quelle application la lit",
+      "body": "Le courrier adressé à {address} va à l’application choisie. Les autres applications ne peuvent pas le lire.",
+      "noneTitle": "Aucune application pour l’instant",
+      "noneBody": "Gardez-la connectée. Le courrier attend dans la boîte aux lettres jusqu’à ce qu’une application le lise.",
+      "noApps": "Aucune application installée ne lit encore le courrier. Dès qu’une le fera, elle apparaîtra ici.",
+      "save": "Enregistrer"
+    },
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "remove": {
+      "title": "Retirer {address} ?",
+      "stops": "Ce qui s’arrête",
+      "stops1": "Adminium cesse de lire {address} et oublie son mot de passe.",
+      "stops2": "Plus aucun nouveau courrier de cette boîte ne parvient à {app}.",
+      "stays": "Ce qui reste",
+      "stays1": "Chaque message reste dans la boîte aux lettres. Rien n’y est modifié.",
+      "stays2": "Le courrier déjà lu par une application reste dans celle-ci.",
+      "failed": "Impossible de la retirer. Réessayez.",
+      "confirm": "Retirer la boîte aux lettres"
+    },
+    "provider": {
+      "own": "Votre propre serveur",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ Mail",
+      "n163": "163 Mail"
+    },
+    "password": {
+      "app": "Mot de passe d’application",
+      "appSpecific": "Mot de passe pour app",
+      "code": "Code d’autorisation (授权码)",
+      "plain": "Mot de passe",
+      "own": "Mot de passe ou mot de passe d’application"
+    },
+    "help": {
+      "own": {
+        "1": "Utilisez le mot de passe de la boîte aux lettres, ou un mot de passe d’application si votre hébergeur en propose.",
+        "2": "Si le serveur n’est pas le bon, demandez le serveur entrant (IMAP) à la personne qui gère votre messagerie.",
+        "title": "Utiliser votre propre serveur de messagerie"
+      },
+      "google": {
+        "1": "Activez la validation en deux étapes pour le compte.",
+        "2": "Créez un mot de passe d’application dans Compte Google › Sécurité › Mots de passe des applications.",
+        "3": "Collez ici le mot de passe d’application de 16 lettres.",
+        "title": "Google ou Gmail"
+      },
+      "microsoft": {
+        "1": "La plupart des organisations Microsoft 365 ont désactivé la connexion par mot de passe aux boîtes aux lettres.",
+        "2": "Si c’est le cas de la vôtre, ce test est refusé. La connexion avec Microsoft arrivera dans une prochaine version.",
+        "title": "Microsoft 365 ou Outlook.com"
+      },
+      "icloud": {
+        "1": "Connectez-vous sur account.apple.com et ouvrez Connexion et sécurité.",
+        "2": "Choisissez Mots de passe pour app et créez-en un pour Adminium.",
+        "3": "Collez-le ici. Le mot de passe de votre compte Apple ne fonctionnera pas.",
+        "title": "iCloud Mail"
+      },
+      "yahoo": {
+        "1": "Ouvrez Sécurité du compte dans votre compte Yahoo.",
+        "2": "Choisissez Générer un mot de passe d’application et nommez-le Adminium.",
+        "3": "Collez-le ici.",
+        "title": "Yahoo Mail"
+      },
+      "qq": {
+        "1": "Dans QQ Mail, ouvrez Settings › Account.",
+        "2": "Activez le service IMAP/SMTP et générez un code d’autorisation.",
+        "3": "Collez ici le code d’autorisation, pas votre mot de passe QQ.",
+        "title": "QQ Mail"
+      },
+      "n163": {
+        "1": "Dans 163 Mail, ouvrez Settings › POP3/SMTP/IMAP.",
+        "2": "Activez le service IMAP/SMTP et définissez un code d’autorisation.",
+        "3": "Collez ici le code d’autorisation, pas votre mot de passe de connexion.",
+        "title": "163 Mail"
+      }
+    },
+    "step": {
+      "find": "Trouver le serveur",
+      "secure": "Ouvrir une connexion sécurisée",
+      "signIn": "Se connecter",
+      "open": "Ouvrir la boîte de réception",
+      "read": "Lire le message le plus récent"
+    },
+    "failure": {
+      "notFound": "Le serveur de messagerie est introuvable",
+      "networkPolicy": "Ce serveur n’a pas le droit de se connecter à cette adresse",
+      "refused": "Le serveur de messagerie a refusé la connexion",
+      "timeout": "Le serveur de messagerie n’a pas répondu à temps",
+      "tls": "La connexion sécurisée a échoué",
+      "noStarttls": "Le serveur de messagerie ne propose pas de connexion sécurisée sur le port 143",
+      "notImap": "Ce n’est pas un serveur de messagerie IMAP",
+      "loginDisabled": "Le serveur de messagerie n’accepte pas les mots de passe",
+      "auth": "Le serveur a refusé le mot de passe",
+      "noInbox": "Impossible d’ouvrir la boîte de réception",
+      "dropped": "Le serveur de messagerie a fermé la connexion",
+      "numbering": "Le serveur de messagerie a renuméroté la boîte aux lettres"
+    },
+    "advice": {
+      "notFound": "Vérifiez le nom du serveur entrant. Votre hébergeur de messagerie l’indique dans ses paramètres IMAP.",
+      "networkPolicy": "Ce serveur est configuré pour ne se connecter qu’à des adresses publiques, et ce nom mène à une adresse privée ou réservée. Utilisez le nom public du serveur de messagerie, ou adressez-vous à la personne qui gère ce serveur.",
+      "reach": "Vérifiez le serveur et le port : 993 pour TLS, 143 pour STARTTLS. Un pare-feu bloque peut-être la connexion.",
+      "tls": "Le certificat du serveur n’est pas reconnu pour ce nom. Utilisez le nom exact du certificat, souvent celui qu’indique votre hébergeur de messagerie.",
+      "noStarttls": "Adminium ne se connecte jamais sans chiffrement. Utilisez plutôt le port 993.",
+      "notImap": "Quelque chose a répondu sur ce port, mais pas un serveur de messagerie. Vérifiez le serveur entrant et le port.",
+      "appPassword": "Si cette boîte aux lettres utilise la connexion en deux étapes, créez un mot de passe d’application et utilisez-le à la place du mot de passe habituel.",
+      "imapOn": "Vérifiez qu’IMAP est activé pour cette boîte aux lettres dans les paramètres de votre hébergeur de messagerie.",
+      "microsoft": "Microsoft 365 désactive généralement la connexion par mot de passe. La connexion avec Microsoft arrivera dans une prochaine version.",
+      "noInbox": "Le compte s’est connecté mais n’a aucune boîte de réception à lire. Vérifiez qu’il s’agit d’une boîte aux lettres, et non d’un alias.",
+      "dropped": "Réessayez dans une minute. Si cela se reproduit, l’hébergeur de messagerie limite peut-être les connexions."
+    },
+    "health": {
+      "healthy": "En bonne santé",
+      "catchingUp": "Rattrapage en cours",
+      "heldBack": "En attente de l’application",
+      "noApp": "Aucune application ne la lit",
+      "failing": "Ne reçoit pas de courrier",
+      "needsPerson": "Arrêtée : action requise",
+      "off": "Désactivée sur ce serveur"
+    },
+    "wayWho": {
+      "imap": "Toute boîte aux lettres avec IMAP. Fonctionne partout, y compris dans l’application de bureau.",
+      "microsoft": "Microsoft 365 et Outlook.com, sans mot de passe enregistré.",
+      "google": "Organisations Google Workspace. Un compte Gmail personnel peut utiliser Connexion à la boîte.",
+      "resend": "Une nouvelle adresse vers laquelle vous transférez le courrier. Aucune modification DNS."
+    },
+    "wayReason": {
+      "later": "Arrivera dans une prochaine version.",
+      "networkOff": "Indisponible : les fonctions réseau sont désactivées sur ce serveur (ADMINIUM_NETWORK_FEATURES=off).",
+      "trial": "Désactivé sur un serveur d’essai : il ne lit aucune boîte aux lettres.",
+      "hosted": "Désactivé par la personne qui gère ce serveur."
+    },
+    "stepState": {
+      "done": "terminé",
+      "run": "en cours",
+      "fail": "échec",
+      "wait": "non essayé"
+    },
+    "form": {
+      "addressError": "Saisissez une seule adresse e-mail, comme help@example.com.",
+      "hostError": "Indiquez le serveur entrant (IMAP).",
+      "passwordError": "Saisissez le mot de passe.",
+      "taken": "Cette adresse est déjà connectée.",
+      "changed": "Quelqu’un a modifié cette boîte aux lettres entre-temps. Fermez cette fenêtre et rouvrez-la.",
+      "failed": "Impossible de vérifier. Réessayez.",
+      "changeTitle": "Modifier l’accès à {address}",
+      "title": "Connexion à la boîte",
+      "subtitle": "Adminium ne fait que lire. Rien n’est modifié dans la boîte aux lettres.",
+      "address": "Adresse e-mail",
+      "who": "Qui héberge cette boîte aux lettres ?",
+      "whoHelp": "Déduit de l’adresse. Modifiez-le s’il est faux.",
+      "host": "Serveur entrant (IMAP)",
+      "port": "Port",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "La plupart des organisations Microsoft 365 ont désactivé la connexion par mot de passe aux boîtes aux lettres. Si c’est le cas de la vôtre, ce test est refusé.",
+      "username": "Identifiant",
+      "usernameHelp": "Laissez vide pour vous connecter avec l’adresse.",
+      "passwordHelp": "Stocké chiffré sur ce serveur. Il n’est plus jamais affiché après l’enregistrement.",
+      "passwordKeep": "Enregistré, jamais affiché. Laissez vide pour le conserver.",
+      "testing": "Test en cours…",
+      "retry": "Réessayer",
+      "submit": "Tester et enregistrer"
+    },
+    "choose": {
+      "title": "Connecter une boîte aux lettres",
+      "body": "Chaque méthode lit la boîte aux lettres et laisse le courrier où il est. Choisissez celle qui convient à l’hébergement de la boîte.",
+      "label": "Méthode de connexion",
+      "continue": "Continuer"
+    },
+    "done": "Terminé"
   }
 } as const;

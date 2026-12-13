@@ -2942,7 +2942,9 @@ export default {
         "body": "Tento server se k odesílání e-mailů přihlašuje do Microsoft 365 heslem. Microsoft plánuje tento způsob koncem prosince 2026 ve výchozím nastavení vypnout a přesný den zatím neuvedl. Po vypnutí přestane Adminium odesílat e-maily, včetně obnovení hesla a účtenek.",
         "options": "Co můžete udělat už dnes: správce Microsoft 365 může SMTP AUTH pro tuto schránku zatím ponechat zapnuté, nebo můžete v polích níže přejít na jiný poštovní relay. Microsoft uvádí, že konečné datum odstranění oznámí ve druhé polovině roku 2027.",
         "guide": "Jak se připravit"
-      }
+      },
+      "mailboxes": "Toto slouží k odesílání. Příchozí pošta se čte ze schránky.",
+      "mailboxesLink": "Poštovní schránky"
     },
     "identity": {
       "appName": {
@@ -8569,5 +8571,302 @@ export default {
     "app": "{name} nezobrazuje ve svém obchodě žádné vstupní stránky, dokud nebude aktualizována.",
     "copy": "{name} je vaše vlastní kopie: dokud nebude znovu sestavena s novým formátem stránek, nezobrazuje ve svém obchodě žádné vstupní stránky. Požádejte Designer: „Move this copy to the new page format“.",
     "title": "Vstupní stránky v novém formátu"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "Schránky přijímají poštu.",
+      "out": "Odesílání pošty se nastavuje zvlášť.",
+      "link": "Nastavení e-mailu"
+    },
+    "fact": {
+      "last": "Poslední zpráva",
+      "none": "Zatím žádná",
+      "reader": "Čte ji",
+      "since": "Pošta se čte od",
+      "error": "Poslední chyba",
+      "server": "Server příchozí pošty",
+      "username": "Přihlašovací jméno",
+      "password": "Heslo",
+      "passwordSaved": "Uloženo, nikdy se nezobrazí",
+      "checked": "Naposledy zkontrolováno",
+      "never": "Zatím ne"
+    },
+    "way": {
+      "imapLong": "Přihlášení do schránky (IMAP)",
+      "imap": "Přihlášení do schránky",
+      "microsoft": "Přihlásit se přes Microsoft",
+      "google": "Přihlásit se přes Google",
+      "resend": "Adresa Resend"
+    },
+    "action": {
+      "chooseApp": "Vybrat aplikaci",
+      "testFor": "Poslat test na {address}",
+      "test": "Poslat test",
+      "detailsFor": "Podrobnosti o {address}",
+      "details": "Podrobnosti",
+      "removeFor": "Odebrat {address}",
+      "remove": "Odebrat",
+      "change": "Změnit připojení",
+      "reader": "Změnit aplikaci"
+    },
+    "test": {
+      "needsSending": "Nejprve nastavte odesílání v Nastavení e-mailu.",
+      "waiting": "Test odeslán {at}. Čeká se, až dorazí, nejdéle 15 minut.",
+      "passed": "Oba testovací e-maily dorazily. Odpovědi mohou chodit na plus adresu této schránky.",
+      "plusFailed": "Testovací e-mail dorazil, ale ten odeslaný na plus adresu ne. Odpovědi chodí na běžnou adresu.",
+      "notArrived": "Do 15 minut nedorazil žádný testovací e-mail. Ověřte, že pošta odeslaná na tuto adresu se do schránky dostane.",
+      "sent": "Dva testovací e-maily jsou na cestě na {address}. Tato stránka ukáže, kdy dorazí.",
+      "sendingOff": "Tento server zatím neodesílá žádnou poštu. Nejprve nastavte odesílání v Nastavení e-mailu.",
+      "sendFailed": "S poštovním nastavením tohoto serveru se test nepodařilo odeslat. Zkontrolujte ho v Nastavení e-mailu.",
+      "label": "Test",
+      "checking": "Kontroluje se {address} na {host}:{port}. Jen čtení: ve schránce se nic nezmění.",
+      "replied": "{host} odpověděl:",
+      "whatToDo": "Co dělat",
+      "works": "Funguje to. {address} je uložena.",
+      "fromNow": "Od teď se pošta čte. Co už ve schránce je, tam zůstane, a nic se v ní nezměnilo. Dále vyberte, která aplikace ji čte.",
+      "changed": "Nové připojení je uloženo. Ve schránce se nic nezměnilo.",
+      "chooseApp": "Vybrat, která aplikace ji čte"
+    },
+    "stopped": {
+      "title": "Schránka {address} přestala přijímat poštu",
+      "failing": "Adminium ji nemůže číst: {why}. Nic se neztratí: pošta čeká ve schránce, dokud ji nepůjde znovu přečíst.",
+      "gap": "Déle než týden ji nic nečetlo a čeká v ní pošta. Načtěte ji, nebo začněte od teď.",
+      "numbering": "Její poštovní server přečísloval všechny zprávy, proto se čtení zastavilo, aby se stará pošta nebrala jako nová. Vyberte, jak čtení pokračuje.",
+      "open": "Otevřít schránku"
+    },
+    "title": "Poštovní schránky",
+    "noPermission": {
+      "title": "Schránky může spravovat jen ten, kdo spravuje nastavení tohoto serveru",
+      "body": "Heslo ke schránce je tajemstvím celého serveru, takže k připojení, změně nebo odebrání schránky je potřeba toto oprávnění. Obraťte se na toho, kdo tento server provozuje. Vaší práce v aplikacích se to nijak netýká."
+    },
+    "subtitle": "Takto se pošta dostává do Adminia. Aplikace, kterým to povolíte, ji odtud čtou.",
+    "loadFailed": "Schránky se nepodařilo načíst. Načtěte stránku znovu.",
+    "connect": "Připojit schránku",
+    "off": "Schránky jsou na tomto serveru vypnuté.",
+    "empty": {
+      "title": "Připojte poštovní schránku",
+      "body": "Přes schránku se pošta od zákazníků dostává do Adminia. Připojte ji a pak vyberte, která aplikace ji čte. Adminium jen čte: ze schránky se nic nemaže a když je Adminium vypnuté, pošta v ní počká.",
+      "imap": "Jakákoli schránka s IMAP: adresa a její heslo."
+    },
+    "fromNow": "Pošta se čte od okamžiku připojení schránky. Co v ní už je, tam zůstane.",
+    "connected": "Připojeno",
+    "straight": "Odpovědi odeslané přímo ze schránky mimo Adminium se zde ani v žádné aplikaci nezobrazí.",
+    "event": {
+      "done": "Přečteno aplikací",
+      "waiting": "Čeká na aplikaci",
+      "ignored": "Aplikace přeskočila",
+      "failed": "Aplikace ji nemohla přečíst",
+      "erased": "Vymazáno"
+    },
+    "day": {
+      "caption": "Zpráv za posledních 24 hodin: {count}.",
+      "table": "Zprávy po hodinách",
+      "hour": "Hodina",
+      "received": "Přišlo",
+      "failed": "Nešlo přečíst",
+      "title": "Posledních 24 hodin"
+    },
+    "paused": {
+      "tooMany": "Čeká víc zpráv, než je limit {max}, a tolik jich načíst nelze. Začněte raději od teď.",
+      "gapTitle": "Čtení se po dlouhé přestávce zastavilo",
+      "numberingTitle": "Poštovní server tuto schránku přečísloval",
+      "gapBody": "Od {at} tuto schránku déle než týden nic nečetlo. Pošta, která mezitím přišla, v ní stále je.",
+      "numberingBody": "Pro Adminium teď každá zpráva vypadá jako nová. Čtení se zastavilo, aby se stará pošta nebrala jako nová, takže se nic nepřečetlo dvakrát.",
+      "count": "Zpráv ve schránce: {count}.",
+      "fromNowTitle": "Začít od teď",
+      "fromNowBody": "Číst jen poštu, která přijde od teď. Co je ve schránce, tam zůstane a žádná aplikace to nepřečte.",
+      "fromNow": "Začít od teď",
+      "bringInTitle": "Načíst ji",
+      "bringInGap": "Přečíst poštu, která přišla během přestávky, nejvýše {max} zpráv, a pak pokračovat jako dřív.",
+      "bringInNumbering": "Znovu přečíst všechny zprávy ve schránce, nejvýše {max}. Aplikace může dostat poštu, kterou už četla.",
+      "bringIn": "Načíst"
+    },
+    "saveFailed": "Nepodařilo se to uložit. Zkuste to znovu.",
+    "back": "Všechny schránky",
+    "gone": "Tato schránka už není připojená.",
+    "failingSince": "Od {at}. Pošta čeká ve schránce, dokud ji nepůjde znovu přečíst.",
+    "noReader": "Tuto schránku nečte žádná aplikace. Pošta v ní zůstane, dokud nějakou nevyberete.",
+    "backpressure": "Aplikace má hodně pošty ke čtení. Další se načte, jakmile ji dožene.",
+    "connection": "Připojení",
+    "recent": {
+      "title": "Co se stalo",
+      "subtitle": "Nejnovější zprávy a co se s nimi stalo. Samotná pošta je v aplikaci, která ji čte.",
+      "none": "Od připojení nepřišla žádná pošta.",
+      "tooLarge": "Přes 25 MB: uchová se jen to, že přišla"
+    },
+    "reader": {
+      "none": "Zatím žádná aplikace",
+      "title": "Která aplikace ji čte",
+      "body": "Pošta na {address} jde do aplikace, kterou vyberete. Ostatní aplikace ji číst nemohou.",
+      "noneTitle": "Zatím žádná aplikace",
+      "noneBody": "Nechte ji připojenou. Pošta počká ve schránce, dokud ji nějaká aplikace nepřečte.",
+      "noApps": "Poštu zatím nečte žádná nainstalovaná aplikace. Jakmile nějaká bude, objeví se zde.",
+      "save": "Uložit"
+    },
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "remove": {
+      "title": "Odebrat {address}?",
+      "stops": "Co skončí",
+      "stops1": "Adminium přestane číst {address} a zapomene její heslo.",
+      "stops2": "Aplikace {app} z ní nedostane žádnou novou poštu.",
+      "stays": "Co zůstane",
+      "stays1": "Všechny zprávy zůstanou ve schránce. Nic se v ní nezmění.",
+      "stays2": "Pošta, kterou už aplikace přečetla, v té aplikaci zůstane.",
+      "failed": "Nepodařilo se ji odebrat. Zkuste to znovu.",
+      "confirm": "Odebrat schránku"
+    },
+    "provider": {
+      "own": "Vlastní server",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ Mail",
+      "n163": "163 Mail"
+    },
+    "password": {
+      "app": "Heslo aplikace",
+      "appSpecific": "Heslo pro konkrétní aplikaci",
+      "code": "Autorizační kód (授权码)",
+      "plain": "Heslo",
+      "own": "Heslo nebo heslo aplikace"
+    },
+    "help": {
+      "own": {
+        "1": "Použijte heslo ke schránce, nebo heslo aplikace, pokud ho váš poskytovatel nabízí.",
+        "2": "Pokud server nesedí, zeptejte se toho, kdo vám spravuje poštu, na server příchozí pošty (IMAP).",
+        "title": "Vlastní poštovní server"
+      },
+      "google": {
+        "1": "Zapněte pro účet dvoufázové ověření.",
+        "2": "Vytvořte heslo aplikace v Účet Google › Zabezpečení › Hesla aplikací.",
+        "3": "Sem vložte 16místné heslo aplikace.",
+        "title": "Google nebo Gmail"
+      },
+      "microsoft": {
+        "1": "Většina organizací v Microsoft 365 má přihlašování heslem do schránek vypnuté.",
+        "2": "Pokud i ta vaše, test bude odmítnut. Přihlášení přes Microsoft přijde v některé z dalších verzí.",
+        "title": "Microsoft 365 nebo Outlook.com"
+      },
+      "icloud": {
+        "1": "Přihlaste se na account.apple.com a otevřete Přihlašování a zabezpečení.",
+        "2": "Vyberte Hesla pro konkrétní aplikace a vytvořte jedno pro Adminium.",
+        "3": "Vložte ho sem. Heslo k Apple účtu fungovat nebude.",
+        "title": "Pošta iCloud"
+      },
+      "yahoo": {
+        "1": "V účtu Yahoo otevřete Zabezpečení účtu (Account security).",
+        "2": "Vyberte Vygenerovat heslo aplikace (Generate app password) a pojmenujte ho Adminium.",
+        "3": "Vložte ho sem.",
+        "title": "Yahoo Mail"
+      },
+      "qq": {
+        "1": "V QQ Mail otevřete Settings › Account.",
+        "2": "Zapněte službu IMAP/SMTP a vygenerujte autorizační kód.",
+        "3": "Sem vložte autorizační kód, ne heslo ke QQ.",
+        "title": "QQ Mail"
+      },
+      "n163": {
+        "1": "V 163 Mail otevřete Settings › POP3/SMTP/IMAP.",
+        "2": "Zapněte službu IMAP/SMTP a nastavte autorizační kód.",
+        "3": "Sem vložte autorizační kód, ne své přihlašovací heslo.",
+        "title": "163 Mail"
+      }
+    },
+    "step": {
+      "find": "Najít server",
+      "secure": "Navázat zabezpečené připojení",
+      "signIn": "Přihlásit se",
+      "open": "Otevřít doručenou poštu",
+      "read": "Přečíst nejnovější zprávu"
+    },
+    "failure": {
+      "notFound": "Poštovní server se nepodařilo najít",
+      "networkPolicy": "Tento server se k této adrese nesmí připojit",
+      "refused": "Poštovní server odmítl připojení",
+      "timeout": "Poštovní server neodpověděl včas",
+      "tls": "Zabezpečené připojení selhalo",
+      "noStarttls": "Poštovní server nenabízí na portu 143 zabezpečené připojení",
+      "notImap": "Nejde o poštovní server IMAP",
+      "loginDisabled": "Poštovní server nepřijímá hesla",
+      "auth": "Server odmítl heslo",
+      "noInbox": "Doručenou poštu se nepodařilo otevřít",
+      "dropped": "Poštovní server ukončil připojení",
+      "numbering": "Poštovní server schránku přečísloval"
+    },
+    "advice": {
+      "notFound": "Zkontrolujte název serveru příchozí pošty. Váš poskytovatel pošty ho uvádí v nastavení IMAP.",
+      "networkPolicy": "Tento server se smí připojovat jen k veřejným adresám a tento název vede na soukromou nebo vyhrazenou. Použijte veřejný název poštovního serveru, nebo se obraťte na toho, kdo tento server provozuje.",
+      "reach": "Zkontrolujte server a port: 993 pro TLS, 143 pro STARTTLS. Může tomu bránit firewall.",
+      "tls": "Certifikát serveru není pro tento název důvěryhodný. Použijte přesně ten název, pro který certifikát platí, často ten, který uvádí váš poskytovatel pošty.",
+      "noStarttls": "Adminium se nikdy nepřihlašuje bez šifrování. Použijte místo toho port 993.",
+      "notImap": "Na tomto portu něco odpovědělo, ale ne poštovní server. Zkontrolujte server příchozí pošty a port.",
+      "appPassword": "Pokud tato schránka používá dvoufázové přihlášení, vytvořte heslo aplikace a použijte ho místo běžného hesla.",
+      "imapOn": "Ověřte, že má tato schránka v nastavení vašeho poskytovatele pošty zapnutý IMAP.",
+      "microsoft": "Microsoft 365 má přihlašování heslem obvykle vypnuté. Přihlášení přes Microsoft přijde v některé z dalších verzí.",
+      "noInbox": "Účet se přihlásil, ale nemá doručenou poštu ke čtení. Ověřte, že jde o schránku, ne o alias.",
+      "dropped": "Zkuste to znovu za minutu. Pokud se to opakuje, poskytovatel pošty možná omezuje počet připojení."
+    },
+    "health": {
+      "healthy": "V pořádku",
+      "catchingUp": "Dohání",
+      "heldBack": "Čeká na aplikaci",
+      "noApp": "Nečte ji žádná aplikace",
+      "failing": "Nepřijímá poštu",
+      "needsPerson": "Zastaveno: potřebuje vás",
+      "off": "Na tomto serveru vypnuto"
+    },
+    "wayWho": {
+      "imap": "Jakákoli schránka s IMAP. Funguje všude, i v desktopové aplikaci.",
+      "microsoft": "Microsoft 365 a Outlook.com, bez uloženého hesla.",
+      "google": "Organizace v Google Workspace. Osobní Gmail může použít Přihlášení do schránky.",
+      "resend": "Nová adresa, na kterou si poštu přeposíláte. Bez změn v DNS."
+    },
+    "wayReason": {
+      "later": "Přijde v některé z dalších verzí.",
+      "networkOff": "Nedostupné: síťové funkce jsou na tomto serveru vypnuté (ADMINIUM_NETWORK_FEATURES=off).",
+      "trial": "Na zkušebním serveru vypnuto: nečte žádnou schránku.",
+      "hosted": "Vypnul to ten, kdo tento server provozuje."
+    },
+    "stepState": {
+      "done": "hotovo",
+      "run": "probíhá",
+      "fail": "selhalo",
+      "wait": "nezkoušeno"
+    },
+    "form": {
+      "addressError": "Zadejte jednu e-mailovou adresu, třeba help@example.com.",
+      "hostError": "Zadejte server příchozí pošty (IMAP).",
+      "passwordError": "Zadejte heslo.",
+      "taken": "Tato adresa už je připojená.",
+      "changed": "Někdo mezitím tuto schránku změnil. Zavřete to a otevřete znovu.",
+      "failed": "Nepodařilo se to ověřit. Zkuste to znovu.",
+      "changeTitle": "Změnit připojení k {address}",
+      "title": "Přihlášení do schránky",
+      "subtitle": "Adminium jen čte. Ve schránce se nic nezmění.",
+      "address": "E-mailová adresa",
+      "who": "Kdo tuto schránku hostuje?",
+      "whoHelp": "Odhadnuto podle adresy. Pokud nesedí, změňte to.",
+      "host": "Server příchozí pošty (IMAP)",
+      "port": "Port",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "Většina organizací v Microsoft 365 má přihlašování heslem do schránek vypnuté. Pokud i ta vaše, test bude odmítnut.",
+      "username": "Přihlašovací jméno",
+      "usernameHelp": "Ponechte prázdné, chcete-li se přihlásit adresou.",
+      "passwordHelp": "Uloží se šifrovaně na tomto serveru. Po uložení se už nikdy nezobrazí.",
+      "passwordKeep": "Uloženo, nikdy se nezobrazí. Ponechte prázdné, chcete-li ho zachovat.",
+      "testing": "Testuje se…",
+      "retry": "Zkusit znovu",
+      "submit": "Otestovat a uložit"
+    },
+    "choose": {
+      "title": "Připojit schránku",
+      "body": "Každý způsob schránku čte a poštu nechává tam, kde je. Vyberte ten, který odpovídá tomu, kde je schránka hostovaná.",
+      "label": "Způsob připojení",
+      "continue": "Pokračovat"
+    },
+    "done": "Hotovo"
   }
 } as const;

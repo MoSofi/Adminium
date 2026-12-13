@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "Conservation des données",
     "texts": "SMS",
     "legalTexts": "Textes juridiques",
-    "analytics": "Analyses"
+    "analytics": "Analyses",
+    "mailboxes": "Boîtes aux lettres"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "Les réponses automatiques d’un chat sont arrêtées pour la journée",
       "chatWaiting": "Un chat du site attend une personne",
       "chatPaused": "Les nouveaux chats du site ont été mis en pause",
-      "translationsFilled": "Un remplissage avec l’IA est terminé"
+      "translationsFilled": "Un remplissage avec l’IA est terminé",
+      "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier"
     }
   },
   "theme": {

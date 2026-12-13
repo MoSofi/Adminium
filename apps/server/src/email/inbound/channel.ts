@@ -45,6 +45,12 @@ export { MAIL_DOOR_SOURCES, MAIL_INBOUND_CHANNEL } from './names.js';
 
 /** What an event of this channel is, until the reader says more. */
 export const MAIL_EVENT_KIND = 'message';
+/**
+ * A mail larger than a mailbox reads in one piece: only its header block is
+ * stored, as its body, so the reader can say that one came, from whom, and
+ * that it is too large, without a single byte of it being lost silently.
+ */
+export const MAIL_TOO_LARGE_KIND = 'too-large';
 /** The largest request the mail door takes. A service's notice is small: it names the mail, which is then fetched. */
 export const MAIL_DOOR_BODY_LIMIT = 1024 * 1024;
 /** How often a connected mailbox is asked what arrived. */
@@ -90,6 +96,13 @@ export function mailCandidate(input: { providerId: string; raw: Buffer; occurred
   const head = mailHeadOf(input.raw);
   const from = fromAddressOf(head);
   return { providerId: input.providerId, kind: MAIL_EVENT_KIND, subject: from === null ? null : mailSubject(from), body: input.raw, head, occurredAt: input.occurredAt };
+}
+
+/** A mail too large to read: its header block alone, stored as its body ({@link MAIL_TOO_LARGE_KIND}). */
+export function mailTooLargeCandidate(input: { providerId: string; header: Buffer; occurredAt: number | null }): InboundCandidate {
+  const head = mailHeadOf(input.header);
+  const from = fromAddressOf(head);
+  return { providerId: input.providerId, kind: MAIL_TOO_LARGE_KIND, subject: from === null ? null : mailSubject(from), body: input.header, head, occurredAt: input.occurredAt };
 }
 
 export function createMailInboundChannel(deps: MailInboundChannelDeps): MailInboundChannel {

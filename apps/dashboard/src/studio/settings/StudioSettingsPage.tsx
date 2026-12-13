@@ -20,7 +20,7 @@
  * forbidden state for everyone else — so it is hidden from plain admins.
  */
 import { useQuery, useQueryClient, useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { useActivityCount } from '../payments/activityApi.js';
 import { systemInfoQuery } from '../../app/capabilities.js';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -478,6 +478,7 @@ function WorkspaceForm({
   initialMarketing: MarketingSettings;
 }): ReactNode {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const toasts = useAppToasts();
   const [values, setValues] = useState<FormValues>(() =>
     toValues(initial, initialSecurity, initialEmail, initialMarketing),
@@ -1237,6 +1238,13 @@ function WorkspaceForm({
               )}
             </div>
           ) : null}
+          {/* Sending only: mail coming in is read from a mailbox, on a page of its own. */}
+          <p data-part="email-mailboxes" className="mt-4 border-t border-border pt-4 text-caption text-fg-muted">
+            {t('studio:settingsHub.email.mailboxes', 'This is for sending. Mail coming in is read from a mailbox.')}{' '}
+            <Button variant="link" size="sm" onClick={() => void navigate({ to: '/settings/mailboxes' })}>
+              {t('studio:settingsHub.email.mailboxesLink', 'Mailboxes')}
+            </Button>
+          </p>
         </CardBody>
       </Card>
 
@@ -1710,6 +1718,7 @@ export interface StudioSettingsPageProps {
   doNotEmail?: undefined;
   privacy?: undefined;
   texts?: undefined;
+  mailboxes?: undefined;
 }
 
 /** The privacy page: a chunk of its own, loaded from this one's only when it is opened. */
@@ -1727,23 +1736,47 @@ const TextsPageLazy = lazy(async () => {
   return { default: mod.TextsPage };
 });
 
+/** Settings → Mailboxes: a chunk of its own, loaded from this one's only when it is opened. */
+const MailboxesPageLazy = lazy(async () => {
+  const mod = await import('../mailboxes/MailboxesPage.js');
+  return { default: mod.MailboxesPage };
+});
+
+/** `/settings/mailboxes` and `/settings/mailboxes/$id`: the route's id and moves, read here rather than in the entry's route tree. */
+function MailboxesRoute(): ReactNode {
+  const navigate = useNavigate();
+  const { id } = useParams({ strict: false }) as { id?: string };
+  return (
+    <Suspense fallback={null}>
+      <MailboxesPageLazy
+        mailboxId={id}
+        onOpenMailbox={(next) => void (next === null ? navigate({ to: '/settings/mailboxes' }) : navigate({ to: '/settings/mailboxes/$id', params: { id: next } }))}
+        onOpenEmailSettings={() => void navigate({ to: '/studio/settings', hash: 'email' })}
+      />
+    </Suspense>
+  );
+}
+
 /**
  * What the router mounts from this chunk: the hub, or — for `/settings/maps`,
  * with `maps` — the Maps page, or — for `/email-templates/do-not-email`, with
  * `doNotEmail` — the do-not-email list, or — for `/studio/privacy`, with
  * `privacy` — the privacy page (its own chunk, fetched from here), or — for
- * `/studio/texts`, with `texts` — the Texts page (likewise), which
+ * `/studio/texts`, with `texts` — the Texts page (likewise), or — for
+ * `/settings/mailboxes`, with `mailboxes` — Settings → Mailboxes (likewise), which
  * ride in the hub's chunk so that they add no lazy ref of their own to
  * everybody's first load.
  */
 export type StudioSettingsOrMapsProps =
   | StudioSettingsPageProps
-  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined }
-  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined }
-  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined }
-  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined };
+  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined }
+  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined }
+  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined; mailboxes?: undefined }
+  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; mailboxes?: undefined }
+  | { mailboxes: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined };
 
 export function StudioSettingsPage(props: StudioSettingsOrMapsProps): ReactNode {
+  if (props.mailboxes === true) return <MailboxesRoute />;
   if (props.texts === true) {
     return (
       <Suspense fallback={null}>
