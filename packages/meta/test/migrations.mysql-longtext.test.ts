@@ -139,8 +139,8 @@ for (const dialect of TEST_DIALECTS) {
         // record period (0153), the operator's reason on a package review (0156), and a legal text's draft and
         // published body (0161), a landing page's kept version 1 draft and published copy (0162), a banner
         // group's wording snapshot (0168), a day's visitors sketch (0169), and a received mail's file pointer and
-        // sealed head (0176), made `longtext` from the start.
-        expect(columns).toHaveLength(78);
+        // sealed head (0176), and a mailbox's sealed password (0177), made `longtext` from the start.
+        expect(columns).toHaveLength(79);
         expect(columns.filter((c) => c.type !== 'longtext')).toEqual([]);
       }
     });
