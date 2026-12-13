@@ -5531,6 +5531,7 @@ export default {
   },
   "privacy": {
     "erasedPerson": "Vymazaná osoba",
+    "removedAtRequest": "[Odstraněno na žádost zákazníka]",
     "notice": {
       "httpsOnly": "Použijte adresu začínající na https, například https://www.example.com/privacy.",
       "loadFailed": "Nastavení soukromí se nepodařilo načíst. Zkuste to znovu.",

@@ -269,6 +269,9 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
   'GET /desk/:connectionId/:table/queue',
   'GET /desk/:connectionId/:table/me',
   'GET /desk/:connectionId/:table/reports',
+  'GET /desk/:connectionId/:table/customers',
+  'POST /desk/:connectionId/:table/customers/:id/export-notes',
+  'POST /desk/:connectionId/:table/customers/:id/export-facts',
   'POST /desk/:connectionId/:table/tickets/:ticket/reply',
   'POST /desk/:connectionId/:table/tickets/:ticket/notes',
   'POST /desk/:connectionId/:table/tickets/:ticket/state',
@@ -295,6 +298,20 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
   'POST /desk/:connectionId/:table/tickets/:ticket/not-spam',
   'GET /desk/:connectionId/:table/allowed',
   'DELETE /desk/:connectionId/:table/allowed/:held',
+]);
+
+/**
+ * Finding, exporting and erasing one person from a desk's own customer screens, for a role of their app that carries
+ * `privacy:@:people` (the caller asks). Each route asks the privacy action again and narrows it to the installs whose
+ * roles give it, never a staff account's address (`privacy/scope.ts`). The rest of the privacy page stays the dashboard's.
+ */
+const PRIVACY_ROUTES: ReadonlySet<string> = new Set([
+  'POST /privacy/erase/preview',
+  'POST /privacy/erase',
+  'POST /privacy/exports',
+  'GET /privacy/exports',
+  'GET /privacy/exports/:id',
+  'GET /privacy/exports/:id/download',
 ]);
 
 /**
@@ -335,6 +352,8 @@ export function allowedForScreensOnly(
   assistant = false,
   /** Their role holds `texts:@:read` or `texts:@:reply` of one of their apps (the caller asks). */
   textThreads = false,
+  /** A role of their apps carries `privacy:@:people` (the caller asks). */
+  privacy = false,
 ): boolean {
   if (!route.startsWith(`${API}/`)) return true;
   const rest = route.slice(API.length);
@@ -395,6 +414,7 @@ export function allowedForScreensOnly(
   const connectionId = (params as { connectionId?: unknown } | null)?.connectionId;
   if (DESK_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;
   if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
+  if (privacy && PRIVACY_ROUTES.has(`${method} ${rest}`)) return true;
   if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.
   if (rest.startsWith('/public/')) return true;

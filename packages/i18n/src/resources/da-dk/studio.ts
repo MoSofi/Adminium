@@ -5531,6 +5531,7 @@ export default {
   },
   "privacy": {
     "erasedPerson": "Slettet person",
+    "removedAtRequest": "[Fjernet efter kundens ønske]",
     "notice": {
       "httpsOnly": "Brug en adresse, der starter med https, f.eks. https://www.example.com/privacy.",
       "loadFailed": "Privatlivsindstillingerne kunne ikke indlæses. Prøv igen.",

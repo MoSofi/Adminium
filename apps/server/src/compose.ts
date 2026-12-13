@@ -134,6 +134,8 @@ import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/ind
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
 import { createDeskCustomerDoor } from './desk/customer.js';
 import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
+import { createDeskErasure } from './desk/erase.js';
+import { createDeskExport } from './desk/export.js';
 import { createDeskEraseLinks } from './desk/erase-links.js';
 import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
@@ -216,6 +218,9 @@ import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.j
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
 import { erasePerson, type EraseScope } from './privacy/erase.js';
+import { registerEraseAgainJob } from './privacy/erase-again.js';
+import { privacyScopeOf } from './privacy/scope.js';
+import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
 import { objectDoorRoutes } from './routes/mail-door/object.js';
 import { landingPagesTable } from './landing/seal.js';
 import { createLandingEndings } from './landing/ending.js';
@@ -1182,7 +1187,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // Their app's conversations, when their role was given its `texts:@:read` or `texts:@:reply`.
     const theirApps = set.screensOnly;
     const textThreads = route.startsWith('/api/v1/texts/threads') && [...textAppGrants(set.grants).keys()].some((key) => theirApps.includes(splitInstallKey(key).key));
-    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant, textThreads)) return;
+    // Finding, exporting and erasing a desk's customer, when a role of their app carries `privacy:@:people`.
+    const privacy = route.startsWith('/api/v1/privacy/') && (await privacyScopeOf(meta, request.user.id)) !== null;
+    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant, textThreads, privacy)) return;
     throw screensOnlyError(settings, set.screensOnly, request);
   });
 
@@ -2496,6 +2503,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const deskHelp = createDeskHelp({ meta });
   // An erased person's tickets: their links end for good.
   const deskEraseLinks = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), links: deskMail.links });
+  // An erased person's tickets, addresses and held mail on every desk in scope; the mail a connected mailbox keeps is said to stay.
+  // A person's support requests in their download, and the notes a person may hold back from it.
+  const deskExport = createDeskExport({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), keys: deskMail.keys, storage });
+  const deskErasure = createDeskErasure({
+    meta,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    target: (readerKey) => deskMail.target(readerKey),
+    keys: deskMail.keys,
+    mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
+    erasedName: () => erasedNameOf(meta),
+    marker: () => removedAtRequestOf(meta),
+  });
   // The guests' requests nobody confirmed in time closed, on every desk, a quarter of an hour at a time: a timed move
   // cannot do it, since only the desk writes a ticket.
   jobs.registry.registerJobHandler(
@@ -2673,7 +2692,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   }
   // A person's data downloaded for them ("Download everything"): written by a job, deleted once its time is up.
   // "Download everything": their reviews among their data too.
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport });
+  // An erasure that reached a desk, once more a quarter of an hour on, as the first: silent, and audited.
+  registerEraseAgainJob(jobs.registry, {
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    erase: (address, scope) =>
+      erasePerson(
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure },
+        address,
+        scope,
+      ),
+  });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -3354,7 +3384,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
-      await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
@@ -3833,6 +3863,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
           // …and ends their tickets' links for good.
           deskLinks: deskEraseLinks,
+          // …and their tickets' words, their addresses and the mail held from them.
+          desk: deskErasure,
+          // A download may hold back notes on their tickets, once a person has read them.
+          deskExport,
           // A phone number's text records, for an erasure.
           texts: sms.erasure,
           // …and the mail a person sent in, by their address.
@@ -5143,6 +5177,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
         deskLinks: deskEraseLinks,
+        desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
       },

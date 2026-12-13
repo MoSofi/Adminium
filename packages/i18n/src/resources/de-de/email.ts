@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "Verfehlt bald sein Ziel",
       "privacy": "Datenschutzanfrage gefährdet",
       "mailbox": "Postfach holt keine Mails ab",
-      "held": "Für eine Person zurückgehaltene Mail"
+      "held": "Für eine Person zurückgehaltene Mail",
+      "unstarted": "Bestätigt, nicht begonnen"
     }
   },
   "leaveWeekly": {

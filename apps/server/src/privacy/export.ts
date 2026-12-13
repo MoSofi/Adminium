@@ -46,6 +46,8 @@ import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { TextExport } from '../sms/export.js';
+import type { DeskExport } from '../desk/export.js';
+import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress } from './scope.js';
@@ -53,6 +55,8 @@ import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonF
 import { plainValue } from './values.js';
 
 export const PRIVACY_EXPORT_KIND = 'privacy.export';
+/** The most notes one download may hold back. */
+export const DESK_WITHHOLD_MAX = 2000;
 
 export const privacyExportPayloadSchema = z.object({
   exportId: z.string().min(1),
@@ -62,6 +66,8 @@ export const privacyExportPayloadSchema = z.object({
   address: z.string().min(1),
   /** A staff person asked for by their account: its id, as kept (the sealed subject is read in lower case). */
   user: z.string().min(1).max(64).optional(),
+  /** A support desk's notes on their tickets a person read and held back (`desk/export.ts`). */
+  withhold: z.array(z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(64) }).strict()).max(DESK_WITHHOLD_MAX).optional(),
 });
 export type PrivacyExportPayload = z.infer<typeof privacyExportPayloadSchema>;
 
@@ -85,9 +91,10 @@ export interface ExtraFile {
   rows: Record<string, unknown>[];
 }
 
-/** The .zip of a person's data: a JSON and a CSV file per source with something in it. */
-export function personZip(found: PersonFound, at: number, extra: readonly ExtraFile[] = []): Uint8Array {
+/** The .zip of a person's data: a JSON and a CSV file per source with something in it, and the files of theirs it holds. */
+export function personZip(found: PersonFound, at: number, extra: readonly ExtraFile[] = [], attachments: readonly { path: string; bytes: Uint8Array }[] = []): Uint8Array {
   const files: Zippable = {};
+  for (const one of attachments) files[one.path] = one.bytes;
   const all: { id: string; rows: Record<string, unknown>[]; csvRows?: Record<string, unknown>[] | undefined }[] = [...found.sources, ...extra];
   for (const source of all) {
     if (source.rows.length === 0) continue;
@@ -108,6 +115,10 @@ function rowsFoundBy(rows: PersonRows): ExtraFile[] {
       .map((source) => ({ id: source.id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase(), rows: source.rows.map((row) => Object.fromEntries(Object.entries(row.before).map(([column, value]) => [column, plainValue(value)]))) })),
   );
 }
+
+/** Every row the search found, as it was: what a desk reads their tickets from. */
+export const foundRowsOf = (rows: PersonRows): DeskPersonRow[] =>
+  rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key, before: row.before }))));
 
 /** The rows of read-logged tables among those a number was found on: written to the read log before the file exists, as an address's are. */
 function loggedRowsBy(rows: PersonRows): PersonFound['loggedRows'] {
@@ -157,6 +168,8 @@ export interface PrivacyExportDeps extends PrivacyFindDeps {
   secret: string;
   /** A person's text records (`sms/export.ts`); none are written without it. */
   texts?: TextExport | undefined;
+  /** A person's support requests on a desk (`desk/export.ts`); none are written without it. */
+  desk?: Pick<DeskExport, 'filesFor'> | undefined;
   now?: () => number;
 }
 
@@ -204,6 +217,14 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       found = { address: '', person: null, sources: [], lawLinked: [], loggedRows: loggedRowsBy(rows), parcelRows: [] };
       extra.push(...rowsFoundBy(rows));
     }
+    // Their support requests: found by their rows and their address, less the notes held back.
+    const attachments: { path: string; bytes: Uint8Array }[] = [];
+    if (deps.desk !== undefined && staffId === null && phone === null) {
+      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      const desk = await deps.desk.filesFor({ address: searchAddress(subject), byAddress: true, apps: scope.apps, rows: foundRowsOf(rows) }, payload.withhold ?? []);
+      extra.push(...desk.extra);
+      attachments.push(...desk.attachments);
+    }
     if (deps.texts !== undefined) {
       rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
       const targets = [...(phone === null ? [] : [{ phone, person: null }]), ...textTargets(rows)];
@@ -219,7 +240,7 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       ];
       for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), at);
     }
-    const bytes = Buffer.from(personZip(found, at, extra));
+    const bytes = Buffer.from(personZip(found, at, extra, attachments));
     const fileId = newId('file');
     const filename = `person-data-${new Date(at).toISOString().slice(0, 10)}.zip`;
     const stored = await deps.storage.write({ id: fileId, kind: 'export', filename, mime: 'application/zip', bytes });

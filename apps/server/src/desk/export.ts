@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A PERSON'S SUPPORT REQUESTS IN THEIR DOWNLOAD. On every desk of an app in
+ * scope, their tickets (`person.ts`) go into the privacy export's zip:
+ *
+ *   desk-tickets       code, subject, state, how it came in, when
+ *   desk-messages      both sides: theirs, and staff's with the writer's name
+ *   desk-files         each file on a message, by name, and its bytes under
+ *                      `desk-files/` (a file past the size cap is named only)
+ *   desk-ratings       the score and the comment they gave
+ *   desk-chat-lines    the chat copied onto a ticket
+ *   desk-notes         staff's internal notes on them, less the ones a person
+ *                      held back after reading them (`withhold`)
+ *   desk-addresses     the addresses the desk keeps for them
+ *
+ * Notes are staff's words about the person: the law may let some be held back
+ * (another person's data, a legal claim), so the desk's export screen shows
+ * them first (`notesOn`) and the request names the ones to leave out. A note
+ * named that is not one of theirs is refused (`notTheirs`), so a request can
+ * never be used to learn what is on someone else's ticket.
+ */
+import { filesRepo, type MetaDb } from '@adminium/meta';
+
+import type { Row } from '../crud/mask.js';
+import type { FileStore } from '../files/store.js';
+import { plainValue } from '../privacy/values.js';
+import { textOf } from './door-rows.js';
+import { createDeskPersonFinder, type DeskPerson, type DeskPersonDeps, type DeskPersonFinder, type DeskPersonInput, type DeskPlace } from './person.js';
+
+/** A row of the download that is no source of the search: as `privacy/export.ts` writes one. */
+export interface DeskExportFile {
+  id: string;
+  rows: Record<string, unknown>[];
+}
+
+/** A note to leave out of the download, by its row. */
+export interface WithheldNote {
+  connectionId: string;
+  table: string;
+  key: string;
+}
+
+/** One note on their tickets, as the review step shows it. */
+export interface DeskExportNote {
+  id: string;
+  code: string | null;
+  createdAt: string | null;
+  author: string | null;
+  /** Its first 200 characters. */
+  text: string;
+}
+
+/** What the download will hold of them on this desk, counted for the export screen. */
+export interface DeskExportFacts {
+  addresses: number;
+  requests: number;
+  messages: number;
+  files: number;
+  ratings: number;
+  /** Their newest request on a privacy topic, and when the answer is due (a calendar month on). */
+  asked: { code: string | null; receivedAt: string; dueAt: string } | null;
+}
+
+export interface DeskExport {
+  finder: DeskPersonFinder;
+  /** The download's desk files, and the bytes of the files on their tickets. */
+  filesFor(input: DeskPersonInput, withhold: readonly WithheldNote[]): Promise<{ extra: DeskExportFile[]; attachments: { path: string; bytes: Uint8Array }[] }>;
+  /** The named rows that are not a note on one of their tickets, on a desk in scope. */
+  notTheirs(input: DeskPersonInput, withhold: readonly WithheldNote[]): Promise<WithheldNote[]>;
+  notesOn(person: DeskPerson): Promise<DeskExportNote[]>;
+  factsOn(person: DeskPerson): Promise<DeskExportFacts>;
+}
+
+export interface DeskExportDeps extends DeskPersonDeps {
+  meta: MetaDb;
+  storage?: Pick<FileStore, 'read'> | undefined;
+}
+
+/** A file over this is named in the download, and its bytes left out. */
+export const DESK_EXPORT_FILE_MAX = 25 * 1024 * 1024;
+/** Past this many bytes of files in one download, the rest are named only. */
+export const DESK_EXPORT_FILES_MAX = 200 * 1024 * 1024;
+const NOTE_PREVIEW = 200;
+
+/** A moment as ISO text, or null. */
+const isoOf = (value: unknown): string | null => {
+  const plain = plainValue(value);
+  if (plain === null || plain === undefined || plain === '') return null;
+  const at = new Date(String(plain));
+  return Number.isNaN(at.getTime()) ? String(plain) : at.toISOString();
+};
+
+/** One calendar month on, the day held to the month's end (31 January → 28 or 29 February): when a request's answer is due. */
+export function monthAfter(iso: string): string {
+  const at = new Date(iso);
+  const last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 2, 0)).getUTCDate();
+  const due = new Date(at);
+  due.setUTCDate(1);
+  due.setUTCMonth(at.getUTCMonth() + 1);
+  due.setUTCDate(Math.min(at.getUTCDate(), last));
+  return due.toISOString();
+}
+
+const noteKey = (one: WithheldNote): string => `${one.connectionId}\n${one.table}\n${one.key}`;
+const safeName = (name: string): string => name.replace(/[^\p{L}\p{N}._ -]+/gu, '_').slice(0, 120) || 'file';
+
+async function bytesOf(stream: AsyncIterable<unknown>): Promise<Uint8Array> {
+  const parts: Buffer[] = [];
+  for await (const part of stream) parts.push(Buffer.isBuffer(part) ? part : Buffer.from(part as Uint8Array));
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+export function createDeskExport(deps: DeskExportDeps): DeskExport {
+  const finder = createDeskPersonFinder(deps);
+  const { rowsIn } = finder;
+
+  async function namesOf(place: DeskPlace, ids: readonly (string | null)[]): Promise<Map<string, string | null>> {
+    const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+    return new Map((await rowsIn(place, 'agents', 'id', wanted)).map((row) => [String(row['id']), textOf(row['name'])]));
+  }
+
+  const ticketIds = (person: DeskPerson): string[] => person.tickets.map((row) => String(row['id']));
+  const codes = (person: DeskPerson): Map<string, string | null> => new Map(person.tickets.map((row) => [String(row['id']), textOf(row['code'])]));
+  const notesOf = (person: DeskPerson): Promise<Row[]> => rowsIn(person.place, 'notes', 'ticket_id', ticketIds(person));
+
+  return {
+    finder,
+
+    async filesFor(input, withhold) {
+      const people = (await finder.find(input)).filter((person) => person.tickets.length > 0 || person.customers.length > 0);
+      const held = new Set(withhold.map(noteKey));
+      const extra: DeskExportFile[] = [];
+      const attachments: { path: string; bytes: Uint8Array }[] = [];
+      let bytes = 0;
+      for (const [index, person] of people.entries()) {
+        const { place } = person;
+        const id = (name: string): string => (people.length === 1 ? `desk-${name}` : `desk-${String(index + 1)}-${name}`);
+        const code = codes(person);
+        const ticket = (row: Row): string | null => code.get(String(row['ticket_id'])) ?? null;
+        extra.push({
+          id: id('tickets'),
+          rows: person.tickets.map((row) => ({ code: textOf(row['code']), subject: textOf(row['subject']), state: textOf(row['state']), source: textOf(row['source']), createdAt: isoOf(row['created_at']) })),
+        });
+        const messages = await rowsIn(place, 'messages', 'ticket_id', ticketIds(person));
+        const notes = (await notesOf(person)).filter((row) => !held.has(noteKey({ connectionId: place.target.connectionId, table: place.table('notes') ?? '', key: String(row['id']) })));
+        const authors = await namesOf(place, [...messages, ...notes].map((row) => textOf(row['author_id'])));
+        extra.push({
+          id: id('messages'),
+          rows: messages.map((row) => ({ ticket: ticket(row), side: textOf(row['side']), author: row['side'] === 'customer' ? null : (authors.get(String(row['author_id'])) ?? null), body: textOf(row['body']), createdAt: isoOf(row['created_at']) })),
+        });
+        extra.push({ id: id('notes'), rows: notes.map((row) => ({ ticket: ticket(row), author: authors.get(String(row['author_id'])) ?? null, body: textOf(row['body']), createdAt: isoOf(row['created_at']) })) });
+        const fileRows: Record<string, unknown>[] = [];
+        for (const row of await rowsIn(place, 'files', 'ticket_id', ticketIds(person))) {
+          const name = textOf(row['name']) ?? 'file';
+          let path: string | null = null;
+          const fileId = textOf(row['file_id']);
+          const stored = fileId === null || deps.storage === undefined ? null : await filesRepo(deps.meta).findById(fileId);
+          if (stored !== null && deps.storage !== undefined && stored.sizeBytes <= DESK_EXPORT_FILE_MAX && bytes + stored.sizeBytes <= DESK_EXPORT_FILES_MAX) {
+            try {
+              const data = await bytesOf(await deps.storage.read(stored));
+              path = `${id('files')}/${safeName(ticket(row) ?? 'ticket')}/${String(row['id'])}-${safeName(name)}`;
+              attachments.push({ path, bytes: data });
+              bytes += data.byteLength;
+            } catch {
+              path = null;
+            }
+          }
+          fileRows.push({ ticket: ticket(row), name, type: textOf(row['type']), size: plainValue(row['size']) ?? null, createdAt: isoOf(row['created_at']), file: path });
+        }
+        extra.push({ id: id('files'), rows: fileRows });
+        const ratings = await rowsIn(place, 'ratings', 'ticket_id', ticketIds(person));
+        extra.push({ id: id('ratings'), rows: ratings.map((row) => ({ ticket: ticket(row), score: textOf(row['score']), comment: textOf(row['comment']), answeredAt: isoOf(row['answered_at']) })) });
+        const lines = await rowsIn(place, 'chatLines', 'ticket_id', ticketIds(person));
+        extra.push({ id: id('chat-lines'), rows: lines.map((row) => ({ ticket: ticket(row), side: textOf(row['side']), body: textOf(row['body']), at: isoOf(row['at']) })) });
+        const addresses = await finder.byAddress(place, 'emails', person.person.addresses, person.addressKeys);
+        const ofCustomers = await rowsIn(place, 'emails', 'customer_id', person.customers);
+        const seen = new Set<string>();
+        extra.push({
+          id: id('addresses'),
+          rows: [...ofCustomers, ...addresses]
+            .filter((row) => !seen.has(String(row['id'])) && seen.add(String(row['id'])) !== undefined)
+            .map((row) => ({ address: textOf(row['address']), state: textOf(row['state']), confirmedAt: isoOf(row['confirmed_at']) })),
+        });
+      }
+      return { extra, attachments };
+    },
+
+    async notTheirs(input, withhold) {
+      if (withhold.length === 0) return [];
+      const theirs = new Set<string>();
+      for (const person of await finder.find(input)) {
+        const table = person.place.table('notes');
+        if (table === null) continue;
+        for (const row of await notesOf(person)) theirs.add(noteKey({ connectionId: person.place.target.connectionId, table, key: String(row['id']) }));
+      }
+      return withhold.filter((one) => !theirs.has(noteKey(one)));
+    },
+
+    async notesOn(person) {
+      const code = codes(person);
+      const notes = await notesOf(person);
+      const authors = await namesOf(person.place, notes.map((row) => textOf(row['author_id'])));
+      return notes
+        .map((row) => ({ id: String(row['id']), code: code.get(String(row['ticket_id'])) ?? null, createdAt: isoOf(row['created_at']), author: authors.get(String(row['author_id'])) ?? null, text: (textOf(row['body']) ?? '').slice(0, NOTE_PREVIEW) }))
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id, 'en', { numeric: true }));
+    },
+
+    async factsOn(person) {
+      const { place } = person;
+      const open = person.tickets.filter((row) => textOf(row['merged_into']) === null);
+      const ids = ticketIds(person);
+      const [messages, files, ratings] = await Promise.all([rowsIn(place, 'messages', 'ticket_id', ids), rowsIn(place, 'files', 'ticket_id', ids), rowsIn(place, 'ratings', 'ticket_id', ids)]);
+      const addresses = new Set(person.person.addresses);
+      // Their newest request on a privacy topic.
+      const topics = await rowsIn(place, 'topics', 'id', [...new Set(open.map((row) => textOf(row['topic_id'])).filter((id): id is string => id !== null))]);
+      const privacy = new Set(topics.filter((row) => row['kind'] === 'privacy').map((row) => String(row['id'])));
+      const asked = open
+        .filter((row) => privacy.has(String(row['topic_id'])) && isoOf(row['created_at']) !== null)
+        .sort((a, b) => isoOf(b['created_at'])!.localeCompare(isoOf(a['created_at'])!))[0];
+      const receivedAt = asked === undefined ? null : isoOf(asked['created_at'])!;
+      return {
+        addresses: addresses.size,
+        requests: open.length,
+        messages: messages.length,
+        files: files.length,
+        ratings: ratings.length,
+        asked: asked === undefined || receivedAt === null ? null : { code: textOf(asked['code']), receivedAt, dueAt: monthAfter(receivedAt) },
+      };
+    },
+  };
+}

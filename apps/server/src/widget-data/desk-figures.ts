@@ -16,7 +16,7 @@ import type { Dialect } from '@adminium/engine';
 import type { QueryDescriptor } from '@adminium/engine/config';
 import { deskCore } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 import type { TableDeskRule } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
@@ -26,7 +26,8 @@ import type { RowLimitContext } from '../crud/row-limit.js';
 import { rowTestOf } from '../crud/row-limit-context.js';
 import { deskFacts, deskTopicNames, reachesEveryTicket, type DeskFactsPlace } from '../desk/figures.js';
 import { calendarOf, readRounds, type DeskClockPlace } from '../desk/clocks.js';
-import { readDeskQueue } from '../desk/queue.js';
+import { DESK_DONE_STATES, readDeskQueue } from '../desk/queue.js';
+import { readInstant } from '../crud/moments.js';
 import { createMailboxStore } from '../email/mailbox/store.js';
 import { mailboxView } from '../email/mailbox/service.js';
 import { ValidationFailedError } from '../errors.js';
@@ -58,7 +59,11 @@ export type DeskNeedsYouLine =
   | { kind: 'at-risk'; id: string; code: string | null; subject: string | null; dueAt: string | null }
   | { kind: 'privacy'; id: string; code: string | null; subject: string | null; dueAt: string | null }
   | { kind: 'mailbox'; id: string; address: string; health: string }
-  | { kind: 'held'; count: number };
+  | { kind: 'held'; count: number }
+  | { kind: 'unstarted'; count: number };
+
+/** A confirmed request nobody has started this long after it came in is listed: before that, the desk's routing may still take it. */
+export const DESK_UNSTARTED_AFTER_MS = 10 * 60 * 1000;
 
 export type ShapedDeskFigures =
   | { shape: 'single-metric'; value: number | null; asOf: string }
@@ -68,7 +73,7 @@ export type ShapedDeskFigures =
   | { shape: 'record-list'; rows: DeskNeedsYouLine[]; columns: ColumnMeta[]; total: number; badge: number; asOf: string };
 
 /** Each Needs you line's word. */
-const NEEDS_YOU_WORDS: Readonly<Record<DeskNeedsYouLine['kind'], string>> = { 'at-risk': 'atRisk', privacy: 'privacy', mailbox: 'mailbox', held: 'held' };
+const NEEDS_YOU_WORDS: Readonly<Record<DeskNeedsYouLine['kind'], string>> = { 'at-risk': 'atRisk', privacy: 'privacy', mailbox: 'mailbox', held: 'held', unstarted: 'unstarted' };
 
 const number = (name: string): ColumnMeta => ({ name, logicalType: 'decimal', nullable: true, isPrimaryKey: false });
 
@@ -152,8 +157,11 @@ export async function answerDeskFigures(input: DeskFiguresInput): Promise<Shaped
 /**
  * What waits for the desk: the two at-risk tickets due soonest, every
  * at-risk data-protection request, each mailbox that stopped bringing mail
- * in, and the mail held for a person when there is any. By when each is
- * due, then the rest.
+ * in, the mail held for a person when there is any, and the confirmed
+ * requests nobody has started: no clock, nobody on them, in for more than
+ * ten minutes (a guest who confirmed their address after the desk's routing
+ * ran). Opening one and replying or assigning starts it as usual. By when
+ * each is due, then the rest.
  */
 async function needsYou(input: DeskFiguresInput, place: DeskFactsPlace, rule: TableDeskRule, atRisk: Awaited<ReturnType<typeof readDeskQueue>>): Promise<DeskNeedsYouLine[]> {
   const clockPlace: DeskClockPlace = { view: input.view, rule, db: input.db, dialect: input.dialect };
@@ -182,7 +190,28 @@ async function needsYou(input: DeskFiguresInput, place: DeskFactsPlace, rule: Ta
     .map((one): DeskNeedsYouLine => ({ kind: 'mailbox', id: one.row.id, address: one.row.address, health: one.health }));
   const held = ((await input.db.selectFrom(rule.tables.held as never).select((eb) => eb.fn.countAll().as('n') as never).where('decided_at' as never, 'is', null as never).execute()) as Row[])[0]?.['n'];
   const count = Number(typeof held === 'bigint' ? Number(held) : (held ?? 0));
-  return [...dated, ...mailboxes, ...(count > 0 ? [{ kind: 'held' as const, count }] : [])];
+  const unstarted = await unstartedCount(input, place, rule);
+  return [...dated, ...mailboxes, ...(count > 0 ? [{ kind: 'held' as const, count }] : []), ...(unstarted > 0 ? [{ kind: 'unstarted' as const, count: unstarted }] : [])];
+}
+
+/** The confirmed requests nobody has started (see {@link needsYou}). */
+async function unstartedCount(input: DeskFiguresInput, place: DeskFactsPlace, rule: TableDeskRule): Promise<number> {
+  const { db, dialect } = input;
+  const text = (ref: string) => (dialect === 'mysql' ? sql`cast(${sql.ref(ref)} as char)` : sql`cast(${sql.ref(ref)} as text)`);
+  const rows = (await db
+    .selectFrom(`${place.table.id} as t` as never)
+    .select(['t.created_at as created'] as never)
+    .where(
+      sql`t.address_state = 'confirmed' and t.assignee_id is null and t.merged_into is null and t.spam_at is null and t.unconfirmed_until is null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))` as never,
+    )
+    .where(({ not, exists, selectFrom }) => not(exists(selectFrom(`${rule.tables.clocks} as c` as never).select(sql`1`.as('one') as never).where(sql`${text('c.ticket_id')} = ${text('t.id')}` as never))) as never)
+    .limit(10_000)
+    .execute()) as Row[];
+  const before = input.now - DESK_UNSTARTED_AFTER_MS;
+  return rows.filter((row) => {
+    const at = readInstant(row['created']);
+    return at !== null && at.getTime() <= before;
+  }).length;
 }
 
 /** When a figure's answer is no longer right: a write to the tickets, their clocks, ratings or held mail. */

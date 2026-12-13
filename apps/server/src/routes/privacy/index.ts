@@ -92,14 +92,17 @@ import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privac
 import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, type EraseDeps } from '../../privacy/erase.js';
 import { peopleFoundNotice } from '../../leads/notice.js';
 import type { AnswerFilesRemover } from '../../forms/answers.js';
-import { countsOf, PHONE_SUBJECT, PRIVACY_EXPORT_KIND, personHash } from '../../privacy/export.js';
+import type { DeskExport } from '../../desk/export.js';
+import { countsOf, foundRowsOf, PHONE_SUBJECT, PRIVACY_EXPORT_KIND, personHash } from '../../privacy/export.js';
 import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING_ROWS, keepingRows, receivedMailKeeping, shippingLabelsKeeping } from '../../privacy/keeping.js';
 import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
+import { queueEraseAgain, reachedADesk } from '../../privacy/erase-again.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
 import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
-import { findPerson, searchAddress, type PersonFound } from '../../privacy/sources.js';
+import { findPersonRows } from '../../privacy/erase-rows.js';
+import { erasedNameOf, findPerson, searchAddress, type PersonFound } from '../../privacy/sources.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
 import { whatStays } from '../../privacy/what-stays.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -119,6 +122,7 @@ import {
   postalAddressBody,
   postalAddressReply,
   privacyAddressBody,
+  privacyExportBody,
   privacyExportCreateReply,
   privacyExportListReply,
   privacyExportParams,
@@ -162,6 +166,9 @@ export interface PrivacyRoutesDeps {
   /** The calendar sync, told of what an erasure wrote. */
   calendars?: EraseDeps['calendars'];
   deskLinks?: EraseDeps['deskLinks'];
+  desk?: EraseDeps['desk'];
+  /** A desk's notes a download may hold back (`desk/export.ts`). */
+  deskExport?: Pick<DeskExport, 'notTheirs'>;
   /** A phone number's text records, for an erasure (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
   /** The mail they sent in, for an erasure (`email/inbound/erasure.ts`). */
@@ -196,7 +203,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, texts: deps.texts, mailIn: deps.mailIn };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {
@@ -485,15 +492,22 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     // ── "Download everything" ───────────────────────────────────────────────
     app.post(
       '/privacy/exports',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: privacyAddressBody, response: { 202: privacyExportCreateReply } } },
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: privacyExportBody, response: { 202: privacyExportCreateReply } } },
       async (request, reply) => {
         const userId = personOf(request);
         const address = searchAddress(request.body.address);
-        await scopeFor(request, address);
+        const scope = await scopeFor(request, address);
+        // Notes held back after a person read them: each must be a note on one of their tickets, on a desk in scope.
+        const withhold = request.body.withhold ?? [];
+        if (withhold.length > 0) {
+          const rows = await unlocked(async () => foundRowsOf(await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now: () => app.rbac.now() }, address, scope.apps)));
+          const strangers = deps.deskExport === undefined ? withhold : await deps.deskExport.notTheirs({ address, byAddress: true, apps: scope.apps, rows }, withhold);
+          if (strangers.length > 0) throw new ValidationFailedError('Only notes on this person\'s own requests can be held back.', { reason: 'DESK_WITHHOLD_NOT_THEIRS', count: strangers.length });
+        }
         const hash = await hashOf(address);
         const row = await exports.create({ requestedBy: userId, address: hash }, app.rbac.now());
-        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, address) }, maxAttempts: 1 });
-        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, address: hash } } });
+        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, address), ...(withhold.length === 0 ? {} : { withhold }) }, maxAttempts: 1 });
+        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, address: hash, ...(withhold.length === 0 ? {} : { withheld: withhold.length }) } } });
         return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
       },
     );
@@ -557,6 +571,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         // Typed again, as the dialog asks: the same address, any case. The refusal never repeats it.
         if (normaliseAddress(request.body.confirm) !== address) throw new ConflictError('Type the address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
         const result = await unlocked(() => erasePerson(eraseDeps, address, { apps: scope.apps, by: userId }));
+        // A desk writes all the time: what of theirs a write in flight left goes in a second run, a quarter of an hour on.
+        if (reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, address, { apps: scope.apps, by: userId });
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase',

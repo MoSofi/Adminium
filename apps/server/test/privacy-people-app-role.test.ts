@@ -21,6 +21,7 @@ import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { deskManifest, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import { roleIssues } from '../src/apps/manifest-roles.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
@@ -253,5 +254,9 @@ describe('who may carry privacy:@:people', () => {
     ]);
     const addOn = { ...ledgerKitManifest(), roles: [{ key: 'manager', name: 'Manager', permissions: ['privacy:@:people'] }] };
     expect(roleIssues(addOn as never).map((issue) => issue.message)).toEqual(['The role "manager": "privacy:@:people" is given by an app\'s role, never an add-on\'s.']);
+  });
+  it('a screens-only role of an app with a desk carries it: the desk\'s customer screens ask the same privacy routes', () => {
+    const desk = deskManifest({ roles: [{ ...STAFF_ROLE, key: 'desk-admin', name: 'Desk admin', screensOnly: true, permissions: [...STAFF_ROLE.permissions, 'app:@:staff', 'privacy:@:people'] }] });
+    expect(roleIssues(desk as never)).toEqual([]);
   });
 });

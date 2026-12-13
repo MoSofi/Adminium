@@ -240,6 +240,9 @@ export function plannedAfterInstallOfRoles(manifest: Manifest): AfterInstallItem
   return (manifest.roles ?? []).flatMap((role) => (role.permissions ?? []).filter(isSystemGrant).map((grant) => ({ kind: 'system-grant' as const, item: role.key, field: grant })));
 }
 
+/** Whether the app has a desk: its customer screens export and erase a person through the privacy routes. */
+const hasDesk = (manifest: Manifest): boolean => (manifest.requiredSchema?.tables ?? []).some((table) => (table as { desk?: unknown }).desk !== undefined);
+
 /** What is wrong with the manifest's roles, one message per problem. */
 export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIER_TOO_LONG' | 'ROLE_INVALID'; message: string }[] {
   if (!ownsBlocks(manifest)) return [];
@@ -269,7 +272,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
        * be a way round it (a screens-only clone of the owner, erasing people).
        */
       if (!own.has(grant)) {
-        if (PRIVACY_PEOPLE.test(grant) && (manifest as Manifest).kind !== 'add-on' && role.screensOnly === true) {
+        if (PRIVACY_PEOPLE.test(grant) && (manifest as Manifest).kind !== 'add-on' && role.screensOnly === true && !hasDesk(manifest)) {
           refuse(`it clones "${role.cloneFrom ?? ''}", whose "${grant}" is used on the dashboard's privacy page, which a screens-only role never opens: give it to a role that opens the dashboard`);
         }
         continue;
@@ -333,8 +336,9 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (PRIVACY_PEOPLE.test(grant)) {
         // An add-on's role is never given people's data: it is the business's to give, through its own apps' roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
-        // A person's data is found and erased on the dashboard's privacy page, which a screens-only person never opens.
-        else if (role.screensOnly === true) refuse(`"${grant}" is used on the dashboard's privacy page, which a screens-only role never opens: give it to a role that opens the dashboard`);
+        // A person's data is found and erased on the dashboard's privacy page, which a screens-only person never opens,
+        // or on a desk's own customer screens, which ask the same privacy routes.
+        else if (role.screensOnly === true && !hasDesk(manifest)) refuse(`"${grant}" is used on the dashboard's privacy page, which a screens-only role never opens: give it to a role that opens the dashboard`);
       } else if (!APP.test(grant)) {
         // A grant that names an add-on the app builds on: the right place for it is said, with what to write.
         const named = [...(manifest.addOns?.requires ?? []), ...(manifest.addOns?.suggests ?? [])].find((need) => new RegExp(`(^|[:@.])${need.key}[.:/]`).test(grant));

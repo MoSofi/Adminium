@@ -16,6 +16,7 @@ import { REDACTED } from '../src/log-scrub.js';
 import { addressKeyRing, renewAddressKey } from '../src/consent/keys.js';
 import {
   INBOUND_DEFAULT_RETAIN_MS,
+  INBOUND_ERASED_MARK_MS,
   INBOUND_FAILED_BODY_MS,
   INBOUND_FAILED_ROW_MS,
   INBOUND_PARSE_JOB,
@@ -391,6 +392,8 @@ describe.each(META_ENGINES)('inbound core — $name', (engine) => {
     expect(erased?.state).toBe('erased');
     expect(erased?.sealedBody).toBeNull();
     expect(erased?.subject).toBeNull();
+    // Kept past any catch-up a source may make, so the erased mail is never taken in again.
+    expect(erased?.retainUntil).toBe(clock + INBOUND_ERASED_MARK_MS);
     const kept = await store.byId(queued[1]!);
     expect(kept?.state).toBe('pending');
     expect(kept?.sealedBody).not.toBeNull();

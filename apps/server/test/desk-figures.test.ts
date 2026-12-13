@@ -8,6 +8,7 @@
  * tickets, in name order, only while the desk's per-person switch is on.
  */
 import { deskCore } from '@adminium/manifest';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
@@ -150,6 +151,31 @@ for (const [dialect, available] of LEGS) {
       } finally {
         await s.rows(`UPDATE ${real('desk_settings')} SET per_person = 0`);
       }
+    });
+
+    it('lists the confirmed requests nobody has started, once they are ten minutes in', async () => {
+      // An instant each engine reads as one, near the ten-minute line: zoned text, or on MySQL's DATETIME the server
+      // process's own wall clock, as the engine keeps one there.
+      const pad = (n: number): string => String(n).padStart(2, '0');
+      const wall = (d: Date): string => `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      const instant = (ms: number): string => (dialect === 'mysql' ? wall(new Date(ms)) : new Date(ms).toISOString());
+      // Through the app's own connection, whose MySQL session is in UTC.
+      const { db } = await s.manager.data(s.connectionId);
+      const ticket = (id: number, extra: string, minutes: number, assignee: string | null = null, state = 'new') =>
+        sql.raw(`INSERT INTO ${real('tickets')} (id, code, state, team_id, assignee_id, address_state, created_at${extra === '' ? '' : ', merged_into'}) VALUES (${id}, 'T-${id}', '${state}', '1', ${assignee === null ? 'NULL' : `'${assignee}'`}, 'confirmed', '${instant(Date.now() - minutes * MIN)}'${extra === '' ? '' : `, '${extra}'`})`).execute(db);
+      await ticket(8, '', 30);
+      await ticket(9, '', 5);
+      await ticket(10, '', 30, '1');
+      await ticket(11, '', 30);
+      await ticket(12, '', 30, null, 'solved');
+      await ticket(13, '2', 30);
+      // One with a clock has started.
+      await saveRound(place, round(11, 'first', deskCore.startRound('calendar', 60, NOW - 30 * MIN)));
+      const reply = await card('omar', { figure: 'needs-you' }, 'record-list');
+      const result = body(reply).result;
+      const rows = result['rows'] as { kind: string; count?: number }[];
+      expect(rows.at(-1)).toEqual({ kind: 'unstarted', count: 1 });
+      expect(JSON.stringify(result['columns'])).toContain('Confirmed, not started');
     });
   });
 }

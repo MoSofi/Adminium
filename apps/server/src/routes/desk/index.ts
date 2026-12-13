@@ -8,11 +8,16 @@
  *                 be narrowed by inbox, team, assignee, priority, topic,
  *                 product or tag
  *   GET /me       who this person is on the desk: their agent row, their
- *                 teams and the desk's rights they hold, so a screen leaves
+ *                 teams and the desk's rights they hold (and whether the
+ *                 privacy action reaches its customers), so a screen leaves
  *                 out what the door would refuse
  *   GET /reports  the desk's figures over a period, for a holder of its
  *                 reports right, over the tickets they reach; with each
  *                 person's open tickets while the per-person switch is on
+ *   GET /customers  a page of the people who wrote in, the most recent
+ *                 real contact first, for whoever reads the customers
+ *                 table; each with how many open tickets of theirs the
+ *                 reader reaches
  *
  * A table that is not a desk, or one this person may not read, is not there.
  */
@@ -30,11 +35,14 @@ import { readViewFor } from '../../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskCore } from '@adminium/manifest';
 
+import { readCustomerPage } from '../../desk/customer-list.js';
 import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/figures.js';
 import { readDeskQueue } from '../../desk/queue.js';
 import { DESK_RIGHTS } from '@adminium/manifest';
 import { deskSwitchOn } from '../../desk/workload.js';
-import { holdsDeskRight } from '../../desk/rights.js';
+import type { DeskExport } from '../../desk/export.js';
+import { holdsDeskPrivacy, holdsDeskRight } from '../../desk/rights.js';
+import { privacyScopeOf, refuseStaffAddress } from '../../privacy/scope.js';
 import { deskDoorRows } from '../../desk/door-rows.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
@@ -43,10 +51,28 @@ export interface DeskRouteDeps {
   meta: MetaDb;
   manager: ConnectionManager;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
+  /** A person's support requests, for the export screen's notes to review and its counts (`desk/export.ts`). */
+  deskExport?: Pick<DeskExport, 'finder' | 'notesOn' | 'factsOn'>;
   now?: () => number;
 }
 
 const deskParams = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200) });
+const customerParams = deskParams.extend({ id: z.string().min(1).max(64) });
+/** A read asked by POST, so no customer's key sits in a log line's query: nothing in the body. */
+const emptyBody = z.object({}).strict().optional();
+const exportNotesReply = z.object({
+  data: z.array(z.object({ id: z.string(), code: z.string().nullable(), createdAt: z.string().nullable(), author: z.string().nullable(), text: z.string() })),
+});
+const exportFactsReply = z.object({
+  data: z.object({
+    addresses: z.number(),
+    requests: z.number(),
+    messages: z.number(),
+    files: z.number(),
+    ratings: z.number(),
+    asked: z.object({ code: z.string().nullable(), receivedAt: z.string(), dueAt: z.string() }).nullable(),
+  }),
+});
 
 const filterValue = z.string().min(1).max(64).optional();
 const queueQuery = z.object({
@@ -97,7 +123,8 @@ const meReply = z.object({
     /** This person's agent row on the desk; null for somebody who reads it without working it. */
     agent: z.object({ id: z.string(), name: z.string().nullable(), active: z.boolean() }).nullable(),
     teams: z.array(z.string()),
-    rights: z.record(z.enum(DESK_RIGHTS), z.boolean()),
+    /** The desk's rights, and `privacy`: whether the privacy action reaches this desk's customers. */
+    rights: z.record(z.enum([...DESK_RIGHTS, 'privacy']), z.boolean()),
   }),
 });
 
@@ -130,6 +157,18 @@ const reportReply = z.object({
     teamsWithheld: z.number(),
     describesIndividuals: z.boolean(),
     workload: z.array(z.object({ agent: z.string(), name: z.string(), open: z.number() })).nullable(),
+  }),
+});
+
+const customersQuery = z.object({
+  q: z.string().max(200).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(50),
+});
+const customersReply = z.object({
+  data: z.object({
+    total: z.number(),
+    lines: z.array(z.object({ id: z.string(), name: z.string().nullable(), address: z.string().nullable(), lastContactAt: z.string().nullable(), open: z.number() })),
   }),
 });
 
@@ -220,9 +259,87 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
           agent === null
             ? []
             : (await rows.where('teamMembers', { agent_id: String(agentRow!['id']) }, 500)).map((row) => String(row['team_id']));
-        const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number], boolean>;
+        const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number] | 'privacy', boolean>;
+        rights.privacy = await holdsDeskPrivacy(deps.meta, userId, connectionId, table.id);
         return { data: { agent, teams, rights } };
       },
+    );
+
+    app.get(
+      '/desk/:connectionId/:table/customers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading a desk\'s customers: nothing changes') },
+        schema: { params: deskParams, querystring: customersQuery, response: { 200: customersReply } },
+      },
+      async (request) => {
+        const { connectionId } = request.params;
+        const { view, table, rule } = await deskOf(deps, request, request.params);
+        let customers: ResolvedTable;
+        try {
+          customers = view.table(rule.tables.customers);
+        } catch {
+          throw new NotFoundError('There is no desk here.');
+        }
+        if (!(await request.can(`table:${connectionId}:${customers.id}:read`))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_TABLE_ACCESS' });
+        const resolution = await app.rbac.resolve(request);
+        const rows = await rowLimitContextOf(deps.meta, resolution, connectionId, view.model);
+        const { db, dialect } = await deps.manager.data(connectionId);
+        const page = await readCustomerPage(
+          { db, dialect, view, tickets: table, rule, ticketTest: rowTestOf(rows, table.id, 'read'), customerTest: rowTestOf(rows, customers.id, 'read'), unmasked: await canReadPii(request, connectionId, customers.id) },
+          request.query,
+        );
+        return { data: page };
+      },
+    );
+
+    /**
+     * The customer as their download will hold them: found by their row and
+     * their addresses, for one whom the privacy action reaches here, and never
+     * a staff account's address for one who does not manage privacy for the
+     * whole workspace.
+     */
+    async function exportPerson(request: FastifyRequest, params: { connectionId: string; table: string; id: string }) {
+      const { connectionId } = params;
+      const { view, table, rule, userId } = await deskOf(deps, request, params);
+      if (deps.deskExport === undefined || !(await holdsDeskPrivacy(deps.meta, userId, connectionId, table.id))) {
+        throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_PRIVACY' });
+      }
+      let customers: ResolvedTable;
+      try {
+        customers = view.table(rule.tables.customers);
+      } catch {
+        throw new NotFoundError('There is no desk here.');
+      }
+      const { db, dialect } = await deps.manager.data(connectionId);
+      const place = deps.deskExport.finder.placeOf({ connectionId, view, tickets: table, rule, db, dialect });
+      const customer = await place.rows.byId('customers', params.id);
+      if (customer === null) throw new NotFoundError('There is no such customer.');
+      const address = typeof customer['email'] === 'string' && customer['email'].includes('@') ? customer['email'].trim().toLowerCase() : '';
+      const scope = await privacyScopeOf(deps.meta, userId);
+      if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_PRIVACY' });
+      if (address !== '') await refuseStaffAddress(deps.meta, scope, address);
+      return deps.deskExport.finder.findOn(place, { address, byAddress: address !== '', apps: null, rows: [{ connectionId, table: customers.id, key: params.id, before: customer }] });
+    }
+
+    app.post(
+      '/desk/:connectionId/:table/customers/:id/export-notes',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt("reading the notes a customer's download may hold back: nothing changes") },
+        schema: { params: customerParams, body: emptyBody, response: { 200: exportNotesReply } },
+      },
+      async (request) => ({ data: await deps.deskExport!.notesOn(await exportPerson(request, request.params)) }),
+    );
+
+    app.post(
+      '/desk/:connectionId/:table/customers/:id/export-facts',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt("counting what a customer's download will hold: nothing changes") },
+        schema: { params: customerParams, body: emptyBody, response: { 200: exportFactsReply } },
+      },
+      async (request) => ({ data: await deps.deskExport!.factsOn(await exportPerson(request, request.params)) }),
     );
 
     app.get(
