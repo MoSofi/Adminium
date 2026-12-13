@@ -1275,7 +1275,8 @@
     "receivedStored": "Váš požadavek jsme přijali a odpovíme na něj co nejdříve.",
     "heldTitle": "E-mail čeká na člověka",
     "heldOnTitle": "E-mail k {code} čeká na člověka",
-    "heldBody": "Byl zadržen dřív, než se dostal k tiketu. Otevřete zadrženou poštu, přečtěte si ho a pak ho propusťte, nebo zablokujte."
+    "heldBody": "Byl zadržen dřív, než se dostal k tiketu. Otevřete zadrženou poštu, přečtěte si ho a pak ho propusťte, nebo zablokujte.",
+    "linkLabel": "Zobrazit váš požadavek"
   },
   "deskMail": {
     "confirm": {

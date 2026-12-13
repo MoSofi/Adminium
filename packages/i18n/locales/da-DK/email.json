@@ -1275,7 +1275,8 @@
     "receivedStored": "Vi har modtaget din henvendelse og svarer så hurtigt, vi kan.",
     "heldTitle": "En mail venter på en person",
     "heldOnTitle": "En mail om {code} venter på en person",
-    "heldBody": "Den blev holdt tilbage, før den nåede en sag. Åbn tilbageholdte mails for at læse den, og frigiv eller bloker den."
+    "heldBody": "Den blev holdt tilbage, før den nåede en sag. Åbn tilbageholdte mails for at læse den, og frigiv eller bloker den.",
+    "linkLabel": "Se din henvendelse"
   },
   "deskMail": {
     "confirm": {

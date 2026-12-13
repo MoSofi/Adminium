@@ -16,6 +16,13 @@
  *
  * Nothing goes while mail is not set up: the reply is marked failed, which
  * opens its ticket again and tells its assignee (`delivery.ts`).
+ *
+ * THE PERSONAL LINK. Every mail to a ticket's proved address carries it (a
+ * button to the request's page on the customer side), and each mail opens it
+ * for 30 days more: the first one makes the ticket's code, in the same write
+ * as its end. An address not yet proved, a link stopped by an erase, and a
+ * desk whose customer side has no address get no link; neither does a Cc copy,
+ * since the link opens the customer's whole thread.
  */
 import type { MetaDb } from '@adminium/meta';
 
@@ -25,15 +32,17 @@ import { postalAddressOf } from '../../email/sender/marketing-settings.js';
 import { resolveMailSender } from '../../email/workspace-sender.js';
 import { translatorForLocale } from '../../email/builtins.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
+import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { instantOf } from '../../crud/states.js';
-import { businessName } from '../../privacy/business.js';
-import { storedPublicOrigin } from '../../email/door-reach.js';
-import { deskDoorRows, textOf, wholeOf, type DeskDoorPlace } from '../door-rows.js';
+import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace } from '../door-rows.js';
+import { ticketLock } from '../locks.js';
 import type { DeskDelivery } from './delivery.js';
 import type { DeskInbox } from './inbound.js';
 import type { DeskMailKeys } from './keys.js';
 import { deskSendPlan, replyAboveLine } from './outbound.js';
-import type { DeskTarget } from './rows.js';
+import { deskMailIdentity, requestLinkOf } from './identity.js';
+import { linkExpiresAt, newLinkCode } from './links.js';
+import { deskMailRows, type DeskTarget } from './rows.js';
 
 /** An agent's reply, as mailed. */
 export const DESK_REPLY_TEMPLATE_KEY = 'desk-reply';
@@ -49,6 +58,8 @@ export interface DeskMailSendDeps {
   delivery: () => DeskDelivery;
   /** The mailbox a desk's mail comes in at, by its reader key: where an answer goes. */
   mailboxOf(readerKey: string): Promise<Omit<DeskInbox, 'reader'> | null>;
+  /** The app's customer host, when the caller holds the domain map: where a personal link goes. */
+  hostFor?: ((appKey: string) => Promise<string | undefined>) | undefined;
   logger?: EmailLogger | undefined;
   /** The queue writer; the jobs table by default. */
   enqueue?: EnqueueEmailDeps['enqueue'];
@@ -67,6 +78,29 @@ export interface DeskMailSend {
   again(target: DeskTarget, messageId: string, at: number): Promise<boolean>;
   /** The words of the acknowledgement in a language, as its message row keeps them. */
   receivedWords(locale: string | null): Promise<string>;
+}
+
+/**
+ * The ticket's personal link for one more mail (see the header): its code made
+ * when it has none, and its end put 30 days from now, under the ticket's lock;
+ * null when this mail carries none.
+ */
+async function personalLink(target: DeskTarget, ticket: Record<string, unknown>, base: string | null, at: number): Promise<string | null> {
+  if (base === null || ticket['address_state'] !== 'confirmed' || flagOf(ticket['link_stopped'])) return null;
+  const ticketId = String(ticket['id']);
+  const code = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+    const rows = deskMailRows({ ...target, db });
+    const now = await rows.ticket(ticketId);
+    if (now === null || now.linkStopped || now.addressState !== 'confirmed') return null;
+    if (now.linkCode === null) {
+      const made = newLinkCode();
+      await rows.renewLink(ticketId, made, linkExpiresAt(at));
+      return made;
+    }
+    await rows.setLinkExpiry(ticketId, linkExpiresAt(at));
+    return now.linkCode;
+  });
+  return code === null ? null : requestLinkOf(base, code);
 }
 
 /** The From the server's mail relay sends as, when no workspace names one. */
@@ -137,11 +171,14 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
       const from = sender.from ?? (await smtpFromOf(deps.meta, deps.secret));
       const fromAddress = mailbox?.address ?? from?.replace(/^.*<([^>]+)>.*$/, '$1') ?? null;
       const [settings] = await rows.where('settings', {}, 1);
-      const business = textOf(settings?.['business_name']) ?? sender.name ?? (await businessName(deps.meta, { origin: await storedPublicOrigin(deps.meta) }));
       const locale = (textOf(ticket['language']) ?? 'en-US').replace('-', '_');
       const i18n = await translatorForLocale(deps.meta, locale);
       const above = replyAboveLine(i18n.t('email:desk.replyAbove', { defaultValue: 'Please type your reply above this line' }));
       const app = (await appKeyOfTable(deps.meta, target.connectionId, target.tickets.id)) ?? '';
+      // The install speaks as its own business (the name its legal pages carry), unless the desk names one.
+      const identity = app === '' ? { business: sender.name ?? '', base: null } : await deskMailIdentity({ meta: deps.meta, hostFor: deps.hostFor }, { app, connectionId: target.connectionId });
+      const business = textOf(settings?.['business_name']) ?? identity.business;
+      const link = await personalLink(target, ticket, identity.base, at);
 
       const plans = await deskSendPlan(deps.keys, {
         desk: target.key,
@@ -157,6 +194,7 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         automatic: side === 'system',
       });
       const vars = {
+        link: '',
         business,
         reply: String(message['body'] ?? ''),
         above,
@@ -175,7 +213,8 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
             locale,
             mailClass: 'service',
             sender,
-            vars,
+            // The personal link goes to the ticket's own address alone.
+            vars: plan.ccCopy || link === null ? vars : { ...vars, link },
             thread: plan.thread,
             ...(mailbox === null && !plan.ccCopy ? {} : { replyTo: plan.replyTo }),
             ...(plan.autoSubmitted === undefined ? {} : { autoSubmitted: plan.autoSubmitted }),

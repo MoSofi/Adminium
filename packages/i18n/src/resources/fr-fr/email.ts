@@ -1285,7 +1285,8 @@ export default {
     "receivedStored": "Nous avons reçu votre demande et y répondrons dès que possible.",
     "heldTitle": "Un e-mail attend une personne",
     "heldOnTitle": "Un e-mail sur {code} attend une personne",
-    "heldBody": "Il a été retenu avant d’atteindre un ticket. Ouvrez les e-mails retenus pour le lire, puis libérez-le ou bloquez-le."
+    "heldBody": "Il a été retenu avant d’atteindre un ticket. Ouvrez les e-mails retenus pour le lire, puis libérez-le ou bloquez-le.",
+    "linkLabel": "Voir votre demande"
   },
   "deskMail": {
     "confirm": {

@@ -2421,7 +2421,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     });
   };
   // A desk message mailed (a reply, an acknowledgement), and the verbs a person works a ticket with.
-  const deskSend = createDeskMailSend({ meta, secret: env.ADMINIUM_SECRET, keys: deskMail.keys, delivery: () => deskMail.delivery, mailboxOf: (key) => deskMail.mailboxOf(key), logger: app.log });
+  const deskSend = createDeskMailSend({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    keys: deskMail.keys,
+    delivery: () => deskMail.delivery,
+    mailboxOf: (key) => deskMail.mailboxOf(key),
+    // Where a ticket mail's personal link goes: the app's customer host.
+    hostFor: async (appKey) => customerHostIn((app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()).domains, appKey),
+    logger: app.log,
+  });
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
   const deskMacros = createDeskMacros(deskStaff);

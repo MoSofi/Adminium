@@ -9,13 +9,15 @@
  * A reply's fate is told here as the mail queue tells it (`delivery.moved`),
  * through a delivery joined to the same verbs the server runs.
  */
-import { filesRepo } from '@adminium/meta';
+import { filesRepo, settingsRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { instantOf } from '../src/crud/states.js';
 import { deskDoorRows } from '../src/desk/door-rows.js';
+import { DESK_LINK_TTL_MS } from '../src/desk/mail/links.js';
 import { createDeskHeld } from '../src/desk/held.js';
 import { createDeskIntake } from '../src/desk/intake.js';
 import { createDeskMailSend } from '../src/desk/mail/send.js';
@@ -177,6 +179,36 @@ for (const [dialect, available] of LEGS) {
       await accepted(answer.message);
       expect((await one('tickets', id))['state']).toBe('solved');
       expect(await clocks(id)).toEqual(expect.arrayContaining([{ name: 'first', round: 1, outcome: 'met' }, { name: 'resolution', round: 1, outcome: 'met' }]));
+    });
+
+    it('a mail to a proved address carries the personal link, made on the first one; a Cc copy and an address not proved carry none', async () => {
+      await settingsRepo(s.meta).set('system.publicOrigin', 'https://desk.hearth.example');
+      try {
+        const id = await ticket();
+        await insert('ticket_people', { ticket_id: String(id), address: 'partner@lumen.example', state: 'kept' });
+        expect((await one('tickets', id))['link_code']).toBeNull();
+        const before = Date.now();
+        expect(said(await reply('ana', id, { body: 'On its way.' }))).toBe('ok');
+        const made = await one('tickets', id);
+        const code = String(made['link_code']);
+        expect(code.length).toBeGreaterThanOrEqual(16);
+        expect(instantOf(made['link_expires_at'])).toBeGreaterThanOrEqual(before + DESK_LINK_TTL_MS - 2000);
+        const emails = await s.emails();
+        const main = emails.find((one) => one.to === made['email'])!;
+        const copy = emails.find((one) => one.to === 'partner@lumen.example')!;
+        expect(main.text).toContain(`/request#${code}`);
+        expect(copy.text).not.toContain('/request#');
+        // The next mail keeps the code and opens it for 30 days more.
+        expect(said(await reply('ana', id, { body: 'Tracking to follow.', version: 2 }))).toBe('ok');
+        expect((await one('tickets', id))['link_code']).toBe(code);
+        expect((await s.emails()).find((one) => one.to === made['email'])!.text).toContain(`/request#${code}`);
+        const unproved = await ticket({ address_state: 'unverified' });
+        expect(said(await reply('ana', unproved, { body: 'Hello' }))).toBe('ok');
+        expect((await one('tickets', unproved))['link_code']).toBeNull();
+        expect((await s.emails())[0]!.text).not.toContain('/request#');
+      } finally {
+        await settingsRepo(s.meta).unset('system.publicOrigin');
+      }
     });
 
     it('a customer who writes before the mail goes keeps the ticket where they put it, and waits for the next answer', async () => {

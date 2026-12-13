@@ -262,8 +262,8 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
    * `above` is the whole `##- … -##` line in the mail's language; `reply` the
    * agent's words; `code` and `subject` the ticket's; `postal` as above.
    */
-  'desk-reply': ['business', 'reply', 'above', 'code', 'subject', 'postal'],
-  'desk-received': ['business', 'above', 'code', 'subject', 'postal'],
+  'desk-reply': ['business', 'reply', 'above', 'code', 'subject', 'postal', 'link'],
+  'desk-received': ['business', 'above', 'code', 'subject', 'postal', 'link'],
 };
 
 /**
@@ -1088,7 +1088,8 @@ function deskReplyTemplate(t: Translate): BuiltinEmailTemplate {
     subject: t('email:desk.replySubject', { subject: VAR.subject, code: VAR.code, defaultValue: 'Re: {subject} [{code}]' }),
     preheader: t('email:desk.replyPreheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} answered your request {code}.' }),
     category: 'transactional',
-    blocks: [paragraph('above', VAR.above), paragraph('reply', VAR.reply)],
+    // The personal link: an empty one (an address not proved yet, a Cc copy) leaves the button out.
+    blocks: [paragraph('above', VAR.above), paragraph('reply', VAR.reply), button(t('email:desk.linkLabel', { defaultValue: 'See your request' }), VAR.link)],
     footer: VAR.postal,
   };
 }
@@ -1112,6 +1113,7 @@ function deskReceivedTemplate(t: Translate): BuiltinEmailTemplate {
           defaultValue: 'Thank you for writing to {business}. Your request has the number {code}, and we will answer it as soon as we can. To add something, reply to this e-mail.',
         }),
       ),
+      button(t('email:desk.linkLabel', { defaultValue: 'See your request' }), VAR.link),
     ],
     footer: VAR.postal,
   };

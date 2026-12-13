@@ -39,7 +39,7 @@ import type { Row } from '../crud/mask.js';
 import { instantOf } from '../crud/states.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { calendarOf, hoursOfTeam, readRounds, saveRound, stampTicket, type DeskClockPlace, type DeskClockRow } from './clocks.js';
-import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows, type DeskTableName } from './door-rows.js';
+import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import { ticketLock } from './locks.js';
 import type { DeskDeliveryChanged } from './mail/delivery.js';
 import { mintMessageId } from './mail/keys.js';

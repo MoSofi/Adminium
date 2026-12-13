@@ -1285,7 +1285,8 @@ export default {
     "receivedStored": "Wir haben Ihre Anfrage erhalten und beantworten sie so bald wie möglich.",
     "heldTitle": "Eine E-Mail wartet auf eine Person",
     "heldOnTitle": "Eine E-Mail zu {code} wartet auf eine Person",
-    "heldBody": "Sie wurde angehalten, bevor sie ein Ticket erreichte. Öffnen Sie die angehaltenen E-Mails, um sie zu lesen, und geben Sie sie frei oder sperren Sie sie."
+    "heldBody": "Sie wurde angehalten, bevor sie ein Ticket erreichte. Öffnen Sie die angehaltenen E-Mails, um sie zu lesen, und geben Sie sie frei oder sperren Sie sie.",
+    "linkLabel": "Ihre Anfrage ansehen"
   },
   "deskMail": {
     "confirm": {

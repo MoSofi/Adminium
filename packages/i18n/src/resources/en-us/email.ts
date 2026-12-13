@@ -1285,7 +1285,8 @@ export default {
     "receivedStored": "We received your request and will answer it as soon as we can.",
     "heldTitle": "A mail is waiting for a person",
     "heldOnTitle": "A mail on {code} is waiting for a person",
-    "heldBody": "It was held before it reached a ticket. Open held mail to read it, then release it or block it."
+    "heldBody": "It was held before it reached a ticket. Open held mail to read it, then release it or block it.",
+    "linkLabel": "See your request"
   },
   "deskMail": {
     "confirm": {

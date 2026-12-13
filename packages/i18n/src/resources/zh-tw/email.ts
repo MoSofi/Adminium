@@ -1285,7 +1285,8 @@ export default {
     "receivedStored": "我們已收到您的請求，會盡快回覆。",
     "heldTitle": "有一封郵件等待處理",
     "heldOnTitle": "{code} 的一封郵件等待處理",
-    "heldBody": "它在進入工單之前被暫扣。開啟暫扣郵件查看，然後放行或攔截。"
+    "heldBody": "它在進入工單之前被暫扣。開啟暫扣郵件查看，然後放行或攔截。",
+    "linkLabel": "查看您的請求"
   },
   "deskMail": {
     "confirm": {
