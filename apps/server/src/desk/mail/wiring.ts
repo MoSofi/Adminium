@@ -45,6 +45,8 @@ export interface DeskMailWiringDeps {
   hub?: NotificationPublisher | undefined;
   logger?: EmailLogger | undefined;
   replan?: DeskDeliveryDeps['replan'];
+  /** The staff verbs' part of a reply's delivery (its clocks, its later state): joined once they are built. */
+  changed?: DeskDeliveryDeps['changed'];
   /** The inbound core's own question: is an older event from this sender still waiting? */
   earlierWaiting?: ((eventId: string) => Promise<boolean>) | undefined;
   /** The key addresses are hashed with (`claim-code.ts` `addressKey`). */
@@ -60,6 +62,8 @@ export interface DeskMailWiring {
   target(readerKey: string): Promise<DeskTarget | null>;
   /** The mailbox a mail came in at. */
   inboxOf(source: string, account: string): Promise<DeskInbox | null>;
+  /** The mailbox a desk reads, by its reader key: where an answer to its mail goes. Null when none reads for it. */
+  mailboxOf(readerKey: string): Promise<DeskInbox | null>;
   /** The desk's writer of received mail joins here; until then mail for a desk waits. */
   joinIntake(intake: DeskIntake): void;
   links: DeskLinks;
@@ -91,7 +95,7 @@ export function deskDeliveryOfError(error: unknown): { event: deskCore.DeskDeliv
 
 export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
   const keys = deskMailKeys(deps.meta, deps.secret);
-  const delivery = createDeskDelivery({ meta: deps.meta, hub: deps.hub, logger: deps.logger, replan: deps.replan });
+  const delivery = createDeskDelivery({ meta: deps.meta, hub: deps.hub, logger: deps.logger, replan: deps.replan, changed: deps.changed });
   let intake: DeskIntake | null = null;
   let linkMail: DeskLinkMail | null = null;
   const crypto = dsnCryptoFromSecret(deps.secret);
@@ -134,6 +138,13 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
     return { reader: mailbox.reader, address: mailbox.address, replyAddressing: await mailboxReplyAddressing(deps.mailboxes, account) };
   }
 
+  async function mailboxOf(readerKey: string): Promise<DeskInbox | null> {
+    const mailbox = (await deps.mailboxes.list()).find((one) => one.reader === readerKey);
+    if (mailbox !== undefined) return inboxOf(IMAP_SOURCE, mailbox.accountKey);
+    const resend = await deps.resend?.get();
+    return resend !== undefined && resend !== null && resend.reader === readerKey && resend.address !== null ? { reader: resend.reader, address: resend.address, replyAddressing: 'plain' } : null;
+  }
+
   const handler = createDeskMailHandler({ keys, inboxOf, target, ownAddresses: deps.ownAddresses, delivery, intake: () => intake, earlierWaiting: deps.earlierWaiting, now: deps.now });
 
   /** The desk whose word keeps a table, on a connection. */
@@ -149,6 +160,7 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
     handler,
     target,
     inboxOf,
+    mailboxOf,
     joinIntake(next) {
       intake = next;
     },

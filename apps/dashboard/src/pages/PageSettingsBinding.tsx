@@ -55,6 +55,7 @@ const EVENT_LABELS: Record<string, { key: string; en: string }> = {
   'mail.mailbox': { key: 'notifications.event.mailMailbox', en: 'A mailbox stopped receiving mail' },
   'mail.sending': { key: 'notifications.event.mailSending', en: 'Mail stopped going out through a sign-in' },
   'desk.reply-undelivered': { key: 'notifications.event.deskReplyUndelivered', en: 'A reply did not reach the customer' },
+  'desk.mail-held': { key: 'notifications.event.deskMailHeld', en: 'A mail is held at the desk' },
 };
 
 export function eventLabel(eventKey: string): string {

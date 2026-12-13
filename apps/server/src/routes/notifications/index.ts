@@ -86,6 +86,8 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'mail.sending',
   // A desk's reply that did not reach its customer, to the ticket's assignee (`desk/mail/delivery.ts`).
   'desk.reply-undelivered',
+  // A desk's mail held for a person, to its assignee and whoever may release it (`desk/held.ts`).
+  'desk.mail-held',
 ];
 
 /**

@@ -179,6 +179,13 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'text-marketing-confirm',
   /* A board's figures, to each staff recipient as they may read them. */
   'board-email',
+  /*
+   * A help desk's reply, and its acknowledgement of a new request: service
+   * mail to the ticket's customer, under the line an answer is written above
+   * (`desk/mail/send.ts`). The reply is the agent's words as they wrote them.
+   */
+  'desk-reply',
+  'desk-received',
 ] as const;
 
 export type BuiltinEmailTemplateKey = (typeof BUILTIN_EMAIL_TEMPLATE_KEYS)[number];
@@ -251,6 +258,12 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
    * is the number masked to its last digits (`+49 ••• 34`), never whole.
    */
   'text-marketing-confirm': ['business', 'greeting', 'phone', 'link', 'days', 'postal'],
+  /*
+   * `above` is the whole `##- … -##` line in the mail's language; `reply` the
+   * agent's words; `code` and `subject` the ticket's; `postal` as above.
+   */
+  'desk-reply': ['business', 'reply', 'above', 'code', 'subject', 'postal'],
+  'desk-received': ['business', 'above', 'code', 'subject', 'postal'],
 };
 
 /**
@@ -325,6 +338,8 @@ const VAR = {
   figures: '{{figures}}',
   leftOutLine: '{{leftOutLine}}',
   boardUrl: '{{boardUrl}}',
+  above: '{{above}}',
+  subject: '{{subject}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -1065,6 +1080,43 @@ function chatReplyTemplate(t: Translate): BuiltinEmailTemplate {
   };
 }
 
+/** A help desk's reply: the line to answer above, then the agent's words, and nothing else of the ticket. */
+function deskReplyTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-reply',
+    name: t('email:desk.replyName', { defaultValue: 'Help desk reply' }),
+    subject: t('email:desk.replySubject', { subject: VAR.subject, code: VAR.code, defaultValue: 'Re: {subject} [{code}]' }),
+    preheader: t('email:desk.replyPreheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} answered your request {code}.' }),
+    category: 'transactional',
+    blocks: [paragraph('above', VAR.above), paragraph('reply', VAR.reply)],
+    footer: VAR.postal,
+  };
+}
+
+/** A new request acknowledged: its number, and that a reply to this mail adds to it. */
+function deskReceivedTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-received',
+    name: t('email:desk.receivedName', { defaultValue: 'Help desk: request received' }),
+    subject: t('email:desk.receivedSubject', { code: VAR.code, defaultValue: 'We received your request [{code}]' }),
+    preheader: t('email:desk.receivedPreheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} received your request {code}.' }),
+    category: 'transactional',
+    blocks: [
+      paragraph('above', VAR.above),
+      heading(t('email:desk.receivedHeading', { defaultValue: 'We received your request' })),
+      paragraph(
+        'body',
+        t('email:desk.receivedBody', {
+          business: VAR.business,
+          code: VAR.code,
+          defaultValue: 'Thank you for writing to {business}. Your request has the number {code}, and we will answer it as soon as we can. To add something, reply to this e-mail.',
+        }),
+      ),
+    ],
+    footer: VAR.postal,
+  };
+}
+
 /**
  * A person's one-time link to connect their own account. It says who asks and
  * that nothing happens until they sign in, because a link like this is what a
@@ -1183,6 +1235,8 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     accountConnectedTemplate(t),
     boardEmailTemplate(t),
     textMarketingConfirmTemplate(t),
+    deskReplyTemplate(t),
+    deskReceivedTemplate(t),
   ];
 }
 

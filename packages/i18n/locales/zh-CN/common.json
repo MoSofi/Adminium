@@ -1706,7 +1706,8 @@
       "translationsFilled": "一次 AI 填写已结束",
       "mailMailbox": "某个邮箱已停止接收邮件",
       "mailSending": "邮件已停止通过登录发出",
-      "deskReplyUndelivered": "有回复未送达客户"
+      "deskReplyUndelivered": "有回复未送达客户",
+      "deskMailHeld": "服务台有一封被暂扣的邮件"
     }
   },
   "theme": {
