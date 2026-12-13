@@ -154,8 +154,9 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
       await rows.event({ ticketId: ticket.id, kind: 'confirmed', data: { by: 'confirm-link' }, at });
       return 'confirmed' as const;
     });
-    // Proved: a request that waited on the press is somebody's work from now. The press is done whatever this does.
-    if (outcome === 'confirmed') await deps.afterConfirm?.()?.({ ...target, key: deskKey }, ticketId, at).catch(() => undefined);
+    // Proved: a request that waited on the press is somebody's work from now. The press is done whatever this does:
+    // the intake logs a failure itself and never throws.
+    if (outcome === 'confirmed') await deps.afterConfirm?.()?.({ ...target, key: deskKey }, ticketId, at);
     return { outcome, place: outcome === 'expired' ? null : { target: { ...target, key: deskKey }, ticketId } };
   }
 

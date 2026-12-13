@@ -82,6 +82,7 @@ for (const [dialect, available] of LEGS) {
     let clock = T0;
     const announced: DeskTicketChange[] = [];
     const acknowledged: string[] = [];
+    const logged: { level: string; fields: Record<string, unknown>; message: string }[] = [];
     const agents: Record<string, number> = {};
     let team = 0;
     let urgentTag = 0;
@@ -124,6 +125,7 @@ for (const [dialect, available] of LEGS) {
         addressKey: (address) => mail.keys.addressKey(address),
         announce: async (change) => void announced.push(change),
         acknowledge: () => async ({ ticketId }) => void acknowledged.push(ticketId),
+        log: { warn: (fields, message) => void logged.push({ level: 'warn', fields, message }), error: (fields, message) => void logged.push({ level: 'error', fields, message }) },
         now: () => clock,
       });
       mail.joinIntake(intake);
@@ -315,6 +317,37 @@ for (const [dialect, available] of LEGS) {
       const ticket = await one('tickets', done.ticketId);
       expect(ticket).toMatchObject({ address_state: 'confirmed', unconfirmed_until: null });
       expect(ticket['assignee_id']).not.toBeNull();
+      expect((await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).length).toBe(2);
+    });
+
+    it('a confirmed request that cannot become work keeps its confirm, and says so in the log at error', async () => {
+      const done = await intake.form(desk, { subject: 'Clocks away', body: 'Please look.', name: 'Ines', email: 'ines@guest.example', retryKey: 'form-clocks-away' });
+      const token = await mail.links.startConfirm(desk, { keyId, ticketId: done.ticketId, at: clock });
+      // Its clocks cannot be written: every round it would start fails.
+      const clocks = real('ticket_clocks');
+      await s.rows(`ALTER TABLE ${clocks} RENAME TO ${clocks}_away`);
+      logged.length = 0;
+      try {
+        expect(await mail.links.takeConfirm(mail.target, { keyId, token: token!, at: clock + 1 })).toBe('confirmed');
+        // The reply that proves an address sets it going the same way, and is posted once whatever this does.
+        await expect(intake.confirmed(desk, done.ticketId, clock + 2)).resolves.toBeUndefined();
+      } finally {
+        await s.rows(`ALTER TABLE ${clocks}_away RENAME TO ${clocks}`);
+      }
+      const ticket = await one('tickets', done.ticketId);
+      expect(ticket).toMatchObject({ address_state: 'confirmed', assignee_id: null });
+      expect(ticket['unconfirmed_until']).not.toBeNull();
+      expect(await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).toEqual([]);
+      const errors = logged.filter((line) => line.level === 'error');
+      expect(errors).toHaveLength(2);
+      for (const line of errors) {
+        expect(line.fields).toMatchObject({ connectionId: s.connectionId, desk: desk.key, ticketId: done.ticketId });
+        expect(line.fields['err']).toBeInstanceOf(Error);
+        expect(line.message).toContain('did not become work');
+      }
+      // Once the cause is gone, the same call sets it going.
+      await intake.confirmed(desk, done.ticketId, clock + 3);
+      expect(await one('tickets', done.ticketId)).toMatchObject({ address_state: 'confirmed', unconfirmed_until: null });
       expect((await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).length).toBe(2);
     });
 
