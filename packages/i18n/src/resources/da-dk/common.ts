@@ -184,7 +184,8 @@ export default {
     "recordKeeping": "Registrering",
     "texts": "Sms",
     "legalTexts": "Juridiske tekster",
-    "analytics": "Analyse"
+    "analytics": "Analyse",
+    "mailboxes": "Postkasser"
   },
   "apps": {
     "frame": {
@@ -1712,7 +1713,8 @@ export default {
       "chatBudget": "En chats automatiske svar er stoppet for i dag",
       "chatWaiting": "En chat på hjemmesiden venter på en person",
       "chatPaused": "Nye chats på hjemmesiden blev sat på pause",
-      "translationsFilled": "En udfyldning med AI er afsluttet"
+      "translationsFilled": "En udfyldning med AI er afsluttet",
+      "mailMailbox": "En postkasse modtager ikke længere mail"
     }
   },
   "theme": {

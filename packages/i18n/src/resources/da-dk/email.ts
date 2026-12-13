@@ -1226,5 +1226,13 @@ export default {
     "failedTitle": "Udfyldning af {name} på {language} mislykkedes",
     "stoppedTitle": "Udfyldning af {name} på {language} stoppede",
     "body": "{written} af {total} ord skrevet · {needYou} venter på dig · {failed} mislykkedes"
+  },
+  "mailbox": {
+    "testSubject": "En test fra Adminium",
+    "testBody": "Adminium sendte denne mail for at tjekke, at mail når frem til {address}. Du skal ikke gøre noget, og den gemmes ikke som en besked.",
+    "alertTitle": "{address} modtager ikke længere mail",
+    "failingBody": "Adminium har ikke kunnet læse {address} i ti minutter. Intet går tabt: mailen venter i postkassen, til den kan læses igen. Åbn postkassen for at se hvorfor.",
+    "numberingBody": "Mailserveren har omnummereret alle beskeder i {address}, så Adminium er holdt op med at læse den i stedet for at tage gammel mail for ny. Åbn postkassen for at vælge, hvor læsningen fortsætter.",
+    "gapBody": "Intet har læst {address} i mere end en uge, og der venter mail. Åbn postkassen for at hente den ind eller for at starte fra nu."
   }
 } as const;

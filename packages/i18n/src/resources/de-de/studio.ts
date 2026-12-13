@@ -2933,7 +2933,9 @@ export default {
         "body": "Dieser Server meldet sich zum Senden von E-Mails mit einem Passwort bei Microsoft 365 an. Microsoft plant, dies Ende Dezember 2026 standardmäßig abzuschalten, und hat den genauen Tag noch nicht genannt. Wird es abgeschaltet, sendet Adminium keine E-Mails mehr, auch keine Passwort-Zurücksetzungen und Belege.",
         "options": "Das können Sie heute tun: Ihr Microsoft-365-Admin kann SMTP AUTH für dieses Postfach vorerst aktiviert lassen, oder Sie wechseln in den Feldern unten zu einem anderen Mail-Relay. Microsoft will in der zweiten Jahreshälfte 2027 einen endgültigen Termin für die Abschaltung bekannt geben.",
         "guide": "So bereiten Sie sich vor"
-      }
+      },
+      "mailboxes": "Dies ist zum Senden. Eingehende E-Mails werden aus einem Postfach gelesen.",
+      "mailboxesLink": "Postfächer"
     },
     "identity": {
       "appName": {
@@ -8560,5 +8562,302 @@ export default {
     "app": "{name} zeigt in seinem Shop keine Landingpages, bis es aktualisiert ist.",
     "copy": "{name} ist Ihre eigene Kopie: Sie zeigt in ihrem Shop keine Landingpages, bis sie mit dem neuen Seitenformat neu gebaut ist. Bitten Sie den Designer: „Move this copy to the new page format“.",
     "title": "Landingpages im neuen Format"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "Postfächer holen E-Mails herein.",
+      "out": "Das Senden von E-Mails ist eine eigene Einstellung.",
+      "link": "E-Mail-Einstellungen"
+    },
+    "fact": {
+      "last": "Letzte Nachricht",
+      "none": "Noch keine",
+      "reader": "Gelesen von",
+      "since": "E-Mails gelesen seit",
+      "error": "Letzter Fehler",
+      "server": "Posteingangsserver",
+      "username": "Anmeldename",
+      "password": "Passwort",
+      "passwordSaved": "Gespeichert, nie angezeigt",
+      "checked": "Zuletzt geprüft",
+      "never": "Noch nicht"
+    },
+    "way": {
+      "imapLong": "Postfach-Anmeldung (IMAP)",
+      "imap": "Postfach-Anmeldung",
+      "microsoft": "Mit Microsoft anmelden",
+      "google": "Mit Google anmelden",
+      "resend": "Resend-Adresse"
+    },
+    "action": {
+      "chooseApp": "App wählen",
+      "testFor": "Test an {address} senden",
+      "test": "Test senden",
+      "detailsFor": "Details zu {address}",
+      "details": "Details",
+      "removeFor": "{address} entfernen",
+      "remove": "Entfernen",
+      "change": "Verbindung ändern",
+      "reader": "App ändern"
+    },
+    "test": {
+      "needsSending": "Richten Sie zuerst das Senden in den E-Mail-Einstellungen ein.",
+      "waiting": "Test gesendet {at}. Es wird bis zu 15 Minuten auf den Eingang gewartet.",
+      "passed": "Beide Test-E-Mails sind eingegangen. Antworten können an eine Plus-Adresse dieses Postfachs gehen.",
+      "plusFailed": "Die Test-E-Mail ist eingegangen, die an eine Plus-Adresse gesendete aber nicht. Antworten gehen an die einfache Adresse.",
+      "notArrived": "Innerhalb von 15 Minuten ist keine Test-E-Mail eingegangen. Prüfen Sie, ob E-Mails an diese Adresse im Postfach ankommen.",
+      "sent": "Zwei Test-E-Mails sind unterwegs an {address}. Diese Seite zeigt, wann sie eingehen.",
+      "sendingOff": "Dieser Server sendet noch keine E-Mails. Richten Sie zuerst das Senden in den E-Mail-Einstellungen ein.",
+      "sendFailed": "Mit den E-Mail-Einstellungen dieses Servers ließ sich der Test nicht senden. Prüfen Sie sie in den E-Mail-Einstellungen.",
+      "label": "Der Test",
+      "checking": "{address} wird auf {host}:{port} geprüft. Nur lesend: Im Postfach ändert sich nichts.",
+      "replied": "{host} antwortete:",
+      "whatToDo": "Was Sie tun können",
+      "works": "Es funktioniert. {address} ist gespeichert.",
+      "fromNow": "E-Mails werden ab jetzt gelesen. Was schon im Postfach liegt, bleibt dort, und darin wurde nichts geändert. Wählen Sie als Nächstes, welche App es liest.",
+      "changed": "Die neue Verbindung ist gespeichert. Im Postfach wurde nichts geändert.",
+      "chooseApp": "App zum Lesen wählen"
+    },
+    "stopped": {
+      "title": "{address} empfängt keine E-Mails mehr",
+      "failing": "Adminium kann es nicht lesen: {why}. Nichts geht verloren: Die E-Mails warten im Postfach, bis es wieder gelesen werden kann.",
+      "gap": "Seit über einer Woche hat es niemand gelesen, und es warten E-Mails. Holen Sie sie herein oder beginnen Sie ab jetzt.",
+      "numbering": "Sein Mailserver hat alle Nachrichten neu nummeriert. Daher wurde das Lesen angehalten, statt alte E-Mails für neue zu halten. Wählen Sie, wo das Lesen weitergeht.",
+      "open": "Postfach öffnen"
+    },
+    "title": "Postfächer",
+    "noPermission": {
+      "title": "Nur wer die Einstellungen dieses Servers verwaltet, kann Postfächer verwalten",
+      "body": "Das Passwort eines Postfachs ist ein Geheimnis des ganzen Servers. Wer eines verbinden, ändern oder entfernen will, braucht daher dieses Recht. Fragen Sie den Betreiber dieses Servers. Ihre Arbeit in Ihren Apps ist nicht betroffen."
+    },
+    "subtitle": "So gelangen E-Mails zu Adminium. Apps, die Sie zulassen, lesen von hier.",
+    "loadFailed": "Die Postfächer konnten nicht geladen werden. Laden Sie die Seite neu.",
+    "connect": "Postfach verbinden",
+    "off": "Postfächer sind auf diesem Server aus.",
+    "empty": {
+      "title": "Postfach verbinden",
+      "body": "Über ein Postfach gelangen E-Mails von Kunden zu Adminium. Verbinden Sie eines und wählen Sie dann, welche App es liest. Adminium liest nur: Aus dem Postfach wird nichts gelöscht, und E-Mails warten dort, solange Adminium aus ist.",
+      "imap": "Jedes Postfach mit IMAP: eine Adresse und ihr Passwort."
+    },
+    "fromNow": "E-Mails werden ab dem Moment gelesen, in dem ein Postfach verbunden wird. Was schon darin liegt, bleibt dort.",
+    "connected": "Verbunden",
+    "straight": "Antworten, die direkt aus einem Postfach außerhalb von Adminium gesendet werden, erscheinen weder hier noch in einer App.",
+    "event": {
+      "done": "Von der App gelesen",
+      "waiting": "Wartet auf die App",
+      "ignored": "Von der App übersprungen",
+      "failed": "Die App konnte sie nicht lesen",
+      "erased": "Gelöscht"
+    },
+    "day": {
+      "caption": "In den letzten 24 Stunden sind {count} Nachrichten eingegangen.",
+      "table": "Nachrichten pro Stunde",
+      "hour": "Stunde",
+      "received": "Eingegangen",
+      "failed": "Nicht lesbar",
+      "title": "Die letzten 24 Stunden"
+    },
+    "paused": {
+      "tooMany": "Es warten mehr als {max} Nachrichten, zu viele zum Hereinholen. Beginnen Sie stattdessen ab jetzt.",
+      "gapTitle": "Lesen nach langer Pause angehalten",
+      "numberingTitle": "Der Mailserver hat dieses Postfach neu nummeriert",
+      "gapBody": "Ab {at} hat über eine Woche lang niemand dieses Postfach gelesen. E-Mails, die in der Zwischenzeit eingegangen sind, liegen noch darin.",
+      "numberingBody": "Für Adminium sieht jetzt jede Nachricht neu aus. Das Lesen wurde angehalten, statt alte E-Mails für neue zu halten, daher wurde nichts doppelt gelesen.",
+      "count": "Im Posteingang liegen {count} Nachrichten.",
+      "fromNowTitle": "Ab jetzt beginnen",
+      "fromNowBody": "Nur E-Mails lesen, die ab jetzt eingehen. Was im Posteingang liegt, bleibt dort, von keiner App gelesen.",
+      "fromNow": "Ab jetzt beginnen",
+      "bringInTitle": "Hereinholen",
+      "bringInGap": "Die während der Pause eingegangenen E-Mails lesen, bis zu {max} Nachrichten, und dann wie bisher weitermachen.",
+      "bringInNumbering": "Jede Nachricht im Posteingang erneut lesen, bis zu {max}. Eine App sieht dabei vielleicht E-Mails, die sie schon gelesen hat.",
+      "bringIn": "Hereinholen"
+    },
+    "saveFailed": "Das konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "back": "Alle Postfächer",
+    "gone": "Dieses Postfach ist nicht mehr verbunden.",
+    "failingSince": "Seit {at}. Die E-Mails warten im Postfach, bis es wieder gelesen werden kann.",
+    "noReader": "Keine App liest dieses Postfach. Seine E-Mails bleiben im Postfach, bis Sie eine wählen.",
+    "backpressure": "Die App hat viele E-Mails zu lesen. Weitere werden hereingeholt, sobald sie aufholt.",
+    "connection": "Verbindung",
+    "recent": {
+      "title": "Was passiert ist",
+      "subtitle": "Die neuesten Nachrichten und was aus ihnen wurde. Die E-Mails selbst liegen in der App, die sie liest.",
+      "none": "Seit der Verbindung sind keine E-Mails eingegangen.",
+      "tooLarge": "Über 25 MB: Gespeichert wird nur, dass sie eingegangen ist"
+    },
+    "reader": {
+      "none": "Noch keine App",
+      "title": "Welche App es liest",
+      "body": "E-Mails an {address} gehen an die App, die Sie wählen. Andere Apps können sie nicht lesen.",
+      "noneTitle": "Vorerst keine App",
+      "noneBody": "Bleibt verbunden. Die E-Mails warten im Postfach, bis eine App sie liest.",
+      "noApps": "Noch keine installierte App liest E-Mails. Sobald eine es tut, erscheint sie hier.",
+      "save": "Speichern"
+    },
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "remove": {
+      "title": "{address} entfernen?",
+      "stops": "Was endet",
+      "stops1": "Adminium liest {address} nicht mehr und vergisst das Passwort.",
+      "stops2": "Keine neuen E-Mails daraus erreichen {app}.",
+      "stays": "Was bleibt",
+      "stays1": "Jede Nachricht bleibt im Postfach. Darin wird nichts geändert.",
+      "stays2": "E-Mails, die eine App schon gelesen hat, bleiben in dieser App.",
+      "failed": "Es konnte nicht entfernt werden. Versuchen Sie es erneut.",
+      "confirm": "Postfach entfernen"
+    },
+    "provider": {
+      "own": "Eigener Server",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ Mail",
+      "n163": "163 Mail"
+    },
+    "password": {
+      "app": "App-Passwort",
+      "appSpecific": "App-spezifisches Passwort",
+      "code": "Autorisierungscode (授权码)",
+      "plain": "Passwort",
+      "own": "Passwort oder App-Passwort"
+    },
+    "help": {
+      "own": {
+        "1": "Verwenden Sie das Passwort des Postfachs oder ein App-Passwort, falls Ihr Anbieter welche anbietet.",
+        "2": "Stimmt der Server nicht, fragen Sie den Betreiber Ihrer E-Mail nach dem Posteingangsserver (IMAP).",
+        "title": "Mit Ihrem eigenen Mailserver"
+      },
+      "google": {
+        "1": "Aktivieren Sie die Bestätigung in zwei Schritten für das Konto.",
+        "2": "Erstellen Sie ein App-Passwort unter Google-Konto › Sicherheit › App-Passwörter.",
+        "3": "Fügen Sie das 16-stellige App-Passwort hier ein.",
+        "title": "Google oder Gmail"
+      },
+      "microsoft": {
+        "1": "Bei den meisten Microsoft-365-Organisationen ist die Passwort-Anmeldung für Postfächer abgeschaltet.",
+        "2": "Ist das bei Ihnen so, wird dieser Test abgelehnt. „Mit Microsoft anmelden“ kommt in einer späteren Version.",
+        "title": "Microsoft 365 oder Outlook.com"
+      },
+      "icloud": {
+        "1": "Melden Sie sich bei account.apple.com an und öffnen Sie „Anmeldung und Sicherheit“.",
+        "2": "Wählen Sie „App-spezifische Passwörter“ und erstellen Sie eines für Adminium.",
+        "3": "Fügen Sie es hier ein. Das Passwort Ihres Apple Accounts funktioniert nicht.",
+        "title": "iCloud Mail"
+      },
+      "yahoo": {
+        "1": "Öffnen Sie „Kontosicherheit“ in Ihrem Yahoo-Konto.",
+        "2": "Wählen Sie „App-Passwort generieren“ und nennen Sie es Adminium.",
+        "3": "Fügen Sie es hier ein.",
+        "title": "Yahoo Mail"
+      },
+      "qq": {
+        "1": "Öffnen Sie in QQ Mail „Settings › Account“.",
+        "2": "Aktivieren Sie den IMAP/SMTP-Dienst und erzeugen Sie einen Autorisierungscode.",
+        "3": "Fügen Sie hier den Autorisierungscode ein, nicht Ihr QQ-Passwort.",
+        "title": "QQ Mail"
+      },
+      "n163": {
+        "1": "Öffnen Sie in 163 Mail „Settings › POP3/SMTP/IMAP“.",
+        "2": "Aktivieren Sie den IMAP/SMTP-Dienst und legen Sie einen Autorisierungscode fest.",
+        "3": "Fügen Sie hier den Autorisierungscode ein, nicht Ihr Anmeldepasswort.",
+        "title": "163 Mail"
+      }
+    },
+    "step": {
+      "find": "Server finden",
+      "secure": "Sichere Verbindung öffnen",
+      "signIn": "Anmelden",
+      "open": "Posteingang öffnen",
+      "read": "Neueste Nachricht lesen"
+    },
+    "failure": {
+      "notFound": "Der Mailserver wurde nicht gefunden",
+      "networkPolicy": "Dieser Server darf sich nicht mit dieser Adresse verbinden",
+      "refused": "Der Mailserver hat die Verbindung abgelehnt",
+      "timeout": "Der Mailserver hat nicht rechtzeitig geantwortet",
+      "tls": "Die sichere Verbindung ist fehlgeschlagen",
+      "noStarttls": "Der Mailserver bietet auf Port 143 keine sichere Verbindung an",
+      "notImap": "Das ist kein IMAP-Mailserver",
+      "loginDisabled": "Der Mailserver nimmt keine Passwörter an",
+      "auth": "Der Server hat das Passwort abgelehnt",
+      "noInbox": "Der Posteingang konnte nicht geöffnet werden",
+      "dropped": "Der Mailserver hat die Verbindung getrennt",
+      "numbering": "Der Mailserver hat das Postfach neu nummeriert"
+    },
+    "advice": {
+      "notFound": "Prüfen Sie den Namen des Posteingangsservers. Ihr E-Mail-Anbieter nennt ihn in seinen IMAP-Einstellungen.",
+      "networkPolicy": "Dieser Server darf sich nur mit öffentlichen Adressen verbinden, und dieser Name führt zu einer privaten oder reservierten. Verwenden Sie den öffentlichen Namen des Mailservers oder fragen Sie den Betreiber dieses Servers.",
+      "reach": "Prüfen Sie Server und Port: 993 für TLS, 143 für STARTTLS. Vielleicht steht eine Firewall im Weg.",
+      "tls": "Das Zertifikat des Servers ist für diesen Namen nicht vertrauenswürdig. Verwenden Sie genau den Namen, für den das Zertifikat gilt, oft den, den Ihr E-Mail-Anbieter nennt.",
+      "noStarttls": "Adminium meldet sich nie ohne Verschlüsselung an. Verwenden Sie stattdessen Port 993.",
+      "notImap": "Auf diesem Port hat etwas geantwortet, aber kein Mailserver. Prüfen Sie Posteingangsserver und Port.",
+      "appPassword": "Nutzt dieses Postfach eine Anmeldung in zwei Schritten, erstellen Sie ein App-Passwort und verwenden Sie es statt des normalen Passworts.",
+      "imapOn": "Prüfen Sie, ob IMAP für dieses Postfach in den Einstellungen Ihres E-Mail-Anbieters eingeschaltet ist.",
+      "microsoft": "Bei Microsoft 365 ist die Passwort-Anmeldung meist abgeschaltet. „Mit Microsoft anmelden“ kommt in einer späteren Version.",
+      "noInbox": "Die Anmeldung hat geklappt, aber das Konto hat keinen Posteingang zum Lesen. Prüfen Sie, ob es ein Postfach ist und kein Alias.",
+      "dropped": "Versuchen Sie es in einer Minute erneut. Passiert es immer wieder, begrenzt Ihr E-Mail-Anbieter vielleicht die Verbindungen."
+    },
+    "health": {
+      "healthy": "In Ordnung",
+      "catchingUp": "Holt auf",
+      "heldBack": "Wartet auf die App",
+      "noApp": "Keine App liest es",
+      "failing": "Empfängt keine E-Mails",
+      "needsPerson": "Angehalten: braucht Sie",
+      "off": "Auf diesem Server aus"
+    },
+    "wayWho": {
+      "imap": "Jedes Postfach mit IMAP. Funktioniert überall, auch in der Desktop-App.",
+      "microsoft": "Microsoft 365 und Outlook.com, ohne gespeichertes Passwort.",
+      "google": "Google-Workspace-Organisationen. Privates Gmail kann die Postfach-Anmeldung nutzen.",
+      "resend": "Eine neue Adresse, an die Sie E-Mails weiterleiten. Keine DNS-Änderungen."
+    },
+    "wayReason": {
+      "later": "Kommt in einer späteren Version.",
+      "networkOff": "Nicht verfügbar: Netzwerkfunktionen sind auf diesem Server aus (ADMINIUM_NETWORK_FEATURES=off).",
+      "trial": "Auf einem Testserver aus: Er liest kein Postfach.",
+      "hosted": "Vom Betreiber dieses Servers abgeschaltet."
+    },
+    "stepState": {
+      "done": "erledigt",
+      "run": "läuft",
+      "fail": "fehlgeschlagen",
+      "wait": "nicht versucht"
+    },
+    "form": {
+      "addressError": "Geben Sie eine E-Mail-Adresse ein, etwa help@example.com.",
+      "hostError": "Nennen Sie den Posteingangsserver (IMAP).",
+      "passwordError": "Geben Sie das Passwort ein.",
+      "taken": "Diese Adresse ist bereits verbunden.",
+      "changed": "Jemand hat dieses Postfach in der Zwischenzeit geändert. Schließen Sie dies und öffnen Sie es erneut.",
+      "failed": "Das konnte nicht geprüft werden. Versuchen Sie es erneut.",
+      "changeTitle": "Ändern, wie {address} erreicht wird",
+      "title": "Postfach-Anmeldung",
+      "subtitle": "Adminium liest nur. Im Postfach wird nichts geändert.",
+      "address": "E-Mail-Adresse",
+      "who": "Wer stellt dieses Postfach bereit?",
+      "whoHelp": "Aus der Adresse erraten. Ändern Sie es, falls es falsch ist.",
+      "host": "Posteingangsserver (IMAP)",
+      "port": "Port",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "Bei den meisten Microsoft-365-Organisationen ist die Passwort-Anmeldung für Postfächer abgeschaltet. Ist das bei Ihnen so, wird dieser Test abgelehnt.",
+      "username": "Anmeldename",
+      "usernameHelp": "Leer lassen, um sich mit der Adresse anzumelden.",
+      "passwordHelp": "Verschlüsselt auf diesem Server gespeichert. Nach dem Speichern wird es nie wieder angezeigt.",
+      "passwordKeep": "Gespeichert, nie angezeigt. Leer lassen, um es zu behalten.",
+      "testing": "Wird getestet…",
+      "retry": "Erneut versuchen",
+      "submit": "Testen und speichern"
+    },
+    "choose": {
+      "title": "Postfach verbinden",
+      "body": "Jeder Weg liest das Postfach und lässt die E-Mails, wo sie sind. Wählen Sie den, der dazu passt, wo das Postfach liegt.",
+      "label": "Verbindungsweg",
+      "continue": "Weiter"
+    },
+    "done": "Fertig"
   }
 } as const;

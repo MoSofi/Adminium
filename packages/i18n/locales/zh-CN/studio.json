@@ -2923,7 +2923,9 @@
         "body": "此服务器使用密码登录 Microsoft 365 来发送邮件。Microsoft 计划在 2026 年 12 月底默认关闭这种方式，具体日期尚未公布。关闭后，Adminium 将无法发送邮件，包括密码重置邮件和收据。",
         "options": "您现在可以这样做：请 Microsoft 365 管理员暂时为此邮箱保持开启 SMTP AUTH，或在下方字段中改用其他邮件中继。Microsoft 表示将在 2027 年下半年公布最终移除日期。",
         "guide": "如何做好准备"
-      }
+      },
+      "mailboxes": "此处用于发送。收到的邮件从邮箱中读取。",
+      "mailboxesLink": "邮箱"
     },
     "identity": {
       "appName": {
@@ -8550,5 +8552,302 @@
     "app": "在更新之前，{name} 的商店不会显示任何落地页。",
     "copy": "{name} 是你自己的副本：在用新的页面格式重新构建之前，它的商店不会显示任何落地页。请对设计器说：“Move this copy to the new page format”。",
     "title": "新格式的落地页"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "邮箱负责接收邮件。",
+      "out": "发送邮件是另一项设置。",
+      "link": "电子邮件设置"
+    },
+    "fact": {
+      "last": "最新邮件",
+      "none": "暂无",
+      "reader": "读取应用",
+      "since": "开始读取时间",
+      "error": "最近错误",
+      "server": "收件服务器",
+      "username": "登录名",
+      "password": "密码",
+      "passwordSaved": "已保存，不再显示",
+      "checked": "上次检查",
+      "never": "尚未检查"
+    },
+    "way": {
+      "imapLong": "邮箱登录（IMAP）",
+      "imap": "邮箱登录",
+      "microsoft": "使用 Microsoft 登录",
+      "google": "使用 Google 登录",
+      "resend": "Resend 地址"
+    },
+    "action": {
+      "chooseApp": "选择应用",
+      "testFor": "向 {address} 发送测试邮件",
+      "test": "发送测试",
+      "detailsFor": "{address} 的详情",
+      "details": "详情",
+      "removeFor": "移除 {address}",
+      "remove": "移除",
+      "change": "更改连接",
+      "reader": "更改应用"
+    },
+    "test": {
+      "needsSending": "请先在电子邮件设置中设置发送。",
+      "waiting": "测试邮件已于 {at} 发出。正在等待送达，最多 15 分钟。",
+      "passed": "两封测试邮件均已送达。回复可以发送到此邮箱的加号地址。",
+      "plusFailed": "测试邮件已送达，但发往加号地址的那封没有送达。回复将发送到普通地址。",
+      "notArrived": "15 分钟内没有收到测试邮件。请检查发往此地址的邮件能否到达该邮箱。",
+      "sent": "两封测试邮件正在发往 {address}。送达时此页面会显示。",
+      "sendingOff": "此服务器尚未发送邮件。请先在电子邮件设置中设置发送。",
+      "sendFailed": "此服务器的邮件设置无法发送测试邮件。请在电子邮件设置中检查。",
+      "label": "测试",
+      "checking": "正在 {host}:{port} 上检查 {address}。仅读取：邮箱中的内容不会更改。",
+      "replied": "{host} 回复：",
+      "whatToDo": "处理方法",
+      "works": "连接成功。{address} 已保存。",
+      "fromNow": "从现在起收到的邮件会被读取。邮箱中已有的邮件保留在原处，其中的内容均未更改。下一步，选择由哪个应用读取。",
+      "changed": "新连接已保存。邮箱中的内容均未更改。",
+      "chooseApp": "选择由哪个应用读取"
+    },
+    "stopped": {
+      "title": "{address} 已停止接收邮件",
+      "failing": "Adminium 无法读取它：{why}。不会丢失任何内容：邮件会留在邮箱中，直到可以再次读取。",
+      "gap": "已有一周多没有读取它，且有邮件在等待。可以把它们收进来，或从现在开始。",
+      "numbering": "它的邮件服务器给每封邮件重新编了号，因此读取已停止，以免把旧邮件当成新邮件。请选择从哪里继续读取。",
+      "open": "打开邮箱"
+    },
+    "title": "邮箱",
+    "noPermission": {
+      "title": "只有管理此服务器设置的人才能管理邮箱",
+      "body": "邮箱密码是整个服务器的机密，因此连接、更改或移除邮箱都需要该权限。请联系此服务器的运营方。你在应用中的工作不受影响。"
+    },
+    "subtitle": "邮件如何到达 Adminium。你允许的应用会从这里读取。",
+    "loadFailed": "无法读取邮箱。请重新加载页面。",
+    "connect": "连接邮箱",
+    "off": "此服务器已关闭邮箱功能。",
+    "empty": {
+      "title": "连接邮箱",
+      "body": "客户邮件通过邮箱到达 Adminium。连接一个邮箱，然后选择由哪个应用读取。Adminium 只读取：不会从邮箱中删除任何内容，Adminium 关闭时邮件会留在邮箱中。",
+      "imap": "任何支持 IMAP 的邮箱：一个地址及其密码。"
+    },
+    "fromNow": "从邮箱连接时起开始读取邮件。邮箱中已有的邮件会保留在原处。",
+    "connected": "已连接",
+    "straight": "在 Adminium 之外直接从邮箱发出的回复，不会显示在这里或任何应用中。",
+    "event": {
+      "done": "应用已读取",
+      "waiting": "等待应用",
+      "ignored": "应用已跳过",
+      "failed": "应用无法读取",
+      "erased": "已清除"
+    },
+    "day": {
+      "caption": "过去 24 小时内收到 {count} 封邮件。",
+      "table": "每小时邮件数",
+      "hour": "小时",
+      "received": "已收到",
+      "failed": "无法读取",
+      "title": "过去 24 小时"
+    },
+    "paused": {
+      "tooMany": "有超过 {max} 封邮件在等待，数量太多，无法全部收进来。请改为从现在开始。",
+      "gapTitle": "长时间中断后读取已停止",
+      "numberingTitle": "邮件服务器给此邮箱重新编了号",
+      "gapBody": "从 {at} 起，已有一周多没有读取此邮箱。期间收到的邮件仍在邮箱中。",
+      "numberingBody": "现在每封邮件在 Adminium 看来都是新的。读取已停止，以免把旧邮件当成新邮件，因此没有邮件被重复读取。",
+      "count": "收件箱中有 {count} 封邮件。",
+      "fromNowTitle": "从现在开始",
+      "fromNowBody": "只读取从现在起收到的邮件。收件箱中已有的邮件会保留在原处，任何应用都不会读取。",
+      "fromNow": "从现在开始",
+      "bringInTitle": "收进来",
+      "bringInGap": "读取中断期间收到的邮件，最多 {max} 封，然后照常继续。",
+      "bringInNumbering": "重新读取收件箱中的每封邮件，最多 {max} 封。应用可能会看到已读过的邮件。",
+      "bringIn": "收进来"
+    },
+    "saveFailed": "无法保存。请重试。",
+    "back": "所有邮箱",
+    "gone": "此邮箱已不再连接。",
+    "failingSince": "自 {at} 起。邮件会留在邮箱中，直到可以再次读取。",
+    "noReader": "没有应用读取此邮箱。在你选择应用之前，邮件会留在邮箱中。",
+    "backpressure": "应用有大量邮件待读取。它跟上后会继续收取更多邮件。",
+    "connection": "连接",
+    "recent": {
+      "title": "最近动态",
+      "subtitle": "最新的邮件及其处理结果。邮件本身在读取它的应用中。",
+      "none": "连接以来尚未收到邮件。",
+      "tooLarge": "超过 25 MB：只记录其已到达"
+    },
+    "reader": {
+      "none": "尚无应用",
+      "title": "由哪个应用读取",
+      "body": "发往 {address} 的邮件会交给你选择的应用。其他应用无法读取。",
+      "noneTitle": "暂不选择应用",
+      "noneBody": "保持连接。邮件会留在邮箱中，直到有应用读取。",
+      "noApps": "已安装的应用中还没有读取邮件的应用。有了之后会列在这里。",
+      "save": "保存"
+    },
+    "close": "关闭",
+    "cancel": "取消",
+    "remove": {
+      "title": "移除 {address}？",
+      "stops": "将停止的内容",
+      "stops1": "Adminium 将停止读取 {address}，并清除其密码。",
+      "stops2": "它的新邮件不会再到达 {app}。",
+      "stays": "将保留的内容",
+      "stays1": "所有邮件都保留在邮箱中。邮箱中的内容不会被更改。",
+      "stays2": "应用已读取的邮件会保留在该应用中。",
+      "failed": "无法移除。请重试。",
+      "confirm": "移除邮箱"
+    },
+    "provider": {
+      "own": "自有服务器",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ 邮箱",
+      "n163": "163 邮箱"
+    },
+    "password": {
+      "app": "应用专用密码",
+      "appSpecific": "App 专用密码",
+      "code": "授权码",
+      "plain": "密码",
+      "own": "密码或应用专用密码"
+    },
+    "help": {
+      "own": {
+        "title": "使用自有邮件服务器",
+        "1": "使用邮箱密码；如果你的邮件服务商提供应用专用密码，也可以使用它。",
+        "2": "如果服务器不对，请向管理你邮件的人询问收件（IMAP）服务器。"
+      },
+      "google": {
+        "title": "Google 或 Gmail",
+        "1": "为该账户开启两步验证。",
+        "2": "在 Google 账号 › 安全性 › 应用专用密码中创建一个应用专用密码。",
+        "3": "将 16 位字母的应用专用密码粘贴到这里。"
+      },
+      "microsoft": {
+        "title": "Microsoft 365 或 Outlook.com",
+        "1": "大多数 Microsoft 365 组织已关闭邮箱的密码登录。",
+        "2": "如果你的组织也关闭了，此测试会被拒绝。使用 Microsoft 登录将在后续版本中提供。"
+      },
+      "icloud": {
+        "title": "iCloud 邮件",
+        "1": "登录 account.apple.com，打开“登录与安全”。",
+        "2": "选择“App 专用密码”，为 Adminium 创建一个。",
+        "3": "将其粘贴到这里。你的 Apple 账户密码无法使用。"
+      },
+      "yahoo": {
+        "title": "Yahoo 邮箱",
+        "1": "在你的 Yahoo 账户中打开“账户安全”。",
+        "2": "选择“生成应用密码”，并将其命名为 Adminium。",
+        "3": "将其粘贴到这里。"
+      },
+      "qq": {
+        "title": "QQ 邮箱",
+        "1": "在 QQ 邮箱中，打开 设置 › 账号。",
+        "2": "开启 IMAP/SMTP 服务并生成授权码。",
+        "3": "将授权码粘贴到这里，而不是你的 QQ 密码。"
+      },
+      "n163": {
+        "title": "163 邮箱",
+        "1": "在 163 邮箱中，打开 设置 › POP3/SMTP/IMAP。",
+        "2": "开启 IMAP/SMTP 服务并设置授权码。",
+        "3": "将授权码粘贴到这里，而不是你的登录密码。"
+      }
+    },
+    "step": {
+      "find": "查找服务器",
+      "secure": "建立安全连接",
+      "signIn": "登录",
+      "open": "打开收件箱",
+      "read": "读取最新邮件"
+    },
+    "failure": {
+      "notFound": "找不到邮件服务器",
+      "networkPolicy": "此服务器不允许连接到该地址",
+      "refused": "邮件服务器拒绝了连接",
+      "timeout": "邮件服务器未及时响应",
+      "tls": "安全连接失败",
+      "noStarttls": "邮件服务器在端口 143 上不提供安全连接",
+      "notImap": "这不是 IMAP 邮件服务器",
+      "loginDisabled": "邮件服务器不接受密码登录",
+      "auth": "服务器拒绝了密码",
+      "noInbox": "无法打开收件箱",
+      "dropped": "邮件服务器关闭了连接",
+      "numbering": "邮件服务器给邮箱重新编了号"
+    },
+    "advice": {
+      "notFound": "请检查收件服务器的名称。你的邮件服务商会在其 IMAP 设置中列出它。",
+      "networkPolicy": "此服务器设置为只连接公网地址，而该名称指向私有或保留地址。请使用邮件服务器的公网名称，或联系此服务器的运营方。",
+      "reach": "请检查服务器和端口：TLS 使用 993，STARTTLS 使用 143。可能有防火墙阻挡。",
+      "tls": "服务器的证书对该名称不受信任。请使用证书所对应的准确名称，通常就是你的邮件服务商列出的名称。",
+      "noStarttls": "Adminium 绝不在未加密的情况下登录。请改用端口 993。",
+      "notImap": "该端口上有服务响应，但不是邮件服务器。请检查收件服务器和端口。",
+      "appPassword": "如果此邮箱使用两步验证登录，请创建应用专用密码，用它代替普通密码。",
+      "imapOn": "请在邮件服务商的设置中检查此邮箱是否已开启 IMAP。",
+      "microsoft": "Microsoft 365 通常已关闭密码登录。使用 Microsoft 登录将在后续版本中提供。",
+      "noInbox": "账户已登录，但没有可读取的收件箱。请确认它是邮箱，而不是别名。",
+      "dropped": "请一分钟后重试。如果反复出现，可能是邮件服务商限制了连接数。"
+    },
+    "health": {
+      "healthy": "正常",
+      "catchingUp": "正在追赶",
+      "heldBack": "等待应用",
+      "noApp": "无应用读取",
+      "failing": "未接收邮件",
+      "needsPerson": "已停止：需要你处理",
+      "off": "此服务器已关闭"
+    },
+    "wayWho": {
+      "imap": "任何支持 IMAP 的邮箱。随处可用，包括桌面应用。",
+      "microsoft": "Microsoft 365 和 Outlook.com，无需存储密码。",
+      "google": "Google Workspace 组织。个人 Gmail 可使用邮箱登录。",
+      "resend": "一个新地址，你把邮件转发到这里。无需更改 DNS。"
+    },
+    "wayReason": {
+      "later": "将在后续版本中提供。",
+      "networkOff": "不可用：此服务器已关闭网络功能（ADMINIUM_NETWORK_FEATURES=off）。",
+      "trial": "试用服务器上已关闭：它不读取任何邮箱。",
+      "hosted": "已被此服务器的运营方关闭。"
+    },
+    "stepState": {
+      "done": "已完成",
+      "run": "进行中",
+      "fail": "失败",
+      "wait": "未尝试"
+    },
+    "form": {
+      "addressError": "请输入一个电子邮件地址，例如 help@example.com。",
+      "hostError": "请填写收件（IMAP）服务器。",
+      "passwordError": "请输入密码。",
+      "taken": "该地址已连接。",
+      "changed": "期间有人更改了此邮箱。请关闭后重新打开。",
+      "failed": "无法完成检查。请重试。",
+      "changeTitle": "更改 {address} 的连接方式",
+      "title": "邮箱登录",
+      "subtitle": "Adminium 只读取。邮箱中的内容不会被更改。",
+      "address": "电子邮件地址",
+      "who": "此邮箱由谁托管？",
+      "whoHelp": "根据地址推测。如有误请更改。",
+      "host": "收件服务器（IMAP）",
+      "port": "端口",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "大多数 Microsoft 365 组织已关闭邮箱的密码登录。如果你的组织也关闭了，此测试会被拒绝。",
+      "username": "登录名",
+      "usernameHelp": "留空则使用该地址登录。",
+      "passwordHelp": "加密存储在此服务器上。保存后不再显示。",
+      "passwordKeep": "已保存，不再显示。留空则保留当前密码。",
+      "testing": "正在测试…",
+      "retry": "重试",
+      "submit": "测试并保存"
+    },
+    "choose": {
+      "title": "连接邮箱",
+      "body": "每种方式都只读取邮箱，邮件保留在原处。请根据邮箱的托管方式选择合适的一种。",
+      "label": "连接方式",
+      "continue": "继续"
+    },
+    "done": "完成"
   }
 }

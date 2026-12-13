@@ -158,7 +158,8 @@ export default {
     "recordKeeping": "Record keeping",
     "texts": "Texts",
     "legalTexts": "Legal texts",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "mailboxes": "Mailboxes"
   },
   "apps": {
     "frame": {

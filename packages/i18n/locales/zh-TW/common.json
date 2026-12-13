@@ -174,7 +174,8 @@
     "recordKeeping": "紀錄保管",
     "texts": "簡訊",
     "legalTexts": "法律文本",
-    "analytics": "分析"
+    "analytics": "分析",
+    "mailboxes": "信箱"
   },
   "apps": {
     "frame": {
@@ -1702,7 +1703,8 @@
       "chatBudget": "聊天的自動回答今天已停止",
       "chatWaiting": "網站聊天正在等待真人",
       "chatPaused": "新的網站聊天已暫停",
-      "translationsFilled": "一次 AI 填寫已結束"
+      "translationsFilled": "一次 AI 填寫已結束",
+      "mailMailbox": "某個信箱已停止接收郵件"
     }
   },
   "theme": {

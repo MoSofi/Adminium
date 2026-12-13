@@ -180,6 +180,7 @@ const GROUP_FILES: ReadonlyMap<string, string> = new Map([
 
 /** Exact source strings that are about the groups. */
 const GROUP_STRINGS: ReadonlyMap<string, string> = new Map([
+  ['Google Workspace organisations. Personal Gmail can use Mailbox login.', 'Settings → Mailboxes: Google Workspace is Google’s product, not a group of databases'],
   ['name one database, or a list of them, or a workspace', 'the public API lists narrowed by a `workspaceId`: one database, a list of them, or a workspace'],
   ['No app is installed on this workspace’s databases', 'Hosted apps in One at a time: the apps on the tab’s workspace’s databases'],
   ['There is no such workspace.', 'a `workspaceId` the person cannot see (assistant host, last-chosen workspace)'],

@@ -2933,7 +2933,9 @@ export default {
         "body": "This server signs in to Microsoft 365 with a password to send mail. Microsoft plans to turn this off by default at the end of December 2026, and has not named the exact day. If it goes off, Adminium stops sending mail, including password resets and receipts.",
         "options": "What you can do today: your Microsoft 365 admin can keep SMTP AUTH on for this mailbox for now, or you can switch to another mail relay in the fields below. Microsoft says it will announce a final removal date in the second half of 2027.",
         "guide": "How to prepare"
-      }
+      },
+      "mailboxes": "This is for sending. Mail coming in is read from a mailbox.",
+      "mailboxesLink": "Mailboxes"
     },
     "identity": {
       "appName": {
@@ -8560,5 +8562,302 @@ export default {
     "app": "{name} shows no landing pages in its shop until it is updated.",
     "copy": "{name} is your own copy: it shows no landing pages in its shop until it is rebuilt with the new page format. Ask the Designer: “Move this copy to the new page format”.",
     "title": "Landing pages in the new format"
+  },
+  "mailboxes": {
+    "inOut": {
+      "in": "Mailboxes bring mail in.",
+      "out": "Sending mail out is a separate setting.",
+      "link": "Email settings"
+    },
+    "fact": {
+      "last": "Last message",
+      "none": "None yet",
+      "reader": "Read by",
+      "since": "Mail read since",
+      "error": "Last error",
+      "server": "Incoming server",
+      "username": "Sign-in name",
+      "password": "Password",
+      "passwordSaved": "Saved, never shown",
+      "checked": "Last checked",
+      "never": "Not yet"
+    },
+    "way": {
+      "imapLong": "Mailbox login (IMAP)",
+      "imap": "Mailbox login",
+      "microsoft": "Sign in with Microsoft",
+      "google": "Sign in with Google",
+      "resend": "Resend address"
+    },
+    "action": {
+      "chooseApp": "Choose an app",
+      "testFor": "Send a test to {address}",
+      "test": "Send a test",
+      "detailsFor": "Details of {address}",
+      "details": "Details",
+      "removeFor": "Remove {address}",
+      "remove": "Remove",
+      "change": "Change connection",
+      "reader": "Change app"
+    },
+    "test": {
+      "needsSending": "Set up sending in Email settings first.",
+      "waiting": "Test sent {at}. Waiting for it to arrive, for up to 15 minutes.",
+      "passed": "Both test mails arrived. Replies can go to a plus-address of this mailbox.",
+      "plusFailed": "The test mail arrived, but the one sent to a plus-address did not. Replies go to the plain address.",
+      "notArrived": "No test mail arrived within 15 minutes. Check that mail sent to this address reaches the mailbox.",
+      "sent": "Two test mails are on their way to {address}. This page shows when they arrive.",
+      "sendingOff": "This server sends no mail yet. Set up sending in Email settings first.",
+      "sendFailed": "This server’s mail settings could not send the test. Check them in Email settings.",
+      "label": "The test",
+      "checking": "Checking {address} on {host}:{port}. Reading only: nothing in the mailbox changes.",
+      "replied": "{host} replied:",
+      "whatToDo": "What to do",
+      "works": "It works. {address} is saved.",
+      "fromNow": "Mail from now on is read. What is already in the mailbox stays there, and nothing in it was changed. Next, choose which app reads it.",
+      "changed": "The new connection is saved. Nothing in the mailbox was changed.",
+      "chooseApp": "Choose which app reads it"
+    },
+    "stopped": {
+      "title": "{address} stopped receiving mail",
+      "failing": "Adminium cannot read it: {why}. Nothing is lost: mail waits in the mailbox until it can be read again.",
+      "gap": "Nothing read it for more than a week, and mail is waiting. Bring it in, or start from now.",
+      "numbering": "Its mail server renumbered every message, so reading stopped rather than take old mail for new. Choose where reading goes on.",
+      "open": "Open the mailbox"
+    },
+    "title": "Mailboxes",
+    "noPermission": {
+      "title": "Only people who manage this server’s settings can manage mailboxes",
+      "body": "A mailbox’s password is a secret of the whole server, so connecting, changing or removing one takes that right. Ask whoever runs this server. Your work in your apps is not affected."
+    },
+    "subtitle": "How mail reaches Adminium. Apps you allow read from here.",
+    "loadFailed": "The mailboxes could not be read. Reload the page.",
+    "connect": "Connect a mailbox",
+    "off": "Mailboxes are off on this server.",
+    "empty": {
+      "title": "Connect a mailbox",
+      "body": "A mailbox is how customer mail reaches Adminium. Connect one, then choose which app reads it. Adminium only reads: nothing is deleted from the mailbox, and mail waits there while Adminium is off.",
+      "imap": "Any mailbox with IMAP: an address and its password."
+    },
+    "fromNow": "Mail is read from the moment a mailbox is connected. What is already in it stays there.",
+    "connected": "Connected",
+    "straight": "Replies sent straight from a mailbox, outside Adminium, do not appear here or in any app.",
+    "event": {
+      "done": "Read by the app",
+      "waiting": "Waiting for the app",
+      "ignored": "Skipped by the app",
+      "failed": "The app could not read it",
+      "erased": "Erased"
+    },
+    "day": {
+      "caption": "{count} messages arrived in the last 24 hours.",
+      "table": "Messages per hour",
+      "hour": "Hour",
+      "received": "Arrived",
+      "failed": "Could not be read",
+      "title": "The last 24 hours"
+    },
+    "paused": {
+      "tooMany": "More than {max} messages wait, too many to bring in. Start from now instead.",
+      "gapTitle": "Reading stopped after a long break",
+      "numberingTitle": "The mail server renumbered this mailbox",
+      "gapBody": "Nothing read this mailbox from {at} for more than a week. Mail that arrived meanwhile is still in it.",
+      "numberingBody": "Every message now looks new to Adminium. Reading stopped rather than take old mail for new, so nothing was read twice.",
+      "count": "{count} messages are in the inbox.",
+      "fromNowTitle": "Start from now",
+      "fromNowBody": "Read only mail that arrives from now on. What is in the inbox stays there, unread by any app.",
+      "fromNow": "Start from now",
+      "bringInTitle": "Bring it in",
+      "bringInGap": "Read the mail that arrived during the break, up to {max} messages, then go on as before.",
+      "bringInNumbering": "Read every message in the inbox again, up to {max}. An app may see mail it already read.",
+      "bringIn": "Bring it in"
+    },
+    "saveFailed": "This could not be saved. Try again.",
+    "back": "All mailboxes",
+    "gone": "This mailbox is no longer connected.",
+    "failingSince": "Since {at}. Mail waits in the mailbox until it can be read again.",
+    "noReader": "No app reads this mailbox. Its mail stays in the mailbox until you choose one.",
+    "backpressure": "The app has a lot of mail to read. More is brought in as it catches up.",
+    "connection": "Connection",
+    "recent": {
+      "title": "What happened",
+      "subtitle": "The latest messages and what became of them. The mail itself is in the app that reads it.",
+      "none": "No mail has arrived since it was connected.",
+      "tooLarge": "Over 25 MB: only that it arrived is kept"
+    },
+    "reader": {
+      "none": "No app yet",
+      "title": "Which app reads it",
+      "body": "Mail to {address} goes to the app you pick. Other apps cannot read it.",
+      "noneTitle": "No app for now",
+      "noneBody": "Keep it connected. Mail waits in the mailbox until an app reads it.",
+      "noApps": "No installed app reads mail yet. When one does, it is listed here.",
+      "save": "Save"
+    },
+    "close": "Close",
+    "cancel": "Cancel",
+    "remove": {
+      "title": "Remove {address}?",
+      "stops": "What stops",
+      "stops1": "Adminium stops reading {address}, and forgets its password.",
+      "stops2": "No new mail from it reaches {app}.",
+      "stays": "What stays",
+      "stays1": "Every message stays in the mailbox. Nothing in it is changed.",
+      "stays2": "Mail an app already read stays in that app.",
+      "failed": "It could not be removed. Try again.",
+      "confirm": "Remove mailbox"
+    },
+    "provider": {
+      "own": "Own server",
+      "google": "Google",
+      "microsoft": "Microsoft 365",
+      "icloud": "iCloud",
+      "yahoo": "Yahoo",
+      "qq": "QQ Mail",
+      "n163": "163 Mail"
+    },
+    "password": {
+      "app": "App password",
+      "appSpecific": "App-specific password",
+      "code": "Authorization code (授权码)",
+      "plain": "Password",
+      "own": "Password or app password"
+    },
+    "help": {
+      "own": {
+        "1": "Use the mailbox’s password, or an app password if your host offers them.",
+        "2": "If the server is not right, ask whoever runs your mail for the incoming (IMAP) server.",
+        "title": "Using your own mail server"
+      },
+      "google": {
+        "1": "Turn on 2-Step Verification for the account.",
+        "2": "Create an app password in Google Account › Security › App passwords.",
+        "3": "Paste the 16-letter app password here.",
+        "title": "Google or Gmail"
+      },
+      "microsoft": {
+        "1": "Most Microsoft 365 organisations have password sign-in for mailboxes switched off.",
+        "2": "If yours does, this test is refused. Sign in with Microsoft comes in a later version.",
+        "title": "Microsoft 365 or Outlook.com"
+      },
+      "icloud": {
+        "1": "Sign in at account.apple.com and open Sign-In and Security.",
+        "2": "Choose App-Specific Passwords and create one for Adminium.",
+        "3": "Paste it here. Your Apple Account password will not work.",
+        "title": "iCloud Mail"
+      },
+      "yahoo": {
+        "1": "Open Account security in your Yahoo account.",
+        "2": "Choose Generate app password and name it Adminium.",
+        "3": "Paste it here.",
+        "title": "Yahoo Mail"
+      },
+      "qq": {
+        "1": "In QQ Mail, open Settings › Account.",
+        "2": "Turn on the IMAP/SMTP service and generate an authorization code.",
+        "3": "Paste the authorization code here, not your QQ password.",
+        "title": "QQ Mail"
+      },
+      "n163": {
+        "1": "In 163 Mail, open Settings › POP3/SMTP/IMAP.",
+        "2": "Turn on the IMAP/SMTP service and set an authorization code.",
+        "3": "Paste the authorization code here, not your login password.",
+        "title": "163 Mail"
+      }
+    },
+    "step": {
+      "find": "Find the server",
+      "secure": "Open a secure connection",
+      "signIn": "Sign in",
+      "open": "Open the inbox",
+      "read": "Read the newest message"
+    },
+    "failure": {
+      "notFound": "The mail server could not be found",
+      "networkPolicy": "This server may not connect to that address",
+      "refused": "The mail server refused the connection",
+      "timeout": "The mail server did not answer in time",
+      "tls": "The secure connection failed",
+      "noStarttls": "The mail server offers no secure connection on port 143",
+      "notImap": "That is not an IMAP mail server",
+      "loginDisabled": "The mail server does not take passwords",
+      "auth": "The server refused the password",
+      "noInbox": "The inbox could not be opened",
+      "dropped": "The mail server closed the connection",
+      "numbering": "The mail server renumbered the mailbox"
+    },
+    "advice": {
+      "notFound": "Check the incoming server’s name. Your mail host lists it in its IMAP settings.",
+      "networkPolicy": "This server is set to connect only to public addresses, and that name leads to a private or reserved one. Use the mail server’s public name, or ask whoever runs this server.",
+      "reach": "Check the server and the port: 993 for TLS, 143 for STARTTLS. A firewall may be in the way.",
+      "tls": "The server’s certificate is not trusted for that name. Use the exact name the certificate is for, often the one your mail host lists.",
+      "noStarttls": "Adminium never signs in without encryption. Use port 993 instead.",
+      "notImap": "Something answered on that port, but not a mail server. Check the incoming server and the port.",
+      "appPassword": "If this mailbox uses two-step sign-in, create an app password and use it instead of the normal password.",
+      "imapOn": "Check that IMAP is switched on for this mailbox in your mail host’s settings.",
+      "microsoft": "Microsoft 365 usually has password sign-in switched off. Sign in with Microsoft comes in a later version.",
+      "noInbox": "The account signed in but has no inbox to read. Check that it is a mailbox, not an alias.",
+      "dropped": "Try again in a minute. If it keeps happening, the mail host may be limiting connections."
+    },
+    "health": {
+      "healthy": "Healthy",
+      "catchingUp": "Catching up",
+      "heldBack": "Waiting for the app",
+      "noApp": "No app reads it",
+      "failing": "Not receiving mail",
+      "needsPerson": "Stopped: needs you",
+      "off": "Off on this server"
+    },
+    "wayWho": {
+      "imap": "Any mailbox with IMAP. Works everywhere, including the desktop app.",
+      "microsoft": "Microsoft 365 and Outlook.com, with no password stored.",
+      "google": "Google Workspace organisations. Personal Gmail can use Mailbox login.",
+      "resend": "A new address you forward mail to. No DNS changes."
+    },
+    "wayReason": {
+      "later": "Comes in a later version.",
+      "networkOff": "Unavailable: network features are off on this server (ADMINIUM_NETWORK_FEATURES=off).",
+      "trial": "Off on a trial server: it reads no mailbox.",
+      "hosted": "Switched off by whoever runs this server."
+    },
+    "stepState": {
+      "done": "done",
+      "run": "in progress",
+      "fail": "failed",
+      "wait": "not tried"
+    },
+    "form": {
+      "addressError": "Enter one e-mail address, like help@example.com.",
+      "hostError": "Name the incoming (IMAP) server.",
+      "passwordError": "Enter the password.",
+      "taken": "That address is already connected.",
+      "changed": "Someone changed this mailbox meanwhile. Close this and open it again.",
+      "failed": "This could not be checked. Try again.",
+      "changeTitle": "Change how {address} is reached",
+      "title": "Mailbox login",
+      "subtitle": "Adminium only reads. Nothing in the mailbox is changed.",
+      "address": "Email address",
+      "who": "Who hosts this mailbox?",
+      "whoHelp": "Guessed from the address. Change it if it is wrong.",
+      "host": "Incoming server (IMAP)",
+      "port": "Port",
+      "port993": "993 · TLS",
+      "port143": "143 · STARTTLS",
+      "microsoft": "Most Microsoft 365 organisations have password sign-in for mailboxes switched off. If yours does, this test is refused.",
+      "username": "Sign-in name",
+      "usernameHelp": "Leave empty to sign in with the address.",
+      "passwordHelp": "Stored encrypted on this server. It is never shown again after you save.",
+      "passwordKeep": "Saved, never shown. Leave empty to keep it.",
+      "testing": "Testing…",
+      "retry": "Try again",
+      "submit": "Test and save"
+    },
+    "choose": {
+      "title": "Connect a mailbox",
+      "body": "Every way reads the mailbox and leaves the mail where it is. Pick the one that fits how the mailbox is hosted.",
+      "label": "Way to connect",
+      "continue": "Continue"
+    },
+    "done": "Done"
   }
 } as const;

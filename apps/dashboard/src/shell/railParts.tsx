@@ -17,6 +17,7 @@ import {
   FileChartColumn,
   History,
   Languages,
+  Inbox,
   Mail,
   Package,
   Paperclip,
@@ -148,6 +149,8 @@ export const PLATFORM_NAV: ReadonlyArray<{ group: NavGroupKey; links: readonly P
         adminOnly: true,
         alsoFor: 'settings.manage',
       },
+      // `/settings/mailboxes`: how mail comes in. A mailbox's password is the whole server's secret, so only its settings' holders.
+      { to: '/settings/mailboxes', labelKey: 'nav.mailboxes', fallback: 'Mailboxes', icon: Inbox, requires: 'settings.manage' },
       /*
        * `/report-builder`: the comp's rail row is `{ key: 'reports', label:
        * 'Report builder', icon: 'file-bar-chart-2' }` (comp 123) — in the

@@ -1216,5 +1216,13 @@
     "failedTitle": "Le remplissage de {name} en {language} a échoué",
     "stoppedTitle": "Le remplissage de {name} en {language} s’est arrêté",
     "body": "{written} mots écrits sur {total} · {needYou} vous attendent · {failed} en échec"
+  },
+  "mailbox": {
+    "testSubject": "Un test d’Adminium",
+    "testBody": "Adminium a envoyé ce message pour vérifier que le courrier arrive bien à {address}. Il n’y a rien à faire, et il n’est pas conservé comme message.",
+    "alertTitle": "{address} ne reçoit plus de courrier",
+    "failingBody": "Adminium n’arrive plus à lire {address} depuis dix minutes. Rien n’est perdu : le courrier attend dans la boîte jusqu’à ce qu’elle puisse être lue à nouveau. Ouvrez la boîte aux lettres pour en voir la raison.",
+    "numberingBody": "Le serveur de messagerie a renuméroté tous les messages de {address} ; Adminium a donc arrêté de la lire plutôt que de prendre l’ancien courrier pour du nouveau. Ouvrez la boîte aux lettres pour choisir où la lecture reprend.",
+    "gapBody": "Rien n’a lu {address} depuis plus d’une semaine, et du courrier attend. Ouvrez la boîte aux lettres pour le récupérer, ou pour repartir de maintenant."
   }
 }
