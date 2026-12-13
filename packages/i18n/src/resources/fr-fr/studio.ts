@@ -5531,6 +5531,7 @@ export default {
   },
   "privacy": {
     "erasedPerson": "Personne effacée",
+    "removedAtRequest": "[Supprimé à la demande du client]",
     "notice": {
       "httpsOnly": "Utilisez une adresse qui commence par https, par exemple https://www.example.com/privacy.",
       "loadFailed": "Les paramètres de confidentialité n’ont pas pu être chargés. Réessayez.",

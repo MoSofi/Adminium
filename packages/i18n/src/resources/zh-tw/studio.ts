@@ -5531,6 +5531,7 @@ export default {
   },
   "privacy": {
     "erasedPerson": "已刪除的人員",
+    "removedAtRequest": "[應客戶要求已刪除]",
     "notice": {
       "httpsOnly": "請使用以 https 開頭的網址，例如 https://www.example.com/privacy。",
       "loadFailed": "無法載入隱私設定。請重試。",

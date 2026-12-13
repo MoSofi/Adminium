@@ -5531,6 +5531,7 @@ export default {
   },
   "privacy": {
     "erasedPerson": "شخص محذوف",
+    "removedAtRequest": "[أُزيل بناءً على طلب العميل]",
     "notice": {
       "httpsOnly": "استخدم عنوانًا يبدأ بـ https، مثل https://www.example.com/privacy.",
       "loadFailed": "تعذّر تحميل إعدادات الخصوصية. حاول مرة أخرى.",

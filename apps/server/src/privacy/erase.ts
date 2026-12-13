@@ -103,6 +103,7 @@ import { erasedNameOf, findPerson, searchAddress, type PersonFound } from './sou
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
+import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
   meta: MetaDb;
@@ -124,6 +125,8 @@ export interface EraseDeps {
   reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
   /** The calendar sync: their events in staff calendars lose their name, and a connected account at this address ends. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<{ events: number; accounts: number }> } | undefined;
+  /** A support desk's tickets of theirs, their addresses and held mail (`desk/erase.ts`): run after their rows are written. */
+  desk?: DeskErasure | undefined;
   /** A support desk's ticket links: those of their tickets end for good (`desk/erase-links.ts`). */
   deskLinks?: { onErased(rows: readonly { connectionId: string; table: string; key: string }[], at: number): Promise<number> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
@@ -234,7 +237,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail';
+export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -258,6 +261,8 @@ export interface ErasePreview {
    * links to this person goes; the number's conversations with the other person, and its records, stay.
    */
   sharedNumbers: string[];
+  /** What a support desk loses of them, as its own screens show it; null when no desk is in scope (`desk/erase.ts`). */
+  desk?: DeskErasePart | null;
 }
 
 export interface EraseResult {
@@ -289,6 +294,10 @@ function peopleRefs(rows: PersonRows): PersonRowRef[] {
     database.sources.filter((source) => source.kind === 'people').flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, tableName: source.table.name, key: row.key }))),
   );
 }
+
+/** Every row the search found, as it was: what a desk's step reads their names and addresses from. */
+const foundRows = (rows: PersonRows): DeskEraseFound[] =>
+  rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key, before: row.before }))));
 
 const imageTarget = (source: ErasedSource): ImageTarget => ({
   connectionId: source.connectionId,
@@ -521,9 +530,12 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
   if (byAddress) for (const one of await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address)) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
+  // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
+  const desk = deps.desk === undefined || staff !== undefined ? null : await deps.desk.preview({ address, byAddress: address !== '', apps, rows: foundRows(rows) });
+  for (const one of desk?.goes ?? []) goes.push({ kind: 'desk', count: one.count, connectionId: one.connectionId, table: one.table, label: one.label });
   const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await deps.consent.stop.entryFor(address)) !== null);
   // A number of theirs another person's row still holds: its conversations and records stay with that person.
-  return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone) };
+  return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
 }
 
 /** Erases the person with this address (see the header). */
@@ -688,6 +700,17 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
 
   // 6. Their rows.
   Object.assign(counts, await writePersonRows(rows));
+  // A support desk's tickets of theirs, read by what their rows were: their words, the name in staff's, their addresses and held mail.
+  if (deps.desk !== undefined && staff === undefined) {
+    const desk = await deps.desk.erase({ address, byAddress: only === undefined && address !== '', apps, rows: foundRows(rows) });
+    if (desk.counts !== null) Object.assign(counts, desk.counts);
+    if (desk.fileIds.length > 0) {
+      // `desk-files` counts their rows; the stored files go with their bytes, counted with the rest.
+      const gone = await purgeRowFiles(meta, deps.storage, [...new Set(desk.fileIds)]);
+      counts['files'] = (counts['files'] ?? 0) + gone.purged;
+      filesFailed += gone.failed;
+    }
+  }
   // What they hold on an add-on's table: emptied where its value has ended, kept and marked where it has not.
   if (whole) {
     const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, address);

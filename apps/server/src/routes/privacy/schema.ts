@@ -8,6 +8,7 @@ import { BANNER_LOCALES, bannerWordsSchema, KEEPING_MONTHS, PRIVACY_EXPORT_STATU
 import { z } from 'zod';
 
 import { REACHABILITY_STATES } from '../../payments/reachability.js';
+import { DESK_ERASE_ITEMS } from '../../desk/erase.js';
 import { SOURCE_KINDS } from '../../privacy/sources.js';
 
 /** An address as typed into the search; checked as an address by the route. */
@@ -110,6 +111,16 @@ export const eraseBody = z.object({ address: addressField, confirm: addressField
 /** A column of theirs that cannot be emptied (not null, and neither text nor yes/no): left as it is. */
 const leftColumn = z.object({ connectionId: z.string(), table: z.string(), column: z.string(), rows: z.number() });
 
+/** A support desk's part of an erasure (`desk/erase.ts`). */
+const deskErasePart = z.object({
+  tickets: z.number(),
+  agentReplies: z.number(),
+  notesToCheck: z.number(),
+  openTickets: z.array(z.string()),
+  items: z.record(z.enum(DESK_ERASE_ITEMS), z.number()),
+  mailboxCopies: z.array(z.object({ mailbox: z.string(), count: z.number() })),
+});
+
 export const erasePreviewReply = z.object({
   data: z.object({
     address: z.string(),
@@ -117,7 +128,7 @@ export const erasePreviewReply = z.object({
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
     goes: z.array(
       z.object({
-        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail']),
+        kind: z.enum(['people', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail', 'desk']),
         count: z.number(),
         connectionId: z.string().optional(),
         table: z.string().optional(),
@@ -129,6 +140,8 @@ export const erasePreviewReply = z.object({
     left: z.array(leftColumn),
     /** Their numbers another person's row still holds, masked: only what links to this person goes from the number's records. */
     sharedNumbers: z.array(z.string()),
+    /** What a support desk loses of them, as its own screens show it; null when no desk is in scope. */
+    desk: deskErasePart.nullable().optional(),
   }),
 });
 

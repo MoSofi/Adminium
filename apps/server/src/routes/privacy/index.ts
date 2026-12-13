@@ -97,6 +97,7 @@ import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING
 import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
+import { queueEraseAgain, reachedADesk } from '../../privacy/erase-again.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
 import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPerson, searchAddress, type PersonFound } from '../../privacy/sources.js';
@@ -162,6 +163,7 @@ export interface PrivacyRoutesDeps {
   /** The calendar sync, told of what an erasure wrote. */
   calendars?: EraseDeps['calendars'];
   deskLinks?: EraseDeps['deskLinks'];
+  desk?: EraseDeps['desk'];
   /** A phone number's text records, for an erasure (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
   /** The mail they sent in, for an erasure (`email/inbound/erasure.ts`). */
@@ -196,7 +198,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, texts: deps.texts, mailIn: deps.mailIn };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {
@@ -557,6 +559,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         // Typed again, as the dialog asks: the same address, any case. The refusal never repeats it.
         if (normaliseAddress(request.body.confirm) !== address) throw new ConflictError('Type the address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
         const result = await unlocked(() => erasePerson(eraseDeps, address, { apps: scope.apps, by: userId }));
+        // A desk writes all the time: what of theirs a write in flight left goes in a second run, a quarter of an hour on.
+        if (reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, address, { apps: scope.apps, by: userId });
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase',

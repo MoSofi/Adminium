@@ -5521,6 +5521,7 @@
   },
   "privacy": {
     "erasedPerson": "已删除的人员",
+    "removedAtRequest": "[应客户要求已删除]",
     "notice": {
       "httpsOnly": "请使用以 https 开头的地址，例如 https://www.example.com/privacy。",
       "loadFailed": "无法加载隐私设置。请重试。",

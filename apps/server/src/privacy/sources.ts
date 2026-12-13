@@ -298,6 +298,12 @@ export async function erasedNameOf(meta: MetaDb): Promise<string> {
   return t('studio:privacy.erasedPerson', { defaultValue: 'Erased person' });
 }
 
+/** What an erased person's own words read as where the row stays (a ticket's message), in the install's language. */
+export async function removedAtRequestOf(meta: MetaDb): Promise<string> {
+  const { t } = await translatorFor(meta, null);
+  return t('studio:privacy.removedAtRequest', { defaultValue: "[Removed at the customer's request]" });
+}
+
 /**
  * Everything the install keeps about one address (see the header), within
  * `apps` (none: the whole workspace). `rawAddress` is refused when it is no
