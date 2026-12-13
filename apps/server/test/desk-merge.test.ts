@@ -12,7 +12,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { publicKeysRepo, publicScopesRepo, settingsRepo } from '@adminium/meta';
+
+import { createDeskEraseLinks } from '../src/desk/erase-links.js';
 import { createDeskIntake } from '../src/desk/intake.js';
+import { appKeyOfTable } from '../src/leave/runtime.js';
 import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
 import type { DeskTarget } from '../src/desk/mail/rows.js';
 import { startRounds } from '../src/desk/state.js';
@@ -83,6 +87,35 @@ for (const [dialect, available] of LEGS) {
       return id;
     }
 
+    /** A customer's mail from Marta, passing the sender check, to `to`, answering `inReplyTo` when given. */
+    async function deliver(to: string, body: string, inReplyTo: string | null = null): Promise<Record<string, unknown>> {
+      serial += 1;
+      const raw = Buffer.from(
+        [
+          'Authentication-Results: mx.google.com; dkim=pass header.d=lumen.example; spf=pass smtp.mailfrom=marta@lumen.example; dmarc=pass (p=REJECT) header.from=lumen.example',
+          'From: Marta <marta@lumen.example>',
+          `To: ${to}`,
+          'Subject: Re: The kettle arrived cracked',
+          `Message-ID: <token.${String(serial)}@mail.lumen.example>`,
+          ...(inReplyTo === null ? [] : [`In-Reply-To: ${inReplyTo}`]),
+          'Date: Tue, 15 Dec 2026 10:02:11 +0100',
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset="UTF-8"',
+          '',
+          body,
+        ].join('\r\n'),
+      );
+      const parsed = await parseHere(new Uint8Array(raw).buffer, MAIL_WORKER_LIMITS, false);
+      if (!parsed.ok) throw new Error(parsed.reason);
+      const reader = createMailReader({ trustRule: async () => ({ kind: 'authentication-results', authservIds: ['mx.google.com'] }), scrubScope: async () => ({ addresses: [BOX], hosts: [] }), parse: async () => parsed });
+      const at = Date.now();
+      const reading = await reader.reading({ raw, source: 'imap', account: 'acct-1', occurredAt: at, storedAt: at });
+      const event: MailEventRef = { id: `ine_token_${String(serial)}`, source: 'imap', account: 'acct-1', kind: 'message' };
+      expect(await mail.handler(reading, event)).toEqual({ outcome: 'processed' });
+      const [landed] = await rows('ticket_messages', `inbound_event = '${event.id}'`);
+      return landed!;
+    }
+
     beforeAll(async () => {
       s = await wholeServer(dialect, deskManifest({ tables: deskTables(), roles: [AGENT, LEAD] }), { people: { ana: ['agent'], lou: ['lead'] }, smtp: true });
       db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
@@ -151,14 +184,14 @@ for (const [dialect, available] of LEGS) {
       expect(String(gone['merged_into'])).toBe(String(into));
       expect(Number(gone['portal_open'])).toBe(0);
       expect(Number(gone['thread_version'])).toBe(2);
-      // Its links were made again: the old personal link and reply tokens open nothing.
+      // Its personal link was made again; its reply tokens stay good, and follow the merge.
       expect(gone['link_code']).not.toBe('old-link-code-0001');
-      expect(Number(gone['epoch'])).toBe(1);
+      expect(Number(gone['epoch'])).toBe(0);
       const there = await one('tickets', into);
       // Waiting on the customer, it takes their open question: it is theirs to answer again.
       expect(there['state']).toBe('open');
       expect(Number(there['thread_version'])).toBe(2);
-      expect(Number(there['epoch'])).toBe(1);
+      expect(Number(there['epoch'])).toBe(0);
 
       const moved = await on('ticket_messages', into);
       expect(moved.map((row) => row['merged_from'] ?? null).sort()).toEqual([String(source), null]);
@@ -232,9 +265,82 @@ for (const [dialect, available] of LEGS) {
       expect((await on('ticket_messages', into)).length).toBe(2);
       expect((await on('ticket_notes', into)).length).toBe(1);
       expect((await rows('ticket_merge_moves', `from_ticket = '${String(source)}'`)).length).toBe(0);
-      expect(Number((await one('tickets', source))['epoch'])).toBe(2);
+      expect(Number((await one('tickets', source))['epoch'])).toBe(0);
       expect((await on('ticket_events', source, `kind = 'unmerged'`)).length).toBe(1);
       expect(said(await post('lou', `tickets/${String(source)}/unmerge`))).toBe('409 DESK_NOT_MERGED');
+    });
+
+    it('a reply carrying only the old token follows the merge to where the ticket went, and comes home with the undo', async () => {
+      const source = await ticket();
+      const into = await ticket();
+      const token = await mail.keys.replyAddress({ desk: desk.key, ticket: String(source), epoch: 0, mailbox: BOX });
+      expect(token).not.toBeNull();
+      expect(await deliver(token!, 'Before the merge.')).toMatchObject({ ticket_id: String(source), merged_from: null });
+
+      expect(said(await post('lou', `tickets/${String(source)}/merge`, { into: String(into) }))).toBe('ok');
+      expect(Number((await one('tickets', source))['epoch'])).toBe(0);
+      const merged = await deliver(token!, 'While merged.');
+      expect(merged).toMatchObject({ ticket_id: String(into), merged_from: String(source) });
+      // No stray ticket was opened for it.
+      expect(await rows('tickets', `subject = 'Re: The kettle arrived cracked'`)).toEqual([]);
+
+      expect(said(await post('lou', `tickets/${String(source)}/unmerge`))).toBe('ok');
+      expect((await one('ticket_messages', merged['id']))).toMatchObject({ ticket_id: String(source), merged_from: null });
+      expect(await deliver(token!, 'After the undo.')).toMatchObject({ ticket_id: String(source), merged_from: null });
+      // The other ticket's own token was never touched either.
+      const theirs = await mail.keys.replyAddress({ desk: desk.key, ticket: String(into), epoch: 0, mailbox: BOX });
+      expect(await deliver(theirs!, 'To the other one.')).toMatchObject({ ticket_id: String(into) });
+    });
+
+    it('an erase writes the history line, and a merge of an erased ticket is never undone, whatever its link says', async () => {
+      const source = await ticket();
+      const into = await ticket();
+      expect(said(await post('lou', `tickets/${String(source)}/merge`, { into: String(into) }))).toBe('ok');
+      const erase = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(s.meta, connectionId), target: (key) => mail.target(key), links: mail.links });
+      expect(await erase.onErased([{ connectionId: s.connectionId, table: desk.tickets.id, key: String(source) }], Date.now())).toBe(1);
+      expect((await on('ticket_events', source, `kind = 'erased'`)).length).toBe(1);
+      expect(Number((await one('tickets', source))['link_stopped'])).toBe(1);
+      // The line alone refuses it.
+      await db.updateTable(real('tickets') as never).set({ link_stopped: 0 } as never).where('id' as never, '=', source as never).execute();
+      const refused = await post('lou', `tickets/${String(source)}/unmerge`);
+      expect(said(refused)).toBe('409 DESK_UNDO_REFUSED');
+      expect(reason(refused)).toBe('erased');
+    });
+
+    it('ask them to confirm: the confirm mail to an address nothing proved, once in ten minutes; the press joins the customer and starts a chat ticket’s clocks', async () => {
+      const chat = await ticket({ customer_id: null, address_state: 'unverified', source: 'chat', portal_open: 0, email: 'jamie@guest.example', name: 'Jamie' }, Date.now() - 5 * MIN, []);
+      const proved = await ticket();
+      // Nothing to send it with yet: no customer side.
+      expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_MAIL_UNAVAILABLE');
+      const scope = await publicScopesRepo(s.meta).create({ connectionId: s.connectionId, side: 'customer', name: 'portal', timezone: 'Europe/Berlin', document: '{}' });
+      const app = (await appKeyOfTable(s.meta, s.connectionId, desk.tickets.id))!;
+      const key = await publicKeysRepo(s.meta).create({ name: 'portal', prefix: 'adm_pub_deskask', tokenHash: 'adm_pub_deskask'.padEnd(64, 'p'), tokenEncrypted: 'sealed', scopeId: scope.id, side: 'customer', appKey: app });
+      await settingsRepo(s.meta).set('system.publicOrigin', 'https://help.hearth.example', { updatedBy: null });
+
+      expect(said(await post('ana', `tickets/${String(proved)}/confirm-ask`))).toBe('409 DESK_ADDRESS_CONFIRMED');
+      const asked = await post('ana', `tickets/${String(chat)}/confirm-ask`);
+      expect(said(asked), asked.body).toBe('ok');
+      expect(data<{ againAt: number }>(asked).againAt).toBeGreaterThan(Date.now());
+      const sent = await s.meta.db.selectFrom('adminium_jobs').select(['id']).where('dedupeKey', '=', `desk-confirm:${s.connectionId}:${desk.tickets.id}:${String(chat)}`).execute();
+      expect(sent).toHaveLength(1);
+      const history = await on('ticket_events', chat, `kind = 'link'`);
+      expect(history).toHaveLength(1);
+      expect(String(history[0]!['by_user_id'])).toBe(s.ids['ana']);
+      // A second press within ten minutes sends nothing more.
+      expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_ASKED_JUST_NOW');
+
+      // The press: the address is proved, the ticket joins its customer and their portal, and its clocks start.
+      const token = (await mail.links.startConfirm(desk, { keyId: key.id, ticketId: String(chat), at: Date.now() }))!;
+      expect(await mail.links.takeConfirm((one) => mail.target(one), { keyId: key.id, token, at: Date.now() })).toBe('confirmed');
+      const now = await one('tickets', chat);
+      expect(now['address_state']).toBe('confirmed');
+      expect(now['customer_id']).not.toBeNull();
+      expect(Number(now['portal_open'])).toBe(1);
+      expect((await clocks(chat)).map((row) => [row.name, row.outcome]).sort()).toEqual([
+        ['first', 'running'],
+        ['resolution', 'running'],
+      ]);
+      expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_ADDRESS_CONFIRMED');
     });
 
     it('an undo runs each stopped round on in a new one, from the minutes it had; a stopped round keeps its result', async () => {
