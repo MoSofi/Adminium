@@ -409,7 +409,7 @@ describe('the whole server, with a Microsoft mailbox', () => {
     const listed = said(await s.get('owner', '/api/v1/mailboxes'));
     expect(listed.statusCode, listed.body).toBe(200);
     expect(dataOf<Record<string, unknown>>(listed)).toMatchObject({
-      ways: [{ way: 'imap', available: true }, { way: 'microsoft', available: true, reason: null }, { way: 'google', available: true, reason: null }, { way: 'resend', reason: 'later' }],
+      ways: [{ way: 'imap', available: true }, { way: 'microsoft', available: true, reason: null }, { way: 'google', available: true, reason: null }, { way: 'resend', reason: null }],
       apps: [{ provider: 'microsoft', saved: false }, { provider: 'google', saved: false }],
       callback: { uri: `${ORIGIN}/api/v1/mailboxes/sign-in/callback`, problems: { microsoft: null, google: null } },
     });
