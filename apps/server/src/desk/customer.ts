@@ -209,7 +209,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
     return ticket !== undefined && reaches(ticket, asker) ? ticket : null;
   }
 
-  async function lineOf(rows: DeskDoorRows, ticket: Row, asker: DeskAsker, reopenDays: number, at: number): Promise<DeskRequestLine> {
+  async function lineOf(rows: DeskDoorRows, ticket: Row, reopenDays: number, at: number): Promise<DeskRequestLine> {
     const state = String(ticket['customer_state'] ?? '');
     const solvedAt = solvedAtOf(ticket);
     const reopenUntil = ticket['state'] === 'solved' && solvedAt !== null ? solvedAt + Math.max(0, reopenDays) * DAY_MS : null;
@@ -220,7 +220,6 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       const found = await rows.byId('tickets', earlier);
       const ownerOf = textOf(ticket['customer_id']);
       if (found !== null && ownerOf !== null && textOf(found['customer_id']) === ownerOf && flagOf(found['portal_open'])) followsUp = textOf(found['code']);
-      void asker;
     }
     return {
       id: String(ticket['id']),
@@ -275,7 +274,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       const at = now();
       if (asker.kind === 'link') {
         const ticket = await rows.byId('tickets', asker.ticketId);
-        return ticket !== null && reaches(ticket, asker) ? [await lineOf(rows, ticket, asker, reopenDays, at)] : [];
+        return ticket !== null && reaches(ticket, asker) ? [await lineOf(rows, ticket, reopenDays, at)] : [];
       }
       const { db } = target;
       const ref = (column: string) => db.dynamic.ref(column);
@@ -292,7 +291,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
         .limit(DESK_REQUESTS_MOST)
         .execute()) as Row[];
       const out: DeskRequestLine[] = [];
-      for (const ticket of found) if (reaches(ticket, asker)) out.push(await lineOf(rows, ticket, asker, reopenDays, at));
+      for (const ticket of found) if (reaches(ticket, asker)) out.push(await lineOf(rows, ticket, reopenDays, at));
       return out;
     },
 
@@ -337,7 +336,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
         byMessage.set(message ?? '', list);
       }
       return {
-        request: await lineOf(rows, ticket, asker, reopenDays, now()),
+        request: await lineOf(rows, ticket, reopenDays, now()),
         messages: messages.map((message) => {
           const side = message['side'] === 'agent' ? 'agent' : 'customer';
           const author = textOf(message['author_id']);

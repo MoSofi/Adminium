@@ -26,6 +26,7 @@ import {
   effectiveEndpoints,
   EndpointCompileError,
   endpointIssues,
+  longLinkRefsOf,
   parseDefinition,
   printDefinition,
   PUBLIC_METHODS,
@@ -328,6 +329,43 @@ describe('every ENDPOINT_* refusal', () => {
     expect(withEmail({ session_only: true, level: 'verified' })).toContain('ENDPOINT_PII_NOT_PROVED');
     // Without a masked column, nothing to say.
     expect(codes(users({ auth: { role: 'authenticated' }, methods: ['GET'], claim: { column: 'id' } }))).not.toContain('ENDPOINT_PII_NOT_PROVED');
+  });
+
+  it("ENDPOINT_PII_NOT_PROVED — a row opened by its own long link, and the rows shown with it, are its holder's", () => {
+    const override = (op: string, tableName: string, columnName: string, value: Record<string, unknown>) => ({ id: `ovr_${op}_${columnName}`, connectionId: 'cnx_test', op, tableName, columnName, value, origin: 'app', status: 'active', llmRunId: null, createdAt: 1, updatedAt: 1 });
+    // `role` holds the link's code of twenty characters, `display_name` a short one; an order's status is personal here.
+    const linked = new SnapshotView(
+      'cnx_test',
+      applyOverrides(shop.model as DatabaseModel, [
+        override('column.code', 'public.users', 'role', { length: 20, hiddenFromStaff: true }),
+        override('column.code', 'public.users', 'display_name', { length: 8 }),
+        override('column.pii', 'public.orders', 'status', { masked: true }),
+      ] as never),
+    );
+    const issues = (definition: PublicEndpointDefinition, ref: string, longLinks?: ReadonlySet<string>) => endpointIssues(definition, { ref, view: linked, ...(longLinks === undefined ? {} : { longLinks }) }).map((issue) => issue.code);
+    const link = (match: string) => users({ select: ['id', 'email'], auth: { role: 'authenticated' }, methods: ['GET'], filters: [], identity: { strategy: 'token', match: [match], column: 'id' } });
+    expect(issues(link('role'), 'users')).not.toContain('ENDPOINT_PII_NOT_PROVED');
+    // A short code is not the link's secret: the mask stays.
+    expect(issues(link('display_name'), 'users')).toContain('ENDPOINT_PII_NOT_PROVED');
+    const lines: PublicEndpointDefinition = {
+      path: '/orders',
+      source: 'public.orders',
+      methods: ['GET'],
+      select: ['id', 'status'],
+      filters: [],
+      pagination: { default_limit: 20, max_limit: 200, order: 'id.desc' },
+      auth: { role: 'authenticated' },
+      rate_limit: { requests: 120, window: '1m' },
+      response: { shape: 'object', envelope: 'data' },
+      visible_with: { ref: 'users', localColumn: 'user_id', foreignColumn: 'id' },
+    };
+    expect(issues(lines, 'orders', longLinkRefsOf([{ ref: 'users', definition: link('role') }], linked))).not.toContain('ENDPOINT_PII_NOT_PROVED');
+    expect(issues(lines, 'orders', longLinkRefsOf([{ ref: 'users', definition: link('display_name') }], linked))).toContain('ENDPOINT_PII_NOT_PROVED');
+    expect(issues(lines, 'orders')).toContain('ENDPOINT_PII_NOT_PROVED');
+    // The builder's list judges a child with its parent's link, as a save does.
+    const stored = (ref: string, definition: PublicEndpointDefinition) => ({ id: `pe_${ref}`, connectionId: 'cnx_test', ref, definition: JSON.stringify(definition), origin: 'custom', createdAt: 1, updatedAt: 1 });
+    const listed = effectiveEndpoints(linked, [stored('users', link('role')), stored('orders', lines)] as never).endpoints.find((endpoint) => endpoint.ref === 'orders');
+    expect(listed?.issues.map((issue) => issue.code)).not.toContain('ENDPOINT_PII_NOT_PROVED');
   });
 
   it('ENDPOINT_AUTHENTICATED_WITHOUT_CLAIM, ENDPOINT_IDENTITY_NEEDS_GET, ENDPOINT_IDENTITY_WITH_CLAIM', () => {

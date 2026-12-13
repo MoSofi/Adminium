@@ -10,6 +10,7 @@
  */
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { deskDoorRows } from './door-rows.js';
 import { deskReaderKey } from './mail/inbound.js';
 import type { DeskLinks } from './mail/links.js';
 import type { DeskTarget } from './mail/rows.js';
@@ -52,12 +53,13 @@ export function createDeskEraseLinks(deps: {
             customers = null;
           }
           const ofCustomers = customers === null ? [] : here.filter((row) => row.table === customers).map((row) => row.key);
+          const door = deskDoorRows(target);
           if (ofCustomers.length > 0 && target.tickets.columns.has('customer_id')) {
             for (let at0 = 0; at0 < ofCustomers.length; at0 += 500) {
               const found = (await target.db
                 .selectFrom(target.tickets.id as never)
                 .select('id' as never)
-                .where(target.db.dynamic.ref('customer_id'), 'in', ofCustomers.slice(at0, at0 + 500).map((one) => (/^\d{1,15}$/.test(one) ? Number(one) : one)) as never)
+                .where(target.db.dynamic.ref('customer_id'), 'in', ofCustomers.slice(at0, at0 + 500).map((one) => door.bound('tickets', 'customer_id', one)) as never)
                 .execute()) as Row[];
               for (const row of found) tickets.add(String(row['id']));
             }

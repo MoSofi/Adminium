@@ -903,7 +903,7 @@ function everyReaderProvesMailbox(def: PublicEndpointDefinition, table: Resolved
   const verified = def.level === 'verified';
   // A signed-in read of one row by its own long code: the code is as strong a secret as a verified claim (`opensByLongOwnCode`).
   if (opensByLongOwnCode(def.unlock_by)) return true;
-  if (def.identity?.strategy === 'token') return opensByLongLink(def, table);
+  if (def.identity?.strategy === 'token') return verified || opensByLongLink(def, table);
   if (def.identity !== undefined) return verified || def.identity.strategy === 'email-link';
   if (def.claim !== undefined) return verified && def.claim.optional !== true;
   // The rows shown with a row its own link opened: only that row's.

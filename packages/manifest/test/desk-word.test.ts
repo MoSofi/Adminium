@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { DESK_DECIDED, DESK_MIN, DESK_NEVER_PUBLIC, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
-import { deskManifest, deskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './ticket-desk-fixture.js';
+import { deskManifest, deskTables, helpDeskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './ticket-desk-fixture.js';
 
 const messages = (document: Doc): string[] => {
   const result = validateManifest(document);
@@ -184,5 +184,38 @@ describe("a ticket's own link", () => {
 
   it('names where its end is kept', () => {
     expect(aboutExpiry(linked(null, { by: 'token', column: 'link_code', own: true, address: 'email' })).join('\n')).toContain('names the column its end is kept in');
+  });
+});
+
+describe("the desk's help centre", () => {
+  const help = (tables: Doc[], extra?: Doc): Doc => deskManifest({ tables, ...(extra === undefined ? {} : { extra }) });
+  const helpTable = (ref: string, change: (table: Doc) => Doc): Doc[] => helpDeskTables().map((table) => (table['ref'] === ref ? change(table) : table));
+
+  it('names its articles and its missed searches, and needs neither', () => {
+    expect(messages(help(helpDeskTables()))).toEqual([]);
+    expect(messages(deskManifest())).toEqual([]);
+  });
+
+  it('refuses a table it does not know, one the desk names already, and one table for both', () => {
+    said(help(helpDeskTables({ articles: 'nowhere', misses: 'kb_misses' })), '"nowhere" is not a table of this app');
+    said(help(helpDeskTables({ articles: refOf('topics'), misses: 'kb_misses' })), 'is a table the desk names already');
+    said(help(helpDeskTables({ articles: 'kb_articles', misses: 'kb_articles' })), 'the articles and the missed searches are two tables');
+  });
+
+  it("holds the columns its search reads and its count writes, and an article's visibility", () => {
+    const noBody = helpTable('kb_articles', (table) => ({ ...table, columns: columnsOf(table).filter((column) => column['ref'] !== 'body') }));
+    expect(messages(help(noBody)).join('\n')).toContain('body');
+    const wrongWord = helpTable('kb_articles', (table) => changed(table, 'visibility', (column) => ({ ...column, enum: ['draft', 'shown'] })));
+    expect(messages(help(wrongWord))).not.toEqual([]);
+  });
+
+  it('counts a miss once per query and language: the pair is unique', () => {
+    said(help(helpTable('kb_misses', ({ unique: _unique, ...table }) => table)), '"kb_misses" holds (query, language) unique');
+  });
+
+  it('keeps the missed searches from every public door, and lets the articles have one', () => {
+    const door = (table: string) => ({ publicAccess: [{ table, methods: ['GET'], select: ['id', 'title'] }] });
+    said(help(helpDeskTables(), door('kb_misses')), '"kb_misses" is for staff alone: it has no public door');
+    expect(messages(help(helpDeskTables(), door('kb_articles'))).join('\n')).not.toContain('for staff alone');
   });
 });

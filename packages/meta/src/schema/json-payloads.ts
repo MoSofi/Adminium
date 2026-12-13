@@ -1628,6 +1628,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
           .array(z.object({ table: z.string().min(1), column: z.string().min(1).max(128) }).strict())
           .max(40)
           .optional(),
+        /** The help centre's tables: its articles and its missed searches, each by its id. */
+        help: z.object({ articles: z.string().min(1), misses: z.string().min(1) }).strict().optional(),
       })
       .strict(),
   }),
