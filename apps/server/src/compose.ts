@@ -129,7 +129,7 @@ import {
   type AddOnRuntimeState,
 } from './add-ons/runtime.js';
 import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
-import { createMailErasure, createMailInboundChannel, mailInboundRoutes } from './email/inbound/index.js';
+import { createMailErasure, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
@@ -2279,6 +2279,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Mail that comes in: a channel of the inbound core, silent until a mailbox or a service joins it as a source.
   const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
   inboundEvents.addChannel(mailIn);
+  // …read in a worker thread of its own: trust, the scrub of our own tokens, the trimmed reply, delivery reports.
+  // Nothing acts on a reading until the support thread joins it (`mailReader.joinHandler`); until then mail waits.
+  const mailReader = createMailReader({
+    trustRule: (source, account) => mailIn.trustRule(source, account),
+    scrubScope: () => mailScrubScope(meta, () => mailIn.ownAddresses()),
+  });
+  mailIn.joinReader((event) => mailReader.read(event));
   const mailInErasure = createMailErasure(inboundEvents.core);
   // The mailboxes this server reads, joined to the mail channel as its `imap` source: read once a minute, from the moment each was connected.
   const mailboxes = createMailboxWiring({

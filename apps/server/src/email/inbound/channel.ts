@@ -19,10 +19,10 @@
  * mail with no readable `From` has no subject: nothing could erase it, so a
  * failed one keeps its body {@link MAIL_UNATTRIBUTED_BODY_MS} (7 days).
  *
- * What it means is the reader's work (limits, a worker thread, sender
- * trust, delivery reports), and then the support thread's. Until a reader
- * is joined, an event waits: a mail is never dropped for want of code to
- * read it.
+ * What it means is the reader's work (`reader/`: limits, a worker thread,
+ * sender trust, the scrub, delivery reports), and then the support thread's.
+ * Until a reader is joined, an event waits: a mail is never dropped for want
+ * of code to read it.
  */
 import { maskAddress } from '../../public-api/claim-code.js';
 import {
@@ -40,6 +40,7 @@ import {
 } from '../../inbound/index.js';
 import { fromAddressOf, mailHeadOf, mailSubject } from './head.js';
 import { MAIL_DOOR_SOURCES, MAIL_INBOUND_CHANNEL } from './names.js';
+import type { MailTrustRule } from './reader/trust.js';
 
 export { MAIL_DOOR_SOURCES, MAIL_INBOUND_CHANNEL } from './names.js';
 
@@ -71,6 +72,15 @@ export interface MailSource {
   door?: { account(): Promise<InboundAccount>; prove(delivery: InboundDelivery): Promise<InboundProof> } | undefined;
   /** For a mailbox: reads what arrived since it last asked, hands it to `accept`, bounded and safe to repeat. */
   poll?(accept: InboundAccept): Promise<unknown>;
+  /**
+   * Where the sender trust of this source's mail on `account` comes from
+   * (`reader/trust.ts`): for a mailbox, the server ID its own server writes
+   * into `Authentication-Results`, recorded when it was connected. Left out,
+   * nothing it brings can be believed, and every mail is `unknown`.
+   */
+  trustRule?(account: string): Promise<MailTrustRule>;
+  /** The addresses mail comes in at through this source, so a reply's quote of them is scrubbed of its tag. */
+  addresses?(): Promise<readonly string[]>;
 }
 
 /** Acts on one stored mail: the reader, joined by whoever reads mail. */
@@ -80,6 +90,10 @@ export interface MailInboundChannel extends InboundChannel {
   addSource(source: MailSource): void;
   /** The reader, once it is built. Until then every mail waits. */
   joinReader(reader: MailReader): void;
+  /** The trust rule of one source's account; `none` for a source that gives none, or is gone. */
+  trustRule(source: string, account: string): Promise<MailTrustRule>;
+  /** Every address mail comes in at, through any source. */
+  ownAddresses(): Promise<string[]>;
 }
 
 export interface MailInboundChannelDeps {
@@ -139,6 +153,20 @@ export function createMailInboundChannel(deps: MailInboundChannelDeps): MailInbo
 
     joinReader(next) {
       reader = next;
+    },
+
+    async trustRule(name, account) {
+      const source = sources.get(name);
+      return source?.trustRule === undefined ? { kind: 'none' } : source.trustRule(account);
+    },
+
+    async ownAddresses() {
+      const out: string[] = [];
+      for (const source of sources.values()) {
+        if (source.addresses === undefined) continue;
+        for (const address of await source.addresses()) if (!out.includes(address)) out.push(address);
+      }
+      return out;
     },
 
     hasSource: anyConnected,
