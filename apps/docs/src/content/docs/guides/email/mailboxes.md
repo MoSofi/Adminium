@@ -1,6 +1,6 @@
 ---
 title: Mailboxes
-description: Let Adminium read a mailbox, over IMAP or by signing in with Microsoft or Google through an app you register yourself. Read only, from the moment it is connected.
+description: Let Adminium read a mailbox, over IMAP or by signing in with Microsoft or Google through an app you register yourself, and send this server's mail through the same app with no password.
 ---
 
 A **mailbox** is an address whose incoming mail Adminium reads and hands to
@@ -59,7 +59,8 @@ before you register anything.
 4. **Redirect URI**: choose **Web** and paste the return address exactly.
 5. Under **API permissions**, add these Microsoft Graph *delegated*
    permissions: `Mail.Read`, `offline_access`, `User.Read`. Add
-   `Mail.Read.Shared` too if you will read a shared mailbox.
+   `Mail.Read.Shared` too if you will read a shared mailbox, and `Mail.Send`
+   if this server's own mail is to go out through a sign-in.
 6. Under **Certificates & secrets**, create a client secret and copy its
    **Value** (not the Secret ID). Microsoft shows it once. Note when it
    ends: paste a new one in Adminium before then, or reading stops.
@@ -83,7 +84,9 @@ encrypted and never shown again; the dialog offers **Replace** instead.
      when. Reading mail with an external app in production needs Google's
      review.
 4. Under **Data access**, add the scope
-   `https://www.googleapis.com/auth/gmail.readonly`.
+   `https://www.googleapis.com/auth/gmail.readonly`, and
+   `https://www.googleapis.com/auth/gmail.send` if this server's own mail is
+   to go out through a sign-in.
 5. Under **Clients**, create an OAuth client of type **Web application** and
    add the return address as an authorized redirect URI.
 6. Paste the **Client ID** and **Client secret** into Adminium.
@@ -119,3 +122,37 @@ If the provider forgets where reading stood (it does after a long pause),
 Adminium reads the inbox again from an hour before the last mail it read,
 and stores nothing twice. When more than 500 messages would come in that way,
 it stops and asks someone to bring them in or start from now.
+
+## Sending through a sign-in
+
+This server's own mail (password resets, invitations, receipts, and every
+app's mail) can go out through a Microsoft or Google sign-in instead of an SMTP
+password. In **Studio → Settings → Email**, choose **Sign in with Microsoft**
+or **Sign in with Google**, and sign in as the account mail is to go out as.
+
+It uses the same app as your mailboxes, with one more permission: `Mail.Send`
+at Microsoft, `gmail.send` at Google (see the registration steps above). It is
+a sign-in of its own, asked for separately: it may only send, never read, and
+a mailbox's sign-in may never send.
+
+Mail goes out through each provider's own API, Microsoft Graph `sendMail` and
+the Gmail API, not SMTP:
+
+- At Microsoft, a tenant or a single mailbox can switch SMTP AUTH off, and an
+  OAuth sign-in does not get past that switch. Graph needs only `Mail.Send`.
+- Gmail over SMTP takes only the `https://mail.google.com/` permission, which
+  can also read, change and delete every mail. The API sends with `gmail.send`.
+
+The message is the one SMTP would carry, headers, signature and attachments
+included. The From address is the account that signed in, with the display
+name you had. Microsoft takes a message of up to about 3 MB this way, Gmail up
+to 35 MB; a larger one is refused with that reason.
+
+When the sign-in ends (the password changes, an admin revokes it, the client
+secret expires, or Google's 7 days pass for an app in *Testing*), mail stops
+going out. The people who manage settings are told in Adminium, not by mail,
+and the card says so: choose **Sign in again**. Mail that could not go is tried
+again for a while.
+
+To go back to a password, choose **Use a mail server and password instead**
+and save the mail server. The sign-in is then forgotten.

@@ -174,7 +174,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
-| `/api/v1/settings/*` | 15 | Instance settings — defaults, branding, email, security, telemetry |
+| `/api/v1/settings/*` | 17 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
@@ -1386,6 +1386,8 @@ PUT /api/v1/settings/email
 GET /api/v1/settings/email/waiting
 GET /api/v1/settings/local-databases
 PUT /api/v1/settings/local-databases
+POST /api/v1/settings/email/sign-in
+GET /api/v1/settings/email/sign-in/{id}
 ```
 
 ### `/setup`

@@ -179,9 +179,14 @@ as last checked on 22 November 2026:
 | Second half of 2027 | Microsoft says it will announce the final removal date |
 
 If password sign-in goes off for your mailbox, Adminium cannot send mail through
-it. That includes password resets, invitations and receipts. You have two options
-today:
+it. That includes password resets, invitations and receipts. You have three
+options today:
 
+- **Sign in with Microsoft instead.** In the same card choose **Sign in with
+  Microsoft**. Mail then goes out through Microsoft Graph with a sign-in that may
+  only send, and no password is kept, so this change does not reach it. It needs
+  an app you register once in your own tenant; see
+  [Sending through a sign-in](/guides/email/mailboxes/#sending-through-a-sign-in).
 - **Keep SMTP AUTH on for now.** A Microsoft 365 admin opens the
   [Microsoft 365 admin center](https://admin.microsoft.com), then **Users → Active
   users**, selects the mailbox, and under **Mail → Manage email apps** ticks
