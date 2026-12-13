@@ -62,6 +62,7 @@ import {
   sampleBundleIssues,
   sampleBundleSchema,
   sampleDirective,
+  sampleFileKindOf,
   sampleSectionIssues,
   seedLabelsOf,
   seedRowIdentity,
@@ -85,6 +86,7 @@ import {
   type Job,
   overridesRepo,
   rolesRepo,
+  settingsRepo,
   snapshotsRepo,
   teamsRepo,
   usersRepo,
@@ -1816,6 +1818,13 @@ export function createSampleDataService(deps: SampleDataDeps) {
           throw new ValidationFailedError(error.message, { reason: 'SAMPLE_INVALID' });
         }
         const { bytes, mime } = kept;
+        // A PDF is a download a person could have uploaded: no larger than this install takes one.
+        if (sampleFileKindOf(asset.file) === 'pdf') {
+          const limit = await settingsRepo(deps.meta).get('files.maxBytes');
+          if (bytes.length > limit) {
+            throw new ValidationFailedError(`The sample file "${asset.file}" is ${String(bytes.length)} bytes, and this installation takes files of at most ${String(limit)} bytes.`, { reason: 'SAMPLE_INVALID' });
+          }
+        }
         const id = newId('file');
         const filename = basename(asset.file);
         const stored = await deps.files.write({ id, kind: 'upload', filename, mime, bytes });
@@ -1843,6 +1852,22 @@ export function createSampleDataService(deps: SampleDataDeps) {
       // The app's own file may name its sample people; rows for an add-on name none.
       if (pass.section === undefined) staff = await addPeople(app, await ledgerRows(handle, ledger), opts.userId, now);
       const view = await viewFor(connectionId);
+      // And no larger than each column a row gives it to takes, as an upload into that column is held.
+      for (const table of bundle.tables) {
+        for (const row of table.rows) {
+          for (const [column, value] of Object.entries(row)) {
+            const given = sampleDirective(value);
+            if (given?.kind !== 'asset') continue;
+            const asset = bundle.assets[given.label];
+            if (asset === undefined || sampleFileKindOf(asset.file) !== 'pdf') continue;
+            const maxBytes = safeTable(view, names[table.ref] ?? table.ref)?.columns.get(column)?.file?.maxBytes;
+            const size = assetsById.get(fileIds.get(given.label) ?? '')?.bytes.length ?? 0;
+            if (maxBytes !== undefined && size > maxBytes) {
+              throw new ValidationFailedError(`The sample file "${asset.file}" is ${String(size)} bytes, and "${table.ref}.${column}" takes files of at most ${String(maxBytes)} bytes.`, { reason: 'SAMPLE_INVALID' });
+            }
+          }
+        }
+      }
       // How a row names one of the owner's own tables: read once, before the transaction.
       const refIndex = await tableRefIndex(deps.meta, connectionId, view.model);
       const tableRef = (ref: string): string | null => {

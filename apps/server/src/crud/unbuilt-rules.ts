@@ -173,6 +173,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A sample's own files: an add-on section's (`apps/sample-data.ts`), and an SVG or model for a product-asset column.
   'sampleData.addOns.assets',
   'sampleData.productAssets',
+  'sampleData.pdfAssets',
   // A column a public write fills only with some values of another: asked for then, refused at any other time.
   'publicAccess.requiresWhen',
   'rollup.capUnless',

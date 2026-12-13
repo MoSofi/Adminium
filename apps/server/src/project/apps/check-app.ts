@@ -326,10 +326,16 @@ export function checkApp(root: string, key: string, opts: { version: string; add
     const namesAsset = bundle.tables.some((table) => table.rows.some((row) => Object.values(row).some((value) => sampleDirective(value)?.kind === 'asset')));
     if (section !== null && (Object.keys(bundle.assets).length > 0 || namesAsset)) words.push('sampleData.addOns.assets');
     if (Object.values(bundle.assets).some((asset) => PRODUCT_ASSET_FILE_KINDS.has(sampleFileKindOf(asset.file) ?? ''))) words.push('sampleData.productAssets');
+    if (Object.values(bundle.assets).some((asset) => sampleFileKindOf(asset.file) === 'pdf')) words.push('sampleData.pdfAssets');
     for (const word of words) {
       const needs = WORD_FLOORS[word];
       if (needs === undefined || meetsMinimum(needs, manifest.compatibility.minAdminiumVersion)) continue;
-      const what = word === 'sampleData.addOns.assets' ? `ships files with its rows for "${section ?? ''}"` : 'gives an SVG or a model file to a sample row';
+      const what =
+        word === 'sampleData.addOns.assets'
+          ? `ships files with its rows for "${section ?? ''}"`
+          : word === 'sampleData.pdfAssets'
+            ? 'gives a PDF to a sample row'
+            : 'gives an SVG or a model file to a sample row';
       findings.push(
         error(where, 'assets', `${what} ("${word}"), which Adminium ${needs} and later add, and compatibility.minAdminiumVersion is ${manifest.compatibility.minAdminiumVersion}: set it to ${needs} or later.`),
       );

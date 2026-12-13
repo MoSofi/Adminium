@@ -13,7 +13,11 @@
  *  - a model is what its name says by its whole bytes (`files/sniff.ts`,
  *    `files/models.ts`), and is stored as the type that check finds;
  *  - either is no larger than the public route serves its kind
- *    (`PUBLIC_ASSET_MAX_BYTES`).
+ *    (`PUBLIC_ASSET_MAX_BYTES`);
+ *  - a PDF (a help article's manual) is what its first bytes say, as an
+ *    upload's is (`files/sniff.ts`), and is stored as the type that finds.
+ *    The add holds it to an upload's size: the install's `files.maxBytes`
+ *    and the `maxBytes` of each column a row gives it to.
  *
  * A picture is stored by its name, as before. Both the add (`sample-data.ts`)
  * and the folder check (`project/apps/check-app.ts`) ask these, so the two
@@ -45,6 +49,7 @@ const MIME_BY_KIND: Readonly<Record<SampleFileKind, string>> = {
   glb: 'model/gltf-binary',
   stl: 'model/stl',
   '3mf': 'model/3mf',
+  pdf: 'application/pdf',
 };
 
 /** The kinds read whole before they are kept: no head can vouch for them. */
@@ -64,6 +69,11 @@ export function sampleFileAsKept(bytes: Buffer, file: string): { bytes: Buffer; 
   const cap = (PUBLIC_ASSET_MAX_BYTES as Partial<Record<string, number>>)[kind];
   if (cap !== undefined && bytes.length > cap) {
     throw new SampleFileRefused(`The sample file "${file}" is ${mib(bytes.length)} MB. Every visitor's browser loads a file of its kind, so it can be at most ${mib(cap)} MB.`);
+  }
+  if (kind === 'pdf') {
+    const found = sniff(bytes.subarray(0, SNIFF_HEAD_BYTES), basename(file));
+    if (!found.ok || found.type.key !== 'pdf') throw new SampleFileRefused(`The sample file "${file}" is not the PDF its name says.`);
+    return { bytes, mime: found.type.mime, kind };
   }
   if (kind !== 'svg') return { bytes, mime: MIME_BY_KIND[kind], kind };
   try {

@@ -23,9 +23,11 @@
  *   `{"@t": {"en-US": "…"}}`   the adding person's language; in a column, and
  *                               anywhere inside a json value (a page's words)
  *   `{"@asset": "<label>"}`    a file from `assets`, added to the Files library:
- *                               a picture (in a picture column) or a product
+ *                               a picture (in a picture column), a product
  *                               asset — an SVG or a model (.glb, .stl, .3mf) —
- *                               in a column of one asset that takes its kind
+ *                               in a column of one asset that takes its kind,
+ *                               or a PDF in a column of one download that
+ *                               takes PDFs (a help article's manual)
  *   `{"@table": "<table>"}`    that table's stored name, for a column that
  *                               holds one (`rules.tableRef`): the name it has
  *                               on this install, whichever app made the table
@@ -191,8 +193,8 @@ export const ROW_DIRECTIVES: ReadonlySet<string> = new Set(['@label', '@byClock'
 
 /**
  * The kinds of file a sample's `assets` may be, by the names they end in: the
- * pictures, an SVG piece and the models. The server stores each under the
- * type an upload of it is stored as, and a column's `accept` is judged on it.
+ * pictures, an SVG piece, the models and a PDF. The server stores each under
+ * the type an upload of it is stored as, and a column's `accept` is judged on it.
  */
 export const SAMPLE_FILE_EXTENSIONS = {
   png: ['.png'],
@@ -203,6 +205,7 @@ export const SAMPLE_FILE_EXTENSIONS = {
   glb: ['.glb'],
   stl: ['.stl'],
   '3mf': ['.3mf'],
+  pdf: ['.pdf'],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 export type SampleFileKind = keyof typeof SAMPLE_FILE_EXTENSIONS;
 export const SAMPLE_FILE_KINDS = Object.keys(SAMPLE_FILE_EXTENSIONS) as readonly SampleFileKind[];
@@ -888,20 +891,28 @@ function rowIssues(
           const pictureColumn = fileColumn?.semantic === 'image' && fileRule.maxCount === undefined && takesPicturesOnly(fileRule.accept);
           // A column of product assets (a kit's model, a piece's cut file): the shop makes its own, and a sample ships them.
           const assetColumn = fileRule.maxCount === undefined && takesAssetsOnly(fileRule.accept);
+          // A column of one download that takes PDFs (a help article's manual): a sample ships a PDF, and nothing else, there.
+          const documentColumn = fileRule.maxCount === undefined && !pictureColumn && !assetColumn && fileRule.accept.includes('pdf');
           const given = sampleDirective(value);
-          if ((!pictureColumn && !assetColumn) || given?.kind !== 'asset') {
+          if ((!pictureColumn && !assetColumn && !documentColumn) || given?.kind !== 'asset') {
             issues.push({
               path: `${at}.${column}`,
               message: pictureColumn
                 ? `"${table.ref}.${column}" holds a picture: a sample row gives it one of the bundle's pictures ({"@asset": …}) or leaves it empty.`
                 : assetColumn
                   ? `"${table.ref}.${column}" holds a file: a sample row gives it one of the bundle's files ({"@asset": …}) or leaves it empty.`
-                  : `"${table.ref}.${column}" holds files a signed-in person uploads, so a sample row leaves it empty.`,
+                  : documentColumn
+                    ? `"${table.ref}.${column}" holds a download: a sample row gives it one of the bundle's PDFs ({"@asset": …}) or leaves it empty.`
+                    : `"${table.ref}.${column}" holds files a signed-in person uploads, so a sample row leaves it empty.`,
             });
             continue;
           }
           const file = bundle.assets[given.label]?.file;
           const kind = file === undefined ? undefined : sampleFileKindOf(file);
+          if (documentColumn && file !== undefined && kind !== 'pdf') {
+            issues.push({ path: `${at}.${column}`, message: `"${table.ref}.${column}" holds a download, and a sample ships only a PDF there: "${given.label}" is ${file}.` });
+            continue;
+          }
           if (file !== undefined && (kind === undefined || !fileRule.accept.includes(kind))) {
             issues.push({
               path: `${at}.${column}`,
