@@ -9010,6 +9010,16 @@
       "replace": "Erstat",
       "sealed": "Gemt krypteret på denne server. Hemmeligheden vises aldrig igen.",
       "save": "Gem og fortsæt"
+    },
+    "senderCheck": {
+      "label": "Afsendertjek",
+      "unknown": "Ikke kendt endnu. Send en test for at finde ud af det.",
+      "found": "Udføres af {server}",
+      "none": "Denne mailserver tilføjer ingen, så afsendere bekræftes ikke.",
+      "noDmarc": "Denne mailserver giver intet DMARC-resultat, så afsendere bekræftes ikke.",
+      "unclear": "Den seneste test var uklar, så afsendere bekræftes ikke.",
+      "microsoft": "Udføres af Microsoft 365 for mail udefra din organisation",
+      "google": "Udføres af Gmail"
     }
   }
 }

@@ -40943,6 +40943,38 @@
     "status": "mt",
     "srcHash": "3f1776c8613e"
   },
+  "studio.mailboxes.senderCheck.found": {
+    "status": "mt",
+    "srcHash": "beae5bac6aa6"
+  },
+  "studio.mailboxes.senderCheck.google": {
+    "status": "mt",
+    "srcHash": "ffdfd7b2c0b2"
+  },
+  "studio.mailboxes.senderCheck.label": {
+    "status": "mt",
+    "srcHash": "b1a90660942b"
+  },
+  "studio.mailboxes.senderCheck.microsoft": {
+    "status": "mt",
+    "srcHash": "b994991a37c7"
+  },
+  "studio.mailboxes.senderCheck.noDmarc": {
+    "status": "mt",
+    "srcHash": "7c89ce38639f"
+  },
+  "studio.mailboxes.senderCheck.none": {
+    "status": "mt",
+    "srcHash": "91a5971d32f9"
+  },
+  "studio.mailboxes.senderCheck.unclear": {
+    "status": "mt",
+    "srcHash": "f9abd32b7be4"
+  },
+  "studio.mailboxes.senderCheck.unknown": {
+    "status": "mt",
+    "srcHash": "44e1fd7a89f0"
+  },
   "studio.mailboxes.signIn.againBody": {
     "status": "mt",
     "srcHash": "43349c6a1e8c"

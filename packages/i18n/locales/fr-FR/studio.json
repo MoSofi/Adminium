@@ -9010,6 +9010,16 @@
       "replace": "Remplacer",
       "sealed": "Enregistré chiffré sur ce serveur. Le secret n’est plus jamais affiché.",
       "save": "Enregistrer et continuer"
+    },
+    "senderCheck": {
+      "label": "Vérification des expéditeurs",
+      "unknown": "Pas encore connue. Envoyez un test pour le savoir.",
+      "found": "Effectuée par {server}",
+      "none": "Ce serveur de messagerie n’en ajoute aucune : les expéditeurs ne sont donc pas confirmés.",
+      "noDmarc": "Ce serveur de messagerie ne donne aucun verdict DMARC : les expéditeurs ne sont donc pas confirmés.",
+      "unclear": "Le dernier test n’était pas concluant : les expéditeurs ne sont donc pas confirmés.",
+      "microsoft": "Effectuée par Microsoft 365, pour les e-mails venant de l’extérieur de votre organisation",
+      "google": "Effectuée par Gmail"
     }
   }
 }
