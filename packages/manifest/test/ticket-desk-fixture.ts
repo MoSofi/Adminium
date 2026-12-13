@@ -69,8 +69,8 @@ function column(ref: string, kind: DeskColumnKind): Doc {
     case 'word':
       return { ref, type: 'text', maxLength: 40, nullable: true };
     case 'text':
-      // A message's text runs long: an unbounded text column.
-      return ref === 'body' ? { ref, type: 'text', nullable: true } : { ref, type: 'text', maxLength: 191, nullable: true };
+      // A message's text runs long, and its whole original longer: unbounded text columns.
+      return ref === 'body' || ref === 'full_text' ? { ref, type: 'text', nullable: true } : { ref, type: 'text', maxLength: 191, nullable: true };
     case 'time':
       return { ref, type: 'timestamptz', nullable: true };
     case 'json':
@@ -95,11 +95,15 @@ function setup(key: DeskSetupKey): Doc {
 
 export const ticketTable = (): Doc => ({
   ref: 'tickets',
-  columns: Object.entries(DESK_TICKET_COLUMNS).map(([ref, kind]) => {
-    if (ref === 'state') return { ref, type: 'enum', enum: [...DESK_STATES], default: DESK_INITIAL };
-    if (ref === 'code') return { ref, type: 'text', maxLength: 20, nullable: true, unique: true };
-    return column(ref, kind as DeskColumnKind);
-  }),
+  columns: [
+    // The running number a ticket's code is made from, when the desk opens one.
+    { ref: 'code_seq', type: 'int', nullable: true, rules: { sequence: { start: 1001 } } },
+    ...Object.entries(DESK_TICKET_COLUMNS).map(([ref, kind]) => {
+      if (ref === 'state') return { ref, type: 'enum', enum: [...DESK_STATES], default: DESK_INITIAL };
+      if (ref === 'code') return { ref, type: 'text', maxLength: 20, nullable: true, unique: true, rules: { format: { from: 'code_seq', prefix: 'T-' } } };
+      return column(ref, kind as DeskColumnKind);
+    }),
+  ],
   states: { column: 'state', initial: DESK_INITIAL, moves: Object.fromEntries(DESK_STATES.map((state) => [state, [...DESK_MOVES[state]]])) },
   desk: { version: 1, tables: Object.fromEntries([...DESK_SETUP_KEYS, ...DESK_KEPT_KEYS].map((key) => [key, refOf(key)])) },
 });

@@ -575,6 +575,8 @@ export interface DoorActContext {
   closeConnections(userId: string): void;
   /** Asked before anything changes; what comes back ends the calendar connections their rows held. */
   connectionsLeavingWith?: ((person: { id: string; email: string }) => Promise<() => Promise<void>>) | undefined;
+  /** What is handed back once they are stopped (`rbac/stop-account.ts`). */
+  afterStop?: ((userId: string, at: number) => Promise<void>) | undefined;
   audit(entry: StopAuditEntry, on?: MetaDb): Promise<void>;
 }
 
@@ -598,7 +600,7 @@ export async function suspendPerson(deps: PeopleDeps, ctx: DoorActContext, rowKe
   if (target.user.status === 'suspended') return { state: 'suspended' };
   // Asked now: once they are stopped, nothing says which connections were theirs.
   const endConnections = await ctx.connectionsLeavingWith?.(target.user).catch(() => undefined);
-  await stopAccount({ meta: deps.meta, closeConnections: ctx.closeConnections, audit: (entry, on) => ctx.audit(entry, on) }, target.user, 'suspend', at);
+  await stopAccount({ meta: deps.meta, closeConnections: ctx.closeConnections, audit: (entry, on) => ctx.audit(entry, on), afterStop: ctx.afterStop }, target.user, 'suspend', at);
   await endConnections?.().catch(() => undefined);
   await ctx.audit({ category: 'rbac', action: 'user.suspend', changes: { before: { userId: target.user.id, status: target.user.status }, after: { status: 'suspended', via: 'people-door', table: ctx.person.table.id, row: target.rowKey } } });
   return { state: 'suspended' };

@@ -9,3 +9,4 @@ export * from './calendar.js';
 export * from './clock.js';
 export * from './report.js';
 export * from './mail.js';
+export * from './route.js';

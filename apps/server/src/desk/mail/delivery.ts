@@ -19,7 +19,7 @@
  * Under the ticket's lock, re-read inside it: a reply and the bounce of the
  * one before it can't cross.
  */
-import { deskCore } from '@adminium/manifest';
+import { DESK_MOVES, DESK_STATES, deskCore, type DeskState } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 
 import { withNamedLocks } from '../../crud/capacity/locks.js';
@@ -27,6 +27,7 @@ import { translatorFor } from '../../i18n/server-i18n.js';
 import { notify, type NotificationPublisher } from '../../notifications/notify.js';
 import type { EmailLogger } from '../../email/send.js';
 import { ticketLock } from '../locks.js';
+import { moveTicketState } from '../state.js';
 import { deskMailRows, type DeskMessageRow, type DeskTarget, type DeskTicketRow } from './rows.js';
 
 /** The notice's kind: its own row in each person's notification settings. */
@@ -129,10 +130,11 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
         if (ticket === null) return { message, next, ticket: null, effect: null };
         const latest = (await rows.latestAgentReply(ticket.id))?.id === message.id;
         const effect = deskCore.undeliveredEffect({ latest, state: ticket.state });
-        if (effect.moveTo !== null && effect.moveTo !== ticket.state && (await rows.moveTicket(ticket.id, ticket.state, effect.moveTo, input.at))) {
-          await rows.event({ ticketId: ticket.id, kind: 'state', fromState: ticket.state, toState: effect.moveTo, data: { why: 'reply-undelivered', message: message.id }, at: input.at });
+        // The move is the state verb's, with its history and its clocks.
+        if (effect.moveTo !== null && effect.moveTo !== ticket.state && canMove(ticket.state, effect.moveTo)) {
+          await moveTicketState({ ...target, db }, ticket.id, effect.moveTo, { by: null, why: 'reply-undelivered', at: input.at, data: { message: message.id } });
         }
-        await rows.event({ ticketId: ticket.id, kind: 'reply-undelivered', data: { message: message.id, delivery: next, source: input.source, reason: input.reason, latest }, at: input.at });
+        await rows.event({ ticketId: ticket.id, kind: 'bounced', data: { message: message.id, delivery: next, source: input.source, reason: input.reason, latest }, at: input.at });
         return { message, next, ticket, effect };
       });
       if (typeof after === 'string') return after;
@@ -145,6 +147,11 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
       return 'moved';
     },
   };
+}
+
+/** Whether the desk makes this move: a ticket in a state it does not know is left where it is. */
+function canMove(from: string, to: DeskState): boolean {
+  return (DESK_STATES as readonly string[]).includes(from) && DESK_MOVES[from as DeskState].includes(to);
 }
 
 async function ticketOfMessage(target: DeskTarget, id: string): Promise<string | null> {

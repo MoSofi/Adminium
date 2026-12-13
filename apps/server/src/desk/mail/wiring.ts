@@ -16,7 +16,7 @@ import { RESEND_SOURCE } from '../../email/resend/source.js';
 import type { ResendStore } from '../../email/resend/store.js';
 import type { MailboxStore } from '../../email/mailbox/store.js';
 import { mailboxReplyAddressing } from '../../email/mailbox/test-mail.js';
-import type { MailEventRef, MailReading } from '../../email/inbound/reader/index.js';
+import type { MailEventRef, MailPartBytes, MailReading } from '../../email/inbound/reader/index.js';
 import type { InboundHandled } from '../../inbound/types.js';
 import { PermanentlyRefusedError, StoppedAtDeliveryError } from '../../jobs/email-send.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
@@ -55,7 +55,7 @@ export interface DeskMailWiringDeps {
 export interface DeskMailWiring {
   keys: DeskMailKeys;
   delivery: DeskDelivery;
-  handler: (reading: MailReading, event: MailEventRef) => Promise<InboundHandled>;
+  handler: (reading: MailReading, event: MailEventRef, parts?: MailPartBytes) => Promise<InboundHandled>;
   /** A desk's tables by its reader key, as they stand now. */
   target(readerKey: string): Promise<DeskTarget | null>;
   /** The mailbox a mail came in at. */
@@ -96,6 +96,7 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
     meta: deps.meta,
     addressSecret: deps.addressSecret,
     ownAddress,
+    afterConfirm: () => (intake?.confirmed === undefined ? null : (desk, ticketId, at) => intake!.confirmed!(desk, ticketId, at)),
     seal: { seal: (value) => sealPointer(crypto, value), open: (sealed) => { const value = openPointer(crypto, sealed); return typeof value === 'string' ? value : null; } },
   });
 

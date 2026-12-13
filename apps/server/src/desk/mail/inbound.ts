@@ -29,7 +29,7 @@ import { deskCore } from '@adminium/manifest';
 
 import { outboxJobOfMessageId, sendIdOfMessageId } from '../../email/message-id.js';
 import { MAIL_TOO_LARGE_KIND } from '../../email/inbound/channel.js';
-import type { MailEventRef, MailReading } from '../../email/inbound/reader/index.js';
+import type { MailEventRef, MailPartBytes, MailReading } from '../../email/inbound/reader/index.js';
 import { InboundDeferError, type InboundHandled } from '../../inbound/types.js';
 import { mailboxOf } from '../../public-api/anonymous-caps.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
@@ -69,11 +69,15 @@ export interface DeskIntakeInput {
   decision: Exclude<deskCore.DeskThreadDecision, { act: 'ignore' }>;
   /** The digests it is stored under: its sender's address, its Message-ID, and the mail as a whole. */
   keys: { from: string | null; messageId: string | null; dedupe: string };
+  /** The mail's parts, for the files it brought; absent where the reader handed none. */
+  parts?: MailPartBytes | undefined;
 }
 
 /** The desk's own writer of received mail: one transaction per mail, safe to run twice (its rows hold the event id unique). */
 export interface DeskIntake {
   take(input: DeskIntakeInput): Promise<InboundHandled>;
+  /** A ticket's address was confirmed by its link: a guest's request becomes work now. */
+  confirmed?(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void>;
 }
 
 export interface DeskMailHandlerDeps {
@@ -105,7 +109,7 @@ export function dedupeKeyOf(reading: Pick<MailReading, 'from' | 'messageId' | 't
   return createHash('sha256').update(`${reading.from ?? ''}\n${id}\n${reading.text.hash}`, 'utf8').digest('hex');
 }
 
-export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: MailReading, event: MailEventRef) => Promise<InboundHandled> {
+export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: MailReading, event: MailEventRef, parts?: MailPartBytes) => Promise<InboundHandled> {
   const now = deps.now ?? Date.now;
 
   /** The ticket a reply token among the mail's recipients opens, or whether one of ours opened nothing. */
@@ -171,7 +175,7 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
     return outcome === 'unknown' ? ignored('report-unmatched') : { outcome: 'processed' };
   }
 
-  return async (reading, event) => {
+  return async (reading, event, parts) => {
     const inbox = await deps.inboxOf(event.source, event.account);
     // The mailbox is gone, or no app reads it now: it waits, as mail with no reader does, and is not lost.
     if (inbox === null || inbox.reader === null) throw new InboundDeferError('no-desk');
@@ -221,6 +225,6 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
     if (deps.earlierWaiting !== undefined && (await deps.earlierWaiting(event.id))) throw new InboundDeferError('earlier-first');
     const messageKey = reading.messageId === null ? null : await deps.keys.messageKey(reading.messageId);
     const fromKey = reading.from === null ? null : await deps.keys.addressKey(reading.from);
-    return intake.take({ desk, inbox, event, reading, decision, keys: { from: fromKey, messageId: messageKey, dedupe } });
+    return intake.take({ desk, inbox, event, reading, decision, keys: { from: fromKey, messageId: messageKey, dedupe }, parts });
   };
 }

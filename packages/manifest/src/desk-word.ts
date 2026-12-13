@@ -24,6 +24,7 @@ import {
   DESK_STATES,
   DESK_TABLE_KEYS,
   DESK_TICKET_COLUMNS,
+  DESK_TICKET_WORDS,
   DESK_UNIQUE_COLUMNS,
   DESK_UNIQUE_SETS,
   DESK_WORDS,
@@ -135,6 +136,7 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
 
   // The tables and their columns.
   columnsHold(table, DESK_TICKET_COLUMNS, here());
+  wordsHold(table, DESK_TICKET_WORDS, here());
   for (const key of DESK_TABLE_KEYS) {
     const of = byRef.get(refOf(key));
     if (of === undefined) {
@@ -185,6 +187,10 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
   // A ticket is numbered once: its code is unique.
   const code = table.columns.find((column) => column.ref === 'code');
   if (code !== undefined && code.unique !== true) out.push({ path: here(), message: `"${table.ref}.code" names one ticket: make it unique` });
+  // The desk opens tickets itself, from mail, a form and a chat: Adminium must be able to make each one's code.
+  if (code !== undefined && code.rules?.['format'] === undefined && code.rules?.['code'] === undefined) {
+    out.push({ path: here(), message: `"${table.ref}.code" is made by Adminium for each ticket the desk opens: give it a "format" rule (from a running number) or a "code" rule` });
+  }
 
   // The states are the engine's: six, with fixed meanings, moved only by the door.
   const states = table.states;

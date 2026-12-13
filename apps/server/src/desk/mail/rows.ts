@@ -130,8 +130,6 @@ export interface DeskMailRows {
   /** Whether an address (by its digests) is a confirmed address of a customer. */
   customerHolds(customerId: string, keys: readonly string[]): Promise<boolean>;
   setDelivery(messageId: string, delivery: deskCore.DeskDelivery): Promise<void>;
-  /** A ticket's state, and the one its customer sees, moved; only while it is still in `from`. True when it moved. */
-  moveTicket(ticketId: string, from: string, to: string, at: number): Promise<boolean>;
   setAddressState(ticketId: string, state: deskCore.DeskAddressState, at: number): Promise<void>;
   setLinkExpiry(ticketId: string, expiresAt: number): Promise<void>;
   /** A new personal-link code and reply epoch; `stop` ends the personal link for good. */
@@ -272,15 +270,6 @@ export function deskMailRows(target: Pick<DeskTarget, 'view' | 'tickets' | 'rule
       const id = valueFor(of, 'id', messageId);
       if (id === undefined) return;
       await db.updateTable(of.id as never).set({ delivery } as never).where(ref('id'), '=', id as never).execute();
-    },
-    async moveTicket(ticketId, from, to, at) {
-      const of = target.tickets;
-      const id = valueFor(of, 'id', ticketId);
-      if (id === undefined) return false;
-      const values: Row = { state: to, customer_state: to === 'on_hold' ? 'open' : to, updated_at: instant(of, 'updated_at', at) };
-      if (from === 'solved') values['solved_at'] = null;
-      const result = await db.updateTable(of.id as never).set(values as never).where(ref('id'), '=', id as never).where(ref('state'), '=', from as never).executeTakeFirst();
-      return Number(result.numUpdatedRows ?? 0) > 0 || (dialect === 'mysql' && Number(result.numChangedRows ?? 0) > 0);
     },
     async setAddressState(ticketId, state, at) {
       const of = target.tickets;

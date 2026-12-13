@@ -261,6 +261,16 @@ export function mailFilesRepo(meta: MetaDb) {
       return rows.map(decode);
     },
 
+    /**
+     * One mail's waiting files kept with no end: the mail waits for a person
+     * (held mail), and its files wait with it until that person releases or
+     * blocks it. Answers how many.
+     */
+    async keepWaiting(eventId: string): Promise<number> {
+      const result = await db.updateTable(TABLE).set({ expiresAt: null }).where('eventId', '=', eventId).where('state', '=', 'waiting').executeTakeFirst();
+      return Number(result.numUpdatedRows);
+    },
+
     /** Waiting files past their time. */
     async waitingBefore(at: number, limit: number): Promise<MailFileRow[]> {
       const rows = await db.selectFrom(TABLE).selectAll().where('state', '=', 'waiting').where('expiresAt', '<=', at).orderBy('expiresAt', 'asc').limit(limit).execute();

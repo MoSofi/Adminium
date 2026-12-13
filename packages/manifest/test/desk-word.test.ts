@@ -57,6 +57,10 @@ describe('the desk word', () => {
     said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'basis', enumOf(['working', 'calendar']))) }), '"ticket_clocks.basis" holds "business", "calendar"');
     said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'outcome', enumOf(['met', 'missed']))) }), '"ticket_clocks.outcome" holds "running", "met", "missed", "void"');
     said(deskManifest({ tables: withTable('ticket_ratings', (table) => changed(table, 'score', enumOf(['1', '2', '3']))) }), '"ticket_ratings.score" holds "good", "bad"');
+    // What the door writes on a ticket and its history, by meaning.
+    said(deskManifest({ tables: withTicket((table) => changed(table, 'priority', enumOf(['p1', 'p2']))) }), '"tickets.priority" holds "urgent", "high", "normal", "low"');
+    said(deskManifest({ tables: withTable('ticket_events', (table) => changed(table, 'kind', enumOf(['created', 'reply-undelivered']))) }), '"ticket_events.kind" holds "created", "state"');
+    said(deskManifest({ tables: withTable('held_mail', (table) => changed(table, 'reason', enumOf(['cc_reply']))) }), '"held_mail.reason" holds "sender-check"');
   });
 
   it("names the app's own person columns: a staff member or an agent, once, beside the desk's", () => {
@@ -79,6 +83,9 @@ describe('the desk word', () => {
     said(deskManifest({ tables: withTable('ticket_chat_lines', ({ unique: _unique, ...table }) => table) }), '"ticket_chat_lines" holds (ticket_id, chat_message_id) unique');
     said(deskManifest({ tables: withTable('ticket_clocks', ({ unique: _unique, ...table }) => table) }), '"ticket_clocks" holds (ticket_id, name, round) unique');
     said(deskManifest({ tables: withTicket((table) => changed(table, 'code', ({ unique: _unique, ...column }) => column)) }), '"tickets.code" names one ticket');
+    // The desk opens tickets itself: Adminium makes each one's code.
+    said(deskManifest({ tables: withTicket((table) => changed(table, 'code', ({ rules: _rules, ...column }) => column)) }), '"tickets.code" is made by Adminium for each ticket the desk opens');
+    expect(messages(deskManifest({ tables: withTicket((table) => changed(table, 'code', (column) => ({ ...column, rules: { code: { prefix: 'T-', length: 6 } } }))) }))).toEqual([]);
   });
 
   it('stands alone beside capacity, booking, occupies and leave, and is one to an app', () => {
