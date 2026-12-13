@@ -52,7 +52,7 @@ export function enhancedStatus(line: string): [number, number, number] | null {
 }
 
 /** An enhanced status that says the recipient's mailbox takes no mail (see the header). */
-function mailboxStatus([klass, subject, detail]: [number, number, number]): boolean {
+export function mailboxStatus([klass, subject, detail]: [number, number, number]): boolean {
   if (klass !== 5) return false;
   if (subject === 1) return detail !== 7 && detail !== 8;
   return subject === 2 && detail === 1;

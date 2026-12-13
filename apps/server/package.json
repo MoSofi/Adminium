@@ -119,6 +119,7 @@
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
     "pngjs": "7.0.0",
+    "postal-mime": "4.2.1",
     "qr": "catalog:",
     "zod": "catalog:"
   },

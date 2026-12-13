@@ -129,6 +129,12 @@ const LOADED_BY_NAME = [
     why: "a project's own hooks and actions, bundled by its build into .adminium/build/server/",
   },
   {
+    site: 'apps/server/dist/email/inbound/reader/worker.js',
+    arg: 'new URL(import.meta.url)',
+    loads: [],
+    why: 'the mail parser runs this same file in a worker thread; its imports are traced from the static import',
+  },
+  {
     site: 'apps/server/dist/project/sample.js',
     arg: 'pathToFileURL(script).href',
     loads: [],
