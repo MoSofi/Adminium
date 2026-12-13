@@ -299,6 +299,14 @@ const ALLOWED_HOSTS = [
     why: 'the placeholder of the Designer\'s "From Figma…" link field, showing the shape of a link to paste. Text in an input, never requested: the server reads Figma, the window does not',
   },
   {
+    test: /^(entra\.microsoft\.com|console\.cloud\.google\.com)$/,
+    why: 'the pages where an owner registers their own Microsoft or Google app for a mailbox or for sending (Settings › Mailboxes, Email). Links the person presses, opened outside the app (shell.openExternal, same as the docs); nothing is requested from them',
+  },
+  {
+    test: /^www\.googleapis\.com$/,
+    why: 'Google\'s OAuth scope names (`https://www.googleapis.com/auth/gmail.readonly`, `…/gmail.send`), shown to the owner as the permissions their app must allow. Identifiers, never requested by the window: the server alone talks to Google',
+  },
+  {
     test: /^docs\.adminium\.dev$/,
     why: 'the docs site. Docs links open the SYSTEM BROWSER via shell.openExternal — the app never embeds remote content',
   },
