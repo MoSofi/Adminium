@@ -611,7 +611,23 @@ function opensByLongCode(table: ResolvedTable, columns: readonly string[]): bool
   return columns.length > 0 && columns.every((name) => (table.table.columns.find((column) => column.name === name)?.code?.length ?? 0) >= SELF_UNLOCK_PERSONAL_LENGTH);
 }
 
-function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: PublicSessionContext | null, table?: ResolvedTable): boolean {
+/**
+ * Whether the link a token session was opened by is a long code: read on the
+ * identity's own table, the row the link opens, whichever row is being read.
+ * The rows shown with it are held to the same rule, so a short code unmasks
+ * neither. False when that table is not known here.
+ */
+function linkOpensByLongCode(scope: CompiledScope, identity: NonNullable<CompiledScope['claim']>, view: SnapshotView | undefined): boolean {
+  const opener = scope.byRef.get(identity.ref);
+  if (opener === undefined || view === undefined) return false;
+  try {
+    return opensByLongCode(view.table(opener.table), identity.match);
+  } catch {
+    return false;
+  }
+}
+
+function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: PublicSessionContext | null, table?: ResolvedTable, view?: SnapshotView): boolean {
   if (session === null) return false;
   // A child's rows are theirs only through a parent they reach: the same rule, one step removed.
   const own = (resource.claim !== null && resource.claim.optional !== true) || parentOf(resource) !== null;
@@ -620,9 +636,10 @@ function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: 
   if (opensByLongOwnCode(resource.unlockBy)) return true;
   const identity = scope.claim ?? null;
   // A row opened by its own link (a code of 16 characters or more), and the rows shown with it: the link's holder holds that row.
+  // A shorter code keeps the mask on the row and on every row shown with it alike.
   if (session.kind === 'token' && identity !== null && identity.strategy === 'token' && session.grant.ref === identity.ref) {
-    if (resource.ref === identity.ref) return table === undefined || opensByLongCode(table, identity.match);
-    if (parentOf(resource)?.ref === identity.ref) return true;
+    if (resource.ref === identity.ref) return table !== undefined ? opensByLongCode(table, identity.match) : linkOpensByLongCode(scope, identity, view);
+    if (parentOf(resource)?.ref === identity.ref) return linkOpensByLongCode(scope, identity, view);
   }
   // The identity's own row: its claim reads it by the session's own value (`claimPredicateFor`), never another's.
   const itself =
@@ -2547,7 +2564,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // Anonymous callers never see PII-masked columns, whatever the scope
           // says: masking is a second line and the allow-list is the boundary.
           // A person who proved their mailbox reads their OWN row as it is.
-          canReadPii: readsOwnPii(ok.key.scope, resource, ok.session, table),
+          canReadPii: readsOwnPii(ok.key.scope, resource, ok.session, table, view),
           dialect,
           // Scope predicate AND session predicate, both mandatory, neither
           // removable by any combination of query parameters.
@@ -2808,7 +2825,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           view: found.view,
           table: found.table,
           params: { limit: 1, count: 'none' },
-          canReadPii: readsOwnPii(ok.key.scope, found.resource, ok.session, found.table),
+          canReadPii: readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view),
           dialect: found.dialect,
           // Never null: the key condition is always there.
           mandatory: combinePredicates(found.predicate, keyFilter) ?? keyFilter,
@@ -3266,7 +3283,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
 
       // Whether this caller's read of the row would show its personal data (a reply never shows more).
-      const unmasked = readsOwnPii(ok.key.scope, resource, ok.session, table);
+      const unmasked = readsOwnPii(ok.key.scope, resource, ok.session, table, view);
       /** Each row as a reply shows it: the entry's columns — a quote's without keys, numbers, codes or what it filled in. */
       const project = (at: TreePath, of: ResolvedTable, record: Row): Record<string, unknown> => {
         const entry = entryAt(at);
@@ -3939,7 +3956,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await withheld.prepare(found.db, [inserted]);
         const shownRow = withheld.apply({ ...inserted });
         // Personal data this caller's read would never show: empty here too.
-        const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table));
+        const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view));
         const projected: Record<string, unknown> = {};
         for (const column of found.resource.expose) projected[column] = masked.has(column) ? null : shownRow[column];
         const rank = await rankOf(found, inserted);
@@ -4297,7 +4314,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // A code this change made (a ticket handed on) goes to the new holder, never back to the sender.
         for (const column of renewedBy(outcome, found.table.table.columns)) hidden.add(column);
         // Personal data this caller's read would never show: empty in the answer to a change too.
-        const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table));
+        const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view));
         for (const column of found.resource.expose) if (!hidden.has(column)) projected[column] = masked.has(column) ? null : outcome.after?.[column];
         // What the row's holder alone reads stays theirs in the answer to a change too.
         const after = outcome.after ?? null;
@@ -4331,7 +4348,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                   currency: async () => (await connectionTenantConfig(meta, ok.key.connectionId))?.currency ?? null,
                   withholds: () => recentWithholdsOn(meta, ok.key.connectionId),
                   spell: (row, of) => wallTimesAsInstants(row, of.columns, found.dialect),
-                  unmasked: (child) => readsOwnPii(ok.key.scope, child, ok.session),
+                  unmasked: (child) => readsOwnPii(ok.key.scope, child, ok.session, undefined, found.view),
                   // As the child's own list reads it: reachable through its parents, at its level, by its filters and its claim; never one read only with a code.
                   readable: (child, own) => {
                     if (child.unlockBy !== null && child.unlockBy !== undefined) return null;
@@ -5792,7 +5809,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             view: found.view,
             table: found.table,
             params: { limit: 1, count: 'none' },
-            canReadPii: readsOwnPii(ok.key.scope, found.resource, ok.session, found.table),
+            canReadPii: readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view),
             dialect: found.dialect,
             mandatory: combinePredicates(found.predicate, keyFilter) ?? keyFilter,
           ...heldAs(found.resource),
@@ -5977,7 +5994,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       manager,
       viewFor,
       runtime: deps.documents?.runtime,
-      unmasks: (key, resource, session) => readsOwnPii(key.scope, resource, session),
+      unmasks: async (key, resource, session) => readsOwnPii(key.scope, resource, session, undefined, (await viewFor(key.connectionId)) ?? undefined),
     });
     const visibleDocument = documentAccess.visibleDocument;
 

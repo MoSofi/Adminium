@@ -6,8 +6,10 @@
  * The link's code opens that one row and what its key declares with it, read
  * only; stopping it, its expiry or a new code closes every session at once;
  * an unknown code is the one 404, and guessing is held to a few a minute.
+ * Personal data on the rows shown with it is shown only while the code is a
+ * long one, as on the row itself.
  */
-import { publicKeysRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { overridesRepo, publicKeysRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -51,6 +53,14 @@ function manifest(): Record<string, unknown> {
           { ref: 'status', type: 'enum', enum: ['draft', 'approved'], default: 'draft' },
         ],
       },
+      {
+        ref: 'notes',
+        columns: [
+          { ref: 'id', type: 'int', role: 'pk' },
+          { ref: 'project_id', type: 'fk', references: 'projects' },
+          { ref: 'body', type: 'text', maxLength: 200 },
+        ],
+      },
     ]),
     publicKeys: { handover: {} },
     publicAccess: [
@@ -63,6 +73,8 @@ function manifest(): Record<string, unknown> {
         filters: [{ column: 'status', op: 'eq', value: 'approved' }],
         key: 'handover',
       },
+      // The studio's notes on the job, shown with the row the link opens.
+      { table: 'notes', methods: ['GET'], select: ['id', 'body'], visibleWith: { table: 'projects', via: 'project_id' }, key: 'handover' },
     ],
   };
 }
@@ -97,6 +109,7 @@ describe.each(LEGS)('a row shared by link — %s', (dialect, available) => {
     await h.rows(`insert into ${t('deliverables')} (project_id, title, status) values (1, 'Logo files', 'approved')`);
     await h.rows(`insert into ${t('deliverables')} (project_id, title, status) values (1, 'Draft poster', 'draft')`);
     await h.rows(`insert into ${t('deliverables')} (project_id, title, status) values (2, 'Not theirs', 'approved')`);
+    await h.rows(`insert into ${t('notes')} (project_id, body) values (1, 'Call Ines before printing')`);
     const keys = await publicKeysRepo(h.meta).listManagedBy('studio');
     const handover = keys.find((key) => key.purpose === 'handover')!;
     expect(handover.requiresStaff).toBeNull();
@@ -198,6 +211,29 @@ describe.each(LEGS)('a row shared by link — %s', (dialect, available) => {
     expect(await titles(await sessionOf(after))).toEqual(['Logo files']);
     // A column Adminium makes no code for.
     expect((await served.composed.app.inject({ method: 'POST', url: url('/1/regenerate-code'), headers: { cookie }, payload: { column: 'name' } })).statusCode).toBe(422);
+  });
+
+  it.skipIf(!available)('shows the personal data of the rows shown with it only while its code is a long one, as the row’s own', async () => {
+    await h.rows(`update ${h.real('projects')} set share_token = '${TOKEN}' where id = 1`);
+    const view = (await createPublicViews(h.meta).viewFor(h.connectionId))!;
+    const made: string[] = [];
+    const override = async (op: string, table: string, column: string, value: Record<string, unknown>) =>
+      made.push((await overridesRepo(h.meta).create({ connectionId: h.connectionId, op, tableName: view.table(h.real(table)).id, columnName: column, value, origin: 'user' } as never)).id);
+    const read = async (session: string) => {
+      const res = await served.get(`/records/${h.real('notes')}_claimed`, session);
+      return res.statusCode === 200 ? (res.json() as { data: { body: string | null }[] }).data.map((one) => one.body) : res.statusCode;
+    };
+    try {
+      // A note's words are personal here: the link's holder reads them through a code of 16.
+      await override('column.pii', 'notes', 'body', { masked: true });
+      expect(await read(await sessionOf(TOKEN))).toEqual(['Call Ines before printing']);
+      // Its code said to be shorter: no longer the link's secret, so the rows shown with it keep the mask too,
+      // and a read that names the personal column is refused whole, as for any reader who may not see it.
+      await override('column.code', 'projects', 'share_token', { length: 12 });
+      expect(await read(await sessionOf(TOKEN))).toBe(503);
+    } finally {
+      for (const id of made) await overridesRepo(h.meta).delete(id);
+    }
   });
 
   it.skipIf(!available)('closes every session when the row takes a new code', async () => {
