@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { createDeskCc } from '../src/desk/cc.js';
 import { createDeskIntake } from '../src/desk/intake.js';
 import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
 import type { DeskTarget } from '../src/desk/mail/rows.js';
@@ -121,7 +122,10 @@ for (const [dialect, available] of LEGS) {
       // The intake the server joins, with a notice that only writes down whom it would tell about.
       mail.joinIntake(createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address), held: () => async ({ reason }) => void told.push(reason) }));
 
-      team = await insert('teams', { name: 'Kettles' });
+      // Working all day, every day, so a clock counts the minutes a test lets pass.
+      const hours = await insert('hours', { time_zone: 'UTC', version: 1 });
+      for (const weekday of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) await insert('hour_spans', { hours_id: String(hours), weekday, starts: '00:00', ends: '00:00' });
+      team = await insert('teams', { name: 'Kettles', hours_id: String(hours) });
       for (const name of ['ana', 'lou']) {
         const agent = await insert('agents', { user_id: s.ids[name], name, active: 1 });
         await insert('team_members', { team_id: String(team), agent_id: String(agent) });
@@ -229,7 +233,9 @@ for (const [dialect, available] of LEGS) {
       const id = await ticket('marta@lumen.example', { state: 'open', customer_state: 'open' });
       const cc = (body: unknown) => post('ana', `tickets/${String(id)}/cc`, body);
       expect(said(await cc({ add: [{ address: 'not an address' }] }))).toBe('422 VALIDATION_FAILED');
-      expect(said(await cc({ add: [{ address: 'Help+r12345@Hearth.example' }] }))).toBe('422 DESK_CC_OWN_ADDRESS');
+      // The desk's own address, in any +tag spelling, is nobody's Cc (the verb as the server makes it, with this desk's addresses).
+      const own = createDeskCc({ keys: mail.keys, ownAddress: (address) => mail.ownAddress(address) });
+      await expect(own.cc(desk, { userId: s.ids['ana']!, canAssign: false }, String(id), { add: [{ address: 'Help+r12345@Hearth.example', name: null }], keep: [], remove: [] }, Date.now())).rejects.toMatchObject({ code: 'DESK_CC_OWN_ADDRESS' });
       expect(said(await cc({ add: [{ address: 'MARTA@lumen.example' }] }))).toBe('422 DESK_CC_TICKET_ADDRESS');
       const pending = await insert('ticket_people', { ticket_id: String(id), address: 'waiting@lumen.example', address_key: await mail.keys.addressKey('waiting@lumen.example'), state: 'pending', added_at: time(Date.now()) });
       const added = data<{ people: { id: string; address: string; state: string }[] }>(await cc({ add: [{ address: 'Boss@Lumen.example', name: 'The boss' }], keep: [String(pending)] }));
