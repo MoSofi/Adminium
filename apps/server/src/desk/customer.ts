@@ -22,6 +22,11 @@
  * it again" within the reopen window. A request typed into the web form goes
  * to the intake's `form`: a guest's waits for its confirm press, whose link is
  * mailed by the desk's mail ({@link DeskCustomerDoor.joinConfirmMail}).
+ *
+ * A form or a reply may bring files the customer sent first (`web-files.ts`):
+ * named by their upload ids, written as the message's files rows, refused
+ * (`files`) when one is not theirs to name. A file of the thread is found
+ * for its download only through a message the thread shows.
  */
 import { LOCALES } from '@adminium/i18n';
 import { DESK_CUSTOMER_STATES, DESK_TICKET_COLUMNS } from '@adminium/manifest';
@@ -63,6 +68,8 @@ export interface DeskRequestLine {
   /** The state the customer sees: On hold reads as Open. */
   state: string;
   topicId: string | null;
+  /** The product the request is about, by its id in the app's products, when the ticket table holds one. */
+  productId: string | null;
   language: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -115,16 +122,27 @@ export interface DeskFormInput {
   columns: Readonly<Record<string, string | number | boolean | null>>;
   language: string | null;
   retryKey: string;
+  /** The files sent with it, by the ids the desk's file route answered. */
+  files?: readonly string[] | undefined;
 }
 
 export type DeskFormOutcome =
   | { ok: true; code: string | null; ticketId: string; created: boolean; waitsForConfirm: boolean }
-  | { ok: false; reason: 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address' };
+  | { ok: false; reason: 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address' | 'files' };
 
 /** The confirm mail of a guest's request: its words and sending are the desk's mail. */
 export type DeskConfirmMail = (input: { target: DeskTarget & { key: string }; ticketId: string; token: string; keyId: string; at: number }) => Promise<void>;
 
-export type DeskVerbOutcome<T> = { ok: true; value: T } | { ok: false; reason: 'gone' | 'state' };
+export type DeskVerbOutcome<T> = { ok: true; value: T } | { ok: false; reason: 'gone' | 'state' | 'files' };
+
+/** A file of the asker's request, as its row names it: the stored file, and the row it belongs to. */
+export interface DeskRequestFile {
+  fileId: string;
+  /** The files row, by its id: the stored file is that row's own. */
+  rowId: string;
+  /** The desk's word on the file: `infected` is never served. */
+  scanned: string | null;
+}
 
 export interface DeskCustomerDoorDeps {
   meta: MetaDb;
@@ -143,7 +161,9 @@ export interface DeskCustomerDoor {
   requests(target: DeskTarget, asker: DeskAsker): Promise<DeskRequestLine[]>;
   /** One request and its public thread, by its code; null when it is not theirs to read. */
   request(target: DeskTarget, asker: DeskAsker, code: string): Promise<DeskThread | null>;
-  reply(target: DeskTarget & { key: string }, asker: DeskAsker, code: string, input: { body: string; retryKey: string }): Promise<DeskVerbOutcome<{ code: string | null; followsUp: string | null; created: boolean }>>;
+  reply(target: DeskTarget & { key: string }, asker: DeskAsker, code: string, input: { body: string; retryKey: string; files?: readonly string[] | undefined }): Promise<DeskVerbOutcome<{ code: string | null; followsUp: string | null; created: boolean }>>;
+  /** One file of a public message of the asker's request, by its files row; null when it is not theirs to download. */
+  file(target: DeskTarget, asker: DeskAsker, code: string, fileRowId: string): Promise<DeskRequestFile | null>;
   solve(target: DeskTarget & { key: string }, asker: DeskAsker, code: string): Promise<DeskVerbOutcome<{ state: string }>>;
   reopen(target: DeskTarget & { key: string }, asker: DeskAsker, code: string): Promise<DeskVerbOutcome<{ state: string }>>;
   /** A web form's request: a signed-in customer's (`customerId`) is worked at once; a guest's waits for its confirm press. */
@@ -155,6 +175,9 @@ export interface DeskCustomerDoor {
   /** The mail a guest's confirm link goes out in joins here; until then a guest's request is refused before it is written. */
   joinConfirmMail(send: DeskConfirmMail): void;
 }
+
+/** A message's files refused by the intake: one named is not one sent for it, or no longer waiting. */
+const filesRefused = (error: unknown): boolean => error instanceof ValidationFailedError && (error.details as { reason?: unknown } | undefined)?.reason === 'DESK_FILES';
 
 const placeOf = (target: DeskTarget, db = target.db): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db, dialect: target.dialect });
 
@@ -227,6 +250,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       subject: String(ticket['subject'] ?? ''),
       state: (DESK_CUSTOMER_STATES as readonly string[]).includes(state) ? state : 'open',
       topicId: textOf(ticket['topic_id']),
+      productId: rows.has('tickets', 'product_id') ? textOf(ticket['product_id']) : null,
       language: textOf(ticket['language']),
       createdAt: isoOf(ticket['created_at']),
       updatedAt: isoOf(ticket['updated_at']),
@@ -349,9 +373,30 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       const outside = deskDoorRows(placeOf(target));
       const ticket = await theirs(outside, asker, code);
       if (ticket === null) return { ok: false, reason: 'gone' };
-      const replied = await deps.intake.reply(target, { ticketId: String(ticket['id']), body: input.body, retryKey: input.retryKey });
+      let replied;
+      try {
+        replied = await deps.intake.reply(target, { ticketId: String(ticket['id']), body: input.body, retryKey: input.retryKey, files: input.files ?? [] });
+      } catch (error) {
+        if (filesRefused(error)) return { ok: false, reason: 'files' };
+        throw error;
+      }
       const followed = replied.followUpOf === null ? null : textOf((await outside.byId('tickets', replied.followUpOf))?.['code']);
       return { ok: true, value: { code: replied.code, followsUp: followed, created: replied.created } };
+    },
+
+    async file(target, asker, code, fileRowId) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(fileRowId)) return null;
+      const rows = deskDoorRows(placeOf(target));
+      const ticket = await theirs(rows, asker, code);
+      if (ticket === null) return null;
+      const file = await rows.byId('files', fileRowId);
+      if (file === null || textOf(file['ticket_id']) !== String(ticket['id']) || file['scanned'] === 'infected') return null;
+      // Only a file of a message the thread shows: never one of a note.
+      const messageId = textOf(file['message_id']);
+      const message = messageId === null ? null : await rows.byId('messages', messageId);
+      if (message === null || textOf(message['ticket_id']) !== String(ticket['id']) || (message['side'] !== 'customer' && message['side'] !== 'agent')) return null;
+      const fileId = textOf(file['file_id']);
+      return fileId === null ? null : { fileId, rowId: String(file['id']), scanned: textOf(file['scanned']) };
     },
 
     solve: (target, asker, code) =>
@@ -410,9 +455,11 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
           language: input.language,
           customerId,
           retryKey: input.retryKey,
+          files: input.files ?? [],
         });
       } catch (error) {
         if (error instanceof ValidationFailedError && (error.details as { reason?: unknown } | undefined)?.reason === 'DESK_FORM_OFF') return { ok: false, reason: 'off' };
+        if (filesRefused(error)) return { ok: false, reason: 'files' };
         throw error;
       }
       if (guest && made.created) await sendConfirm(target, made.ticketId, who.keyId);

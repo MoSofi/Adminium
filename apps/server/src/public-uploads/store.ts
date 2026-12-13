@@ -138,7 +138,8 @@ export interface TakenUpload {
   id: string;
   name: string;
   size: number;
-  kind: PublicUploadKind;
+  /** A word of {@link PUBLIC_UPLOAD_KINDS}; a caller with its own types ({@link TakeInput.types}) is told the type its bytes are. */
+  kind: PublicUploadKind | SniffTypeKey;
 }
 
 export type TakeResult =
@@ -155,6 +156,12 @@ export interface TakeInput {
   /** The stranger's network address. */
   ip: string;
   kinds: readonly PublicUploadKind[];
+  /**
+   * A caller with a closed list of its own, by the type the bytes must be:
+   * used instead of `kinds`, and the type is what the file is kept as. A
+   * support desk's web form takes what a mail to it may bring.
+   */
+  types?: readonly SniffTypeKey[] | undefined;
   /** The largest file taken, in bytes. */
   maxBytes: number;
 }
@@ -292,16 +299,16 @@ export function createPublicUploads(deps: PublicUploadsDeps) {
       if (full !== null) return full;
 
       const name = cleanUploadName(input.name);
-      const allowed = [...new Set(input.kinds.map((kind) => PUBLIC_UPLOAD_KINDS[kind]))];
+      const allowed = input.types !== undefined ? [...new Set(input.types)] : [...new Set(input.kinds.map((kind) => PUBLIC_UPLOAD_KINDS[kind]))];
       // The caller's cap, and never past the install's own ceiling for any upload.
       const maxBytes = Math.min(input.maxBytes, await settings.get('files.maxBytes'));
       let stored: StoredFile;
-      let kind: PublicUploadKind | null;
+      let kind: PublicUploadKind | SniffTypeKey | null;
       try {
         // A picture is kept without what the camera wrote, an SVG only as the cleaner writes it again from its tree.
         const put = await storage.putUpload({ kind: 'stranger', filename: name, source: input.source, maxBytes, allowedTypes: allowed, uploadedBy: null, clean: true, cleanSvg: true, at });
         stored = put.file;
-        kind = kindOf(put.sniffed.key, input.kinds);
+        kind = input.types !== undefined ? (allowed.includes(put.sniffed.key) ? put.sniffed.key : null) : kindOf(put.sniffed.key, input.kinds);
       } catch (error) {
         if (error instanceof SpoolTooLargeError) return { ok: false, code: 'too-big' };
         if (error instanceof SvgNotKeptError) return { ok: false, code: 'kind', svg: error.reason };
