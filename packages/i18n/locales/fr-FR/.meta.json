@@ -23355,6 +23355,10 @@
     "status": "mt",
     "srcHash": "4e78ed81d1e0"
   },
+  "email.desk.hardBouncedBody": {
+    "status": "mt",
+    "srcHash": "ce6292e6507f"
+  },
   "email.desk.suppressedBody": {
     "status": "mt",
     "srcHash": "968ab4afdfbb"
@@ -25122,6 +25126,14 @@
   "email.run.sending": {
     "status": "mt",
     "srcHash": "6bfc1c71d6f6"
+  },
+  "email.scanner.downBody": {
+    "status": "mt",
+    "srcHash": "3193a2eb617b"
+  },
+  "email.scanner.downTitle": {
+    "status": "mt",
+    "srcHash": "0d7627df777e"
   },
   "email.search.campaigns": {
     "status": "mt",
@@ -54338,6 +54350,154 @@
   "studio.storage.save": {
     "status": "mt",
     "srcHash": "d82bba14f503"
+  },
+  "studio.storage.scanner.change": {
+    "status": "mt",
+    "srcHash": "64fbd995d3b6"
+  },
+  "studio.storage.scanner.check.downTitle": {
+    "status": "mt",
+    "srcHash": "597429b6a97a"
+  },
+  "studio.storage.scanner.check.missedBody": {
+    "status": "mt",
+    "srcHash": "c8a8aa0dfb8c"
+  },
+  "studio.storage.scanner.check.missedTitle": {
+    "status": "mt",
+    "srcHash": "9880f440feb8"
+  },
+  "studio.storage.scanner.check.none": {
+    "status": "mt",
+    "srcHash": "9a9a46305351"
+  },
+  "studio.storage.scanner.check.okBody": {
+    "status": "mt",
+    "srcHash": "8d9b62fe8ff7"
+  },
+  "studio.storage.scanner.check.okTitle": {
+    "status": "mt",
+    "srcHash": "241cddf08309"
+  },
+  "studio.storage.scanner.failure.closed": {
+    "status": "mt",
+    "srcHash": "0bdb333bc80e"
+  },
+  "studio.storage.scanner.failure.error": {
+    "status": "mt",
+    "srcHash": "fec7c39f14fc"
+  },
+  "studio.storage.scanner.failure.networkPolicy": {
+    "status": "mt",
+    "srcHash": "59b224445eba"
+  },
+  "studio.storage.scanner.failure.noSocket": {
+    "status": "mt",
+    "srcHash": "bf864ab2738c"
+  },
+  "studio.storage.scanner.failure.notClamd": {
+    "status": "mt",
+    "srcHash": "52cbbab0e6ec"
+  },
+  "studio.storage.scanner.failure.refused": {
+    "status": "mt",
+    "srcHash": "488131d54278"
+  },
+  "studio.storage.scanner.failure.timeout": {
+    "status": "mt",
+    "srcHash": "84a9a18fdc0d"
+  },
+  "studio.storage.scanner.failure.tooBig": {
+    "status": "mt",
+    "srcHash": "4fe384c73ce1"
+  },
+  "studio.storage.scanner.field.host": {
+    "status": "mt",
+    "srcHash": "3960ec4ca5fb"
+  },
+  "studio.storage.scanner.field.path": {
+    "status": "src",
+    "srcHash": "93c6a1f18369"
+  },
+  "studio.storage.scanner.field.pathHelper": {
+    "status": "mt",
+    "srcHash": "5cb8b901d29d"
+  },
+  "studio.storage.scanner.field.port": {
+    "status": "src",
+    "srcHash": "fe035157cda2"
+  },
+  "studio.storage.scanner.field.timeout": {
+    "status": "mt",
+    "srcHash": "1adb3c62b707"
+  },
+  "studio.storage.scanner.field.timeoutHelper": {
+    "status": "mt",
+    "srcHash": "37fdafdac270"
+  },
+  "studio.storage.scanner.field.via": {
+    "status": "mt",
+    "srcHash": "b9efdd342d8e"
+  },
+  "studio.storage.scanner.none": {
+    "status": "mt",
+    "srcHash": "c93b52ad7417"
+  },
+  "studio.storage.scanner.offByOperator": {
+    "status": "mt",
+    "srcHash": "eb596b1e4ebe"
+  },
+  "studio.storage.scanner.remove": {
+    "status": "mt",
+    "srcHash": "5a0f0b543d55"
+  },
+  "studio.storage.scanner.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
+  },
+  "studio.storage.scanner.setUp": {
+    "status": "mt",
+    "srcHash": "8debeb533fd0"
+  },
+  "studio.storage.scanner.state.down": {
+    "status": "mt",
+    "srcHash": "824ea0010f48"
+  },
+  "studio.storage.scanner.state.off": {
+    "status": "mt",
+    "srcHash": "be8f2e94e7b3"
+  },
+  "studio.storage.scanner.state.ok": {
+    "status": "mt",
+    "srcHash": "75b1c024bccf"
+  },
+  "studio.storage.scanner.subtitle": {
+    "status": "mt",
+    "srcHash": "1bbee6b42134"
+  },
+  "studio.storage.scanner.test": {
+    "status": "mt",
+    "srcHash": "640ab2bae07b"
+  },
+  "studio.storage.scanner.title": {
+    "status": "mt",
+    "srcHash": "46df34b6e68a"
+  },
+  "studio.storage.scanner.unscannedBody": {
+    "status": "mt",
+    "srcHash": "4e9306f227c5"
+  },
+  "studio.storage.scanner.unscannedTitle": {
+    "status": "mt",
+    "srcHash": "64318bc98305"
+  },
+  "studio.storage.scanner.via.host": {
+    "status": "mt",
+    "srcHash": "6e9ac12db26b"
+  },
+  "studio.storage.scanner.via.socket": {
+    "status": "mt",
+    "srcHash": "f0ff97cbabcd"
   },
   "studio.storage.secret.partialBody": {
     "status": "mt",

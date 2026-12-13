@@ -1271,6 +1271,11 @@ export default {
     "undeliveredTitle": "Dit svar på {code} nåede ikke frem til kunden",
     "suppressedBody": "Det blev ikke sendt: Adressen står på listen over adresser, der ikke må mailes til. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
     "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
-    "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar."
+    "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar.",
+    "hardBouncedBody": "Det blev ikke sendt: Tidligere mail til denne adresse kom endegyldigt retur. Sagen er åben igen. Tjek adressen med kunden på en anden måde."
+  },
+  "scanner": {
+    "downTitle": "Filer gemmes uden malwarescanning",
+    "downBody": "Malwarescanneren, der er sat op under Lagring, svarede ikke, så filer, som folk sender, gemmes som ikke scannet: kun til download, vises aldrig. Åbn Lagring for at se hvorfor og teste den."
   }
 } as const;

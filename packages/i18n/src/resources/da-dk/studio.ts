@@ -3297,7 +3297,56 @@ export default {
       "unreachable": "Testen kunne ikke køres"
     },
     "title": "Lagring",
-    "usedBytes": "{size} brugt"
+    "usedBytes": "{size} brugt",
+    "scanner": {
+      "failure": {
+        "refused": "Intet lytter der. Tjek, at clamd kører og lytter på den vært og port.",
+        "noSocket": "Der er ingen socket på den sti, eller Adminium må ikke åbne den. Tjek LocalSocket i clamd.conf, og hvem der må læse den.",
+        "timeout": "Den svarede ikke i tide.",
+        "tooBig": "Filen var større, end clamd tager imod (StreamMaxLength i clamd.conf).",
+        "closed": "Den lukkede forbindelsen uden at svare.",
+        "notClamd": "Det, der svarede der, er ikke clamd.",
+        "networkPolicy": "Denne installation må ikke kalde den vært.",
+        "error": "clamd svarede med en fejl. Dens egen log siger hvorfor."
+      },
+      "state": {
+        "ok": "Svarer",
+        "down": "Svarer ikke",
+        "off": "Ikke sat op"
+      },
+      "check": {
+        "okTitle": "Det virker",
+        "okBody": "{version} fandt standardtestfilen, som den skal.",
+        "missedTitle": "Den svarer, men fandt intet",
+        "missedBody": "Den fandt ikke standardtestfilen, som enhver scanner er bygget til at finde. Tjek, at dens signaturer er indlæst og opdaterede (freshclam).",
+        "downTitle": "Den svarede ikke",
+        "none": "Ingen scanner er sat op."
+      },
+      "offByOperator": "Operatøren har slået malwarescanneren fra for denne installation.",
+      "title": "Filscanning",
+      "subtitle": "Filer, som folk sender (en formulars fil, en gæsts fil til en app, en mails vedhæftning), gives til din ClamAV, før de gemmes. Det, den finder, gemmes ikke. Mens den ikke svarer, gemmes filer som ikke scannet: kun til download, vises aldrig.",
+      "unscannedTitle": "Filer gemmes uden scanning",
+      "unscannedBody": "Siden {at} har scanneren ikke svaret. Filer, der er gemt i mellemtiden, er kun til download. Test den, når den kører igen.",
+      "none": "Ingen sat op: filer gemmes, når deres type er tjekket, og intet mere.",
+      "setUp": "Sæt en scanner op",
+      "change": "Skift",
+      "test": "Test",
+      "remove": "Stop scanning",
+      "field": {
+        "via": "Hvor clamd lytter",
+        "path": "Socket",
+        "pathHelper": "LocalSocket i clamd.conf.",
+        "host": "Vært",
+        "port": "Port",
+        "timeout": "Sekunder en fil må tage",
+        "timeoutHelper": "Derefter gemmes filen som ikke scannet. Fra 5 til 300."
+      },
+      "via": {
+        "socket": "En socket på denne server",
+        "host": "En vært og port"
+      },
+      "save": "Gem"
+    }
   },
   "tables": {
     "emptyBody": "Denne database har endnu ingen tabeller. Du kan stadig fortsætte — når du har oprettet tabeller, kan du hente dem ind med \"Introspicer igen\" på denne forbindelse.",

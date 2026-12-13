@@ -3297,7 +3297,56 @@ export default {
       "unreachable": "Le test n’a pas pu être exécuté"
     },
     "title": "Stockage",
-    "usedBytes": "{size} utilisés"
+    "usedBytes": "{size} utilisés",
+    "scanner": {
+      "failure": {
+        "refused": "Rien n’écoute à cet endroit. Vérifiez que clamd tourne et écoute sur cet hôte et ce port.",
+        "noSocket": "Il n’y a pas de socket à ce chemin, ou Adminium n’a pas le droit de l’ouvrir. Vérifiez LocalSocket dans clamd.conf et qui peut le lire.",
+        "timeout": "Il n’a pas répondu à temps.",
+        "tooBig": "Le fichier dépassait ce que clamd accepte (StreamMaxLength dans clamd.conf).",
+        "closed": "Il a fermé la connexion sans répondre.",
+        "notClamd": "Ce qui a répondu à cet endroit n’est pas clamd.",
+        "networkPolicy": "Cette installation n’a pas le droit d’appeler cet hôte.",
+        "error": "clamd a répondu par une erreur. Son propre journal dit pourquoi."
+      },
+      "state": {
+        "ok": "Répond",
+        "down": "Ne répond pas",
+        "off": "Non configuré"
+      },
+      "check": {
+        "okTitle": "Ça fonctionne",
+        "okBody": "{version} a trouvé le fichier de test standard, comme il se doit.",
+        "missedTitle": "Il répond, mais n’a rien trouvé",
+        "missedBody": "Il n’a pas trouvé le fichier de test standard, que tout antivirus est conçu pour trouver. Vérifiez que ses signatures sont chargées et à jour (freshclam).",
+        "downTitle": "Il n’a pas répondu",
+        "none": "Aucun antivirus n’est configuré."
+      },
+      "offByOperator": "L’opérateur a désactivé l’antivirus pour cette installation.",
+      "title": "Analyse des fichiers",
+      "subtitle": "Les fichiers que l’on vous envoie (le fichier d’un formulaire, le fichier d’un invité pour une app, la pièce jointe d’un e-mail) passent par votre ClamAV avant d’être conservés. Ce qu’il trouve n’est pas conservé. Tant qu’il ne répond pas, les fichiers sont conservés comme non analysés : en téléchargement seulement, jamais affichés.",
+      "unscannedTitle": "Des fichiers sont conservés sans analyse",
+      "unscannedBody": "Depuis le {at}, l’antivirus ne répond plus. Les fichiers conservés entre-temps sont en téléchargement seulement. Testez-le dès qu’il tourne à nouveau.",
+      "none": "Aucun configuré : les fichiers sont conservés après vérification de leur type, sans plus.",
+      "setUp": "Configurer un antivirus",
+      "change": "Modifier",
+      "test": "Tester",
+      "remove": "Arrêter l’analyse",
+      "field": {
+        "via": "Où clamd écoute",
+        "path": "Socket",
+        "pathHelper": "LocalSocket dans clamd.conf.",
+        "host": "Hôte",
+        "port": "Port",
+        "timeout": "Secondes accordées à un fichier",
+        "timeoutHelper": "Au-delà, le fichier est conservé comme non analysé. De 5 à 300."
+      },
+      "via": {
+        "socket": "Un socket sur ce serveur",
+        "host": "Un hôte et un port"
+      },
+      "save": "Enregistrer"
+    }
   },
   "tables": {
     "emptyBody": "Cette base de données n’a pas encore de tables. Vous pouvez tout de même continuer — une fois les tables créées, utilisez « Réintrospecter » sur cette connexion pour les importer.",

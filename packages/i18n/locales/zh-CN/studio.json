@@ -3287,7 +3287,56 @@
       "unreachable": "无法执行测试"
     },
     "title": "存储",
-    "usedBytes": "已用 {size}"
+    "usedBytes": "已用 {size}",
+    "scanner": {
+      "failure": {
+        "refused": "那里没有服务在监听。请检查 clamd 是否在运行，并在该主机和端口上监听。",
+        "noSocket": "该路径下没有套接字，或者 Adminium 无权打开它。请检查 clamd.conf 中的 LocalSocket 以及谁可以读取它。",
+        "timeout": "它没有及时回应。",
+        "tooBig": "文件超过了 clamd 接受的大小（clamd.conf 中的 StreamMaxLength）。",
+        "closed": "它没有回应就关闭了连接。",
+        "notClamd": "在那里回应的不是 clamd。",
+        "networkPolicy": "此安装不允许调用该主机。",
+        "error": "clamd 返回了错误。原因见它自己的日志。"
+      },
+      "state": {
+        "ok": "正在回应",
+        "down": "没有回应",
+        "off": "未设置"
+      },
+      "check": {
+        "okTitle": "运行正常",
+        "okBody": "{version} 发现了标准测试文件，符合预期。",
+        "missedTitle": "它有回应，但什么都没发现",
+        "missedBody": "它没有发现每个扫描器都应能发现的标准测试文件。请检查它的病毒库是否已加载并为最新（freshclam）。",
+        "downTitle": "它没有回应",
+        "none": "尚未设置扫描器。"
+      },
+      "offByOperator": "运营方已为此安装关闭了恶意软件扫描器。",
+      "title": "文件扫描",
+      "subtitle": "别人发来的文件（表单的文件、访客为应用上传的文件、邮件的附件）在保存前会交给你的 ClamAV。它发现的内容不会被保存。在它没有回应期间，文件会被标记为未扫描后保存：只能下载，绝不显示。",
+      "unscannedTitle": "文件正在未经扫描就被保存",
+      "unscannedBody": "自 {at} 起扫描器没有回应。这期间保存的文件只能下载。等它重新运行后请测试一下。",
+      "none": "未设置：文件在检查类型后即保存，仅此而已。",
+      "setUp": "设置扫描器",
+      "change": "更改",
+      "test": "测试",
+      "remove": "停止扫描",
+      "field": {
+        "via": "clamd 的监听位置",
+        "path": "套接字",
+        "pathHelper": "clamd.conf 中的 LocalSocket。",
+        "host": "主机",
+        "port": "端口",
+        "timeout": "单个文件允许的秒数",
+        "timeoutHelper": "超过后，文件会被标记为未扫描后保存。范围 5 到 300。"
+      },
+      "via": {
+        "socket": "此服务器上的套接字",
+        "host": "主机和端口"
+      },
+      "save": "保存"
+    }
   },
   "tables": {
     "emptyBody": "此数据库还没有任何表。您仍然可以继续——创建表后，在此连接上使用“重新内省”即可将其导入。",

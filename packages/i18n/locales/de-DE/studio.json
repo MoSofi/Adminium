@@ -3287,7 +3287,56 @@
       "unreachable": "Der Test konnte nicht ausgeführt werden"
     },
     "title": "Speicher",
-    "usedBytes": "{size} belegt"
+    "usedBytes": "{size} belegt",
+    "scanner": {
+      "failure": {
+        "refused": "Dort lauscht nichts. Prüfen Sie, ob clamd läuft und auf diesem Host und Port lauscht.",
+        "noSocket": "Unter diesem Pfad gibt es keinen Socket, oder Adminium darf ihn nicht öffnen. Prüfen Sie LocalSocket in clamd.conf und wer ihn lesen darf.",
+        "timeout": "Er hat nicht rechtzeitig geantwortet.",
+        "tooBig": "Die Datei war größer, als clamd annimmt (StreamMaxLength in clamd.conf).",
+        "closed": "Er hat die Verbindung ohne Antwort geschlossen.",
+        "notClamd": "Was dort geantwortet hat, ist nicht clamd.",
+        "networkPolicy": "Diese Installation darf diesen Host nicht aufrufen.",
+        "error": "clamd hat mit einem Fehler geantwortet. Sein eigenes Protokoll sagt, warum."
+      },
+      "state": {
+        "ok": "Antwortet",
+        "down": "Antwortet nicht",
+        "off": "Nicht eingerichtet"
+      },
+      "check": {
+        "okTitle": "Es funktioniert",
+        "okBody": "{version} hat die Standard-Testdatei gefunden, wie es sein soll.",
+        "missedTitle": "Er antwortet, hat aber nichts gefunden",
+        "missedBody": "Er hat die Standard-Testdatei nicht gefunden, die jeder Scanner finden soll. Prüfen Sie, ob seine Signaturen geladen und aktuell sind (freshclam).",
+        "downTitle": "Er hat nicht geantwortet",
+        "none": "Kein Scanner ist eingerichtet."
+      },
+      "offByOperator": "Der Betreiber hat den Malware-Scanner für diese Installation abgeschaltet.",
+      "title": "Dateiprüfung",
+      "subtitle": "Dateien, die Leute senden (die Datei eines Formulars, die Datei eines Gastes für eine App, der Anhang einer Mail), werden an Ihr ClamAV übergeben, bevor sie aufbewahrt werden. Was es findet, wird nicht aufbewahrt. Solange es nicht antwortet, werden Dateien als nicht geprüft aufbewahrt: nur zum Herunterladen, nie angezeigt.",
+      "unscannedTitle": "Dateien werden ohne Prüfung aufbewahrt",
+      "unscannedBody": "Seit {at} hat der Scanner nicht geantwortet. Dateien, die in dieser Zeit aufbewahrt wurden, gibt es nur zum Herunterladen. Testen Sie ihn, sobald er wieder läuft.",
+      "none": "Keiner eingerichtet: Dateien werden aufbewahrt, nachdem ihr Typ geprüft wurde, und mehr nicht.",
+      "setUp": "Scanner einrichten",
+      "change": "Ändern",
+      "test": "Testen",
+      "remove": "Prüfung beenden",
+      "field": {
+        "via": "Wo clamd lauscht",
+        "path": "Socket",
+        "pathHelper": "LocalSocket in clamd.conf.",
+        "host": "Host",
+        "port": "Port",
+        "timeout": "Sekunden, die eine Datei dauern darf",
+        "timeoutHelper": "Danach wird die Datei als nicht geprüft aufbewahrt. Von 5 bis 300."
+      },
+      "via": {
+        "socket": "Ein Socket auf diesem Server",
+        "host": "Ein Host und Port"
+      },
+      "save": "Speichern"
+    }
   },
   "tables": {
     "emptyBody": "Diese Datenbank hat noch keine Tabellen. Sie können trotzdem fortfahren — sobald Sie Tabellen angelegt haben, holen Sie sie mit „Neu introspizieren“ für diese Verbindung herein.",

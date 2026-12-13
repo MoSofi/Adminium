@@ -1271,6 +1271,11 @@ export default {
     "undeliveredTitle": "Your reply on {code} did not reach the customer",
     "suppressedBody": "It was not sent: the address is on the do-not-email list. The ticket is open again. Check the address with the customer another way.",
     "bouncedBody": "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way.",
-    "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply."
+    "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply.",
+    "hardBouncedBody": "It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way."
+  },
+  "scanner": {
+    "downTitle": "Files are being kept without a malware scan",
+    "downBody": "The malware scanner set up in Storage did not answer, so files people send are kept as not scanned: a download only, never shown. Open Storage to see why and test it."
   }
 } as const;
