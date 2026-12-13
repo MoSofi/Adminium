@@ -51,10 +51,11 @@ import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { SequenceStore } from '../crud/decided-columns.js';
 import type { Row } from '../crud/mask.js';
 import { instantOf } from '../crud/states.js';
-import { NotFoundError, ValidationFailedError } from '../errors.js';
+import { ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { calendarOf, hoursOfTeam, readRounds, saveRound, stampTicket, type DeskClockPlace, type DeskClockRow } from './clocks.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows, type DeskTableName } from './door-rows.js';
+import { chatLineOf } from './chat.js';
 import { deskTicketCodeValues } from './intake.js';
 import { ticketLock } from './locks.js';
 import type { DeskLinks } from './mail/links.js';
@@ -276,11 +277,13 @@ export function createDeskMerge(deps: DeskMergeDeps) {
     return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at, true), result) };
   }
 
-  async function unmerge(target: DeskPlace, actor: DeskActor, ticketId: string, at: number): Promise<DeskDone<DeskUnmerged>> {
+  async function unmerge(target: DeskPlace, actor: DeskActor, ticketId: string, at: number, reaches?: (ticketId: string) => Promise<boolean>): Promise<DeskDone<DeskUnmerged>> {
     const named = await deskDoorRows(placeOf(target)).byId('tickets', ticketId);
     if (named === null) throw new NotFoundError('Ticket not found.');
     const intoId = textOf(named['merged_into']);
     if (intoId === null) throw new DeskRefusedError(409, 'DESK_NOT_MERGED', 'This ticket is not merged into another.');
+    // Its rows come back from the ticket it went into: that one is changed too.
+    if (reaches !== undefined && !(await reaches(intoId))) throw new ForbiddenError('You may not change the ticket it was merged into.', 'FORBIDDEN', { reason: 'DESK_NO_UPDATE_REACH' });
     const changes: DeskStaffChange[] = [];
     const announced: (() => void)[] = [];
     const chats = await chatsOn(target);
@@ -294,16 +297,17 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       if (into === null) throw new NotFoundError('Ticket not found.');
       notSpam(source);
       notSpam(into);
-      const moves = await allOf(rows, 'mergeMoves', { from_ticket: ticketId });
+      // Every move, a page at a time: a merge of many rows is undone as wholly as it was made.
+      const moves = await rows.every('mergeMoves', { from_ticket: ticketId });
       const mergedAt = moves.reduce<number | null>((first, move) => {
         const when = instantOf(move['at']);
         return when === null ? first : first === null ? when : Math.min(first, when);
       }, null);
       const refuse = (reason: string, message: string) => new DeskRefusedError(409, 'DESK_UNDO_REFUSED', message, { reason });
       if (textOf(into['merged_into']) !== null) throw refuse('merged-again', 'The ticket it went into has been merged since: undo that first.');
-      const erased = async (id: string) => (await allOf(rows, 'events', { ticket_id: id, kind: 'erased' })).length > 0;
+      const erased = async (id: string) => (await rows.where('events', { ticket_id: id, kind: 'erased' }, 1)).length > 0;
       if (flagOf(source['link_stopped']) || flagOf(into['link_stopped']) || (await erased(ticketId)) || (await erased(intoId))) throw refuse('erased', 'A customer of these requests was erased: the merge stays.');
-      const since = (await allOf(rows, 'events', { ticket_id: intoId, kind: 'split' })).some((event) => mergedAt === null || (instantOf(event['at']) ?? 0) >= mergedAt);
+      const since = (await rows.every('events', { ticket_id: intoId, kind: 'split' })).some((event) => mergedAt === null || (instantOf(event['at']) ?? 0) >= mergedAt);
       if (since) throw refuse('split', 'The ticket it went into has been split since: the merge stays.');
 
       const moved: Record<string, number> = {};
@@ -334,28 +338,29 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       const came: string[] = [];
       for (const name of MOVED) {
         if (!rows.has(name, 'merged_from')) continue;
-        for (const row of await allOf(rows, name, { ticket_id: intoId, merged_from: ticketId })) {
+        for (const row of await rows.every(name, { ticket_id: intoId, merged_from: ticketId })) {
           await home(name, row);
           if (name === 'messages') came.push(String(row['id']));
         }
       }
-      for (const message of came) for (const row of await allOf(rows, 'files', { ticket_id: intoId, message_id: message })) await home('files', row);
+      for (const message of came) for (const row of await rows.every('files', { ticket_id: intoId, message_id: message })) await home('files', row);
       // The chats the merge moved, linked back: only those still linked where it put them.
       if (chats !== null && chatsMoved.length > 0) {
         const relinked = await chats.relink({ from: intoId, to: ticketId, only: chatsMoved }, db);
         if (relinked.moved.length > 0) moved['chats'] = relinked.moved.length;
         announced.push(relinked.announce);
         // …with the lines it wrote while merged, copied where its link then led.
-        const kept = new Set((await allOf(rows, 'chatLines', { ticket_id: ticketId })).map((row) => String(row['chat_message_id'])));
+        const kept = new Set((await rows.every('chatLines', { ticket_id: ticketId })).map((row) => String(row['chat_message_id'])));
+        const there = await rows.every('chatLines', { ticket_id: intoId });
         for (const chat of relinked.moved) {
-          const prefix = `${chat.slice(chat.lastIndexOf(':') + 1)}:`;
-          for (const row of await allOf(rows, 'chatLines', { ticket_id: intoId })) {
+          // The whole key, add-on and chat: another add-on's chat of the same number is not this one.
+          for (const row of there) {
             const key = String(row['chat_message_id']);
-            if (key.startsWith(prefix) && !kept.has(key)) await home('chatLines', row);
+            if (chatLineOf(key, chat) && !kept.has(key)) await home('chatLines', row);
           }
         }
       }
-      const stayed = mergedAt === null ? 0 : (await allOf(rows, 'messages', { ticket_id: intoId })).filter((row) => (instantOf(row['created_at']) ?? 0) >= mergedAt).length;
+      const stayed = mergedAt === null ? 0 : (await rows.every('messages', { ticket_id: intoId })).filter((row) => (instantOf(row['created_at']) ?? 0) >= mergedAt).length;
 
       // A stopped round keeps its result: each the merge stopped runs on in a new round, from the minutes it had.
       const clocks = clocksOf(place);

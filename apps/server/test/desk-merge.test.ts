@@ -328,6 +328,12 @@ for (const [dialect, available] of LEGS) {
       expect(String(history[0]!['by_user_id'])).toBe(s.ids['ana']);
       // A second press within ten minutes sends nothing more.
       expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_ASKED_JUST_NOW');
+      // Pressed twice at once on another: one mail, one line, the other press told it went just now.
+      const twice = await ticket({ customer_id: null, address_state: 'unverified', source: 'chat', portal_open: 0, email: 'robin@guest.example', name: 'Robin' }, Date.now() - 5 * MIN, []);
+      const presses = await Promise.all([post('ana', `tickets/${String(twice)}/confirm-ask`), post('lou', `tickets/${String(twice)}/confirm-ask`)]);
+      expect(presses.map((one) => said(one)).sort()).toEqual(['409 DESK_ASKED_JUST_NOW', 'ok']);
+      expect(await on('ticket_events', twice, `kind = 'link'`)).toHaveLength(1);
+      expect(await s.meta.db.selectFrom('adminium_jobs').select(['id']).where('dedupeKey', '=', `desk-confirm:${s.connectionId}:${desk.tickets.id}:${String(twice)}`).execute()).toHaveLength(1);
 
       // The press: the address is proved, the ticket joins its customer and their portal, and its clocks start.
       const token = (await mail.links.startConfirm(desk, { keyId: key.id, ticketId: String(chat), at: Date.now() }))!;
@@ -342,6 +348,29 @@ for (const [dialect, available] of LEGS) {
       ]);
       expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_ADDRESS_CONFIRMED');
     });
+
+    it('a merge of more than one page of moves is undone whole', async () => {
+      const source = await ticket();
+      const into = await ticket();
+      // 5,200 moves in all, though no one table holds more than a merge moves.
+      const many = (ref: string, count: number, row: (n: number) => Record<string, unknown>) => {
+        const values = Array.from({ length: count }, (_, n) => row(n));
+        return (async () => {
+          for (let at = 0; at < values.length; at += 400) await db.insertInto(real(ref) as never).values(values.slice(at, at + 400) as never).execute();
+        })();
+      };
+      await many('ticket_messages', 2600, (n) => ({ ticket_id: String(source), side: 'customer', body: `Line ${String(n)}`, source: 'email', created_at: time(Date.now() - 20 * MIN) }));
+      await many('ticket_notes', 2600, (n) => ({ ticket_id: String(source), body: `Note ${String(n)}` }));
+      const merged = await post('lou', `tickets/${String(source)}/merge`, { into: String(into) });
+      expect(said(merged), merged.body).toBe('ok');
+      expect((await rows('ticket_merge_moves', `from_ticket = '${String(source)}'`)).length).toBeGreaterThan(5000);
+      const undone = await post('lou', `tickets/${String(source)}/unmerge`);
+      expect(said(undone), undone.body).toBe('ok');
+      expect((await on('ticket_messages', source)).length).toBe(2601);
+      expect((await on('ticket_notes', source)).length).toBe(2600);
+      expect((await on('ticket_messages', into)).length).toBe(1);
+      expect(await rows('ticket_merge_moves', `from_ticket = '${String(source)}'`)).toEqual([]);
+    }, 240_000);
 
     it('a ticket marked as spam is merged, split, followed up, asked or undone by nobody', async () => {
       const spam = await ticket({ spam_at: time(Date.now()) });

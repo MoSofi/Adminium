@@ -44,8 +44,10 @@ export interface DeskDoorRows {
   /** A row changed by its key. */
   update(name: DeskTableName, id: string, values: Row): Promise<void>;
   byId(name: DeskTableName, id: string): Promise<Row | null>;
-  /** Rows where each column equals its value, in key order, at most `limit`. */
-  where(name: DeskTableName, equal: Row, limit?: number): Promise<Row[]>;
+  /** Rows where each column equals its value, in key order, at most `limit`; with `after`, those past that key (a page). */
+  where(name: DeskTableName, equal: Row, limit?: number, after?: unknown): Promise<Row[]>;
+  /** Every row where each column equals its value, read a page at a time in key order: no cap. */
+  every(name: DeskTableName, equal: Row): Promise<Row[]>;
   /** Rows taken off where each column equals its value (a tag off a ticket); nothing when a value can name no row. */
   remove(name: DeskTableName, equal: Row): Promise<void>;
   /** A value bound for one column, as an insert or an update writes it. */
@@ -53,6 +55,9 @@ export interface DeskDoorRows {
   /** An instant bound for one column. */
   instant(name: DeskTableName, column: string, at: number | null): unknown;
 }
+
+/** How many rows {@link DeskDoorRows.every} reads at a time. */
+const PAGE = 1000;
 
 export function deskDoorRows(place: DeskDoorPlace): DeskDoorRows {
   const { db, dialect } = place;
@@ -89,6 +94,19 @@ export function deskDoorRows(place: DeskDoorPlace): DeskDoorRows {
     return out;
   }
 
+  async function where(name: DeskTableName, equal: Row, limit = 500, after?: unknown): Promise<Row[]> {
+    const of = table(name);
+    let query = db.selectFrom(of.id as never).selectAll();
+    for (const [column, value] of Object.entries(equal)) {
+      if (!of.columns.has(column)) return [];
+      const key = keyFor(of, column, value);
+      if (key === undefined) return [];
+      query = value === null ? query.where(ref(column), 'is', null) : query.where(ref(column), '=', key as never);
+    }
+    if (after !== undefined && after !== null) query = query.where(ref('id'), '>', after as never);
+    return (await query.orderBy(ref('id')).limit(limit).execute()) as Row[];
+  }
+
   return {
     table,
     has: (name, column) => table(name).columns.has(column),
@@ -114,16 +132,16 @@ export function deskDoorRows(place: DeskDoorPlace): DeskDoorRows {
       const found = (await db.selectFrom(of.id as never).selectAll().where(ref('id'), '=', key as never).limit(1).executeTakeFirst()) as Row | undefined;
       return found ?? null;
     },
-    async where(name, equal, limit = 500) {
-      const of = table(name);
-      let query = db.selectFrom(of.id as never).selectAll();
-      for (const [column, value] of Object.entries(equal)) {
-        if (!of.columns.has(column)) return [];
-        const key = keyFor(of, column, value);
-        if (key === undefined) return [];
-        query = value === null ? query.where(ref(column), 'is', null) : query.where(ref(column), '=', key as never);
+    where,
+    async every(name, equal) {
+      const out: Row[] = [];
+      let after: unknown = undefined;
+      for (;;) {
+        const page = await where(name, equal, PAGE, after);
+        out.push(...page);
+        if (page.length < PAGE) return out;
+        after = page[page.length - 1]!['id'];
       }
-      return (await query.orderBy(ref('id')).limit(limit).execute()) as Row[];
     },
     async remove(name, equal) {
       const of = table(name);
