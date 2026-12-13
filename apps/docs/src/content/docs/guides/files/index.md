@@ -291,13 +291,19 @@ Files from outside (a form's file question, a guest's file for an app's column, 
 can be handed to your own ClamAV before they are kept. Adminium does not install or run it: run
 `clamd` yourself, then set it up under **Studio → Storage → File scanning**, by its socket on this
 server or by a host and port (`3310` is clamd's own). **Test** sends the standard anti-virus test
-file, so a scanner that answers but finds nothing is told apart from one that works.
+file, so a scanner that answers but finds nothing is told apart from one that works. The card shows
+the last answer it had at once, and fills in a fresh one when the scanner replies, so a host that
+does not answer never holds the page up.
 
 - What it finds is not kept. A guest's upload is refused (`found`); a mail keeps the attachment's
   name, marked refused.
-- While it does not answer (stopped, too slow, or the file is past clamd's `StreamMaxLength`), the
-  file is kept as **not scanned**: it always downloads and is never previewed or shown on a page,
-  even after the scanner is back. Everyone who can manage storage is told once, until it answers
+- While it does not answer (stopped or too slow), the file is kept as **not scanned**: it always
+  downloads and is never previewed or shown on a page. Everyone who can manage storage is told
+  once, until it answers again.
+- Once it answers again, a sweep every ten minutes sends each file kept as not scanned to it, once.
+  What is clean is marked clean (a mail's picture can then be shown). What it finds is removed,
+  as it would have been on arrival, and everyone who can manage storage is told which file and
+  what was found. A file past clamd's `StreamMaxLength` stays a download only and is not sent
   again.
 - With none set up, a file is kept once its type is checked, as before.
 
