@@ -13,7 +13,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { gridColumnSpecSchema, type GridColumnSpecInput } from '../../../families/tables/column-spec.js';
-import type { CrudFormColumnField } from '../../../page-config/index.js';
+import { fieldForReader, type CrudFormColumnField } from '../../../page-config/index.js';
 import { ReferenceControl, initialsOf } from './reference.js';
 
 afterEach(cleanup);
@@ -43,7 +43,7 @@ function renderPicker(options: {
   const picker = (siblings: Record<string, unknown> | undefined) => (
     <ReferenceControl
       column={DOCTOR}
-      {...(options.field === undefined ? {} : { field: options.field })}
+      {...(options.field === undefined ? {} : { field: fieldForReader(options.field, 'en-US') })}
       value={options.value ?? null}
       onChange={onChange}
       options={[]}
