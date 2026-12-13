@@ -114,6 +114,14 @@ export const scannerTestBody = z.object({ setting: scannerSettingBody.optional()
 
 const scannerFailure = z.enum(['refused', 'no-socket', 'timeout', 'too-big', 'closed', 'error', 'not-clamd', 'network-policy']);
 
+const scannerHealth = z.object({
+  state: z.enum(['off', 'ok', 'down']),
+  version: z.string().nullable(),
+  reason: scannerFailure.nullable(),
+  checkedAt: z.number().nullable(),
+});
+export const scannerHealthReply = z.object({ data: scannerHealth });
+
 export const scannerView = z.object({
   setting: scannerSettingBody.nullable(),
   timeoutSeconds: z.number(),
@@ -121,12 +129,8 @@ export const scannerView = z.object({
   allowed: z.boolean(),
   /** Whether a socket on this machine may be named: not under a strict network policy. */
   socketAllowed: z.boolean(),
-  health: z.object({
-    state: z.enum(['off', 'ok', 'down']),
-    version: z.string().nullable(),
-    reason: scannerFailure.nullable(),
-    checkedAt: z.number().nullable(),
-  }),
+  /** The last answer kept by this server since it started or the setting changed; null before any (`/storage/scanner/health` asks). */
+  health: scannerHealth.nullable(),
   /** Since when the people who manage storage were told files are kept unscanned; null while it answers. */
   toldAt: z.number().nullable(),
 });

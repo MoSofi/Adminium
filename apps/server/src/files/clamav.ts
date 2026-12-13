@@ -16,8 +16,9 @@
  *     its time, past its size limit, a host the guard refuses). Never thrown,
  *     and never read as clean: the caller keeps the file "not scanned".
  *
- * Its health is what the last call found. The Settings card asks it live
- * ({@link ClamavScanner.health}), and its "Test" sends the standard
+ * Its health is what the last call found. The Settings card shows the last
+ * answer kept in memory ({@link ClamavScanner.lastHealth}) at once, then asks
+ * it live ({@link ClamavScanner.health}), and its "Test" sends the standard
  * anti-virus test file, which every scanner is built to find, so a daemon
  * that answers but finds nothing is told apart from one that works.
  *
@@ -65,7 +66,12 @@ export interface ScannerCheck {
 }
 
 export interface ClamavScanner extends FileScanner {
+  /** Asked live: at most {@link QUICK_MS}. The answer is kept for {@link ClamavScanner.lastHealth}. */
   health(): Promise<ScannerHealth>;
+  /** The last answer `health` got since this process started or the setting changed; null before any. Asks nothing. */
+  lastHealth(): ScannerHealth | null;
+  /** The setting changed: the answer kept was for another. */
+  forget(): void;
   /** The whole test, with the saved setting or one not saved yet. */
   check(setting?: ScannerSetting): Promise<ScannerCheck>;
 }
@@ -102,6 +108,7 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(deps.meta);
   const allowed = deps.allowed ?? (() => true);
+  let kept: ScannerHealth | null = null;
   /** The saved setting, or none while the operator does not allow one. */
   const saved = async (): Promise<ScannerSetting | null> => (allowed() ? settings.get('files.scanner') : null);
 
@@ -181,13 +188,21 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
 
     async health() {
       const setting = await saved();
-      if (setting === null) return { state: 'off', version: null, reason: null, checkedAt: null };
+      if (setting === null) return (kept = { state: 'off', version: null, reason: null, checkedAt: null });
       const at = now();
       const target = await targetOf(setting);
-      if ('failure' in target) return { state: 'down', version: null, reason: target.failure, checkedAt: at };
+      if ('failure' in target) return (kept = { state: 'down', version: null, reason: target.failure, checkedAt: at });
       const version = await clamdVersion(target, QUICK_MS, deps.connect);
-      if (!version.ok) return { state: 'down', version: null, reason: version.failure, checkedAt: at };
-      return { state: 'ok', version: version.line.slice(0, 200), reason: null, checkedAt: at };
+      if (!version.ok) return (kept = { state: 'down', version: null, reason: version.failure, checkedAt: at });
+      return (kept = { state: 'ok', version: version.line.slice(0, 200), reason: null, checkedAt: at });
+    },
+
+    lastHealth() {
+      return kept;
+    },
+
+    forget() {
+      kept = null;
     },
 
     async check(given) {

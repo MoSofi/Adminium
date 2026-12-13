@@ -5,7 +5,8 @@
  * grant, with the destinations beside it (`index.ts`): a scanner decides
  * whether a stranger's file is kept, so it is not `settings.manage`.
  *
- *   GET    /storage/scanner        the setting, its health asked live, and whether files are kept unscanned
+ *   GET    /storage/scanner        the setting, the last health answer kept (asks nothing), and whether files are kept unscanned
+ *   GET    /storage/scanner/health its health asked live: at most 5 seconds, so the card is drawn before it
  *   PUT    /storage/scanner        set it up (a host past the network guard; a socket not under a strict network)
  *   DELETE /storage/scanner        none: files are kept with the type check alone
  *   POST   /storage/scanner/test   ping, version and the standard test file, saved or not; a 200 whatever it found
@@ -21,7 +22,7 @@ import { audited } from '../../audit/coverage.js';
 import { ValidationFailedError } from '../../errors.js';
 import type { ClamavScanner, ScannerSetting } from '../../files/clamav.js';
 import { policyOf, refuseUnlessAllowed } from '../../trial/refuse.js';
-import { scannerReply, scannerSaveBody, scannerTestBody, scannerTestReply, type ScannerView } from './schema.js';
+import { scannerHealthReply, scannerReply, scannerSaveBody, scannerTestBody, scannerTestReply, type ScannerView } from './schema.js';
 
 export interface ScannerRoutesDeps {
   meta: MetaDb;
@@ -53,12 +54,14 @@ export async function registerScannerRoutes(app: FastifyInstance, deps: ScannerR
       timeoutSeconds: await settings.get('files.scannerTimeoutSeconds'),
       allowed: allowed(),
       socketAllowed: !deps.strictNetwork,
-      health: await deps.scanner.health(),
+      health: deps.scanner.lastHealth(),
       toldAt: await settings.get('files.scannerToldAt'),
     };
   }
 
   typed.get('/storage/scanner', { schema: { response: { 200: scannerReply } } }, async () => ({ data: await view() }));
+
+  typed.get('/storage/scanner/health', { schema: { response: { 200: scannerHealthReply } } }, async () => ({ data: await deps.scanner.health() }));
 
   typed.put(
     '/storage/scanner',
@@ -72,6 +75,7 @@ export async function registerScannerRoutes(app: FastifyInstance, deps: ScannerR
       await settings.set('files.scanner', setting, by);
       if (request.body.timeoutSeconds !== undefined) await settings.set('files.scannerTimeoutSeconds', request.body.timeoutSeconds, by);
       await settings.set('files.scannerToldAt', null, by);
+      deps.scanner.forget();
       await app.rbac.audit(request, { category: 'settings', action: 'storage.scanner.set', changes: { before: { setting: before }, after: { setting, timeoutSeconds: request.body.timeoutSeconds ?? null } } });
       return { data: await view() };
     },
@@ -82,6 +86,7 @@ export async function registerScannerRoutes(app: FastifyInstance, deps: ScannerR
     const by = { updatedBy: request.user?.id ?? null };
     await settings.set('files.scanner', null, by);
     await settings.set('files.scannerToldAt', null, by);
+    deps.scanner.forget();
     await app.rbac.audit(request, { category: 'settings', action: 'storage.scanner.remove', changes: { before: { setting: before }, after: { setting: null } } });
     return { data: await view() };
   });
