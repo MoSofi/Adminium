@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4756 entries. */
+/** `namespace:key` — 4775 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -2895,6 +2895,25 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:mailboxes.reader.title',
   'studio:mailboxes.remove.failed',
   'studio:mailboxes.remove.title',
+  'studio:mailboxes.resend.address.copy',
+  'studio:mailboxes.resend.address.label',
+  'studio:mailboxes.resend.address.title',
+  'studio:mailboxes.resend.code.copy',
+  'studio:mailboxes.resend.fwd.gmail',
+  'studio:mailboxes.resend.fwd.ms',
+  'studio:mailboxes.resend.fwd.other',
+  'studio:mailboxes.resend.fwd.title',
+  'studio:mailboxes.resend.fwd.where',
+  'studio:mailboxes.resend.health.window',
+  'studio:mailboxes.resend.key.label',
+  'studio:mailboxes.resend.key.title',
+  'studio:mailboxes.resend.off',
+  'studio:mailboxes.resend.reader.label',
+  'studio:mailboxes.resend.reader.title',
+  'studio:mailboxes.resend.remove.title',
+  'studio:mailboxes.resend.subtitle',
+  'studio:mailboxes.resend.title',
+  'studio:mailboxes.resend.window.title',
   'studio:mailboxes.saveFailed',
   'studio:mailboxes.senderCheck.label',
   'studio:mailboxes.signIn.againTitle',

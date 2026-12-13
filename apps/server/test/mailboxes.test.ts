@@ -439,7 +439,8 @@ describe.each(META_ENGINES)('reading a mailbox — $name', (engine) => {
       { way: 'imap', available: true, reason: null },
       { way: 'microsoft', available: false, reason: 'later' },
       { way: 'google', available: false, reason: 'later' },
-      { way: 'resend', available: false, reason: 'later' },
+      // A Resend address has a page of its own (`email/resend`), open wherever the network is.
+      { way: 'resend', available: true, reason: null },
     ]);
     const off = createMailboxService({ meta: handle.meta, store, secret: SECRET, policy: () => ({ allowed: true, reason: null }), networkFeatures: false, readers: async () => [], sending: async () => true });
     expect((await off.ways()).map((one) => [one.way, one.available, one.reason])).toEqual([
@@ -520,7 +521,7 @@ describe('the whole server, with a mailbox', () => {
     fake.add(mail('before'), Date.now());
     const listed = said(await s.get('owner', '/api/v1/mailboxes'));
     expect(listed.statusCode, listed.body).toBe(200);
-    expect(dataOf<Record<string, unknown>>(listed)).toMatchObject({ mailboxes: [], sending: true, readers: [{ key: 'desk', name: 'Desk' }], ways: [{ way: 'imap', available: true, reason: null }, { way: 'microsoft', available: true, reason: null }, { way: 'google', available: true, reason: null }, { way: 'resend', reason: 'later' }] });
+    expect(dataOf<Record<string, unknown>>(listed)).toMatchObject({ mailboxes: [], sending: true, readers: [{ key: 'desk', name: 'Desk' }], ways: [{ way: 'imap', available: true, reason: null }, { way: 'microsoft', available: true, reason: null }, { way: 'google', available: true, reason: null }, { way: 'resend', available: true, reason: null }] });
 
     const failed = said(await s.send('owner', 'POST', '/api/v1/mailboxes', { address: ADDRESS, host: 'imap.desk.example', port: 993, password: 'not-it' }));
     expect(dataOf<Record<string, unknown>>(failed)).toMatchObject({ connected: false, mailbox: null, failure: { step: 'sign-in', code: 'auth' } });

@@ -8904,6 +8904,107 @@
       "continue": "Continue"
     },
     "done": "Done",
+    "resend": {
+      "health": {
+        "window": "Mail waiting too long"
+      },
+      "fail": {
+        "auth": "Resend does not accept this key. Check it in Resend under API Keys, or create a new one.",
+        "sendingOnly": "This key may only send mail. Create one with full access, so Adminium can read what Resend receives.",
+        "rateLimited": "Resend asked Adminium to slow down. It tries again in a minute.",
+        "quota": "Your Resend account reached its quota. Mail waits at Resend until the quota allows it again.",
+        "aboveQuota": "Resend received a mail over your quota and keeps no content for it.",
+        "window": "Resend no longer keeps mail that old.",
+        "notFound": "Resend could not find a mail it listed. Adminium tries it again in a minute.",
+        "tooLarge": "A mail was too large to bring in whole.",
+        "unavailable": "Resend is not answering right now. Adminium tries again in a minute.",
+        "network": "This server could not reach Resend.",
+        "answer": "Resend answered in a way Adminium does not understand.",
+        "tooMany": "More mail arrived at once than Adminium can list in order. It keeps trying, a part at a time."
+      },
+      "webhook": {
+        "on": "Resend tells Adminium the moment mail arrives. Adminium also checks every minute.",
+        "unreachable": "Resend cannot reach this server, so Adminium checks for new mail every minute. Nothing is missed.",
+        "failed": "Resend could not be set up to tell Adminium when mail arrives, so Adminium checks every minute. Nothing is missed.",
+        "retry": "Set it up again"
+      },
+      "copied": "Copied",
+      "copy": "Copy",
+      "fwd": {
+        "gmail1": "In Gmail, open Settings › See all settings › Forwarding and POP/IMAP.",
+        "gmail2": "Choose Add a forwarding address and paste the Resend address.",
+        "gmail3": "Gmail sends a confirmation code to that address. It shows up here, below, within a minute.",
+        "gmail4": "Paste the code in Gmail, then choose “Forward a copy of incoming mail” and keep Gmail’s copy in the inbox.",
+        "ms1": "In Outlook on the web, open Settings › Mail › Forwarding.",
+        "ms2": "Turn on forwarding and paste the Resend address.",
+        "ms3": "Tick “Keep a copy of forwarded messages”, then save.",
+        "ms4": "If forwarding is refused, your Microsoft 365 admin needs to allow forwarding to outside addresses.",
+        "other1": "In your mail host’s settings, add a rule that forwards a copy of each message to the Resend address.",
+        "other2": "Keep a copy in the original mailbox.",
+        "other3": "Send yourself a mail at your usual address, and check that it shows up here as the last message.",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "Other",
+        "title": "Forward your support mail here",
+        "body": "Keep your usual address. Have its mail host forward a copy of each message to the Resend address.",
+        "where": "Where your support mail is",
+        "held": "Forwarding can make some real mail fail the sender check, so now and then a genuine mail may land in Held mail. Gmail does not forward what it marks as spam."
+      },
+      "key": {
+        "invalid": "That is not a Resend API key. It starts with re_.",
+        "title": "Paste your Resend API key",
+        "saved": "Key saved, ending in {hint}. Resend keys are never shown again.",
+        "replace": "Replace",
+        "label": "API key",
+        "help": "Create one in Resend under API Keys, with full access so Adminium can read what Resend receives. Stored encrypted on this server.",
+        "save": "Save key"
+      },
+      "address": {
+        "invalid": "That is not one plain e-mail address.",
+        "title": "Your Resend address",
+        "waits": "Appears here once the key is saved.",
+        "copy": "Copy the Resend address",
+        "change": "Change",
+        "label": "Address",
+        "help": "In Resend, open Emails › Receiving and copy the address that ends in .resend.app, or one at a domain you set up for receiving there.",
+        "save": "Save address",
+        "note": "Mail sent here comes to Adminium. The address belongs to your Resend account: Resend receives the mail and keeps it for 30 days. There are no DNS records to add."
+      },
+      "code": {
+        "title": "Gmail’s confirmation code arrived here",
+        "copy": "Copy the confirmation code",
+        "why": "Gmail sends this to the new address to prove you own it. That address belongs to your Resend account and has no inbox, so Adminium shows the code here. It is forgotten once forwarded mail arrives, or after a day."
+      },
+      "reader": {
+        "title": "Choose the app that reads it",
+        "waits": "Once the key is saved.",
+        "label": "Read by",
+        "note": "Until an app reads it, mail waits at Resend. Mail is read from the moment the key is saved: what Resend received before stays there."
+      },
+      "status": "Receiving",
+      "waitsThere": "Nothing is lost yet: mail waits at Resend for 30 days.",
+      "window": {
+        "title": "Mail has waited at Resend unread for weeks",
+        "body": "Resend keeps received mail for 30 days. The oldest mail waiting is gone after {at}. Choose an app to read it before then."
+      },
+      "remove": {
+        "title": "Remove the Resend address?",
+        "stops1": "Adminium stops reading your Resend account, and forgets its key.",
+        "stops2": "Adminium deletes the webhook it set up in Resend.",
+        "stops3": "No new mail to {address} reaches any app.",
+        "stays1": "Resend keeps the mail it received, in your Resend account, until it deletes it after 30 days.",
+        "stays2": "The key stays valid in Resend. Revoke it there under API Keys if nothing else uses it.",
+        "stays3": "Forwarding from your usual address goes on until you turn it off there.",
+        "confirm": "Remove",
+        "action": "Remove the Resend address"
+      },
+      "title": "Resend address",
+      "subtitle": "A new address you forward mail to. Resend receives it, and Adminium reads it from there.",
+      "off": "Resend is unavailable on this server.",
+      "removed": "Removed. Adminium no longer reads your Resend account.",
+      "removedHook": "Removed, but Resend could not be asked to delete its webhook. Delete it in Resend under Webhooks.",
+      "noAddress": "Resend address not given yet"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

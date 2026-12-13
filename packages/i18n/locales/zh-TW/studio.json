@@ -8904,6 +8904,107 @@
       "continue": "繼續"
     },
     "done": "完成",
+    "resend": {
+      "health": {
+        "window": "郵件等待過久"
+      },
+      "fail": {
+        "auth": "Resend 不接受此金鑰。請在 Resend 的 API Keys 中檢查，或建立新的金鑰。",
+        "sendingOnly": "此金鑰只能傳送郵件。請建立具有完整存取權限的金鑰，這樣 Adminium 才能讀取 Resend 收到的郵件。",
+        "rateLimited": "Resend 要求 Adminium 放慢速度。它會在一分鐘後重試。",
+        "quota": "你的 Resend 帳戶已達到配額。郵件會在 Resend 等待，直到配額再次允許。",
+        "aboveQuota": "Resend 收到了超出配額的郵件，且不會保留其內容。",
+        "window": "Resend 已不再保留這麼舊的郵件。",
+        "notFound": "Resend 找不到它自己列出的一封郵件。Adminium 會在一分鐘後重試。",
+        "tooLarge": "有一封郵件太大，無法完整取回。",
+        "unavailable": "Resend 目前沒有回應。Adminium 會在一分鐘後重試。",
+        "network": "此伺服器無法連線到 Resend。",
+        "answer": "Resend 的回應方式 Adminium 無法理解。",
+        "tooMany": "一次送達的郵件超出了 Adminium 能依序列出的數量。它會持續嘗試，每次處理一部分。"
+      },
+      "webhook": {
+        "on": "郵件一送達，Resend 就會通知 Adminium。Adminium 也會每分鐘檢查一次。",
+        "unreachable": "Resend 無法連線到此伺服器，因此 Adminium 每分鐘檢查一次新郵件。不會遺漏任何郵件。",
+        "failed": "無法設定 Resend 在郵件送達時通知 Adminium，因此 Adminium 每分鐘檢查一次。不會遺漏任何郵件。",
+        "retry": "重新設定"
+      },
+      "copied": "已複製",
+      "copy": "複製",
+      "fwd": {
+        "gmail1": "在 Gmail 中，開啟「設定 › 查看所有設定 › 轉寄和 POP/IMAP」。",
+        "gmail2": "選擇「新增轉寄地址」，並貼上 Resend 地址。",
+        "gmail3": "Gmail 會向該地址傳送驗證碼。它會在一分鐘內顯示在下方。",
+        "gmail4": "將驗證碼貼到 Gmail，然後選擇「將收到的郵件副本轉寄至」，並將 Gmail 的副本保留在收件匣中。",
+        "ms1": "在 Outlook 網頁版中，開啟「設定 › 郵件 › 轉寄」。",
+        "ms2": "開啟轉寄，並貼上 Resend 地址。",
+        "ms3": "勾選「保留已轉寄郵件的複本」，然後儲存。",
+        "ms4": "如果轉寄被拒絕，需要你的 Microsoft 365 管理員允許轉寄到外部地址。",
+        "other1": "在郵件服務供應商的設定中新增一條規則，將每封郵件的副本轉寄到 Resend 地址。",
+        "other2": "在原信箱中保留一份副本。",
+        "other3": "向你常用的地址寄一封郵件，並確認它作為最新一則訊息顯示在這裡。",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "其他",
+        "title": "將客服郵件轉寄到這裡",
+        "body": "保留你常用的地址。讓它的郵件服務供應商把每封郵件的副本轉寄到 Resend 地址。",
+        "where": "你的客服郵件所在位置",
+        "held": "轉寄可能導致部分真實郵件無法通過寄件者檢查，因此偶爾會有正常郵件進入「扣留郵件」。Gmail 不會轉寄它標示為垃圾郵件的郵件。"
+      },
+      "key": {
+        "invalid": "這不是 Resend API 金鑰。它以 re_ 開頭。",
+        "title": "貼上你的 Resend API 金鑰",
+        "saved": "金鑰已儲存，結尾為 {hint}。Resend 金鑰不會再次顯示。",
+        "replace": "取代",
+        "label": "API 金鑰",
+        "help": "在 Resend 的 API Keys 中建立一個，並授予完整存取權限，這樣 Adminium 才能讀取 Resend 收到的郵件。加密儲存在此伺服器上。",
+        "save": "儲存金鑰"
+      },
+      "address": {
+        "invalid": "這不是單一的一般電子郵件地址。",
+        "title": "你的 Resend 地址",
+        "waits": "儲存金鑰後顯示在這裡。",
+        "copy": "複製 Resend 地址",
+        "change": "變更",
+        "label": "地址",
+        "help": "在 Resend 中開啟 Emails › Receiving，複製以 .resend.app 結尾的地址，或你在那裡設定用於接收的網域上的地址。",
+        "save": "儲存地址",
+        "note": "寄到此處的郵件會送達 Adminium。該地址屬於你的 Resend 帳戶：Resend 接收郵件並保留 30 天。無需新增 DNS 記錄。"
+      },
+      "code": {
+        "title": "Gmail 的驗證碼已送達這裡",
+        "copy": "複製驗證碼",
+        "why": "Gmail 會把它寄到新地址，以證明該地址屬於你。該地址屬於你的 Resend 帳戶，沒有收件匣，因此由 Adminium 在這裡顯示驗證碼。轉寄的郵件送達後，或一天後，驗證碼就會被清除。"
+      },
+      "reader": {
+        "title": "選擇讀取它的應用程式",
+        "waits": "儲存金鑰後可用。",
+        "label": "讀取者",
+        "note": "在有應用程式讀取之前，郵件會在 Resend 等待。郵件從儲存金鑰的那一刻起開始讀取：之前 Resend 收到的郵件會留在原處。"
+      },
+      "status": "接收",
+      "waitsThere": "目前沒有任何遺失：郵件會在 Resend 等待 30 天。",
+      "window": {
+        "title": "郵件已在 Resend 未讀等待數週",
+        "body": "Resend 會將收到的郵件保留 30 天。最早等待的郵件將在 {at} 之後消失。請在此之前選擇一個應用程式來讀取。"
+      },
+      "remove": {
+        "title": "移除 Resend 地址？",
+        "stops1": "Adminium 將停止讀取你的 Resend 帳戶，並忘記其金鑰。",
+        "stops2": "Adminium 會刪除它在 Resend 中設定的 webhook。",
+        "stops3": "寄往 {address} 的新郵件不會再送達任何應用程式。",
+        "stays1": "Resend 會把已收到的郵件保留在你的 Resend 帳戶中，30 天後才會刪除。",
+        "stays2": "該金鑰在 Resend 中仍然有效。如果沒有其他用途，請在 Resend 的 API Keys 中將其撤銷。",
+        "stays3": "從你常用地址的轉寄會持續，直到你在那裡關閉它。",
+        "confirm": "移除",
+        "action": "移除 Resend 地址"
+      },
+      "title": "Resend 地址",
+      "subtitle": "一個新地址，你可以把郵件轉寄到這裡。Resend 接收郵件，Adminium 從那裡讀取。",
+      "off": "此伺服器上無法使用 Resend。",
+      "removed": "已移除。Adminium 不再讀取你的 Resend 帳戶。",
+      "removedHook": "已移除，但無法請求 Resend 刪除其 webhook。請在 Resend 的 Webhooks 中刪除它。",
+      "noAddress": "尚未提供 Resend 地址"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

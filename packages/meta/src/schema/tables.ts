@@ -2768,6 +2768,49 @@ export interface AdminiumMailSendGrantsTable {
   updatedAt: Ts;
 }
 
+/** The Resend account this server receives mail through: at most one row (0181). */
+export interface AdminiumResendAccountsTable {
+  id: Id;
+  /** Always `resend`, unique: the one row. */
+  slot: string;
+  revision: number;
+  /** What its stored mail is filed under: a new one for a key of another team. */
+  accountKey: string;
+  /** `enc:v1:` under the Resend key: the API key. */
+  sealedKey: string;
+  /** The key's last four characters. */
+  keyHint: string;
+  address: string | null;
+  webhookId: string | null;
+  /** `enc:v1:` under the Resend key: the webhook's signing secret. */
+  sealedWebhookSecret: string | null;
+  reader: string | null;
+  baselineAt: Ts;
+  /** The received time of the newest mail stored with every earlier one stored too. */
+  watermarkAt: Ts;
+  /** The id of the mail stored at `watermarkAt`. */
+  watermarkId: string | null;
+  checkedAt: Ts | null;
+  okAt: Ts | null;
+  lastMessageAt: Ts | null;
+  /** The received time of the oldest mail waiting at Resend unread. */
+  waitingSince: Ts | null;
+  backlog: number;
+  heldBack: string | null;
+  errorCode: string | null;
+  errorDetail: string | null;
+  errorAt: Ts | null;
+  failingSince: Ts | null;
+  alertedAt: Ts | null;
+  windowAlertedAt: Ts | null;
+  /** `enc:v1:` under the Resend key: Gmail's forwarding code, until mail is forwarded or a day passes. */
+  sealedGmailCode: string | null;
+  gmailCodeAt: Ts | null;
+  createdBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
 /** What became of one text. Holds no body and no number (0128). */
 export interface AdminiumTextDeliveriesTable {
   id: Id;
@@ -3677,6 +3720,7 @@ export interface MetaDB {
   adminium_mailbox_sign_ins: AdminiumMailboxSignInsTable;
   adminium_mail_send_grants: AdminiumMailSendGrantsTable;
   adminium_mail_files: AdminiumMailFilesTable;
+  adminium_resend_accounts: AdminiumResendAccountsTable;
   adminium_text_deliveries: AdminiumTextDeliveriesTable;
   adminium_text_send_days: AdminiumTextSendDaysTable;
   adminium_text_runs: AdminiumTextRunsTable;
@@ -3843,6 +3887,7 @@ export const META_TABLE_NAMES = [
   'adminium_mailbox_sign_ins',
   'adminium_mail_send_grants',
   'adminium_mail_files',
+  'adminium_resend_accounts',
   'adminium_text_deliveries',
   'adminium_text_send_days',
   'adminium_text_runs',

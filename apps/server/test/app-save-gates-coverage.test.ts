@@ -29,6 +29,9 @@ const NOT_A_SECRET: Readonly<Record<string, string>> = {
   // A copy of the start of `sealedBody`, kept for the failed list. Only a mail has one, and the scan reads the
   // text messages' whole bodies, which never carry a head.
   'adminium_inbound_events.sealedHead': 'the first 16 KiB of a received mail, a copy of part of sealedBody',
+  // Gmail's forwarding code: digits, shown to the owner to confirm forwarding, gone within a day. A run of digits
+  // in an app is no sign of a leak, so the scan would only cry wolf.
+  'adminium_resend_accounts.sealedGmailCode': 'a one-time forwarding code, kept at most a day',
 };
 
 /** `<table>.<column>` of every sealed column, read from `tables.ts`. */

@@ -1224,6 +1224,10 @@
     "failingBody": "Adminium n’arrive plus à lire {address} depuis dix minutes. Rien n’est perdu : le courrier attend dans la boîte jusqu’à ce qu’elle puisse être lue à nouveau. Ouvrez la boîte aux lettres pour en voir la raison.",
     "numberingBody": "Le serveur de messagerie a renuméroté tous les messages de {address} ; Adminium a donc arrêté de la lire plutôt que de prendre l’ancien courrier pour du nouveau. Ouvrez la boîte aux lettres pour choisir où la lecture reprend.",
     "gapBody": "Rien n’a lu {address} depuis plus d’une semaine, et du courrier attend. Ouvrez la boîte aux lettres pour le récupérer, ou pour repartir de maintenant.",
+    "resendFailingTitle": "Resend ne transmet plus le courrier",
+    "resendWindowTitle": "Du courrier attend chez Resend, non lu",
+    "resendFailingBody": "Adminium n’arrive plus à lire votre compte Resend depuis dix minutes. Le courrier attend chez Resend pendant 30 jours, donc rien n’est encore perdu. Ouvrez le compte Resend pour en voir la raison.",
+    "resendWindowBody": "Du courrier attend chez Resend depuis trois semaines sans être lu. Resend conserve le courrier reçu 30 jours, puis il disparaît. Choisissez une application pour le lire, ou ouvrez le compte Resend pour voir pourquoi il attend.",
     "signedOutBody": "La connexion de {account}, avec laquelle Adminium lit {address}, a pris fin. Rien n’est perdu : le courrier attend dans la boîte aux lettres. Ouvrez la boîte et reconnectez-vous en tant que {account}."
   },
   "sending": {

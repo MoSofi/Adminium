@@ -1234,6 +1234,10 @@ export default {
     "failingBody": "Adminium už deset minut nemůže číst schránku {address}. Nic se neztratí: pošta čeká ve schránce, dokud ji nebude možné znovu přečíst. Otevřete schránku a podívejte se proč.",
     "numberingBody": "Poštovní server přečísloval všechny zprávy ve schránce {address}, a tak ji Adminium přestal číst, aby starou poštu nepovažoval za novou. Otevřete schránku a zvolte, odkud má čtení pokračovat.",
     "gapBody": "Schránku {address} nic nečetlo déle než týden a čeká v ní pošta. Otevřete schránku a poštu převezměte, nebo začněte od teď.",
+    "resendFailingTitle": "Resend přestal předávat poštu",
+    "resendWindowTitle": "Pošta čeká v Resendu nepřečtená",
+    "resendFailingBody": "Adminium nedokáže deset minut číst váš účet Resend. Pošta čeká v Resendu 30 dní, takže se zatím nic neztratilo. Otevřete účet Resend a zjistěte proč.",
+    "resendWindowBody": "Některá pošta čeká v Resendu nepřečtená už tři týdny. Resend uchovává přijatou poštu 30 dní, pak zmizí. Vyberte aplikaci, která ji přečte, nebo otevřete účet Resend a zjistěte, proč čeká.",
     "signedOutBody": "Přihlášení účtu {account}, kterým Adminium čte {address}, skončilo. Nic se neztratí: pošta čeká ve schránce. Otevřete schránku a přihlaste se znovu jako {account}."
   },
   "sending": {

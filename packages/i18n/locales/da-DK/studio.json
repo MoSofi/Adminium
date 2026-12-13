@@ -8904,6 +8904,107 @@
       "continue": "Fortsæt"
     },
     "done": "Færdig",
+    "resend": {
+      "health": {
+        "window": "Mail, der har ventet for længe"
+      },
+      "fail": {
+        "auth": "Resend accepterer ikke denne nøgle. Tjek den i Resend under API Keys, eller opret en ny.",
+        "sendingOnly": "Denne nøgle må kun sende mail. Opret en med fuld adgang, så Adminium kan læse, hvad Resend modtager.",
+        "rateLimited": "Resend bad Adminium om at sænke tempoet. Den prøver igen om et minut.",
+        "quota": "Din Resend-konto har nået sin kvote. Mail venter hos Resend, til kvoten igen tillader det.",
+        "aboveQuota": "Resend modtog en mail ud over din kvote og gemmer intet indhold af den.",
+        "window": "Resend gemmer ikke længere så gammel mail.",
+        "notFound": "Resend kunne ikke finde en mail, det selv havde listet. Adminium prøver igen om et minut.",
+        "tooLarge": "En mail var for stor til at blive hentet hel.",
+        "unavailable": "Resend svarer ikke lige nu. Adminium prøver igen om et minut.",
+        "network": "Denne server kunne ikke få forbindelse til Resend.",
+        "answer": "Resend svarede på en måde, Adminium ikke forstår.",
+        "tooMany": "Der kom mere mail på én gang, end Adminium kan liste i rækkefølge. Den bliver ved med at prøve, lidt ad gangen."
+      },
+      "webhook": {
+        "on": "Resend fortæller Adminium det med det samme, når der kommer mail. Adminium tjekker også hvert minut.",
+        "unreachable": "Resend kan ikke nå denne server, så Adminium tjekker for ny mail hvert minut. Intet går tabt.",
+        "failed": "Resend kunne ikke sættes op til at fortælle Adminium, når der kommer mail, så Adminium tjekker hvert minut. Intet går tabt.",
+        "retry": "Sæt den op igen"
+      },
+      "copied": "Kopieret",
+      "copy": "Kopiér",
+      "fwd": {
+        "gmail1": "Åbn Indstillinger › Se alle indstillinger › Videresendelse og POP/IMAP i Gmail.",
+        "gmail2": "Vælg Tilføj en videresendelsesadresse, og indsæt Resend-adressen.",
+        "gmail3": "Gmail sender en bekræftelseskode til den adresse. Den dukker op her, nedenfor, inden for et minut.",
+        "gmail4": "Indsæt koden i Gmail, vælg derefter “Videresend en kopi af indgående mail til”, og behold Gmails kopi i indbakken.",
+        "ms1": "Åbn Indstillinger › Mail › Videresendelse i Outlook på nettet.",
+        "ms2": "Slå videresendelse til, og indsæt Resend-adressen.",
+        "ms3": "Sæt kryds ved “Behold en kopi af videresendte meddelelser”, og gem.",
+        "ms4": "Hvis videresendelse afvises, skal din Microsoft 365-administrator tillade videresendelse til eksterne adresser.",
+        "other1": "Tilføj en regel i din mailudbyders indstillinger, der videresender en kopi af hver meddelelse til Resend-adressen.",
+        "other2": "Behold en kopi i den oprindelige postkasse.",
+        "other3": "Send en mail til dig selv på din sædvanlige adresse, og tjek, at den dukker op her som den seneste meddelelse.",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "Andet",
+        "title": "Videresend din supportmail hertil",
+        "body": "Behold din sædvanlige adresse. Lad dens mailudbyder videresende en kopi af hver meddelelse til Resend-adressen.",
+        "where": "Hvor din supportmail ligger",
+        "held": "Videresendelse kan få nogle ægte mails til at dumpe afsenderkontrollen, så af og til kan en ægte mail havne i Tilbageholdt mail. Gmail videresender ikke det, den markerer som spam."
+      },
+      "key": {
+        "invalid": "Det er ikke en Resend API-nøgle. Den starter med re_.",
+        "title": "Indsæt din Resend API-nøgle",
+        "saved": "Nøglen er gemt og slutter på {hint}. Resend-nøgler vises aldrig igen.",
+        "replace": "Erstat",
+        "label": "API-nøgle",
+        "help": "Opret en i Resend under API Keys med fuld adgang, så Adminium kan læse, hvad Resend modtager. Gemmes krypteret på denne server.",
+        "save": "Gem nøgle"
+      },
+      "address": {
+        "invalid": "Det er ikke én almindelig mailadresse.",
+        "title": "Din Resend-adresse",
+        "waits": "Vises her, når nøglen er gemt.",
+        "copy": "Kopiér Resend-adressen",
+        "change": "Skift",
+        "label": "Adresse",
+        "help": "Åbn Emails › Receiving i Resend, og kopiér adressen, der ender på .resend.app, eller en på et domæne, du har sat op til modtagelse dér.",
+        "save": "Gem adresse",
+        "note": "Mail sendt hertil kommer til Adminium. Adressen tilhører din Resend-konto: Resend modtager mailen og gemmer den i 30 dage. Du skal ikke tilføje nogen DNS-poster."
+      },
+      "code": {
+        "title": "Gmails bekræftelseskode er kommet hertil",
+        "copy": "Kopiér bekræftelseskoden",
+        "why": "Gmail sender den til den nye adresse for at bevise, at du ejer den. Den adresse tilhører din Resend-konto og har ingen indbakke, så Adminium viser koden her. Den glemmes, når videresendt mail kommer, eller efter en dag."
+      },
+      "reader": {
+        "title": "Vælg den app, der læser den",
+        "waits": "Når nøglen er gemt.",
+        "label": "Læses af",
+        "note": "Indtil en app læser den, venter mail hos Resend. Mail læses fra det øjeblik, nøglen gemmes: Det, Resend modtog før, bliver dér."
+      },
+      "status": "Modtager",
+      "waitsThere": "Intet er tabt endnu: Mail venter hos Resend i 30 dage.",
+      "window": {
+        "title": "Mail har ventet ulæst hos Resend i flere uger",
+        "body": "Resend gemmer modtaget mail i 30 dage. Den ældste ventende mail er væk efter {at}. Vælg en app, der læser den, inden da."
+      },
+      "remove": {
+        "title": "Fjern Resend-adressen?",
+        "stops1": "Adminium holder op med at læse din Resend-konto og glemmer dens nøgle.",
+        "stops2": "Adminium sletter den webhook, det satte op i Resend.",
+        "stops3": "Ingen ny mail til {address} når frem til nogen app.",
+        "stays1": "Resend beholder den mail, det har modtaget, i din Resend-konto, indtil det sletter den efter 30 dage.",
+        "stays2": "Nøglen forbliver gyldig i Resend. Træk den tilbage dér under API Keys, hvis intet andet bruger den.",
+        "stays3": "Videresendelse fra din sædvanlige adresse fortsætter, til du slår den fra dér.",
+        "confirm": "Fjern",
+        "action": "Fjern Resend-adressen"
+      },
+      "title": "Resend-adresse",
+      "subtitle": "En ny adresse, du videresender mail til. Resend modtager den, og Adminium læser den derfra.",
+      "off": "Resend er ikke tilgængelig på denne server.",
+      "removed": "Fjernet. Adminium læser ikke længere din Resend-konto.",
+      "removedHook": "Fjernet, men Resend kunne ikke bedes om at slette sin webhook. Slet den i Resend under Webhooks.",
+      "noAddress": "Resend-adresse endnu ikke angivet"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

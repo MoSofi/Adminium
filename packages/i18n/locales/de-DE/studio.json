@@ -8904,6 +8904,107 @@
       "continue": "Weiter"
     },
     "done": "Fertig",
+    "resend": {
+      "health": {
+        "window": "Zu lange wartende E-Mails"
+      },
+      "fail": {
+        "auth": "Resend lehnt diesen Schlüssel ab. Prüfen Sie ihn in Resend unter API Keys oder erstellen Sie einen neuen.",
+        "sendingOnly": "Dieser Schlüssel darf nur E-Mails senden. Erstellen Sie einen mit vollem Zugriff, damit Adminium lesen kann, was Resend empfängt.",
+        "rateLimited": "Resend hat Adminium gebeten, langsamer zu werden. Es versucht es in einer Minute erneut.",
+        "quota": "Ihr Resend-Konto hat sein Kontingent erreicht. E-Mails warten bei Resend, bis das Kontingent wieder reicht.",
+        "aboveQuota": "Resend hat eine E-Mail über Ihr Kontingent hinaus erhalten und speichert dafür keinen Inhalt.",
+        "window": "Resend speichert so alte E-Mails nicht mehr.",
+        "notFound": "Resend konnte eine aufgelistete E-Mail nicht finden. Adminium versucht es in einer Minute erneut.",
+        "tooLarge": "Eine E-Mail war zu groß, um sie ganz abzuholen.",
+        "unavailable": "Resend antwortet gerade nicht. Adminium versucht es in einer Minute erneut.",
+        "network": "Dieser Server konnte Resend nicht erreichen.",
+        "answer": "Resend hat auf eine Weise geantwortet, die Adminium nicht versteht.",
+        "tooMany": "Es sind mehr E-Mails auf einmal eingegangen, als Adminium der Reihe nach auflisten kann. Es versucht es weiter, Stück für Stück."
+      },
+      "webhook": {
+        "on": "Resend meldet Adminium sofort, wenn eine E-Mail eingeht. Adminium prüft außerdem jede Minute.",
+        "unreachable": "Resend erreicht diesen Server nicht, daher prüft Adminium jede Minute auf neue E-Mails. Nichts geht verloren.",
+        "failed": "Resend ließ sich nicht so einrichten, dass es Adminium über neue E-Mails informiert. Adminium prüft daher jede Minute. Nichts geht verloren.",
+        "retry": "Erneut einrichten"
+      },
+      "copied": "Kopiert",
+      "copy": "Kopieren",
+      "fwd": {
+        "gmail1": "Öffnen Sie in Gmail Einstellungen › Alle Einstellungen aufrufen › Weiterleitung und POP/IMAP.",
+        "gmail2": "Wählen Sie Weiterleitungsadresse hinzufügen und fügen Sie die Resend-Adresse ein.",
+        "gmail3": "Gmail sendet einen Bestätigungscode an diese Adresse. Er erscheint innerhalb einer Minute hier unten.",
+        "gmail4": "Fügen Sie den Code in Gmail ein, wählen Sie dann „Eine Kopie der eingehenden E-Mails weiterleiten an“ und behalten Sie die Gmail-Kopie im Posteingang.",
+        "ms1": "Öffnen Sie in Outlook im Web Einstellungen › E-Mail › Weiterleitung.",
+        "ms2": "Aktivieren Sie die Weiterleitung und fügen Sie die Resend-Adresse ein.",
+        "ms3": "Setzen Sie ein Häkchen bei „Kopie der weitergeleiteten Nachrichten beibehalten“ und speichern Sie.",
+        "ms4": "Wird die Weiterleitung abgelehnt, muss Ihr Microsoft-365-Admin die Weiterleitung an externe Adressen erlauben.",
+        "other1": "Legen Sie in den Einstellungen Ihres E-Mail-Anbieters eine Regel an, die eine Kopie jeder Nachricht an die Resend-Adresse weiterleitet.",
+        "other2": "Behalten Sie eine Kopie im ursprünglichen Postfach.",
+        "other3": "Senden Sie sich eine E-Mail an Ihre übliche Adresse und prüfen Sie, ob sie hier als letzte Nachricht erscheint.",
+        "gmail": "Gmail",
+        "ms": "Microsoft 365",
+        "other": "Andere",
+        "title": "Support-E-Mails hierher weiterleiten",
+        "body": "Behalten Sie Ihre übliche Adresse. Lassen Sie deren E-Mail-Anbieter eine Kopie jeder Nachricht an die Resend-Adresse weiterleiten.",
+        "where": "Wo Ihre Support-E-Mails liegen",
+        "held": "Durch die Weiterleitung können manche echten E-Mails die Absenderprüfung nicht bestehen, daher landet ab und zu eine echte E-Mail unter Zurückgehaltene E-Mails. Gmail leitet nichts weiter, was es als Spam markiert."
+      },
+      "key": {
+        "invalid": "Das ist kein Resend-API-Schlüssel. Er beginnt mit re_.",
+        "title": "Resend-API-Schlüssel einfügen",
+        "saved": "Schlüssel gespeichert, endet auf {hint}. Resend-Schlüssel werden nie wieder angezeigt.",
+        "replace": "Ersetzen",
+        "label": "API-Schlüssel",
+        "help": "Erstellen Sie einen in Resend unter API Keys, mit vollem Zugriff, damit Adminium lesen kann, was Resend empfängt. Wird verschlüsselt auf diesem Server gespeichert.",
+        "save": "Schlüssel speichern"
+      },
+      "address": {
+        "invalid": "Das ist nicht genau eine einfache E-Mail-Adresse.",
+        "title": "Ihre Resend-Adresse",
+        "waits": "Erscheint hier, sobald der Schlüssel gespeichert ist.",
+        "copy": "Resend-Adresse kopieren",
+        "change": "Ändern",
+        "label": "Adresse",
+        "help": "Öffnen Sie in Resend Emails › Receiving und kopieren Sie die Adresse, die auf .resend.app endet, oder eine auf einer dort für den Empfang eingerichteten Domain.",
+        "save": "Adresse speichern",
+        "note": "E-Mails an diese Adresse kommen zu Adminium. Die Adresse gehört zu Ihrem Resend-Konto: Resend empfängt die E-Mails und speichert sie 30 Tage lang. Es sind keine DNS-Einträge nötig."
+      },
+      "code": {
+        "title": "Der Bestätigungscode von Gmail ist hier angekommen",
+        "copy": "Bestätigungscode kopieren",
+        "why": "Gmail sendet ihn an die neue Adresse, um zu prüfen, dass sie Ihnen gehört. Diese Adresse gehört zu Ihrem Resend-Konto und hat kein Postfach, daher zeigt Adminium den Code hier an. Er wird vergessen, sobald weitergeleitete E-Mails eintreffen, spätestens nach einem Tag."
+      },
+      "reader": {
+        "title": "App zum Lesen wählen",
+        "waits": "Sobald der Schlüssel gespeichert ist.",
+        "label": "Gelesen von",
+        "note": "Bis eine App sie liest, warten E-Mails bei Resend. E-Mails werden ab dem Speichern des Schlüssels gelesen: Was Resend vorher empfangen hat, bleibt dort."
+      },
+      "status": "Empfang",
+      "waitsThere": "Noch ist nichts verloren: E-Mails warten 30 Tage bei Resend.",
+      "window": {
+        "title": "E-Mails warten seit Wochen ungelesen bei Resend",
+        "body": "Resend speichert empfangene E-Mails 30 Tage lang. Die älteste wartende E-Mail ist nach {at} weg. Wählen Sie vorher eine App, die sie liest."
+      },
+      "remove": {
+        "title": "Resend-Adresse entfernen?",
+        "stops1": "Adminium liest Ihr Resend-Konto nicht mehr und vergisst seinen Schlüssel.",
+        "stops2": "Adminium löscht den Webhook, den es in Resend eingerichtet hat.",
+        "stops3": "Neue E-Mails an {address} erreichen keine App mehr.",
+        "stays1": "Resend behält die empfangenen E-Mails in Ihrem Resend-Konto, bis es sie nach 30 Tagen löscht.",
+        "stays2": "Der Schlüssel bleibt in Resend gültig. Widerrufen Sie ihn dort unter API Keys, wenn ihn nichts anderes nutzt.",
+        "stays3": "Die Weiterleitung von Ihrer üblichen Adresse läuft weiter, bis Sie sie dort ausschalten.",
+        "confirm": "Entfernen",
+        "action": "Resend-Adresse entfernen"
+      },
+      "title": "Resend-Adresse",
+      "subtitle": "Eine neue Adresse, an die Sie E-Mails weiterleiten. Resend empfängt sie, und Adminium liest sie von dort.",
+      "off": "Resend ist auf diesem Server nicht verfügbar.",
+      "removed": "Entfernt. Adminium liest Ihr Resend-Konto nicht mehr.",
+      "removedHook": "Entfernt, aber Resend ließ sich nicht bitten, seinen Webhook zu löschen. Löschen Sie ihn in Resend unter Webhooks.",
+      "noAddress": "Resend-Adresse noch nicht angegeben"
+    },
     "signIn": {
       "microsoft": "Microsoft",
       "google": "Google",

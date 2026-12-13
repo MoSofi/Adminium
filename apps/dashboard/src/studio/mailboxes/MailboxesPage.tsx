@@ -22,6 +22,8 @@ import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { changeDialog, readerName, SignInReturn, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
 import { MailboxDetail } from './MailboxDetail.js';
+import { RESEND_PAGE_ID, ResendCard } from './ResendCard.js';
+import { ResendPanel } from './ResendPanel.js';
 import { mailboxesQuery, type Mailbox, type MailboxesList } from './mailboxesApi.js';
 import { failureTitle, healthWords, wayName, wayReason, wayWho, when } from './mailboxWords.js';
 
@@ -173,12 +175,13 @@ export type { MailboxesPageProps };
 export function MailboxesPage(props: MailboxesPageProps): ReactNode {
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   if (!holdsSystemAction(bootstrap, 'settings.manage')) return <NoPermission />;
+  if (props.mailboxId === RESEND_PAGE_ID) return <ResendPanel onBack={() => props.onOpenMailbox(null)} />;
   return props.mailboxId === undefined ? <MailboxList {...props} /> : <MailboxDetail {...props} mailboxId={props.mailboxId} />;
 }
 
 function MailboxList({ onOpenMailbox, onOpenEmailSettings }: MailboxesPageProps): ReactNode {
   const query = useQuery(mailboxesQuery());
-  const actions = useMailboxActions(() => undefined);
+  const actions = useMailboxActions(() => undefined, () => onOpenMailbox(RESEND_PAGE_ID));
   const title = t('studio:mailboxes.title', 'Mailboxes');
   const subtitle = t('studio:mailboxes.subtitle', 'How mail reaches Adminium. Apps you allow read from here.');
   const list = query.data;
@@ -228,7 +231,7 @@ function MailboxList({ onOpenMailbox, onOpenEmailSettings }: MailboxesPageProps)
                 type="button"
                 data-part={`way-${one.way}`}
                 disabled={!one.available}
-                onClick={() => actions.setDialog(one.way === 'microsoft' || one.way === 'google' ? { kind: 'sign-in', provider: one.way, mailbox: null } : { kind: 'connect' })}
+                onClick={() => (one.way === 'resend' ? onOpenMailbox(RESEND_PAGE_ID) : actions.setDialog(one.way === 'microsoft' || one.way === 'google' ? { kind: 'sign-in', provider: one.way, mailbox: null } : { kind: 'connect' }))}
                 className="flex min-h-11 flex-col items-start gap-1.5 rounded-lg border border-border bg-surface-2 p-4 text-start transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
               >
                 <span className="text-body-sm font-extrabold text-fg">{wayName(one.way)}</span>
@@ -250,6 +253,7 @@ function MailboxList({ onOpenMailbox, onOpenEmailSettings }: MailboxesPageProps)
         </>
       )}
 
+      <ResendCard onOpen={() => onOpenMailbox(RESEND_PAGE_ID)} />
       <InOutNote onOpenEmailSettings={onOpenEmailSettings} />
       <p className="text-caption text-fg-muted">{t('studio:mailboxes.straight', 'Replies sent straight from a mailbox, outside Adminium, do not appear here or in any app.')}</p>
       {actions.dialogs(list)}

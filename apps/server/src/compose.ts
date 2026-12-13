@@ -129,8 +129,9 @@ import {
   type AddOnRuntimeState,
 } from './add-ons/runtime.js';
 import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
-import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope } from './email/inbound/index.js';
+import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
+import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
 import { keepAddOnInstalls } from './apps/table-ref.js';
@@ -889,6 +890,8 @@ export interface ComposeServerOptions {
    * host is checked, and the transport "Send a test" sends through (`email/mailbox`). There is no setting for this.
    */
   mailboxSeams?: Pick<MailboxWiringDeps, 'net' | 'hostCheck' | 'transport' | 'readers' | 'endpoints' | 'fetch'> | undefined;
+  /** For tests only: how Resend is called (a fake of its API and of its raw-message links, `email/resend`). There is no setting for this. */
+  resendSeams?: Pick<ResendWiringDeps, 'api'> | undefined;
 }
 
 export interface ComposedServer {
@@ -2314,6 +2317,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // Mail going out through a Microsoft or Google sign-in, when Settings → Email says so.
   configureMailSignIn(meta, () => mailboxes.sendGrant.sender());
+
+  // The Resend account, joined to the mail channel as its `resend` source: read on the channel's minute, and at once when
+  // its signed webhook says mail arrived. Off with network features, as every provider is.
+  const resend = createResendWiring({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    channel: mailIn,
+    policy: () => {
+      const answer = app.trialPolicy.allows('mailboxes');
+      return { allowed: answer.allowed, reason: answer.reason === 'hosted-mode' ? 'hosted-mode' : answer.allowed ? null : 'trial-mode' };
+    },
+    networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
+    manageGrant: PERMISSIONS.settingsManage,
+    wake: () => inboundEvents.enqueueCatchUp(MAIL_INBOUND_CHANNEL, (input) => jobs.enqueue(input)),
+    readers: opts.mailboxSeams?.readers,
+    hub: jobs.hub,
+    logger: app.log,
+    ...(opts.resendSeams ?? {}),
+  });
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -3484,6 +3506,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(mailInboundRoutes({ inbound: inboundEvents.core, manageGrant: PERMISSIONS.settingsManage }));
       // Settings → Mailboxes: connect, change and remove the mailboxes this server reads, and their health.
       await api.register(mailboxes.routes());
+      // Settings → Mailboxes → Resend: the Resend account this server receives mail through.
+      await api.register(resend.routes());
       await api.register(textMarketing.routes());
       // Texts → Conversations, the replies switches, and "Send a text" on a record, read under the person's row limits.
       await api.register(sms.conversationRoutes({ recordPhone: recordPhoneReader({ meta, manager, resolve: (request) => app.rbac.resolve(request) }) }));

@@ -24543,6 +24543,22 @@
     "status": "mt",
     "srcHash": "0d4490f53937"
   },
+  "email.mailbox.resendFailingBody": {
+    "status": "mt",
+    "srcHash": "8a4c56b65b20"
+  },
+  "email.mailbox.resendFailingTitle": {
+    "status": "mt",
+    "srcHash": "f2b690c797bb"
+  },
+  "email.mailbox.resendWindowBody": {
+    "status": "mt",
+    "srcHash": "8a6eb92496ef"
+  },
+  "email.mailbox.resendWindowTitle": {
+    "status": "mt",
+    "srcHash": "4ec02192d05d"
+  },
   "email.mailbox.signedOutBody": {
     "status": "mt",
     "srcHash": "b35f9912f3d3"
@@ -40938,6 +40954,322 @@
   "studio.mailboxes.remove.title": {
     "status": "mt",
     "srcHash": "22f66baa7d5a"
+  },
+  "studio.mailboxes.resend.address.change": {
+    "status": "mt",
+    "srcHash": "64fbd995d3b6"
+  },
+  "studio.mailboxes.resend.address.copy": {
+    "status": "mt",
+    "srcHash": "9be31fb2d38c"
+  },
+  "studio.mailboxes.resend.address.help": {
+    "status": "mt",
+    "srcHash": "dbdea7d269b3"
+  },
+  "studio.mailboxes.resend.address.invalid": {
+    "status": "mt",
+    "srcHash": "6543a884f87d"
+  },
+  "studio.mailboxes.resend.address.label": {
+    "status": "mt",
+    "srcHash": "d70f93df5e8f"
+  },
+  "studio.mailboxes.resend.address.note": {
+    "status": "mt",
+    "srcHash": "820beb01bb98"
+  },
+  "studio.mailboxes.resend.address.save": {
+    "status": "mt",
+    "srcHash": "c08b67b29bc1"
+  },
+  "studio.mailboxes.resend.address.title": {
+    "status": "mt",
+    "srcHash": "a1248e886aa3"
+  },
+  "studio.mailboxes.resend.address.waits": {
+    "status": "mt",
+    "srcHash": "7dc1204f5aec"
+  },
+  "studio.mailboxes.resend.code.copy": {
+    "status": "mt",
+    "srcHash": "25f1b0b69545"
+  },
+  "studio.mailboxes.resend.code.title": {
+    "status": "mt",
+    "srcHash": "648843a90619"
+  },
+  "studio.mailboxes.resend.code.why": {
+    "status": "mt",
+    "srcHash": "80fc0fb42703"
+  },
+  "studio.mailboxes.resend.copied": {
+    "status": "mt",
+    "srcHash": "8e3df45a49db"
+  },
+  "studio.mailboxes.resend.copy": {
+    "status": "mt",
+    "srcHash": "af74f7c5362a"
+  },
+  "studio.mailboxes.resend.fail.aboveQuota": {
+    "status": "mt",
+    "srcHash": "eaee66c30c66"
+  },
+  "studio.mailboxes.resend.fail.answer": {
+    "status": "mt",
+    "srcHash": "668b813d3d03"
+  },
+  "studio.mailboxes.resend.fail.auth": {
+    "status": "mt",
+    "srcHash": "921e1a62aeeb"
+  },
+  "studio.mailboxes.resend.fail.network": {
+    "status": "mt",
+    "srcHash": "1a2e3eff006a"
+  },
+  "studio.mailboxes.resend.fail.notFound": {
+    "status": "mt",
+    "srcHash": "7ae802c208dc"
+  },
+  "studio.mailboxes.resend.fail.quota": {
+    "status": "mt",
+    "srcHash": "b48adde02786"
+  },
+  "studio.mailboxes.resend.fail.rateLimited": {
+    "status": "mt",
+    "srcHash": "fbfd0652a096"
+  },
+  "studio.mailboxes.resend.fail.sendingOnly": {
+    "status": "mt",
+    "srcHash": "8ea75c1a0012"
+  },
+  "studio.mailboxes.resend.fail.tooLarge": {
+    "status": "mt",
+    "srcHash": "628d274f9d88"
+  },
+  "studio.mailboxes.resend.fail.tooMany": {
+    "status": "mt",
+    "srcHash": "4daee97e6b90"
+  },
+  "studio.mailboxes.resend.fail.unavailable": {
+    "status": "mt",
+    "srcHash": "865e663a61ff"
+  },
+  "studio.mailboxes.resend.fail.window": {
+    "status": "mt",
+    "srcHash": "af8ffee42381"
+  },
+  "studio.mailboxes.resend.fwd.body": {
+    "status": "mt",
+    "srcHash": "438cb59904e6"
+  },
+  "studio.mailboxes.resend.fwd.gmail": {
+    "status": "src",
+    "srcHash": "eabdf94e1399"
+  },
+  "studio.mailboxes.resend.fwd.gmail1": {
+    "status": "mt",
+    "srcHash": "8b5af885e007"
+  },
+  "studio.mailboxes.resend.fwd.gmail2": {
+    "status": "mt",
+    "srcHash": "14aa8f21ab3c"
+  },
+  "studio.mailboxes.resend.fwd.gmail3": {
+    "status": "mt",
+    "srcHash": "d57d1eb1a5f3"
+  },
+  "studio.mailboxes.resend.fwd.gmail4": {
+    "status": "mt",
+    "srcHash": "9ad94fb9a54f"
+  },
+  "studio.mailboxes.resend.fwd.held": {
+    "status": "mt",
+    "srcHash": "2a08f5b8dfad"
+  },
+  "studio.mailboxes.resend.fwd.ms": {
+    "status": "src",
+    "srcHash": "1fafdfea36dc"
+  },
+  "studio.mailboxes.resend.fwd.ms1": {
+    "status": "mt",
+    "srcHash": "28161322351a"
+  },
+  "studio.mailboxes.resend.fwd.ms2": {
+    "status": "mt",
+    "srcHash": "e078ce1f1035"
+  },
+  "studio.mailboxes.resend.fwd.ms3": {
+    "status": "mt",
+    "srcHash": "cab6d226b37a"
+  },
+  "studio.mailboxes.resend.fwd.ms4": {
+    "status": "mt",
+    "srcHash": "ae6ad9179d0c"
+  },
+  "studio.mailboxes.resend.fwd.other": {
+    "status": "mt",
+    "srcHash": "6e6a6f2086bb"
+  },
+  "studio.mailboxes.resend.fwd.other1": {
+    "status": "mt",
+    "srcHash": "001a3b586546"
+  },
+  "studio.mailboxes.resend.fwd.other2": {
+    "status": "mt",
+    "srcHash": "3cb5d3f39438"
+  },
+  "studio.mailboxes.resend.fwd.other3": {
+    "status": "mt",
+    "srcHash": "93216e58b724"
+  },
+  "studio.mailboxes.resend.fwd.title": {
+    "status": "mt",
+    "srcHash": "fbd8d113a211"
+  },
+  "studio.mailboxes.resend.fwd.where": {
+    "status": "mt",
+    "srcHash": "899b5f514829"
+  },
+  "studio.mailboxes.resend.health.window": {
+    "status": "mt",
+    "srcHash": "54712a40e476"
+  },
+  "studio.mailboxes.resend.key.help": {
+    "status": "mt",
+    "srcHash": "e807391204cc"
+  },
+  "studio.mailboxes.resend.key.invalid": {
+    "status": "mt",
+    "srcHash": "84a2fa16a6b2"
+  },
+  "studio.mailboxes.resend.key.label": {
+    "status": "mt",
+    "srcHash": "cf678cab87dc"
+  },
+  "studio.mailboxes.resend.key.replace": {
+    "status": "mt",
+    "srcHash": "a7cf7b25a703"
+  },
+  "studio.mailboxes.resend.key.save": {
+    "status": "mt",
+    "srcHash": "f5216b3af802"
+  },
+  "studio.mailboxes.resend.key.saved": {
+    "status": "mt",
+    "srcHash": "6e6724b560fe"
+  },
+  "studio.mailboxes.resend.key.title": {
+    "status": "mt",
+    "srcHash": "ebf0152cf3dc"
+  },
+  "studio.mailboxes.resend.noAddress": {
+    "status": "mt",
+    "srcHash": "e2a3efc0c010"
+  },
+  "studio.mailboxes.resend.off": {
+    "status": "mt",
+    "srcHash": "527dbccddba6"
+  },
+  "studio.mailboxes.resend.reader.label": {
+    "status": "mt",
+    "srcHash": "88005d1d6288"
+  },
+  "studio.mailboxes.resend.reader.note": {
+    "status": "mt",
+    "srcHash": "0db27004fdad"
+  },
+  "studio.mailboxes.resend.reader.title": {
+    "status": "mt",
+    "srcHash": "8559007c5b58"
+  },
+  "studio.mailboxes.resend.reader.waits": {
+    "status": "mt",
+    "srcHash": "1a804279524b"
+  },
+  "studio.mailboxes.resend.remove.action": {
+    "status": "mt",
+    "srcHash": "a6cd406bfad2"
+  },
+  "studio.mailboxes.resend.remove.confirm": {
+    "status": "mt",
+    "srcHash": "e963907dac5c"
+  },
+  "studio.mailboxes.resend.remove.stays1": {
+    "status": "mt",
+    "srcHash": "77ce8cf54625"
+  },
+  "studio.mailboxes.resend.remove.stays2": {
+    "status": "mt",
+    "srcHash": "009d10b41837"
+  },
+  "studio.mailboxes.resend.remove.stays3": {
+    "status": "mt",
+    "srcHash": "6cc5c5e27329"
+  },
+  "studio.mailboxes.resend.remove.stops1": {
+    "status": "mt",
+    "srcHash": "af85d89832c5"
+  },
+  "studio.mailboxes.resend.remove.stops2": {
+    "status": "mt",
+    "srcHash": "3cd029d355df"
+  },
+  "studio.mailboxes.resend.remove.stops3": {
+    "status": "mt",
+    "srcHash": "6010c7579482"
+  },
+  "studio.mailboxes.resend.remove.title": {
+    "status": "mt",
+    "srcHash": "f22d91a0e409"
+  },
+  "studio.mailboxes.resend.removed": {
+    "status": "mt",
+    "srcHash": "fde39918b5a9"
+  },
+  "studio.mailboxes.resend.removedHook": {
+    "status": "mt",
+    "srcHash": "4024edd24614"
+  },
+  "studio.mailboxes.resend.status": {
+    "status": "mt",
+    "srcHash": "2f8f376ad77b"
+  },
+  "studio.mailboxes.resend.subtitle": {
+    "status": "mt",
+    "srcHash": "4bc06fea0678"
+  },
+  "studio.mailboxes.resend.title": {
+    "status": "mt",
+    "srcHash": "35907c96a19b"
+  },
+  "studio.mailboxes.resend.waitsThere": {
+    "status": "mt",
+    "srcHash": "4030bb65b35f"
+  },
+  "studio.mailboxes.resend.webhook.failed": {
+    "status": "mt",
+    "srcHash": "5d88392bc16b"
+  },
+  "studio.mailboxes.resend.webhook.on": {
+    "status": "mt",
+    "srcHash": "b6f1270e1e0b"
+  },
+  "studio.mailboxes.resend.webhook.retry": {
+    "status": "mt",
+    "srcHash": "fd6e6f691b3b"
+  },
+  "studio.mailboxes.resend.webhook.unreachable": {
+    "status": "mt",
+    "srcHash": "c7f73c86738c"
+  },
+  "studio.mailboxes.resend.window.body": {
+    "status": "mt",
+    "srcHash": "8aec6e2c8e8e"
+  },
+  "studio.mailboxes.resend.window.title": {
+    "status": "mt",
+    "srcHash": "82f38ef715c9"
   },
   "studio.mailboxes.saveFailed": {
     "status": "mt",

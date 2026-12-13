@@ -163,7 +163,7 @@ export function changeDialog(mailbox: Mailbox): Exclude<MailboxDialog, null> {
   return mailbox.way === 'microsoft' || mailbox.way === 'google' ? { kind: 'sign-in', provider: mailbox.way, mailbox } : { kind: 'change', mailbox };
 }
 
-export function useMailboxActions(onRemoved: () => void) {
+export function useMailboxActions(onRemoved: () => void, onOpenResend?: () => void) {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<MailboxDialog>(null);
   const [notice, setNotice] = useState<{ tone: 'pos' | 'danger'; text: string } | null>(null);
@@ -192,6 +192,7 @@ export function useMailboxActions(onRemoved: () => void) {
       <ConnectMailbox
         ways={list.ways}
         editing={dialog.kind === 'change' ? dialog.mailbox : null}
+        onOpenResend={onOpenResend}
         onClose={() => {
           setDialog((was) => (was === dialog ? null : was));
           void refresh();
