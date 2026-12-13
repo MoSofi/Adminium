@@ -24,6 +24,7 @@ import {
   draftFromView,
   removeScanner,
   saveScanner,
+  scannerHealthQuery,
   scannerQuery,
   settingFromDraft,
   testScanner,
@@ -31,6 +32,7 @@ import {
   type ScannerCheck,
   type ScannerDraft,
   type ScannerFailure,
+  type ScannerHealth,
   type ScannerView,
 } from './scannerApi.js';
 
@@ -60,8 +62,15 @@ function checkedAtText(at: number): string {
   return getFormatters(getI18nInstance()?.language ?? 'en-US').date(at, 'medium');
 }
 
-function HealthPill({ view }: { view: ScannerView }) {
-  const { state } = view.health;
+function HealthPill({ health, set }: { health: ScannerHealth | null; set: boolean }) {
+  if (set && health === null) {
+    return (
+      <StatusPill status="checking" tone="neutral" data-testid="studio-storage-scanner-state">
+        {t('studio:storage.scanner.state.checking', 'Checking…')}
+      </StatusPill>
+    );
+  }
+  const state = set ? (health?.state ?? 'off') : 'off';
   return (
     <StatusPill status={state} tone={state === 'ok' ? 'pos' : state === 'down' ? 'danger' : 'neutral'} data-testid="studio-storage-scanner-state">
       {state === 'ok'
@@ -110,6 +119,8 @@ function CheckResult({ check }: { check: ScannerCheck }) {
 export function FileScannerCard() {
   const client = useQueryClient();
   const view = useQuery(scannerQuery());
+  // Asked apart from the view, so the card is drawn at once with the last answer kept, and this fills it in.
+  const live = useQuery(scannerHealthQuery(view.isSuccess && view.data.setting !== null));
   const [draft, setDraft] = useState<ScannerDraft | null>(null);
   const [check, setCheck] = useState<ScannerCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +151,7 @@ export function FileScannerCard() {
 
   if (!view.isSuccess) return null;
   const shown = view.data;
+  const health = live.data ?? shown.health;
   const busy = save.isPending || remove.isPending || test.isPending;
   const patch = (next: Partial<ScannerDraft>): void => setDraft((current) => (current === null ? current : { ...current, ...next }));
   const offReason = t('studio:storage.scanner.offByOperator', 'The operator has switched the malware scanner off for this installation.');
@@ -151,7 +163,7 @@ export function FileScannerCard() {
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 text-section text-fg">
             {t('studio:storage.scanner.title', 'File scanning')}
-            <HealthPill view={shown} />
+            <HealthPill health={health} set={shown.setting !== null} />
           </h2>
           <p className="text-body-sm text-fg-muted">
             {t(
@@ -181,16 +193,16 @@ export function FileScannerCard() {
             {shown.setting !== null ? (
               <p className="text-body-sm text-fg-muted" data-testid="studio-storage-scanner-where">
                 <span className="font-mono">{shown.setting.via === 'socket' ? shown.setting.path : `${shown.setting.host}:${String(shown.setting.port)}`}</span>
-                {shown.health.version === null ? null : (
+                {health === null || health.version === null ? null : (
                   <>
                     {' · '}
-                    {shown.health.version}
+                    {health.version}
                   </>
                 )}
-                {shown.health.reason === null ? null : (
+                {health === null || health.reason === null ? null : (
                   <>
                     {' · '}
-                    {scannerFailureText(shown.health.reason)}
+                    {scannerFailureText(health.reason)}
                   </>
                 )}
               </p>

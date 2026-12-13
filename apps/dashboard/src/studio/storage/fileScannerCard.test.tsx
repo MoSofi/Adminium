@@ -22,7 +22,7 @@ import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse } from '../../test/fixtures.js';
 
 import { FileScannerCard } from './FileScannerCard.js';
-import { settingFromDraft, timeoutFromDraft, type ScannerCheck, type ScannerView } from './scannerApi.js';
+import { settingFromDraft, timeoutFromDraft, type ScannerCheck, type ScannerHealth, type ScannerView } from './scannerApi.js';
 
 const VERSION = 'ClamAV 1.4.1/27500/Fri Dec 11 09:21:03 2026';
 
@@ -36,7 +36,7 @@ interface Call {
   body: unknown;
 }
 
-function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, version: VERSION, detects: true, reason: null }) {
+function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, version: VERSION, detects: true, reason: null }, live?: Promise<ScannerHealth>) {
   const calls: Call[] = [];
   let current = shown;
   vi.stubGlobal(
@@ -47,6 +47,7 @@ function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, versio
       const body = init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown);
       calls.push({ method, url, body });
       if (url === '/api/v1/storage/scanner/test') return Promise.resolve(jsonResponse(200, { data: check }));
+      if (url === '/api/v1/storage/scanner/health') return (live ?? Promise.resolve(current.health ?? { state: 'off', version: null, reason: null, checkedAt: null })).then((data) => jsonResponse(200, { data }));
       if (url === '/api/v1/storage/scanner' && method === 'PUT') {
         const sent = body as { setting: ScannerView['setting']; timeoutSeconds: number };
         current = view({ setting: sent.setting, timeoutSeconds: sent.timeoutSeconds, health: { state: 'ok', version: VERSION, reason: null, checkedAt: 1 } });
@@ -108,6 +109,26 @@ describe('the File scanning card', () => {
     renderCard(view({ setting: { via: 'socket', path: '/run/clamav/clamd.ctl' }, health: { state: 'down', version: null, reason: 'no-socket', checkedAt: 1 }, toldAt: Date.UTC(2026, 11, 13, 9, 30) }));
     expect((await screen.findByTestId('studio-storage-scanner-unscanned')).textContent).toContain('Files are being kept without a scan');
     expect((screen.getByTestId('studio-storage-scanner-state')).textContent).toContain('Not answering');
+  });
+
+  it('is drawn at once while its health is still being asked, and fills it in when the answer comes', async () => {
+    let answer!: (health: ScannerHealth) => void;
+    const slow = new Promise<ScannerHealth>((resolve) => (answer = resolve));
+    renderCard(view({ setting: { via: 'host', host: 'clamav.internal', port: 3310 }, health: null }), undefined, slow);
+    // The card and its buttons are there before the host has answered.
+    expect((await screen.findByTestId('studio-storage-scanner-state')).textContent).toContain('Checking…');
+    expect((screen.getByTestId('studio-storage-scanner-where')).textContent).toContain('clamav.internal:3310');
+    expect((screen.getByTestId('studio-storage-scanner-test') as HTMLButtonElement).disabled).toBe(false);
+    answer({ state: 'down', version: null, reason: 'timeout', checkedAt: 2 });
+    await waitFor(() => expect((screen.getByTestId('studio-storage-scanner-state')).textContent).toContain('Not answering'));
+    expect((screen.getByTestId('studio-storage-scanner-where')).textContent).toContain('It did not answer in time.');
+  });
+
+  it('shows the last answer kept until the live one comes', async () => {
+    const slow = new Promise<ScannerHealth>(() => undefined);
+    renderCard(view({ setting: { via: 'socket', path: '/run/clamav/clamd.ctl' }, health: { state: 'ok', version: VERSION, reason: null, checkedAt: 1 } }), undefined, slow);
+    expect((await screen.findByTestId('studio-storage-scanner-state')).textContent).toContain('Answering');
+    expect((screen.getByTestId('studio-storage-scanner-where')).textContent).toContain(VERSION);
   });
 
   it('offers no socket under a strict network, and nothing to set up on a trial', async () => {

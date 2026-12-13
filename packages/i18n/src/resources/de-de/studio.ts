@@ -3312,7 +3312,8 @@ export default {
       "state": {
         "ok": "Antwortet",
         "down": "Antwortet nicht",
-        "off": "Nicht eingerichtet"
+        "off": "Nicht eingerichtet",
+        "checking": "Wird geprüft …"
       },
       "check": {
         "okTitle": "Es funktioniert",

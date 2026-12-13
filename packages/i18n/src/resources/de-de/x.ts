@@ -72,7 +72,8 @@ export default {
     "quota": "Dateien können gerade nicht angenommen werden. Bitte versuchen Sie es später erneut.",
     "cap": "Heute wurden von hier zu viele Dateien gesendet. Bitte versuchen Sie es morgen erneut.",
     "count": "Sie können bis zu {max, plural, one {# Datei} other {# Dateien}} hinzufügen.",
-    "failed": "Diese Datei konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+    "failed": "Diese Datei konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+    "found": "Diese Datei wurde nicht übernommen: Eine Malware-Prüfung hat sie beanstandet. Senden Sie eine andere Datei."
   },
   "score": {
     "low": "Unwahrscheinlich",

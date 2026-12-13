@@ -1302,6 +1302,9 @@ export default {
   },
   "scanner": {
     "downTitle": "Dateien werden ohne Malware-Prüfung aufbewahrt",
-    "downBody": "Der in Speicher eingerichtete Malware-Scanner hat nicht geantwortet, deshalb werden Dateien, die Leute senden, als nicht geprüft aufbewahrt: nur zum Herunterladen, nie angezeigt. Öffnen Sie Speicher, um zu sehen warum, und testen Sie ihn."
+    "downBody": "Der in Speicher eingerichtete Malware-Scanner hat nicht geantwortet, deshalb werden Dateien, die Leute senden, als nicht geprüft aufbewahrt: nur zum Herunterladen, nie angezeigt. Öffnen Sie Speicher, um zu sehen warum, und testen Sie ihn.",
+    "foundTitle": "Eine Datei wurde entfernt: Der Malware-Scanner hat etwas darin gefunden",
+    "foundBody": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, enthielt sie {finding} und wurde deshalb entfernt.",
+    "foundBodyUnnamed": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, wurde darin etwas gefunden, deshalb wurde sie entfernt."
   }
 } as const;

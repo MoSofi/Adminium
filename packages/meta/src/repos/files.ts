@@ -222,6 +222,17 @@ export function filesRepo(meta: MetaDb) {
       await db.updateTable('adminium_files').set({ scan }).where('id', '=', id).execute();
     },
 
+    /**
+     * Files kept "not scanned", after `afterId` in id order (the order they
+     * were made), made before `before`: the rescan's worklist. Binned ones
+     * too, since a file in the bin can be put back.
+     */
+    async listNotScanned(opts: { afterId: string | null; before: number; limit: number }): Promise<StoredFile[]> {
+      let query = db.selectFrom('adminium_files').selectAll().where('scan', '=', 'not-scanned').where('createdAt', '<', opts.before);
+      if (opts.afterId !== null) query = query.where('id', '>', opts.afterId);
+      return (await query.orderBy('id', 'asc').limit(opts.limit).execute()).map(decode);
+    },
+
     /** Soft delete — bytes are removed by the storage GC, rows stay addressable. */
     async markDeleted(id: string, at: number = Date.now()): Promise<boolean> {
       const res = await db

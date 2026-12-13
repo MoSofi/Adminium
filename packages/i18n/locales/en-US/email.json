@@ -1292,6 +1292,9 @@
   },
   "scanner": {
     "downTitle": "Files are being kept without a malware scan",
-    "downBody": "The malware scanner set up in Storage did not answer, so files people send are kept as not scanned: a download only, never shown. Open Storage to see why and test it."
+    "downBody": "The malware scanner set up in Storage did not answer, so files people send are kept as not scanned: a download only, never shown. Open Storage to see why and test it.",
+    "foundTitle": "A file was removed: the malware scanner found something in it",
+    "foundBody": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, it was found to hold {finding}, so it was removed.",
+    "foundBodyUnnamed": "“{name}” was kept as not scanned while the scanner did not answer. Scanned now, something was found in it, so it was removed."
   }
 }

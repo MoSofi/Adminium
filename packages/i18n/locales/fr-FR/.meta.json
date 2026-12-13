@@ -25219,6 +25219,18 @@
     "status": "mt",
     "srcHash": "0d7627df777e"
   },
+  "email.scanner.foundBody": {
+    "status": "mt",
+    "srcHash": "bfb09d24930f"
+  },
+  "email.scanner.foundBodyUnnamed": {
+    "status": "mt",
+    "srcHash": "d49db8288c6c"
+  },
+  "email.scanner.foundTitle": {
+    "status": "mt",
+    "srcHash": "23d05b418297"
+  },
   "email.search.campaigns": {
     "status": "mt",
     "srcHash": "a0c3518854f6"
@@ -54543,6 +54555,10 @@
     "status": "mt",
     "srcHash": "8debeb533fd0"
   },
+  "studio.storage.scanner.state.checking": {
+    "status": "mt",
+    "srcHash": "820d6004b037"
+  },
   "studio.storage.scanner.state.down": {
     "status": "mt",
     "srcHash": "824ea0010f48"
@@ -68906,6 +68922,10 @@
   "x.files.failed": {
     "status": "mt",
     "srcHash": "76f81cba21eb"
+  },
+  "x.files.found": {
+    "status": "mt",
+    "srcHash": "8fa935545eef"
   },
   "x.files.kind": {
     "status": "mt",

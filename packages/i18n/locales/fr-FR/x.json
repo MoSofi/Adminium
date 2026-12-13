@@ -62,7 +62,8 @@
     "quota": "Les fichiers ne peuvent pas être acceptés pour le moment. Réessayez plus tard.",
     "cap": "Trop de fichiers envoyés depuis cet appareil aujourd’hui. Réessayez demain.",
     "count": "Vous pouvez ajouter jusqu’à {max, plural, one {# fichier} other {# fichiers}}.",
-    "failed": "Ce fichier n’a pas pu être envoyé. Réessayez."
+    "failed": "Ce fichier n’a pas pu être envoyé. Réessayez.",
+    "found": "Ce fichier n’a pas été conservé : un contrôle antimalware l’a signalé. Envoyez un autre fichier."
   },
   "score": {
     "low": "Peu probable",

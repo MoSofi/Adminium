@@ -1292,6 +1292,9 @@
   },
   "scanner": {
     "downTitle": "Soubory se ukládají bez kontroly malwaru",
-    "downBody": "Skener malwaru nastavený v Úložišti neodpověděl, takže se soubory, které lidé posílají, ukládají jako nezkontrolované: jen ke stažení, nikdy se nezobrazí. Otevřete Úložiště, zjistěte proč a otestujte ho."
+    "downBody": "Skener malwaru nastavený v Úložišti neodpověděl, takže se soubory, které lidé posílají, ukládají jako nezkontrolované: jen ke stažení, nikdy se nezobrazí. Otevřete Úložiště, zjistěte proč a otestujte ho.",
+    "foundTitle": "Soubor byl odstraněn: skener malwaru v něm něco našel",
+    "foundBody": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a obsahoval {finding}, proto byl odstraněn.",
+    "foundBodyUnnamed": "„{name}“ byl uložen jako nekontrolovaný, dokud skener neodpovídal. Nyní byl zkontrolován a něco se v něm našlo, proto byl odstraněn."
   }
 }

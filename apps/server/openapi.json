@@ -132459,56 +132459,63 @@
                           "type": "boolean"
                         },
                         "health": {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": [
-                                "off",
-                                "ok",
-                                "down"
-                              ]
-                            },
-                            "version": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "reason": {
-                              "anyOf": [
-                                {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
                                   "type": "string",
                                   "enum": [
-                                    "refused",
-                                    "no-socket",
-                                    "timeout",
-                                    "too-big",
-                                    "closed",
-                                    "error",
-                                    "not-clamd",
-                                    "network-policy"
+                                    "off",
+                                    "ok",
+                                    "down"
                                   ]
                                 },
-                                {
-                                  "type": "null"
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "refused",
+                                        "no-socket",
+                                        "timeout",
+                                        "too-big",
+                                        "closed",
+                                        "error",
+                                        "not-clamd",
+                                        "network-policy"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
                                 }
-                              ]
+                              },
+                              "required": [
+                                "state",
+                                "version",
+                                "reason",
+                                "checkedAt"
+                              ],
+                              "additionalProperties": false
                             },
-                            "checkedAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
+                            {
+                              "type": "null"
                             }
-                          },
-                          "required": [
-                            "state",
-                            "version",
-                            "reason",
-                            "checkedAt"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         "toldAt": {
                           "type": [
@@ -132693,56 +132700,63 @@
                           "type": "boolean"
                         },
                         "health": {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": [
-                                "off",
-                                "ok",
-                                "down"
-                              ]
-                            },
-                            "version": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "reason": {
-                              "anyOf": [
-                                {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
                                   "type": "string",
                                   "enum": [
-                                    "refused",
-                                    "no-socket",
-                                    "timeout",
-                                    "too-big",
-                                    "closed",
-                                    "error",
-                                    "not-clamd",
-                                    "network-policy"
+                                    "off",
+                                    "ok",
+                                    "down"
                                   ]
                                 },
-                                {
-                                  "type": "null"
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "refused",
+                                        "no-socket",
+                                        "timeout",
+                                        "too-big",
+                                        "closed",
+                                        "error",
+                                        "not-clamd",
+                                        "network-policy"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
                                 }
-                              ]
+                              },
+                              "required": [
+                                "state",
+                                "version",
+                                "reason",
+                                "checkedAt"
+                              ],
+                              "additionalProperties": false
                             },
-                            "checkedAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
+                            {
+                              "type": "null"
                             }
-                          },
-                          "required": [
-                            "state",
-                            "version",
-                            "reason",
-                            "checkedAt"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         "toldAt": {
                           "type": [
@@ -132854,56 +132868,63 @@
                           "type": "boolean"
                         },
                         "health": {
-                          "type": "object",
-                          "properties": {
-                            "state": {
-                              "type": "string",
-                              "enum": [
-                                "off",
-                                "ok",
-                                "down"
-                              ]
-                            },
-                            "version": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "reason": {
-                              "anyOf": [
-                                {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
                                   "type": "string",
                                   "enum": [
-                                    "refused",
-                                    "no-socket",
-                                    "timeout",
-                                    "too-big",
-                                    "closed",
-                                    "error",
-                                    "not-clamd",
-                                    "network-policy"
+                                    "off",
+                                    "ok",
+                                    "down"
                                   ]
                                 },
-                                {
-                                  "type": "null"
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "refused",
+                                        "no-socket",
+                                        "timeout",
+                                        "too-big",
+                                        "closed",
+                                        "error",
+                                        "not-clamd",
+                                        "network-policy"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
                                 }
-                              ]
+                              },
+                              "required": [
+                                "state",
+                                "version",
+                                "reason",
+                                "checkedAt"
+                              ],
+                              "additionalProperties": false
                             },
-                            "checkedAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
+                            {
+                              "type": "null"
                             }
-                          },
-                          "required": [
-                            "state",
-                            "version",
-                            "reason",
-                            "checkedAt"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         "toldAt": {
                           "type": [
@@ -132919,6 +132940,80 @@
                         "socketAllowed",
                         "health",
                         "toldAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/scanner/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "ok",
+                            "down"
+                          ]
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "refused",
+                                "no-socket",
+                                "timeout",
+                                "too-big",
+                                "closed",
+                                "error",
+                                "not-clamd",
+                                "network-policy"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "version",
+                        "reason",
+                        "checkedAt"
                       ],
                       "additionalProperties": false
                     }

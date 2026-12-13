@@ -221,6 +221,14 @@ describe('a file question', () => {
     expect(screen.getByRole('status').textContent).toBe('site.png removed.');
   });
 
+  it('says in words that a malware check flagged a file, and keeps it out of the answer', async () => {
+    const { user, input } = await ready();
+    fileReplies['invoice-scan.pdf'] = { status: 422, body: { code: 'found' } };
+    await user.upload(input, [fileOf('invoice-scan.pdf', 2048)]);
+    await screen.findByText('This file was not kept: a malware check flagged it. Send a different file.');
+    expect(screen.queryByText('This file could not be sent. Try again.')).toBeNull();
+  });
+
   it('sends the answer naming the files taken, after waiting for one still on its way', async () => {
     const { user, input } = await ready();
     let letGo!: (reply: { status: number; body: unknown }) => void;

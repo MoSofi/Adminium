@@ -3312,7 +3312,8 @@ export default {
       "state": {
         "ok": "Svarer",
         "down": "Svarer ikke",
-        "off": "Ikke sat op"
+        "off": "Ikke sat op",
+        "checking": "Kontrollerer …"
       },
       "check": {
         "okTitle": "Det virker",

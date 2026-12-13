@@ -1302,6 +1302,9 @@ export default {
   },
   "scanner": {
     "downTitle": "Filer gemmes uden malwarescanning",
-    "downBody": "Malwarescanneren, der er sat op under Lagring, svarede ikke, så filer, som folk sender, gemmes som ikke scannet: kun til download, vises aldrig. Åbn Lagring for at se hvorfor og teste den."
+    "downBody": "Malwarescanneren, der er sat op under Lagring, svarede ikke, så filer, som folk sender, gemmes som ikke scannet: kun til download, vises aldrig. Åbn Lagring for at se hvorfor og teste den.",
+    "foundTitle": "En fil blev fjernet: malwarescanneren fandt noget i den",
+    "foundBody": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og den indeholdt {finding}, så den blev fjernet.",
+    "foundBodyUnnamed": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og der blev fundet noget i den, så den blev fjernet."
   }
 } as const;

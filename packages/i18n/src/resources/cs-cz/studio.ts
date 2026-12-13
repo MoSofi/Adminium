@@ -3312,7 +3312,8 @@ export default {
       "state": {
         "ok": "Odpovídá",
         "down": "Neodpovídá",
-        "off": "Nenastaveno"
+        "off": "Nenastaveno",
+        "checking": "Ověřuje se…"
       },
       "check": {
         "okTitle": "Funguje to",
