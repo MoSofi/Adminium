@@ -83,6 +83,8 @@ export const DESK_TICKET_COLUMNS = {
   thread_version: 'int',
   merged_into: 'key',
   follow_up_of: 'key',
+  /** When a person marked it as spam: out of every queue and figure, listed under held mail, until it is let back in. */
+  spam_at: 'time',
   sla_risk_at: 'time',
   sla_miss_at: 'time',
   sla_due_at: 'time',
@@ -372,7 +374,7 @@ export const DESK_WORDS = {
   /** Who wrote a chat line: the visitor, a person on the staff, or the chat's automatic answers. */
   chatLines: { side: ['visitor', 'agent', 'system'] },
   held: {
-    reason: ['sender-check', 'not-verified', 'different-sender', 'from-cc', 'unconfirmed', 'closed-unverified', 'same-id-different-text', 'too-large'],
+    reason: ['sender-check', 'not-verified', 'different-sender', 'from-cc', 'unconfirmed', 'closed-unverified', 'same-id-different-text', 'too-large', 'spam'],
     state: ['held', 'released', 'blocked', 'allowed'],
   },
   emails: { state: ['unverified', 'confirmed'] },
