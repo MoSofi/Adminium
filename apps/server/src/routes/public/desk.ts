@@ -30,14 +30,30 @@
  *   POST /public/desk/requests                   the web form
  *   POST /public/desk/requests/confirm-again     a guest's confirm mail, again
  *   POST /public/desk/requests/withdraw          a guest's "Wrong address?"
+ *   POST /public/desk/files?name=                one file for the next form or reply
+ *   GET  /public/desk/requests/:code/files/:id   a file of the thread
  *   GET  /public/desk/help/search?q=             articles that hold every word
  *   GET  /public/desk/help/popular               the most read articles
+ *   GET  /public/desk/help/files/:id             a public article's file
+ *
+ * A FILE a customer sends goes up first, one a request, the body being the
+ * file (`web-files.ts`): judged as a mail's file is, by its bytes and its
+ * size, and handed to the owner's malware scanner; a guest proves a person
+ * sent each one (`x-adminium-proof`, purpose `upload`). The form or the reply
+ * then names the ids it was answered (`files`), at most twenty, and they
+ * become the message's files when it is written. A file is downloaded through
+ * the request it belongs to, by the one who may read that request, and only
+ * a file of a message the thread shows: a picture the server wrote again may
+ * be shown, everything else is a download. An article's file is anyone's who
+ * may read the article: public, and published by now.
  *
  * A refusal says which of a closed set of reasons it is (`params.reason`):
  * nothing about another person's request, and nothing the desk keeps.
  */
+import type { Readable } from 'node:stream';
+
 import { LOCALES } from '@adminium/i18n';
-import { publicProofsRepo, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, filesRepo, MAIL_FILE_KIND, publicProofsRepo, SHIPPING_LABEL_FILE_KIND, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -46,6 +62,12 @@ import type { SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import type { DeskAsker, DeskCustomerDoor, DeskFormOutcome } from '../../desk/customer.js';
 import type { DeskHelp } from '../../desk/help.js';
+import { DESK_FILE_COLUMN, DESK_WEB_FILE_MAX_BYTES, DESK_WEB_FILES_MOST, deskFileBinding, deskWebFileTypes } from '../../desk/web-files.js';
+import { MAIL_PREVIEW_TYPES } from '../../email/inbound/attachments/store.js';
+import { mimesForKeys } from '../../files/sniff.js';
+import type { FileStore } from '../../files/store.js';
+import { privateFileHeaders } from '../../public-api/private-file.js';
+import { type PublicUploads, UPLOAD_REFUSAL_STATUS, type UploadRefusal } from '../../public-uploads/store.js';
 import { deskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskTarget } from '../../desk/mail/rows.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
@@ -54,6 +76,7 @@ import type { PublicLimit } from '../../public-api/limiter.js';
 import { checkProof } from '../../public-api/proof.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
+import { UPLOAD_BODY_SLACK, publicUploadReply } from './uploads.js';
 
 type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
 
@@ -74,6 +97,12 @@ export interface DeskPublicDeps {
   surfaceOf(request: FastifyRequest): { installId: string | null } | undefined;
   /** Whether views are counted now, at all. */
   counting(): Promise<boolean>;
+  /** The door a stranger's file comes in by (`public-uploads/store.ts`): without it the desk takes no files. */
+  uploads?: Pick<PublicUploads, 'take'> | undefined;
+  /** Where stored files are read from: without it no file is downloaded. */
+  storage?: Pick<FileStore, 'open'> | undefined;
+  /** How a mail's file is served (`MailFiles.servedAs`): null for one no row has made its own. */
+  mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -82,9 +111,15 @@ const retryKey = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 const requestCode = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 const language = z.enum(LOCALES.map((locale) => locale.tag) as [string, ...string[]]);
 
-export const deskCodeParams = z.object({ code: requestCode }).strict();
+/** The files a form or a reply sends: the ids `POST /public/desk/files` answered. */
+const sentFiles = z.array(z.string().regex(/^[A-Za-z0-9_-]{32}$/)).max(DESK_WEB_FILES_MOST);
 
-export const deskReplyBody = z.object({ body: z.string().trim().min(1).max(20_000), retryKey }).strict();
+export const deskCodeParams = z.object({ code: requestCode }).strict();
+export const deskFileParams = z.object({ code: requestCode, id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/) }).strict();
+export const deskHelpFileParams = z.object({ id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/) }).strict();
+export const deskUploadQuery = z.object({ name: z.string().max(1024).optional() }).strict();
+
+export const deskReplyBody = z.object({ body: z.string().trim().min(1).max(20_000), retryKey, files: sentFiles.optional() }).strict();
 
 export const deskFormBody = z
   .object({
@@ -98,6 +133,7 @@ export const deskFormBody = z
     columns: z.record(z.string().max(63), z.union([z.string().max(2_000), z.number(), z.boolean(), z.null()])).optional(),
     language: language.optional(),
     retryKey,
+    files: sentFiles.optional(),
   })
   .strict();
 
@@ -111,6 +147,7 @@ const requestLine = z.object({
   subject: z.string(),
   state: z.string(),
   topicId: z.string().nullable(),
+  productId: z.string().nullable(),
   language: z.string().nullable(),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
@@ -149,7 +186,8 @@ export const deskArticlesReply = z.object({ data: z.array(articleLine) });
 const errors = { 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
 
 /** What a form's refusal tells the page, as its status. */
-const FORM_STATUS: Readonly<Record<Extract<DeskFormOutcome, { ok: false }>['reason'], number>> = { off: 403, mail: 503, topic: 400, column: 400, language: 400, address: 400 };
+const FORM_STATUS: Readonly<Record<Extract<DeskFormOutcome, { ok: false }>['reason'], number>> = { off: 403, mail: 503, topic: 400, column: 400, language: 400, address: 400, files: 400 };
+const fileErrors = { 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
 
 /** A desk this key reaches: its tables, and the entries of the key that read them. */
 interface KeyDesk {
@@ -165,10 +203,8 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
   const proofs = publicProofsRepo(deps.meta);
   const { fail, preflight } = deps;
 
-  /** The desk the key's entries reach, or null. */
-  async function deskOf(key: ResolvedKey): Promise<KeyDesk | null> {
-    const view = await deps.viewFor(key.connectionId);
-    if (view === null) return null;
+  /** The tables the key's entries read, by id. */
+  function readsOf(key: ResolvedKey, view: SnapshotView): Set<string> {
     const read = new Set<string>();
     for (const resource of key.scope.byRef.values()) {
       try {
@@ -177,6 +213,14 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
         // An entry on a table gone from the snapshot reads nothing.
       }
     }
+    return read;
+  }
+
+  /** The desk the key's entries reach, or null. */
+  async function deskOf(key: ResolvedKey): Promise<KeyDesk | null> {
+    const view = await deps.viewFor(key.connectionId);
+    if (view === null) return null;
+    const read = readsOf(key, view);
     for (const table of view.model.tables) {
       const word = table.desk;
       if (word === undefined) continue;
@@ -244,8 +288,53 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
 
   const notTheirs = (reply: FastifyReply) => fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such request.');
   const signIn = (reply: FastifyReply) => fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Sign in to see your requests.');
-  const refusedMove = (reply: FastifyReply, reason: 'gone' | 'state') =>
-    reason === 'gone' ? notTheirs(reply) : fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'This request cannot be changed that way now.', { reason: 'state' });
+  const refusedMove = (reply: FastifyReply, reason: 'gone' | 'state' | 'files') =>
+    reason === 'gone'
+      ? notTheirs(reply)
+      : reason === 'files'
+        ? fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A file named is not one sent for this message, or no longer waits for it.', { reason: 'files' })
+        : fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'This request cannot be changed that way now.', { reason: 'state' });
+  const files = filesRepo(deps.meta);
+
+  /**
+   * A stored file, sent as the row that owns it allows: the file must be that
+   * row's, of this connection, and in no bin. A mail's goes as its store says;
+   * `download` keeps every other file from being drawn by the browser.
+   */
+  async function sendFile(reply: FastifyReply, ok: Ok, owner: { table: string; label: string }, fileId: string, download: (mime: string) => boolean): Promise<FastifyReply> {
+    const none = () => fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such file.');
+    if (deps.storage === undefined) return none();
+    const file = await files.findById(fileId);
+    if (
+      file === null ||
+      file.kind === SHIPPING_LABEL_FILE_KIND ||
+      file.deletedAt !== null ||
+      file.entityConnectionId !== ok.key.connectionId ||
+      file.attachedAt === null ||
+      file.entityTable !== auditEntityKeyPart(owner.table) ||
+      file.entityId !== auditEntityKeyPart(owner.label)
+    ) {
+      return none();
+    }
+    const mail = file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
+    if (mail === null) return none();
+    let opened;
+    try {
+      opened = await deps.storage.open(file);
+    } catch {
+      return none();
+    }
+    reply.headers({
+      ...privateFileHeaders(file, { download: mail === 'download' || (mail === undefined && download(file.mime)) }),
+      'content-length': String(opened.sizeBytes),
+      ...(ok.session === null ? {} : { 'cache-control': 'no-store' }),
+    });
+    // The typed reply describes the error shapes only; the bytes leave through the raw send.
+    return reply.send(opened.stream as unknown as never);
+  }
+
+  /** The pictures the server wrote again: the only files of a stranger a page may show. */
+  const shownMimes = new Set(mimesForKeys([...MAIL_PREVIEW_TYPES]));
 
   /** A guest's human check: a signed-in person, a staff screen and a server key owe none. */
   async function proved(request: FastifyRequest, ok: Ok): Promise<boolean> {
@@ -262,8 +351,10 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
     '/public/desk/requests/:code/reopen',
     '/public/desk/requests/confirm-again',
     '/public/desk/requests/withdraw',
+    '/public/desk/requests/:code/files/:id',
     '/public/desk/help/search',
     '/public/desk/help/popular',
+    '/public/desk/help/files/:id',
   ]) {
     app.options(path, { schema: { hide: true } }, preflight);
   }
@@ -301,7 +392,7 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
       if (opened.asker === null) return signIn(reply);
       const outcome = await deps.door.reply(opened.desk.target, opened.asker, request.params.code, request.body);
       if (!outcome.ok) return refusedMove(reply, outcome.reason);
-      await deps.auditWrite(request, opened.ok, 'public.desk.reply', { followsUp: outcome.value.followsUp !== null });
+      await deps.auditWrite(request, opened.ok, 'public.desk.reply', { followsUp: outcome.value.followsUp !== null, files: request.body.files?.length ?? 0 });
       return reply.send({ data: outcome.value });
     },
   );
@@ -343,11 +434,12 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
           columns: body.columns ?? {},
           language: body.language ?? null,
           retryKey: body.retryKey,
+          files: body.files ?? [],
         },
         { customerId, keyId: opened.ok.key.keyId },
       );
       if (!outcome.ok) return fail(reply, FORM_STATUS[outcome.reason], outcome.reason === 'off' ? 'PUBLIC_SWITCHED_OFF' : 'PUBLIC_WRITE_REFUSED', 'This request could not be sent.', { reason: outcome.reason });
-      await deps.auditWrite(request, opened.ok, 'public.desk.form', { guest: customerId === null, created: outcome.created });
+      await deps.auditWrite(request, opened.ok, 'public.desk.form', { guest: customerId === null, created: outcome.created, files: body.files?.length ?? 0 });
       return reply.send({ data: { code: outcome.waitsForConfirm ? null : outcome.code, created: outcome.created, waitsForConfirm: outcome.waitsForConfirm } });
     },
   );
@@ -379,6 +471,88 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
       return reply.send({ data: { withdrawn } });
     },
   );
+
+  app.get<{ Params: z.infer<typeof deskFileParams> }>(
+    '/public/desk/requests/:code/files/:id',
+    { config: { rateLimitBucket: 'public' }, schema: { params: deskFileParams, response: fileErrors } },
+    async (request, reply) => {
+      const opened = await open(request, reply, 'public-read', 'tickets');
+      if (opened === null) return reply;
+      if (opened.asker === null) return signIn(reply);
+      const { target } = opened.desk;
+      const found = await deps.door.file(target, opened.asker, request.params.code, request.params.id);
+      if (found === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such file.');
+      // A customer's file is a stranger's to the browser: shown only as a picture the server wrote again (one a scanner could not answer for never is).
+      return sendFile(reply, opened.ok, { table: target.view.table(target.rule.tables.files).id, label: found.rowId }, found.fileId, (mime) => !shownMimes.has(mime));
+    },
+  );
+
+  app.get<{ Params: z.infer<typeof deskHelpFileParams> }>(
+    '/public/desk/help/files/:id',
+    { config: { rateLimitBucket: 'public' }, schema: { params: deskHelpFileParams, response: fileErrors } },
+    async (request, reply) => {
+      const opened = await open(request, reply, 'public-read', 'articles');
+      if (opened === null) return reply;
+      const { target } = opened.desk;
+      const found = await deps.help.file(target, { reads: readsOf(opened.ok.key, target.view), id: request.params.id });
+      if (found === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such file.');
+      // The owner's own file for anyone to read: opened as any upload of theirs is (a PDF inline only when asked).
+      return sendFile(reply, opened.ok, { table: found.table.id, label: found.label }, found.fileId, () => false);
+    },
+  );
+
+  /* A customer's file, one a request, for the next form or reply to name. */
+  const uploads = deps.uploads;
+  if (uploads !== undefined) {
+    void app.register(async (door) => {
+      // The body is the file: every type is handed over as the stream it is, inside this plugin only.
+      door.removeAllContentTypeParsers();
+      door.addContentTypeParser('*', (_request, payload, done) => done(null, payload));
+      door.options('/public/desk/files', { schema: { hide: true } }, preflight);
+      door.post<{ Querystring: z.infer<typeof deskUploadQuery> }>(
+        '/public/desk/files',
+        {
+          bodyLimit: DESK_WEB_FILE_MAX_BYTES + UPLOAD_BODY_SLACK,
+          config: { rateLimitBucket: 'public', audit: auditExempt('a customer sending a file for their next message: the upload row is the record, and the message that names it is audited') },
+          schema: {
+            querystring: deskUploadQuery,
+            response: { 200: publicUploadReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 413: publicErrorReply, 415: publicErrorReply, 422: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply, 507: publicErrorReply },
+          },
+        },
+        async (request, reply) => {
+          const refused = (reason: UploadRefusal) => fail(reply, UPLOAD_REFUSAL_STATUS[reason], 'PUBLIC_UPLOAD_REFUSED', 'That file was not taken.', { reason });
+          const opened = await open(request, reply, 'public-write', 'tickets');
+          if (opened === null) return reply;
+          const { target } = opened.desk;
+          // The human check, before a byte is read: one proof per file, spent once. A customer or a request's link owes none.
+          if (opened.asker === null && hasVisitorReach(opened.ok.key.kind) && opened.ok.key.requiresStaff === null) {
+            const proof = checkProof(deps.proofKey, request.headers['x-adminium-proof'], { keyId: opened.ok.key.keyId, purpose: 'upload', now: now() });
+            if (!proof.ok || !(await proofs.spend({ id: proof.spendId, keyId: opened.ok.key.keyId, purpose: 'upload', expiresAt: proof.expiresAt }))) return fail(reply, 403, 'PUBLIC_PROOF_REQUIRED', 'Prove this is a person first.');
+          }
+          const filesTable = target.view.table(target.rule.tables.files);
+          const rule = filesTable.columns.get(DESK_FILE_COLUMN)?.file;
+          const maxBytes = Math.min(DESK_WEB_FILE_MAX_BYTES, rule?.maxBytes ?? DESK_WEB_FILE_MAX_BYTES);
+          // A body that says it is longer is refused before it is read; one that is not is cut off past the cap.
+          const declared = Number(request.headers['content-length']);
+          if (Number.isFinite(declared) && declared > maxBytes + UPLOAD_BODY_SLACK) {
+            reply.header('connection', 'close');
+            return refused('too-big');
+          }
+          const taken = await uploads.take({
+            source: request.body as Readable,
+            name: request.query.name ?? 'file',
+            binding: deskFileBinding(target.connectionId, filesTable.id),
+            ip: request.ip,
+            kinds: [],
+            types: deskWebFileTypes(rule?.accept),
+            maxBytes,
+          });
+          if (!taken.ok) return refused(taken.code);
+          return reply.send({ data: taken.upload });
+        },
+      );
+    });
+  }
 
   app.get<{ Querystring: z.infer<typeof deskHelpSearchQuery> }>(
     '/public/desk/help/search',

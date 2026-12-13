@@ -22,12 +22,19 @@
  *    app's article entry), only those seen at least {@link POPULAR_FLOOR}
  *    times, and only while views are counted at all. Never an invented list:
  *    with nothing counted, nothing.
+ *  - AN ARTICLE'S FILE (a product's manual): downloaded by anyone who may
+ *    read the article, and only then: the file of one row of the table that
+ *    holds the articles' files, read by the key, which names the article in a
+ *    link and has one file column. The article it names must be public and
+ *    published by now, as for the search; a draft's or an internal one's
+ *    file is not there. The file must be the one that row owns.
  */
 import { viewDaysRepo, type MetaDb } from '@adminium/meta';
 import { sql, type Expression, type SqlBool } from 'kysely';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { parseRecordId, pkLabel } from '../crud/records.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { escapeLikeBang } from '../crud/filters.js';
 import { dayIn } from '../views/counter.js';
@@ -94,6 +101,20 @@ export interface DeskHelp {
   popular(target: DeskTarget, input: { installId: string | null; counting: boolean; language: string | null; zone?: string | undefined }): Promise<HelpArticleLine[]>;
   /** The misses nobody searched again in {@link HELP_MISS_KEEP_DAYS} days, removed. Answers how many. */
   sweep(target: DeskTarget): Promise<number>;
+  /**
+   * The file of one row of the articles' files, by the row's id, when its
+   * article is public and published by now; null otherwise. `reads`: the
+   * tables the key's entries read, by id (the files table must be one).
+   */
+  file(target: DeskTarget, input: { reads: ReadonlySet<string>; id: string }): Promise<HelpArticleFile | null>;
+}
+
+/** An article's file: the stored file its row names, and that row. */
+export interface HelpArticleFile {
+  fileId: string;
+  /** The files table, and the row's key as the stored file's owner names it. */
+  table: ResolvedTable;
+  label: string;
 }
 
 const placeOf = (target: DeskTarget): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db: target.db, dialect: target.dialect });
@@ -139,6 +160,24 @@ export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
   }
 
   const lineOf = (row: Row): HelpArticleLine => ({ id: String(row['id']), title: String(row['title'] ?? ''), summary: textOf(row['summary']), slug: textOf(row['slug']), language: textOf(row['language']) });
+
+  /** The table of the articles' files: the only one the key reads that links to the articles and holds one file column. */
+  function filesTableOf(target: DeskTarget, articles: ResolvedTable, reads: ReadonlySet<string>): { table: ResolvedTable; link: string; column: string } | null {
+    const found: { table: ResolvedTable; link: string; column: string }[] = [];
+    for (const model of target.view.model.tables) {
+      let table: ResolvedTable;
+      try {
+        table = target.view.table(model.id);
+      } catch {
+        continue;
+      }
+      if (table.id === articles.id || !reads.has(table.id) || table.primaryKey.length !== 1) continue;
+      const link = model.columns.find((column) => column.references?.tableId === articles.id);
+      const files = [...table.columns.values()].filter((column) => column.file !== undefined && column.file.maxCount === undefined);
+      if (link !== undefined && files.length === 1) found.push({ table, link: link.name, column: files[0]!.name });
+    }
+    return found.length === 1 ? found[0]! : null;
+  }
 
   /** A case-folded substring match of a `!`-escaped pattern, the way the records' quick search folds one. */
   function folds(target: DeskTarget, column: string, word: string): Expression<SqlBool> {
@@ -211,6 +250,38 @@ export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
         const row = rows.get(top.thing);
         return row === undefined ? [] : [lineOf(row)];
       }).slice(0, POPULAR_MOST);
+    },
+
+    async file(target, { reads, id }) {
+      const tables = tablesOf(target);
+      if (tables === null || !(await open(target))) return null;
+      const holder = filesTableOf(target, tables.articles, reads);
+      if (holder === null) return null;
+      let pk: Row;
+      try {
+        pk = parseRecordId(holder.table, id);
+      } catch {
+        return null;
+      }
+      const { db } = target;
+      const ref = (column: string) => db.dynamic.ref(column);
+      const key = holder.table.primaryKey[0]!;
+      const row = (await db
+        .selectFrom(holder.table.id as never)
+        .select([key, holder.link, holder.column] as never)
+        .where(ref(key), '=', pk[key] as never)
+        .limit(1)
+        .executeTakeFirst()) as Row | undefined;
+      const fileId = textOf(row?.[holder.column]);
+      const articleId = row?.[holder.link];
+      if (row === undefined || fileId === null || articleId === null || articleId === undefined) return null;
+      // Its article as a stranger may read it: public, published by now.
+      const article = await readable(target, tables.articles, now())
+        .where(ref('id'), '=', articleId as never)
+        .limit(1)
+        .executeTakeFirst();
+      if (article === undefined) return null;
+      return { fileId, table: holder.table, label: pkLabel(holder.table, pk) };
     },
 
     async sweep(target) {
