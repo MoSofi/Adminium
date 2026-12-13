@@ -200,6 +200,21 @@ describe.each(META_ENGINES)('inbound core — $name', (engine) => {
     expect(await core.waitingFrom(SUBJECT, [candidate('a').kind])).toBe(false);
   });
 
+  only("says whether a person's older event is still to be acted on: theirs alone, on the channel, oldest first", async () => {
+    await accept([candidate('late', { occurredAt: T0 - 100 }), candidate('early', { occurredAt: T0 - 5000 }), candidate('other', { occurredAt: T0 - 9000, subject: 'mailto:jonas@lumen.example' })]);
+    const idOf = async (providerId: string) => {
+      const rows = (await db().selectFrom('adminium_inbound_events').select(['id', 'occurredAt']).execute()) as { id: string; occurredAt: unknown }[];
+      return rows.find((row) => Number(row.occurredAt) === (providerId === 'late' ? T0 - 100 : providerId === 'early' ? T0 - 5000 : T0 - 9000))!.id;
+    };
+    const [late, early, other] = [await idOf('late'), await idOf('early'), await idOf('other')];
+    expect(await core.earlierWaiting(late)).toBe(true);
+    expect(await core.earlierWaiting(early)).toBe(false);
+    expect(await core.earlierWaiting(other)).toBe(false);
+    await toTheEnd(core, early);
+    expect(await core.earlierWaiting(late)).toBe(false);
+    expect(await core.earlierWaiting('ine_none')).toBe(false);
+  });
+
   only('queues the job, and a queue that fails does not lose the stored event', async () => {
     await accept([candidate('a')]);
     expect(queued).toHaveLength(1);

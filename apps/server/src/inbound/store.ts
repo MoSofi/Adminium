@@ -78,6 +78,12 @@ export interface InboundEventStore {
   byProviderIds(channel: string, account: string, digests: readonly string[]): Promise<InboundEventHead | null>;
   /** Whether an event of these kinds from this person is waiting or running. A failed one is {@link InboundEventStore.failedFrom}'s. */
   anyWaiting(hashes: readonly AddressHash[], kinds: readonly string[]): Promise<boolean>;
+  /**
+   * Whether an event of the same channel from the same person, sent before
+   * this one (by the provider's time, else by when it was stored), is still
+   * waiting or running: a person's older mail is acted on first.
+   */
+  earlierWaiting(id: string): Promise<boolean>;
   /** This person's failed events of these kinds that still hold their body, oldest first, at most `limit`. */
   failedFrom(hashes: readonly AddressHash[], kinds: readonly string[], limit: number): Promise<InboundSummarySource[]>;
   /** What a summary of these failed events reads, by id: never a body kept as bytes or in a file. */
@@ -216,6 +222,31 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         .where('state', 'in', ['pending', 'working'])
         .where('kind', 'in', [...kinds])
         .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    async earlierWaiting(id) {
+      const self = await db.selectFrom(TABLE).select(['channel', 'subjectHash', 'keyVersion', 'occurredAt', 'receivedAt']).where('id', '=', id).executeTakeFirst();
+      if (self === undefined || self.subjectHash === null || self.keyVersion === null) return false;
+      const at = Number(self.occurredAt ?? self.receivedAt);
+      const row = await db
+        .selectFrom(TABLE)
+        .select('id')
+        .where('channel', '=', self.channel)
+        .where('subjectHash', '=', self.subjectHash)
+        .where('keyVersion', '=', self.keyVersion)
+        .where('state', 'in', ['pending', 'working'])
+        .where('id', '!=', id)
+        .where((eb) =>
+          eb.or([
+            eb.and([eb('occurredAt', 'is not', null), eb('occurredAt', '<', at)]),
+            eb.and([eb('occurredAt', 'is', null), eb('receivedAt', '<', at)]),
+            // Sent the same moment: the one stored first goes first.
+            eb.and([eb(eb.fn.coalesce('occurredAt', 'receivedAt'), '=', at), eb('id', '<', id)]),
+          ]),
+        )
         .limit(1)
         .executeTakeFirst();
       return row !== undefined;
