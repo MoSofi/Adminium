@@ -76,6 +76,8 @@ export interface DeskIntakeInput {
 /** The desk's own writer of received mail: one transaction per mail, safe to run twice (its rows hold the event id unique). */
 export interface DeskIntake {
   take(input: DeskIntakeInput): Promise<InboundHandled>;
+  /** A ticket's address was confirmed by its link: a guest's request becomes work now. */
+  confirmed?(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void>;
 }
 
 export interface DeskMailHandlerDeps {

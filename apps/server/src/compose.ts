@@ -132,7 +132,7 @@ import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
-import { createDeskIntake } from './desk/intake.js';
+import { createDeskIntake, DESK_UNCONFIRMED_JOB } from './desk/intake.js';
 import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
@@ -2402,6 +2402,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
   });
   deskMail.joinIntake(deskIntake);
+  // The guests' requests nobody confirmed in time closed, on every desk, a quarter of an hour at a time: a timed move
+  // cannot do it, since only the desk writes a ticket.
+  jobs.registry.registerJobHandler(
+    DESK_UNCONFIRMED_JOB,
+    z.object({}).strict(),
+    async () => {
+      let closed = 0;
+      for (const reader of await deskReaders()) {
+        const target = await deskMail.target(reader.key);
+        if (target !== null) closed += await deskIntake.closeUnconfirmed(target, Date.now());
+      }
+      return { closed };
+    },
+    { internal: true },
+  );
+  jobs.scheduler.registerSchedule(DESK_UNCONFIRMED_JOB, '*/15 * * * *', () => jobs.enqueue({ kind: DESK_UNCONFIRMED_JOB, payload: {}, dedupeKey: DESK_UNCONFIRMED_JOB, maxAttempts: 1 }), { jitterMs: 30_000 });
   // A person who leaves hands their open tickets back to their team, on every desk.
   app.decorate('deskHandBack', async (userId: string, at: number) => {
     for (const reader of await deskReaders()) {

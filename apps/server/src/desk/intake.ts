@@ -21,9 +21,11 @@
  *               resolution clocks start
  *
  * A request whose address waits on a confirm press (a web form's guest) opens
- * a ticket that is no one's work yet (D26): no clock runs and no person is
+ * a ticket that is no one's work yet: no clock runs and no person is
  * picked until the address is confirmed ({@link DeskIntakeVerb.confirmed}),
- * and it closes on its own after the desk's `unconfirmed_days`.
+ * and it closes on its own after the desk's `unconfirmed_days`
+ * ({@link DeskIntakeVerb.closeUnconfirmed}, the desk's own sweep: a timed
+ * move is refused on a desk table).
  *
  * Each request holds its names before its transaction (MySQL takes a named
  * lock outside one): the ticket it joins, the sender (two mails from one
@@ -57,6 +59,8 @@ import { nextPersonOf, routeOf, teamLock } from './routing.js';
 import { customerStateOf, moveTicketState, solvedAtOf, startRounds } from './state.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The sweep that closes the guests' requests nobody confirmed in time. */
+export const DESK_UNCONFIRMED_JOB = 'desk.unconfirmed-close';
 /** The reopen window and the unconfirmed close, when the desk's settings row says none. */
 const REOPEN_DAYS = 7;
 const UNCONFIRMED_DAYS = 14;
@@ -117,6 +121,12 @@ export interface DeskIntakeVerb extends DeskIntake {
    * with somebody who will never answer it. Answers how many.
    */
   handBack(target: DeskTarget, userId: string, at: number): Promise<number>;
+  /**
+   * The guests' requests nobody confirmed in time closed: each one whose
+   * `unconfirmed_until` has come, with a line of history. It stays findable
+   * under "Waiting to confirm" and is left out of the desk's figures. Answers how many.
+   */
+  closeUnconfirmed(target: DeskTarget, at: number): Promise<number>;
 }
 
 const placeOf = (target: DeskTarget, db = target.db): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db, dialect: target.dialect });
@@ -394,6 +404,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     const changes: DeskTicketChange[] = [];
     let written: { fileId: string; row: Row }[] = [];
     let acknowledged: string | null = null;
+    let becameWork: string | null = null;
     try {
       const outcome = await withNamedLocks(desk, locks, async (db): Promise<'already' | 'held' | 'done'> => {
         const place = placeOf(desk, db);
@@ -431,6 +442,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           }
           await rows.update('tickets', act.ticket, values);
           if (act.confirms) {
+            if (textOf(before['unconfirmed_until']) !== null) becameWork = act.ticket;
             await history(rows, act.ticket, 'confirmed', { by: 'reply' }, at);
             if (reading.from !== null && input.keys.from !== null) await customerFor(rows, { address: reading.from, addressKey: input.keys.from, name: reading.fromName, confirmed: true, at });
           }
@@ -485,6 +497,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     }
     await announce(changes);
     if (acknowledged !== null) await sendAcknowledgement(desk, acknowledged, at);
+    // A guest's reply proved the address: their request is somebody's work from now, as a press of the link makes it.
+    if (becameWork !== null) await confirmed(desk, becameWork, at);
     return { outcome: 'processed' };
   }
 
@@ -642,9 +656,48 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     return handed;
   }
 
+  async function closeUnconfirmed(target: DeskTarget, at: number): Promise<number> {
+    const { db } = target;
+    const ref = (column: string) => db.dynamic.ref(column);
+    const outside = deskDoorRows(placeOf(target));
+    const due = outside.instant('tickets', 'unconfirmed_until', at);
+    let closed = 0;
+    for (;;) {
+      const page = (await db
+        .selectFrom(target.tickets.id as never)
+        .select(ref('id') as never)
+        .where(ref('address_state'), '=', 'pending' as never)
+        .where(ref('unconfirmed_until'), '<=', due as never)
+        .where(ref('state'), 'in', ['new', 'solved'] as never)
+        .orderBy(ref('id'))
+        .limit(200)
+        .execute()) as Row[];
+      if (page.length === 0) break;
+      const before = closed;
+      for (const found of page) {
+        const id = String(found['id']);
+        const changes: DeskTicketChange[] = [];
+        await withNamedLocks(target, [ticketLock(target.connectionId, id)], async (trx) => {
+          const place = placeOf(target, trx);
+          const ticket = await deskDoorRows(place).byId('tickets', id);
+          // Confirmed, or moved, meanwhile: theirs to keep.
+          if (ticket === null || ticket['address_state'] !== 'pending' || !['new', 'solved'].includes(String(ticket['state']))) return;
+          const moved = await moveTicketState(place, id, 'closed', { by: null, why: 'unconfirmed', at });
+          if (moved.moved) changes.push({ target, action: 'update', before: moved.before, after: moved.after, verb: 'unconfirmed' });
+        });
+        closed += changes.length;
+        await announce(changes);
+      }
+      // A page that closed nothing will close nothing read again.
+      if (closed === before) break;
+    }
+    return closed;
+  }
+
   return {
     take: takeMail,
     handBack,
+    closeUnconfirmed,
     form,
     confirmed,
   };

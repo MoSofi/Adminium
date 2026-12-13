@@ -9,7 +9,7 @@
  *
  * Every mail here is written for the test, in the shapes real mail comes in.
  */
-import { usersRepo } from '@adminium/meta';
+import { publicKeysRepo, publicScopesRepo, usersRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -85,6 +85,7 @@ for (const [dialect, available] of LEGS) {
     const agents: Record<string, number> = {};
     let team = 0;
     let urgentTag = 0;
+    let keyId = '';
     const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
     const time = (ms: number): string => (dialect === 'mysql' ? new Date(ms).toISOString().slice(0, 19).replace('T', ' ') : new Date(ms).toISOString());
     const rows = (ref: string, where = '1 = 1'): Promise<Record<string, unknown>[]> => s.rows(`SELECT * FROM ${real(ref)} WHERE ${where} ORDER BY id`);
@@ -127,6 +128,8 @@ for (const [dialect, available] of LEGS) {
       });
       mail.joinIntake(intake);
       desk = { ...(await mail.target(reader))!, key: reader };
+      const scope = await publicScopesRepo(s.meta).create({ connectionId: s.connectionId, side: 'customer', name: 'help', timezone: 'Europe/Berlin', document: '{}' });
+      keyId = (await publicKeysRepo(s.meta).create({ name: 'help', prefix: 'adm_pub_deskintake', tokenHash: 'adm_pub_deskintake'.padEnd(64, 'h'), tokenEncrypted: 'sealed', scopeId: scope.id, side: 'customer' })).id;
 
       // The desk's own rows: one team of three, an inbox at the support address, targets, and two rules.
       team = await insert('teams', { name: 'Kettles' });
@@ -303,6 +306,32 @@ for (const [dialect, available] of LEGS) {
       expect(confirmed['customer_id']).not.toBeNull();
       expect(confirmed['assignee_id']).not.toBeNull();
       expect((await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).map((row) => row['name']).sort()).toEqual(['first', 'resolution']);
+    });
+
+    it("a press of the guest's confirm link makes their request somebody's work", async () => {
+      const done = await intake.form(desk, { subject: 'Pressed', body: 'Please look.', name: 'Rui', email: 'rui@guest.example', retryKey: 'form-press' });
+      const token = await mail.links.startConfirm(desk, { keyId, ticketId: done.ticketId, at: clock });
+      expect(await mail.links.takeConfirm(mail.target, { keyId, token: token!, at: clock + 1 })).toBe('confirmed');
+      const ticket = await one('tickets', done.ticketId);
+      expect(ticket).toMatchObject({ address_state: 'confirmed', unconfirmed_until: null });
+      expect(ticket['assignee_id']).not.toBeNull();
+      expect((await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).length).toBe(2);
+    });
+
+    it('the sweep closes a guest request nobody confirmed in time, and leaves a confirmed one', async () => {
+      const waiting = await intake.form(desk, { subject: 'Never pressed', body: 'Hello?', name: null, email: 'nobody@guest.example', retryKey: 'form-never' });
+      const pressed = await intake.form(desk, { subject: 'Pressed in time', body: 'Hello!', name: null, email: 'somebody@guest.example', retryKey: 'form-in-time' });
+      await intake.confirmed(desk, pressed.ticketId, clock);
+      expect(await intake.closeUnconfirmed(desk, clock + DAY)).toBe(0);
+      expect(await intake.closeUnconfirmed(desk, clock + 15 * DAY)).toBeGreaterThanOrEqual(1);
+      const closed = await one('tickets', waiting.ticketId);
+      expect(closed['state']).toBe('closed');
+      // Still marked as never confirmed: left out of the desk's figures.
+      expect(closed['unconfirmed_until']).not.toBeNull();
+      expect((await one('tickets', pressed.ticketId))['state']).toBe('new');
+      const line = (await rows('ticket_events', `ticket_id = '${waiting.ticketId}' AND kind = 'state'`)).at(-1)!;
+      expect(JSON.stringify(line['data'])).toContain('unconfirmed');
+      expect(await intake.closeUnconfirmed(desk, clock + 16 * DAY)).toBe(0);
     });
 
     it('a form the desk has switched off takes nothing', async () => {

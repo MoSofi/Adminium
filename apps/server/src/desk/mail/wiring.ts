@@ -96,6 +96,7 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
     meta: deps.meta,
     addressSecret: deps.addressSecret,
     ownAddress,
+    afterConfirm: () => (intake?.confirmed === undefined ? null : (desk, ticketId, at) => intake!.confirmed!(desk, ticketId, at)),
     seal: { seal: (value) => sealPointer(crypto, value), open: (sealed) => { const value = openPointer(crypto, sealed); return typeof value === 'string' ? value : null; } },
   });
 

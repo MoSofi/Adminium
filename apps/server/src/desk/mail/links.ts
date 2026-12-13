@@ -52,6 +52,8 @@ export interface DeskLinkDeps {
   seal: DeskLinkSeal;
   /** Our own addresses: never proved as a customer's. */
   ownAddress(address: string): Promise<boolean>;
+  /** What a press that proved an address sets going once it is in: a guest's request becomes work (the intake). */
+  afterConfirm?: (() => ((target: DeskTarget & { key: string }, ticketId: string, at: number) => Promise<void>) | null) | undefined;
 }
 
 /** One-way, for a challenge's `subject`: which ticket's confirm links a rotation takes back. */
@@ -152,7 +154,7 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
       const [deskKey, ticketId] = place as [string, string];
       const target = await targetOf(deskKey);
       if (target === null) return 'expired';
-      return withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+      const outcome = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
         const rows = deskMailRows({ ...target, db });
         const ticket = await rows.ticket(ticketId);
         // The address changed since: this link proves an address the ticket no longer has.
@@ -164,6 +166,9 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
         await rows.event({ ticketId: ticket.id, kind: 'confirmed', data: { by: 'confirm-link' }, at });
         return 'confirmed' as const;
       });
+      // Proved: a request that waited on the press is somebody's work from now. The press is done whatever this does.
+      if (outcome === 'confirmed') await deps.afterConfirm?.()?.({ ...target, key: deskKey }, ticketId, at).catch(() => undefined);
+      return outcome;
     },
 
     async stampLinkExpiry(target, ticketId, sentAt) {
