@@ -1667,6 +1667,10 @@ export default {
         "title": "Désactivé",
         "body": "Le rapport des absences par équipe est désactivé. Il peut être activé dans les Paramètres."
       },
+      "personOff": {
+        "title": "Réservé à l’équipe",
+        "body": "Ce chiffre porterait sur une seule personne. Le support garde ses chiffres par équipe tant que « {name} » est désactivé."
+      },
       "tooNew": {
         "title": "Mettez à jour pour voir ce chiffre",
         "body": "Ce chiffre a été enregistré par une version plus récente d’Adminium. Rechargez la page ; si ce message reste, le serveur doit être mis à jour."

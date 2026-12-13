@@ -67819,6 +67819,14 @@
     "srcHash": "7c0253459927",
     "status": "mt"
   },
+  "ui.widgets.system.personOff.body": {
+    "status": "mt",
+    "srcHash": "922505b2c565"
+  },
+  "ui.widgets.system.personOff.title": {
+    "status": "mt",
+    "srcHash": "b6aa9c2a605f"
+  },
   "ui.widgets.system.progressLogConsole.a11yLabel": {
     "srcHash": "5e64cd54cb7f",
     "status": "mt"

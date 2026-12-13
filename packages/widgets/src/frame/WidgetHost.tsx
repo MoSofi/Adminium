@@ -201,13 +201,16 @@ export function WidgetHost({
   const wholeOnly = refusal === 'TEAM_FIGURE_WHOLE_ONLY';
   // The leave figure by team, while the install has the absence-by-team report switched off: a setting, no failure either.
   const switchedOff = refusal === 'LEAVE_TEAM_REPORT_OFF';
+  // A figure that would split a desk's work by person, while the desk keeps its figures to teams: a setting, named.
+  const personOff = refusal === 'DESK_PER_PERSON_OFF';
+  const personSwitch = personOff ? (data.error as { details?: { switch?: unknown } } | null | undefined)?.details?.switch : undefined;
   // A figure a newer version saved (a word this build does not know): no failure, an update to make.
   const tooNew = refusal === 'DESCRIPTOR_TOO_NEW';
   const state: WidgetFrameState = missing
     ? 'loaded'
     : data.status === 'loading'
       ? 'skeleton'
-      : wholeOnly || switchedOff || tooNew
+      : wholeOnly || switchedOff || personOff || tooNew
         ? 'empty'
         : data.status === 'error'
         ? 'error'
@@ -426,7 +429,12 @@ export function WidgetHost({
                 title: t('ui:widgets.system.switchedOff.title', 'Switched off'),
                 body: t('ui:widgets.system.switchedOff.body', 'The absence by team report is switched off. It can be switched on in Settings.'),
               }
-            : tooNew
+            : personOff
+              ? {
+                  title: t('ui:widgets.system.personOff.title', 'Kept to the team'),
+                  body: t('ui:widgets.system.personOff.body', 'This figure would be about one person. The desk keeps its figures to teams while “{name}” is off.', { name: typeof personSwitch === 'string' ? personSwitch : '' }),
+                }
+              : tooNew
               ? {
                   title: t('ui:widgets.system.tooNew.title', 'Update to see this figure'),
                   body: t('ui:widgets.system.tooNew.body', 'This figure was saved by a newer version of Adminium. Reload the page; if it stays, the server needs an update.'),

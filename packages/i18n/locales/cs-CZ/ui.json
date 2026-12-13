@@ -1657,6 +1657,10 @@
         "title": "Vypnuto",
         "body": "Přehled nepřítomnosti podle týmů je vypnutý. Zapnout ho lze v Nastavení."
       },
+      "personOff": {
+        "title": "Jen za tým",
+        "body": "Toto číslo by se týkalo jednoho člověka. Helpdesk ukazuje čísla jen za týmy, dokud je „{name}“ vypnuto."
+      },
       "tooNew": {
         "title": "Pro zobrazení tohoto údaje je potřeba aktualizace",
         "body": "Tento údaj uložila novější verze Adminia. Načtěte stránku znovu; pokud zpráva zůstane, server potřebuje aktualizaci."
