@@ -12491,6 +12491,707 @@
         }
       }
     },
+    "/api/v1/desk/{connectionId}/{table}/queue": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "in": "query",
+            "name": "view",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "now": {
+                          "type": "string"
+                        },
+                        "view": {
+                          "type": "string"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "band": {
+                                "type": "string",
+                                "enum": [
+                                  "missed",
+                                  "at_risk",
+                                  "ok",
+                                  "paused"
+                                ]
+                              },
+                              "dueAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "row": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "band",
+                              "dueAt",
+                              "row"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "all": {
+                              "type": "number"
+                            },
+                            "mine": {
+                              "type": "number"
+                            },
+                            "unassigned": {
+                              "type": "number"
+                            },
+                            "at_risk": {
+                              "type": "number"
+                            },
+                            "missed": {
+                              "type": "number"
+                            },
+                            "unconfirmed": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "all",
+                            "mine",
+                            "unassigned",
+                            "at_risk",
+                            "missed",
+                            "unconfirmed"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "now",
+                        "view",
+                        "lines",
+                        "next",
+                        "counts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desk/{connectionId}/{table}/reports": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "figures": {
+                          "type": "object",
+                          "properties": {
+                            "created": {
+                              "type": "number"
+                            },
+                            "solved": {
+                              "type": "number"
+                            },
+                            "firstReply": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "met": {
+                                  "type": "number"
+                                },
+                                "metPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "medianMinutes": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "met",
+                                "metPct",
+                                "medianMinutes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "nextReply": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "met": {
+                                  "type": "number"
+                                },
+                                "metPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "medianMinutes": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "met",
+                                "metPct",
+                                "medianMinutes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "resolution": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "number"
+                                },
+                                "met": {
+                                  "type": "number"
+                                },
+                                "metPct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "medianMinutes": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "met",
+                                "metPct",
+                                "medianMinutes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "dataProtection": {
+                              "type": "object",
+                              "properties": {
+                                "answered": {
+                                  "type": "number"
+                                },
+                                "met": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "answered",
+                                "met"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "targetsMet": {
+                              "type": "object",
+                              "properties": {
+                                "met": {
+                                  "type": "number"
+                                },
+                                "of": {
+                                  "type": "number"
+                                },
+                                "pct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "met",
+                                "of",
+                                "pct"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "rating": {
+                              "type": "object",
+                              "properties": {
+                                "answers": {
+                                  "type": "number"
+                                },
+                                "shown": {
+                                  "type": "boolean"
+                                },
+                                "pct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "answers",
+                                "shown",
+                                "pct"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "created",
+                            "solved",
+                            "firstReply",
+                            "nextReply",
+                            "resolution",
+                            "dataProtection",
+                            "targetsMet",
+                            "rating"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "weeks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              },
+                              "created": {
+                                "type": "number"
+                              },
+                              "solved": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "created",
+                              "solved"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "byTopic": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "topic": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "topic",
+                              "name",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "byTeam": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "created": {
+                                "type": "number"
+                              },
+                              "solved": {
+                                "type": "number"
+                              },
+                              "firstReply": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "met": {
+                                    "type": "number"
+                                  },
+                                  "metPct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "medianMinutes": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "met",
+                                  "metPct",
+                                  "medianMinutes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "nextReply": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "met": {
+                                    "type": "number"
+                                  },
+                                  "metPct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "medianMinutes": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "met",
+                                  "metPct",
+                                  "medianMinutes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "resolution": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "met": {
+                                    "type": "number"
+                                  },
+                                  "metPct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "medianMinutes": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "count",
+                                  "met",
+                                  "metPct",
+                                  "medianMinutes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "dataProtection": {
+                                "type": "object",
+                                "properties": {
+                                  "answered": {
+                                    "type": "number"
+                                  },
+                                  "met": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "answered",
+                                  "met"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "targetsMet": {
+                                "type": "object",
+                                "properties": {
+                                  "met": {
+                                    "type": "number"
+                                  },
+                                  "of": {
+                                    "type": "number"
+                                  },
+                                  "pct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "met",
+                                  "of",
+                                  "pct"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "rating": {
+                                "type": "object",
+                                "properties": {
+                                  "answers": {
+                                    "type": "number"
+                                  },
+                                  "shown": {
+                                    "type": "boolean"
+                                  },
+                                  "pct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "answers",
+                                  "shown",
+                                  "pct"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "team": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "created",
+                              "solved",
+                              "firstReply",
+                              "nextReply",
+                              "resolution",
+                              "dataProtection",
+                              "targetsMet",
+                              "rating",
+                              "team",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "teamsWithheld": {
+                          "type": "number"
+                        },
+                        "describesIndividuals": {
+                          "type": "boolean"
+                        },
+                        "workload": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "agent": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "open": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "agent",
+                                  "name",
+                                  "open"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "figures",
+                        "weeks",
+                        "byTopic",
+                        "byTeam",
+                        "teamsWithheld",
+                        "describesIndividuals",
+                        "workload"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meta/placement": {
       "get": {
         "responses": {
@@ -119658,6 +120359,7 @@
                           "booking-occupancy",
                           "calendar-connections",
                           "leave-figures",
+                          "desk-figures",
                           "visitor-figures",
                           "cohort",
                           "funnel",
@@ -120477,6 +121179,59 @@
                         ],
                         "additionalProperties": false
                       },
+                      "desk": {
+                        "type": "object",
+                        "properties": {
+                          "figure": {
+                            "type": "string",
+                            "enum": [
+                              "tiles",
+                              "weeks",
+                              "topics",
+                              "needs-you"
+                            ]
+                          },
+                          "days": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "enum": [
+                                  7
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  30
+                                ]
+                              },
+                              {
+                                "type": "number",
+                                "enum": [
+                                  90
+                                ]
+                              }
+                            ]
+                          },
+                          "metric": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "atRisk",
+                              "missed",
+                              "created",
+                              "solved",
+                              "firstReplyMedian",
+                              "targetsMet",
+                              "rating"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "figure"
+                        ],
+                        "additionalProperties": false
+                      },
                       "team": {
                         "type": "object",
                         "propertyNames": {
@@ -120737,6 +121492,7 @@
                                 "booking-occupancy",
                                 "calendar-connections",
                                 "leave-figures",
+                                "desk-figures",
                                 "visitor-figures",
                                 "cohort",
                                 "funnel",
@@ -121549,6 +122305,59 @@
                                     "column"
                                   ],
                                   "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "figure"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "desk": {
+                              "type": "object",
+                              "properties": {
+                                "figure": {
+                                  "type": "string",
+                                  "enum": [
+                                    "tiles",
+                                    "weeks",
+                                    "topics",
+                                    "needs-you"
+                                  ]
+                                },
+                                "days": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        7
+                                      ]
+                                    },
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        30
+                                      ]
+                                    },
+                                    {
+                                      "type": "number",
+                                      "enum": [
+                                        90
+                                      ]
+                                    }
+                                  ]
+                                },
+                                "metric": {
+                                  "type": "string",
+                                  "enum": [
+                                    "open",
+                                    "atRisk",
+                                    "missed",
+                                    "created",
+                                    "solved",
+                                    "firstReplyMedian",
+                                    "targetsMet",
+                                    "rating"
+                                  ]
                                 }
                               },
                               "required": [
