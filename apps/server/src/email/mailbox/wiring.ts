@@ -2,7 +2,8 @@
 /**
  * Mailboxes, put together once for `compose.ts`: the store, the poller joined
  * to the mail channel as its `imap`, `graph` and `gmail` sources, the
- * Microsoft and Google sign-in, the alerts and the routes.
+ * Microsoft and Google sign-in, the alerts and the routes; and the sign-in
+ * the server's own mail can go out through (`send-grant.ts`).
  *
  * Building it does nothing outward: with no mailbox saved, the channel's
  * schedule queues nothing and no connection is opened.
@@ -20,6 +21,7 @@ import type { ImapNet } from './imap-client.js';
 import { createMailboxPoller, type MailboxPoller } from './poll.js';
 import { mailboxCallbackRoutes, mailboxRoutes } from './routes.js';
 import { createMailboxService, type MailboxService } from './service.js';
+import { createMailSendGrant, type MailSendGrant } from './send-grant.js';
 import { createMailboxSignIn, type MailboxSignIn } from './sign-in.js';
 import { createMailboxStore, type MailboxStore } from './store.js';
 import type { MailboxTestDeps } from './test-mail.js';
@@ -53,6 +55,8 @@ export interface MailboxWiring {
   poller: MailboxPoller;
   service: MailboxService;
   signIn: MailboxSignIn;
+  /** The sign-in mail goes out through, when `email.smtp` says so. */
+  sendGrant: MailSendGrant;
   routes(): ReturnType<typeof mailboxRoutes>;
   /** The provider's return address, which reads no session: registered apart. */
   callbackRoutes(): ReturnType<typeof mailboxCallbackRoutes>;
@@ -63,7 +67,19 @@ export function createMailboxWiring(deps: MailboxWiringDeps): MailboxWiring {
   const alert = createMailboxAlerts({ meta: deps.meta, manageGrant: deps.manageGrant, hub: deps.hub, logger: deps.logger, now: deps.now });
   const endpoints = deps.endpoints ?? MAILBOX_ENDPOINTS;
   const fetch = deps.fetch ?? fetchApi;
-  const signIn = createMailboxSignIn({ meta: deps.meta, store, secret: deps.secret, publicOrigin: deps.publicOrigin ?? (async () => null), endpoints, fetch, now: deps.now });
+  let sendGrant: MailSendGrant | null = null;
+  const signIn = createMailboxSignIn({
+    meta: deps.meta,
+    store,
+    secret: deps.secret,
+    publicOrigin: deps.publicOrigin ?? (async () => null),
+    endpoints,
+    fetch,
+    now: deps.now,
+    onSendGrant: (grant, by) => sendGrant!.save(grant, by),
+  });
+  sendGrant = createMailSendGrant({ meta: deps.meta, secret: deps.secret, endpoints, fetch, app: signIn.app, manageGrant: deps.manageGrant, hub: deps.hub, logger: deps.logger, now: deps.now });
+  const grant = sendGrant;
   const api = { context: signIn.contextFor, reader: (kind: 'microsoft' | 'google') => readerFor(kind, fetch, endpoints), sweep: signIn.sweep };
   const poller = createMailboxPoller({
     meta: deps.meta,
@@ -98,7 +114,8 @@ export function createMailboxWiring(deps: MailboxWiringDeps): MailboxWiring {
     poller,
     service,
     signIn,
-    routes: () => mailboxRoutes({ service, signIn, manageGrant: deps.manageGrant }),
+    sendGrant: grant,
+    routes: () => mailboxRoutes({ service, signIn, sendGrant: grant, networkFeatures: deps.networkFeatures, manageGrant: deps.manageGrant }),
     callbackRoutes: () => mailboxCallbackRoutes({ signIn }),
   };
 }

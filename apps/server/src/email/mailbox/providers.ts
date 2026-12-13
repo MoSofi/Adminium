@@ -4,11 +4,13 @@
  * provider, the permissions asked for, the sign-in page's address, the token
  * calls, and who signed in.
  *
- * ─── Read only ──────────────────────────────────────────────────────────────
- * The only mail permissions asked for read: Graph `Mail.Read` (`Mail.Read.Shared`
+ * ─── Read only, or send only ────────────────────────────────────────────────
+ * A mailbox's sign-in asks only to read: Graph `Mail.Read` (`Mail.Read.Shared`
  * only for a shared mailbox) and Gmail `gmail.readonly`. A stolen token can't
- * send, move or delete. A sign-in that comes back without the mail permission
- * (Google lets a person untick it) connects nothing.
+ * send, move or delete. The server's own mail going out is a sign-in of its
+ * own, asking only to send: Graph `Mail.Send`, Gmail `gmail.send`. Neither
+ * token can do the other's work. A sign-in that comes back without the mail
+ * permission (Google lets a person untick it) connects nothing.
  *
  * ─── Each owner's own app ───────────────────────────────────────────────────
  * Adminium registers no app at either provider and hosts nothing: the owner
@@ -46,16 +48,22 @@ export interface MailboxApp {
 
 const GRAPH = 'https://graph.microsoft.com/';
 const GMAIL_READONLY = 'https://www.googleapis.com/auth/gmail.readonly';
+const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
 
-/** The permissions a sign-in asks for. */
-export function scopesFor(provider: MailboxProvider, shared: boolean): string[] {
-  if (provider === 'google') return ['openid', 'email', GMAIL_READONLY];
-  return ['openid', 'offline_access', `${GRAPH}User.Read`, `${GRAPH}${shared ? 'Mail.Read.Shared' : 'Mail.Read'}`];
+/** What a sign-in is for: reading a mailbox, or sending the server's own mail. */
+export const SIGN_IN_PURPOSES = ['read', 'send'] as const;
+export type SignInPurpose = (typeof SIGN_IN_PURPOSES)[number];
+
+/** The one permission without which nothing is read, or sent. */
+function mailScopeOf(provider: MailboxProvider, shared: boolean, purpose: SignInPurpose): string {
+  if (purpose === 'send') return provider === 'google' ? GMAIL_SEND : `${GRAPH}Mail.Send`;
+  return provider === 'google' ? GMAIL_READONLY : `${GRAPH}${shared ? 'Mail.Read.Shared' : 'Mail.Read'}`;
 }
 
-/** The one permission without which nothing is read. */
-function mailScopeOf(provider: MailboxProvider, shared: boolean): string {
-  return provider === 'google' ? GMAIL_READONLY : `${GRAPH}${shared ? 'Mail.Read.Shared' : 'Mail.Read'}`;
+/** The permissions a sign-in asks for. */
+export function scopesFor(provider: MailboxProvider, shared: boolean, purpose: SignInPurpose = 'read'): string[] {
+  if (provider === 'google') return ['openid', 'email', mailScopeOf(provider, shared, purpose)];
+  return ['openid', 'offline_access', `${GRAPH}User.Read`, mailScopeOf(provider, shared, purpose)];
 }
 
 /** A scope as a provider may echo it: lower case, and the last part of a full address. */
@@ -65,10 +73,10 @@ function scopeWord(scope: string): string {
 }
 
 /** Whether a grant carries the mail permission. A reply that names no scopes means "what was asked" (RFC 6749). */
-export function grantReads(provider: MailboxProvider, shared: boolean, granted: string | null): boolean {
+export function grantCarries(provider: MailboxProvider, shared: boolean, granted: string | null, purpose: SignInPurpose = 'read'): boolean {
   if (granted === null) return true;
   const words = new Set(granted.split(/\s+/).filter(Boolean).map(scopeWord));
-  return words.has(scopeWord(mailScopeOf(provider, shared)));
+  return words.has(scopeWord(mailScopeOf(provider, shared, purpose)));
 }
 
 /** The Microsoft directory a sign-in goes through. */
@@ -93,13 +101,13 @@ export function pkcePair(): { verifier: string; challenge: string } {
 export function authorizeUrlOf(
   app: MailboxApp,
   endpoints: MailboxEndpoints,
-  input: { redirectUri: string; state: string; challenge: string; address: string; shared: boolean },
+  input: { redirectUri: string; state: string; challenge: string; address: string; shared: boolean; purpose?: SignInPurpose | undefined },
 ): string {
   const params = new URLSearchParams({
     client_id: app.clientId,
     response_type: 'code',
     redirect_uri: input.redirectUri,
-    scope: scopesFor(app.provider, input.shared).join(' '),
+    scope: scopesFor(app.provider, input.shared, input.purpose ?? 'read').join(' '),
     state: input.state,
     code_challenge: input.challenge,
     code_challenge_method: 'S256',
@@ -209,8 +217,13 @@ export interface SignedIn {
 
 const plainAddress = (value: unknown): string | null => (typeof value === 'string' && value.includes('@') && value.length <= 254 ? value.trim().toLowerCase() : null);
 
-/** Who signed in, asked of the provider with the new access token. Null when the answer does not say. */
-export async function whoSignedIn(fetchApi: ApiFetch, app: MailboxApp, endpoints: MailboxEndpoints, answer: TokenAnswer, deadline: number): Promise<SignedIn | null> {
+/**
+ * Who signed in, asked of the provider with the new access token. Null when
+ * the answer does not say. A Google grant to send cannot read the Gmail
+ * profile, so the address is the ID token's, and only when Google says it is
+ * verified.
+ */
+export async function whoSignedIn(fetchApi: ApiFetch, app: MailboxApp, endpoints: MailboxEndpoints, answer: TokenAnswer, deadline: number, purpose: SignInPurpose = 'read'): Promise<SignedIn | null> {
   if (app.provider === 'microsoft') {
     const response = await fetchApi(`${endpoints.graph}/v1.0/me?$select=id,mail,userPrincipalName`, { method: 'GET', headers: { authorization: `Bearer ${answer.access}` }, limit: TOKEN_LIMIT, deadline, step: 'sign-in' });
     if (response.status !== 200) throw failureOf(response, 'sign-in');
@@ -225,6 +238,10 @@ export async function whoSignedIn(fetchApi: ApiFetch, app: MailboxApp, endpoints
   if (claims === null || !(audience === app.clientId || (Array.isArray(audience) && audience.includes(app.clientId)))) return null;
   const subject = claims['sub'];
   if (typeof subject !== 'string' || subject.length === 0 || subject.length > 255) return null;
+  if (purpose === 'send') {
+    const address = claims['email_verified'] === true || claims['email_verified'] === 'true' ? plainAddress(claims['email']) : null;
+    return address === null ? null : { subject, address };
+  }
   const response = await fetchApi(`${endpoints.gmail}/gmail/v1/users/me/profile`, { method: 'GET', headers: { authorization: `Bearer ${answer.access}` }, limit: TOKEN_LIMIT, deadline, step: 'sign-in' });
   if (response.status !== 200) throw failureOf(response, 'sign-in');
   const address = plainAddress(jsonOf(response)?.['emailAddress']);

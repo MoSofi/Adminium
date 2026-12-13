@@ -37,6 +37,7 @@ import {
 } from '../src/email/mailbox/index.js';
 import { createInboundCore, inboundCatchUpSchedule, type InboundCore } from '../src/inbound/index.js';
 import { adminPasswordHash } from './auth-helpers.js';
+import { deskApp } from './helpers/desk-app.js';
 import { FAKE_CLIENTS, OAuthFake, type FakeAccount } from './helpers/oauth-fake.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
@@ -380,27 +381,6 @@ describe('the sign-in’s return address', () => {
     expect(callbackOf(null)).toEqual({ uri: null, problems: { microsoft: 'not-set', google: 'not-set' } });
   });
 });
-
-const idColumn = { ref: 'id', type: 'int', role: 'pk' };
-function deskApp(): Record<string, unknown> {
-  const en = (value: string) => ({ 'en-US': value });
-  return {
-    kind: 'app',
-    manifestVersion: 1,
-    key: 'desk',
-    name: 'Desk',
-    version: '0.1.0',
-    publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
-    description: { key: 'mft.desk.desc', fallback: 'A desk.' },
-    categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },
-    navGroups: [{ key: 'desk', label: en('Desk'), order: 1 }],
-    requiredSchema: { prefixed: true, tables: [{ ref: 'notes', keyField: 'name', columns: [idColumn, { ref: 'name', type: 'text', maxLength: 80 }] }] },
-    pages: [{ ref: 'desk-notes', template: 'page-crud', title: { key: 't.notes', fallback: 'Notes' }, nav: { group: 'desk', icon: 'list', order: 1 }, bindings: { rows: 'notes' } }],
-    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
-  };
-}
 
 describe('the whole server, with a Microsoft mailbox', () => {
   let s: WholeServer;

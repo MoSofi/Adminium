@@ -208,6 +208,7 @@ const NOT_NULL_SEALED: ReadonlySet<string> = new Set([
   'adminium_mailboxes.sealedSecret',
   'adminium_mailbox_apps.sealedSecret',
   'adminium_mailbox_sign_ins.verifierSealed',
+  'adminium_mail_send_grants.sealedTokens',
 ]);
 
 function bump(record: Record<string, number>, key: string, by = 1): void {

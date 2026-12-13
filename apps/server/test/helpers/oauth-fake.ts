@@ -11,6 +11,11 @@
  * for a forgotten delta link, 404 for a forgotten Gmail history id. Every
  * request is logged by method and path, never with its token, so a test can
  * prove nothing but reads was asked.
+ *
+ * And the two send calls the server's own mail goes out through: Graph
+ * `sendMail` (base64 MIME as `text/plain`, 202) and Gmail's upload
+ * `messages/send` (`message/rfc822`). Each takes only a token granted to send:
+ * a reading token is refused with 403, as the providers do.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -75,6 +80,8 @@ export class OAuthFake {
   accessLife = 3600;
   /** Every call to Graph or Gmail answers 401 until cleared (an ended access token). */
   refuseAccess = false;
+  /** Every message sent, as the provider took it. */
+  readonly sent: { provider: 'microsoft' | 'google'; account: string; mime: string }[] = [];
 
   async start(): Promise<this> {
     this.server = createServer((request, response) => {
@@ -208,6 +215,20 @@ export class OAuthFake {
       this.json(response, 200, { id: grant.account.subject, mail: me, userPrincipalName: me });
       return;
     }
+    if (path === '/v1.0/me/sendMail' && request.method === 'POST') {
+      if (!grant.scope.split(' ').some((one) => one.endsWith('Mail.Send'))) {
+        this.json(response, 403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } });
+        return;
+      }
+      if (request.headers['content-type'] !== 'text/plain') {
+        this.json(response, 400, { error: { code: 'ErrorMimeContentInvalidBase64String', message: 'Invalid base64 string for MIME content.' } });
+        return;
+      }
+      this.sent.push({ provider: 'microsoft', account: me, mime: Buffer.from(await this.body(request), 'base64').toString('utf8') });
+      response.writeHead(202);
+      response.end();
+      return;
+    }
     const match = /^\/v1\.0\/(me|users\/([^/]+))\/(.*)$/.exec(path);
     if (match === null) {
       this.json(response, 404, { error: { code: 'ResourceNotFound', message: 'no such path' } });
@@ -281,7 +302,21 @@ export class OAuthFake {
       return;
     }
     const me = grant.account.address;
+    if (path === '/upload/gmail/v1/users/me/messages/send' && request.method === 'POST') {
+      if (!grant.scope.split(' ').some((one) => one.endsWith('gmail.send')) || url.searchParams.get('uploadType') !== 'media') {
+        this.json(response, 403, { error: { code: 403, message: 'Request had insufficient authentication scopes.', status: 'PERMISSION_DENIED' } });
+        return;
+      }
+      this.sent.push({ provider: 'google', account: me, mime: await this.body(request) });
+      this.seq += 1;
+      this.json(response, 200, { id: `s${String(this.seq)}`, threadId: `s${String(this.seq)}`, labelIds: ['SENT'] });
+      return;
+    }
     if (path === '/gmail/v1/users/me/profile') {
+      if (grant.scope.split(' ').every((one) => !one.endsWith('gmail.readonly'))) {
+        this.json(response, 403, { error: { code: 403, message: 'Request had insufficient authentication scopes.', status: 'PERMISSION_DENIED' } });
+        return;
+      }
       this.json(response, 200, { emailAddress: me, historyId: String(this.seq) });
       return;
     }
@@ -335,7 +370,8 @@ export class OAuthFake {
     const path = url.pathname;
     if (request.method === 'POST' && /^\/ms-login\/[^/]+\/oauth2\/v2\.0\/token$/.test(path)) return this.token('microsoft', request, response);
     if (request.method === 'POST' && path === '/g-token/token') return this.token('google', request, response);
-    if (request.method !== 'GET') {
+    const sending = path === '/graph/v1.0/me/sendMail' || path === '/gmail/upload/gmail/v1/users/me/messages/send';
+    if (request.method !== 'GET' && !(request.method === 'POST' && sending)) {
       this.json(response, 405, { error: { code: 'MethodNotAllowed', message: 'read only' } });
       return;
     }

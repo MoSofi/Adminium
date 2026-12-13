@@ -122826,6 +122826,85 @@
                           ],
                           "additionalProperties": false
                         },
+                        "signIn": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "enum": [
+                                    "microsoft",
+                                    "google"
+                                  ]
+                                },
+                                "account": {
+                                  "type": "string"
+                                },
+                                "signInEndsAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "signed-out",
+                                        "app-refused",
+                                        "no-access"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "account",
+                                "signInEndsAt",
+                                "error",
+                                "errorAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signInApps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "microsoft",
+                              "google"
+                            ]
+                          }
+                        },
                         "relay": {
                           "anyOf": [
                             {
@@ -122957,6 +123036,8 @@
                         "maxAttachmentBytes",
                         "publicOrigin",
                         "locks",
+                        "signIn",
+                        "signInApps",
                         "relay"
                       ],
                       "additionalProperties": false
@@ -123225,6 +123306,85 @@
                           ],
                           "additionalProperties": false
                         },
+                        "signIn": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "enum": [
+                                    "microsoft",
+                                    "google"
+                                  ]
+                                },
+                                "account": {
+                                  "type": "string"
+                                },
+                                "signInEndsAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "signed-out",
+                                        "app-refused",
+                                        "no-access"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "account",
+                                "signInEndsAt",
+                                "error",
+                                "errorAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signInApps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "microsoft",
+                              "google"
+                            ]
+                          }
+                        },
                         "relay": {
                           "anyOf": [
                             {
@@ -123356,6 +123516,8 @@
                         "maxAttachmentBytes",
                         "publicOrigin",
                         "locks",
+                        "signIn",
+                        "signInApps",
                         "relay"
                       ],
                       "additionalProperties": false
@@ -142630,6 +142792,167 @@
       }
     },
     "/api/v1/mailboxes/sign-in/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "waiting",
+                            "ended"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "connected",
+                                "signed-in-again",
+                                "other-account",
+                                "another-account",
+                                "no-access",
+                                "missing-permission",
+                                "declined",
+                                "app-refused",
+                                "already-connected",
+                                "expired",
+                                "failed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedInAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mailboxId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "signInEndsAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "outcome",
+                        "signedInAs",
+                        "mailboxId",
+                        "signInEndsAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/email/sign-in": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "microsoft",
+                      "google"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "authorizeUrl": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "authorizeUrl"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/email/sign-in/{id}": {
       "get": {
         "parameters": [
           {

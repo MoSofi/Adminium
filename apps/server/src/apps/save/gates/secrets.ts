@@ -82,6 +82,7 @@ export const SECRET_SOURCES = [
   'adminium_mailboxes.sealedSecret',
   'adminium_mailbox_apps.sealedSecret',
   'adminium_mailbox_sign_ins.verifierSealed',
+  'adminium_mail_send_grants.sealedTokens',
   'adminium_text_stop_list.phoneEncrypted',
   'adminium_inbound_events.sealedBody',
   'adminium_text_threads.phoneEncrypted',
@@ -469,6 +470,14 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   }
   for (const row of await db.selectFrom('adminium_mailbox_apps').select(['sealedSecret']).execute()) {
     list.add('a mailbox app\'s client secret', mailbox(row.sealedSecret), 'opaque');
+  }
+  for (const row of await db.selectFrom('adminium_mail_send_grants').select(['sealedTokens']).execute()) {
+    const opened = mailbox(row.sealedTokens);
+    const tokens = opened === null ? null : tokensOf(opened);
+    if (tokens !== null) {
+      list.add('the sign-in mail goes out through', tokens.refresh, 'opaque');
+      if (tokens.access !== null) list.add('the sign-in mail goes out through', tokens.access, 'opaque');
+    }
   }
   for (const row of await db.selectFrom('adminium_text_stop_list').select(['phoneEncrypted']).execute()) {
     list.add('a number on the do-not-text list', textStop(row.phoneEncrypted), 'whole');

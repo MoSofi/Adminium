@@ -43,6 +43,12 @@ export interface SmtpConfig {
    * a second time between the check and the connection.
    */
   address?: string | undefined;
+  /**
+   * Mail goes out through a Microsoft or Google sign-in instead of SMTP
+   * (`mailbox/send-grant.ts`): the message nodemailer builds is handed to it.
+   * `host`, `port` and `pass` are then not dialled.
+   */
+  signIn?: { provider: 'microsoft' | 'google'; account: string; send(mime: Buffer): Promise<EmailSendResult> } | undefined;
 }
 
 /**

@@ -82,6 +82,8 @@ export interface ApiRequest {
   headers?: Record<string, string> | undefined;
   /** A form, for a token call. */
   form?: Record<string, string> | undefined;
+  /** A body of its own, sent as `contentType` (a message to send). */
+  body?: { contentType: string; data: string | Uint8Array<ArrayBuffer> } | undefined;
   /** The most bytes read of the answer. */
   limit: number;
   /** Epoch ms after which the call is given up. */
@@ -116,10 +118,13 @@ export const fetchApi: ApiFetch = async (url, request) => {
   const left = Math.min(CALL_MS, request.deadline - Date.now());
   if (left <= 0) throw new ApiFailure(request.step, 'timeout');
   const headers: Record<string, string> = { accept: 'application/json', ...request.headers };
-  let body: string | undefined;
+  let body: string | Uint8Array<ArrayBuffer> | undefined;
   if (request.form !== undefined) {
     headers['content-type'] = 'application/x-www-form-urlencoded';
     body = new URLSearchParams(request.form).toString();
+  } else if (request.body !== undefined) {
+    headers['content-type'] = request.body.contentType;
+    body = request.body.data;
   }
   let response: Response;
   try {

@@ -82,6 +82,8 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'translations.filled',
   // A mailbox that keeps failing, or that stopped until a person decides (`email/mailbox/alerts.ts`).
   'mail.mailbox',
+  // Mail from this server that stopped going out through a Microsoft or Google sign-in (`email/mailbox/send-grant.ts`).
+  'mail.sending',
 ];
 
 /**

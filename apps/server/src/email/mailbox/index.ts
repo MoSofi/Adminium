@@ -30,6 +30,7 @@ export { API_FAILURES, ApiFailure, fetchApi, MAILBOX_ENDPOINTS, type ApiFetch, t
 export { apiProviderId } from './api-poll.js';
 export { createGmailReader, createGraphReader, GRAPH_ROUND_MAX, readerFor, type ApiReader } from './api-readers.js';
 export { callbackOf, MAILBOX_PROVIDERS, scopesFor, SIGN_IN_CALLBACK_PATH, type MailboxProvider } from './providers.js';
+export { createMailSendGrant, EMAIL_SETTINGS_PAGE, MAIL_SENDING_NOTICE, sendGrantView, forgetSendGrant, type MailSendGrant, type SendGrantView } from './send-grant.js';
 export { createMailboxSignIn, SIGN_IN_MS, SIGN_IN_OUTCOMES, type MailboxSignIn, type SignInOutcome } from './sign-in.js';
 export { createMailboxService, mailboxView, MAILBOX_WAYS, type MailboxService, type MailboxView } from './service.js';
 export { createMailboxStore, MailboxConflictError, MAILBOX_KINDS, type MailboxRow, type MailboxStore } from './store.js';

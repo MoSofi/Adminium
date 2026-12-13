@@ -395,6 +395,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'PUT /api/v1/mailboxes/apps/:provider': noRows('The owner\'s own Microsoft or Google app, kept in meta; no source row is read.'),
   'POST /api/v1/mailboxes/sign-in': noRows('Starts a mailbox sign-in, kept in meta; no source row is read.'),
   'GET /api/v1/mailboxes/sign-in/:id': noRows('How a mailbox sign-in stands, kept in meta; no source row is read.'),
+  'POST /api/v1/settings/email/sign-in': noRows('Starts a sign-in this server’s mail goes out through, kept in meta; no source row is read.'),
+  'GET /api/v1/settings/email/sign-in/:id': noRows('How a sign-in to send mail stands, kept in meta; no source row is read.'),
   'GET /api/v1/mailboxes/sign-in/callback': noRows('The provider\'s return from a mailbox sign-in, kept in meta; no source row is read.'),
   'POST /api/v1/sms/stop-list': noRows('Adds a number a person typed to the stop list in meta.'),
   'DELETE /api/v1/sms/stop-list/:id': noRows('Removes one entry from the stop list in meta.'),

@@ -15,6 +15,8 @@
  *   POST   /mailboxes/sign-in                 start a Microsoft or Google sign-in: the provider's page to open
  *   GET    /mailboxes/sign-in/:id             how that sign-in stands, for the person who started it
  *   GET    /mailboxes/sign-in/callback        where the provider sends the browser back (no session: see `sign-in.ts`)
+ *   POST   /settings/email/sign-in            start a sign-in that the server's own mail goes out through (`send-grant.ts`)
+ *   GET    /settings/email/sign-in/:id        how that sign-in stands, for the person who started it
  *
  * Under `system:settings:manage`, the grant the mail server's own settings
  * are under: a mailbox's password is a server-wide secret. Every call is a
@@ -38,10 +40,15 @@ import { SignInError, SIGN_IN_OUTCOMES, type MailboxSignIn } from './sign-in.js'
 import { MailboxConflictError, MAILBOX_FAILURES, MAILBOX_HOLDS, MAILBOX_PAUSES } from './store.js';
 import { MAILBOX_WAYS, MailboxInputError, MailboxStateError, type MailboxConnectResult, type MailboxService } from './service.js';
 import { MailboxSendingOffError } from './test-mail.js';
+import type { MailSendGrant } from './send-grant.js';
+import { refuseLockedChange } from '../../trial/operator-lock.js';
 
 export interface MailboxRoutesDeps {
   service: MailboxService;
   signIn: MailboxSignIn;
+  sendGrant?: MailSendGrant | undefined;
+  /** Microsoft and Google are on the internet: with network features off no sign-in to send starts. */
+  networkFeatures?: boolean | undefined;
   /** `PERMISSIONS.settingsManage`. */
   manageGrant: string;
 }
@@ -150,6 +157,7 @@ const signInBody = z
   .strict()
   .refine((body) => (body.address === undefined) !== (body.mailboxId === undefined), { message: 'Name an address for a new mailbox, or the mailbox to sign in again.' });
 const signInReply = z.object({ data: z.object({ id: z.string(), authorizeUrl: z.string() }) });
+const sendSignInBody = z.object({ provider, address: z.string().min(3).max(254).optional() }).strict();
 const signInStatus = z.object({
   data: z.object({
     state: z.enum(['waiting', 'ended']),
@@ -313,6 +321,27 @@ export function mailboxRoutes(deps: MailboxRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    app.post('/settings/email/sign-in', { preHandler: manage, config: { audit: audited('rbac') }, schema: { body: sendSignInBody, response: { 200: signInReply } } }, async (request) => {
+      const by = userOf(request);
+      // On a trial all mail goes through the operator's relay: no mail server of one's own, signed in or not.
+      refuseLockedChange(app.trialPolicy, 'email.smtp', request.body.provider);
+      if (deps.sendGrant === undefined || deps.networkFeatures === false) throw new ConflictError('Signing in to send mail needs network features on.', 'CONFLICT', { reason: 'network-off' });
+      const started = await answering(() => deps.signIn.start({ provider: request.body.provider, address: request.body.address, purpose: 'send' }, by));
+      await app.rbac.audit(request, { category: 'settings', action: 'settings.email.sign-in-started', changes: { after: { provider: request.body.provider } } });
+      return { data: started };
+    });
+
+    app.get(
+      '/settings/email/sign-in/:id',
+      { preHandler: manage, config: { audit: auditExempt('reads how a sign-in this person started stands: it changes nothing') }, schema: { params, response: { 200: signInStatus } } },
+      async (request) => {
+        const by = userOf(request);
+        const status = await deps.signIn.status(request.params.id, by);
+        if (status === null) throw new NotFoundError('No such sign-in.');
+        return { data: status };
+      },
+    );
+
     app.delete('/mailboxes/:id', { preHandler: manage, config: { audit: audited('rbac') }, schema: { params, response: { 204: z.null() } } }, async (request, reply) => {
       userOf(request);
       const removed = await answering(() => service.remove(request.params.id));
@@ -323,8 +352,9 @@ export function mailboxRoutes(deps: MailboxRoutesDeps): FastifyPluginAsyncZod {
 }
 
 /** Where the dashboard shows how a sign-in ended. */
-function backTo(outcome: string, mailboxId: string | null): string {
+function backTo(outcome: string, mailboxId: string | null, purpose: 'read' | 'send'): string {
   const query = new URLSearchParams({ signIn: outcome }).toString();
+  if (purpose === 'send') return `/studio/settings?${query}#email`;
   return mailboxId === null ? `/settings/mailboxes?${query}` : `/settings/mailboxes/${encodeURIComponent(mailboxId)}?${query}`;
 }
 
@@ -347,15 +377,15 @@ export function mailboxCallbackRoutes(deps: { signIn: MailboxSignIn }): FastifyP
       },
       async (request, reply) => {
         const { code, state, error } = request.query;
-        let ended: { outcome: string; mailboxId: string | null };
+        let ended: { outcome: string; mailboxId: string | null; purpose: 'read' | 'send' };
         try {
           ended = await deps.signIn.complete({ state: state ?? null, code: code ?? null, error: error ?? null });
         } catch (failure) {
           request.log.warn({ err: failure }, 'a mailbox sign-in could not be finished');
-          ended = { outcome: 'failed', mailboxId: null };
+          ended = { outcome: 'failed', mailboxId: null, purpose: 'read' };
         }
         void reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
-        return reply.redirect(backTo(ended.outcome, ended.mailboxId), 303);
+        return reply.redirect(backTo(ended.outcome, ended.mailboxId, ended.purpose), 303);
       },
     );
   };

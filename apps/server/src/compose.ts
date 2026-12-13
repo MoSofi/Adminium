@@ -111,7 +111,7 @@ import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
-import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
+import { configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
 import { configureTrialMail, onEmailCapReached } from './email/trial-relay.js';
@@ -2296,6 +2296,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     publicOrigin: () => storedPublicOrigin(meta),
     ...(opts.mailboxSeams ?? {}),
   });
+  // Mail going out through a Microsoft or Google sign-in, when Settings → Email says so.
+  configureMailSignIn(meta, () => mailboxes.sendGrant.sender());
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,

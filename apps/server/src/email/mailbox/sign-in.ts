@@ -22,6 +22,12 @@
  * (the provider's stable id): another one is another mailbox. A grant without
  * the mail permission, or with no refresh token, connects nothing. The new
  * mailbox starts at "now".
+ *
+ * ─── Sending ────────────────────────────────────────────────────────────────
+ * The server's own mail going out (`send-grant.ts`) signs in the same way,
+ * through the same app and callback, as a sign-in of its own that asks only
+ * to send. It reads nothing and connects no mailbox: whoever signs in is the
+ * account mail goes out as.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -35,7 +41,7 @@ import {
   authorizeUrlOf,
   callbackOf,
   exchangeCode,
-  grantReads,
+  grantCarries,
   MAILBOX_PROVIDERS,
   pkcePair,
   refreshTokens,
@@ -46,6 +52,7 @@ import {
   type MailboxAudience,
   type MailboxProvider,
   type MailboxTokens,
+  type SignInPurpose,
 } from './providers.js';
 import { MailboxConflictError, type MailboxRow, type MailboxStore } from './store.js';
 
@@ -120,6 +127,8 @@ export interface MailboxSignInDeps {
   publicOrigin(): Promise<string | null>;
   endpoints: MailboxEndpoints;
   fetch: ApiFetch;
+  /** Keeps a sign-in to send: `send-grant.ts`. Without it a sign-in to send ends `failed`. */
+  onSendGrant?: ((grant: { provider: MailboxProvider; account: string; subject: string; tokens: MailboxTokens; signInEndsAt: number | null }, by: string) => Promise<void>) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -244,15 +253,23 @@ export function createMailboxSignIn(deps: MailboxSignInDeps) {
     },
 
     /** Starts a sign-in: the provider's page to open. */
-    async start(input: { provider: MailboxProvider; address?: string | undefined; shared?: boolean | undefined; mailboxId?: string | undefined }, by: string): Promise<{ id: string; authorizeUrl: string }> {
+    async start(
+      input: { provider: MailboxProvider; address?: string | undefined; shared?: boolean | undefined; mailboxId?: string | undefined; purpose?: SignInPurpose | undefined },
+      by: string,
+    ): Promise<{ id: string; authorizeUrl: string }> {
       const held = await app(input.provider);
       if (held === null) throw new SignInError('no-app', 'Save the app’s details first.');
       const callback = callbackOf(await deps.publicOrigin());
       if (callback.uri === null || callback.problems[input.provider] !== null) throw new SignInError('no-callback', 'This server’s address cannot take the provider’s answer.');
+      const purpose: SignInPurpose = input.purpose ?? 'read';
       let address: string;
       let shared = false;
       let mailboxId: string | null = null;
-      if (input.mailboxId !== undefined) {
+      if (purpose === 'send') {
+        // A hint only: whoever signs in is the account mail goes out as.
+        address = (input.address ?? '').trim().toLowerCase();
+        if (address.length > 254 || (address.length > 0 && !PLAIN_DOTTED.test(address))) throw new SignInError('address', 'That is not one plain e-mail address.');
+      } else if (input.mailboxId !== undefined) {
         const mailbox = await deps.store.get(input.mailboxId);
         if (mailbox === null) throw new SignInError('gone', 'No such mailbox.');
         if (mailbox.kind !== input.provider) throw new SignInError('wrong-kind', 'That mailbox does not sign in there.');
@@ -276,6 +293,7 @@ export function createMailboxSignIn(deps: MailboxSignInDeps) {
           id,
           stateHash: hashOf(state),
           provider: input.provider,
+          purpose,
           mailboxId,
           address,
           shared: writeBool(deps.meta, shared),
@@ -289,7 +307,7 @@ export function createMailboxSignIn(deps: MailboxSignInDeps) {
           createdAt: at,
         })
         .execute();
-      return { id, authorizeUrl: authorizeUrlOf(held, deps.endpoints, { redirectUri: callback.uri, state, challenge, address, shared }) };
+      return { id, authorizeUrl: authorizeUrlOf(held, deps.endpoints, { redirectUri: callback.uri, state, challenge, address, shared, purpose }) };
     },
 
     /** How a sign-in stands, for the person who started it only. */
@@ -309,17 +327,18 @@ export function createMailboxSignIn(deps: MailboxSignInDeps) {
      * The provider's answer, from the callback. Spends the state once. Never
      * throws for the provider's sake: every end is an outcome.
      */
-    async complete(input: { state: string | null; code: string | null; error: string | null }): Promise<{ outcome: SignInOutcome; mailboxId: string | null }> {
-      if (input.state === null || input.state.length < 20 || input.state.length > 128) return { outcome: 'expired', mailboxId: null };
+    async complete(input: { state: string | null; code: string | null; error: string | null }): Promise<{ outcome: SignInOutcome; mailboxId: string | null; purpose: SignInPurpose }> {
+      if (input.state === null || input.state.length < 20 || input.state.length > 128) return { outcome: 'expired', mailboxId: null, purpose: 'read' };
       const stateHash = hashOf(input.state);
       const row = await db.selectFrom('adminium_mailbox_sign_ins').selectAll().where('stateHash', '=', stateHash).executeTakeFirst();
-      if (row === undefined || !timingSafeEqual(Buffer.from(row.stateHash), Buffer.from(stateHash))) return { outcome: 'expired', mailboxId: null };
-      if (row.outcome !== null || now() > Number(row.expiresAt)) return { outcome: 'expired', mailboxId: null };
+      if (row === undefined || !timingSafeEqual(Buffer.from(row.stateHash), Buffer.from(stateHash))) return { outcome: 'expired', mailboxId: null, purpose: 'read' };
+      const purpose: SignInPurpose = row.purpose === 'send' ? 'send' : 'read';
+      if (row.outcome !== null || now() > Number(row.expiresAt)) return { outcome: 'expired', mailboxId: null, purpose };
       // Spent here, once: a second return of the same answer finds it taken.
       const taken = await db.updateTable('adminium_mailbox_sign_ins').set({ outcome: 'working' }).where('id', '=', row.id).where('outcome', 'is', null).executeTakeFirst();
-      if (Number(taken.numUpdatedRows) !== 1) return { outcome: 'expired', mailboxId: null };
+      if (Number(taken.numUpdatedRows) !== 1) return { outcome: 'expired', mailboxId: null, purpose };
       const provider = row.provider === 'google' ? 'google' : 'microsoft';
-      const finish = async (outcome: SignInOutcome, extra: { address?: string | null; mailbox?: string | null } = {}) => ({ outcome: await end(row.id, outcome, extra), mailboxId: extra.mailbox ?? null });
+      const finish = async (outcome: SignInOutcome, extra: { address?: string | null; mailbox?: string | null } = {}) => ({ outcome: await end(row.id, outcome, extra), mailboxId: extra.mailbox ?? null, purpose });
 
       if (input.error !== null || input.code === null) return finish(input.error === 'access_denied' ? 'declined' : 'failed');
       const held = await app(provider);
@@ -329,11 +348,20 @@ export function createMailboxSignIn(deps: MailboxSignInDeps) {
       const shared = row.shared === true || row.shared === 1;
       try {
         const answer = await exchangeCode(deps.fetch, held, deps.endpoints, { code: input.code, verifier: openMailboxSecret(row.verifierSealed, deps.secret), redirectUri: row.redirectUri, at, deadline });
-        if (!grantReads(provider, shared, answer.scope)) return finish('missing-permission');
+        if (!grantCarries(provider, shared, answer.scope, purpose)) return finish('missing-permission');
         if (answer.refresh === null) return finish('failed');
-        const who = await whoSignedIn(deps.fetch, held, deps.endpoints, answer, deadline);
+        const who = await whoSignedIn(deps.fetch, held, deps.endpoints, answer, deadline, purpose);
         if (who === null) return finish('failed');
         const tokens: MailboxTokens = { v: 1, refresh: answer.refresh, access: answer.access, accessUntil: answer.accessUntil };
+
+        if (purpose === 'send') {
+          if (deps.onSendGrant === undefined) return finish('failed');
+          await deps.onSendGrant({ provider, account: who.address, subject: who.subject, tokens, signInEndsAt: answer.signInEndsAt }, row.createdBy);
+          await auditRepo(deps.meta)
+            .append({ actorKind: 'user', actorId: row.createdBy, actorLabel: 'mail sign-in', category: 'settings', action: 'settings.email.signed-in', changes: { after: { provider, account: who.address } } })
+            .catch(() => undefined);
+          return finish('connected', { address: who.address });
+        }
 
         if (row.mailboxId !== null) {
           const mailbox = await deps.store.get(row.mailboxId);
