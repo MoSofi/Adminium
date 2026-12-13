@@ -84,6 +84,11 @@ export const INBOUND_STALE_MS = 10 * 60 * 1000;
 export const INBOUND_REQUEUE_AFTER_MS = 2 * 60 * 1000;
 /** A finished row stays this long, unless the channel asks for longer, so a late re-delivery is still a duplicate. */
 export const INBOUND_DEFAULT_RETAIN_MS = 35 * DAY_MS;
+/**
+ * An erased sender's mark is kept this long: past any catch-up a source may make (a connected mailbox read again
+ * from its start), so an erased mail is never taken in again as new.
+ */
+export const INBOUND_ERASED_MARK_MS = 400 * DAY_MS;
 /** How long an outage may hold an event before its tries start to count, so nothing waits for ever. */
 export const INBOUND_DEFER_MAX_MS = 7 * DAY_MS;
 /** A failed event's body is kept this long for a retry, unless its channel says otherwise. */
@@ -591,7 +596,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
     async erase(input) {
       const at = now();
       const hashes: AddressHash[] = await ring.hashesOf(input.subject);
-      const events = await store.eraseSubject(hashes, at, at + INBOUND_DEFAULT_RETAIN_MS);
+      const events = await store.eraseSubject(hashes, at, at + INBOUND_ERASED_MARK_MS);
       // Their large bodies too, now rather than at the next sweep.
       if (events > 0) await afterDrop('bytes-file');
       return { events };
