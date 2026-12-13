@@ -299,6 +299,14 @@ for (const [dialect, available] of LEGS) {
       expect(used.reply.delivery).toBe('sent');
       const [message] = await rows('ticket_messages', `ticket_id = '${String(id)}' AND side = 'agent'`);
       expect(message).toMatchObject({ then_state: 'waiting' });
+      // The person's own "send and set" wins over the saved reply's state; null sets none.
+      for (const [then, kept] of [['solved', 'solved'], [null, null]] as const) {
+        const other = await ticket();
+        expect(said(await post('ana', `tickets/${String(other)}/macros/${String(shared)}`, { reply: { version: 1, then } }))).toBe('ok');
+        const [sent] = await rows('ticket_messages', `ticket_id = '${String(other)}' AND side = 'agent'`);
+        expect(sent?.['then_state'] ?? null).toBe(kept);
+      }
+      expect(said(await post('ana', `tickets/${String(id)}/macros/${String(shared)}`, { reply: { version: 2, then: 'closed' } }))).toBe('422 VALIDATION_FAILED');
       // A state no person sets is not taken.
       const steps = data<{ steps: { step: string; outcome: string }[] }>(await post('ana', `tickets/${String(id)}/macros/${String(own)}`, {})).steps;
       expect(steps).toEqual([{ step: 'state', outcome: 'skipped' }]);

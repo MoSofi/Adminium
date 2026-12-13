@@ -312,7 +312,22 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         ...verb,
         schema: {
           params: ticketParams.extend({ macro: key }),
-          body: z.object({ reply: z.object({ version: z.number().int().min(0), retryKey: z.string().min(8).max(100).nullable().default(null), body: words.optional(), files: fileIds }).strict().nullable().default(null) }).strict(),
+          body: z
+            .object({
+              reply: z
+                .object({
+                  version: z.number().int().min(0),
+                  retryKey: z.string().min(8).max(100).nullable().default(null),
+                  body: words.optional(),
+                  files: fileIds,
+                  // The person's own "send and set": null sets none; left out, the saved reply's state is taken.
+                  then: handState.nullable().optional(),
+                })
+                .strict()
+                .nullable()
+                .default(null),
+            })
+            .strict(),
           response: { 200: z.object({ data: z.object({ steps: z.array(z.object({ step: z.string(), outcome: z.string(), code: z.string().optional() })), reply: repliedReply.shape.data.nullable() }) }) },
         },
       },
