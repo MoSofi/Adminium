@@ -94,8 +94,11 @@ export const DESK_TICKET_COLUMNS = {
   epoch: 'int',
   /** How far the address is proven: `unverified`, `pending` or `confirmed` (`desk/mail.ts`). */
   address_state: 'word',
+  /** When it was last given to a person: the "next person" pick asks who has waited longest. */
+  assigned_at: 'time',
   created_at: 'time',
   solved_at: 'time',
+  closed_at: 'time',
   updated_at: 'time',
 } as const satisfies Readonly<Record<string, DeskColumnKind>>;
 
@@ -108,6 +111,8 @@ export const DESK_COLUMNS = {
     author_id: 'key',
     customer_id: 'key',
     body: 'text',
+    /** The whole text as it came, before the quoted history was cut: "Full original". */
+    full_text: 'text',
     source: 'word',
     message_id: 'text',
     message_id_key: 'text',
@@ -185,12 +190,29 @@ export const DESK_SETUP_COLUMNS = {
   agents: { id: 'key', user_id: 'staff', name: 'text', active: 'flag' },
   teams: { id: 'key', name: 'text', hours_id: 'key' },
   teamMembers: { team_id: 'key', agent_id: 'key' },
-  inboxes: { id: 'key', name: 'text', team_id: 'key', priority: 'word' },
+  /** A support address: mail to it opens tickets of this inbox, for its team, at its priority. */
+  inboxes: { id: 'key', name: 'text', address: 'text', team_id: 'key', priority: 'word' },
   /** `kind`: `privacy` for a data-protection request, whose clock runs on the calendar. */
   topics: { id: 'key', kind: 'word' },
   tags: { id: 'key', name: 'text' },
   macros: { id: 'key' },
-  rules: { id: 'key', position: 'int', active: 'flag' },
+  /**
+   * A routing rule: WHEN every condition of `when_match` holds (`desk/route.ts`),
+   * THEN a team, a person or the team's next person, a priority, a tag. Every
+   * rule that matches runs, in `position` order; a later value replaces an
+   * earlier one.
+   */
+  rules: {
+    id: 'key',
+    position: 'int',
+    active: 'flag',
+    when_match: 'json',
+    then_team_id: 'key',
+    then_assignee_id: 'key',
+    then_spread: 'flag',
+    then_priority: 'word',
+    then_tag_id: 'key',
+  },
   /** Minutes per priority: the first reply, each next reply, and the resolution. */
   targets: { id: 'key', priority: 'word', first_min: 'int', next_min: 'int', resolution_min: 'int' },
   /** A calendar: its zone, and a version that goes up with each edit, so a clock knows which it was counted on. */
@@ -199,8 +221,14 @@ export const DESK_SETUP_COLUMNS = {
   spans: { id: 'key', hours_id: 'key', weekday: 'word', starts: 'text', ends: 'text' },
   /** A closed day, copied in: a holiday calendar's days are written here, never read live. */
   closures: { id: 'key', hours_id: 'key', day: 'day', source: 'word' },
-  /** One row. `per_person` is the switch that lets the desk's own figures show one person's workload. */
-  settings: { id: 'key', per_person: 'flag' },
+  /**
+   * One row. `per_person` is the switch that lets the desk's own figures show
+   * one person's workload; `web_form_on` takes requests from the web form;
+   * `reopen_days` is how long after a solve a reply reopens a request rather
+   * than opening a follow-up; `unconfirmed_days` how long a request nobody
+   * confirms waits before it closes.
+   */
+  settings: { id: 'key', per_person: 'flag', web_form_on: 'flag', reopen_days: 'int', unconfirmed_days: 'int' },
   /** A customer's answer to "Did we help?": one a ticket, `good` or `bad`. */
   ratings: { id: 'key', ticket_id: 'key', score: 'word', answered_at: 'time' },
 } as const satisfies Readonly<Record<DeskSetupKey, Readonly<Record<string, DeskColumnKind>>>>;
@@ -260,6 +288,45 @@ export type DeskClockName = (typeof DESK_CLOCKS)[number];
  * them as written.
  */
 export const DESK_WORDS = {
+  messages: {
+    side: ['customer', 'agent', 'system'],
+    source: ['email', 'web', 'portal', 'chat', 'staff'],
+  },
+  /** What happened to a ticket, as its history says it. */
+  events: {
+    kind: [
+      'created',
+      'state',
+      'assigned',
+      'team',
+      'priority',
+      'tagged',
+      'cc',
+      'merged',
+      'unmerged',
+      'split',
+      'follow_up',
+      'held',
+      'released',
+      'bounced',
+      'confirmed',
+      'clock',
+      'link',
+      'erased',
+      'chat',
+      'transcript',
+      'rating',
+    ],
+  },
+  people: { state: ['kept', 'pending'] },
+  held: {
+    reason: ['sender-check', 'not-verified', 'different-sender', 'from-cc', 'unconfirmed', 'closed-unverified', 'same-id-different-text', 'too-large'],
+    state: ['held', 'released', 'blocked', 'allowed'],
+  },
+  emails: { state: ['unverified', 'confirmed'] },
+  /** Whether a file was scanned, and what was found: a file not scanned is a download only. */
+  files: { scanned: ['not_scanned', 'clean', 'infected', 'failed'] },
+  noteFiles: { scanned: ['not_scanned', 'clean', 'infected', 'failed'] },
   clocks: {
     name: ['first', 'next', 'resolution'],
     /** `business` counts the desk's working minutes; `calendar` every minute (a data-protection request). */
@@ -286,6 +353,19 @@ export const DESK_WORKLOAD: Readonly<Partial<Record<DeskTableKey, readonly strin
 /** The ticket table's person column: who works it. */
 export const DESK_TICKET_WORKLOAD: readonly string[] = ['assignee_id'];
 
+/** The ticket's own word columns, held to these values as {@link DESK_WORDS} holds the kept tables'. */
+export const DESK_TICKET_WORDS = {
+  priority: ['urgent', 'high', 'normal', 'low'],
+  source: ['web', 'email', 'chat', 'staff'],
+  address_state: ['unverified', 'pending', 'confirmed'],
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+
+/** Where each priority sorts in the queue: the most urgent first. */
+export const DESK_PRIORITY_RANK: Readonly<Record<(typeof DESK_TICKET_WORDS.priority)[number], number>> = { urgent: 0, high: 1, normal: 2, low: 3 };
+
+/** The ticket states a ticket is still being worked in: it counts as someone's open work. */
+export const DESK_OPEN_STATES: readonly DeskState[] = ['new', 'open', 'waiting', 'on_hold'];
+
 /** The columns of a ticket only the engine decides: no formula, stamp or grant writes them. */
 export const DESK_DECIDED = [
   'state',
@@ -308,5 +388,7 @@ export const DESK_DECIDED = [
   'link_stopped',
   'epoch',
   'address_state',
+  'assigned_at',
   'solved_at',
+  'closed_at',
 ] as const;
