@@ -568,6 +568,8 @@ export interface TableDeskRule {
   tables: Record<DeskTableKey, string>;
   /** The app's own person columns, beside the shape's, each by its table's id (`desk/workload.ts`). */
   workload?: { table: string; column: string }[];
+  /** The help centre's articles and its missed searches, each by its table's id (`desk/help.ts`). */
+  help?: { articles: string; misses: string };
 }
 
 /**

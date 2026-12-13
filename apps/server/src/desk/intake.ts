@@ -110,9 +110,33 @@ export interface DeskFormRequest {
   retryKey: string;
 }
 
+/** A customer's reply typed on their request's page: signed in, or by its personal link. */
+export interface DeskPortalReply {
+  ticketId: string;
+  body: string;
+  /** What makes a repeat of the same press one reply (the page's own retry key). */
+  retryKey: string;
+}
+
+/** Where a portal reply landed: on its request, or on a follow-up it opened. */
+export interface DeskPortalReplied {
+  ticketId: string;
+  code: string | null;
+  /** The request it follows up, when it opened one (a reply to a closed request, or one solved past the reopen window). */
+  followUpOf: string | null;
+  created: boolean;
+}
+
 export interface DeskIntakeVerb extends DeskIntake {
   /** A web form's request: a guest's waits for its confirm press, a signed-in customer's is worked at once. Answers the ticket's key. */
   form(target: DeskTarget & { key: string }, request: DeskFormRequest): Promise<{ ticketId: string; code: string | null; created: boolean }>;
+  /**
+   * A customer's reply from the portal, on a request of theirs whose address is
+   * proved: Waiting and Solved come back to Open, On hold stays, the next
+   * reply's clock runs; a reply to a closed request, or one solved past the
+   * reopen window, opens a follow-up that names it. Safe to send twice.
+   */
+  reply(target: DeskTarget & { key: string }, input: DeskPortalReply): Promise<DeskPortalReplied>;
   /** A ticket's address was confirmed: it becomes work now (its customer, its clocks, its person). */
   confirmed(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void>;
   /**
@@ -583,6 +607,95 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     return done;
   }
 
+  async function reply(target: DeskTarget & { key: string }, input: DeskPortalReply): Promise<DeskPortalReplied> {
+    const outside = deskDoorRows(placeOf(target));
+    const settings = await settingsOf(outside);
+    const reopenDays = wholeOf(settings?.['reopen_days'], REOPEN_DAYS);
+    const at = now();
+    const first = await outside.byId('tickets', input.ticketId);
+    if (first === null) throw new ValidationFailedError('There is no such request.');
+    const followsUp = deskCore.customerMessageMove({ state: String(first['state']), solvedAt: solvedAtOf(first), receivedAt: at, reopenDays }) === 'follow-up';
+    // A follow-up's route, asked before its transaction: the team named is the one whose next person is picked.
+    const route = followsUp
+      ? await routeOf(placeOf(target), {
+          inbox: textOf(first['inbox_id']),
+          topic: textOf(first['topic_id']),
+          team: null,
+          assignee: null,
+          priority: priorityOf(textOf(first['priority'])),
+          source: 'web',
+          subject: textOf(first['subject']),
+          from: textOf(first['email']),
+          columns: {},
+        })
+      : null;
+    const address = textOf(first['email']);
+    const locks: NamedLock[] = [
+      ticketLock(target.connectionId, input.ticketId),
+      ...(followsUp && address !== null ? [senderLock(target.connectionId, await deps.addressKey(normaliseAddress(address)))] : []),
+      ...(route?.spread === true && route.team !== null ? [teamLock(target.connectionId, route.team)] : []),
+    ];
+    const changes: DeskTicketChange[] = [];
+    const done = await withNamedLocks(target, locks, async (db): Promise<DeskPortalReplied> => {
+      const place = placeOf(target, db);
+      const rows = deskDoorRows(place);
+      // The same press twice: where the first one landed.
+      const [again] = await rows.where('messages', { retry_key: input.retryKey }, 1);
+      if (again !== undefined) {
+        const landed = await rows.byId('tickets', String(again['ticket_id']));
+        return { ticketId: String(again['ticket_id']), code: textOf(landed?.['code']), followUpOf: textOf(landed?.['follow_up_of']), created: false };
+      }
+      const before = await rows.byId('tickets', input.ticketId);
+      if (before === null) throw new ValidationFailedError('There is no such request.');
+      const message: Row = { side: 'customer', body: input.body, source: 'portal', retry_key: input.retryKey, created_at: rows.instant('messages', 'created_at', at), received_at: rows.instant('messages', 'received_at', at) };
+      // Read again under the lock: a request closed since the check opens a follow-up all the same.
+      const move = deskCore.customerMessageMove({ state: String(before['state']), solvedAt: solvedAtOf(before), receivedAt: at, reopenDays });
+      if (move === 'follow-up') {
+        const followRoute =
+          route ??
+          (await routeOf(place, { inbox: textOf(before['inbox_id']), topic: textOf(before['topic_id']), team: null, assignee: null, priority: priorityOf(textOf(before['priority'])), source: 'web', subject: textOf(before['subject']), from: textOf(before['email']), columns: {} }));
+        const inbox = textOf(before['inbox_id']) === null ? null : await rows.byId('inboxes', String(before['inbox_id']));
+        const carried: Record<string, unknown> = {};
+        // What the customer told us about the thing itself goes on with them: the product, an order, a serial.
+        for (const column of ['product_id', 'order_ref', 'serial']) if (rows.has('tickets', column) && before[column] !== undefined) carried[column] = before[column];
+        const opened = await open(place, rows, {
+          subject: textOf(before['subject']),
+          body: input.body,
+          fullText: null,
+          name: textOf(before['name']),
+          email: textOf(before['email']),
+          customerId: textOf(before['customer_id']),
+          // The address was proved on the request it follows: the portal is reached only by a proved one.
+          addressState: 'confirmed',
+          source: 'web',
+          inbox,
+          topicId: textOf(before['topic_id']),
+          columns: carried,
+          language: textOf(before['language']),
+          route: followRoute,
+          followUpOf: input.ticketId,
+          at,
+          message,
+          cc: deskCore.noCc(),
+          unconfirmedUntil: null,
+          files: [],
+        });
+        await history(rows, input.ticketId, 'follow_up', { ticket: String(opened.ticket['id']) }, at);
+        changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'portal' });
+        return { ticketId: String(opened.ticket['id']), code: textOf(opened.ticket['code']), followUpOf: input.ticketId, created: true };
+      }
+      const written = await rows.insert('messages', { ...message, ticket_id: input.ticketId, customer_id: textOf(before['customer_id']) });
+      await rows.update('tickets', input.ticketId, { thread_version: wholeOf(before['thread_version'], 0) + 1, updated_at: rows.instant('tickets', 'updated_at', at) });
+      if (move === 'open') await moveTicketState(place, input.ticketId, 'open', { by: null, why: 'customer-reply', at, data: { message: String(written['id']) } });
+      const current = (await rows.byId('tickets', input.ticketId)) ?? before;
+      await startRounds(place, current, (await answered(place, input.ticketId)) ? ['next', 'resolution'] : ['first', 'resolution'], at);
+      changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', input.ticketId)) ?? current, verb: 'portal' });
+      return { ticketId: input.ticketId, code: textOf(before['code']), followUpOf: null, created: true };
+    });
+    await announce(changes);
+    return done;
+  }
+
   async function confirmed(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void> {
     const outside = deskDoorRows(placeOf(target));
     const ticket = await outside.byId('tickets', ticketId);
@@ -699,6 +812,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     handBack,
     closeUnconfirmed,
     form,
+    reply,
     confirmed,
   };
 }

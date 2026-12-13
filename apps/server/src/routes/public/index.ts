@@ -71,9 +71,12 @@ import type { Dialect } from '@adminium/engine';
 import { sql, type Expression, type Kysely, type SqlBool } from 'kysely';
 import { runList } from '../../crud/list.js';
 import { renewedBy } from '../../crud/code-renew.js';
-import { opensByLongOwnCode } from '../../crud/code-lookup.js';
+import { opensByLongOwnCode, SELF_UNLOCK_PERSONAL_LENGTH } from '../../crud/code-lookup.js';
 import { registerPictures } from './pictures.js';
 import { registerUploads } from './uploads.js';
+import { registerDeskPublic } from './desk.js';
+import type { DeskCustomerDoor } from '../../desk/customer.js';
+import type { DeskHelp } from '../../desk/help.js';
 import type { PublicUploads } from '../../public-uploads/store.js';
 import type { ColumnUploads, HeldUploads, UploadRow } from '../../public-uploads/columns.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
@@ -374,6 +377,11 @@ export interface PublicRoutesDeps {
    * link asked for. Absent: the routes answer as for a link that has ended.
    */
   deskLinks?: DeskLinkRoutes | undefined;
+  /**
+   * A support desk's customer side (`desk.ts`): a customer's requests, the web
+   * form and the help centre's search. Absent, those routes are not there.
+   */
+  desk?: { door: DeskCustomerDoor; help: DeskHelp } | undefined;
   /** Where every write goes, with the project's hooks. A service with no hooks otherwise. */
   writes?: RecordWriteService | undefined;
   /**
@@ -597,6 +605,11 @@ function proofOwed(
  * keeps the mask: a found session that has not confirmed the code, a row's
  * own or shared link, and a caller with no session.
  */
+/** Whether every column a link opens a row by is a code Adminium makes of 16 characters or more. */
+function opensByLongCode(table: ResolvedTable, columns: readonly string[]): boolean {
+  return columns.length > 0 && columns.every((name) => (table.table.columns.find((column) => column.name === name)?.code?.length ?? 0) >= SELF_UNLOCK_PERSONAL_LENGTH);
+}
+
 function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: PublicSessionContext | null, table?: ResolvedTable): boolean {
   if (session === null) return false;
   // A child's rows are theirs only through a parent they reach: the same rule, one step removed.
@@ -604,8 +617,13 @@ function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: 
   if (own && resource.level === 'verified' && session.level === 'verified') return true;
   // One row opened by its own long code, by a session the app signed in: whoever holds the code holds the row.
   if (opensByLongOwnCode(resource.unlockBy)) return true;
-  // The identity's own row: its claim reads it by the session's own value (`claimPredicateFor`), never another's.
   const identity = scope.claim ?? null;
+  // A row opened by its own link (a code of 16 characters or more), and the rows shown with it: the link's holder holds that row.
+  if (session.kind === 'token' && identity !== null && identity.strategy === 'token' && session.grant.ref === identity.ref) {
+    if (resource.ref === identity.ref) return table === undefined || opensByLongCode(table, identity.match);
+    if (parentOf(resource)?.ref === identity.ref) return true;
+  }
+  // The identity's own row: its claim reads it by the session's own value (`claimPredicateFor`), never another's.
   const itself =
     identity !== null &&
     identity.ref === resource.ref &&
@@ -5789,6 +5807,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         },
         fail,
         preflight,
+      });
+    }
+
+    /* ------------------------------------------------- a support desk's customer side */
+    if (deps.desk !== undefined && deps.deskLinks !== undefined) {
+      const deskTarget = deps.deskLinks.target;
+      registerDeskPublic(app as unknown as FastifyInstance, {
+        meta,
+        door: deps.desk.door,
+        help: deps.desk.help,
+        target: (readerKey) => deskTarget(readerKey),
+        viewFor,
+        gate: (request, reply, limit) => gate(request, reply, limit),
+        fail,
+        preflight,
+        auditWrite: (request, ok, action, changes) => auditWrite(request, ok, action, changes),
+        proofKey: proofSecret,
+        surfaceOf: (request) => requestSurfaces.get(request),
+        counting: async () => deps.counter !== undefined && (await deps.counter.levelNow()) !== 'off',
       });
     }
 

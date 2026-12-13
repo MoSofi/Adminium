@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE HELP CENTRE'S SEARCH, ITS MISSES AND ITS POPULAR ARTICLES: the desk's
+ * reads of the tables its word names under `help`.
+ *
+ *  - SEARCH, word by word: at most {@link HELP_WORDS_MOST} words, each found
+ *    in an article's title, summary or text (case folded, `%` and `_` found as
+ *    typed), every word in one article. Only an article that is `public` and
+ *    published by now, in the reader's language when one is asked; never a
+ *    draft or an internal one. "Doorbell goes offline every night" finds the
+ *    article that says those words in any order, where one substring would
+ *    find nothing.
+ *  - A MISS is counted on the server, never by the browser: a search that
+ *    found nothing adds one to its row (the query as words, folded, at most
+ *    {@link HELP_MISS_LENGTH} characters, and its language). People type their
+ *    own details into a search box, so a query holding an `@` or a run of six
+ *    digits or more is never kept: it is counted under the empty query, and
+ *    its words go nowhere. No visitor is kept with it. A miss not seen again
+ *    for {@link HELP_MISS_KEEP_DAYS} days is swept.
+ *  - POPULAR: the articles strangers looked at most over the last
+ *    {@link POPULAR_DAYS} days, read from the counted views (`counted` on the
+ *    app's article entry), only those seen at least {@link POPULAR_FLOOR}
+ *    times, and only while views are counted at all. Never an invented list:
+ *    with nothing counted, nothing.
+ */
+import { viewDaysRepo, type MetaDb } from '@adminium/meta';
+import { sql, type Expression, type SqlBool } from 'kysely';
+
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import { bindWriteValue } from '../crud/write-values.js';
+import { escapeLikeBang } from '../crud/filters.js';
+import { dayIn } from '../views/counter.js';
+import { deskDoorRows, flagOf, textOf, type DeskDoorPlace } from './door-rows.js';
+import type { DeskTarget } from './mail/rows.js';
+
+/** The most words one search is held to. */
+export const HELP_WORDS_MOST = 6;
+/** The fewest characters a search must have to be searched (and counted) at all. */
+export const HELP_QUERY_LEAST = 2;
+/** The longest query a miss keeps. */
+export const HELP_MISS_LENGTH = 80;
+/** How long a miss no one searched again is kept. */
+export const HELP_MISS_KEEP_DAYS = 90;
+/** At most this many articles answer a search. */
+export const HELP_RESULTS_MOST = 20;
+/** The days a popular article's views are counted over, up to today. */
+export const POPULAR_DAYS = 30;
+/** The fewest views an article needs to be called popular. */
+export const POPULAR_FLOOR = 5;
+/** At most this many popular articles. */
+export const POPULAR_MOST = 10;
+/** The sweep of the misses no one searched again. */
+export const DESK_HELP_MISSES_JOB = 'desk.help-misses-sweep';
+
+/** A search that is never kept: an address, or a long number (an order, a phone, a card). */
+const PERSONAL = /@|\d{6,}/;
+
+/** One article as a search or the popular list answers it: its key and the words to show; the page reads the rest through its entry. */
+export interface HelpArticleLine {
+  id: string;
+  title: string;
+  summary: string | null;
+  /** The article's address, where the app keeps one. */
+  slug: string | null;
+  language: string | null;
+}
+
+/** The words of a query, folded, at most {@link HELP_WORDS_MOST}; empty when it is too short to search. */
+export function helpWords(query: string): string[] {
+  const folded = query.normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g, ' ').trim();
+  if (folded.length < HELP_QUERY_LEAST) return [];
+  return folded.split(' ').filter((word) => word.length > 0).slice(0, HELP_WORDS_MOST);
+}
+
+/** What a miss keeps of a query: its words, at most {@link HELP_MISS_LENGTH} characters; the empty query for one never kept. */
+export function missQueryOf(words: readonly string[]): string {
+  const joined = words.join(' ');
+  if (PERSONAL.test(joined)) return '';
+  return joined.length > HELP_MISS_LENGTH ? joined.slice(0, HELP_MISS_LENGTH).trimEnd() : joined;
+}
+
+export interface DeskHelpDeps {
+  meta: MetaDb;
+  now?: (() => number) | undefined;
+}
+
+export interface DeskHelp {
+  /** Whether the desk has a help centre to search, switched on (`kb_on`, where the app keeps one). */
+  open(target: DeskTarget): Promise<boolean>;
+  /** The articles that hold every word; a search that finds none is counted as a miss. */
+  search(target: DeskTarget, input: { query: string; language: string | null }): Promise<HelpArticleLine[]>;
+  /** The most seen articles, from the counted views of the install's customer side. */
+  popular(target: DeskTarget, input: { installId: string | null; counting: boolean; language: string | null; zone?: string | undefined }): Promise<HelpArticleLine[]>;
+  /** The misses nobody searched again in {@link HELP_MISS_KEEP_DAYS} days, removed. Answers how many. */
+  sweep(target: DeskTarget): Promise<number>;
+}
+
+const placeOf = (target: DeskTarget): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db: target.db, dialect: target.dialect });
+
+export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
+  const now = deps.now ?? Date.now;
+
+  /** The help centre's two tables, or null when the desk names none. */
+  function tablesOf(target: DeskTarget) {
+    const help = target.rule.help;
+    if (help === undefined) return null;
+    try {
+      return { articles: target.view.table(help.articles), misses: target.view.table(help.misses) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** A time bound as the column stores one, the way the door binds one (SQLite compares instants as text). */
+  function instantFor(target: DeskTarget, table: ResolvedTable, column: string, at: number): unknown {
+    const resolved = table.columns.get(column);
+    const iso = new Date(at).toISOString();
+    return resolved === undefined ? iso : bindWriteValue(resolved, iso, target.dialect);
+  }
+
+  async function open(target: DeskTarget): Promise<boolean> {
+    if (tablesOf(target) === null) return false;
+    const [settings] = await deskDoorRows(placeOf(target)).where('settings', {}, 1);
+    const on = settings?.['kb_on'];
+    return on === undefined || on === null || flagOf(on);
+  }
+
+  /** Only what a stranger may read: public, published by now. */
+  function readable(target: DeskTarget, articles: ResolvedTable, at: number) {
+    const { db } = target;
+    const ref = (column: string) => db.dynamic.ref(column);
+    return db
+      .selectFrom(articles.id as never)
+      .select(['id', 'title', 'summary', 'language', ...(articles.columns.has('slug') ? ['slug'] : [])] as never)
+      .where(ref('visibility'), '=', 'public' as never)
+      .where(ref('published_at'), 'is not', null)
+      .where(ref('published_at'), '<=', instantFor(target, articles, 'published_at', at) as never);
+  }
+
+  const lineOf = (row: Row): HelpArticleLine => ({ id: String(row['id']), title: String(row['title'] ?? ''), summary: textOf(row['summary']), slug: textOf(row['slug']), language: textOf(row['language']) });
+
+  /** A case-folded substring match of a `!`-escaped pattern, the way the records' quick search folds one. */
+  function folds(target: DeskTarget, column: string, word: string): Expression<SqlBool> {
+    const pattern = `%${escapeLikeBang(word)}%`;
+    const of = sql.ref(column);
+    if (target.dialect === 'postgres') return sql<SqlBool>`${of} ilike ${pattern} escape '!'`;
+    return sql<SqlBool>`lower(${of}) like lower(${pattern}) escape '!'`;
+  }
+
+  /** One more miss for this query and language: its row made, or added to. Safe when two land at once. */
+  async function countMiss(target: DeskTarget, misses: ResolvedTable, query: string, language: string, at: number): Promise<void> {
+    const { db } = target;
+    const ref = (column: string) => db.dynamic.ref(column);
+    const when = instantFor(target, misses, 'last_at', at);
+    const add = async (): Promise<boolean> => {
+      const result = await db
+        .updateTable(misses.id as never)
+        .set({ count: sql`coalesce(${ref('count')}, 0) + 1`, last_at: when } as never)
+        .where(ref('query'), '=', query as never)
+        .where(ref('language'), '=', language as never)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows ?? 0n) > 0;
+    };
+    if (await add()) return;
+    try {
+      await db.insertInto(misses.id as never).values({ query, language, count: 1, last_at: when } as never).execute();
+    } catch {
+      // Another search made the row between the two: add to it.
+      await add();
+    }
+  }
+
+  return {
+    open,
+
+    async search(target, { query, language }) {
+      const tables = tablesOf(target);
+      if (tables === null || !(await open(target))) return [];
+      const words = helpWords(query);
+      if (words.length === 0) return [];
+      const at = now();
+      let select = readable(target, tables.articles, at);
+      const ref = (column: string) => target.db.dynamic.ref(column);
+      if (language !== null) select = select.where(ref('language'), '=', language as never);
+      for (const word of words) {
+        select = select.where((eb) => eb.or(['title', 'summary', 'body'].map((column) => folds(target, column, word)) as never) as never);
+      }
+      const found = (await select.orderBy(ref('id')).limit(HELP_RESULTS_MOST).execute()) as Row[];
+      if (found.length === 0) await countMiss(target, tables.misses, missQueryOf(words), language ?? 'en-US', at).catch(() => undefined);
+      return found.map(lineOf);
+    },
+
+    async popular(target, { installId, counting, language, zone }) {
+      const tables = tablesOf(target);
+      if (tables === null || installId === null || !counting || !(await open(target))) return [];
+      const at = now();
+      const to = dayIn(zone ?? 'UTC', at);
+      const from = dayIn(zone ?? 'UTC', at - (POPULAR_DAYS - 1) * 24 * 60 * 60 * 1000);
+      const tops = await viewDaysRepo(deps.meta).tops({ from, to, kind: 'row-view', of: [{ installId, kind: 'row-view', place: tables.articles.id }], limit: POPULAR_MOST * 3, byPlace: true });
+      const seen = tops.filter((top) => top.views >= POPULAR_FLOOR);
+      if (seen.length === 0) return [];
+      const ref = (column: string) => target.db.dynamic.ref(column);
+      const keys = seen.map((top) => top.thing).filter((thing) => /^[A-Za-z0-9_-]{1,64}$/.test(thing));
+      if (keys.length === 0) return [];
+      let select = readable(target, tables.articles, at).where(ref('id'), 'in', keys.map((key) => (/^\d{1,15}$/.test(key) ? Number(key) : key)) as never);
+      if (language !== null) select = select.where(ref('language'), '=', language as never);
+      const rows = new Map(((await select.execute()) as Row[]).map((row) => [String(row['id']), row]));
+      // Most seen first; a draft or an internal article since is left out, never filled in from elsewhere.
+      return seen.flatMap((top) => {
+        const row = rows.get(top.thing);
+        return row === undefined ? [] : [lineOf(row)];
+      }).slice(0, POPULAR_MOST);
+    },
+
+    async sweep(target) {
+      const tables = tablesOf(target);
+      if (tables === null) return 0;
+      const { db } = target;
+      const before = instantFor(target, tables.misses, 'last_at', now() - HELP_MISS_KEEP_DAYS * 24 * 60 * 60 * 1000);
+      const result = await db.deleteFrom(tables.misses.id as never).where(db.dynamic.ref('last_at'), '<', before as never).executeTakeFirst();
+      return Number(result.numDeletedRows ?? 0n);
+    },
+  };
+}

@@ -15,6 +15,10 @@ import { z } from 'zod';
 import {
   DESK_COLUMNS,
   DESK_DECIDED,
+  DESK_HELP_COLUMNS,
+  DESK_HELP_KEYS,
+  DESK_HELP_UNIQUE_SETS,
+  DESK_HELP_WORDS,
   DESK_INITIAL,
   DESK_KEPT_KEYS,
   DESK_KIND_TYPES,
@@ -31,6 +35,7 @@ import {
   DESK_WORKLOAD,
   DESK_TICKET_WORKLOAD,
   type DeskColumnKind,
+  type DeskHelpKey,
   type DeskKeptKey,
   type DeskSetupKey,
   type DeskTableKey,
@@ -56,6 +61,12 @@ export const deskSchema = z
       .array(z.object({ table: tableRef, column: z.string().min(1).max(128) }).strict())
       .max(DESK_WORKLOAD_MAX)
       .optional(),
+    /**
+     * The help centre's tables (`DESK_HELP_COLUMNS`): its articles, searched
+     * word by word on the server, and the searches that found nothing,
+     * counted there. Absent: the desk has no help centre to search.
+     */
+    help: z.object({ articles: tableRef, misses: tableRef }).strict().optional(),
   })
   .strict();
 export type DeskRule = z.infer<typeof deskSchema>;
@@ -169,6 +180,26 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
     if (named.indexOf(ref) !== i) out.push({ path: here('tables', DESK_TABLE_KEYS[i]!), message: `"${ref}" is named twice` });
   });
 
+  // The help centre's tables: the columns the desk's search reads and its count of misses writes.
+  const help = rule.help;
+  if (help !== undefined) {
+    for (const key of DESK_HELP_KEYS) {
+      const ref = help[key];
+      const of = byRef.get(ref);
+      if (of === undefined) {
+        out.push({ path: here('help', key), message: `"${ref}" is not a table of this app` });
+        continue;
+      }
+      if (of.ref === table.ref || named.includes(ref)) out.push({ path: here('help', key), message: `"${ref}" is a table the desk names already` });
+      columnsHold(of, DESK_HELP_COLUMNS[key], here('help', key));
+      wordsHold(of, (DESK_HELP_WORDS as Readonly<Partial<Record<DeskHelpKey, Readonly<Record<string, readonly string[]>>>>>)[key], here('help', key));
+      for (const set of DESK_HELP_UNIQUE_SETS[key] ?? []) {
+        if (!(of.unique ?? []).some((one) => sameSet(one, set))) out.push({ path: here('help', key), message: `"${of.ref}" holds (${set.join(', ')}) unique: declare it under "unique"` });
+      }
+    }
+    if (help.articles === help.misses) out.push({ path: here('help'), message: 'the articles and the missed searches are two tables' });
+  }
+
   const keptRefs = new Set(DESK_KEPT_KEYS.map(refOf));
   const deskRefs = new Set([table.ref, ...keptRefs]);
 
@@ -259,7 +290,8 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
   });
 
   // Staff-only tables have no public door at all.
-  const neverPublic = new Set(DESK_NEVER_PUBLIC.map(refOf));
+  // What people searched for is the owner's to read: the missed searches have no public door either.
+  const neverPublic = new Set([...DESK_NEVER_PUBLIC.map(refOf), ...(help === undefined ? [] : [help.misses])]);
   context.publicAccess.forEach((entry, e) => {
     if (neverPublic.has(entry.table)) out.push({ path: ['publicAccess', e, 'table'], message: `"${entry.table}" is for staff alone: it has no public door` });
   });

@@ -112,7 +112,7 @@ import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
 import { configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
-import { configureEmailRuntime } from './email/send.js';
+import { configureEmailRuntime, isEmailConfigured } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
 import { configureTrialMail, onEmailCapReached } from './email/trial-relay.js';
 import { CATALOG_ENABLED_SETTING, createCatalogClient } from './add-ons/catalog.js';
@@ -132,7 +132,10 @@ import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
-import { createDeskIntake, DESK_UNCONFIRMED_JOB } from './desk/intake.js';
+import { createDeskCustomerDoor } from './desk/customer.js';
+import { createDeskEraseLinks } from './desk/erase-links.js';
+import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
+import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
 import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
@@ -2379,29 +2382,43 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The desk's own writer of what comes in: a mail's ticket, its route and its person. Each change is announced as a
   // row's own write is (live screens, the desk's rules, the audit), by the desk itself.
   const deskActor = { kind: 'system' as const, id: null, label: 'Support desk' };
+  const announceDesk = async ({ target, action, before, after }: DeskTicketChange): Promise<void> => {
+    const pk = { id: after['id'] as string | number };
+    await afterRecordWrite(app, {
+      request: null,
+      actor: deskActor,
+      meta,
+      connectionId: target.connectionId,
+      table: target.tickets,
+      action,
+      entity: { connectionId: target.connectionId, table: target.tickets.id, pk, label: pkLabel(target.tickets, pk) },
+      before,
+      after,
+      // As a timed move is: a write Adminium made, which the desk's rules hear as one.
+      origin: 'automation',
+    });
+  };
   const deskIntake = createDeskIntake({
     meta,
     addressKey: (address) => deskMail.keys.addressKey(address),
     files: mailFiles,
     log: app.log,
-    announce: async ({ target, action, before, after }) => {
-      const pk = { id: after['id'] as string | number };
-      await afterRecordWrite(app, {
-        request: null,
-        actor: deskActor,
-        meta,
-        connectionId: target.connectionId,
-        table: target.tickets,
-        action,
-        entity: { connectionId: target.connectionId, table: target.tickets.id, pk, label: pkLabel(target.tickets, pk) },
-        before,
-        after,
-        // As a timed move is: a write Adminium made, which the desk's rules hear as one.
-        origin: 'automation',
-      });
-    },
+    announce: announceDesk,
   });
   deskMail.joinIntake(deskIntake);
+  // The customer's side of every desk: their requests in the portal, the web form, and the help centre's search.
+  const deskCustomers = createDeskCustomerDoor({
+    meta,
+    intake: deskIntake,
+    links: deskMail.links,
+    ownAddress: (address) => deskMail.ownAddress(address),
+    mailReady: () => isEmailConfigured(meta, env.ADMINIUM_SECRET),
+    announce: announceDesk,
+    log: app.log,
+  });
+  const deskHelp = createDeskHelp({ meta });
+  // An erased person's tickets: their links end for good.
+  const deskEraseLinks = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), links: deskMail.links });
   // The guests' requests nobody confirmed in time closed, on every desk, a quarter of an hour at a time: a timed move
   // cannot do it, since only the desk writes a ticket.
   jobs.registry.registerJobHandler(
@@ -2418,6 +2435,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { internal: true },
   );
   jobs.scheduler.registerSchedule(DESK_UNCONFIRMED_JOB, '*/15 * * * *', () => jobs.enqueue({ kind: DESK_UNCONFIRMED_JOB, payload: {}, dedupeKey: DESK_UNCONFIRMED_JOB, maxAttempts: 1 }), { jitterMs: 30_000 });
+  // The help centre's missed searches nobody made again in ninety days, removed, once a day on every desk.
+  jobs.registry.registerJobHandler(
+    DESK_HELP_MISSES_JOB,
+    z.object({}).strict(),
+    async () => {
+      let swept = 0;
+      for (const reader of await deskReaders()) {
+        const target = await deskMail.target(reader.key);
+        if (target !== null) swept += await deskHelp.sweep(target);
+      }
+      return { swept };
+    },
+    { internal: true },
+  );
+  jobs.scheduler.registerSchedule(DESK_HELP_MISSES_JOB, '40 3 * * *', () => jobs.enqueue({ kind: DESK_HELP_MISSES_JOB, payload: {}, dedupeKey: DESK_HELP_MISSES_JOB, maxAttempts: 1 }), { jitterMs: 300_000 });
   // A person who leaves hands their open tickets back to their team, on every desk.
   app.decorate('deskHandBack', async (userId: string, at: number) => {
     for (const reader of await deskReaders()) {
@@ -3685,6 +3717,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and blanks the name on their reviews, keeping the words.
           reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
+          // …and ends their tickets' links for good.
+          deskLinks: deskEraseLinks,
           // A phone number's text records, for an erasure.
           texts: sms.erasure,
           // …and the mail a person sent in, by their address.
@@ -4994,6 +5028,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         chatForget: (place, id) => chatStore.forget(place, id),
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
+        deskLinks: deskEraseLinks,
         texts: sms.erasure,
         mailIn: mailInErasure,
       },
@@ -5379,6 +5414,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         isEnabled: publicGate.isEnabled,
         switches: publicSwitches,
         deskLinks: deskMail.linkRoutes,
+        // A customer's requests, the web form and the help centre (`routes/public/desk.ts`).
+        desk: { door: deskCustomers, help: deskHelp },
         resolver: publicResolver,
         views: publicViews,
         stats: publicStats,

@@ -5,6 +5,8 @@
  */
 import {
   DESK_COLUMNS,
+  DESK_HELP_COLUMNS,
+  DESK_HELP_UNIQUE_SETS,
   DESK_INITIAL,
   DESK_KEPT_KEYS,
   DESK_MIN,
@@ -109,6 +111,18 @@ export const ticketTable = (): Doc => ({
 });
 
 export const deskTables = (): Doc[] => [ticketTable(), ...DESK_SETUP_KEYS.map(setup), ...DESK_KEPT_KEYS.map(kept)];
+
+/** The help centre's two tables, as the desk word's `help` names them. */
+export const helpTables = (): Doc[] => [
+  { ref: 'kb_articles', columns: [...Object.entries(DESK_HELP_COLUMNS.articles).map(([ref, kind]) => (ref === 'visibility' ? { ref, type: 'enum', enum: ['draft', 'public', 'internal'], default: 'draft' } : column(ref, kind))), { ref: 'slug', type: 'text', maxLength: 120, nullable: true }] },
+  { ref: 'kb_misses', columns: Object.entries(DESK_HELP_COLUMNS.misses).map(([ref, kind]) => column(ref, kind)), unique: DESK_HELP_UNIQUE_SETS.misses.map((set) => [...set]) },
+];
+
+/** The desk with a help centre: the ticket table's word names its two tables. */
+export const helpDeskTables = (help: Doc = { articles: 'kb_articles', misses: 'kb_misses' }): Doc[] => [
+  ...deskTables().map((table) => (table['ref'] === 'tickets' ? { ...table, desk: { ...(table['desk'] as Doc), help } } : table)),
+  ...helpTables(),
+];
 
 export const STAFF_ROLE = { key: 'agent', name: 'Agent', permissions: ['table:@tickets:read', 'table:@ticket_messages:read', 'table:@tags:create', 'table:@tags:update', 'page:@desk-tickets:view', 'desk:@:assign'] };
 

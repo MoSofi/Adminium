@@ -72,6 +72,7 @@ import {
   parseDefinition,
   printDefinition,
   readsOf,
+  longLinkRefsOf,
   shareCodesOf,
   type PublicEndpointDefinition,
   type PublicMethod,
@@ -464,7 +465,7 @@ export function createEndpointService(deps: EndpointServiceDeps) {
      */
     const others = [...after.values()].filter((e) => e.id !== endpointId);
     const own = [
-      ...endpointIssues(definition, { ref, view, grantedToAppBoundKey: appBound, shareCodes: shareCodesOf(others.map((e) => e.definition)) }),
+      ...endpointIssues(definition, { ref, view, grantedToAppBoundKey: appBound, shareCodes: shareCodesOf(others.map((e) => e.definition)), longLinks: longLinkRefsOf(others, view) }),
       ...shownElsewhere(definition, others),
     ];
     const managed = affected.filter((k) => k.managedBy !== null && hasOwn(k.access, endpointId));
