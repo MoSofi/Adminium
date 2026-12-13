@@ -506,6 +506,8 @@ import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
+import { createDeskClockWatch, registerDeskClocksJob } from './desk/clocks.js';
+import { deskRoutes } from './routes/desk/index.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
@@ -2816,6 +2818,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A file of people, written a person at a time, as its requester stands when it runs.
   registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId), rules: (made) => tellRulesOfCreated(app, { ...made, origin: 'bulk' }) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
+  // A desk's hours, closed days or targets edited: its running clocks count on them from that moment, by a job.
+  const deskClockDeps = { viewFor: (connectionId: string) => factsViewFor(meta, connectionId), data: (connectionId: string) => manager.data(connectionId) };
+  registerDeskClocksJob(jobs.registry, deskClockDeps);
+  app.decorate('deskClocks', createDeskClockWatch({ ...deskClockDeps, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   registerCalendarSyncJobs(jobs.registry, calendarSync);
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
     await calendarSync.plan();
@@ -3115,6 +3121,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
+      await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
