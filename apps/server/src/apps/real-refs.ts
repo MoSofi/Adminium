@@ -111,7 +111,10 @@ export function leaveValue(value: Record<string, unknown>, map: (ref: string) =>
  */
 export function deskValue(value: Record<string, unknown>, map: (ref: string) => string | undefined): { value: Record<string, unknown>; missing: string[] } {
   const mapped = mapTableRefs(value['tables'] as Record<string, unknown>, map, { refKeys: DESK_TABLE_KEYS });
-  return { value: { ...value, tables: mapped.value }, missing: mapped.missing };
+  // The app's own person columns each name their table.
+  const workload = Array.isArray(value['workload']) ? mapTableRefs(value['workload'], map) : null;
+  const missing = [...mapped.missing, ...(workload?.missing ?? []).filter((ref) => !mapped.missing.includes(ref))];
+  return { value: { ...value, tables: mapped.value, ...(workload === null ? {} : { workload: workload.value }) }, missing };
 }
 
 /** Every table ref in `value`, the same three ways (no mapping). */

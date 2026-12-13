@@ -21,8 +21,12 @@
 /** The first Adminium that reads the desk word. The release round sets the real version here, in this one edit. */
 export const DESK_MIN = '0.4.0';
 
-/** The desk's own settings and lists, which staff edit and the door reads. */
-export const DESK_SETUP_KEYS = ['agents', 'teams', 'teamMembers', 'inboxes', 'topics', 'tags', 'macros', 'rules', 'targets', 'hours', 'spans', 'closures', 'settings'] as const;
+/**
+ * The desk's own settings and lists, which staff edit and the door reads, and
+ * the ratings its customers give, which the public door writes. None of them
+ * is held to the door: each is written under its writer's own grants.
+ */
+export const DESK_SETUP_KEYS = ['agents', 'teams', 'teamMembers', 'inboxes', 'topics', 'tags', 'macros', 'rules', 'targets', 'hours', 'spans', 'closures', 'settings', 'ratings'] as const;
 
 /** The tables only the desk door writes, beside the ticket table itself. */
 export const DESK_KEPT_KEYS = ['messages', 'notes', 'events', 'people', 'files', 'noteFiles', 'chatLines', 'ticketTags', 'clocks', 'mergeMoves', 'held', 'customers', 'emails'] as const;
@@ -195,6 +199,8 @@ export const DESK_SETUP_COLUMNS = {
   closures: { id: 'key', hours_id: 'key', day: 'day', source: 'word' },
   /** One row. `per_person` is the switch that lets the desk's own figures show one person's workload. */
   settings: { id: 'key', per_person: 'flag' },
+  /** A customer's answer to "Did we help?": one a ticket, `good` or `bad`. */
+  ratings: { id: 'key', ticket_id: 'key', score: 'word', answered_at: 'time' },
 } as const satisfies Readonly<Record<DeskSetupKey, Readonly<Record<string, DeskColumnKind>>>>;
 
 /** The sets of columns a kept table holds unique, beside the single unique columns below. */
@@ -245,6 +251,38 @@ export const DESK_CUSTOMER_STATES = ['new', 'open', 'waiting', 'solved', 'closed
 /** The clocks of a ticket. */
 export const DESK_CLOCKS = ['first', 'next', 'resolution'] as const;
 export type DeskClockName = (typeof DESK_CLOCKS)[number];
+
+/**
+ * The values of the word columns the engine writes or reads by meaning. A
+ * column declared as an enum holds exactly these; one declared as text holds
+ * them as written.
+ */
+export const DESK_WORDS = {
+  clocks: {
+    name: ['first', 'next', 'resolution'],
+    /** `business` counts the desk's working minutes; `calendar` every minute (a data-protection request). */
+    basis: ['business', 'calendar'],
+    /** `running` until the round stops; `void` does not count (a reply that never reached the customer). */
+    outcome: ['running', 'met', 'missed', 'void'],
+  },
+  ratings: { score: ['good', 'bad'] },
+} as const satisfies Readonly<Partial<Record<DeskTableKey, Readonly<Record<string, readonly string[]>>>>>;
+
+/**
+ * The PERSON COLUMNS of the fixed shape: each says whose work a row is. No
+ * generic figure (a card, a board, an alert, Milo) groups, filters or counts
+ * by one while the desk's per-person switch is off; an app names its other
+ * person columns in the word's `workload`. The ticket's own is
+ * {@link DESK_TICKET_WORKLOAD}.
+ */
+export const DESK_WORKLOAD: Readonly<Partial<Record<DeskTableKey, readonly string[]>>> = {
+  messages: ['author_id'],
+  notes: ['author_id'],
+  events: ['by_user_id'],
+  held: ['decided_by'],
+};
+/** The ticket table's person column: who works it. */
+export const DESK_TICKET_WORKLOAD: readonly string[] = ['assignee_id'];
 
 /** The columns of a ticket only the engine decides: no formula, stamp or grant writes them. */
 export const DESK_DECIDED = [

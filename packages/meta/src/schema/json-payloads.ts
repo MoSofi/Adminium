@@ -1623,6 +1623,11 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .object({
         version: z.literal(1),
         tables: z.record(z.string().min(1), z.string().min(1)),
+        /** The app's own person columns, each by its table's id. */
+        workload: z
+          .array(z.object({ table: z.string().min(1), column: z.string().min(1).max(128) }).strict())
+          .max(40)
+          .optional(),
       })
       .strict(),
   }),

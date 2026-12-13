@@ -566,6 +566,8 @@ export interface TableLeaveRule {
 export interface TableDeskRule {
   version: 1;
   tables: Record<DeskTableKey, string>;
+  /** The app's own person columns, beside the shape's, each by its table's id (`desk/workload.ts`). */
+  workload?: { table: string; column: string }[];
 }
 
 /**

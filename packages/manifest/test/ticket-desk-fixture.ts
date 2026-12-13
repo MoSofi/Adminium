@@ -37,6 +37,7 @@ const SNAKE: Record<DeskTableKey, string> = {
   spans: 'hour_spans',
   closures: 'closed_days',
   settings: 'desk_settings',
+  ratings: 'ticket_ratings',
   messages: 'ticket_messages',
   notes: 'ticket_notes',
   events: 'ticket_events',
