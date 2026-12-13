@@ -19,7 +19,8 @@
  */
 import { deskCore, type DeskState } from '@adminium/manifest';
 
-import type { Row } from '../crud/mask.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
+import { maskRow, type Row } from '../crud/mask.js';
 import { AppError, NotFoundError } from '../errors.js';
 import { deskDoorRows, textOf, type DeskDoorPlace } from './door-rows.js';
 import type { DeskSpam } from './spam.js';
@@ -81,12 +82,18 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now,
     return row;
   }
 
-  /** A saved reply's words as they would go on this ticket, and what it would do. */
-  async function preview(target: DeskPlace, actor: DeskActor, ticketId: string, macroId: string): Promise<deskCore.DeskFilled & { actions: deskCore.DeskMacroActions }> {
+  /**
+   * A saved reply's words as they would go on this ticket, and what it would
+   * do. Filled from the ticket as the person reads it (`shown`: the table as
+   * their role shows it, and whether they see its personal columns): a
+   * column hidden or masked to them fills nothing, and is named missing.
+   */
+  async function preview(target: DeskPlace, actor: DeskActor, ticketId: string, macroId: string, shown: { table: ResolvedTable; unmasked: boolean }): Promise<deskCore.DeskFilled & { actions: deskCore.DeskMacroActions }> {
     const row = await usable(target, actor.userId, macroId);
     const ticket = await deskDoorRows(placeOf(target)).byId('tickets', ticketId);
     if (ticket === null) throw new NotFoundError('Ticket not found.');
-    const filled = deskCore.fillPlaceholders(textOf(row['body']) ?? '', await staff.placeholders(target, ticket, await staff.agentOf(target, actor.userId)));
+    const read = maskRow(ticket, shown.table, shown.unmasked);
+    const filled = deskCore.fillPlaceholders(textOf(row['body']) ?? '', await staff.placeholders(target, read, await staff.agentOf(target, actor.userId)));
     return { ...filled, actions: deskCore.macroActions(row) };
   }
 
@@ -155,15 +162,15 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now,
 
   /**
    * One action on many tickets (see the header). `reaches` says whether the
-   * person may work a ticket at all; `announce` is told each ticket's change
-   * as it commits.
+   * person may work a ticket at all: true, or the code it is refused with;
+   * `announce` is told each ticket's change as it commits.
    */
   async function bulk(
     target: DeskPlace,
     actor: DeskActor,
     tickets: readonly string[],
     action: DeskBulkAction,
-    reaches: (ticketId: string) => Promise<boolean>,
+    reaches: (ticketId: string) => Promise<true | string>,
     announce: (done: DeskDone<unknown>) => Promise<void>,
   ): Promise<DeskBulkLine[]> {
     const started = now();
@@ -175,8 +182,9 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now,
       }
       const at = now();
       try {
-        if (!(await reaches(ticket))) {
-          out.push({ ticket, outcome: 'refused', code: 'NOT_FOUND' });
+        const reached = await reaches(ticket);
+        if (reached !== true) {
+          out.push({ ticket, outcome: 'refused', code: reached });
           continue;
         }
         const done: DeskDone<unknown> =

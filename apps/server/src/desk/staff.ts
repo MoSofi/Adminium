@@ -15,8 +15,10 @@
  *   state      a state a person sets: Open, Waiting, On hold, Solved
  *   priority   the priority, and its live rounds held to the new targets
  *   assign     to a person of the ticket's team: anyone holding the desk's
- *              assign right, oneself without it (take)
- *   team       to another team: its person is kept only when they are in it
+ *              assign right, oneself without it (take) when nobody has it;
+ *              a colleague's ticket is taken with the right alone
+ *   team       to another team, with the assign right: its person is kept
+ *              only when they are in it
  *   tags       tags added and taken off
  *   resend     an undelivered reply sent again, with its own Message-ID
  *
@@ -352,9 +354,11 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       const ownId = textOf(own?.['id']);
       const current = textOf(ticket['assignee_id']);
       const taking = to !== null && to === ownId;
-      // Letting go of one's own ticket is one's own to do; any other assignment is the assign right's.
+      // Taking one nobody has and letting go of one's own are one's own to do; taking a colleague's, and any other assignment, the assign right's.
+      const takingFree = taking && (current === null || current === ownId);
       const lettingGo = to === null && current !== null && current === ownId;
-      if (!actor.canAssign && !taking && !lettingGo) throw new DeskRefusedError(409, 'DESK_ASSIGN_RIGHT', 'Only a person who may assign tickets gives one to somebody else.');
+      if (!actor.canAssign && taking && !takingFree) throw new DeskRefusedError(409, 'DESK_ASSIGN_RIGHT', 'This ticket is a colleague’s: only a person who may assign tickets takes it from them.');
+      if (!actor.canAssign && !takingFree && !lettingGo) throw new DeskRefusedError(409, 'DESK_ASSIGN_RIGHT', 'Only a person who may assign tickets gives one to somebody else.');
       if (to === current) return { assignee: to };
       if (to !== null) {
         const agent = await rows.byId('agents', to);
@@ -371,6 +375,8 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     return change(target, ticketId, 'team', async (place, rows, ticket) => {
       const from = textOf(ticket['team_id']);
       if (from === to) return { team: to };
+      // A move to another team can put the ticket out of everyone's reach who works it now: the assign right's.
+      if (!actor.canAssign) throw new DeskRefusedError(409, 'DESK_ASSIGN_RIGHT', 'Only a person who may assign tickets moves one to another team.');
       if (to !== null && (await rows.byId('teams', to)) === null) throw new DeskRefusedError(422, 'DESK_NO_SUCH_TEAM', 'That team is not there.');
       const assignee = textOf(ticket['assignee_id']);
       const keeps = assignee !== null && (await inTeam(rows, to, assignee));
