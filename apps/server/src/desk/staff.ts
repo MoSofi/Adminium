@@ -44,7 +44,7 @@ import { ticketLock } from './locks.js';
 import type { DeskDeliveryChanged } from './mail/delivery.js';
 import { mintMessageId } from './mail/keys.js';
 import type { DeskMailKeys } from './mail/keys.js';
-import { domainOf, type DeskMailSend } from './mail/send.js';
+import type { DeskMailSend } from './mail/send.js';
 import type { DeskTarget } from './mail/rows.js';
 import { moveTicketState, startRounds } from './state.js';
 
@@ -218,8 +218,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     if (body === '') throw new ValidationFailedError('A reply has words.', { fields: { body: { code: 'required' } } });
     await replyRefusal(target, ticketId);
     const attached = await ownFiles(actor.userId, input.files);
-    const mailbox = await deps.mail.mailboxOf(target.key);
-    const messageId = mintMessageId(domainOf(mailbox?.address ?? null));
+    const messageId = mintMessageId(await deps.mail.messageDomain(target));
     const messageKey = await deps.keys.messageKey(messageId);
     let written: { fileId: string; row: Row }[] = [];
     const changes: DeskStaffChange[] = [];
@@ -547,8 +546,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     const ticket = await outside.byId('tickets', ticketId);
     const email = textOf(ticket?.['email']);
     if (ticket === null || email === null || ticket['address_state'] === 'pending' || (await deps.ownAddress(email))) return;
-    const mailbox = await deps.mail.mailboxOf(target.key);
-    const messageId = mintMessageId(domainOf(mailbox?.address ?? null));
+    const messageId = mintMessageId(await deps.mail.messageDomain(target));
     const messageKey = await deps.keys.messageKey(messageId);
     const words = await deps.mail.receivedWords(textOf(ticket['language']));
     const written = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {

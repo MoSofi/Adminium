@@ -15,10 +15,9 @@ import { readDescriptorAs } from '../src/widget-data/read-as.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
-/** The app names one more person column of its own: who owns a saved reply. */
+/** The app names one more person column of its own: who owns a saved reply (a column of the shape, no person column of it). */
 const tables = (): Doc[] =>
   deskTables().map((table) => {
-    if (table['ref'] === 'macros') return { ...table, columns: [...(table['columns'] as Doc[]), { ref: 'owner_user_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } }] };
     // A reply's ticket is a real link, so a figure can reach through it.
     if (table['ref'] === 'ticket_messages') return { ...table, columns: (table['columns'] as Doc[]).map((column) => (column['ref'] === 'ticket_id' ? { ref: 'ticket_id', type: 'fk', references: 'tickets', nullable: true } : column)) };
     if (table['ref'] === 'tickets') return { ...table, desk: { ...(table['desk'] as Doc), workload: [{ table: 'macros', column: 'owner_user_id' }] } };

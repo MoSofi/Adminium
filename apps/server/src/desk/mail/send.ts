@@ -19,6 +19,7 @@
  */
 import type { MetaDb } from '@adminium/meta';
 
+import { emailSecretKey, resolveSmtpConfig } from '../../email/config.js';
 import { enqueueEmail, isEmailConfigured, type EmailLogger, type EnqueueEmailDeps } from '../../email/send.js';
 import { postalAddressOf } from '../../email/sender/marketing-settings.js';
 import { resolveMailSender } from '../../email/workspace-sender.js';
@@ -60,10 +61,21 @@ export interface DeskMailSend {
   mailboxOf(readerKey: string): Promise<Omit<DeskInbox, 'reader'> | null>;
   /** One message handed to the mail queue, as its row says (see the header). */
   send(target: DeskTarget & { key: string }, messageId: string, at: number): Promise<DeskMailed>;
+  /** The domain a new desk message's Message-ID is made at: the desk's mailbox's, else the address its mail goes from. */
+  messageDomain(target: DeskTarget & { key: string }): Promise<string>;
   /** An undelivered message marked to go again, as it was: false when it is not undelivered. */
   again(target: DeskTarget, messageId: string, at: number): Promise<boolean>;
   /** The words of the acknowledgement in a language, as its message row keeps them. */
   receivedWords(locale: string | null): Promise<string>;
+}
+
+/** The From the server's mail relay sends as, when no workspace names one. */
+async function smtpFromOf(meta: MetaDb, secret: string): Promise<string | null> {
+  try {
+    return (await resolveSmtpConfig(meta, emailSecretKey(secret)))?.from ?? null;
+  } catch {
+    return null;
+  }
 }
 
 const placeOf = (target: DeskTarget): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db: target.db, dialect: target.dialect });
@@ -83,6 +95,13 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
   return {
     sendingOn: () => isEmailConfigured(deps.meta, deps.secret),
     mailboxOf: (key) => deps.mailboxOf(key),
+    async messageDomain(target) {
+      const mailbox = await deps.mailboxOf(target.key);
+      if (mailbox !== null) return domainOf(mailbox.address);
+      const sender = await resolveMailSender(deps.meta, { connectionId: target.connectionId, templateKey: DESK_REPLY_TEMPLATE_KEY });
+      const from = sender.from ?? (await smtpFromOf(deps.meta, deps.secret));
+      return domainOf(from === null ? null : from.replace(/^.*<([^>]+)>.*$/, '$1'));
+    },
     async again(target, id, at) {
       return (await deps.delivery().moved(target, { message: { id }, event: 'queued-again', source: 'send', reason: 'retry', at })) === 'moved';
     },
@@ -115,7 +134,8 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
 
       const mailbox = await deps.mailboxOf(target.key);
       const sender = await resolveMailSender(deps.meta, { connectionId: target.connectionId, templateKey });
-      const fromAddress = mailbox?.address ?? sender.from?.replace(/^.*<([^>]+)>.*$/, '$1') ?? null;
+      const from = sender.from ?? (await smtpFromOf(deps.meta, deps.secret));
+      const fromAddress = mailbox?.address ?? from?.replace(/^.*<([^>]+)>.*$/, '$1') ?? null;
       const [settings] = await rows.where('settings', {}, 1);
       const business = textOf(settings?.['business_name']) ?? sender.name ?? (await businessName(deps.meta, { origin: await storedPublicOrigin(deps.meta) }));
       const locale = (textOf(ticket['language']) ?? 'en-US').replace('-', '_');
