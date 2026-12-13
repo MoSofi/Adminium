@@ -10,6 +10,7 @@ The upload is refused `PUBLIC_UPLOAD_REFUSED`, with `params.reason`:
 | `kind` | 415 | Its bytes are not one of the column's `kinds`. |
 | `cap` | 429 | This network address sent its day's files or bytes. |
 | `quota` | 507 | The space kept for guests' files is full. |
+| `found` | 422 | The owner's malware scanner found something in it. Nothing of it was kept. |
 | `column` | 400 | The entry takes no upload into that column. |
 
 The write that names an upload is refused `400` `PUBLIC_WRITE_REFUSED`, with the column, when the
