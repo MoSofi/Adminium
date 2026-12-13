@@ -143386,6 +143386,1608 @@
         }
       }
     },
+    "/api/v1/mail/resend": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "account": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "keyHint": {
+                                  "type": "string"
+                                },
+                                "webhook": {
+                                  "type": "string",
+                                  "enum": [
+                                    "registered",
+                                    "none"
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "failing",
+                                    "window-closing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "auth",
+                                            "sending-only",
+                                            "rate-limited",
+                                            "quota",
+                                            "above-quota",
+                                            "window",
+                                            "not-found",
+                                            "too-large",
+                                            "unavailable",
+                                            "network",
+                                            "answer",
+                                            "too-many"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "waitingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "keptUntil": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "gmailCode": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "address",
+                                "keyHint",
+                                "webhook",
+                                "reader",
+                                "health",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "waitingSince",
+                                "keptUntil",
+                                "backlog",
+                                "heldBack",
+                                "gmailCode",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "network-off",
+                                "trial-mode",
+                                "hosted-mode"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reachable": {
+                          "type": "boolean"
+                        },
+                        "readers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "account",
+                        "available",
+                        "reason",
+                        "reachable",
+                        "readers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connected": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "account": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "keyHint": {
+                                  "type": "string"
+                                },
+                                "webhook": {
+                                  "type": "string",
+                                  "enum": [
+                                    "registered",
+                                    "none"
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "failing",
+                                    "window-closing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "auth",
+                                            "sending-only",
+                                            "rate-limited",
+                                            "quota",
+                                            "above-quota",
+                                            "window",
+                                            "not-found",
+                                            "too-large",
+                                            "unavailable",
+                                            "network",
+                                            "answer",
+                                            "too-many"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "waitingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "keptUntil": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "gmailCode": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "address",
+                                "keyHint",
+                                "webhook",
+                                "reader",
+                                "health",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "waitingSince",
+                                "keptUntil",
+                                "backlog",
+                                "heldBack",
+                                "gmailCode",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "webhook": {
+                              "type": "string",
+                              "enum": [
+                                "registered",
+                                "not-reachable",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "connected",
+                            "account",
+                            "webhook"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connected": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "account": {
+                              "type": "null"
+                            },
+                            "failure": {
+                              "type": "string",
+                              "enum": [
+                                "auth",
+                                "sending-only",
+                                "rate-limited",
+                                "quota",
+                                "above-quota",
+                                "window",
+                                "not-found",
+                                "too-large",
+                                "unavailable",
+                                "network",
+                                "answer"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "connected",
+                            "account",
+                            "failure"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "webhookDeleted": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "webhookDeleted"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/resend/key": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "revision",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connected": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "account": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "type": "number"
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "keyHint": {
+                                  "type": "string"
+                                },
+                                "webhook": {
+                                  "type": "string",
+                                  "enum": [
+                                    "registered",
+                                    "none"
+                                  ]
+                                },
+                                "reader": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "health": {
+                                  "type": "string",
+                                  "enum": [
+                                    "off",
+                                    "failing",
+                                    "window-closing",
+                                    "waiting-for-app",
+                                    "held-back",
+                                    "catching-up",
+                                    "healthy"
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string",
+                                          "enum": [
+                                            "auth",
+                                            "sending-only",
+                                            "rate-limited",
+                                            "quota",
+                                            "above-quota",
+                                            "window",
+                                            "not-found",
+                                            "too-large",
+                                            "unavailable",
+                                            "network",
+                                            "answer",
+                                            "too-many"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "failingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "checkedAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "okAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastMessageAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "waitingSince": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "keptUntil": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "backlog": {
+                                  "type": "number"
+                                },
+                                "heldBack": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "backpressure",
+                                        "no-reader"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "gmailCode": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "at": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "code",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "baselineAt": {
+                                  "type": "number"
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "revision",
+                                "address",
+                                "keyHint",
+                                "webhook",
+                                "reader",
+                                "health",
+                                "error",
+                                "failingSince",
+                                "checkedAt",
+                                "okAt",
+                                "lastMessageAt",
+                                "waitingSince",
+                                "keptUntil",
+                                "backlog",
+                                "heldBack",
+                                "gmailCode",
+                                "baselineAt",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "webhook": {
+                              "type": "string",
+                              "enum": [
+                                "registered",
+                                "not-reachable",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "connected",
+                            "account",
+                            "webhook"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "connected": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "account": {
+                              "type": "null"
+                            },
+                            "failure": {
+                              "type": "string",
+                              "enum": [
+                                "auth",
+                                "sending-only",
+                                "rate-limited",
+                                "quota",
+                                "above-quota",
+                                "window",
+                                "not-found",
+                                "too-large",
+                                "unavailable",
+                                "network",
+                                "answer"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "connected",
+                            "account",
+                            "failure"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/resend/address": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "address": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 254
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "revision",
+                  "address"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "number"
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keyHint": {
+                          "type": "string"
+                        },
+                        "webhook": {
+                          "type": "string",
+                          "enum": [
+                            "registered",
+                            "none"
+                          ]
+                        },
+                        "reader": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "health": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "failing",
+                            "window-closing",
+                            "waiting-for-app",
+                            "held-back",
+                            "catching-up",
+                            "healthy"
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "auth",
+                                    "sending-only",
+                                    "rate-limited",
+                                    "quota",
+                                    "above-quota",
+                                    "window",
+                                    "not-found",
+                                    "too-large",
+                                    "unavailable",
+                                    "network",
+                                    "answer",
+                                    "too-many"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "failingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "okAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lastMessageAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "waitingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "keptUntil": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "backlog": {
+                          "type": "number"
+                        },
+                        "heldBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "backpressure",
+                                "no-reader"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gmailCode": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "baselineAt": {
+                          "type": "number"
+                        },
+                        "createdAt": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision",
+                        "address",
+                        "keyHint",
+                        "webhook",
+                        "reader",
+                        "health",
+                        "error",
+                        "failingSince",
+                        "checkedAt",
+                        "okAt",
+                        "lastMessageAt",
+                        "waitingSince",
+                        "keptUntil",
+                        "backlog",
+                        "heldBack",
+                        "gmailCode",
+                        "baselineAt",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/resend/reader": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reader": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "revision",
+                  "reader"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "number"
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keyHint": {
+                          "type": "string"
+                        },
+                        "webhook": {
+                          "type": "string",
+                          "enum": [
+                            "registered",
+                            "none"
+                          ]
+                        },
+                        "reader": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "health": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "failing",
+                            "window-closing",
+                            "waiting-for-app",
+                            "held-back",
+                            "catching-up",
+                            "healthy"
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "enum": [
+                                    "auth",
+                                    "sending-only",
+                                    "rate-limited",
+                                    "quota",
+                                    "above-quota",
+                                    "window",
+                                    "not-found",
+                                    "too-large",
+                                    "unavailable",
+                                    "network",
+                                    "answer",
+                                    "too-many"
+                                  ]
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "failingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "okAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "lastMessageAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "waitingSince": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "keptUntil": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "backlog": {
+                          "type": "number"
+                        },
+                        "heldBack": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "backpressure",
+                                "no-reader"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gmailCode": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "baselineAt": {
+                          "type": "number"
+                        },
+                        "createdAt": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision",
+                        "address",
+                        "keyHint",
+                        "webhook",
+                        "reader",
+                        "health",
+                        "error",
+                        "failingSince",
+                        "checkedAt",
+                        "okAt",
+                        "lastMessageAt",
+                        "waitingSince",
+                        "keptUntil",
+                        "backlog",
+                        "heldBack",
+                        "gmailCode",
+                        "baselineAt",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mail/resend/webhook": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "account": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "revision": {
+                              "type": "number"
+                            },
+                            "address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "keyHint": {
+                              "type": "string"
+                            },
+                            "webhook": {
+                              "type": "string",
+                              "enum": [
+                                "registered",
+                                "none"
+                              ]
+                            },
+                            "reader": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "failing",
+                                "window-closing",
+                                "waiting-for-app",
+                                "held-back",
+                                "catching-up",
+                                "healthy"
+                              ]
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string",
+                                      "enum": [
+                                        "auth",
+                                        "sending-only",
+                                        "rate-limited",
+                                        "quota",
+                                        "above-quota",
+                                        "window",
+                                        "not-found",
+                                        "too-large",
+                                        "unavailable",
+                                        "network",
+                                        "answer",
+                                        "too-many"
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "failingSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "okAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "lastMessageAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "waitingSince": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "keptUntil": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "backlog": {
+                              "type": "number"
+                            },
+                            "heldBack": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "backpressure",
+                                    "no-reader"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "gmailCode": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "code",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "baselineAt": {
+                              "type": "number"
+                            },
+                            "createdAt": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "revision",
+                            "address",
+                            "keyHint",
+                            "webhook",
+                            "reader",
+                            "health",
+                            "error",
+                            "failingSince",
+                            "checkedAt",
+                            "okAt",
+                            "lastMessageAt",
+                            "waitingSince",
+                            "keptUntil",
+                            "backlog",
+                            "heldBack",
+                            "gmailCode",
+                            "baselineAt",
+                            "createdAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "webhook": {
+                          "type": "string",
+                          "enum": [
+                            "registered",
+                            "not-reachable",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "account",
+                        "webhook"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sms/marketing/setup": {
       "get": {
         "responses": {

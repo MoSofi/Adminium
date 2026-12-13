@@ -150,7 +150,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/ledgers/*` | 4 | The rules that hand rows to an add-on's ledger (stock, gift cards) — which tables post into it, whether each rule runs, how many rows hold something under it and how many saves wait to be worked out; the tables and columns a new rule may be drawn from; making the ledger's items from a table's rows; and recording the saves let through while the add-on could not be asked. Reading needs a session and the connection; the two runs need the grant that changes what a table's columns mean. A rule itself is stored under /connections/:id/tables/:table/postings. |
 | `/api/v1/legal/*` | 15 | The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), per install beside the server’s own set: every scope you may write with what each shows and whose it is, drafts, publishing as the next locked version, history, using the server’s text for the legal notice or the privacy notice, the business the customers deal with, and the needed texts still empty |
 | `/api/v1/llm/*` | 18 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
-| `/api/v1/mail/*` | 4 | Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them again, and setting one aside. Needs the settings grant and a signed-in person, never an API key |
+| `/api/v1/mail/*` | 11 | Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them again, and setting one aside. Needs the settings grant and a signed-in person, never an API key |
 | `/api/v1/mailboxes/*` | 12 | Mailboxes the server reads its mail from, over IMAP or by signing in with Microsoft or Google: connecting one (over IMAP tested step by step, saved only when every step passes), changing it, the owner’s own Microsoft or Google app, starting a sign-in and asking how it ended, the app that reads it, where reading goes on after a pause, a test mail, its last day, and removing it. No password, client secret or token is ever returned. Needs the settings grant and a signed-in person, never an API key; the return from the provider needs neither |
 | `/api/v1/me/*` | 18 | The signed-in user — profile, preferences, notifications, saved layouts |
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
@@ -990,6 +990,13 @@ GET /api/v1/mail/inbound/failed
 POST /api/v1/mail/inbound/failed/{id}/retry
 POST /api/v1/mail/inbound/failed/retry-all
 POST /api/v1/mail/inbound/failed/{id}/dismiss
+GET /api/v1/mail/resend
+POST /api/v1/mail/resend
+DELETE /api/v1/mail/resend
+PUT /api/v1/mail/resend/key
+PUT /api/v1/mail/resend/address
+PUT /api/v1/mail/resend/reader
+POST /api/v1/mail/resend/webhook
 ```
 
 ### `/mailboxes`

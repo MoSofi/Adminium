@@ -208,7 +208,7 @@ describe('a connected account', () => {
     const { opened } = mount({
       mailboxId: undefined,
       state: stateOf({ account: account({ address: 'help@abc.resend.app', reader: 'desk', health: 'healthy' }) }),
-      list: { mailboxes: [], ways: [{ way: 'imap', available: true, reason: null }, { way: 'resend', available: true, reason: null }], sending: true, readers: [{ key: 'desk', name: 'Support Desk' }] },
+      list: { mailboxes: [], ways: [{ way: 'imap', available: true, reason: null }, { way: 'resend', available: true, reason: null }], sending: true, readers: [{ key: 'desk', name: 'Support Desk' }], apps: [], callback: { uri: null, problems: { microsoft: null, google: null } } },
     });
     const card = (await screen.findByText('help@abc.resend.app')).closest('[data-part="resend-card"]') as HTMLElement;
     expect(card.textContent).toContain('Support Desk');
