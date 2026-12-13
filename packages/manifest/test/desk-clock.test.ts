@@ -15,6 +15,7 @@ const {
   HORIZON_DAYS,
   monthAfter,
   pauseRound,
+  PRIVACY_RISK_MINUTES,
   readRound,
   resumeRound,
   riskMinutes,
@@ -239,5 +240,24 @@ describe('a ticket\'s clocks', () => {
     // A calendar round runs on a desk with no working time too.
     const none = workingCalendar({ zone: 'UTC', week: {}, closed: [] });
     expect(readRound(none, round, at('2026-10-03T08:30:00Z'))).toMatchObject({ used: 1440, noHours: false });
+  });
+
+  it('puts a data-protection request at risk in its last seven days, whatever its month', () => {
+    // 31 days: a quarter would be 7 days 18 hours; the request is at risk from 7 days before it is due.
+    const start = at('2026-10-23T10:00:00Z');
+    const due = monthAfter(start, 'UTC');
+    const round = startRound('calendar', (due - start) / 60_000, start);
+    const riskFrom = due - 7 * 86_400_000;
+    expect(iso(readRound(desk, round, start).riskAt)).toBe(iso(riskFrom));
+    expect(readRound(desk, round, riskFrom - 60_000).band).toBe('ok');
+    expect(readRound(desk, round, riskFrom).band).toBe('at_risk');
+    expect(iso(ticketStamps(desk, [round]).riskAt)).toBe(iso(riskFrom));
+    // A 28-day month too: a quarter would be 7 days exactly, a shorter month's would be less.
+    const february = startRound('calendar', 28 * 1440, at('2027-01-31T10:00:00Z'));
+    expect(iso(readRound(desk, february, at('2027-01-31T10:00:00Z')).riskAt)).toBe('2027-02-21T10:00:00.000Z');
+    // A working target keeps its last quarter.
+    const reply = startRound('business', 240, at('2026-11-02T09:00:00Z'));
+    expect(iso(readRound(workingCalendar({ zone: 'UTC', week: OFFICE, closed: [] }), reply, at('2026-11-02T09:00:00Z')).riskAt)).toBe('2026-11-02T12:00:00.000Z');
+    expect(PRIVACY_RISK_MINUTES).toBe(10_080);
   });
 });

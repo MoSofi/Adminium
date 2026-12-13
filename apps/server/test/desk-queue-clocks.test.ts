@@ -16,6 +16,7 @@ import { instantOf } from '../src/crud/states.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 const NOW = Date.now();
 const MONDAY_9 = Date.UTC(2026, 11, 7, 9, 0);
 const LEAD = { ...STAFF_ROLE, key: 'lead', name: 'Lead', permissions: [...STAFF_ROLE.permissions, 'table:@hour_spans:read', 'table:@hour_spans:update'] };
@@ -32,6 +33,8 @@ for (const [dialect, available] of LEGS) {
     };
     const round = (ticket: number, state: deskCore.DeskClockRound, name: DeskClockRow['name'] = 'first'): DeskClockRow => ({ id: null, ticket: String(ticket), team: '1', topic: null, name, round: 1, startedAt: state.runningSince ?? state.stoppedAt ?? NOW, calendarVersion: null, state });
     const always = deskCore.workingCalendar({ zone: 'UTC', week: {}, closed: [] });
+    // Rounds on the calendar, every minute counted, at risk in their last seven days: eight days, so one day in is at risk.
+    const PRIVACY = 8 * 24 * 60;
     const put = async (row: DeskClockRow) => {
       await saveRound(place, row);
       await stampTicket(place, row.ticket, always);
@@ -64,14 +67,14 @@ for (const [dialect, available] of LEGS) {
       const { db, dialect: engine } = await s.manager.data(s.connectionId);
       place = { view, rule: view.table(s.t('tickets')).table!.desk!, db, dialect: engine };
       // Missed, at risk, running, paused, and a ticket with no clock at all.
-      await put(round(1, deskCore.startRound('calendar', 60, NOW - 120 * MIN)));
-      await put(round(2, deskCore.startRound('calendar', 60, NOW - 50 * MIN)));
-      await put(round(3, deskCore.startRound('calendar', 60, NOW - 10 * MIN)));
-      await put(round(4, deskCore.pauseRound(always, deskCore.startRound('calendar', 60, NOW - 20 * MIN), NOW - 5 * MIN)));
-      await put(round(5, deskCore.startRound('calendar', 60, NOW - 120 * MIN)));
-      await put(round(6, deskCore.startRound('calendar', 60, NOW - 120 * MIN)));
-      await put(round(7, deskCore.startRound('calendar', 60, NOW - 120 * MIN)));
-      await put(round(9, deskCore.startRound('calendar', 60, NOW - 30 * MIN)));
+      await put(round(1, deskCore.startRound('calendar', PRIVACY, NOW - 9 * DAY)));
+      await put(round(2, deskCore.startRound('calendar', PRIVACY, NOW - 2 * DAY)));
+      await put(round(3, deskCore.startRound('calendar', PRIVACY, NOW - 10 * MIN)));
+      await put(round(4, deskCore.pauseRound(always, deskCore.startRound('calendar', PRIVACY, NOW - 20 * MIN), NOW - 5 * MIN)));
+      await put(round(5, deskCore.startRound('calendar', PRIVACY, NOW - 9 * DAY)));
+      await put(round(6, deskCore.startRound('calendar', PRIVACY, NOW - 9 * DAY)));
+      await put(round(7, deskCore.startRound('calendar', PRIVACY, NOW - 9 * DAY)));
+      await put(round(9, deskCore.startRound('calendar', PRIVACY, NOW - 30 * MIN)));
     }, 180_000);
     afterAll(async () => {
       await s?.close();
@@ -80,16 +83,16 @@ for (const [dialect, available] of LEGS) {
     it('keeps rounds, stamps the ticket, and never writes a stopped round again', async () => {
       const kept = await readRounds(place, '1');
       expect(kept).toHaveLength(1);
-      expect(kept[0]!.state.runningSince).toBe(deskCore.onMinute(NOW - 120 * MIN));
+      expect(kept[0]!.state.runningSince).toBe(deskCore.onMinute(NOW - 9 * DAY));
       const [ticket] = await s.rows(`SELECT sla_miss_at, sla_due_at, sla_running FROM ${real('tickets')} WHERE id = 1`);
-      expect(instantOf(ticket!['sla_due_at'])).toBe(deskCore.onMinute(NOW - 120 * MIN) + 60 * MIN);
+      expect(instantOf(ticket!['sla_due_at'])).toBe(deskCore.onMinute(NOW - 9 * DAY) + PRIVACY * MIN);
       expect(Number(ticket!['sla_running'])).toBe(1);
       const stopped = deskCore.stopRound(always, kept[0]!.state, NOW);
       await saveRound(place, { ...kept[0]!, state: stopped });
       await expect(saveRound(place, { ...kept[0]!, state: { ...stopped, outcome: 'met' } })).rejects.toMatchObject({ code: 'DESK_ROUND_FINISHED' });
       expect((await readRounds(place, '1'))[0]!.state.outcome).toBe('missed');
       // Put back as it was for the queue: a new round of the same clock.
-      await put({ ...round(1, deskCore.startRound('calendar', 60, NOW - 120 * MIN)), round: 2 });
+      await put({ ...round(1, deskCore.startRound('calendar', PRIVACY, NOW - 9 * DAY)), round: 2 });
     });
 
     it('bands and orders the queue by the server\'s now, then due, priority, age and key', async () => {

@@ -13,7 +13,8 @@
  *    risk until the first minute of the next morning, never "missed" at the
  *    close. So `missAt` is the instant used reaches target + 1.
  *  - At risk is the last share of the target (25%, the desk's rule): from
- *    `used >= ceil(target × (100 − share) / 100)`.
+ *    `used >= ceil(target × (100 − share) / 100)`. A `calendar` round is at
+ *    risk in its last seven days instead, whatever its month's length.
  *  - A paused round that had already missed stays missed: the instant it went
  *    past is kept (`missAt`), and the reason line reads it.
  *  - A `calendar` round (a data-protection request) counts every minute, and
@@ -87,6 +88,13 @@ const countsOn = (calendar: WorkingCalendar, basis: DeskClockBasis): WorkingCale
 /** The minutes from which a round is at risk. */
 export const riskMinutes = (target: number, share: number = AT_RISK_SHARE): number => Math.ceil((target * (100 - share)) / 100);
 
+/** How long before its due time a data-protection request is at risk: its last seven days. */
+export const PRIVACY_RISK_MINUTES = 7 * 24 * 60;
+
+/** The minutes from which this round is at risk: the share of a working target, a calendar round's last seven days. */
+const riskOf = (round: Pick<DeskClockRound, 'basis' | 'target'>, share: number): number =>
+  round.basis === 'calendar' ? Math.max(0, round.target - PRIVACY_RISK_MINUTES) : riskMinutes(round.target, share);
+
 /** A new round, running from `at`. */
 export function startRound(basis: DeskClockBasis, target: number, at: number): DeskClockRound {
   return { basis, target, used: 0, runningSince: onMinute(at), missAt: null, stoppedAt: null, outcome: null };
@@ -159,15 +167,15 @@ export function readRound(calendar: WorkingCalendar, round: DeskClockRound, now:
     return { band: round.missAt !== null || used > round.target ? 'missed' : 'paused', used, left, dueAt: null, riskAt: null, missAt: round.missAt, noHours };
   }
   const dueAt = reaches(calendar, round, round.target);
-  const riskAt = reaches(calendar, round, riskMinutes(round.target, share));
+  const riskAt = reaches(calendar, round, riskOf(round, share));
   const missAt = round.missAt ?? reaches(calendar, round, round.target + 1);
-  const band: DeskClockBand = used > round.target ? 'missed' : used >= riskMinutes(round.target, share) ? 'at_risk' : 'ok';
+  const band: DeskClockBand = used > round.target ? 'missed' : used >= riskOf(round, share) ? 'at_risk' : 'ok';
   return { band, used, left, dueAt, riskAt, missAt, noHours };
 }
 
 /** What a ticket stores of its live rounds, so the queue can band and sort them in SQL. */
 export interface DeskTicketStamps {
-  /** The soonest a running round reaches its last share. */
+  /** The soonest a running round is at risk: the last share of a working target, a calendar round's last seven days. */
   riskAt: number | null;
   /** The soonest a live round went, or goes, past its target: kept while paused once passed. */
   missAt: number | null;
@@ -188,7 +196,7 @@ export function ticketStamps(calendar: WorkingCalendar, rounds: readonly DeskClo
   const live = rounds.filter((round) => round.stoppedAt === null);
   const running = live.filter((round) => round.runningSince !== null);
   return {
-    riskAt: soonest(running.map((round) => reaches(calendar, round, riskMinutes(round.target, share)))),
+    riskAt: soonest(running.map((round) => reaches(calendar, round, riskOf(round, share)))),
     missAt: soonest(live.map((round) => round.missAt ?? (round.runningSince === null ? null : reaches(calendar, round, round.target + 1)))),
     dueAt: soonest(running.map((round) => reaches(calendar, round, round.target))),
     running: running.length > 0,
