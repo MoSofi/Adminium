@@ -11,7 +11,7 @@
 | `references/manifest/add-on-manifests--an-add-on-that-works-with-another.md` | Add-on manifests — An add-on that works with another | 743 |
 | `references/manifest/add-on-manifests--what-a-typed-code-may-find.md` | Add-on manifests — What a typed code may find | 1966 |
 | `references/manifest/add-on-manifests--live-chat.md` | Add-on manifests — Live chat | 7678 |
-| `references/manifest/add-on-manifests--live-chat-2.md` | Add-on manifests — Live chat (part 2) | 2306 |
+| `references/manifest/add-on-manifests--live-chat-2.md` | Add-on manifests — Live chat (part 2) | 2649 |
 | `references/manifest/add-on-manifests--landing-pages.md` | Add-on manifests — Landing pages | 7632 |
 | `references/manifest/add-on-manifests--landing-pages-2.md` | Add-on manifests — Landing pages (part 2) | 6753 |
 | `references/manifest/validation.md` | Validation | 3648 |
