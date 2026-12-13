@@ -1272,5 +1272,15 @@ export default {
     "suppressedBody": "Nebyla odeslána: adresa je na seznamu adres, kterým se nepíše. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
     "bouncedBody": "Poštovní server zákazníka ji vrátil. Požadavek je znovu otevřený. Ověřte adresu, nebo zákazníka kontaktujte jinak.",
     "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď."
+  },
+  "deskMail": {
+    "confirm": {
+      "subject": "Potvrďte svůj požadavek pro {business}",
+      "body": "Dobrý den,\n\nposlali jste požadavek pro {business}. Začneme se mu věnovat, jakmile potvrdíte, že tato adresa patří vám. Otevřete odkaz a stiskněte Potvrdit:\n\n{link}\n\nOdkaz funguje jednou, po dobu 24 hodin. Pokud jste žádný požadavek neposlali, tento e-mail ignorujte: bez stisknutí tlačítka se nic nestane.\n\n{business}"
+    },
+    "link": {
+      "subject": "Nový odkaz na váš požadavek {code}",
+      "body": "Dobrý den,\n\nposíláme nový odkaz na váš požadavek {code} pro {business}:\n\n{link}\n\nFunguje 30 dní. Dříve zaslané odkazy už požadavek neotevřou. Pokud jste o nový odkaz nežádali, můžete tento e-mail ignorovat.\n\n{business}"
+    }
   }
 } as const;

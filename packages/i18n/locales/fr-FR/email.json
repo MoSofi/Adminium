@@ -1262,5 +1262,15 @@
     "suppressedBody": "Elle n’a pas été envoyée : l’adresse figure sur la liste des adresses à ne pas contacter. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
     "bouncedBody": "Le serveur de messagerie du client l’a renvoyée. Le ticket est rouvert. Vérifiez l’adresse ou joignez le client par un autre moyen.",
     "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse."
+  },
+  "deskMail": {
+    "confirm": {
+      "subject": "Confirmez votre demande à {business}",
+      "body": "Bonjour,\n\nVous avez envoyé une demande à {business}. Elle sera traitée dès que vous aurez confirmé que cette adresse est bien la vôtre. Ouvrez le lien, puis appuyez sur « Confirmer » :\n\n{link}\n\nLe lien fonctionne une fois, pendant 24 heures. Si vous n’avez pas envoyé de demande, ignorez cet e-mail : rien ne se passe sans un appui sur le bouton.\n\n{business}"
+    },
+    "link": {
+      "subject": "Un nouveau lien vers votre demande {code}",
+      "body": "Bonjour,\n\nVoici un nouveau lien vers votre demande {code} auprès de {business} :\n\n{link}\n\nIl fonctionne pendant 30 jours. Les liens envoyés auparavant ne l’ouvrent plus. Si vous n’avez pas demandé de nouveau lien, vous pouvez ignorer cet e-mail.\n\n{business}"
+    }
   }
 }

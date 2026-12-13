@@ -1262,5 +1262,15 @@
     "suppressedBody": "It was not sent: the address is on the do-not-email list. The ticket is open again. Check the address with the customer another way.",
     "bouncedBody": "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way.",
     "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply."
+  },
+  "deskMail": {
+    "confirm": {
+      "subject": "Confirm your request to {business}",
+      "body": "Hello,\n\nYou sent a request to {business}. It starts once you confirm that this address is yours. Open the link, then press Confirm:\n\n{link}\n\nThe link works once, for 24 hours. If you didn’t send a request, ignore this email: nothing happens unless the button is pressed.\n\n{business}"
+    },
+    "link": {
+      "subject": "A new link to your request {code}",
+      "body": "Hello,\n\nHere is a new link to your request {code} at {business}:\n\n{link}\n\nIt works for 30 days. Links sent to you before no longer open it. If you didn’t ask for a new link, you can ignore this email.\n\n{business}"
+    }
   }
 }
