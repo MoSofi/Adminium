@@ -41,6 +41,8 @@ const ALLOWED: Record<string, string> = {
     "a renamed table's stored name, rewritten in the columns that keep one (a receipt's source and line): Adminium's own mend of its own text, on rows no rule of the table may refuse or decide",
   'crud/booking-busy.ts':
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
+  'desk/mail/rows.ts':
+    "what a desk's mail does to a ticket: a message's delivery and an event row (tables only the desk door writes), and on the ticket only columns Adminium alone decides (state when an undelivered reply reopens it, address state, the personal link's code, end, stop and epoch), each under the ticket's lock; no role can write any of them, and every door refuses them",
   'leave/rows.ts':
     "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
   'desk/clocks.ts':
