@@ -157,3 +157,25 @@ describe('the desk word', () => {
     for (const file of ['schema.ts', 'words.ts', 'desk-word.ts']) expect(importsOf(join(src, file)).some((from) => from.includes('/desk/'))).toBe(false);
   });
 });
+
+describe("a ticket's own link", () => {
+  const linked = (expires: Doc | null, claim: Doc = { by: 'token', column: 'link_code', own: true, address: 'email', expires: 'link_expires_at' }): Doc =>
+    deskManifest({
+      tables: withTicket((table) => {
+        let next = changed(table, 'link_code', (column) => ({ ...column, maxLength: 40, rules: { code: { length: 20, hiddenFromStaff: true } } }));
+        if (expires !== null) next = changed(next, 'link_expires_at', (column) => ({ ...column, ...expires }));
+        return next;
+      }),
+      extra: { publicKeys: { 'ticket-link': {} }, publicAccess: [{ key: 'ticket-link', table: 'tickets', methods: ['GET'], select: ['id', 'code', 'subject'], claim }] },
+    });
+  const aboutExpiry = (document: Doc): string[] => messages(document).filter((line) => line.includes("ticket's link"));
+
+  it('ends on a date that is never empty', () => {
+    expect(aboutExpiry(linked({ nullable: false, default: '1970-01-01T00:00:00Z' }))).toEqual([]);
+    expect(aboutExpiry(linked({ nullable: true })).join('\n')).toContain('may not be empty, or the link never ends');
+  });
+
+  it('names where its end is kept', () => {
+    expect(aboutExpiry(linked(null, { by: 'token', column: 'link_code', own: true, address: 'email' })).join('\n')).toContain('names the column its end is kept in');
+  });
+});

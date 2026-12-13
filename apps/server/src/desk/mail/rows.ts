@@ -300,7 +300,7 @@ export function deskMailRows(target: Pick<DeskTarget, 'view' | 'tickets' | 'rule
       const of = target.tickets;
       const id = valueFor(of, 'id', ticketId);
       if (id === undefined) return;
-      const values: Row = { link_code: code, link_expires_at: null, epoch: sql`coalesce(${ref('epoch')}, 0) + 1`, updated_at: instant(of, 'updated_at', at) };
+      const values: Row = { link_code: code, link_expires_at: instant(of, 'link_expires_at', at), epoch: sql`coalesce(${ref('epoch')}, 0) + 1`, updated_at: instant(of, 'updated_at', at) };
       if (stop) values['link_stopped'] = flagFor(of, 'link_stopped');
       await db.updateTable(of.id as never).set(values as never).where(ref('id'), '=', id as never).execute();
     },
