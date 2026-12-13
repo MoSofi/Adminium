@@ -291,6 +291,26 @@ export function mailFilesRepo(meta: MetaDb) {
       return Number(result.numUpdatedRows) === 1;
     },
 
+    /**
+     * Scanned again and found to hold something: its file is gone, and the
+     * row reads as one refused at intake would, the finding named, dropped
+     * at `dropAt`. From any state.
+     */
+    async markFound(id: string, scanName: string | null, dropAt: number): Promise<boolean> {
+      const result = await db
+        .updateTable(TABLE)
+        .set({ state: 'refused', refused: 'found', scan: 'found', scanName, fileId: null, preview: flag(false), expiresAt: dropAt })
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) === 1;
+    },
+
+    /** Scanned again and found clean: a checked picture may now be shown (`preview`). */
+    async markClean(id: string, preview: boolean): Promise<boolean> {
+      const result = await db.updateTable(TABLE).set({ scan: 'clean', preview: flag(preview) }).where('id', '=', id).where('scan', '=', 'not-scanned').executeTakeFirst();
+      return Number(result.numUpdatedRows) === 1;
+    },
+
     /** Attached rows whose file row has gone (the bin was emptied): removed, as their file is, and dropped at `dropAt`. */
     async markGoneFiles(limit: number, dropAt: number): Promise<number> {
       const gone = await db
