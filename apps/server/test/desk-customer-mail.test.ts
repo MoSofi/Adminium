@@ -83,8 +83,9 @@ for (const [dialect, available] of LEGS) {
       if (dialect === 'mysql') return Number((await db.insertInto(real(ref) as never).values(values as never).executeTakeFirstOrThrow()).insertId);
       return Number(((await db.insertInto(real(ref) as never).values(values as never).returning('id' as never).executeTakeFirstOrThrow()) as { id: unknown }).id);
     };
+    /** A guest's request, from an address of its own: one mailbox is sent five confirm mails a day at most. */
     const guestForm = (retryKey: string, language: string | null = null) =>
-      door.form(desk, { subject: 'The lid is loose', body: 'The kettle lid will not stay shut.', name: 'Pia', email: 'pia@guest.example', topicId: null, columns: {}, language, retryKey }, { customerId: null, keyId });
+      door.form(desk, { subject: 'The lid is loose', body: 'The kettle lid will not stay shut.', name: 'Pia', email: `pia${retryKey.slice(-4)}@guest.example`, topicId: null, columns: {}, language, retryKey }, { customerId: null, keyId });
     /** What a queued mail leaves as: the send job run once, through a transport that keeps it. */
     const delivered = async (job: Job): Promise<OutboundEmail> => {
       const out: OutboundEmail[] = [];
@@ -167,7 +168,7 @@ for (const [dialect, available] of LEGS) {
       if (!made.ok) return;
       expect(queued).toHaveLength(1);
       const sent = await delivered(queued[0]!);
-      expect(sent.to).toBe('pia@guest.example');
+      expect(sent.to).toBe('pia0003@guest.example');
       expect(sent.subject).toMatch(/^Bestätigen Sie Ihre Anfrage an /);
       expect(sent.autoSubmitted).toBe(true);
       expect(sent.messageId).toMatch(/^<edm\.[a-z0-9]+@hearth\.example>$/);
@@ -220,7 +221,7 @@ for (const [dialect, available] of LEGS) {
       const endsAt = msOf(renewed['link_expires_at']);
       expect(endsAt).toBeGreaterThan(clock + DESK_LINK_TTL_MS - DAY);
       const sent = await delivered(queued.at(-1)!);
-      expect(sent.to).toBe('pia@guest.example');
+      expect(sent.to).toBe('pia0005@guest.example');
       expect(sent.subject).toBe(`Un nouveau lien vers votre demande ${made.code ?? ''}`);
       expect(linkIn(sent.text, '/request')).toBe(code);
       expect(sent.autoSubmitted).toBe(true);

@@ -36,7 +36,7 @@ import { withNamedLocks } from '../crud/capacity/locks.js';
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
-import { ValidationFailedError } from '../errors.js';
+import { AppError, ValidationFailedError } from '../errors.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import type { DeskIntakeVerb, DeskTicketChange } from './intake.js';
@@ -177,6 +177,17 @@ export interface DeskCustomerDoor {
 }
 
 /** A message's files refused by the intake: one named is not one sent for it, or no longer waiting. */
+/**
+ * A typed address as one bare address, lower case, or null when it is not
+ * one: a name around it (`Ana <ana@x>`), a list (`a@x, b@x`), a quoted part
+ * or a comment is refused, never read for whichever address it seems to hold.
+ */
+export function bareAddressOf(typed: string): string | null {
+  const normal = normaliseAddress(typed);
+  if (/[<>,;:"()[\]\\]/.test(normal) || normal.length > 254) return null;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal) ? normal : null;
+}
+
 const filesRefused = (error: unknown): boolean => error instanceof ValidationFailedError && (error.details as { reason?: unknown } | undefined)?.reason === 'DESK_FILES';
 
 const placeOf = (target: DeskTarget, db = target.db): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db, dialect: target.dialect });
@@ -437,9 +448,8 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
         if (customer === null || address === null) customerId = null;
         name ??= textOf(customer?.['name']);
       } else address = input.email;
-      if (address === null) return { ok: false, reason: 'address' };
-      const normal = normaliseAddress(address);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal) || (await deps.ownAddress(normal))) return { ok: false, reason: 'address' };
+      const normal = address === null ? null : bareAddressOf(address);
+      if (normal === null || (await deps.ownAddress(normal))) return { ok: false, reason: 'address' };
       const guest = customerId === null;
       // A guest's request is worked only once they press the link mailed to them: no mail, no request.
       if (guest && (confirmMail === null || !(await deps.mailReady(target)))) return { ok: false, reason: 'mail' };
@@ -509,6 +519,8 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       if (token === null || confirmMail === null) return;
       await confirmMail({ target, ticketId, token, keyId, at });
     } catch (error) {
+      // The day's number of confirm mails sent: nothing more goes, and the answer says nothing of it.
+      if (error instanceof AppError && error.code === 'DESK_CONFIRM_LIMIT') return;
       // The request is in; "Send it again" asks once more.
       deps.log?.warn({ err: error, ticket: ticketId }, 'a request’s confirm link could not be sent');
     }

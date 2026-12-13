@@ -34,7 +34,7 @@ import { deskDoorRows } from '../door-rows.js';
 import { ticketLock } from '../locks.js';
 import { confirmLinkOf, deskMailIdentity, requestLinkOf } from './identity.js';
 import { mintMessageId } from './keys.js';
-import { linkExpiresAt, newLinkCode } from './links.js';
+import { confirmMailDedupe, linkExpiresAt, newLinkCode } from './links.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
 import type { DeskLinkMail } from './wiring.js';
 
@@ -136,7 +136,7 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
         subject: t('email:deskMail.confirm.subject', { ...values, defaultValue: "Confirm your request to {business}" }),
         text: t('email:deskMail.confirm.body', { ...values, defaultValue: "Hello,\n\nYou sent a request to {business}. It starts once you confirm that this address is yours. Open the link, then press Confirm:\n\n{link}\n\nThe link works once, for 24 hours. If you didn’t send a request, ignore this email: nothing happens unless the button is pressed.\n\n{business}" }),
         link,
-        dedupe: `desk-confirm:${target.connectionId}:${target.tickets.id}:${ticketId}`,
+        dedupe: confirmMailDedupe(target, ticketId),
       });
     },
 
