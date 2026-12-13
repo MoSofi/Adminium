@@ -261,6 +261,14 @@ const mimeOf = (file: MailFile): string => (file.type === null ? 'application/oc
 /** A scan's result in the desk's words. */
 const scannedOf = (file: MailFile): string => (file.scan === 'clean' ? 'clean' : file.scan === 'found' ? 'infected' : 'not_scanned');
 
+/** The values of a new ticket's code: the app's own running number and format, or its code rule. In the caller's transaction. */
+export async function deskTicketCodeValues(place: DeskDoorPlace, given: Row, sequences: SequenceStore): Promise<Row> {
+  const rules = tableRulesFor({ view: place.view, table: place.tickets });
+  let out = await claimSequences(rules, 'create', { db: place.db, table: place.tickets, connectionId: place.connectionId }, given, sequences);
+  for (const code of rules?.codes ?? []) if (out[code.column] === undefined || out[code.column] === null) out = { ...out, ...madeCode(code) };
+  return out;
+}
+
 export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
   const now = deps.now ?? Date.now;
   const sequences = deps.sequences ?? documentSequencesRepo(deps.meta);
@@ -277,13 +285,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     }
   }
 
-  /** The values of a new ticket's code: the app's own running number and format, or its code rule. */
-  async function codeValues(place: DeskDoorPlace, given: Row): Promise<Row> {
-    const rules = tableRulesFor({ view: place.view, table: place.tickets });
-    let out = await claimSequences(rules, 'create', { db: place.db, table: place.tickets, connectionId: place.connectionId }, given, sequences);
-    for (const code of rules?.codes ?? []) if (out[code.column] === undefined || out[code.column] === null) out = { ...out, ...madeCode(code) };
-    return out;
-  }
+  const codeValues = (place: DeskDoorPlace, given: Row): Promise<Row> => deskTicketCodeValues(place, given, sequences);
 
   /** The customer an address belongs to, or one made for it: by its digest, never its text. */
   async function customerFor(rows: DeskDoorRows, input: { address: string; addressKey: string; name: string | null; confirmed: boolean; at: number }): Promise<string> {

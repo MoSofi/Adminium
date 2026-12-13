@@ -190,6 +190,9 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     const team = await insert('teams', { name: 'Kettles' });
     const agent = await insert('agents', { user_id: ids['avery'], name: 'Avery', active: 1 });
     await insert('team_members', { team_id: team, agent_id: agent });
+    // A lead of the desk, who merges: an agent of the team with the merge right.
+    await person('lee', 'Lee Lead', [...answer, ...t('helpdesk', 'tickets', 'read', 'read_pii'), ...t('helpdesk', 'ticket_messages', 'read', 'read_pii'), 'desk:helpdesk:merge']);
+    await insert('team_members', { team_id: team, agent_id: await insert('agents', { user_id: ids['lee'], name: 'Lee', active: 1 }) });
     await insert('agents', { user_id: ids['sam'], name: 'Sam', active: 1 });
     await insert('agents', { user_id: ids['ines'], name: 'Ines', active: 0 });
     await insert('agents', { user_id: ids['sue'], name: 'Sue', active: 1 });
@@ -286,6 +289,8 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     expect((replied.json() as Doc).data).toMatchObject({ presence: 'left', mailed: false, reason: 'unconfirmed' });
     const presence = (await as('avery', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/presence`)).json() as Doc;
     expect(presence.data.mail).toMatchObject({ ready: false, reason: 'unconfirmed' });
+    // The reply's line is copied onto the ticket after it stands, never awaited by the reply.
+    await eventually(async () => (await lines(ticketId)).length === 3);
     const link = (await as('avery', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/link`)).json() as Doc;
     expect(link.data.link).toMatchObject({ state: 'here', ticketId, addressState: 'unverified', mergedFrom: null, lines: 3 });
     expect(((await as('vic', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/link`)).json() as Doc).data.link).toEqual({ state: 'no-access' });
@@ -396,6 +401,34 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
       await db.updateTable(settingsTable as never).set({ hours: JSON.stringify(ALL_DAY) } as never).execute();
       composed.chat.catalog.forget();
     }
+  });
+
+  it.skipIf(!available)('a merge moves the chat linked to the ticket with its lines, and its undo moves it back; a later line follows the link', async () => {
+    const merged = await madeTicket('The lid rattles');
+    const kept = await madeTicket('The lid still rattles');
+    const url = async (path: string) => `/api/v1/desk/${h.connectionId}/${encodeURIComponent((await chatOf()).view.table(table('helpdesk', 'tickets')).id)}/tickets/${path}`;
+    const done = await as('lee', 'POST', await url(`${merged.ticketId}/merge`), { into: kept.ticketId });
+    expect(done.statusCode, done.body).toBe(200);
+    expect((done.json() as Doc).data.moved).toMatchObject({ chatLines: 2, chats: 1 });
+    expect((await conversation(merged.chat.id))['became_key']).toBe(kept.ticketId);
+    expect((await conversation(kept.chat.id))['became_key']).toBe(kept.ticketId);
+    const moves = await rows(`SELECT * FROM ${table('helpdesk', 'ticket_merge_moves')} WHERE from_ticket = '${merged.ticketId}' AND table_key = 'chat'`);
+    expect(moves.map((row) => row['row_id'])).toEqual([`live-chat:${merged.chat.id}`]);
+    // The chat reads the ticket it is on now, and its next line is kept there.
+    const link = ((await as('avery', 'GET', `/api/v1/chat/live-chat/conversations/${merged.chat.id}/link`)).json() as Doc).data.link;
+    expect(link).toMatchObject({ state: 'here', ticketId: kept.ticketId, mergedFrom: null });
+    expect((await visitorSays(merged.chat.token, 'It is the blue one.')).statusCode).toBe(200);
+    await eventually(async () => (await lines(kept.ticketId)).some((row) => row['body'] === 'It is the blue one.'));
+
+    const undone = await as('lee', 'POST', await url(`${merged.ticketId}/unmerge`), {});
+    expect(undone.statusCode, undone.body).toBe(200);
+    expect((undone.json() as Doc).data.moved).toMatchObject({ chats: 1 });
+    expect((await conversation(merged.chat.id))['became_key']).toBe(merged.ticketId);
+    expect((await conversation(kept.chat.id))['became_key']).toBe(kept.ticketId);
+    // Its lines went home with it, the one written while merged too; the other chat's stay.
+    expect((await lines(merged.ticketId)).map((row) => row['body'])).toEqual(expect.arrayContaining(['The lid rattles', 'It is the blue one.']));
+    expect((await lines(kept.ticketId)).map((row) => row['body'])).not.toContain('It is the blue one.');
+    expect(await rows(`SELECT * FROM ${table('helpdesk', 'ticket_merge_moves')} WHERE from_ticket = '${merged.ticketId}'`)).toEqual([]);
   });
 
   it.skipIf(!available)('the keeping sweep copies a linked chat’s missing lines before it goes; a failed copy keeps the chat', async () => {

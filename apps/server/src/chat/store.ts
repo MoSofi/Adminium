@@ -647,6 +647,36 @@ export function createChatStore(deps: ChatStoreDeps) {
       return { linked, conversation };
     },
 
+    /**
+     * The conversations linked to one row (`became_table` and key `from`),
+     * linked to the row `to` instead, on the caller's transaction: a desk's
+     * merge moves its ticket's chats, and its undo moves them back (`only`:
+     * the conversations it moved). Answers the conversations moved; announce
+     * each with {@link announceLinked} once it stood.
+     */
+    async relink(chat: LiveChat, input: { table: string; from: string; to: string; only?: readonly string[] | undefined }, opts: { on: Kysely<SourceDatabase> }): Promise<string[]> {
+      const { table, pk } = chat.conversations;
+      if (!table.columns.has('became_table') || !table.columns.has('became_key')) return [];
+      const db = opts.on;
+      let query = db.selectFrom(table.id as never).select(sql.ref(pk).as('id') as never).where(sql.ref('became_table'), '=', input.table).where(sql.ref('became_key'), '=', input.from);
+      if (input.only !== undefined) {
+        if (input.only.length === 0) return [];
+        query = query.where(sql.ref(pk), 'in', input.only.map((id) => boundKey(id)));
+      }
+      const ids = ((await query.limit(1000).execute()) as Row[]).map((row) => String(row['id']));
+      const moved: string[] = [];
+      for (const id of ids) {
+        const result = await db
+          .updateTable(table.id as never)
+          .set(storedColumns(table, patchColumns({ becameKey: input.to }), chat.dialect) as never)
+          .where(sql.ref(pk), '=', boundKey(id))
+          .where(sql.ref('became_key'), '=', input.from)
+          .executeTakeFirst();
+        if (Number(result.numUpdatedRows) > 0) moved.push(id);
+      }
+      return moved;
+    },
+
     /** Publishes what {@link link} wrote inside a caller's transaction, once it stood. */
     announceLinked(chat: LiveChat, id: string, became: { table: string; key: string }): void {
       publish(chat, chat.conversations, 'update', { [chat.conversations.pk]: boundKey(id), ...patchColumns({ becameTable: became.table, becameKey: became.key }) });

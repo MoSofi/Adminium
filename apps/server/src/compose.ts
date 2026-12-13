@@ -139,6 +139,8 @@ import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
+import { withDeskMacrosGuard } from './desk/macros-guard.js';
+import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { createDeskWebFiles } from './desk/web-files.js';
@@ -192,7 +194,7 @@ import { chatBudgetPeople } from './chat/budget-alert.js';
 import { chatLanguageOf } from './chat/settings.js';
 import { chatAiRoutes } from './routes/chat-ai/index.js';
 import { createChatCaps, type ChatCaps } from './chat/caps.js';
-import { createChatCatalog, type ChatCatalog } from './chat/catalog.js';
+import { createChatCatalog, type ChatCatalog, type LiveChat } from './chat/catalog.js';
 import { createChatDoor, type ChatDoor } from './chat/door.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
@@ -200,7 +202,7 @@ import { createChatStaff, type ChatStaff } from './chat/staff.js';
 import { createChatTickets, type ChatTickets } from './chat/tickets.js';
 import { createDeskChat } from './desk/chat.js';
 import { createChatWaiting, type ChatWaiting } from './chat/waiting.js';
-import { sweepChatTranscripts } from './chat/transcripts.js';
+import { storedChatAddOns, sweepChatTranscripts } from './chat/transcripts.js';
 import { withLeadsGuard } from './leads/guard.js';
 import { foundPersonBy, keepFoundPeople, untoldAddress, untoldBy, type KeepFoundPeopleDeps, type KeepFoundPeopleInput, type KeptPeople } from './leads/people.js';
 import { sourceLanguages } from './leads/registers.js';
@@ -1705,17 +1707,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
     // …and an order's legal texts are a version of its own install's, kept once (`legal/order-version.ts`).
+    // …and a desk's shared saved replies, and another person's own, are the desk's macros right's (`desk/macros-guard.ts`).
     hooks: () =>
-      withLegalVersions(
-        withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
-          meta,
-          manager,
-          secret: env.ADMINIUM_SECRET,
-          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-          // Asked on every create and update (each line of an import): the stamp is read at most once a second.
-          installs: () => addOnInstalls.recent(),
-        }),
-        { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+      withDeskMacrosGuard(
+        withLegalVersions(
+          withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
+            meta,
+            manager,
+            secret: env.ADMINIUM_SECRET,
+            reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+            // Asked on every create and update (each line of an import): the stamp is read at most once a second.
+            installs: () => addOnInstalls.recent(),
+          }),
+          { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+        ),
+        { meta },
       ),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
@@ -2438,6 +2444,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
   const deskMacros = createDeskMacros(deskStaff);
+  // A merge, its undo, a split and a follow-up: rows moved between tickets, each ticket's links made again after.
+  // …and the chats linked to a merged ticket follow it (joined below, once the live chat's store is made).
+  let deskMergeChats: DeskMergeChats | null = null;
+  const deskMerge = createDeskMerge({ meta, links: deskMail.links, chats: () => deskMergeChats, log: app.log });
   const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
@@ -3337,7 +3347,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
@@ -5385,6 +5395,33 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The tables apps open to a chat: where a question left outside hours, and an enquiry made in hours, become a row.
   const chatScopes = createFormsScopes({ meta, modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null, door: 'chat' });
   // Which app a chat goes to (a desk's ticket, or a row of a table opened to it), and the ticket's side of a chat.
+  // A desk's merge moves the chats linked to its ticket, in its own transaction: only a chat on the desk's own database shares it.
+  deskMergeChats = {
+    async on(target) {
+      const table = (await addOnInstalls.fresh()).refOf(target.connectionId, target.tickets.id);
+      const chats: LiveChat[] = [];
+      for (const stored of await storedChatAddOns(meta)) {
+        if (stored.connectionId !== target.connectionId) continue;
+        const chat = await chatCatalog.forStaff(stored.key);
+        if (chat !== null && chat.connectionId === target.connectionId) chats.push(chat);
+      }
+      return {
+        async relink(input, db) {
+          const moved: string[] = [];
+          const told: (() => void)[] = [];
+          for (const chat of chats) {
+            const only = input.only?.filter((one) => one.startsWith(`${chat.addOn}:`)).map((one) => one.slice(chat.addOn.length + 1));
+            if (only !== undefined && only.length === 0) continue;
+            for (const id of await chatStore.relink(chat, { table, from: input.from, to: input.to, only }, { on: db })) {
+              moved.push(`${chat.addOn}:${id}`);
+              told.push(() => chatStore.announceLinked(chat, id, { table, key: input.to }));
+            }
+          }
+          return { moved, announce: () => told.forEach((one) => one()) };
+        },
+      };
+    },
+  };
   chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), log: app.log });
   /*
    * The automatic answerer (`chat/answerer.ts`): off in a trial and on the

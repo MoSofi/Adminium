@@ -388,6 +388,8 @@ export const DESK_WORDS = {
   },
   ratings: { score: ['good', 'bad'] },
   macros: { scope: ['shared', 'personal'] },
+  /** Which table a merge's moved row is of, by its short name; `clocks` a round the merge stopped (`name:round`), `chat` a chat linked to the ticket (`addOn:conversation`). */
+  mergeMoves: { table_key: ['messages', 'notes', 'files', 'noteFiles', 'chatLines', 'ticketTags', 'held', 'clocks', 'chat'] },
 } as const satisfies Readonly<Partial<Record<DeskTableKey, Readonly<Record<string, readonly string[]>>>>>;
 
 /**
