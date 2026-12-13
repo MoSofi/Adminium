@@ -31,6 +31,7 @@ import type { ConnectionManager } from '../../connections/manager.js';
 import type { TableDeskRule } from '../../connections/effective-schema.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { canReadPii } from '../../crud/mask.js';
+import { logOpens, openOfStoredRow, type LoggedOpen } from '../../crud/read-log-door.js';
 import { readViewFor } from '../../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskCore } from '@adminium/manifest';
@@ -285,8 +286,28 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
         const resolution = await app.rbac.resolve(request);
         const rows = await rowLimitContextOf(deps.meta, resolution, connectionId, view.model);
         const { db, dialect } = await deps.manager.data(connectionId);
+        // Searched and shown as this person reads each table: a column their role hides, or one they see masked, finds nobody.
+        const readable = await readViewFor(request, view);
+        let emails: { shown: ResolvedTable; test: ReturnType<typeof rowTestOf>; unmasked: boolean } | null = null;
+        try {
+          const table = view.table(rule.tables.emails);
+          if (await request.can(`table:${connectionId}:${table.id}:read`)) emails = { shown: readable.table(table.id), test: rowTestOf(rows, table.id, 'read'), unmasked: await canReadPii(request, connectionId, table.id) };
+        } catch {
+          emails = null;
+        }
         const page = await readCustomerPage(
-          { db, dialect, view, tickets: table, rule, ticketTest: rowTestOf(rows, table.id, 'read'), customerTest: rowTestOf(rows, customers.id, 'read'), unmasked: await canReadPii(request, connectionId, customers.id) },
+          {
+            db,
+            dialect,
+            view,
+            tickets: table,
+            rule,
+            ticketTest: rowTestOf(rows, table.id, 'read'),
+            customerTest: rowTestOf(rows, customers.id, 'read'),
+            unmasked: await canReadPii(request, connectionId, customers.id),
+            shown: readable.table(customers.id),
+            emails,
+          },
           request.query,
         );
         return { data: page };
@@ -319,7 +340,43 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
       const scope = await privacyScopeOf(deps.meta, userId);
       if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_PRIVACY' });
       if (address !== '') await refuseStaffAddress(deps.meta, scope, address);
-      return deps.deskExport.finder.findOn(place, { address, byAddress: address !== '', apps: null, rows: [{ connectionId, table: customers.id, key: params.id, before: customer }] });
+      const person = await deps.deskExport.finder.findOn(place, { address, byAddress: address !== '', apps: null, rows: [{ connectionId, table: customers.id, key: params.id, before: customer }] });
+      return { person, view, rule, connectionId, tickets: table };
+    }
+
+    /**
+     * The notes a person is shown to review, written to the read log first
+     * where the desk's notes or tickets table declares one: a row for each
+     * note (and for the ticket it is on), as the person who asked. A log that
+     * cannot be written answers 503, and no note is shown.
+     */
+    async function logNotes(request: FastifyRequest, found: Awaited<ReturnType<typeof exportPerson>>, notes: readonly { id: string }[]): Promise<void> {
+      const { person, view, rule, connectionId, tickets } = found;
+      const tableOf = (ref: string | undefined): ResolvedTable | null => {
+        if (ref === undefined) return null;
+        try {
+          const table = view.table(ref);
+          return table.table.readLog === undefined ? null : table;
+        } catch {
+          return null;
+        }
+      };
+      const notesTable = tableOf(rule.tables.notes);
+      const ticketsTable = tickets.table.readLog === undefined ? null : tickets;
+      if (notes.length === 0 || (notesTable === null && ticketsTable === null)) return;
+      const opens: LoggedOpen[] = [];
+      const ticketsSeen = new Set<string>();
+      for (const note of notes) {
+        const row = await person.place.rows.byId('notes', note.id);
+        if (row === null) continue;
+        if (notesTable !== null) opens.push(openOfStoredRow(connectionId, notesTable, row, 'privacy'));
+        const ticketId = row['ticket_id'] === null || row['ticket_id'] === undefined ? null : String(row['ticket_id']);
+        if (ticketsTable === null || ticketId === null || ticketsSeen.has(ticketId)) continue;
+        ticketsSeen.add(ticketId);
+        const ticket = await person.place.rows.byId('tickets', ticketId);
+        if (ticket !== null) opens.push(openOfStoredRow(connectionId, ticketsTable, ticket, 'privacy'));
+      }
+      await logOpens(deps.meta, request, opens);
     }
 
     app.post(
@@ -329,7 +386,12 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
         config: { audit: auditExempt("reading the notes a customer's download may hold back: nothing changes") },
         schema: { params: customerParams, body: emptyBody, response: { 200: exportNotesReply } },
       },
-      async (request) => ({ data: await deps.deskExport!.notesOn(await exportPerson(request, request.params)) }),
+      async (request) => {
+        const found = await exportPerson(request, request.params);
+        const notes = await deps.deskExport!.notesOn(found.person);
+        await logNotes(request, found, notes);
+        return { data: notes };
+      },
     );
 
     app.post(
@@ -339,7 +401,7 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
         config: { audit: auditExempt("counting what a customer's download will hold: nothing changes") },
         schema: { params: customerParams, body: emptyBody, response: { 200: exportFactsReply } },
       },
-      async (request) => ({ data: await deps.deskExport!.factsOn(await exportPerson(request, request.params)) }),
+      async (request) => ({ data: await deps.deskExport!.factsOn((await exportPerson(request, request.params)).person) }),
     );
 
     app.get(

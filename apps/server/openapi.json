@@ -166945,7 +166945,8 @@
                                       "chatLines",
                                       "cc",
                                       "held",
-                                      "ratingComments"
+                                      "ratingComments",
+                                      "noteFiles"
                                     ]
                                   },
                                   "additionalProperties": {
@@ -166959,7 +166960,8 @@
                                     "chatLines",
                                     "cc",
                                     "held",
-                                    "ratingComments"
+                                    "ratingComments",
+                                    "noteFiles"
                                   ]
                                 },
                                 "mailboxCopies": {
@@ -167350,7 +167352,8 @@
                                       "chatLines",
                                       "cc",
                                       "held",
-                                      "ratingComments"
+                                      "ratingComments",
+                                      "noteFiles"
                                     ]
                                   },
                                   "additionalProperties": {
@@ -167364,7 +167367,8 @@
                                     "chatLines",
                                     "cc",
                                     "held",
-                                    "ratingComments"
+                                    "ratingComments",
+                                    "noteFiles"
                                   ]
                                 },
                                 "mailboxCopies": {
@@ -167935,7 +167939,8 @@
                                       "chatLines",
                                       "cc",
                                       "held",
-                                      "ratingComments"
+                                      "ratingComments",
+                                      "noteFiles"
                                     ]
                                   },
                                   "additionalProperties": {
@@ -167949,7 +167954,8 @@
                                     "chatLines",
                                     "cc",
                                     "held",
-                                    "ratingComments"
+                                    "ratingComments",
+                                    "noteFiles"
                                   ]
                                 },
                                 "mailboxCopies": {

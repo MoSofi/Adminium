@@ -5,7 +5,7 @@
  * `privacy:@:people` is told so by the desk's `me` and reaches the privacy
  * routes the screens ask; an agent is told no and never reaches them.
  */
-import { auditRepo, jobsRepo } from '@adminium/meta';
+import { auditRepo, jobsRepo, overridesRepo, readLogRepo } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -104,7 +104,7 @@ for (const [dialect, available] of LEGS) {
         agentReplies: 1,
         notesToCheck: 1,
         openTickets: ['T-1001', 'T-1003'],
-        items: { addresses: 2, files: 1, subjects: 2, customerMessages: 1, chatLines: 1, cc: 1, held: 3, ratingComments: 1 },
+        items: { addresses: 2, files: 1, subjects: 2, customerMessages: 1, chatLines: 1, cc: 1, held: 3, ratingComments: 1, noteFiles: 0 },
         mailboxCopies: [],
       });
       expect(preview.goes.filter((item) => item.kind === 'desk').map((item) => [item.label, item.count])).toEqual(
@@ -226,6 +226,31 @@ for (const [dialect, available] of LEGS) {
       expect(audit).toHaveLength(1);
       expect(audit[0]!.actorKind).toBe('system');
       expect(JSON.stringify(audit[0]!.changes)).not.toContain('bram');
+    });
+
+    it('writes each note shown for review, and its ticket, to the read log first where the desk keeps one', async () => {
+      const gus = await insert('customers', { name: 'Gus Arndt', email: 'gus@example.net', created_at: time(Date.now() - 20 * MIN) });
+      const ticket = await insert('tickets', { code: 'T-1009', subject: 'Gus asks', name: 'Gus Arndt', email: 'gus@example.net', customer_id: gus, source: 'email', state: 'open', created_at: time(Date.now() - 19 * MIN) });
+      const notes = [await insert('ticket_notes', { ticket_id: String(ticket), body: 'Gus rang.', created_at: time(Date.now() - 18 * MIN) }), await insert('ticket_notes', { ticket_id: String(ticket), body: 'Gus rang again.', created_at: time(Date.now() - 17 * MIN) })];
+      const overrides = overridesRepo(s.meta);
+      // Not logged: nothing written.
+      expect(data<unknown[]>(await s.send('nia', 'POST', url(`customers/${String(gus)}/export-notes`), {}))).toHaveLength(2);
+      expect(await readLogRepo(s.meta).list({ connectionId: s.connectionId, limit: 50 })).toEqual([]);
+      const marks = [
+        await overrides.create({ connectionId: s.connectionId, op: 'table.readLog', tableName: s.t('ticket_notes'), value: { subject: 'ticket_id' }, origin: 'user' } as never),
+        await overrides.create({ connectionId: s.connectionId, op: 'table.readLog', tableName: s.t('tickets'), value: { subject: 'customer_id' }, origin: 'user' } as never),
+      ];
+      try {
+        const shown = await s.send('nia', 'POST', url(`customers/${String(gus)}/export-notes`), {});
+        expect(shown.statusCode, shown.body).toBe(200);
+        expect(data<unknown[]>(shown)).toHaveLength(2);
+        const logged = await readLogRepo(s.meta).list({ connectionId: s.connectionId, limit: 50 });
+        const of = (table: string) => logged.filter((row) => row.tableRef === table).map((row) => [row.rowKey, row.subjectKey, row.door, row.actorId]);
+        expect(of(s.t('ticket_notes')).sort()).toEqual(notes.map((id) => [String(id), String(ticket), 'privacy', s.ids['nia']]).sort());
+        expect(of(s.t('tickets'))).toEqual([[String(ticket), String(gus), 'privacy', s.ids['nia']]]);
+      } finally {
+        for (const mark of marks) await overrides.delete(mark.id);
+      }
     });
   });
 }
