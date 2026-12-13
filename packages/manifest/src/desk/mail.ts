@@ -196,9 +196,25 @@ export interface DeskCcPlan {
   dropped: number;
 }
 
+/**
+ * Who a held mail's sender is to the ticket it names, worked out apart from
+ * why it is held: `ticket`, its own address; `customer`, another confirmed
+ * address of its customer; `other`, anybody else; null when it names none.
+ * A mail held for its sender check is still somebody else's when its `From`
+ * is not the ticket's, and nobody lets it in as the customer's words unless a
+ * person says so.
+ */
+export type DeskHeldSender = 'ticket' | 'customer' | 'other';
+
+/** Who the sender is to a ticket the mail names. */
+export function senderTo(ticket: Pick<DeskThreadTicket, 'senderIsTicket' | 'senderIsCustomer'> | null): DeskHeldSender | null {
+  if (ticket === null) return null;
+  return ticket.senderIsTicket ? 'ticket' : ticket.senderIsCustomer ? 'customer' : 'other';
+}
+
 export type DeskThreadDecision =
   | { act: 'ignore'; reason: DeskIgnoreReason }
-  | { act: 'hold'; reason: DeskHoldReason; ticket: string | null }
+  | { act: 'hold'; reason: DeskHoldReason; ticket: string | null; sender: DeskHeldSender | null }
   | {
       act: 'attach';
       ticket: string;
@@ -225,7 +241,9 @@ export function ccPlan(trust: DeskSenderTrust, others: readonly string[], onTick
 export function threadDecision(facts: DeskThreadFacts): DeskThreadDecision {
   if (facts.duplicate === 'same') return { act: 'ignore', reason: 'same-mail' };
   const named = facts.byToken ?? facts.byMessageId ?? facts.byCcCopy;
-  const hold = (reason: DeskHoldReason): DeskThreadDecision => ({ act: 'hold', reason, ticket: named?.id ?? null });
+  // Whose words these are is the ticket's question, whatever the hold's reason: a Message-ID alone ties a stranger as well.
+  const sender = senderTo(named);
+  const hold = (reason: DeskHoldReason): DeskThreadDecision => ({ act: 'hold', reason, ticket: named?.id ?? null, sender });
   if (facts.duplicate === 'different-text') return hold('same-id-different-text');
   if (!facts.fromOk || facts.trust === 'fail') return hold('sender-check');
 
