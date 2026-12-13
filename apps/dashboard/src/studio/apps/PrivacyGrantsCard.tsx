@@ -9,6 +9,7 @@ import { ShieldAlert } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
 import { namesList } from './addOnWords.js';
+import { DeskRightLines, type DeskRight } from './DeskGrantsCard.js';
 
 export function PrivacyGrantsCard({ grants }: { grants: readonly { role: string; roleName: string }[] }) {
   if (grants.length === 0) return null;
@@ -99,6 +100,7 @@ export function RoleGrantsAddedCard({
   leaveReport = [],
   legal = [],
   shipping = [],
+  desk = [],
 }: {
   privacy: readonly { role: string; roleName: string }[];
   addOn: readonly { role: string; roleName: string; addOn: string }[];
@@ -112,8 +114,10 @@ export function RoleGrantsAddedCard({
   legal?: readonly { role: string; roleName: string }[];
   /** Roles newly given a right on the app's own labels (`shipping:@:book`, `:cancel`, `:customs`). */
   shipping?: readonly { role: string; roleName: string; action: 'book' | 'cancel' | 'customs' }[];
+  /** Roles newly given a right at the app's desk (`desk:@:assign`, `:merge`, …). */
+  desk?: readonly { role: string; roleName: string; action: DeskRight }[];
 }) {
-  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && leaveReport.length === 0 && legal.length === 0 && shipping.length === 0) return null;
+  if (privacy.length === 0 && addOn.length === 0 && refund.length === 0 && people.length === 0 && leaveReport.length === 0 && legal.length === 0 && shipping.length === 0 && desk.length === 0) return null;
   const shippers = (action: 'book' | 'cancel' | 'customs') => [...new Set(shipping.filter((grant) => grant.action === action).map((grant) => grant.roleName))];
   const addOns = [...new Set(addOn.map((grant) => grant.addOn))];
   return (
@@ -172,6 +176,7 @@ export function RoleGrantsAddedCard({
           {t('studio:hostedApps.update.grantsAdded.shippingCustoms', '{roles} can declare customs for a parcel.', { roles: namesList(shippers('customs')) })}
         </p>
       )}
+      <DeskRightLines grants={desk} />
       {addOns.map((key) => (
         <p key={key} className="mt-1 text-[12px] leading-[1.5] text-fg-muted">
           {t('studio:hostedApps.update.grantsAdded.addOnSettings', '{roles} can change the settings of {addOn}, which every app it serves shares.', {

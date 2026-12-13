@@ -966,6 +966,15 @@
       },
       "legalGrants": {
         "title": "Eine Rolle darf die Rechtstexte schreiben"
+      },
+      "deskGrants": {
+        "title": "Einige Rollen dürfen am Helpdesk mehr",
+        "assign": "{roles} dürfen Tickets an andere Personen am Helpdesk übergeben.",
+        "merge": "{roles} dürfen Tickets zusammenführen und eine Zusammenführung rückgängig machen.",
+        "release": "{roles} dürfen zurückgehaltene E-Mails zum Helpdesk durchlassen.",
+        "macros": "{roles} dürfen die gespeicherten Antworten des Helpdesks bearbeiten.",
+        "reports": "{roles} dürfen die Berichte des Helpdesks lesen.",
+        "settings": "{roles} dürfen die Einstellungen des Helpdesks ändern."
       }
     },
     "installed": {

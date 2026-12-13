@@ -634,6 +634,22 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /**
+   * The roles that would do more at the desk than answer a ticket
+   * (`desk:@:assign|merge|release|macros|reports|settings`), one entry per
+   * role and right. Absent when none.
+   */
+  deskGrants: z
+    .array(
+      z.object({
+        role: z.string(),
+        roleName: z.string(),
+        action: z.enum(['assign', 'merge', 'release', 'macros', 'reports', 'settings']),
+        /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
+        added: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /** The roles that would write and publish the install's legal texts (`legal:@:edit`). Absent when none. */
   legalGrants: z
     .array(

@@ -19,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
+import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -558,6 +558,17 @@ export interface TableLeaveRule {
 }
 
 /**
+ * `table.desk`: this table holds a help desk's tickets. `tables` names the
+ * desk's other tables by what each is for, each by its id in the snapshot;
+ * their columns are fixed by `@adminium/manifest` (`desk-shape.ts`). The kept
+ * ones, and the ticket table, take a write from the desk door alone.
+ */
+export interface TableDeskRule {
+  version: 1;
+  tables: Record<DeskTableKey, string>;
+}
+
+/**
  * `table.occupies`: a row takes a resource for a time (a room for an hour, a
  * crew for a day). No two counted rows of one resource overlap, unless they
  * `shared` it; with `hours`, the resource has a row for the weekday and a
@@ -824,6 +835,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   occupies?: TableOccupiesRule;
   /** The table of leave requests (`table.leave`). */
   leave?: TableLeaveRule;
+  /** The table of tickets (`table.desk`). */
+  desk?: TableDeskRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
   fromTemplate?: TableFromTemplateRule;
   /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
@@ -1715,6 +1728,10 @@ export function applyOverrides(
       }
       case 'table.leave': {
         if (table !== undefined) table.leave = value as unknown as TableLeaveRule;
+        break;
+      }
+      case 'table.desk': {
+        if (table !== undefined) table.desk = value as unknown as TableDeskRule;
         break;
       }
       case 'table.expiryNotice': {

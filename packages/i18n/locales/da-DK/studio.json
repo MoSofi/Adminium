@@ -966,6 +966,15 @@
       },
       "legalGrants": {
         "title": "En rolle kan skrive de juridiske tekster"
+      },
+      "deskGrants": {
+        "title": "Nogle roller kan mere i kundeservice",
+        "assign": "{roles} kan give sager videre til andre i kundeservice.",
+        "merge": "{roles} kan lægge sager sammen og fortryde en sammenlægning.",
+        "release": "{roles} kan lukke tilbageholdt post igennem til kundeservice.",
+        "macros": "{roles} kan redigere kundeservicens gemte svar.",
+        "reports": "{roles} kan læse kundeservicens rapporter.",
+        "settings": "{roles} kan ændre kundeservicens indstillinger."
       }
     },
     "installed": {

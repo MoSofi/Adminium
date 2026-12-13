@@ -36735,6 +36735,34 @@
     "status": "mt",
     "srcHash": "dd35487a2eb7"
   },
+  "studio.hostedApps.install.deskGrants.assign": {
+    "status": "mt",
+    "srcHash": "34b67a6631d1"
+  },
+  "studio.hostedApps.install.deskGrants.macros": {
+    "status": "mt",
+    "srcHash": "654871baf0b9"
+  },
+  "studio.hostedApps.install.deskGrants.merge": {
+    "status": "mt",
+    "srcHash": "24176b23c7c3"
+  },
+  "studio.hostedApps.install.deskGrants.release": {
+    "status": "mt",
+    "srcHash": "4d60f81a4ed4"
+  },
+  "studio.hostedApps.install.deskGrants.reports": {
+    "status": "mt",
+    "srcHash": "3a25939e2828"
+  },
+  "studio.hostedApps.install.deskGrants.settings": {
+    "status": "mt",
+    "srcHash": "eb7418641799"
+  },
+  "studio.hostedApps.install.deskGrants.title": {
+    "status": "mt",
+    "srcHash": "7b54f38c561b"
+  },
   "studio.hostedApps.install.done.body": {
     "status": "mt",
     "srcHash": "9efdf930324f"

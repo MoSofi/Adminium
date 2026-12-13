@@ -182608,6 +182608,43 @@
                             "additionalProperties": false
                           }
                         },
+                        "deskGrants": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "role": {
+                                "type": "string"
+                              },
+                              "roleName": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string",
+                                "enum": [
+                                  "assign",
+                                  "merge",
+                                  "release",
+                                  "macros",
+                                  "reports",
+                                  "settings"
+                                ]
+                              },
+                              "added": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            },
+                            "required": [
+                              "role",
+                              "roleName",
+                              "action"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "legalGrants": {
                           "type": "array",
                           "items": {

@@ -976,6 +976,15 @@ export default {
       },
       "legalGrants": {
         "title": "Role může psát právní texty"
+      },
+      "deskGrants": {
+        "title": "Některé role mohou na podpoře víc",
+        "assign": "{roles} mohou předávat tikety dalším lidem na podpoře.",
+        "merge": "{roles} mohou slučovat tikety a sloučení vracet zpět.",
+        "release": "{roles} mohou pustit zadrženou poštu na podporu.",
+        "macros": "{roles} mohou upravovat uložené odpovědi podpory.",
+        "reports": "{roles} mohou číst přehledy podpory.",
+        "settings": "{roles} mohou měnit nastavení podpory."
       }
     },
     "installed": {

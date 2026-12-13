@@ -242,6 +242,12 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give(`texts:@:${texts[1]!}`);
         continue;
       }
+      // And what they may do at the desk beyond answering.
+      const desk = /^desk-(assign|merge|release|macros|reports|settings)\//.exec(row.resourceRef);
+      if (desk !== null) {
+        give(`desk:@:${desk[1]!}`);
+        continue;
+      }
       if (row.resourceRef.startsWith(ADD_ON_SETTINGS_REF)) {
         const addOn = row.resourceRef.slice(ADD_ON_SETTINGS_REF.length);
         if (addOns.has(addOn)) give(`addOn:${addOn}:settings`);

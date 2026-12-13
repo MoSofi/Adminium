@@ -58,6 +58,7 @@
               "column.perNight",
               "table.capacity",
               "table.occupies",
+              "table.desk",
               "table.leave",
               "table.booking",
               "table.states",

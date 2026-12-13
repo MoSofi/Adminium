@@ -48,6 +48,8 @@ export type WriteOrigin =
   | 'payment'
   /** The leave door and its daily jobs: the only writers of a leave table's decided columns and kept rows. */
   | 'leave'
+  /** The desk door and its jobs: the only writers of a ticket and every table its desk word keeps. */
+  | 'desk'
   /** A bought label's tracking number, written onto its order by Adminium. */
   | 'shipping';
 
@@ -76,6 +78,16 @@ export interface LeaveAct {
   data?: Readonly<Record<string, unknown>> | undefined;
 }
 
+/**
+ * What the desk door is doing, on a write of `origin: 'desk'`: the verb, and
+ * who does it. Set only by the desk's verbs and jobs.
+ */
+export interface DeskAct {
+  verb: string;
+  /** The signed-in person, or null for a job or a mail coming in. */
+  by: string | null;
+}
+
 export interface WriteContext {
   origin: WriteOrigin;
   /**
@@ -102,6 +114,8 @@ export interface WriteContext {
   stamps?: 'left-out' | undefined;
   /** The leave door's act (`origin: 'leave'`). */
   leave?: LeaveAct | undefined;
+  /** The desk door's act (`origin: 'desk'`). */
+  desk?: DeskAct | undefined;
   /**
    * When the thing the write records really happened, as the writer's device
    * says: a door scan made offline and sent later. Absent, the write happened

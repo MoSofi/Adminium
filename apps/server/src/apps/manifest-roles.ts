@@ -27,6 +27,14 @@
  *                              number on a row this role reaches
  *                              (`texts:<grantKey>:read|reply`: another install
  *                              of the app is another business)
+ *   `desk:@:assign|merge|release|macros|reports|settings`  what a role may
+ *                              do at THIS install's desk beyond answering:
+ *                              hand tickets to others, merge them, let held
+ *                              mail through, edit the macros, read the
+ *                              reports, change the desk's settings
+ *                              (`desk:<grantKey>:<action>`). Only an app with a
+ *                              desk table gives them. Shown on the install
+ *                              check; an update that adds one asks first.
  *   `payments:@:refund`        give back the money paid online for THIS app's
  *                              records (`payments:<appKey>:refund`, D20); never
  *                              the install's refund right. Shown on the install
@@ -64,7 +72,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, type AccountAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -108,6 +116,8 @@ const LEAVE_REPORT = /^leave:@:report$/;
 const LEGAL_EDIT = /^legal:@:edit$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
+/** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings. */
+const DESK = /^desk:@:(assign|merge|release|macros|reports|settings)$/;
 
 /**
  * An app role's slug: `<key>-<role>` for the install holding the bare
@@ -316,6 +326,10 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
       } else if (TEXTS.test(grant)) {
         // What the business's customers write to it is the business's, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+      } else if (DESK.test(grant)) {
+        // Who hands tickets out, merges them or reads the reports is the business's to say, through its own app's roles.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+        else if (!(manifest.requiredSchema?.tables ?? []).some((table) => (table as { desk?: unknown }).desk !== undefined)) refuse(`"${grant}" is a right at the desk, and this app has no desk table`);
       } else if (PRIVACY_PEOPLE.test(grant)) {
         // An add-on's role is never given people's data: it is the business's to give, through its own apps' roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -327,7 +341,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, desk:@:assign|merge|release|macros|reports|settings, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -441,6 +455,22 @@ export function leaveReportGrantsOf(manifest: Manifest): { role: string; roleNam
 }
 
 /**
+ * The roles that would do more at the desk than answer (`desk:@:<action>`),
+ * one entry per role and right: shown on the install check, and asked about
+ * when an update adds one.
+ */
+export function deskGrantsOf(manifest: Manifest): { role: string; roleName: string; action: DeskAction }[] {
+  if (!ownsBlocks(manifest) || manifest.kind !== 'app') return [];
+  const roles = manifest.roles ?? [];
+  return roles.flatMap((role) =>
+    grantsOf(role, roles).flatMap((grant) => {
+      const action = DESK.exec(grant)?.[1] as DeskAction | undefined;
+      return action === undefined ? [] : [{ role: roleSlugFor(manifest.key, role.key), roleName: role.name, action }];
+    }),
+  );
+}
+
+/**
  * The roles that would write and publish the install's legal texts
  * (`legal:@:edit`): shown on the install check, and asked about when an
  * update adds one.
@@ -462,8 +492,8 @@ export function legalGrantsOf(manifest: Manifest): { role: string; roleName: str
 export function grantsAdded(
   running: Manifest | null,
   next: Manifest,
-): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf>; legalGrants: ReturnType<typeof legalGrantsOf>; shippingGrants: ReturnType<typeof shippingGrantsOf> } {
-  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [], legalGrants: [], shippingGrants: [] };
+): { addOnGrants: ReturnType<typeof addOnGrantsOf>; privacyGrants: ReturnType<typeof privacyGrantsOf>; refundGrants: ReturnType<typeof refundGrantsOf>; peopleGrants: ReturnType<typeof peopleGrantsOf>; leaveReportGrants: ReturnType<typeof leaveReportGrantsOf>; legalGrants: ReturnType<typeof legalGrantsOf>; shippingGrants: ReturnType<typeof shippingGrantsOf>; deskGrants: ReturnType<typeof deskGrantsOf> } {
+  if (running === null) return { addOnGrants: [], privacyGrants: [], refundGrants: [], peopleGrants: [], leaveReportGrants: [], legalGrants: [], shippingGrants: [], deskGrants: [] };
   const had = new Set(addOnGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.addOn}`));
   const erased = new Set(privacyGrantsOf(running).map((grant) => grant.role));
   const refunding = new Set(refundGrantsOf(running).map((grant) => grant.role));
@@ -471,6 +501,7 @@ export function grantsAdded(
   const reporting = new Set(leaveReportGrantsOf(running).map((grant) => grant.role));
   const writing = new Set(legalGrantsOf(running).map((grant) => grant.role));
   const shipping = new Set(shippingGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.action}`));
+  const desk = new Set(deskGrantsOf(running).map((grant) => `${grant.role}\u0000${grant.action}`));
   return {
     addOnGrants: addOnGrantsOf(next).filter((grant) => !had.has(`${grant.role}\u0000${grant.addOn}`)),
     privacyGrants: privacyGrantsOf(next).filter((grant) => !erased.has(grant.role)),
@@ -479,6 +510,7 @@ export function grantsAdded(
     leaveReportGrants: leaveReportGrantsOf(next).filter((grant) => !reporting.has(grant.role)),
     legalGrants: legalGrantsOf(next).filter((grant) => !writing.has(grant.role)),
     shippingGrants: shippingGrantsOf(next).filter((grant) => !shipping.has(`${grant.role}\u0000${grant.action}`)),
+    deskGrants: deskGrantsOf(next).filter((grant) => !desk.has(`${grant.role}\u0000${grant.action}`)),
   };
 }
 
@@ -646,6 +678,9 @@ export async function writeManifestRoles(input: {
     } else if (TEXTS.test(grant)) {
       const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (DESK.test(grant)) {
+      const row = matrixRowsFromGrants([appDeskPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), DESK.exec(grant)![1] as DeskAction)]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (ADD_ON_SETTINGS.test(grant)) {
       const row = matrixRowsFromGrants([grant]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -808,6 +843,11 @@ export async function writeManifestRoles(input: {
       } else if (TEXTS.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (DESK.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appDeskPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), DESK.exec(grant)![1] as DeskAction)]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (ADD_ON_SETTINGS.test(grant)) {

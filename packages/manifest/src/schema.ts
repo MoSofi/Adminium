@@ -30,6 +30,8 @@ import { bookingIssues, bookingSchema } from './booking.js';
 import { connectedAccountsIssues, connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 import { LEAVE_DECIDED } from './leave-shape.js';
 import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
+import { DESK_DECIDED } from './desk-shape.js';
+import { DESK_GRANT, deskIssues, deskSchema, type DeskContext } from './desk-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
@@ -1314,6 +1316,8 @@ export const requiredTableSchema = z
     occupies: occupiesSchema.optional(),
     /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
     leave: leaveSchema.optional(),
+    /** The table of tickets: the desk's settings and lists, and the kept tables only the desk door writes (see `desk-word.ts`). */
+    desk: deskSchema.optional(),
     /** Each row may connect its own outside account through the named add-ons (see `connected-accounts.ts`). */
     connectedAccounts: connectedAccountsSchema.optional(),
     /** States, the moves between them, locks and no-delete (see `states.ts`). */
@@ -1421,6 +1425,10 @@ export const requiredTableSchema = z
   .refine((t) => t.leave === undefined || (t.capacity === undefined && t.booking === undefined && t.occupies === undefined), {
     message: 'a leave table places its own rows: it has no capacity, booking or occupies rule',
     path: ['leave'],
+  })
+  .refine((t) => t.desk === undefined || (t.capacity === undefined && t.booking === undefined && t.occupies === undefined && t.leave === undefined), {
+    message: 'a ticket table places its own rows: it has no capacity, booking, occupies or leave rule',
+    path: ['desk'],
   })
   .refine((t) => (t.builtOn === undefined) === (t.part === undefined), {
     message: 'a table built on a shape names the part it is, and only such a table does',
@@ -3368,6 +3376,15 @@ export function appReferenceIssues(
       // What a request's state and count are is the engine's to say.
       for (const column of LEAVE_DECIDED) decide(table.ref, column);
     }
+    if (table.desk !== undefined) {
+      const deskContext = { tables: m.requiredSchema.tables, roles: m.roles ?? [], publicAccess: m.publicAccess ?? [], automations: m.automations ?? [], formulaColumns } as unknown as DeskContext;
+      out.push(...deskIssues(table as unknown as Parameters<typeof deskIssues>[0], table.desk, deskContext, at));
+      // A ticket's state, clocks and links are the desk's to say.
+      for (const column of DESK_DECIDED) decide(table.ref, column);
+      // One desk to an app: two would each keep the other's tables.
+      const first = m.requiredSchema.tables.findIndex((other) => other.desk !== undefined);
+      if (first !== t) out.push({ path: at('desk'), message: `an app has one desk, and "${m.requiredSchema.tables[first]!.ref}" already is it` });
+    }
     if (table.connectedAccounts !== undefined) {
       out.push(...connectedAccountsIssues(table, table.connectedAccounts, index, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), at));
     }
@@ -3626,7 +3643,7 @@ function oneRowOf(m: OneRowManifest): (ref: string) => boolean {
     if (ref === settingsTable || ref === m.addOn?.settingsTable) return true;
     const table = tables.find((t) => t.ref === ref);
     if (table === undefined) return true; // a table the manifest lacks is refused where the rule is checked
-    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined) return false;
+    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined || table.desk !== undefined) return false;
     if (table.columns.some((column) => column.type === 'fk')) return false;
     return !tables.some((other) => other.columns.some((column) => column.type === 'fk' && column.references === ref));
   };
@@ -4114,6 +4131,7 @@ export interface RequiredTableShape {
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
   leave?: z.infer<typeof leaveSchema> | undefined;
+  desk?: z.infer<typeof deskSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;
   states?: States | undefined;
   builtOn?: string | undefined;
@@ -4508,6 +4526,7 @@ export function installsLikeAnApp(m: Manifest): boolean {
       table.booking !== undefined ||
       table.occupies !== undefined ||
       table.leave !== undefined ||
+      table.desk !== undefined ||
       table.unique !== undefined ||
       table.indexes !== undefined ||
       table.postings !== undefined ||
@@ -5156,6 +5175,7 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
     if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
     if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes('leave:@:report')) out.push({ path: ['roles', r, 'permissions'], message: '"leave:@:report" is given by an app\'s role, never an add-on\'s' });
+    for (const grant of (role.permissions ?? []).filter((one) => DESK_GRANT.test(one))) out.push({ path: ['roles', r, 'permissions'], message: `"${grant}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes(LEGAL_EDIT_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${LEGAL_EDIT_GRANT}" is given by an app's role, never an add-on's` });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];

@@ -966,6 +966,15 @@
       },
       "legalGrants": {
         "title": "角色可以撰寫法律文字"
+      },
+      "deskGrants": {
+        "title": "部分角色可以在客服台做更多事",
+        "assign": "{roles}可以把工單交給客服台的其他人。",
+        "merge": "{roles}可以合併工單，也可以復原合併。",
+        "release": "{roles}可以把被攔下的郵件放行到客服台。",
+        "macros": "{roles}可以編輯客服台的已存回覆。",
+        "reports": "{roles}可以查看客服台的報表。",
+        "settings": "{roles}可以變更客服台的設定。"
       }
     },
     "installed": {
