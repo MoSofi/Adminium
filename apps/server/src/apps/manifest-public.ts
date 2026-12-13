@@ -635,6 +635,8 @@ export function planPublicEndpoints(
     const at = entries.findIndex((other) => other !== entry && other.table === via.entry && (other.key ?? 'customer') === (entry.key ?? 'customer') && other.methods.includes('GET') && other.kind !== 'availability');
     return at === -1 ? undefined : refs[at];
   };
+  /** The entries that open a row by its own link (a token claim, whose code the manifest holds to 16 characters or more). */
+  const longLinks = new Set(entries.flatMap((entry, index) => (entry.claim !== undefined && 'by' in entry.claim ? [refs[index] as string] : [])));
   /** The table the key's person is claimed on: what a child's denormalised copy points at. */
   const identityTableOf = (entry: PublicAccessEntry) =>
     entries.find((other) => other.claim !== undefined && (other.key ?? 'customer') === (entry.key ?? 'customer'))?.table;
@@ -715,7 +717,7 @@ export function planPublicEndpoints(
     const definition = definitionOf(manifest, entry, ref, table.id, table.primaryKey, idOf, identityRefOf(entry), parent, personOf(entry), viaRefOf(entry));
     const later = opts.columnsMadeLater?.get(entry.table);
     const issues = [
-      ...endpointIssues(definition, { ref, view, grantedToAppBoundKey: true })
+      ...endpointIssues(definition, { ref, view, grantedToAppBoundKey: true, longLinks })
         .filter((issue) => !(/(UNKNOWN_COLUMN|COLUMN_UNKNOWN)$/.test(issue.code) && issue.column !== undefined && later?.has(issue.column) === true))
         .map((issue) => issue.message),
       ...safety,

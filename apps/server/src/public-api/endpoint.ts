@@ -32,7 +32,7 @@ import { z } from 'zod';
 
 import type { EffectiveColumn, EffectiveModel } from '../connections/effective-schema.js';
 import { columnPolicyFor } from '../connections/effective-schema.js';
-import { opensByLongOwnCode } from '../crud/code-lookup.js';
+import { opensByLongOwnCode, SELF_UNLOCK_PERSONAL_LENGTH } from '../crud/code-lookup.js';
 import { ruleDecidedColumns } from '../crud/decided-columns.js';
 import { FILTER_OPS } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
@@ -894,15 +894,49 @@ function visibleColumns(table: ResolvedTable): Set<string> {
  * claim, a parent, a row's own link) at the `verified` level, or the
  * identity itself when signing in there proves the mailbox — a sign-in link
  * always does; an emailed code does at the `verified` level, since a found
- * session reads it before the code otherwise.
+ * session reads it before the code otherwise. A row opened by its own link
+ * (a token identity whose code is 16 characters or more), and the rows shown
+ * with it, are read by whoever holds that link, as a row opened by its own
+ * long code is: the link is the secret, and it opens that one row.
  */
-function everyReaderProvesMailbox(def: PublicEndpointDefinition): boolean {
+function everyReaderProvesMailbox(def: PublicEndpointDefinition, table: ResolvedTable, longLinks: ReadonlySet<string> | undefined): boolean {
   const verified = def.level === 'verified';
   // A signed-in read of one row by its own long code: the code is as strong a secret as a verified claim (`opensByLongOwnCode`).
   if (opensByLongOwnCode(def.unlock_by)) return true;
+  if (def.identity?.strategy === 'token') return opensByLongLink(def, table);
   if (def.identity !== undefined) return verified || def.identity.strategy === 'email-link';
   if (def.claim !== undefined) return verified && def.claim.optional !== true;
+  // The rows shown with a row its own link opened: only that row's.
+  if (def.visible_with !== undefined && longLinks?.has(def.visible_with.ref) === true) return true;
   return verified && def.visible_with !== undefined;
+}
+
+/** Whether a token identity opens its row by a code Adminium makes of 16 characters or more. */
+function opensByLongLink(def: PublicEndpointDefinition, table: ResolvedTable | null | undefined): boolean {
+  if (def.identity?.strategy !== 'token' || def.identity.match.length === 0) return false;
+  const columns = (table?.table as ResolvedTable['table'] | undefined)?.columns ?? [];
+  return def.identity.match.every((name) => (columns.find((column) => column.name === name)?.code?.length ?? 0) >= SELF_UNLOCK_PERSONAL_LENGTH);
+}
+
+/**
+ * The refs of a connection's endpoints that open a row by its own long link
+ * (a token identity whose code is 16 characters or more): a child shown with
+ * one of them is read by that link's holder alone.
+ */
+export function longLinkRefsOf(endpoints: Iterable<{ ref: string; definition: PublicEndpointDefinition }>, view: SnapshotView | null): Set<string> {
+  const out = new Set<string>();
+  if (view === null) return out;
+  for (const { ref, definition } of endpoints) {
+    if (definition.identity?.strategy !== 'token') continue;
+    let table: ResolvedTable | null = null;
+    try {
+      table = view.table(definition.source);
+    } catch {
+      table = null;
+    }
+    if (opensByLongLink(definition, table)) out.add(ref);
+  }
+  return out;
 }
 
 /** PII-masked columns, as the operator last decided (an override beats the classifier). */
@@ -1175,6 +1209,12 @@ export interface EndpointCompileContext {
    * ordered by here — the code leaves only as its link.
    */
   shareCodes?: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
+   * The refs of the endpoints that open a row by its own long link
+   * (`longLinkRefsOf`): a child shown with one of them may show the row's
+   * personal columns, to that link's holder alone.
+   */
+  longLinks?: ReadonlySet<string>;
 }
 
 /**
@@ -1689,7 +1729,7 @@ export function endpointIssues(input: unknown, ctx: EndpointCompileContext): Sco
         );
       }
     }
-  } else if (def.auth.role === 'authenticated' && !everyReaderProvesMailbox(def)) {
+  } else if (def.auth.role === 'authenticated' && !everyReaderProvesMailbox(def, table, ctx.longLinks)) {
     /*
      * A signed-in read shows personal data only to a person who proved the
      * mailbox the rows are theirs by. Anywhere else the column is masked on
@@ -2291,6 +2331,14 @@ export function effectiveEndpoints(
 ): { endpoints: EffectiveEndpoint[]; unaddressable: UnaddressableTable[] } {
   const endpoints: EffectiveEndpoint[] = [];
   const taken = new Set<string>();
+  // The rows shown with a row its own link opens are judged with that link: every stored definition first.
+  const longLinks = longLinkRefsOf(
+    stored.flatMap((row) => {
+      const parsed = parseDefinition(row.definition);
+      return parsed.ok ? [{ ref: row.ref, definition: parsed.definition }] : [];
+    }),
+    view,
+  );
   for (const row of stored) {
     taken.add(row.ref);
     const parsed = parseDefinition(row.definition);
@@ -2301,7 +2349,7 @@ export function effectiveEndpoints(
       stored: true,
       definition: parsed.ok ? parsed.definition : null,
       text: row.definition,
-      issues: parsed.ok ? endpointIssues(parsed.definition, { ref: row.ref, view }) : parsed.issues,
+      issues: parsed.ok ? endpointIssues(parsed.definition, { ref: row.ref, view, longLinks }) : parsed.issues,
     });
   }
 
