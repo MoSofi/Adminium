@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "About to miss its target",
       "privacy": "Data-protection request at risk",
       "mailbox": "Mailbox not bringing mail in",
-      "held": "Mail held for a person"
+      "held": "Mail held for a person",
+      "unstarted": "Confirmed, not started"
     }
   },
   "leaveWeekly": {

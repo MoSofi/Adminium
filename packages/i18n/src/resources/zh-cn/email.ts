@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "即将超出目标",
       "privacy": "有风险的数据保护请求",
       "mailbox": "未收取邮件的邮箱",
-      "held": "等待人工处理的邮件"
+      "held": "等待人工处理的邮件",
+      "unstarted": "已确认，未开始"
     }
   },
   "leaveWeekly": {

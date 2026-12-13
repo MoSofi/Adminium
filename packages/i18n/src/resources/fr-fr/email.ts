@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "Va bientôt manquer son objectif",
       "privacy": "Demande de protection des données à risque",
       "mailbox": "Boîte mail qui ne relève plus le courrier",
-      "held": "Courrier retenu pour une personne"
+      "held": "Courrier retenu pour une personne",
+      "unstarted": "Confirmée, pas commencée"
     }
   },
   "leaveWeekly": {

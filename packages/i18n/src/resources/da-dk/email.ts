@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "Overskrider snart sit mål",
       "privacy": "Anmodning om databeskyttelse i fare",
       "mailbox": "Postkasse henter ikke post",
-      "held": "Post tilbageholdt til en person"
+      "held": "Post tilbageholdt til en person",
+      "unstarted": "Bekræftet, ikke startet"
     }
   },
   "leaveWeekly": {

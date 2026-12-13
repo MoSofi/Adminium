@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "Brzy nesplní svůj cíl",
       "privacy": "Ohrožená žádost o ochranu údajů",
       "mailbox": "Schránka nestahuje poštu",
-      "held": "Pošta zadržená pro člověka"
+      "held": "Pošta zadržená pro člověka",
+      "unstarted": "Potvrzeno, nezahájeno"
     }
   },
   "leaveWeekly": {

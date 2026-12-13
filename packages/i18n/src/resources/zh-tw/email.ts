@@ -1217,7 +1217,8 @@ export default {
       "atRisk": "即將超出目標",
       "privacy": "有風險的資料保護請求",
       "mailbox": "未收取郵件的信箱",
-      "held": "等待人工處理的郵件"
+      "held": "等待人工處理的郵件",
+      "unstarted": "已確認，未開始"
     }
   },
   "leaveWeekly": {
