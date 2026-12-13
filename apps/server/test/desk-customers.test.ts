@@ -18,10 +18,12 @@ const MIN = 60_000;
 const READS = ['table:@customers:read', 'table:@customer_emails:read'];
 /** An agent held to the Kettles team's tickets (the first team made, so its key is 1). */
 const AGENT = { ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, ...READS], limits: { tickets: { rows: { read: { reach: 'all', while: { column: 'team_id', in: ['1'] } } } } } };
-/** A lead: every ticket, and the customers' personal columns. */
-const LEAD = { ...STAFF_ROLE, key: 'lead', name: 'Lead', permissions: [...STAFF_ROLE.permissions, ...READS, 'table:@customers:read_pii'] };
+/** A lead: every ticket, and the customers' personal columns and second addresses whole. */
+const LEAD = { ...STAFF_ROLE, key: 'lead', name: 'Lead', permissions: [...STAFF_ROLE.permissions, ...READS, 'table:@customers:read_pii', 'table:@customer_emails:read_pii'] };
 /** Somebody on the desk who may not read the customers table. */
 const NO_CUSTOMERS = { ...STAFF_ROLE, key: 'outsider', name: 'Outsider' };
+/** A reader of the customers, whole, who may not read their second addresses. */
+const NO_EMAILS = { ...STAFF_ROLE, key: 'nomails', name: 'No second addresses', permissions: [...STAFF_ROLE.permissions, 'table:@customers:read', 'table:@customers:read_pii'] };
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`a desk's customer list [${dialect}]`, () => {
@@ -53,7 +55,7 @@ for (const [dialect, available] of LEGS) {
     }
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, deskManifest({ tables: customersWithPhone(), roles: [AGENT, LEAD, NO_CUSTOMERS] }), { people: { ana: ['agent'], lou: ['lead'], olly: ['outsider'] } });
+      s = await wholeServer(dialect, deskManifest({ tables: customersWithPhone(), roles: [AGENT, LEAD, NO_CUSTOMERS, NO_EMAILS] }), { people: { ana: ['agent'], lou: ['lead'], olly: ['outsider'], olly2: ['nomails'] } });
       db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
       kettles = await insert('teams', { name: 'Kettles' });
       expect(kettles).toBe(1);
@@ -114,6 +116,15 @@ for (const [dialect, available] of LEGS) {
       expect((await page('lou', '?q=%25')).total).toBe(0);
     });
 
+    it('searches only what the reader sees whole: a masked address finds nobody, and a second address only for a reader of its table', async () => {
+      // Ana sees the addresses masked: searching by them would tell what they hold.
+      expect((await page('ana', '?q=amira%40example')).total).toBe(0);
+      expect((await page('ana', '?q=work.example')).total).toBe(0);
+      // Somebody who may not read the second addresses is never found anything by them, whole or not.
+      expect((await page('olly2', '?q=work.example')).total).toBe(0);
+      expect(names((await page('olly2', '?q=bram%40example')).lines)).toEqual(['Bram de Vries']);
+    });
+
     it('pages, and keeps the whole count', async () => {
       const first = await page('lou', '?limit=2');
       const second = await page('lou', '?limit=2&offset=2');
@@ -124,6 +135,15 @@ for (const [dialect, available] of LEGS) {
 
     it('is refused to somebody who may not read the customers table', async () => {
       expect(said(await s.get('olly', url('customers')))).toBe('403 FORBIDDEN');
+    });
+
+    it('takes the latest contact only from a ticket the reader reaches', async () => {
+      const before = (await page('ana')).lines.find((line) => line.name === 'Amira Haddad')!;
+      // A newer word from Amira on the Lamps team's ticket: the lead reads it, Ana does not reach it.
+      await ticket('amira', lamps, 'open', [{ side: 'customer', at: Date.now() - MIN }]);
+      const lead = (await page('lou')).lines.find((line) => line.name === 'Amira Haddad')!;
+      expect(Date.parse(lead.lastContactAt!)).toBeGreaterThan(Date.parse(before.lastContactAt!));
+      expect((await page('ana')).lines.find((line) => line.name === 'Amira Haddad')!.lastContactAt).toBe(before.lastContactAt);
     });
   });
 }
