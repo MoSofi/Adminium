@@ -60,7 +60,7 @@ import { ticketLock } from './locks.js';
 import type { DeskLinks } from './mail/links.js';
 import type { DeskTarget } from './mail/rows.js';
 import { customerStateOf, moveTicketState, startRounds } from './state.js';
-import { DeskRefusedError, type DeskActor, type DeskDone, type DeskPlace, type DeskStaffChange } from './staff.js';
+import { DeskRefusedError, workable, type DeskActor, type DeskDone, type DeskPlace, type DeskStaffChange } from './staff.js';
 
 /** The tables whose rows a merge moves, beside held mail. A Cc (`people`) never moves. */
 const MOVED: readonly DeskTableName[] = ['messages', 'notes', 'files', 'noteFiles', 'chatLines', 'ticketTags'];
@@ -155,17 +155,9 @@ function oneCustomer(a: Row, b: Row): boolean {
 }
 
 /** The ticket, or 404; refused when it is merged into another. */
-async function workable(rows: DeskDoorRows, ticketId: string): Promise<Row> {
-  const ticket = await rows.byId('tickets', ticketId);
-  if (ticket === null) throw new NotFoundError('Ticket not found.');
-  if (textOf(ticket['merged_into']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_MERGED', 'This ticket was merged into another: work on that one.', { into: textOf(ticket['merged_into']) });
-  notSpam(ticket);
-  return ticket;
-}
-
-/** A ticket marked as spam is moved by nothing: it is someone's to mark "not spam" first. */
+/** A ticket marked as spam is moved by nothing: it is let back in first (the same refusal as the staff verbs'). */
 export function notSpam(ticket: Row): void {
-  if (ticket['spam_at'] !== undefined && ticket['spam_at'] !== null) throw new DeskRefusedError(409, 'DESK_TICKET_SPAM', 'This request is marked as spam: mark it “not spam” first.');
+  if (textOf(ticket['spam_at']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_SPAM', 'This ticket is marked as spam: say it is not spam first.');
 }
 
 const bump = (rows: DeskDoorRows, ticket: Row, at: number, more: Row = {}) =>
