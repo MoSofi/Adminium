@@ -962,9 +962,9 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       '/files/:id',
       { schema: { params: fileIdParams, response: { 200: filesGetReply } } },
       async (request) => {
-        const { file } = await loadToRead(request.params.id);
+        const { file, mail } = await loadToRead(request.params.id);
         if (!(await canRead(request, file))) throw new NotFoundError(`File ${request.params.id} not found.`);
-        return { data: toView(file) };
+        return { data: mail === null ? toView(file) : { ...toView(file), served: mail } };
       },
     );
 
@@ -998,9 +998,14 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
           // "this exists but you cannot see it" is a disclosure a grid has no
           // use for.
           // A mail's file no row has taken is nobody's yet: not even its name is shown.
-          const waitingMail = file !== null && file.kind === MAIL_FILE_KIND && ((await deps.mailFileServed?.(file.id)) ?? null) === null;
+          const served = file !== null && file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
+          const waitingMail = served === null;
           out[ref] =
-            file === null || file.deletedAt !== null || file.kind === SHIPPING_LABEL_FILE_KIND || waitingMail || !(await canRead(request, file)) ? null : toView(file);
+            file === null || file.deletedAt !== null || file.kind === SHIPPING_LABEL_FILE_KIND || waitingMail || !(await canRead(request, file))
+              ? null
+              : served === undefined
+                ? toView(file)
+                : { ...toView(file), served };
         }
         return { data: out };
       },
