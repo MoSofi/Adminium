@@ -112,7 +112,8 @@ export const scannerSaveBody = z.object({
 /** Test a scanner before it is saved, or the saved one (no `setting`). */
 export const scannerTestBody = z.object({ setting: scannerSettingBody.optional() });
 
-const scannerFailure = z.enum(['refused', 'no-socket', 'timeout', 'too-big', 'closed', 'error', 'not-clamd', 'network-policy']);
+/** `unreachable`: a setting not saved yet that did not answer as clamd, whatever the reason. */
+const scannerFailure = z.enum(['refused', 'no-socket', 'timeout', 'too-big', 'closed', 'error', 'not-clamd', 'network-policy', 'unreachable']);
 
 const scannerHealth = z.object({
   state: z.enum(['off', 'ok', 'down']),
@@ -133,6 +134,11 @@ export const scannerView = z.object({
   health: scannerHealth.nullable(),
   /** Since when the people who manage storage were told files are kept unscanned; null while it answers. */
   toldAt: z.number().nullable(),
+  /** Files the rescan passed over after the scanner gave no answer for them again and again: still "not scanned", a download only. The newest named. */
+  unscannable: z.object({
+    count: z.number().int(),
+    files: z.array(z.object({ id: z.string(), name: z.string(), createdAt: z.number() })),
+  }),
 });
 export type ScannerView = z.infer<typeof scannerView>;
 export const scannerReply = z.object({ data: scannerView });

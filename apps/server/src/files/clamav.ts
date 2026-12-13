@@ -22,6 +22,14 @@
  * anti-virus test file, which every scanner is built to find, so a daemon
  * that answers but finds nothing is told apart from one that works.
  *
+ * A setting is saved only where clamd answers `PING` with `PONG`
+ * ({@link ClamavScanner.answers}): strangers' bytes are never handed to some
+ * other service on this machine or its network. A setting not saved yet, at
+ * the save or by "Test", gets one answer for every way it can fail (nothing
+ * listening, no answer in time, another service, an error), and never sooner
+ * than a call may wait: the storage right is not a way to learn which ports
+ * of this machine are open.
+ *
  * Once per trouble, everyone who manages this server's storage is told when
  * files start being kept unscanned: the stamp lives in `files.scannerToldAt`,
  * cleared by the next answer.
@@ -44,8 +52,11 @@ export const SCANNER_PAGE = '/studio/storage';
 /** Where clamd listens, as the setting keeps it. */
 export type ScannerSetting = { via: 'socket'; path: string } | { via: 'host'; host: string; port: number };
 
-/** Why a scanner gave no answer: clamd's own failure, or a host the network guard refused. */
-export type ScannerFailure = ClamdFailure | 'network-policy';
+/**
+ * Why a scanner gave no answer: clamd's own failure, or a host the network
+ * guard refused; `unreachable` for a setting not saved yet, whatever it was.
+ */
+export type ScannerFailure = ClamdFailure | 'network-policy' | 'unreachable';
 
 export interface ScannerHealth {
   /** `off`: none set up. `ok`: it answered. `down`: it did not. */
@@ -74,6 +85,8 @@ export interface ClamavScanner extends FileScanner {
   forget(): void;
   /** The whole test, with the saved setting or one not saved yet. */
   check(setting?: ScannerSetting): Promise<ScannerCheck>;
+  /** Whether clamd answers `PING` there: asked before a setting is saved. False, never sooner than {@link QUICK_MS}, for every other answer. */
+  answers(setting: ScannerSetting): Promise<boolean>;
 }
 
 export interface ClamavDeps {
@@ -90,10 +103,15 @@ export interface ClamavDeps {
   allowed?: (() => boolean) | undefined;
   connect?: ClamdConnect | undefined;
   now?: (() => number) | undefined;
+  /** How long a health or test call waits, and the least a refused setting not saved yet takes. Default {@link QUICK_MS}. */
+  quickMs?: number | undefined;
 }
 
 /** How long a health or test call waits. A scan waits `files.scannerTimeoutSeconds`. */
-const QUICK_MS = 5_000;
+export const QUICK_MS = 5_000;
+
+/** What "Test" says of a setting not saved yet that did not answer as clamd: the same, whatever it was. */
+const UNREACHABLE: ScannerCheck = { ok: false, version: null, detects: null, reason: 'unreachable' };
 
 /**
  * The standard anti-virus test file (EICAR's), put together here so that no
@@ -108,7 +126,13 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(deps.meta);
   const allowed = deps.allowed ?? (() => true);
+  const quick = deps.quickMs ?? QUICK_MS;
   let kept: ScannerHealth | null = null;
+  /** A refusal of a setting not saved yet waits out the whole call: a closed port answers as late as one that never answers. */
+  const late = async (startedAt: number): Promise<void> => {
+    const left = quick - (performance.now() - startedAt);
+    if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+  };
   /** The saved setting, or none while the operator does not allow one. */
   const saved = async (): Promise<ScannerSetting | null> => (allowed() ? settings.get('files.scanner') : null);
 
@@ -156,6 +180,19 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
     return verdict;
   }
 
+  /** PING, VERSION and the test file, at one setting. */
+  async function checkWith(setting: ScannerSetting, isSaved: boolean): Promise<ScannerCheck> {
+    const target = await targetOf(setting);
+    if ('failure' in target) return { ok: false, version: null, detects: null, reason: target.failure };
+    const ping = await clamdPing(target, quick, deps.connect);
+    if (!ping.ok) return { ok: false, version: null, detects: null, reason: ping.failure };
+    const version = await clamdVersion(target, quick, deps.connect);
+    const scanned = await clamdScan(target, testFile(), quick, deps.connect);
+    if (scanned.verdict === 'unavailable') return { ok: false, version: version.ok ? version.line.slice(0, 200) : null, detects: null, reason: scanned.reason };
+    if (isSaved) await answered();
+    return { ok: scanned.verdict === 'found', version: version.ok ? version.line.slice(0, 200) : null, detects: scanned.verdict === 'found', reason: null };
+  }
+
   return {
     async configured() {
       return (await saved()) !== null;
@@ -192,7 +229,7 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
       const at = now();
       const target = await targetOf(setting);
       if ('failure' in target) return (kept = { state: 'down', version: null, reason: target.failure, checkedAt: at });
-      const version = await clamdVersion(target, QUICK_MS, deps.connect);
+      const version = await clamdVersion(target, quick, deps.connect);
       if (!version.ok) return (kept = { state: 'down', version: null, reason: version.failure, checkedAt: at });
       return (kept = { state: 'ok', version: version.line.slice(0, 200), reason: null, checkedAt: at });
     },
@@ -205,19 +242,27 @@ export function createClamavScanner(deps: ClamavDeps): ClamavScanner {
       kept = null;
     },
 
+    async answers(setting) {
+      const startedAt = performance.now();
+      const target = await targetOf(setting);
+      if (!('failure' in target) && (await clamdPing(target, quick, deps.connect)).ok) return true;
+      await late(startedAt);
+      return false;
+    },
+
     async check(given) {
       if (!allowed()) return { ok: false, version: null, detects: null, reason: null };
-      const setting = given ?? (await saved());
+      if (given !== undefined) {
+        const startedAt = performance.now();
+        const result = await checkWith(given, false);
+        // Clamd answered (it works, or found nothing): said as it is. Anything else: one answer, as late as the slowest.
+        if (result.ok || result.detects === false) return result;
+        await late(startedAt);
+        return UNREACHABLE;
+      }
+      const setting = await saved();
       if (setting === null) return { ok: false, version: null, detects: null, reason: null };
-      const target = await targetOf(setting);
-      if ('failure' in target) return { ok: false, version: null, detects: null, reason: target.failure };
-      const ping = await clamdPing(target, QUICK_MS, deps.connect);
-      if (!ping.ok) return { ok: false, version: null, detects: null, reason: ping.failure };
-      const version = await clamdVersion(target, QUICK_MS, deps.connect);
-      const scanned = await clamdScan(target, testFile(), QUICK_MS, deps.connect);
-      if (scanned.verdict === 'unavailable') return { ok: false, version: version.ok ? version.line.slice(0, 200) : null, detects: null, reason: scanned.reason };
-      if (given === undefined) await answered();
-      return { ok: scanned.verdict === 'found', version: version.ok ? version.line.slice(0, 200) : null, detects: scanned.verdict === 'found', reason: null };
+      return checkWith(setting, true);
     },
   };
 }

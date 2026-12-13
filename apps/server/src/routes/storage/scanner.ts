@@ -7,9 +7,14 @@
  *
  *   GET    /storage/scanner        the setting, the last health answer kept (asks nothing), and whether files are kept unscanned
  *   GET    /storage/scanner/health its health asked live: at most 5 seconds, so the card is drawn before it
- *   PUT    /storage/scanner        set it up (a host past the network guard; a socket not under a strict network)
+ *   PUT    /storage/scanner        set it up (a host past the network guard; a socket not under a strict network), only where clamd answers PING
  *   DELETE /storage/scanner        none: files are kept with the type check alone
  *   POST   /storage/scanner/test   ping, version and the standard test file, saved or not; a 200 whatever it found
+ *
+ * A setting not saved yet that does not answer as clamd is refused, or
+ * tested, with one answer whatever the reason (`unreachable`), never sooner
+ * than a call may wait: the storage right never learns which ports of this
+ * machine are open, and strangers' files are handed to clamd alone.
  *
  * Off on a trial (`fileScanner`). Nothing here is secret: a path, a host and
  * a port.
@@ -22,6 +27,7 @@ import { audited } from '../../audit/coverage.js';
 import { ValidationFailedError } from '../../errors.js';
 import type { ClamavScanner, ScannerSetting } from '../../files/clamav.js';
 import { policyOf, refuseUnlessAllowed } from '../../trial/refuse.js';
+import { rescanSkipped } from '../../files/rescan.js';
 import { scannerHealthReply, scannerReply, scannerSaveBody, scannerTestBody, scannerTestReply, type ScannerView } from './schema.js';
 
 export interface ScannerRoutesDeps {
@@ -56,6 +62,7 @@ export async function registerScannerRoutes(app: FastifyInstance, deps: ScannerR
       socketAllowed: !deps.strictNetwork,
       health: deps.scanner.lastHealth(),
       toldAt: await settings.get('files.scannerToldAt'),
+      unscannable: await rescanSkipped(deps.meta),
     };
   }
 
@@ -70,6 +77,10 @@ export async function registerScannerRoutes(app: FastifyInstance, deps: ScannerR
       refuse();
       const setting = request.body.setting;
       await checked(setting);
+      // Strangers' bytes go to clamd alone: a setting where nothing answers PING with PONG is not saved, whatever answered instead.
+      if (!(await deps.scanner.answers(setting))) {
+        throw new ValidationFailedError('Nothing answering as ClamAV’s clamd was found there. Check the address, and that clamd is running.', { path: 'setting', reason: 'unreachable' });
+      }
       const by = { updatedBy: request.user?.id ?? null };
       const before = await settings.get('files.scanner');
       await settings.set('files.scanner', setting, by);

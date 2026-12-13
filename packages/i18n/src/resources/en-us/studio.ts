@@ -3307,7 +3307,8 @@ export default {
         "closed": "It closed the connection without an answer.",
         "notClamd": "What answered there is not clamd.",
         "networkPolicy": "This installation may not call that host.",
-        "error": "clamd answered with an error. Its own log says why."
+        "error": "clamd answered with an error. Its own log says why.",
+        "unreachable": "Nothing answering as clamd was found there. Check the address, and that clamd is running."
       },
       "state": {
         "ok": "Answering",
@@ -3328,6 +3329,8 @@ export default {
       "subtitle": "Files people send (a form’s file, a guest’s file for an app, a mail’s attachment) are handed to your ClamAV before they are kept. What it finds is not kept. While it does not answer, files are kept as not scanned: a download only, never shown.",
       "unscannedTitle": "Files are being kept without a scan",
       "unscannedBody": "Since {at}, the scanner has not answered. Files kept meanwhile are a download only. Test it once it is running again.",
+      "skippedTitle": "{count, plural, one {# file could not be scanned} other {# files could not be scanned}}",
+      "skippedBody": "The scanner gave no answer for them, three times each, so they were passed over. They stay a download only, never shown: {names}.",
       "none": "None set up: files are kept after their type is checked, and nothing more.",
       "setUp": "Set up a scanner",
       "change": "Change",

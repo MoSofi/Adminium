@@ -8,7 +8,8 @@
  *     upload or mail file that held it, and the people who manage storage told;
  *   - each file is sent once: too big for the scanner, it stays a download
  *     and is not sent again; a scanner that stops part way leaves the rest
- *     for the next run;
+ *     for the next run; a file it gives no answer for three runs in a row is
+ *     passed over, stays a download, and is named on the scanner's card;
  *   - a file still young is left to the intake scanning it.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -22,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createMailFiles, type MailFiles } from '../src/email/inbound/index.js';
 import { createClamavScanner, type ClamavScanner } from '../src/files/clamav.js';
-import { createFileRescan, RESCAN_FOUND_NOTICE, RESCAN_SETTLE_MS } from '../src/files/rescan.js';
+import { createFileRescan, RESCAN_FOUND_NOTICE, RESCAN_SETTLE_MS, RESCAN_TRIES, rescanSkipped } from '../src/files/rescan.js';
 import type { ScanInput, ScanVerdict } from '../src/files/scanner.js';
 import type { FileStore } from '../src/files/store.js';
 import { createPublicUploads, type PublicUploads } from '../src/public-uploads/store.js';
@@ -104,7 +105,7 @@ for (const engine of META_ENGINES) {
       await sql`delete from adminium_notifications`.execute(meta.db);
 
       fake.mode = 'ok';
-      expect(await rescan().sweep()).toEqual({ waiting: null, clean: 1, found: 1, passed: 0, stopped: false });
+      expect(await rescan().sweep()).toEqual({ waiting: null, clean: 1, found: 1, passed: 0, skipped: 0, stopped: false });
       expect(await marks()).toEqual({ 'quote.txt': 'clean' });
       // Nothing of it is left: the file row, the guest's upload, its bytes.
       expect(await publicUploadsRepo(meta).findById(badRow.id)).toBeNull();
@@ -118,7 +119,7 @@ for (const engine of META_ENGINES) {
 
       // Each once: a second run sends nothing.
       const sent = fake.streams.length;
-      expect(await rescan().sweep()).toEqual({ waiting: null, clean: 0, found: 0, passed: 0, stopped: false });
+      expect(await rescan().sweep()).toEqual({ waiting: null, clean: 0, found: 0, passed: 0, skipped: 0, stopped: false });
       expect(fake.streams).toHaveLength(sent);
     });
 
@@ -144,6 +145,52 @@ for (const engine of META_ENGINES) {
       expect(await marks()).toEqual({ 'first.txt': 'clean', 'second.txt': 'not-scanned' });
       expect(await rescan().sweep()).toMatchObject({ clean: 1, stopped: false });
       expect(await marks()).toEqual({ 'first.txt': 'clean', 'second.txt': 'clean' });
+    });
+
+    it('passes over a file the scanner gives no answer for three runs in a row, and names it on the card', async () => {
+      await take(QUOTE, 'stuck.txt');
+      await take(QUOTE, 'after.txt');
+      fake.mode = 'ok';
+      // The scanner answers its health, and times out on this one file every time.
+      const stuck = async (input: ScanInput): Promise<ScanVerdict> => (input.name === 'stuck.txt' ? { verdict: 'unavailable', reason: 'timeout' } : scanner.scan(input));
+      expect(RESCAN_TRIES).toBe(3);
+      for (let run = 1; run < RESCAN_TRIES; run += 1) {
+        expect(await rescan({ scan: stuck }).sweep()).toMatchObject({ clean: 0, skipped: 0, stopped: true });
+        expect(await settingsRepo(meta).get('files.rescanTries')).toMatchObject({ tries: run });
+      }
+      expect(await marks()).toEqual({ 'stuck.txt': 'not-scanned', 'after.txt': 'not-scanned' });
+      expect(await rescanSkipped(meta)).toEqual({ count: 0, files: [] });
+      // The third: passed over, and the rest is scanned in the same run.
+      expect(await rescan({ scan: stuck }).sweep()).toEqual({ waiting: null, clean: 1, found: 0, passed: 0, skipped: 1, stopped: false });
+      expect(await marks()).toEqual({ 'stuck.txt': 'not-scanned', 'after.txt': 'clean' });
+      expect(await settingsRepo(meta).get('files.rescanTries')).toBeNull();
+      const card = await rescanSkipped(meta);
+      expect(card).toMatchObject({ count: 1, files: [{ name: 'stuck.txt' }] });
+      // Not sent again: it stays a download only.
+      const sent = fake.streams.length;
+      expect(await rescan().sweep()).toMatchObject({ clean: 0, skipped: 0, stopped: false });
+      expect(fake.streams).toHaveLength(sent);
+      // Gone from the files, gone from the card.
+      await filesRepo(meta).purge(card.files[0]!.id);
+      expect(await rescanSkipped(meta)).toEqual({ count: 0, files: [] });
+    });
+
+    it('counts the runs for the one file it stopped at: an answer in between starts again', async () => {
+      await take(QUOTE, 'flaky.txt');
+      fake.mode = 'ok';
+      let calls = 0;
+      // No answer, an answer, then no answer for the next file twice: never three in a row for one file.
+      const flaky = async (input: ScanInput): Promise<ScanVerdict> => (++calls === 1 ? { verdict: 'unavailable', reason: 'error' } : scanner.scan(input));
+      expect(await rescan({ scan: flaky }).sweep()).toMatchObject({ stopped: true });
+      expect(await settingsRepo(meta).get('files.rescanTries')).toMatchObject({ tries: 1 });
+      expect(await rescan({ scan: flaky }).sweep()).toMatchObject({ clean: 1, skipped: 0, stopped: false });
+      expect(await settingsRepo(meta).get('files.rescanTries')).toBeNull();
+      fake.mode = 'down';
+      await take(QUOTE, 'next.txt');
+      fake.mode = 'ok';
+      const down = async (): Promise<ScanVerdict> => ({ verdict: 'unavailable', reason: 'closed' });
+      expect(await rescan({ scan: down }).sweep()).toMatchObject({ stopped: true });
+      expect(await settingsRepo(meta).get('files.rescanTries')).toMatchObject({ tries: 1 });
     });
 
     it('leaves a file still young to the intake that is scanning it', async () => {

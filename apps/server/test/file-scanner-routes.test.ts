@@ -3,7 +3,8 @@
  * Settings → Storage → File scanning, through the whole server: set up,
  * tested, removed and audited on an ordinary server; refused on a trial, where
  * one saved before is never dialled; under the hosted profile's strict network
- * a socket on its own machine is refused.
+ * a socket on its own machine is refused. A setting is saved only where clamd
+ * answers; one not saved yet gets one answer whatever else is there.
  */
 import { auditRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -35,7 +36,7 @@ describe('the malware scanner in Settings', () => {
       const off = await server.api('GET', '/api/v1/storage/scanner');
       expect(off.status, JSON.stringify(off.body)).toBe(200);
       // Nothing asked yet: the view says so, and asks nothing itself.
-      expect(off.body['data']).toMatchObject({ setting: null, timeoutSeconds: 30, allowed: true, health: null, toldAt: null });
+      expect(off.body['data']).toMatchObject({ setting: null, timeoutSeconds: 30, allowed: true, health: null, toldAt: null, unscannable: { count: 0, files: [] } });
       expect((await server.api('GET', '/api/v1/storage/scanner/health')).body['data']).toMatchObject({ state: 'off' });
 
       // A draft tested before it is saved, and nothing saved by it.
@@ -73,6 +74,31 @@ describe('the malware scanner in Settings', () => {
       await server.close();
     }
   });
+
+  it('saves only where clamd answers, and says one thing of a setting that does not, whatever is there', async () => {
+    const server = await serveProfile(ORDINARY, { fixture });
+    try {
+      const missing = { via: 'socket', path: `${fake.path}.missing` };
+      const started = performance.now();
+      const refused = await server.api('PUT', '/api/v1/storage/scanner', { setting: missing });
+      expect(refused.status).toBe(422);
+      expect(refused.body).toMatchObject({ error: { code: 'VALIDATION_FAILED', details: { path: 'setting', reason: 'unreachable' } } });
+      expect(await settingsRepo(server.meta).get('files.scanner')).toBeNull();
+      // Something that is not clamd: refused alike.
+      fake.mode = 'confused';
+      const confused = await server.api('PUT', '/api/v1/storage/scanner', { setting: { via: 'socket', path: fake.path } });
+      expect(confused.status).toBe(422);
+      expect(confused.body).toMatchObject({ error: { details: { reason: 'unreachable' } } });
+      const tested = await server.api('POST', '/api/v1/storage/scanner/test', { setting: missing });
+      expect(tested.status).toBe(200);
+      expect(tested.body['data']).toEqual({ ok: false, version: null, detects: null, reason: 'unreachable' });
+      // Each as late as a call may wait: a socket that is not there answers no sooner than one that never does.
+      expect(performance.now() - started).toBeGreaterThanOrEqual(3 * 5_000 - 100);
+      expect(await settingsRepo(server.meta).get('files.scanner')).toBeNull();
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 
   it('on a trial: no scanner is set up or tested, and one saved before is never dialled', async () => {
     const server = await serveProfile(TRIAL, {

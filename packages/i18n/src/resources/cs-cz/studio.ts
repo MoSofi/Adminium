@@ -3307,7 +3307,8 @@ export default {
         "closed": "Zavřel spojení bez odpovědi.",
         "notClamd": "To, co tam odpovědělo, není clamd.",
         "networkPolicy": "Tato instalace nesmí volat tohoto hostitele.",
-        "error": "clamd odpověděl chybou. Jeho vlastní protokol říká proč."
+        "error": "clamd odpověděl chybou. Jeho vlastní protokol říká proč.",
+        "unreachable": "Nic, co by odpovídalo jako clamd, tam nebylo nalezeno. Zkontrolujte adresu a že clamd běží."
       },
       "state": {
         "ok": "Odpovídá",
@@ -3328,6 +3329,8 @@ export default {
       "subtitle": "Soubory, které lidé posílají (soubor z formuláře, soubor hosta pro aplikaci, příloha e-mailu), se před uložením předají vašemu ClamAV. Co najde, se neuloží. Dokud neodpovídá, ukládají se soubory jako nezkontrolované: jen ke stažení, nikdy se nezobrazí.",
       "unscannedTitle": "Soubory se ukládají bez kontroly",
       "unscannedBody": "Od {at} skener neodpovídá. Soubory uložené mezitím jsou jen ke stažení. Otestujte ho, jakmile znovu poběží.",
+      "skippedTitle": "{count, plural, one {# soubor se nepodařilo zkontrolovat} few {# soubory se nepodařilo zkontrolovat} many {# souboru se nepodařilo zkontrolovat} other {# souborů se nepodařilo zkontrolovat}}",
+      "skippedBody": "Skener na ně třikrát neodpověděl, proto byly přeskočeny. Zůstávají jen ke stažení a nikdy se nezobrazí: {names}.",
       "none": "Žádný nenastaven: soubory se uloží po kontrole typu a nic víc.",
       "setUp": "Nastavit skener",
       "change": "Změnit",

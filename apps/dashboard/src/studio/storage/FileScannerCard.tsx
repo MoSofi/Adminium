@@ -53,6 +53,8 @@ export function scannerFailureText(reason: ScannerFailure): string {
       return t('studio:storage.scanner.failure.notClamd', 'What answered there is not clamd.');
     case 'network-policy':
       return t('studio:storage.scanner.failure.networkPolicy', 'This installation may not call that host.');
+    case 'unreachable':
+      return t('studio:storage.scanner.failure.unreachable', 'Nothing answering as clamd was found there. Check the address, and that clamd is running.');
     default:
       return t('studio:storage.scanner.failure.error', 'clamd answered with an error. Its own log says why.');
   }
@@ -131,7 +133,9 @@ export function FileScannerCard() {
     setError(null);
     await client.invalidateQueries({ queryKey: SCANNER_QUERY_KEY });
   };
-  const failed = (raised: unknown): void => setError(offByOperatorText(raised) ?? messageFromError(raised));
+  // A save where nothing answered as clamd: the same words as a Test of it.
+  const unreachable = (raised: unknown): boolean => (raised as { details?: { reason?: unknown } } | null)?.details?.reason === 'unreachable';
+  const failed = (raised: unknown): void => setError(offByOperatorText(raised) ?? (unreachable(raised) ? scannerFailureText('unreachable') : messageFromError(raised)));
 
   const save = useMutation({
     mutationFn: async (next: ScannerDraft) => saveScanner(settingFromDraft(next)!, timeoutFromDraft(next)!),
@@ -183,6 +187,18 @@ export function FileScannerCard() {
             data-testid="studio-storage-scanner-unscanned"
             title={t('studio:storage.scanner.unscannedTitle', 'Files are being kept without a scan')}
             body={t('studio:storage.scanner.unscannedBody', 'Since {at}, the scanner has not answered. Files kept meanwhile are a download only. Test it once it is running again.', { at: checkedAtText(shown.toldAt) })}
+          />
+        ) : null}
+
+        {shown.unscannable.count > 0 ? (
+          <Alert
+            tone="warn"
+            role="status"
+            data-testid="studio-storage-scanner-skipped"
+            title={t('studio:storage.scanner.skippedTitle', '{count, plural, one {# file could not be scanned} other {# files could not be scanned}}', { count: shown.unscannable.count })}
+            body={t('studio:storage.scanner.skippedBody', 'The scanner gave no answer for them, three times each, so they were passed over. They stay a download only, never shown: {names}.', {
+              names: new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { type: 'conjunction' }).format(shown.unscannable.files.map((file) => file.name)),
+            })}
           />
         ) : null}
 

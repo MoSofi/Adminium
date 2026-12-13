@@ -786,6 +786,18 @@ export const SETTINGS_REGISTRY = {
    * each file is sent once. Instance state, not portable.
    */
   'files.rescanAfter': def<string | null>(z.string().max(64).nullable(), null, 'The last file the malware scanner was asked about again'),
+  /**
+   * The file the sweep stopped at because the scanner gave no answer for it,
+   * and how many runs in a row it did. Past a few, the sweep passes it over
+   * (`files.rescanSkipped`), so one file never stops the rest. Instance state.
+   */
+  'files.rescanTries': def<{ id: string; tries: number } | null>(
+    z.object({ id: z.string().max(64), tries: z.number().int().min(1).max(100) }).strict().nullable(),
+    null,
+    'The file the malware scanner last failed on when asked again, and how many times',
+  ),
+  // The files passed over that way, newest last: still "not scanned", a download only, and named on the scanner's card.
+  'files.rescanSkipped': def<string[]>(z.array(z.string().max(64)).max(200), [], 'Files the malware scanner failed on again and again, passed over'),
   'files.scannerTimeoutSeconds': def(z.number().int().min(5).max(300), 30, 'Seconds one file may take at the malware scanner before it is kept as not scanned'),
   // An upload nobody attached is litter: the create form was abandoned, the
   // tab was closed. 24 hours is long enough that a form left open over lunch

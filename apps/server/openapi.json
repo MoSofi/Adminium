@@ -134193,7 +134193,8 @@
                                         "closed",
                                         "error",
                                         "not-clamd",
-                                        "network-policy"
+                                        "network-policy",
+                                        "unreachable"
                                       ]
                                     },
                                     {
@@ -134226,6 +134227,44 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "unscannable": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "files"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -134234,7 +134273,8 @@
                         "allowed",
                         "socketAllowed",
                         "health",
-                        "toldAt"
+                        "toldAt",
+                        "unscannable"
                       ],
                       "additionalProperties": false
                     }
@@ -134434,7 +134474,8 @@
                                         "closed",
                                         "error",
                                         "not-clamd",
-                                        "network-policy"
+                                        "network-policy",
+                                        "unreachable"
                                       ]
                                     },
                                     {
@@ -134467,6 +134508,44 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "unscannable": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "files"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -134475,7 +134554,8 @@
                         "allowed",
                         "socketAllowed",
                         "health",
-                        "toldAt"
+                        "toldAt",
+                        "unscannable"
                       ],
                       "additionalProperties": false
                     }
@@ -134602,7 +134682,8 @@
                                         "closed",
                                         "error",
                                         "not-clamd",
-                                        "network-policy"
+                                        "network-policy",
+                                        "unreachable"
                                       ]
                                     },
                                     {
@@ -134635,6 +134716,44 @@
                             "number",
                             "null"
                           ]
+                        },
+                        "unscannable": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "files": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "files"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -134643,7 +134762,8 @@
                         "allowed",
                         "socketAllowed",
                         "health",
-                        "toldAt"
+                        "toldAt",
+                        "unscannable"
                       ],
                       "additionalProperties": false
                     }
@@ -134698,7 +134818,8 @@
                                 "closed",
                                 "error",
                                 "not-clamd",
-                                "network-policy"
+                                "network-policy",
+                                "unreachable"
                               ]
                             },
                             {
@@ -134838,7 +134959,8 @@
                                 "closed",
                                 "error",
                                 "not-clamd",
-                                "network-policy"
+                                "network-policy",
+                                "unreachable"
                               ]
                             },
                             {
