@@ -538,6 +538,103 @@ export interface PublicTexts {
   standing(signal?: AbortSignal): Promise<PublicTextStanding>;
 }
 
+/** What a support desk's customer sees of one request (`client.desk`). `state` is the customer's state, never the staff's. */
+export interface PublicDeskRequest {
+  code: string | null;
+  subject: string;
+  state: string;
+  topicId: string | null;
+  language: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  solvedAt: string | null;
+  closedAt: string | null;
+  /** The earlier request this one follows on from, when that one is the asker's too. */
+  followsUp: string | null;
+  /** Until when "Reopen" works, after a solve; null when it doesn't. */
+  reopenUntil: string | null;
+  /** Whether "This is solved" may be pressed now. */
+  canSolve: boolean;
+  /** Whether a reply now starts a linked follow-up instead of reopening. */
+  replyFollowsUp: boolean;
+}
+
+/** One message of a request's public thread, with its files. A file is read through the row it belongs to. */
+export interface PublicDeskMessage {
+  id: string;
+  side: 'customer' | 'agent';
+  /** The name the agent signs with; null for the customer's own. */
+  author: string | null;
+  body: string;
+  at: string | null;
+  files: { id: string; name: string | null; type: string | null; size: number | null; scanned: string | null }[];
+}
+
+/** A help article as search and "Popular" list it. */
+export interface PublicDeskArticle {
+  id: string;
+  title: string;
+  summary: string | null;
+  slug: string | null;
+  language: string | null;
+}
+
+/** Why the desk refused a web form, before anything was written. `mail`: this server can't send the guest's confirm mail now. */
+export type PublicDeskFormRefusal = 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address';
+
+/** A web form's request. A guest gives `name` and `email`; a signed-in customer's own sign-in address is used instead. */
+export interface PublicDeskForm {
+  subject: string;
+  body: string;
+  name?: string;
+  email?: string;
+  topicId?: string;
+  /** The app's own ticket columns the form shows, at most eight. */
+  columns?: Record<string, string | number | boolean | null>;
+  language?: string;
+  /** A key the page made ({@link newClientKey}); sending the same form again with it is safe. */
+  retryKey: string;
+}
+
+export type PublicDeskFormOutcome =
+  | { ok: true; code: string | null; created: boolean; waitsForConfirm: boolean }
+  | { ok: false; reason: PublicDeskFormRefusal };
+
+/**
+ * A support desk's customer side: the signed-in customer's (or a ticket's
+ * own link's) requests and their public threads, the web form, the guest's
+ * confirm link, and the help centre's search. Who asks is the session the
+ * client holds, never something passed here.
+ */
+export interface PublicDesk {
+  /** The asker's requests, newest first. Throws `PUBLIC_CLAIM_LEVEL` when nobody is signed in. */
+  requests(signal?: AbortSignal): Promise<PublicDeskRequest[]>;
+  /** One request with its public thread; null for one that isn't the asker's or doesn't exist (the same answer). */
+  request(code: string, signal?: AbortSignal): Promise<{ request: PublicDeskRequest; messages: PublicDeskMessage[] } | null>;
+  /** A reply from the customer. `followsUp` names the request it followed on from when it started a new one. */
+  reply(code: string, input: { body: string; retryKey: string }): Promise<{ code: string | null; followsUp: string | null; created: boolean }>;
+  /** "This is solved". Throws `PUBLIC_WRITE_REFUSED` (`params.reason: 'state'`) when it can't be now. */
+  solve(code: string): Promise<{ state: string }>;
+  /** "Reopen", inside the window. */
+  reopen(code: string): Promise<{ state: string }>;
+  /** The web form. A guest's costs a human check, solved here. */
+  send(form: PublicDeskForm): Promise<PublicDeskFormOutcome>;
+  /** A guest's confirm mail again, by the form's retry key: always answered the same, mailed only to the address on the request. */
+  confirmAgain(retryKey: string): Promise<void>;
+  /** A guest's waiting request taken back ("Wrong address?"). */
+  withdraw(retryKey: string): Promise<boolean>;
+  /** Published public articles holding every word (at most six); a search with none is counted for the owner. */
+  search(query: string, options?: { language?: string; signal?: AbortSignal }): Promise<PublicDeskArticle[]>;
+  /** The most read articles; empty while views aren't counted or none is read enough. */
+  popular(options?: { language?: string; signal?: AbortSignal }): Promise<PublicDeskArticle[]>;
+  /** Whether a confirm link still works, spending nothing: what its page shows before the press. */
+  peekConfirm(token: string): Promise<boolean>;
+  /** The press that confirms the address. False for a link that has ended or was used. */
+  confirm(token: string): Promise<boolean>;
+  /** A new personal link, asked for with an ended one's code: sent only to the request's own address, always answered the same. */
+  renewLink(code: string): Promise<void>;
+}
+
 /**
  * Where a person stands on one purpose of the app's texts: `yes`, `no`,
  * `not-asked`, `stopped` (see {@link PublicTextStanding.stopped}), or
@@ -1085,6 +1182,12 @@ const SESSION_ENDED_HEADER = 'x-adminium-session-ended';
 /** The header a typed code travels in: a URL is kept by every log and proxy on its way. */
 const CODE_HEADER = 'x-adminium-code';
 const PROOF_HEADER = 'x-adminium-proof';
+
+/** The desk's web form and its renew, as the proof memory names them (never a ref: a ref can't hold a colon). */
+const DESK_FORM = 'desk:form';
+const DESK_RENEW = 'desk:renew';
+const DESK_FORM_REFUSALS = ['off', 'mail', 'topic', 'column', 'language', 'address'] as const;
+
 /** The staff member's token on a kiosk's writes — the dashboard's own CSRF header. */
 const CSRF_HEADER = 'x-adminium-csrf';
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -1572,6 +1675,8 @@ export interface PublicClient {
   payments: PublicPayments;
   /** Texts: whether they can come, and where the signed-in person stands (see {@link PublicTexts}). */
   texts: PublicTexts;
+  /** A support desk's customer side (see {@link PublicDesk}). */
+  desk: PublicDesk;
   /**
    * Assert the live scope carries what this app needs.
    *
@@ -2499,6 +2604,88 @@ export function createPublicClient(
         return out.data;
       },
     },
+
+    desk: (() => {
+      const base = '/api/v1/public/desk';
+      const signalled = (signal?: AbortSignal): RequestInit => (signal === undefined ? {} : { signal });
+      const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+      const at = (code: string) => `${base}/requests/${encodeURIComponent(code)}`;
+      const query = (q: Record<string, string | undefined>) => {
+        const p = new URLSearchParams();
+        for (const [name, value] of Object.entries(q)) if (value !== undefined) p.set(name, value);
+        const text = p.toString();
+        return text === '' ? '' : `?${text}`;
+      };
+      const desk: PublicDesk = {
+        async requests(signal) {
+          return (await request<{ data: PublicDeskRequest[] }>(`${base}/requests`, signalled(signal))).data;
+        },
+        async request(code, signal) {
+          try {
+            return (await request<{ data: { request: PublicDeskRequest; messages: PublicDeskMessage[] } }>(at(code), signalled(signal))).data;
+          } catch (error) {
+            if (error instanceof PublicApiError && error.code === 'PUBLIC_REF_NOT_FOUND') return null;
+            throw error;
+          }
+        },
+        async reply(code, input) {
+          return (await request<{ data: { code: string | null; followsUp: string | null; created: boolean } }>(`${at(code)}/reply`, post(input))).data;
+        },
+        async solve(code) {
+          return (await request<{ data: { state: string } }>(`${at(code)}/solve`, { method: 'POST' })).data;
+        },
+        async reopen(code) {
+          return (await request<{ data: { state: string } }>(`${at(code)}/reopen`, { method: 'POST' })).data;
+        },
+        async send(form) {
+          try {
+            // A guest proves a person sent it; a signed-in customer owes nothing, and the server says which.
+            const out = await withProof('write', DESK_FORM, (proof) =>
+              request<{ data: { code: string | null; created: boolean; waitsForConfirm: boolean } }>(`${base}/requests`, post(form), proof),
+            );
+            return { ok: true, ...out.data };
+          } catch (error) {
+            const reason = error instanceof PublicApiError ? error.params['reason'] : undefined;
+            if (typeof reason === 'string' && (DESK_FORM_REFUSALS as readonly string[]).includes(reason)) return { ok: false, reason: reason as PublicDeskFormRefusal };
+            throw error;
+          }
+        },
+        async confirmAgain(retryKey) {
+          await request<{ data: Record<string, never> }>(`${base}/requests/confirm-again`, post({ retryKey }));
+        },
+        async withdraw(retryKey) {
+          return (await request<{ data: { withdrawn: boolean } }>(`${base}/requests/withdraw`, post({ retryKey }))).data.withdrawn === true;
+        },
+        async search(q, options) {
+          return (await request<{ data: PublicDeskArticle[] }>(`${base}/help/search${query({ q, language: options?.language })}`, signalled(options?.signal))).data;
+        },
+        async popular(options) {
+          return (await request<{ data: PublicDeskArticle[] }>(`${base}/help/popular${query({ language: options?.language })}`, signalled(options?.signal))).data;
+        },
+        async peekConfirm(token) {
+          try {
+            await request('/api/v1/public/claim/row-confirm/peek', post({ token }));
+            return true;
+          } catch (error) {
+            if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return false;
+            throw error;
+          }
+        },
+        async confirm(token) {
+          try {
+            await request('/api/v1/public/claim/row-confirm/take', post({ token }));
+            return true;
+          } catch (error) {
+            if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return false;
+            throw error;
+          }
+        },
+        async renewLink(code) {
+          await withProof('claim', DESK_RENEW, (proof) => request<{ data: Record<string, never> }>('/api/v1/public/claim/row-link/renew', post({ code }), proof));
+        },
+      };
+      return desk;
+    })(),
 
     documents: {
       list: (async (options?: AbortSignal | DocumentListOptions) => {
