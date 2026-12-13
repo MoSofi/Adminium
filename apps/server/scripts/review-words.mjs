@@ -48,7 +48,7 @@ function write(lists) {
  * Each entry is base64 of its UTF-8 text, so search and diffs do not show it.
  * Checked by a native speaker before each release.
  */
-import type { EncodedWordList } from './index.js';
+import type { EncodedWordList } from './types.js';
 
 export const ${variable(tag)}: EncodedWordList = {
   tag: '${tag}',

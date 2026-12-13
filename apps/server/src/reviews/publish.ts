@@ -30,11 +30,27 @@ import { settingsRow } from '../crud/settings-row.js';
 import { ForbiddenError } from '../errors.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import type { OwnContact } from './filter.js';
-import type { TakeModeration } from './take.js';
 import { reviewWordsOf } from './host.js';
 import { reviewTableKind } from './tables.js';
 
 type Db = Kysely<SourceDatabase>;
+
+/** What the filter and the publish word read, and what Adminium keeps beside a review. */
+export interface TakeModeration {
+  /** The language the review was written in (the page's). */
+  locale: string;
+  /** The business's own ways to be reached, let through; its names, never abuse. */
+  own: OwnContact;
+  spared: readonly string[];
+  /** An app's table by its ref (the settings). */
+  table: (ref: string) => ResolvedTable | null;
+  /** The keeper's totals: a review published at once is added to them in the take's transaction. */
+  totals: ResolvedTable | null;
+  /** Whether this row's review was deleted: it is never reviewed again. */
+  wasDeleted: () => Promise<boolean>;
+  /** Why it waits, kept beside it before the take commits (written again by a later take of a row whose take did not land). */
+  keepHold: (hold: { reasons: string[]; private: 'site-off' | 'not-allowed' | null; mode: 'check' | 'hold' | 'open'; held: boolean }) => Promise<void>;
+}
 
 /** What the app's settings say now. */
 export interface PublishSettings {

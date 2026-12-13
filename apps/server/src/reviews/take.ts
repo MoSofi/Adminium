@@ -40,8 +40,8 @@ import { bindWriteValue } from '../crud/write-values.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { relatedTarget } from '../automations/related.js';
 import { yesNo } from '../automations/yes-no.js';
-import { copyKey, filterReview, type OwnContact } from './filter.js';
-import { decidePublish, NO_PUBLISH, publishSettingsOf } from './publish.js';
+import { copyKey, filterReview } from './filter.js';
+import { decidePublish, NO_PUBLISH, publishSettingsOf, type TakeModeration } from './publish.js';
 import { applyTotals, keyOf, shownNameOf, shownNameOfFull } from './tables.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -116,23 +116,6 @@ export interface TakeInput {
   now: Date;
   /** How it goes out and what is kept beside it; absent, it waits and nothing is kept (as before the word had a `publish`). */
   moderation?: TakeModeration | undefined;
-}
-
-/** What the filter and the publish word read, and what Adminium keeps beside a review. */
-export interface TakeModeration {
-  /** The language the review was written in (the page's). */
-  locale: string;
-  /** The business's own ways to be reached, let through; its names, never abuse. */
-  own: OwnContact;
-  spared: readonly string[];
-  /** An app's table by its ref (the settings). */
-  table: (ref: string) => ResolvedTable | null;
-  /** The keeper's totals: a review published at once is added to them in the take's transaction. */
-  totals: ResolvedTable | null;
-  /** Whether this row's review was deleted: it is never reviewed again. */
-  wasDeleted: () => Promise<boolean>;
-  /** Why it waits, kept beside it before the take commits (written again by a later take of a row whose take did not land). */
-  keepHold: (hold: { reasons: string[]; private: 'site-off' | 'not-allowed' | null; mode: 'check' | 'hold' | 'open'; held: boolean }) => Promise<void>;
 }
 
 /** The days a body is compared with others' for copying. */
