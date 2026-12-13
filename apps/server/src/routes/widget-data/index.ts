@@ -53,6 +53,7 @@ import { groupLabelSourceOf, groupLabelsFor } from '../../widget-data/group-labe
 import { daysSinceOf, isStaffColumn, peopleColumnsOf, peopleNames, staffGroupLabels, withDaysSince } from '../../widget-data/people-names.js';
 import { translatorFor } from '../../i18n/server-i18n.js';
 import { answerTeamFigures, type ShapedTeam } from '../../widget-data/team-figures.js';
+import { refusePersonSplit } from '../../desk/workload.js';
 import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
@@ -281,6 +282,12 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
       // And per venue day: "today" (a day filter, a calendar window, a limit's counts) moves at the venue's midnight.
       const venueDay = venueClock(deps.now?.() ?? new Date(), (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC').day;
       const key = cacheKeyOf({ descriptor, params: params ?? null, connectionId, roleScope, locale: locale ?? null, day: venueDay });
+      /*
+       * A figure that splits by a person, while the desk keeps its figures to
+       * teams, is refused before anything is read or a kept answer is given:
+       * one kept while the switch was on must not outlive it.
+       */
+      if (descriptor.kind === 'table-query' || descriptor.kind === 'team-figures') await refusePersonSplit((await manager.data(connectionId)).db, view, table, descriptor);
       const hit = cache.get(key);
       if (hit !== undefined) return { result: hit as ShapedPayload, cached: true };
 
@@ -496,6 +503,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         paths,
         groupLabel,
         ...(rowsCtx === null ? {} : { rowTestFor }),
+        personSplit: 'checked',
       });
 
       // A percentile read by the scan on SQLite: refused above the heavy figures' rows, as it cannot be stopped.
