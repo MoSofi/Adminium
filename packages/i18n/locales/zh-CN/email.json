@@ -1265,30 +1265,10 @@
     "bouncedBody": "客户的邮件服务器退回了这封邮件。工单已重新打开。请核对地址，或通过其他方式联系客户。",
     "failedBody": "无法发送。工单已重新打开，点击“重试”会发送同一回复。",
     "hardBouncedBody": "未发送：之前发往该地址的邮件已被永久退回。工单已重新打开。请通过其他方式与客户核对地址。",
-    "replyName": "服务台回复",
-    "replySubject": "回复：{subject} [{code}]",
-    "replyPreheader": "{business} 已回复您的请求 {code}。",
     "replyAbove": "请在此行上方输入您的回复",
-    "receivedName": "服务台：已收到请求",
-    "receivedSubject": "我们已收到您的请求 [{code}]",
-    "receivedPreheader": "{business} 已收到您的请求 {code}。",
-    "receivedHeading": "我们已收到您的请求",
-    "receivedBody": "感谢您联系 {business}。您的请求编号为 {code}，我们会尽快回复。如需补充内容，请直接回复此邮件。",
-    "receivedStored": "我们已收到您的请求，会尽快回复。",
     "heldTitle": "有一封邮件等待处理",
     "heldOnTitle": "{code} 的一封邮件等待处理",
-    "heldBody": "它在进入工单之前被暂扣。打开暂扣邮件查看，然后放行或拦截。",
-    "linkLabel": "查看您的请求"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "确认你发给 {business} 的请求",
-      "body": "你好：\n\n你向 {business} 发送了一个请求。确认此邮箱地址属于你之后，请求才会开始处理。请打开下面的链接，然后点击“确认”：\n\n{link}\n\n此链接仅可使用一次，有效期 24 小时。如果你没有发送过请求，请忽略此邮件：不点击按钮，什么都不会发生。\n\n{business}"
-    },
-    "link": {
-      "subject": "你的请求 {code} 的新链接",
-      "body": "你好：\n\n这是你在 {business} 的请求 {code} 的新链接：\n\n{link}\n\n此链接 30 天内有效。之前发给你的链接已无法再打开此请求。如果你没有申请新链接，可以忽略此邮件。\n\n{business}"
-    }
+    "heldBody": "它在进入工单之前被暂扣。打开暂扣邮件查看，然后放行或拦截。"
   },
   "scanner": {
     "downTitle": "文件正在未经恶意软件扫描就被保存",
@@ -1296,5 +1276,161 @@
     "foundTitle": "已移除一个文件：恶意软件扫描器在其中发现了问题",
     "foundBody": "扫描器没有回应期间，“{name}”被标记为未扫描后保存。现在扫描后发现其中含有 {finding}，因此已将其移除。",
     "foundBodyUnnamed": "扫描器没有回应期间，“{name}”被标记为未扫描后保存。现在扫描后在其中发现了问题，因此已将其移除。"
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\n您收到此邮件的原因：{why}",
+      "replyHint": "回复此邮件，您的回复会直接进入您的请求。",
+      "see": "查看此请求",
+      "personal": "这是您的个人链接。任何拥有此邮件的人都能打开它，请勿转发。"
+    },
+    "confirm": {
+      "name": "客服中心：确认请求",
+      "subject": "请为请求 {code} 确认您的地址",
+      "preheader": "确认您的地址后，您的请求即会送达 {business}。",
+      "heading": "确认您的地址",
+      "sent": "有人通过我们的网站，用此地址向 {business} 发送了一个请求。",
+      "held": "在您确认是您本人之前，我们会暂留请求 {code}。在此之前没有人会处理它。",
+      "button": "确认并发送我的请求",
+      "again": "这会打开我们网站上的一个页面，请在页面上点按“确认我的请求”。此链接只能使用一次，24 小时内有效。",
+      "ignore": "如果不是您本人，请忽略此邮件。该请求不会被发送。",
+      "why": "有人在 {business} 的帮助网站上填写了此地址。"
+    },
+    "ask": {
+      "name": "客服中心：请确认您的地址",
+      "subject": "{business}：请确认您的地址",
+      "preheader": "确认后，{business} 才能给您发邮件。",
+      "heading": "请确认您的地址",
+      "chat": "您在聊天中联系了 {business}，并留下了此地址。确认后，我们就能通过邮件告诉您请求的进展。",
+      "wrote": "您从此地址给 {business} 写过信。确认这是您的地址后，我们就能通过邮件告诉您请求的进展。",
+      "button": "确认我的地址",
+      "again": "这会打开我们网站上的一个页面，请在页面上再点按一次“确认”。此链接只能使用一次，24 小时内有效。",
+      "ignoreChat": "如果您没有和我们聊天，请忽略此邮件。",
+      "ignoreWrote": "如果您没有给我们写信，请忽略此邮件。",
+      "why": "有人把此地址提供给了 {business}，我们在发邮件之前先征得确认。"
+    },
+    "link": {
+      "name": "客服中心：请求的新链接",
+      "subject": "您的请求 {code} 的新链接",
+      "preheader": "30 天内有效。",
+      "heading": "您的请求的新链接",
+      "body": "这是您在 {business} 的请求 {code} 的新链接，30 天内有效。我们之前发给您的链接已无法再打开它。",
+      "ignore": "如果您没有申请新链接，可以忽略此邮件。",
+      "why": "有人申请了此请求的新链接。"
+    },
+    "received": {
+      "name": "客服中心：已收到请求",
+      "subject": "{business}：我们已收到您的请求 {code}",
+      "preheader": "您的请求有一个编号，请保留以备后用。",
+      "heading": "我们已收到您的请求",
+      "body": "您的请求编号为 {code}。{business} 会尽快回复您。",
+      "why": "您向 {business} 发送了一个请求。",
+      "stored": "我们已收到您的请求，会尽快回复。"
+    },
+    "reply": {
+      "name": "客服中心回复",
+      "subject": "回复：{subject} [{code}]",
+      "preheader": "{business} 回复了您的请求 {code}。",
+      "author": "{agent}，{business}",
+      "why": "您在 {business} 有一个未关闭的请求。"
+    },
+    "solved": {
+      "name": "客服中心：请求已解决",
+      "subject": "{business}：您的请求 {code} 已解决",
+      "preheader": "如果没有解决，请回复，我们会继续处理。",
+      "heading": "您的请求已解决",
+      "body": "我们已将请求 {code} 标记为已解决。",
+      "again": "如果没有解决，请回复，我们会继续处理。",
+      "days": "如果您在 {days} 天后再写信给我们，我们会新建一个请求，并将其与此请求关联。",
+      "why": "您在 {business} 有一个请求。",
+      "stored": "我们已将您的请求标记为已解决。"
+    },
+    "survey": {
+      "name": "客服中心：我们帮到您了吗？",
+      "subject": "{business}：关于 {code}，我们帮到您了吗？",
+      "preheader": "关于您的请求的一个问题。",
+      "heading": "我们帮到您了吗？",
+      "question": "我们解决了您的请求 {code} 吗？",
+      "yes": "是",
+      "no": "否",
+      "page": "每个回答都会打开我们网站上的一个页面。在您点按该页面上的按钮之前，不会保存任何内容。",
+      "why": "我们只问一次，在请求解决 24 小时后。",
+      "stored": "我们询问了是否解决了您的请求。"
+    },
+    "followUp": {
+      "name": "客服中心：已新建后续请求",
+      "subject": "{business}：我们已新建后续请求 {code}",
+      "preheader": "您之前的请求 {earlier} 已关闭。",
+      "heading": "我们已新建后续请求",
+      "body": "您之前的请求 {earlier} 已经关闭，因此我们把您的新消息放入了请求 {code}。",
+      "there": "{business} 会在那里回复您。团队也能看到您之前的请求。",
+      "why": "您就一个已关闭的请求给 {business} 写了信。",
+      "stored": "由于您之前的请求已关闭，我们为您的消息新建了此请求。"
+    },
+    "cc": {
+      "name": "客服中心：发给抄送人的副本",
+      "subject": "来自 {business} 的消息（{code}）",
+      "preheader": "您被抄送在 {business} 的一个请求中。",
+      "copied": "您被抄送在此请求中。从现在起，您会收到它的新消息。之前的消息不会共享。",
+      "added": "{business} 将您加入了此请求的抄送。从现在起，您会收到它的新消息。之前的消息不会共享。",
+      "held": "如果您回复，{business} 的工作人员会先阅读您的回复，然后再将其加入。如果不想再收到这些邮件，请回复告诉我们。",
+      "why": "此地址被抄送在 {business} 的一个请求中。"
+    },
+    "week": {
+      "name": "客服中心：团队的一周",
+      "subject": "{business}：您团队的一周，{from} 至 {to}",
+      "preheader": "新建 {created}，解决 {solved}。",
+      "heading": "您团队的一周",
+      "span": "{from} 至 {to}",
+      "created": "新建",
+      "solved": "已解决",
+      "met": "达成目标",
+      "same": "团队中每个人收到的这份简报都相同，其中没有任何个人的数据。",
+      "why": "您是 {business} 客服中心某个团队的成员。您可以在通知设置中关闭此简报。"
+    },
+    "hours": {
+      "span": "{from}至{to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "我们的回复时间为{when}（{zone}）。",
+      "allDay": "全天"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} 已分配给您"
+    },
+    "line": {
+      "priority": "优先级：{value}",
+      "team": "团队：{value}",
+      "inbox": "收件箱：{value}",
+      "created": "创建时间：{value}",
+      "due": "截止：{value}"
+    },
+    "noWords": "此处不包含客户所写的内容。请打开工单查看。",
+    "atRisk": {
+      "titleNoDue": "目标有风险：{code}，{clock}",
+      "title": "目标有风险：{code}，{clock}截止于 {when}",
+      "reason": "目标 {target}，还剩 {left}。",
+      "why": "当目标只剩 {share} 时，我们会发送此通知。目标只计算客服中心的工作时间。"
+    },
+    "week": {
+      "noTargets": "本周没有目标计时结束。",
+      "metLine": "{of} 个目标中达成 {met} 个，{pct}。",
+      "ratings": "评价：本周 {answers} 个回答，{pct} 表示我们帮到了他们。",
+      "ratingsFew": "评价：本周 {answers} 个回答。回答达到 {floor} 个时才显示比例。",
+      "team": "{name}：新建 {created}，解决 {solved}，{of} 个目标中达成 {met} 个"
+    },
+    "priority": {
+      "low": "低",
+      "high": "高",
+      "urgent": "紧急",
+      "normal": "普通"
+    },
+    "clock": {
+      "first": "首次回复",
+      "next": "下一次回复",
+      "resolution": "解决"
+    }
   }
 }

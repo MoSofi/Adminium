@@ -44,7 +44,7 @@ import { ticketLock } from './locks.js';
 import type { DeskDeliveryChanged } from './mail/delivery.js';
 import { mintMessageId } from './mail/keys.js';
 import type { DeskMailKeys } from './mail/keys.js';
-import type { DeskMailSend } from './mail/send.js';
+import { deskOwnMailKey, type DeskMailSend, type DeskOwnMail } from './mail/send.js';
 import type { DeskTarget } from './mail/rows.js';
 import { moveTicketState, startRounds } from './state.js';
 
@@ -64,6 +64,9 @@ export interface DeskStaffChange {
   after: Row;
   verb: string;
 }
+
+/** A ticket given to a person by someone else (or by the desk's rules): what tells them, once it has committed. */
+export type DeskAssignedNotice = (input: { target: DeskPlace; ticketId: string; agentId: string; byUserId: string | null; at: number }) => Promise<void>;
 
 /** A verb's answer, what it changed, and the work that waits on its commit. */
 export interface DeskDone<T> {
@@ -93,6 +96,12 @@ export class DeskRefusedError extends AppError {
 export const DESK_CLOSE_JOB = 'desk.solved-close';
 /** The desk's sweep that hands a reply left queued to the mail queue again. */
 export const DESK_SEND_SWEEP_JOB = 'desk.send-sweep';
+/** The desk's sweep that asks "Did we help?" once a solved request has stayed solved a day. */
+export const DESK_SURVEY_JOB = 'desk.survey';
+/** How long a request stays solved before its one question goes. */
+export const DESK_SURVEY_AFTER_MS = 24 * 60 * 60_000;
+/** How far back the sweep looks: a request solved before then is not asked (a desk that turns the question on asks no old customers). */
+export const DESK_SURVEY_WITHIN_MS = 7 * 24 * 60 * 60_000;
 /** How long a mail may sit `queued` before the sweep hands it over again. */
 export const DESK_QUEUED_STALE_MS = 5 * 60_000;
 /** The most files one reply or note carries. */
@@ -286,8 +295,8 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     return { result, changes: [], after: written.length === 0 ? null : async () => (await attach(target, 'noteFiles', written, at), result) };
   }
 
-  /** One change to one ticket under its name: the verb's work, then the ticket as it stands. */
-  async function change<T>(target: DeskPlace, ticketId: string, verb: string, work: (place: DeskDoorPlace, rows: DeskDoorRows, ticket: Row) => Promise<T>): Promise<DeskDone<T>> {
+  /** One change to one ticket under its name: the verb's work, then the ticket as it stands; `then`, once it has committed. */
+  async function change<T>(target: DeskPlace, ticketId: string, verb: string, work: (place: DeskDoorPlace, rows: DeskDoorRows, ticket: Row) => Promise<T>, then?: (result: T) => Promise<void>): Promise<DeskDone<T>> {
     const changes: DeskStaffChange[] = [];
     const result = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
       const place = placeOf(target, db);
@@ -298,7 +307,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       if (JSON.stringify(after) !== JSON.stringify(before)) changes.push({ target, before, after, verb });
       return out;
     });
-    return { result, changes, after: null };
+    return { result, changes, after: then === undefined || changes.length === 0 ? null : async () => (await then(result), result) };
   }
 
   function state(target: DeskPlace, actor: DeskActor, ticketId: string, to: string, at: number): Promise<DeskDone<{ state: string }>> {
@@ -307,6 +316,9 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       if (ticket['address_state'] === 'pending' && to !== 'solved') throw new DeskRefusedError(409, 'DESK_ADDRESS_PENDING', 'This request waits for its address to be confirmed.');
       await moveTicketState(place, ticketId, to, { by: actor.userId, why: 'agent', at });
       return { state: to };
+    }, async () => {
+      // Solved by a person: the customer is told, and that a reply opens it again.
+      if (to === 'solved') await tellSafely({ target, ticketId, at, kind: 'solved' });
     });
   }
 
@@ -347,11 +359,14 @@ export function createDeskStaff(deps: DeskStaffDeps) {
   }
 
   function assign(target: DeskPlace, actor: DeskActor, ticketId: string, to: string | null, at: number): Promise<DeskDone<{ assignee: string | null }>> {
+    // Whether the person gave it to themself: known once their agents row is read.
+    let took = false;
     return change(target, ticketId, 'assign', async (_place, rows, ticket) => {
       const own = await agentOf(rows, actor.userId);
       const ownId = textOf(own?.['id']);
       const current = textOf(ticket['assignee_id']);
       const taking = to !== null && to === ownId;
+      took = taking;
       // Letting go of one's own ticket is one's own to do; any other assignment is the assign right's.
       const lettingGo = to === null && current !== null && current === ownId;
       if (!actor.canAssign && !taking && !lettingGo) throw new DeskRefusedError(409, 'DESK_ASSIGN_RIGHT', 'Only a person who may assign tickets gives one to somebody else.');
@@ -364,6 +379,9 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       await rows.update('tickets', ticketId, { assignee_id: to, assigned_at: to === null ? null : rows.instant('tickets', 'assigned_at', at), updated_at: rows.instant('tickets', 'updated_at', at) });
       await history(rows, ticketId, 'assigned', { from: current, to, by: taking ? 'take' : 'agent' }, at, actor.userId);
       return { assignee: to };
+    }, async ({ assignee }) => {
+      // Given to somebody by somebody else: they are told. Taking one tells nobody.
+      if (assignee !== null && !took) await tellAssigned({ target, ticketId, agentId: assignee, byUserId: actor.userId, at });
     });
   }
 
@@ -439,6 +457,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     const ticketId = message.ticketId;
     const repliedAt = instantOf(row['created_at']) ?? at;
     const later = (await rows.where('messages', { ticket_id: ticketId, side: 'customer' }, 2000)).map((one) => instantOf(one['created_at']) ?? 0).filter((when) => when > repliedAt);
+    let solvedNow = false;
     const customerSince = later.length > 0;
     const clocks = clocksOf(place);
     const calendar = await calendarFor(place, textOf(before['team_id']));
@@ -450,6 +469,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       const current = (await rows.byId('tickets', ticketId)) ?? before;
       const move = deskCore.laterMove({ state: String(current['state']), later: textOf(row['then_state']), customerSince });
       if (move !== null) await moveTicketState(place, ticketId, move, { by: null, why: 'reply-sent', at, data: { message: message.id } });
+      solvedNow = move === 'solved';
       // The customer wrote again before it went: they wait for the next answer from then.
       if (customerSince) await startRounds(place, (await rows.byId('tickets', ticketId)) ?? current, ['next'], Math.min(...later));
       else await stampTicket(clocks, ticketId, calendar);
@@ -466,7 +486,11 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     const after = (await rows.byId('tickets', ticketId)) ?? before;
     if (JSON.stringify(after) === JSON.stringify(before)) return null;
     const desk = target as DeskPlace;
-    return () => announceOne({ target: desk, before, after, verb: 'delivery' });
+    return async () => {
+      await announceOne({ target: desk, before, after, verb: 'delivery' });
+      // The reply set it solved once it went: the customer is told so, as when a person sets it.
+      if (solvedNow) await tellSafely({ target: desk, ticketId, at, kind: 'solved' });
+    };
   };
 
   let announceOne: (change: DeskStaffChange) => Promise<void> = async () => undefined;
@@ -528,35 +552,114 @@ export function createDeskStaff(deps: DeskStaffDeps) {
   }
 
   /**
-   * The acknowledgement of a new request, joined to the intake: a message of
-   * the desk's own on the ticket, with a Message-ID of its own, mailed as
-   * `desk-received`. Nothing goes while mail is off, or to an address that
-   * waits on its confirm (the confirm mail is the answer then).
+   * The desk's own mail to a ticket's customer (`DeskOwnMail`): a message of
+   * the desk's on the ticket, with a Message-ID of its own, so an answer to it
+   * comes back to the request.
+   *  - `received`  a new request acknowledged (joined to the intake);
+   *  - `follow-up` their mail about a closed request opened a new one;
+   *  - `solved`    a person, or a reply once it went, set it solved;
+   *  - `survey`    the one question, a day after it was solved.
+   * Each goes once (its retry key; a request solved again is told again).
+   * Nothing goes while mail is off, to an address that waits on its confirm
+   * (the confirm mail is the answer then) or is the desk's own, on a ticket
+   * merged away or marked as spam; the question only to a proved address,
+   * since it carries the request's page.
    */
-  async function acknowledge(input: { target: DeskPlace; ticketId: string; at: number }): Promise<void> {
+  async function acknowledge(input: { target: DeskPlace; ticketId: string; at: number; kind?: DeskOwnMail | undefined }): Promise<boolean> {
     const { target, ticketId, at } = input;
-    if (!(await deps.mail.sendingOn())) return;
+    const kind = input.kind ?? 'received';
+    if (!(await deps.mail.sendingOn())) return false;
     const outside = deskDoorRows(placeOf(target));
     const ticket = await outside.byId('tickets', ticketId);
     const email = textOf(ticket?.['email']);
-    if (ticket === null || email === null || ticket['address_state'] === 'pending' || (await deps.ownAddress(email))) return;
+    if (ticket === null || email === null || ticket['address_state'] === 'pending' || (await deps.ownAddress(email))) return false;
+    if (textOf(ticket['merged_into']) !== null || textOf(ticket['spam_at']) !== null) return false;
+    if ((kind === 'solved' || kind === 'survey') && ticket['state'] !== 'solved') return false;
+    if (kind === 'survey' && (ticket['address_state'] !== 'confirmed' || flagOf(ticket['link_stopped']))) return false;
+    const once = deskOwnMailKey(kind, ticketId, instantOf(ticket['solved_at']));
     const messageId = mintMessageId(await deps.mail.messageDomain(target));
     const messageKey = await deps.keys.messageKey(messageId);
-    const words = await deps.mail.receivedWords(textOf(ticket['language']));
+    const words = await deps.mail.ownWords(kind, textOf(ticket['language']));
     const written = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
       const rows = deskDoorRows(placeOf(target, db));
-      // One acknowledgement a ticket, however often it is asked.
-      if ((await rows.where('messages', { retry_key: `received:${ticketId}` }, 1)).length > 0) return null;
-      const row = await rows.insert('messages', { ticket_id: ticketId, side: 'system', customer_id: textOf(ticket['customer_id']), body: words, source: 'staff', message_id: messageId, message_id_key: messageKey, retry_key: `received:${ticketId}`, delivery: 'queued', created_at: rows.instant('messages', 'created_at', at) });
+      if ((await rows.where('messages', { retry_key: once }, 1)).length > 0) return null;
+      const row = await rows.insert('messages', { ticket_id: ticketId, side: 'system', customer_id: textOf(ticket['customer_id']), body: words, source: 'staff', message_id: messageId, message_id_key: messageKey, retry_key: once, delivery: 'queued', created_at: rows.instant('messages', 'created_at', at) });
       return String(row['id']);
     });
-    if (written !== null) await deps.mail.send(target, written, at);
+    if (written === null) return false;
+    return (await deps.mail.send(target, written, at)) === 'queued';
   }
+
+  /** The same, after a verb has committed: a mail that cannot be written never fails the verb that asked for it. */
+  async function tellSafely(input: { target: DeskPlace; ticketId: string; at: number; kind: DeskOwnMail }): Promise<void> {
+    try {
+      await acknowledge(input);
+    } catch (error) {
+      deps.log?.warn({ err: error, ticket: input.ticketId, kind: input.kind }, 'desk: a mail to the customer could not be written');
+    }
+  }
+
+  /** A person told a ticket is theirs now: never what fails the verb that gave it. */
+  async function tellAssigned(input: Parameters<DeskAssignedNotice>[0]): Promise<void> {
+    if (assignedNotice === null) return;
+    try {
+      await assignedNotice(input);
+    } catch (error) {
+      deps.log?.warn({ err: error, ticket: input.ticketId }, 'desk: an assignee could not be told');
+    }
+  }
+
+  /**
+   * "Did we help?", once, to each request solved a day ago and solved still,
+   * on a desk whose ratings are on (`ratings_on` of its settings: a desk with
+   * no such switch asks nobody), when nobody rated it yet. Answers how many.
+   */
+  async function askSurveys(target: DeskPlace, at: number): Promise<number> {
+    const outside = deskDoorRows(placeOf(target));
+    const [settings] = await outside.where('settings', {}, 1);
+    if (settings === undefined || !outside.has('settings', 'ratings_on') || !flagOf(settings['ratings_on'])) return 0;
+    const due = outside.instant('tickets', 'solved_at', at - DESK_SURVEY_AFTER_MS);
+    const since = outside.instant('tickets', 'solved_at', at - DESK_SURVEY_WITHIN_MS);
+    const { db } = target;
+    const ref = (column: string) => db.dynamic.ref(column);
+    let asked = 0;
+    let afterId: unknown = null;
+    for (;;) {
+      let query = db
+        .selectFrom(target.tickets.id as never)
+        .select(ref('id') as never)
+        .where(ref('state'), '=', 'solved' as never)
+        .where(ref('solved_at'), '<=', due as never)
+        .where(ref('solved_at'), '>', since as never);
+      if (afterId !== null) query = query.where(ref('id'), '>', afterId as never);
+      const page = (await query.orderBy(ref('id')).limit(200).execute()) as Row[];
+      if (page.length === 0) break;
+      afterId = page[page.length - 1]!['id'];
+      for (const found of page) {
+        const id = String(found['id']);
+        if ((await outside.where('ratings', { ticket_id: id }, 1)).length > 0) continue;
+        if ((await outside.where('messages', { retry_key: deskOwnMailKey('survey', id, null) }, 1)).length > 0) continue;
+        try {
+          if (await acknowledge({ target, ticketId: id, at, kind: 'survey' })) asked += 1;
+        } catch (error) {
+          deps.log?.warn({ err: error, ticket: id }, 'desk: a request’s question could not be sent');
+        }
+      }
+    }
+    return asked;
+  }
+
+  let assignedNotice: DeskAssignedNotice | null = null;
 
   return {
     reply,
     note,
     acknowledge,
+    askSurveys,
+    /** Who tells a person a ticket is theirs (the desk's notices, joined once they are made). */
+    joinAssigned(notice: DeskAssignedNotice): void {
+      assignedNotice = notice;
+    },
     state,
     priority,
     assign,

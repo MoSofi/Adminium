@@ -88,6 +88,10 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'desk.reply-undelivered',
   // A desk's mail held for a person, to its assignee and whoever may release it (`desk/held.ts`).
   'desk.mail-held',
+  // A ticket assigned to a person, a target at risk, and the team's week (`desk/notices.ts`; the week is its e-mail alone).
+  'desk.assigned',
+  'desk.at-risk',
+  'desk.week',
 ];
 
 /**

@@ -1717,7 +1717,10 @@ export default {
       "mailMailbox": "某個信箱已停止接收郵件",
       "mailSending": "郵件已停止透過登入寄出",
       "deskReplyUndelivered": "有回覆未送達客戶",
-      "deskMailHeld": "服務台有一封被暫扣的郵件"
+      "deskMailHeld": "服務台有一封被暫扣的郵件",
+      "deskAssigned": "有工單指派給您",
+      "deskAtRisk": "工單的目標有風險",
+      "deskWeek": "您團隊在客服中心的一週"
     }
   },
   "theme": {

@@ -1275,30 +1275,10 @@ export default {
     "bouncedBody": "Le serveur de messagerie du client l’a renvoyée. Le ticket est rouvert. Vérifiez l’adresse ou joignez le client par un autre moyen.",
     "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse.",
     "hardBouncedBody": "Elle n’a pas été envoyée : un e-mail précédent à cette adresse est revenu définitivement. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
-    "replyName": "Réponse du service d’assistance",
-    "replySubject": "Re : {subject} [{code}]",
-    "replyPreheader": "{business} a répondu à votre demande {code}.",
     "replyAbove": "Merci d’écrire votre réponse au-dessus de cette ligne",
-    "receivedName": "Assistance : demande reçue",
-    "receivedSubject": "Nous avons reçu votre demande [{code}]",
-    "receivedPreheader": "{business} a reçu votre demande {code}.",
-    "receivedHeading": "Nous avons reçu votre demande",
-    "receivedBody": "Merci d’avoir écrit à {business}. Votre demande porte le numéro {code}, et nous y répondrons dès que possible. Pour ajouter quelque chose, répondez à cet e-mail.",
-    "receivedStored": "Nous avons reçu votre demande et y répondrons dès que possible.",
     "heldTitle": "Un e-mail attend une personne",
     "heldOnTitle": "Un e-mail sur {code} attend une personne",
-    "heldBody": "Il a été retenu avant d’atteindre un ticket. Ouvrez les e-mails retenus pour le lire, puis libérez-le ou bloquez-le.",
-    "linkLabel": "Voir votre demande"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "Confirmez votre demande à {business}",
-      "body": "Bonjour,\n\nVous avez envoyé une demande à {business}. Elle sera traitée dès que vous aurez confirmé que cette adresse est bien la vôtre. Ouvrez le lien, puis appuyez sur « Confirmer » :\n\n{link}\n\nLe lien fonctionne une fois, pendant 24 heures. Si vous n’avez pas envoyé de demande, ignorez cet e-mail : rien ne se passe sans un appui sur le bouton.\n\n{business}"
-    },
-    "link": {
-      "subject": "Un nouveau lien vers votre demande {code}",
-      "body": "Bonjour,\n\nVoici un nouveau lien vers votre demande {code} auprès de {business} :\n\n{link}\n\nIl fonctionne pendant 30 jours. Les liens envoyés auparavant ne l’ouvrent plus. Si vous n’avez pas demandé de nouveau lien, vous pouvez ignorer cet e-mail.\n\n{business}"
-    }
+    "heldBody": "Il a été retenu avant d’atteindre un ticket. Ouvrez les e-mails retenus pour le lire, puis libérez-le ou bloquez-le."
   },
   "scanner": {
     "downTitle": "Des fichiers sont conservés sans analyse antivirus",
@@ -1306,5 +1286,161 @@ export default {
     "foundTitle": "Un fichier a été supprimé : l’analyseur antimalware y a trouvé quelque chose",
     "foundBody": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, il contenait {finding} : il a donc été supprimé.",
     "foundBodyUnnamed": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, quelque chose y a été trouvé : il a donc été supprimé."
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\nPourquoi vous recevez cet e-mail : {why}",
+      "replyHint": "Répondez à cet e-mail : votre réponse va directement à votre demande.",
+      "see": "Voir cette demande",
+      "personal": "Ce lien vous est personnel. Toute personne qui a cet e-mail peut l’ouvrir : merci de ne pas le transférer."
+    },
+    "confirm": {
+      "name": "Support : confirmer une demande",
+      "subject": "Confirmez votre adresse pour la demande {code}",
+      "preheader": "Confirmez votre adresse, et votre demande parvient à {business}.",
+      "heading": "Confirmez votre adresse",
+      "sent": "Une demande a été envoyée à {business} depuis notre site avec cette adresse.",
+      "held": "Nous gardons la demande {code} en attente jusqu’à ce que vous confirmiez qu’elle vient de vous. Personne ne la traite avant.",
+      "button": "Confirmer et envoyer ma demande",
+      "again": "Cela ouvre une page de notre site, où vous appuyez sur « Confirmer ma demande ». Le lien fonctionne une fois, pendant 24 heures.",
+      "ignore": "Si ce n’était pas vous, ignorez cet e-mail. La demande ne sera pas envoyée.",
+      "why": "Quelqu’un a saisi cette adresse sur le site d’aide de {business}."
+    },
+    "ask": {
+      "name": "Support : merci de confirmer votre adresse",
+      "subject": "{business} : merci de confirmer votre adresse",
+      "preheader": "Confirmez-la pour que {business} puisse vous écrire.",
+      "heading": "Merci de confirmer votre adresse",
+      "chat": "Vous avez discuté avec {business} et nous avez donné cette adresse. Confirmez-la, et nous pourrons vous écrire au sujet de votre demande.",
+      "wrote": "Vous avez écrit à {business} depuis cette adresse. Confirmez qu’elle est à vous, et nous pourrons vous écrire au sujet de votre demande.",
+      "button": "Confirmer mon adresse",
+      "again": "Cela ouvre une page de notre site, où vous appuyez encore une fois sur Confirmer. Le lien fonctionne une fois, pendant 24 heures.",
+      "ignoreChat": "Si vous n’avez pas discuté avec nous, ignorez cet e-mail.",
+      "ignoreWrote": "Si vous ne nous avez pas écrit, ignorez cet e-mail.",
+      "why": "Quelqu’un a donné cette adresse à {business}, et nous demandons avant de lui écrire."
+    },
+    "link": {
+      "name": "Support : un nouveau lien vers une demande",
+      "subject": "Un nouveau lien vers votre demande {code}",
+      "preheader": "Il fonctionne pendant 30 jours.",
+      "heading": "Un nouveau lien vers votre demande",
+      "body": "Voici un nouveau lien vers votre demande {code} auprès de {business}. Il fonctionne pendant 30 jours. Les liens que nous vous avons envoyés avant ne l’ouvrent plus.",
+      "ignore": "Si vous n’avez pas demandé de nouveau lien, vous pouvez ignorer cet e-mail.",
+      "why": "Quelqu’un a demandé un nouveau lien vers cette demande."
+    },
+    "received": {
+      "name": "Support : demande reçue",
+      "subject": "{business} : nous avons reçu votre demande {code}",
+      "preheader": "Votre demande a un numéro. Gardez-le pour plus tard.",
+      "heading": "Nous avons reçu votre demande",
+      "body": "Votre demande porte le numéro {code}. {business} vous répondra dès que possible.",
+      "why": "Vous avez envoyé une demande à {business}.",
+      "stored": "Nous avons reçu votre demande et vous répondrons dès que possible."
+    },
+    "reply": {
+      "name": "Réponse du support",
+      "subject": "Re : {subject} [{code}]",
+      "preheader": "{business} a répondu à votre demande {code}.",
+      "author": "{agent}, {business}",
+      "why": "Vous avez une demande ouverte auprès de {business}."
+    },
+    "solved": {
+      "name": "Support : demande résolue",
+      "subject": "{business} : votre demande {code} est résolue",
+      "preheader": "Répondez si ce n’est pas le cas, et nous la reprendrons.",
+      "heading": "Votre demande est résolue",
+      "body": "Nous avons marqué la demande {code} comme résolue.",
+      "again": "Répondez si ce n’est pas le cas, et nous la reprendrons.",
+      "days": "Si vous nous écrivez après {days} jours, nous ouvrirons une nouvelle demande, liée à celle-ci.",
+      "why": "Vous avez une demande auprès de {business}.",
+      "stored": "Nous avons marqué votre demande comme résolue."
+    },
+    "survey": {
+      "name": "Support : avons-nous aidé ?",
+      "subject": "{business} : avons-nous aidé pour {code} ?",
+      "preheader": "Une question sur votre demande.",
+      "heading": "Avons-nous aidé ?",
+      "question": "Avons-nous résolu votre demande {code} ?",
+      "yes": "Oui",
+      "no": "Non",
+      "page": "Chaque réponse ouvre une page de notre site. Rien n’est enregistré avant que vous appuyiez sur le bouton de cette page.",
+      "why": "Nous posons la question une fois, 24 heures après la résolution d’une demande.",
+      "stored": "Nous avons demandé si nous avions résolu votre demande."
+    },
+    "followUp": {
+      "name": "Support : demande de suivi ouverte",
+      "subject": "{business} : nous avons ouvert la demande de suivi {code}",
+      "preheader": "Votre demande précédente {earlier} était close.",
+      "heading": "Nous avons ouvert une demande de suivi",
+      "body": "Votre demande précédente {earlier} était déjà close : nous avons donc mis votre nouveau message dans la demande {code}.",
+      "there": "{business} vous répondra là. L’équipe voit aussi votre demande précédente.",
+      "why": "Vous avez écrit à {business} au sujet d’une demande close.",
+      "stored": "Nous avons ouvert cette demande pour votre message, car votre demande précédente était close."
+    },
+    "cc": {
+      "name": "Support : une copie à une personne en Cc",
+      "subject": "Un message de {business} ({code})",
+      "preheader": "Vous êtes en copie d’une demande auprès de {business}.",
+      "copied": "Vous êtes en copie de cette demande. Vous en recevez désormais les nouveaux messages. Les messages précédents ne sont pas partagés.",
+      "added": "{business} vous a mis en copie de cette demande. Vous en recevez désormais les nouveaux messages. Les messages précédents ne sont pas partagés.",
+      "held": "Si vous répondez, une personne de {business} lit votre réponse avant qu’elle soit ajoutée. Pour ne plus recevoir ces e-mails, répondez-nous pour le dire.",
+      "why": "Cette adresse est en copie d’une demande auprès de {business}."
+    },
+    "week": {
+      "name": "Support : la semaine de l’équipe",
+      "subject": "{business} : la semaine de votre équipe, du {from} au {to}",
+      "preheader": "{created} créées, {solved} résolues.",
+      "heading": "La semaine de votre équipe",
+      "span": "Du {from} au {to}",
+      "created": "Créées",
+      "solved": "Résolues",
+      "met": "Objectifs atteints",
+      "same": "Cette note est la même pour toute l’équipe. Elle ne contient aucun chiffre sur une personne en particulier.",
+      "why": "Vous faites partie d’une équipe du support de {business}. Vous pouvez désactiver cette note dans vos réglages de notifications."
+    },
+    "hours": {
+      "span": "du {from} au {to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "Nous répondons {when}, {zone}.",
+      "allDay": "toute la journée"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} vous est attribué"
+    },
+    "line": {
+      "priority": "Priorité : {value}",
+      "team": "Équipe : {value}",
+      "inbox": "Boîte de réception : {value}",
+      "created": "Créé : {value}",
+      "due": "Échéance : {value}"
+    },
+    "noWords": "Ceci ne contient pas ce que le client a écrit. Ouvrez le ticket pour le lire.",
+    "atRisk": {
+      "titleNoDue": "Objectif en danger : {code}, {clock}",
+      "title": "Objectif en danger : {code}, {clock} attendue {when}",
+      "reason": "Il reste {left} sur un objectif de {target}.",
+      "why": "Nous envoyons ceci quand il reste {share} d’un objectif. Les objectifs ne comptent que les heures d’ouverture du support."
+    },
+    "week": {
+      "noTargets": "Aucune horloge d’objectif ne s’est arrêtée cette semaine.",
+      "metLine": "{met} objectifs atteints sur {of}, {pct}.",
+      "ratings": "Évaluations : {answers} réponses cette semaine, {pct} disent que nous avons aidé.",
+      "ratingsFew": "Évaluations : {answers} réponses cette semaine. Une part est indiquée à partir de {floor} réponses.",
+      "team": "{name} : {created} créées, {solved} résolues, {met} objectifs atteints sur {of}"
+    },
+    "priority": {
+      "low": "Basse",
+      "high": "Haute",
+      "urgent": "Urgente",
+      "normal": "Normale"
+    },
+    "clock": {
+      "first": "première réponse",
+      "next": "réponse suivante",
+      "resolution": "résolution"
+    }
   }
 } as const;

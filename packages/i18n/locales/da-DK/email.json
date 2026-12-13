@@ -1265,30 +1265,10 @@
     "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
     "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar.",
     "hardBouncedBody": "Det blev ikke sendt: Tidligere mail til denne adresse kom endegyldigt retur. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
-    "replyName": "Svar fra helpdesk",
-    "replySubject": "Sv: {subject} [{code}]",
-    "replyPreheader": "{business} har svaret på din henvendelse {code}.",
     "replyAbove": "Skriv venligst dit svar over denne linje",
-    "receivedName": "Helpdesk: henvendelse modtaget",
-    "receivedSubject": "Vi har modtaget din henvendelse [{code}]",
-    "receivedPreheader": "{business} har modtaget din henvendelse {code}.",
-    "receivedHeading": "Vi har modtaget din henvendelse",
-    "receivedBody": "Tak, fordi du skrev til {business}. Din henvendelse har nummeret {code}, og vi svarer så hurtigt, vi kan. Svar på denne e-mail, hvis du vil tilføje noget.",
-    "receivedStored": "Vi har modtaget din henvendelse og svarer så hurtigt, vi kan.",
     "heldTitle": "En mail venter på en person",
     "heldOnTitle": "En mail om {code} venter på en person",
-    "heldBody": "Den blev holdt tilbage, før den nåede en sag. Åbn tilbageholdte mails for at læse den, og frigiv eller bloker den.",
-    "linkLabel": "Se din henvendelse"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "Bekræft din henvendelse til {business}",
-      "body": "Hej\n\nDu har sendt en henvendelse til {business}. Den bliver behandlet, når du har bekræftet, at denne adresse er din. Åbn linket, og tryk derefter på Bekræft:\n\n{link}\n\nLinket virker én gang, i 24 timer. Hvis du ikke har sendt en henvendelse, kan du se bort fra denne e-mail: der sker intet, medmindre der trykkes på knappen.\n\n{business}"
-    },
-    "link": {
-      "subject": "Et nyt link til din henvendelse {code}",
-      "body": "Hej\n\nHer er et nyt link til din henvendelse {code} hos {business}:\n\n{link}\n\nDet virker i 30 dage. Links, du har fået tidligere, åbner den ikke længere. Hvis du ikke har bedt om et nyt link, kan du se bort fra denne e-mail.\n\n{business}"
-    }
+    "heldBody": "Den blev holdt tilbage, før den nåede en sag. Åbn tilbageholdte mails for at læse den, og frigiv eller bloker den."
   },
   "scanner": {
     "downTitle": "Filer gemmes uden malwarescanning",
@@ -1296,5 +1276,161 @@
     "foundTitle": "En fil blev fjernet: malwarescanneren fandt noget i den",
     "foundBody": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og den indeholdt {finding}, så den blev fjernet.",
     "foundBodyUnnamed": "“{name}” blev gemt som ikke scannet, mens scanneren ikke svarede. Nu er den scannet, og der blev fundet noget i den, så den blev fjernet."
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\nHvorfor du får denne mail: {why}",
+      "replyHint": "Svar på denne mail, så går dit svar direkte til din henvendelse.",
+      "see": "Se denne henvendelse",
+      "personal": "Dette er dit personlige link. Alle, der har denne mail, kan åbne det, så videresend den venligst ikke."
+    },
+    "confirm": {
+      "name": "Helpdesk: bekræft en henvendelse",
+      "subject": "Bekræft din adresse til henvendelse {code}",
+      "preheader": "Bekræft din adresse, så når din henvendelse frem til {business}.",
+      "heading": "Bekræft din adresse",
+      "sent": "Der blev sendt en henvendelse til {business} fra vores websted med denne adresse.",
+      "held": "Vi holder henvendelse {code} tilbage, til du bekræfter, at det er dig. Ingen arbejder på den før da.",
+      "button": "Bekræft og send min henvendelse",
+      "again": "Det åbner en side på vores websted, hvor du trykker på “Bekræft min henvendelse”. Linket virker én gang i 24 timer.",
+      "ignore": "Hvis det ikke var dig, kan du se bort fra denne mail. Henvendelsen bliver ikke sendt.",
+      "why": "Nogen skrev denne adresse på hjælpesiden hos {business}."
+    },
+    "ask": {
+      "name": "Helpdesk: bekræft venligst din adresse",
+      "subject": "{business}: bekræft venligst din adresse",
+      "preheader": "Bekræft den, så {business} kan skrive til dig.",
+      "heading": "Bekræft venligst din adresse",
+      "chat": "Du chattede med {business} og gav os denne adresse. Bekræft den, så kan vi skrive til dig om din henvendelse.",
+      "wrote": "Du skrev til {business} fra denne adresse. Bekræft, at den er din, så kan vi skrive til dig om din henvendelse.",
+      "button": "Bekræft min adresse",
+      "again": "Det åbner en side på vores websted, hvor du trykker på Bekræft endnu en gang. Linket virker én gang i 24 timer.",
+      "ignoreChat": "Hvis du ikke har chattet med os, kan du se bort fra denne mail.",
+      "ignoreWrote": "Hvis du ikke har skrevet til os, kan du se bort fra denne mail.",
+      "why": "Nogen gav denne adresse til {business}, og vi spørger, før vi skriver til den."
+    },
+    "link": {
+      "name": "Helpdesk: et nyt link til en henvendelse",
+      "subject": "Et nyt link til din henvendelse {code}",
+      "preheader": "Det virker i 30 dage.",
+      "heading": "Et nyt link til din henvendelse",
+      "body": "Her er et nyt link til din henvendelse {code} hos {business}. Det virker i 30 dage. Links, vi har sendt dig før, åbner den ikke længere.",
+      "ignore": "Hvis du ikke har bedt om et nyt link, kan du se bort fra denne mail.",
+      "why": "Nogen bad om et nyt link til denne henvendelse."
+    },
+    "received": {
+      "name": "Helpdesk: henvendelse modtaget",
+      "subject": "{business}: vi har modtaget din henvendelse {code}",
+      "preheader": "Din henvendelse har et nummer. Gem det til senere.",
+      "heading": "Vi har modtaget din henvendelse",
+      "body": "Din henvendelse har nummer {code}. {business} svarer så hurtigt, vi kan.",
+      "why": "Du sendte en henvendelse til {business}.",
+      "stored": "Vi har modtaget din henvendelse og svarer så hurtigt, vi kan."
+    },
+    "reply": {
+      "name": "Svar fra helpdesk",
+      "subject": "Sv: {subject} [{code}]",
+      "preheader": "{business} har svaret på din henvendelse {code}.",
+      "author": "{agent}, {business}",
+      "why": "Du har en åben henvendelse hos {business}."
+    },
+    "solved": {
+      "name": "Helpdesk: henvendelse løst",
+      "subject": "{business}: din henvendelse {code} er løst",
+      "preheader": "Svar, hvis den ikke er, så tager vi den op igen.",
+      "heading": "Din henvendelse er løst",
+      "body": "Vi har markeret henvendelse {code} som løst.",
+      "again": "Svar, hvis den ikke er løst, så tager vi den op igen.",
+      "days": "Hvis du skriver til os efter {days} dage, opretter vi en ny henvendelse og knytter den til denne.",
+      "why": "Du har en henvendelse hos {business}.",
+      "stored": "Vi markerede din henvendelse som løst."
+    },
+    "survey": {
+      "name": "Helpdesk: hjalp vi?",
+      "subject": "{business}: hjalp vi med {code}?",
+      "preheader": "Ét spørgsmål om din henvendelse.",
+      "heading": "Hjalp vi?",
+      "question": "Løste vi din henvendelse {code}?",
+      "yes": "Ja",
+      "no": "Nej",
+      "page": "Hvert svar åbner en side på vores websted. Intet gemmes, før du trykker på knappen der.",
+      "why": "Vi spørger én gang, 24 timer efter at en henvendelse er løst.",
+      "stored": "Vi spurgte, om vi løste din henvendelse."
+    },
+    "followUp": {
+      "name": "Helpdesk: opfølgning oprettet",
+      "subject": "{business}: vi har oprettet opfølgende henvendelse {code}",
+      "preheader": "Din tidligere henvendelse {earlier} var lukket.",
+      "heading": "Vi har oprettet en opfølgning",
+      "body": "Din tidligere henvendelse {earlier} var allerede lukket, så vi har lagt din nye besked i henvendelse {code}.",
+      "there": "{business} svarer dig der. Teamet kan også se din tidligere henvendelse.",
+      "why": "Du skrev til {business} om en henvendelse, der var lukket.",
+      "stored": "Vi oprettede denne henvendelse til din besked, fordi din tidligere henvendelse var lukket."
+    },
+    "cc": {
+      "name": "Helpdesk: en kopi til en person i Cc",
+      "subject": "En besked fra {business} ({code})",
+      "preheader": "Du er sat i kopi på en henvendelse hos {business}.",
+      "copied": "Du er sat i kopi på denne henvendelse. Du får de nye beskeder på den fra nu af. Tidligere beskeder deles ikke.",
+      "added": "{business} har sat dig i kopi på denne henvendelse. Du får de nye beskeder på den fra nu af. Tidligere beskeder deles ikke.",
+      "held": "Hvis du svarer, læser en person hos {business} dit svar, før det bliver tilføjet. Svar og sig det til os, hvis du ikke vil have flere af disse mails.",
+      "why": "Denne adresse er sat i kopi på en henvendelse hos {business}."
+    },
+    "week": {
+      "name": "Helpdesk: teamets uge",
+      "subject": "{business}: dit teams uge, {from} til {to}",
+      "preheader": "{created} oprettet, {solved} løst.",
+      "heading": "Dit teams uge",
+      "span": "{from} til {to}",
+      "created": "Oprettet",
+      "solved": "Løst",
+      "met": "Mål nået",
+      "same": "Denne note er den samme for alle på teamet. Den har ingen tal om enkelte personer.",
+      "why": "Du er på et team i helpdesken hos {business}. Du kan slå denne note fra i dine indstillinger for notifikationer."
+    },
+    "hours": {
+      "span": "{from} til {to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "Vi svarer {when}, {zone}.",
+      "allDay": "hele dagen"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} er tildelt dig"
+    },
+    "line": {
+      "priority": "Prioritet: {value}",
+      "team": "Team: {value}",
+      "inbox": "Indbakke: {value}",
+      "created": "Oprettet: {value}",
+      "due": "Senest: {value}"
+    },
+    "noWords": "Dette indeholder ikke, hvad kunden skrev. Åbn ticketen for at læse det.",
+    "atRisk": {
+      "titleNoDue": "Mål i fare: {code}, {clock}",
+      "title": "Mål i fare: {code}, {clock} senest {when}",
+      "reason": "{left} tilbage af et mål på {target}.",
+      "why": "Vi sender dette, når der er {share} tilbage af et mål. Mål tæller kun helpdeskens åbningstid."
+    },
+    "week": {
+      "noTargets": "Intet målur stoppede i denne uge.",
+      "metLine": "{met} af {of} mål nået, {pct}.",
+      "ratings": "Bedømmelser: {answers} svar i denne uge, {pct} sagde, at vi hjalp.",
+      "ratingsFew": "Bedømmelser: {answers} svar i denne uge. En andel vises fra {floor} svar.",
+      "team": "{name}: {created} oprettet, {solved} løst, {met} af {of} mål nået"
+    },
+    "priority": {
+      "low": "Lav",
+      "high": "Høj",
+      "urgent": "Haster",
+      "normal": "Normal"
+    },
+    "clock": {
+      "first": "første svar",
+      "next": "næste svar",
+      "resolution": "løsning"
+    }
   }
 }

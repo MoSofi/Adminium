@@ -1717,7 +1717,10 @@ export default {
       "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier",
       "mailSending": "Les e-mails ne partent plus par une connexion",
       "deskReplyUndelivered": "Une réponse n’a pas atteint le client",
-      "deskMailHeld": "Un e-mail est retenu au service d’assistance"
+      "deskMailHeld": "Un e-mail est retenu au service d’assistance",
+      "deskAssigned": "Un ticket vous est attribué",
+      "deskAtRisk": "L’objectif d’un ticket est en danger",
+      "deskWeek": "La semaine de votre équipe au support"
     }
   },
   "theme": {

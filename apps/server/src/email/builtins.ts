@@ -186,6 +186,20 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    */
   'desk-reply',
   'desk-received',
+  /*
+   * The rest of a help desk's own mail (`desk/mail/`): to a customer, the
+   * confirm of a guest's request and the confirm a person asks for, a new
+   * personal link, a solved request, the one question after it, a follow-up
+   * opened and the copy a Cc gets; to the staff, the week's note.
+   */
+  'desk-confirm',
+  'desk-confirm-ask',
+  'desk-link',
+  'desk-solved',
+  'desk-survey',
+  'desk-follow-up',
+  'desk-cc',
+  'desk-week',
 ] as const;
 
 export type BuiltinEmailTemplateKey = (typeof BUILTIN_EMAIL_TEMPLATE_KEYS)[number];
@@ -262,8 +276,21 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
    * `above` is the whole `##- … -##` line in the mail's language; `reply` the
    * agent's words; `code` and `subject` the ticket's; `postal` as above.
    */
-  'desk-reply': ['business', 'reply', 'above', 'code', 'subject', 'postal', 'link'],
-  'desk-received': ['business', 'above', 'code', 'subject', 'postal', 'link'],
+  // `agent` is the agent's first name alone; `hours` a whole sentence of the desk's hours, or nothing.
+  'desk-reply': ['business', 'reply', 'above', 'code', 'subject', 'postal', 'link', 'agent'],
+  'desk-received': ['business', 'above', 'code', 'subject', 'postal', 'link', 'hours'],
+  'desk-confirm': ['business', 'code', 'link', 'postal'],
+  // One of `chat` and `wrote` holds a word: how the address came.
+  'desk-confirm-ask': ['business', 'link', 'postal', 'chat', 'wrote'],
+  'desk-link': ['business', 'code', 'link', 'postal'],
+  'desk-solved': ['business', 'above', 'code', 'days', 'postal', 'link'],
+  // `yes` and `no` are the request's page, each with its answer chosen: the page's button saves it.
+  'desk-survey': ['business', 'code', 'yes', 'no', 'postal'],
+  'desk-follow-up': ['business', 'above', 'code', 'earlier', 'postal', 'link'],
+  // `added` holds a word when the staff added this Cc.
+  'desk-cc': ['business', 'agent', 'reply', 'code', 'postal', 'added'],
+  // Every figure a whole string in the reader's language; `teams` the lines of a split by team, or nothing.
+  'desk-week': ['business', 'from', 'to', 'fromLong', 'toLong', 'created', 'solved', 'met', 'metLine', 'teams', 'ratings', 'postal'],
 };
 
 /**
@@ -340,6 +367,21 @@ const VAR = {
   boardUrl: '{{boardUrl}}',
   above: '{{above}}',
   subject: '{{subject}}',
+  agent: '{{agent}}',
+  hours: '{{hours}}',
+  earlier: '{{earlier}}',
+  yes: '{{yes}}',
+  no: '{{no}}',
+  from: '{{from}}',
+  to: '{{to}}',
+  fromLong: '{{fromLong}}',
+  toLong: '{{toLong}}',
+  created: '{{created}}',
+  solved: '{{solved}}',
+  met: '{{met}}',
+  metLine: '{{metLine}}',
+  teams: '{{teams}}',
+  ratings: '{{ratings}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -1080,42 +1122,281 @@ function chatReplyTemplate(t: Translate): BuiltinEmailTemplate {
   };
 }
 
-/** A help desk's reply: the line to answer above, then the agent's words, and nothing else of the ticket. */
-function deskReplyTemplate(t: Translate): BuiltinEmailTemplate {
+/*
+ * ─── A HELP DESK'S MAIL ─────────────────────────────────────────────────────
+ *
+ * To a ticket's customer: the confirm before a guest's request starts, the
+ * confirm a person asks for, a new personal link, the receipt, a reply, a
+ * solved request, the one question after it, a follow-up opened, and the copy
+ * a Cc gets. To the staff: the week's note. (Assigned and at risk are notices,
+ * in the `notification` mail.) Words of the customer never appear in any of
+ * them; an agent's reply is the agent's own words.
+ *
+ * Each says why it came in its footer, under the sender's postal address. A
+ * mail that carries the personal link says it is personal; one a reply to
+ * goes to the request says so above the card's words. A block tied to `link`
+ * is left out when the mail carries none (an address not proved yet, a link
+ * an erase stopped, a desk with no customer side).
+ */
+
+/** A text block tied to a value: left out when the value is not there. */
+function shownWith(name: string, block: EmailTemplateBlock): EmailTemplateBlock {
+  return { ...block, showWhen: { var: name } };
+}
+
+function fine(id: string, text: string): EmailTemplateBlock {
+  return { block: 'email.legal', id, data: { text } };
+}
+
+function buttonAs(id: string, label: string, url: string): EmailTemplateBlock {
+  return { block: 'email.button', id, data: { label, url } };
+}
+
+function deskFooter(t: Translate, why: string): string {
+  return t('email:deskMails.common.footer', { postal: VAR.postal, why, defaultValue: '{postal}\nWhy you got this: {why}' });
+}
+
+/** The line a reply goes above, and that a reply goes to the request: what tops every mail a customer may answer. */
+function deskTop(t: Translate): EmailTemplateBlock[] {
+  return [paragraph('above', VAR.above), fine('reply-hint', t('email:deskMails.common.replyHint', { defaultValue: 'Reply to this email and it goes straight to your request.' }))];
+}
+
+/** The personal link, and that it is personal: both left out of a mail that carries none. */
+function deskLink(t: Translate): EmailTemplateBlock[] {
+  return [
+    shownWith('link', buttonAs('link', t('email:deskMails.common.see', { defaultValue: 'See this request' }), VAR.link)),
+    shownWith('link', fine('personal', t('email:deskMails.common.personal', { defaultValue: 'This is your personal link. Anyone who has this email can open it, so please don’t forward it.' }))),
+  ];
+}
+
+/** A guest's request from the web form, held until its address is confirmed: its code, and the one button. */
+function deskConfirmTemplate(t: Translate): BuiltinEmailTemplate {
   return {
-    key: 'desk-reply',
-    name: t('email:desk.replyName', { defaultValue: 'Help desk reply' }),
-    subject: t('email:desk.replySubject', { subject: VAR.subject, code: VAR.code, defaultValue: 'Re: {subject} [{code}]' }),
-    preheader: t('email:desk.replyPreheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} answered your request {code}.' }),
+    key: 'desk-confirm',
+    name: t('email:deskMails.confirm.name', { defaultValue: 'Help desk: confirm a request' }),
+    subject: t('email:deskMails.confirm.subject', { code: VAR.code, defaultValue: 'Confirm your address for request {code}' }),
+    preheader: t('email:deskMails.confirm.preheader', { business: VAR.business, defaultValue: 'Confirm your address, and your request reaches {business}.' }),
     category: 'transactional',
-    // The personal link: an empty one (an address not proved yet, a Cc copy) leaves the button out.
-    blocks: [paragraph('above', VAR.above), paragraph('reply', VAR.reply), button(t('email:desk.linkLabel', { defaultValue: 'See your request' }), VAR.link)],
-    footer: VAR.postal,
+    blocks: [
+      heading(t('email:deskMails.confirm.heading', { defaultValue: 'Confirm your address' })),
+      paragraph('sent', t('email:deskMails.confirm.sent', { business: VAR.business, defaultValue: 'A request was sent to {business} from our website with this address.' })),
+      paragraph('held', t('email:deskMails.confirm.held', { code: VAR.code, defaultValue: 'We hold request {code} until you confirm it’s you. Nobody works on it before then.' })),
+      buttonAs('confirm', t('email:deskMails.confirm.button', { defaultValue: 'Confirm and send my request' }), VAR.link),
+      fine('again', t('email:deskMails.confirm.again', { defaultValue: 'This opens a page on our site, where you press “Confirm my request”. The link works once, for 24 hours.' })),
+      { block: 'email.divider', id: 'rule', data: {} },
+      fine('ignore', t('email:deskMails.confirm.ignore', { defaultValue: 'If this wasn’t you, ignore this email. The request won’t be sent.' })),
+    ],
+    footer: deskFooter(t, t('email:deskMails.confirm.why', { business: VAR.business, defaultValue: 'Someone entered this address on the help site of {business}.' })),
   };
 }
 
-/** A new request acknowledged: its number, and that a reply to this mail adds to it. */
+/**
+ * A person on the staff asks a ticket's customer to confirm an address that
+ * nothing proved: a chat's typed address, a mail's sender. No code and no
+ * word of the ticket: the address is still anybody's typing. `chat` or
+ * `wrote` says which (one of the two holds a word).
+ */
+function deskConfirmAskTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-confirm-ask',
+    name: t('email:deskMails.ask.name', { defaultValue: 'Help desk: please confirm your address' }),
+    subject: t('email:deskMails.ask.subject', { business: VAR.business, defaultValue: '{business}: please confirm your address' }),
+    preheader: t('email:deskMails.ask.preheader', { business: VAR.business, defaultValue: 'Confirm it so {business} can email you.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:deskMails.ask.heading', { defaultValue: 'Please confirm your address' })),
+      shownWith('chat', paragraph('chat', t('email:deskMails.ask.chat', { business: VAR.business, defaultValue: 'You chatted with {business} and gave us this address. Confirm it, and we can email you about your request.' }))),
+      shownWith('wrote', paragraph('wrote', t('email:deskMails.ask.wrote', { business: VAR.business, defaultValue: 'You wrote to {business} from this address. Confirm it’s yours, and we can email you about your request.' }))),
+      buttonAs('confirm', t('email:deskMails.ask.button', { defaultValue: 'Confirm my address' }), VAR.link),
+      fine('again', t('email:deskMails.ask.again', { defaultValue: 'This opens a page on our site, where you press Confirm once more. The link works once, for 24 hours.' })),
+      { block: 'email.divider', id: 'rule', data: {} },
+      shownWith('chat', fine('ignore-chat', t('email:deskMails.ask.ignoreChat', { defaultValue: 'If you didn’t chat with us, ignore this email.' }))),
+      shownWith('wrote', fine('ignore-wrote', t('email:deskMails.ask.ignoreWrote', { defaultValue: 'If you didn’t write to us, ignore this email.' }))),
+    ],
+    footer: deskFooter(t, t('email:deskMails.ask.why', { business: VAR.business, defaultValue: 'Someone gave this address to {business}, and we ask before we email it.' })),
+  };
+}
+
+/** A new personal link to a request, asked for on the customer side: the old ones stay shut. */
+function deskLinkTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-link',
+    name: t('email:deskMails.link.name', { defaultValue: 'Help desk: a new link to a request' }),
+    subject: t('email:deskMails.link.subject', { code: VAR.code, defaultValue: 'A new link to your request {code}' }),
+    preheader: t('email:deskMails.link.preheader', { defaultValue: 'It works for 30 days.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:deskMails.link.heading', { defaultValue: 'A new link to your request' })),
+      paragraph('body', t('email:deskMails.link.body', { code: VAR.code, business: VAR.business, defaultValue: 'Here is a new link to your request {code} with {business}. It works for 30 days. Links we sent you before no longer open it.' })),
+      ...deskLink(t),
+      { block: 'email.divider', id: 'rule', data: {} },
+      fine('ignore', t('email:deskMails.link.ignore', { defaultValue: 'If you didn’t ask for a new link, you can ignore this email.' })),
+    ],
+    footer: deskFooter(t, t('email:deskMails.link.why', { defaultValue: 'Someone asked for a new link to this request.' })),
+  };
+}
+
+/** A new request acknowledged: its code, the hours the desk answers in, and that a reply adds to it. */
 function deskReceivedTemplate(t: Translate): BuiltinEmailTemplate {
   return {
     key: 'desk-received',
-    name: t('email:desk.receivedName', { defaultValue: 'Help desk: request received' }),
-    subject: t('email:desk.receivedSubject', { code: VAR.code, defaultValue: 'We received your request [{code}]' }),
-    preheader: t('email:desk.receivedPreheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} received your request {code}.' }),
+    name: t('email:deskMails.received.name', { defaultValue: 'Help desk: request received' }),
+    subject: t('email:deskMails.received.subject', { business: VAR.business, code: VAR.code, defaultValue: '{business}: we got your request {code}' }),
+    preheader: t('email:deskMails.received.preheader', { defaultValue: 'Your request has a code. Keep it for later.' }),
     category: 'transactional',
     blocks: [
-      paragraph('above', VAR.above),
-      heading(t('email:desk.receivedHeading', { defaultValue: 'We received your request' })),
-      paragraph(
-        'body',
-        t('email:desk.receivedBody', {
-          business: VAR.business,
-          code: VAR.code,
-          defaultValue: 'Thank you for writing to {business}. Your request has the number {code}, and we will answer it as soon as we can. To add something, reply to this e-mail.',
-        }),
-      ),
-      button(t('email:desk.linkLabel', { defaultValue: 'See your request' }), VAR.link),
+      ...deskTop(t),
+      heading(t('email:deskMails.received.heading', { defaultValue: 'We got your request' })),
+      paragraph('body', t('email:deskMails.received.body', { business: VAR.business, code: VAR.code, defaultValue: 'Your request is {code}. {business} will reply as soon as we can.' })),
+      // The hours, as the desk's calendar has them, or nothing when it has none.
+      fine('hours', VAR.hours),
+      ...deskLink(t),
     ],
-    footer: VAR.postal,
+    footer: deskFooter(t, t('email:deskMails.received.why', { business: VAR.business, defaultValue: 'You sent a request to {business}.' })),
+  };
+}
+
+/** An agent's reply: their first name, then their words as they wrote them, and nothing else of the ticket. */
+function deskReplyTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-reply',
+    name: t('email:deskMails.reply.name', { defaultValue: 'Help desk reply' }),
+    subject: t('email:deskMails.reply.subject', { subject: VAR.subject, code: VAR.code, defaultValue: 'Re: {subject} [{code}]' }),
+    preheader: t('email:deskMails.reply.preheader', { business: VAR.business, code: VAR.code, defaultValue: '{business} answered your request {code}.' }),
+    category: 'transactional',
+    blocks: [
+      ...deskTop(t),
+      // Who answered: their first name and the business, never a surname or their own address.
+      { block: 'email.heading', id: 'author', showWhen: { var: 'agent' }, otherwise: VAR.business, data: { text: t('email:deskMails.reply.author', { agent: VAR.agent, business: VAR.business, defaultValue: '{agent}, {business}' }), level: 2 } },
+      paragraph('reply', VAR.reply),
+      { block: 'email.divider', id: 'rule', data: {} },
+      ...deskLink(t),
+    ],
+    footer: deskFooter(t, t('email:deskMails.reply.why', { business: VAR.business, defaultValue: 'You have an open request with {business}.' })),
+  };
+}
+
+/** A request marked solved: that a reply opens it again, and for how long. */
+function deskSolvedTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-solved',
+    name: t('email:deskMails.solved.name', { defaultValue: 'Help desk: request solved' }),
+    subject: t('email:deskMails.solved.subject', { business: VAR.business, code: VAR.code, defaultValue: '{business}: your request {code} is solved' }),
+    preheader: t('email:deskMails.solved.preheader', { defaultValue: 'Reply if it isn’t, and we’ll pick it up again.' }),
+    category: 'transactional',
+    blocks: [
+      ...deskTop(t),
+      heading(t('email:deskMails.solved.heading', { defaultValue: 'Your request is solved' })),
+      paragraph('body', t('email:deskMails.solved.body', { code: VAR.code, defaultValue: 'We’ve marked request {code} as solved.' })),
+      paragraph('again', t('email:deskMails.solved.again', { defaultValue: 'Reply if it isn’t, and we’ll pick it up again.' })),
+      fine('days', t('email:deskMails.solved.days', { days: VAR.days, defaultValue: 'If you write to us after {days} days, we’ll open a new request and link it to this one.' })),
+      ...deskLink(t),
+    ],
+    footer: deskFooter(t, t('email:deskMails.solved.why', { business: VAR.business, defaultValue: 'You have a request with {business}.' })),
+  };
+}
+
+/** The one question, a day after a request was solved: each answer opens a page, and only its button saves. */
+function deskSurveyTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-survey',
+    name: t('email:deskMails.survey.name', { defaultValue: 'Help desk: did we help?' }),
+    subject: t('email:deskMails.survey.subject', { business: VAR.business, code: VAR.code, defaultValue: '{business}: did we help with {code}?' }),
+    preheader: t('email:deskMails.survey.preheader', { defaultValue: 'One question about your request.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:deskMails.survey.heading', { defaultValue: 'Did we help?' })),
+      paragraph('question', t('email:deskMails.survey.question', { code: VAR.code, defaultValue: 'Did we solve your request {code}?' })),
+      buttonAs('yes', t('email:deskMails.survey.yes', { defaultValue: 'Yes' }), VAR.yes),
+      buttonAs('no', t('email:deskMails.survey.no', { defaultValue: 'No' }), VAR.no),
+      fine('page', t('email:deskMails.survey.page', { defaultValue: 'Each answer opens a page on our site. Nothing is saved until you press the button there.' })),
+    ],
+    footer: deskFooter(t, t('email:deskMails.survey.why', { defaultValue: 'We ask once, 24 hours after a request is solved.' })),
+  };
+}
+
+/** A customer wrote about a closed request: their message is in a new one, which names the old. */
+function deskFollowUpTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-follow-up',
+    name: t('email:deskMails.followUp.name', { defaultValue: 'Help desk: follow-up opened' }),
+    subject: t('email:deskMails.followUp.subject', { business: VAR.business, code: VAR.code, defaultValue: '{business}: we’ve opened follow-up request {code}' }),
+    preheader: t('email:deskMails.followUp.preheader', { earlier: VAR.earlier, defaultValue: 'Your earlier request {earlier} was closed.' }),
+    category: 'transactional',
+    blocks: [
+      ...deskTop(t),
+      heading(t('email:deskMails.followUp.heading', { defaultValue: 'We’ve opened a follow-up' })),
+      paragraph('body', t('email:deskMails.followUp.body', { earlier: VAR.earlier, code: VAR.code, defaultValue: 'Your earlier request {earlier} was already closed, so we’ve put your new message in request {code}.' })),
+      paragraph('there', t('email:deskMails.followUp.there', { business: VAR.business, defaultValue: '{business} will reply there. The team can see your earlier request too.' })),
+      ...deskLink(t),
+    ],
+    footer: deskFooter(t, t('email:deskMails.followUp.why', { business: VAR.business, defaultValue: 'You wrote to {business} about a request that was closed.' })),
+  };
+}
+
+/**
+ * What a Cc gets: the newest message alone, to them alone. No link, no
+ * earlier message, no other person's address, and a reply from them waits for
+ * a person. `added` holds a word when the staff added them, else they were
+ * copied on the customer's own mail.
+ */
+function deskCcTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-cc',
+    name: t('email:deskMails.cc.name', { defaultValue: 'Help desk: a copy to a Cc' }),
+    subject: t('email:deskMails.cc.subject', { business: VAR.business, code: VAR.code, defaultValue: 'A message from {business} ({code})' }),
+    preheader: t('email:deskMails.cc.preheader', { business: VAR.business, defaultValue: 'You’re copied on a request with {business}.' }),
+    category: 'transactional',
+    blocks: [
+      {
+        block: 'email.text',
+        id: 'copied',
+        showWhen: { var: 'added' },
+        otherwise: t('email:deskMails.cc.copied', { defaultValue: 'You were copied on this request. You get new messages on it from here on. Earlier messages are not shared.' }),
+        data: { text: t('email:deskMails.cc.added', { business: VAR.business, defaultValue: '{business} copied you in on this request. You get new messages on it from here on. Earlier messages are not shared.' }) },
+      },
+      { block: 'email.divider', id: 'rule-top', data: {} },
+      { block: 'email.heading', id: 'author', showWhen: { var: 'agent' }, otherwise: VAR.business, data: { text: t('email:deskMails.reply.author', { agent: VAR.agent, business: VAR.business, defaultValue: '{agent}, {business}' }), level: 2 } },
+      paragraph('reply', VAR.reply),
+      { block: 'email.divider', id: 'rule', data: {} },
+      fine('held', t('email:deskMails.cc.held', { business: VAR.business, defaultValue: 'If you reply, a person at {business} reads it before it’s added. To stop getting these, reply and tell us.' })),
+    ],
+    footer: deskFooter(t, t('email:deskMails.cc.why', { business: VAR.business, defaultValue: 'This address is a copy on one request with {business}.' })),
+  };
+}
+
+/**
+ * The week's note, the same to everyone on the desk's teams: what came in,
+ * what was solved, and the targets met, never a figure of one person. A split
+ * by team only when every team is big enough that its row is not a person's.
+ */
+function deskWeekTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'desk-week',
+    name: t('email:deskMails.week.name', { defaultValue: 'Help desk: the team’s week' }),
+    subject: t('email:deskMails.week.subject', { business: VAR.business, from: VAR.from, to: VAR.to, defaultValue: '{business}: your team’s week, {from} to {to}' }),
+    preheader: t('email:deskMails.week.preheader', { created: VAR.created, solved: VAR.solved, defaultValue: '{created} created, {solved} solved.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:deskMails.week.heading', { defaultValue: 'Your team’s week' })),
+      fine('span', t('email:deskMails.week.span', { from: VAR.fromLong, to: VAR.toLong, defaultValue: '{from} to {to}' })),
+      {
+        block: 'email.stats',
+        id: 'figures',
+        data: {
+          stats: [
+            { value: VAR.created, label: t('email:deskMails.week.created', { defaultValue: 'Created' }) },
+            { value: VAR.solved, label: t('email:deskMails.week.solved', { defaultValue: 'Solved' }) },
+            { value: VAR.met, label: t('email:deskMails.week.met', { defaultValue: 'Targets met' }) },
+          ],
+        },
+      },
+      paragraph('met', VAR.metLine),
+      shownWith('teams', { block: 'email.text', id: 'teams', data: { text: VAR.teams } }),
+      shownWith('ratings', fine('ratings', VAR.ratings)),
+      fine('same', t('email:deskMails.week.same', { defaultValue: 'This note is the same for everyone on the team. It has no figures about individual people.' })),
+    ],
+    footer: deskFooter(t, t('email:deskMails.week.why', { business: VAR.business, defaultValue: 'You’re on a team at the help desk of {business}. You can turn this note off in your notification settings.' })),
   };
 }
 
@@ -1239,6 +1520,14 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     textMarketingConfirmTemplate(t),
     deskReplyTemplate(t),
     deskReceivedTemplate(t),
+    deskConfirmTemplate(t),
+    deskConfirmAskTemplate(t),
+    deskLinkTemplate(t),
+    deskSolvedTemplate(t),
+    deskSurveyTemplate(t),
+    deskFollowUpTemplate(t),
+    deskCcTemplate(t),
+    deskWeekTemplate(t),
   ];
 }
 

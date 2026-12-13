@@ -1763,7 +1763,10 @@ export default {
       "mailMailbox": "A mailbox stopped receiving mail",
       "mailSending": "Mail stopped going out through a sign-in",
       "deskReplyUndelivered": "A reply did not reach the customer",
-      "deskMailHeld": "A mail is held at the desk"
+      "deskMailHeld": "A mail is held at the desk",
+      "deskAssigned": "A ticket is assigned to you",
+      "deskAtRisk": "A ticket’s target is at risk",
+      "deskWeek": "Your team’s week at the desk"
     }
   },
   "desktop": {

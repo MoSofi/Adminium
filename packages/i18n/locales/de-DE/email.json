@@ -1265,30 +1265,10 @@
     "bouncedBody": "Der Mailserver des Kunden hat sie zurückgeschickt. Das Ticket ist wieder offen. Prüfen Sie die Adresse oder erreichen Sie den Kunden auf anderem Weg.",
     "failedBody": "Sie konnte nicht gesendet werden. Das Ticket ist wieder offen, und „Erneut senden“ sendet dieselbe Antwort.",
     "hardBouncedBody": "Sie wurde nicht gesendet: Frühere Mail an diese Adresse kam endgültig zurück. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden.",
-    "replyName": "Antwort vom Helpdesk",
-    "replySubject": "Re: {subject} [{code}]",
-    "replyPreheader": "{business} hat Ihre Anfrage {code} beantwortet.",
     "replyAbove": "Bitte schreiben Sie Ihre Antwort über dieser Zeile",
-    "receivedName": "Helpdesk: Anfrage erhalten",
-    "receivedSubject": "Wir haben Ihre Anfrage erhalten [{code}]",
-    "receivedPreheader": "{business} hat Ihre Anfrage {code} erhalten.",
-    "receivedHeading": "Wir haben Ihre Anfrage erhalten",
-    "receivedBody": "Danke, dass Sie {business} geschrieben haben. Ihre Anfrage hat die Nummer {code}, und wir beantworten sie so bald wie möglich. Wenn Sie etwas ergänzen möchten, antworten Sie auf diese E-Mail.",
-    "receivedStored": "Wir haben Ihre Anfrage erhalten und beantworten sie so bald wie möglich.",
     "heldTitle": "Eine E-Mail wartet auf eine Person",
     "heldOnTitle": "Eine E-Mail zu {code} wartet auf eine Person",
-    "heldBody": "Sie wurde angehalten, bevor sie ein Ticket erreichte. Öffnen Sie die angehaltenen E-Mails, um sie zu lesen, und geben Sie sie frei oder sperren Sie sie.",
-    "linkLabel": "Ihre Anfrage ansehen"
-  },
-  "deskMail": {
-    "confirm": {
-      "subject": "Bestätigen Sie Ihre Anfrage an {business}",
-      "body": "Hallo,\n\nSie haben eine Anfrage an {business} gesendet. Sie wird bearbeitet, sobald Sie bestätigen, dass diese Adresse Ihnen gehört. Öffnen Sie den Link und tippen Sie dort auf „Bestätigen“:\n\n{link}\n\nDer Link funktioniert einmal, 24 Stunden lang. Wenn Sie keine Anfrage gesendet haben, ignorieren Sie diese E-Mail: Ohne einen Tipp auf die Schaltfläche passiert nichts.\n\n{business}"
-    },
-    "link": {
-      "subject": "Ein neuer Link zu Ihrer Anfrage {code}",
-      "body": "Hallo,\n\nhier ist ein neuer Link zu Ihrer Anfrage {code} bei {business}:\n\n{link}\n\nEr funktioniert 30 Tage lang. Früher gesendete Links öffnen sie nicht mehr. Wenn Sie keinen neuen Link angefordert haben, können Sie diese E-Mail ignorieren.\n\n{business}"
-    }
+    "heldBody": "Sie wurde angehalten, bevor sie ein Ticket erreichte. Öffnen Sie die angehaltenen E-Mails, um sie zu lesen, und geben Sie sie frei oder sperren Sie sie."
   },
   "scanner": {
     "downTitle": "Dateien werden ohne Malware-Prüfung aufbewahrt",
@@ -1296,5 +1276,161 @@
     "foundTitle": "Eine Datei wurde entfernt: Der Malware-Scanner hat etwas darin gefunden",
     "foundBody": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, enthielt sie {finding} und wurde deshalb entfernt.",
     "foundBodyUnnamed": "„{name}“ wurde als nicht gescannt aufbewahrt, solange der Scanner nicht antwortete. Jetzt gescannt, wurde darin etwas gefunden, deshalb wurde sie entfernt."
+  },
+  "deskMails": {
+    "common": {
+      "footer": "{postal}\nWarum Sie diese E-Mail erhalten: {why}",
+      "replyHint": "Antworten Sie auf diese E-Mail, und Ihre Antwort geht direkt zu Ihrer Anfrage.",
+      "see": "Diese Anfrage ansehen",
+      "personal": "Das ist Ihr persönlicher Link. Wer diese E-Mail hat, kann ihn öffnen. Bitte leiten Sie sie deshalb nicht weiter."
+    },
+    "confirm": {
+      "name": "Helpdesk: Anfrage bestätigen",
+      "subject": "Bestätigen Sie Ihre Adresse für die Anfrage {code}",
+      "preheader": "Bestätigen Sie Ihre Adresse, und Ihre Anfrage erreicht {business}.",
+      "heading": "Bestätigen Sie Ihre Adresse",
+      "sent": "Über unsere Website wurde mit dieser Adresse eine Anfrage an {business} gesendet.",
+      "held": "Wir halten die Anfrage {code} zurück, bis Sie bestätigen, dass sie von Ihnen stammt. Bis dahin bearbeitet sie niemand.",
+      "button": "Bestätigen und Anfrage senden",
+      "again": "Dadurch öffnet sich eine Seite auf unserer Website. Dort drücken Sie auf „Meine Anfrage bestätigen“. Der Link funktioniert einmal, 24 Stunden lang.",
+      "ignore": "Wenn das nicht Sie waren, ignorieren Sie diese E-Mail. Die Anfrage wird dann nicht gesendet.",
+      "why": "Jemand hat diese Adresse auf der Hilfeseite von {business} eingegeben."
+    },
+    "ask": {
+      "name": "Helpdesk: Bitte bestätigen Sie Ihre Adresse",
+      "subject": "{business}: Bitte bestätigen Sie Ihre Adresse",
+      "preheader": "Bestätigen Sie sie, damit {business} Ihnen schreiben kann.",
+      "heading": "Bitte bestätigen Sie Ihre Adresse",
+      "chat": "Sie haben mit {business} gechattet und uns diese Adresse genannt. Bestätigen Sie sie, dann können wir Ihnen zu Ihrer Anfrage schreiben.",
+      "wrote": "Sie haben {business} von dieser Adresse geschrieben. Bestätigen Sie, dass sie Ihnen gehört, dann können wir Ihnen zu Ihrer Anfrage schreiben.",
+      "button": "Meine Adresse bestätigen",
+      "again": "Dadurch öffnet sich eine Seite auf unserer Website. Dort drücken Sie noch einmal auf „Bestätigen“. Der Link funktioniert einmal, 24 Stunden lang.",
+      "ignoreChat": "Wenn Sie nicht mit uns gechattet haben, ignorieren Sie diese E-Mail.",
+      "ignoreWrote": "Wenn Sie uns nicht geschrieben haben, ignorieren Sie diese E-Mail.",
+      "why": "Jemand hat {business} diese Adresse genannt, und wir fragen, bevor wir ihr schreiben."
+    },
+    "link": {
+      "name": "Helpdesk: Ein neuer Link zu einer Anfrage",
+      "subject": "Ein neuer Link zu Ihrer Anfrage {code}",
+      "preheader": "Er funktioniert 30 Tage lang.",
+      "heading": "Ein neuer Link zu Ihrer Anfrage",
+      "body": "Hier ist ein neuer Link zu Ihrer Anfrage {code} bei {business}. Er funktioniert 30 Tage lang. Links, die wir Ihnen vorher gesendet haben, öffnen sie nicht mehr.",
+      "ignore": "Wenn Sie keinen neuen Link angefordert haben, können Sie diese E-Mail ignorieren.",
+      "why": "Jemand hat einen neuen Link zu dieser Anfrage angefordert."
+    },
+    "received": {
+      "name": "Helpdesk: Anfrage erhalten",
+      "subject": "{business}: Wir haben Ihre Anfrage {code} erhalten",
+      "preheader": "Ihre Anfrage hat eine Nummer. Bewahren Sie sie für später auf.",
+      "heading": "Wir haben Ihre Anfrage erhalten",
+      "body": "Ihre Anfrage hat die Nummer {code}. {business} antwortet Ihnen so bald wie möglich.",
+      "why": "Sie haben eine Anfrage an {business} gesendet.",
+      "stored": "Wir haben Ihre Anfrage erhalten und antworten so bald wie möglich."
+    },
+    "reply": {
+      "name": "Helpdesk-Antwort",
+      "subject": "Re: {subject} [{code}]",
+      "preheader": "{business} hat auf Ihre Anfrage {code} geantwortet.",
+      "author": "{agent}, {business}",
+      "why": "Sie haben eine offene Anfrage bei {business}."
+    },
+    "solved": {
+      "name": "Helpdesk: Anfrage gelöst",
+      "subject": "{business}: Ihre Anfrage {code} ist gelöst",
+      "preheader": "Antworten Sie, wenn nicht, und wir kümmern uns wieder darum.",
+      "heading": "Ihre Anfrage ist gelöst",
+      "body": "Wir haben die Anfrage {code} als gelöst markiert.",
+      "again": "Antworten Sie, wenn sie nicht gelöst ist, und wir kümmern uns wieder darum.",
+      "days": "Wenn Sie uns nach {days} Tagen schreiben, eröffnen wir eine neue Anfrage und verknüpfen sie mit dieser.",
+      "why": "Sie haben eine Anfrage bei {business}.",
+      "stored": "Wir haben Ihre Anfrage als gelöst markiert."
+    },
+    "survey": {
+      "name": "Helpdesk: Konnten wir helfen?",
+      "subject": "{business}: Konnten wir bei {code} helfen?",
+      "preheader": "Eine Frage zu Ihrer Anfrage.",
+      "heading": "Konnten wir helfen?",
+      "question": "Haben wir Ihre Anfrage {code} gelöst?",
+      "yes": "Ja",
+      "no": "Nein",
+      "page": "Jede Antwort öffnet eine Seite auf unserer Website. Gespeichert wird erst, wenn Sie dort auf die Schaltfläche drücken.",
+      "why": "Wir fragen einmal, 24 Stunden nachdem eine Anfrage gelöst wurde.",
+      "stored": "Wir haben gefragt, ob wir Ihre Anfrage gelöst haben."
+    },
+    "followUp": {
+      "name": "Helpdesk: Folgeanfrage eröffnet",
+      "subject": "{business}: Wir haben die Folgeanfrage {code} eröffnet",
+      "preheader": "Ihre frühere Anfrage {earlier} war geschlossen.",
+      "heading": "Wir haben eine Folgeanfrage eröffnet",
+      "body": "Ihre frühere Anfrage {earlier} war schon geschlossen. Deshalb haben wir Ihre neue Nachricht in die Anfrage {code} gelegt.",
+      "there": "{business} antwortet Ihnen dort. Das Team sieht auch Ihre frühere Anfrage.",
+      "why": "Sie haben {business} zu einer Anfrage geschrieben, die geschlossen war.",
+      "stored": "Wir haben diese Anfrage für Ihre Nachricht eröffnet, weil Ihre frühere Anfrage geschlossen war."
+    },
+    "cc": {
+      "name": "Helpdesk: Eine Kopie an eine Person in Cc",
+      "subject": "Eine Nachricht von {business} ({code})",
+      "preheader": "Sie stehen bei einer Anfrage an {business} in Kopie.",
+      "copied": "Sie stehen bei dieser Anfrage in Kopie. Ab jetzt erhalten Sie die neuen Nachrichten dazu. Frühere Nachrichten werden nicht geteilt.",
+      "added": "{business} hat Sie bei dieser Anfrage in Kopie gesetzt. Ab jetzt erhalten Sie die neuen Nachrichten dazu. Frühere Nachrichten werden nicht geteilt.",
+      "held": "Wenn Sie antworten, liest eine Person bei {business} Ihre Antwort, bevor sie hinzugefügt wird. Wenn Sie diese E-Mails nicht mehr erhalten möchten, antworten Sie und sagen Sie es uns.",
+      "why": "Diese Adresse steht bei einer Anfrage an {business} in Kopie."
+    },
+    "week": {
+      "name": "Helpdesk: Die Woche des Teams",
+      "subject": "{business}: Die Woche Ihres Teams, {from} bis {to}",
+      "preheader": "{created} erstellt, {solved} gelöst.",
+      "heading": "Die Woche Ihres Teams",
+      "span": "{from} bis {to}",
+      "created": "Erstellt",
+      "solved": "Gelöst",
+      "met": "Ziele erreicht",
+      "same": "Diese Notiz ist für alle im Team gleich. Sie enthält keine Zahlen zu einzelnen Personen.",
+      "why": "Sie sind in einem Team im Helpdesk von {business}. Sie können diese Notiz in Ihren Benachrichtigungseinstellungen abschalten."
+    },
+    "hours": {
+      "span": "{from} bis {to}",
+      "range": "{start}–{end}",
+      "days": "{days} {times}",
+      "line": "Wir antworten {when}, {zone}.",
+      "allDay": "ganztägig"
+    }
+  },
+  "deskNotices": {
+    "assigned": {
+      "title": "{code} ist Ihnen zugewiesen"
+    },
+    "line": {
+      "priority": "Priorität: {value}",
+      "team": "Team: {value}",
+      "inbox": "Posteingang: {value}",
+      "created": "Erstellt: {value}",
+      "due": "Fällig: {value}"
+    },
+    "noWords": "Hier steht nicht, was der Kunde geschrieben hat. Öffnen Sie das Ticket, um es zu lesen.",
+    "atRisk": {
+      "titleNoDue": "Ziel in Gefahr: {code}, {clock}",
+      "title": "Ziel in Gefahr: {code}, {clock} fällig {when}",
+      "reason": "Noch {left} von einem Ziel von {target}.",
+      "why": "Wir senden das, wenn noch {share} eines Ziels übrig sind. Ziele zählen nur die Arbeitszeiten des Helpdesks."
+    },
+    "week": {
+      "noTargets": "Diese Woche wurde keine Zieluhr gestoppt.",
+      "metLine": "{met} von {of} Zielen erreicht, {pct}.",
+      "ratings": "Bewertungen: {answers} Antworten diese Woche, {pct} sagten, wir haben geholfen.",
+      "ratingsFew": "Bewertungen: {answers} Antworten diese Woche. Ein Anteil wird ab {floor} Antworten gezeigt.",
+      "team": "{name}: {created} erstellt, {solved} gelöst, {met} von {of} Zielen erreicht"
+    },
+    "priority": {
+      "low": "Niedrig",
+      "high": "Hoch",
+      "urgent": "Dringend",
+      "normal": "Normal"
+    },
+    "clock": {
+      "first": "erste Antwort",
+      "next": "nächste Antwort",
+      "resolution": "Lösung"
+    }
   }
 }

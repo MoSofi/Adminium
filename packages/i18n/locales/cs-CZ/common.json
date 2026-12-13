@@ -1707,7 +1707,10 @@
       "mailMailbox": "Schránka přestala přijímat poštu",
       "mailSending": "Pošta přestala odcházet přes přihlášení",
       "deskReplyUndelivered": "Odpověď se k zákazníkovi nedostala",
-      "deskMailHeld": "Na podpoře je zadržený e-mail"
+      "deskMailHeld": "Na podpoře je zadržený e-mail",
+      "deskAssigned": "Byl vám přidělen tiket",
+      "deskAtRisk": "Cíl tiketu je v ohrožení",
+      "deskWeek": "Týden vašeho týmu v helpdesku"
     }
   },
   "theme": {

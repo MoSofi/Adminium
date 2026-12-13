@@ -71,6 +71,8 @@ export interface DeskIntakeInput {
   keys: { from: string | null; messageId: string | null; dedupe: string };
   /** The mail's parts, for the files it brought; absent where the reader handed none. */
   parts?: MailPartBytes | undefined;
+  /** No mail of the desk's own may answer it (an auto-reply, a list, a mail long delayed): absent, one may. */
+  noAutoReply?: boolean | undefined;
 }
 
 /** The desk's own writer of received mail: one transaction per mail, safe to run twice (its rows hold the event id unique). */
@@ -227,6 +229,6 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
     if (deps.earlierWaiting !== undefined && (await deps.earlierWaiting(event.id))) throw new InboundDeferError('earlier-first');
     const messageKey = reading.messageId === null ? null : await deps.keys.messageKey(reading.messageId);
     const fromKey = reading.from === null ? null : await deps.keys.addressKey(reading.from);
-    return intake.take({ desk, inbox, event, reading, decision, keys: { from: fromKey, messageId: messageKey, dedupe }, parts });
+    return intake.take({ desk, inbox, event, reading, decision, keys: { from: fromKey, messageId: messageKey, dedupe }, parts, noAutoReply: facts.noAutoReply });
   };
 }

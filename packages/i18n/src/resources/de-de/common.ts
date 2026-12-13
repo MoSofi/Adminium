@@ -1717,7 +1717,10 @@ export default {
       "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr",
       "mailSending": "E-Mails gehen nicht mehr über eine Anmeldung hinaus",
       "deskReplyUndelivered": "Eine Antwort hat den Kunden nicht erreicht",
-      "deskMailHeld": "Eine E-Mail wurde am Helpdesk angehalten"
+      "deskMailHeld": "Eine E-Mail wurde am Helpdesk angehalten",
+      "deskAssigned": "Ein Ticket ist Ihnen zugewiesen",
+      "deskAtRisk": "Das Ziel eines Tickets ist in Gefahr",
+      "deskWeek": "Die Woche Ihres Teams im Helpdesk"
     }
   },
   "theme": {

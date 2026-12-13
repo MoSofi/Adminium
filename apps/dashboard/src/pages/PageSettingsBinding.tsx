@@ -56,6 +56,9 @@ const EVENT_LABELS: Record<string, { key: string; en: string }> = {
   'mail.sending': { key: 'notifications.event.mailSending', en: 'Mail stopped going out through a sign-in' },
   'desk.reply-undelivered': { key: 'notifications.event.deskReplyUndelivered', en: 'A reply did not reach the customer' },
   'desk.mail-held': { key: 'notifications.event.deskMailHeld', en: 'A mail is held at the desk' },
+  'desk.assigned': { key: 'notifications.event.deskAssigned', en: 'A ticket is assigned to you' },
+  'desk.at-risk': { key: 'notifications.event.deskAtRisk', en: 'A ticket’s target is at risk' },
+  'desk.week': { key: 'notifications.event.deskWeek', en: 'Your team’s week at the desk' },
 };
 
 export function eventLabel(eventKey: string): string {

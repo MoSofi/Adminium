@@ -1717,7 +1717,10 @@ export default {
       "mailMailbox": "توقف صندوق بريد عن استقبال البريد",
       "mailSending": "توقف إرسال البريد عبر تسجيل دخول",
       "deskReplyUndelivered": "لم يصل رد إلى العميل",
-      "deskMailHeld": "رسالة محتجزة في مكتب الدعم"
+      "deskMailHeld": "رسالة محتجزة في مكتب الدعم",
+      "deskAssigned": "أُسندت إليك تذكرة",
+      "deskAtRisk": "هدف تذكرة في خطر",
+      "deskWeek": "أسبوع فريقك في مكتب المساعدة"
     }
   },
   "theme": {

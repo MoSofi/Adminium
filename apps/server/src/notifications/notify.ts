@@ -208,6 +208,8 @@ async function deliverEmail(
           actionUrl: place === null ? absoluteActionUrl(input.actionUrl ?? null, await emailOrigin(meta, opts.origin)) : placeLink(place, await emailOrigin(meta, opts.origin)),
         },
         fallback: NOTIFICATION_FALLBACK_TEMPLATE,
+        // Written by no person: an auto-responder never answers it, and no answer is asked for.
+        autoSubmitted: true,
       },
     );
   } catch (error) {
