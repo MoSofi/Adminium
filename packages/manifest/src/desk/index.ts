@@ -7,3 +7,4 @@
 export * from './zone.js';
 export * from './calendar.js';
 export * from './clock.js';
+export * from './report.js';
