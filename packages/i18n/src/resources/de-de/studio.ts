@@ -3307,7 +3307,8 @@ export default {
         "closed": "Er hat die Verbindung ohne Antwort geschlossen.",
         "notClamd": "Was dort geantwortet hat, ist nicht clamd.",
         "networkPolicy": "Diese Installation darf diesen Host nicht aufrufen.",
-        "error": "clamd hat mit einem Fehler geantwortet. Sein eigenes Protokoll sagt, warum."
+        "error": "clamd hat mit einem Fehler geantwortet. Sein eigenes Protokoll sagt, warum.",
+        "unreachable": "Dort wurde nichts gefunden, das als clamd antwortet. Prüfen Sie die Adresse und ob clamd läuft."
       },
       "state": {
         "ok": "Antwortet",
@@ -3328,6 +3329,8 @@ export default {
       "subtitle": "Dateien, die Leute senden (die Datei eines Formulars, die Datei eines Gastes für eine App, der Anhang einer Mail), werden an Ihr ClamAV übergeben, bevor sie aufbewahrt werden. Was es findet, wird nicht aufbewahrt. Solange es nicht antwortet, werden Dateien als nicht geprüft aufbewahrt: nur zum Herunterladen, nie angezeigt.",
       "unscannedTitle": "Dateien werden ohne Prüfung aufbewahrt",
       "unscannedBody": "Seit {at} hat der Scanner nicht geantwortet. Dateien, die in dieser Zeit aufbewahrt wurden, gibt es nur zum Herunterladen. Testen Sie ihn, sobald er wieder läuft.",
+      "skippedTitle": "{count, plural, one {# Datei konnte nicht geprüft werden} other {# Dateien konnten nicht geprüft werden}}",
+      "skippedBody": "Der Scanner hat für sie dreimal keine Antwort gegeben, deshalb wurden sie übersprungen. Sie bleiben ein reiner Download und werden nie angezeigt: {names}.",
       "none": "Keiner eingerichtet: Dateien werden aufbewahrt, nachdem ihr Typ geprüft wurde, und mehr nicht.",
       "setUp": "Scanner einrichten",
       "change": "Ändern",

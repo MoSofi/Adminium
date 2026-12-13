@@ -50,6 +50,12 @@ export interface DeskChatLine {
 export interface DeskChatSource {
   addOn: string;
   conversationId: string;
+  /**
+   * The address the visitor typed, as the chat keeps it: each copied line
+   * carries it, so an erase or a download follows the visitor's words to
+   * whichever ticket they were added to. Null when they typed none.
+   */
+  address: string | null;
   /** Its lines so far, oldest first: system lines are never copied. */
   lines: readonly DeskChatLine[];
   /**
@@ -93,8 +99,40 @@ export class DeskChatRefused extends Error {
 /** The side a chat line is kept under: the visitor's, a person's on the staff, or the automatic answers'. */
 export const chatLineSide = (kind: DeskChatLine['kind']): 'visitor' | 'agent' | 'system' => (kind === 'visitor' ? 'visitor' : kind === 'staff' ? 'agent' : 'system');
 
-/** A copied line's own key: the conversation and the chat's message, so a line is kept once whatever copies it. */
-export const chatLineKey = (conversationId: string, messageId: string): string => `${conversationId}:${messageId}`;
+/** The chat a line is copied from: its add-on, its conversation, and the address its visitor typed. */
+export interface DeskChatOf {
+  addOn: string;
+  conversationId: string;
+  address: string | null;
+}
+
+/**
+ * A copied line's own key: the chat add-on, the conversation and the chat's
+ * message, so a line is kept once whatever copies it, and two chat add-ons'
+ * conversations of the same number never meet.
+ */
+export const chatLineKey = (addOn: string, conversationId: string, messageId: string): string => `${addOn}:${conversationId}:${messageId}`;
+
+/** The key a line was copied under before keys named the add-on: read, never written. */
+const legacyLineKey = (conversationId: string, messageId: string): string => `${conversationId}:${messageId}`;
+
+/**
+ * Whether a copied line's key is one of this chat's lines (`chat`: the chat
+ * as a merge's moves name it, `addOn:conversation`): the whole key, add-on
+ * and conversation; a line copied before keys named the add-on by its
+ * conversation alone.
+ */
+export function chatLineOf(key: string, chat: string): boolean {
+  if (key.startsWith(`${chat}:`)) return true;
+  const conversation = chat.slice(chat.indexOf(':') + 1);
+  return key.split(':').length === 2 && key.startsWith(`${conversation}:`);
+}
+
+/** An address as a line keeps it: trimmed, in lower case; null when there is none. */
+const addressOf = (address: string | null | undefined): string | null => {
+  const trimmed = (address ?? '').trim().toLowerCase();
+  return trimmed.includes('@') ? trimmed : null;
+};
 
 /** The most lines one chat keeps on a ticket: a chat's own cap is far below. */
 const LINES_MAX = 5000;
@@ -105,14 +143,15 @@ const MERGES_MAX = 10;
  * Copies the lines this ticket does not keep yet (by their key), oldest
  * first; never a system line. Answers how many were copied.
  */
-export async function copyChatLines(rows: DeskDoorRows, ticketId: string, conversationId: string, lines: readonly DeskChatLine[]): Promise<number> {
+export async function copyChatLines(rows: DeskDoorRows, ticketId: string, chat: DeskChatOf, lines: readonly DeskChatLine[]): Promise<number> {
   const kept = new Set((await rows.where('chatLines', { ticket_id: ticketId }, LINES_MAX)).map((row) => String(row['chat_message_id'])));
+  const address = addressOf(chat.address);
   let copied = 0;
   for (const line of lines) {
     if (line.kind === 'system' || line.body === '') continue;
-    const key = chatLineKey(conversationId, line.id);
-    if (kept.has(key)) continue;
-    await rows.insert('chatLines', { ticket_id: ticketId, chat_message_id: key, side: chatLineSide(line.kind), body: line.body, at: rows.instant('chatLines', 'at', line.at) });
+    const key = chatLineKey(chat.addOn, chat.conversationId, line.id);
+    if (kept.has(key) || kept.has(legacyLineKey(chat.conversationId, line.id))) continue;
+    await rows.insert('chatLines', { ticket_id: ticketId, chat_message_id: key, side: chatLineSide(line.kind), body: line.body, address, at: rows.instant('chatLines', 'at', line.at) });
     kept.add(key);
     copied += 1;
   }
@@ -120,9 +159,8 @@ export async function copyChatLines(rows: DeskDoorRows, ticketId: string, conver
 }
 
 /** How many of one chat's lines a ticket keeps. */
-async function linesKept(rows: DeskDoorRows, ticketId: string, conversationId: string): Promise<number> {
-  const prefix = `${conversationId}:`;
-  return (await rows.where('chatLines', { ticket_id: ticketId }, LINES_MAX)).filter((row) => String(row['chat_message_id']).startsWith(prefix)).length;
+async function linesKept(rows: DeskDoorRows, ticketId: string, addOn: string, conversationId: string): Promise<number> {
+  return (await rows.where('chatLines', { ticket_id: ticketId }, LINES_MAX)).filter((row) => chatLineOf(String(row['chat_message_id']), `${addOn}:${conversationId}`)).length;
 }
 
 /** The ticket a key names, followed through merges to the one that survived; null when it is gone. */
@@ -168,7 +206,7 @@ export function createDeskChat(deps: DeskChatDeps) {
       const made = await deps.intake.chat(target, { ...request, chat: { addOn: source.addOn, conversationId: source.conversationId } }, async (place, ticket) => {
         const id = String(ticket['id']);
         if (!(await source.link(place, id))) throw new DeskChatLinkedAlready();
-        lines = await copyChatLines(deskDoorRows(place), id, source.conversationId, source.lines);
+        lines = await copyChatLines(deskDoorRows(place), id, source, source.lines);
       });
       return { ticketId: made.ticketId, code: made.code, lines };
     },
@@ -177,13 +215,17 @@ export function createDeskChat(deps: DeskChatDeps) {
      * The chat added to an open ticket (see the header), followed through a
      * merge to the ticket that survived. Throws {@link DeskChatRefused} when
      * it is gone or no longer open, {@link DeskChatLinkedAlready} when a
-     * colleague linked the chat first.
+     * colleague linked the chat first. `reaches` is asked of the ticket the
+     * lines land on, the one a merge kept: a person who reaches the merged
+     * ticket alone adds nothing to the other; a ticket they do not reach is
+     * gone to them.
      */
-    async add(target: DeskTarget & { key: string }, source: DeskChatSource, ticketId: string, byUserId: string | null): Promise<{ ticketId: string; code: string | null; lines: number }> {
+    async add(target: DeskTarget & { key: string }, source: DeskChatSource, ticketId: string, byUserId: string | null, reaches?: ((ticketId: string) => Promise<boolean>) | undefined): Promise<{ ticketId: string; code: string | null; lines: number }> {
       const outside = deskDoorRows(placeOf(target));
       const found = await survivingTicket(outside, ticketId);
       if (found === null) throw new DeskChatRefused('gone');
       const id = String(found.ticket['id']);
+      if (reaches !== undefined && !(await reaches(id))) throw new DeskChatRefused('gone');
       const at = now();
       const changes: DeskTicketChange[] = [];
       const done = await withNamedLocks(target, [ticketLock(target.connectionId, id)], async (db) => {
@@ -193,7 +235,7 @@ export function createDeskChat(deps: DeskChatDeps) {
         if (before === null || textOf(before['merged_into']) !== null) throw new DeskChatRefused('gone');
         if (!(DESK_OPEN_STATES as readonly string[]).includes(String(before['state']))) throw new DeskChatRefused('not-open');
         if (!(await source.link(place, id))) throw new DeskChatLinkedAlready();
-        const lines = await copyChatLines(rows, id, source.conversationId, source.lines);
+        const lines = await copyChatLines(rows, id, source, source.lines);
         // Who the ticket belongs to and where its mail goes stay as they were: only its history and its lines move.
         await rows.insert('events', { ticket_id: id, kind: 'chat', by_user_id: byUserId, data: { addOn: source.addOn, conversation: source.conversationId, added: true, lines }, at: rows.instant('events', 'at', at) });
         await rows.update('tickets', id, { updated_at: rows.instant('tickets', 'updated_at', at) });
@@ -209,15 +251,15 @@ export function createDeskChat(deps: DeskChatDeps) {
      * close, the sweep): followed through a merge. Answers how many; 0 when
      * the ticket is gone.
      */
-    async keep(target: DeskTarget, ticketId: string, conversationId: string, lines: readonly DeskChatLine[]): Promise<number> {
+    async keep(target: DeskTarget, ticketId: string, chat: DeskChatOf, lines: readonly DeskChatLine[]): Promise<number> {
       const found = await survivingTicket(deskDoorRows(placeOf(target)), ticketId);
       if (found === null) return 0;
       const id = String(found.ticket['id']);
-      return withNamedLocks(target, [ticketLock(target.connectionId, id)], async (db) => copyChatLines(deskDoorRows(placeOf(target, db)), id, conversationId, lines));
+      return withNamedLocks(target, [ticketLock(target.connectionId, id)], async (db) => copyChatLines(deskDoorRows(placeOf(target, db)), id, chat, lines));
     },
 
     /** The ticket a chat names, as it stands now (see {@link DeskChatTicket}). */
-    async ticketOf(target: DeskTarget, ticketId: string, conversationId: string): Promise<DeskChatTicket> {
+    async ticketOf(target: DeskTarget, ticketId: string, chat: { addOn: string; conversationId: string }): Promise<DeskChatTicket> {
       const rows = deskDoorRows(placeOf(target));
       const found = await survivingTicket(rows, ticketId);
       if (found === null) return { state: 'gone' };
@@ -231,7 +273,7 @@ export function createDeskChat(deps: DeskChatDeps) {
         ticketState: String(ticket['state'] ?? ''),
         addressState: String(ticket['address_state'] ?? 'unverified'),
         mergedFrom,
-        lines: await linesKept(rows, id, conversationId),
+        lines: await linesKept(rows, id, chat.addOn, chat.conversationId),
       };
     },
 

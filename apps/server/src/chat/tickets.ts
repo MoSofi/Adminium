@@ -27,7 +27,7 @@ import type { Kysely } from 'kysely';
 
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { chatTopics, isActiveDeskAgent, type DeskChat, type DeskChatLine, type DeskChatSource } from '../desk/chat.js';
+import { chatTopics, isActiveDeskAgent, type DeskChat, type DeskChatLine, type DeskChatOf, type DeskChatSource } from '../desk/chat.js';
 import { deskReaderKey } from '../desk/mail/inbound.js';
 import type { DeskTarget } from '../desk/mail/rows.js';
 import type { FormsScopes, FormsTable } from '../forms/scope.js';
@@ -58,6 +58,8 @@ export interface ChatTicketsDeps {
 }
 
 /** A chat's line as a desk keeps it. */
+/** The chat a line is copied from, as the desk keys it. */
+const chatOf = (chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email'>): DeskChatOf => ({ addOn: chat.addOn, conversationId: conversation.id, address: conversation.email });
 const lineOf = (message: ChatMessage): DeskChatLine => ({ id: message.id, kind: message.kind, body: message.body, at: message.sentAt });
 
 export function createChatTickets(deps: ChatTicketsDeps) {
@@ -124,6 +126,7 @@ export function createChatTickets(deps: ChatTicketsDeps) {
     const source: DeskChatSource & { linked: { table: string; key: string } | null } = {
       addOn: chat.addOn,
       conversationId: conversation.id,
+      address: conversation.email,
       lines: await linesOf(chat, conversation.id),
       linked: null,
       link: async (place, ticketId) => {
@@ -149,10 +152,10 @@ export function createChatTickets(deps: ChatTicketsDeps) {
   }
 
   /** Copies what a linked ticket does not keep yet; 0 when the chat is linked to no ticket. */
-  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'becameTable' | 'becameKey'>): Promise<number> {
+  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email' | 'becameTable' | 'becameKey'>): Promise<number> {
     const linked = await linkedDesk(chat, conversation);
     if (linked === null) return 0;
-    return deps.desk.keep(linked.target, linked.ticketId, conversation.id, await linesOf(chat, conversation.id));
+    return deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), await linesOf(chat, conversation.id));
   }
 
   return {
@@ -195,10 +198,17 @@ export function createChatTickets(deps: ChatTicketsDeps) {
     },
 
     /** The chat added to an open ticket of the chosen desk (see `desk/chat.ts`). */
-    async add(chat: LiveChat, conversation: ChatConversation, target: Extract<ChatTarget, { kind: 'ticket' }>, ticketId: string, byUserId: string | null): Promise<{ ticketId: string; code: string | null; lines: number; became: { table: string; key: string } }> {
+    async add(
+      chat: LiveChat,
+      conversation: ChatConversation,
+      target: Extract<ChatTarget, { kind: 'ticket' }>,
+      ticketId: string,
+      byUserId: string | null,
+      reaches?: ((ticketId: string) => Promise<boolean>) | undefined,
+    ): Promise<{ ticketId: string; code: string | null; lines: number; became: { table: string; key: string } }> {
       const installs = await deps.installs();
       const source = await sourceOf(chat, conversation, (tableId) => installs.refOf(chat.connectionId, tableId), target.tableId);
-      const added = await deps.desk.add(target.desk, source, ticketId, byUserId);
+      const added = await deps.desk.add(target.desk, source, ticketId, byUserId, reaches);
       const became = source.linked ?? { table: installs.refOf(chat.connectionId, target.tableId), key: added.ticketId };
       deps.store.announceLinked(chat, conversation.id, became);
       return { ...added, became };
@@ -208,7 +218,7 @@ export function createChatTickets(deps: ChatTicketsDeps) {
     async link(chat: LiveChat, conversation: ChatConversation) {
       const linked = await linkedDesk(chat, conversation);
       if (linked === null) return null;
-      return { desk: linked.target, ticket: await deps.desk.ticketOf(linked.target, linked.ticketId, conversation.id) };
+      return { desk: linked.target, ticket: await deps.desk.ticketOf(linked.target, linked.ticketId, { addOn: chat.addOn, conversationId: conversation.id }) };
     },
 
     /** Whether a chat's staff replies are held from the mail: it is linked to a ticket whose address nobody confirmed. */
@@ -232,7 +242,7 @@ export function createChatTickets(deps: ChatTicketsDeps) {
           return;
         }
         const linked = await linkedDesk(chat, conversation);
-        if (linked !== null) await deps.desk.keep(linked.target, linked.ticketId, conversation.id, [lineOf(message)]);
+        if (linked !== null) await deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), [lineOf(message)]);
       })().catch((error: unknown) => deps.log?.warn({ err: error, addOn: chat.addOn, conversation: conversation.id }, 'a chat line could not be copied onto its ticket'));
     },
   };

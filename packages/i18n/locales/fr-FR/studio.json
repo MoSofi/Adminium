@@ -3297,7 +3297,8 @@
         "closed": "Il a fermé la connexion sans répondre.",
         "notClamd": "Ce qui a répondu à cet endroit n’est pas clamd.",
         "networkPolicy": "Cette installation n’a pas le droit d’appeler cet hôte.",
-        "error": "clamd a répondu par une erreur. Son propre journal dit pourquoi."
+        "error": "clamd a répondu par une erreur. Son propre journal dit pourquoi.",
+        "unreachable": "Rien ne répond comme clamd à cette adresse. Vérifiez l’adresse et que clamd est bien lancé."
       },
       "state": {
         "ok": "Répond",
@@ -3318,6 +3319,8 @@
       "subtitle": "Les fichiers que l’on vous envoie (le fichier d’un formulaire, le fichier d’un invité pour une app, la pièce jointe d’un e-mail) passent par votre ClamAV avant d’être conservés. Ce qu’il trouve n’est pas conservé. Tant qu’il ne répond pas, les fichiers sont conservés comme non analysés : en téléchargement seulement, jamais affichés.",
       "unscannedTitle": "Des fichiers sont conservés sans analyse",
       "unscannedBody": "Depuis le {at}, l’antivirus ne répond plus. Les fichiers conservés entre-temps sont en téléchargement seulement. Testez-le dès qu’il tourne à nouveau.",
+      "skippedTitle": "{count, plural, one {# fichier n’a pas pu être analysé} other {# fichiers n’ont pas pu être analysés}}",
+      "skippedBody": "L’antivirus n’a donné aucune réponse pour eux, trois fois chacun : ils ont donc été passés. Ils restent en téléchargement seul, jamais affichés : {names}.",
       "none": "Aucun configuré : les fichiers sont conservés après vérification de leur type, sans plus.",
       "setUp": "Configurer un antivirus",
       "change": "Modifier",

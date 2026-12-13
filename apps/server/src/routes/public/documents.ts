@@ -238,7 +238,7 @@ export function createDocumentAccess(deps: {
    * resource's rows (`readsOwnPii`). Absent: never, and a document that
    * prints one opens to nobody here.
    */
-  unmasks?: ((key: ResolvedKey, resource: CompiledResource, session: PublicSessionContext) => boolean) | undefined;
+  unmasks?: ((key: ResolvedKey, resource: CompiledResource, session: PublicSessionContext) => boolean | Promise<boolean>) | undefined;
 }) {
   const ttl = deps.ttlMs ?? 10_000;
   const declaredCache = new Map<string, { at: number; value: ReadonlyMap<string, ReadonlySet<string>> }>();
@@ -311,7 +311,7 @@ export function createDocumentAccess(deps: {
 
   /** Whether a document of this profile, of a row this resource reaches, may open to this session: nothing it prints is kept from them. */
   async function clearFor(key: ResolvedKey, resource: CompiledResource, session: PublicSessionContext, profile: DocumentProfile): Promise<boolean> {
-    if (deps.unmasks?.(key, resource, session) === true) return true;
+    if ((await deps.unmasks?.(key, resource, session)) === true) return true;
     return !(await printsMasked(key, profile));
   }
 

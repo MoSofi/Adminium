@@ -3307,7 +3307,8 @@ export default {
         "closed": "它没有回应就关闭了连接。",
         "notClamd": "在那里回应的不是 clamd。",
         "networkPolicy": "此安装不允许调用该主机。",
-        "error": "clamd 返回了错误。原因见它自己的日志。"
+        "error": "clamd 返回了错误。原因见它自己的日志。",
+        "unreachable": "那里没有找到以 clamd 身份应答的服务。请检查地址，并确认 clamd 正在运行。"
       },
       "state": {
         "ok": "正在回应",
@@ -3328,6 +3329,8 @@ export default {
       "subtitle": "别人发来的文件（表单的文件、访客为应用上传的文件、邮件的附件）在保存前会交给你的 ClamAV。它发现的内容不会被保存。在它没有回应期间，文件会被标记为未扫描后保存：只能下载，绝不显示。",
       "unscannedTitle": "文件正在未经扫描就被保存",
       "unscannedBody": "自 {at} 起扫描器没有回应。这期间保存的文件只能下载。等它重新运行后请测试一下。",
+      "skippedTitle": "{count, plural, other {# 个文件无法扫描}}",
+      "skippedBody": "扫描器对这些文件各三次都没有应答，因此已跳过。它们仍只能下载，绝不会显示：{names}。",
       "none": "未设置：文件在检查类型后即保存，仅此而已。",
       "setUp": "设置扫描器",
       "change": "更改",

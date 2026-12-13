@@ -2758,7 +2758,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const fileRescan = createFileRescan({ meta, storage, scanner: fileScanner, manageGrant: PERMISSIONS.storageManage, hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) }, logger: app.log });
   jobs.scheduler.registerSchedule(FILE_RESCAN_NAME, FILE_RESCAN_CRON, async () => {
     const run = await fileRescan.sweep();
-    if (run.clean > 0 || run.found > 0 || run.passed > 0 || run.stopped) app.log.info(run, 'files rescan');
+    if (run.clean > 0 || run.found > 0 || run.passed > 0 || run.skipped > 0 || run.stopped) app.log.info(run, 'files rescan');
   }, { jitterMs: 60_000 });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
     // A download of somebody on hold stays. If who that is cannot be read, none goes this run.

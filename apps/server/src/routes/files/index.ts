@@ -100,6 +100,18 @@ const SERVED_KINDS: ReadonlySet<string> = new Set<FileKind>(['upload']);
  */
 const HARD_BODY_LIMIT = 2_147_483_648;
 
+/**
+ * Of a stranger's file, the kinds that may be shown: a picture, which the
+ * server wrote again as it was taken. A mail's file is held to the same
+ * (`email/inbound/attachments`). Anything else is bytes to save.
+ *
+ * A stranger's file is an upload no person uploaded: one a guest sent (a
+ * customer's on the desk's web form, a guest's for an app's column) became
+ * its row's own as one "uploaded by nobody" (`adoptStranger`); a person's
+ * upload always names them.
+ */
+const STRANGER_SHOWN: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
 /** Kinds a browser may render inline without becoming a delivery vector. */
 const INLINE_SAFE: ReadonlySet<string> = new Set([
   'image/png',
@@ -1035,10 +1047,17 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       // and anything else (a PDF too) goes out as bare bytes to save, so no
       // browser renders it whatever it is asked to do with it.
       // A stranger's file the owner's malware scanner could not answer for goes out the same way: bytes to save, never shown.
+      // A file a guest sent (the desk's web form, an app's column) is a stranger's too: a picture may be shown, nothing else.
       const unscanned = file.scan === 'not-scanned';
-      const download = mail === 'download' || unscanned;
+      const stranger = mail === null && file.kind === 'upload' && file.uploadedBy === null;
+      const download = mail === 'download' || unscanned || (stranger && !STRANGER_SHOWN.has(file.mime));
       const inline =
-        request.query.inline === true && !unscanned && file.mime !== 'image/svg+xml' && INLINE_SAFE.has(file.mime) && (mail === null || mail === 'preview');
+        request.query.inline === true &&
+        !unscanned &&
+        file.mime !== 'image/svg+xml' &&
+        INLINE_SAFE.has(file.mime) &&
+        (mail === null || mail === 'preview') &&
+        (!stranger || STRANGER_SHOWN.has(file.mime));
       const range = parseRange(request.headers.range, file.sizeBytes);
 
       let opened;
@@ -1066,7 +1085,7 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       // An inline response renders in the user's origin, so it is sandboxed
       // even though the allowlist already excludes SVG and HTML — defence in
       // depth for the day a type is added to INLINE_SAFE without this thought.
-      if (inline || mail !== null) reply.header('content-security-policy', 'sandbox');
+      if (inline || mail !== null || stranger) reply.header('content-security-policy', 'sandbox');
       if (opened.contentRange !== undefined) {
         reply.status(206).header('content-range', opened.contentRange);
       }

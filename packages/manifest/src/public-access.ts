@@ -1866,6 +1866,9 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         }
         if (claim.stopped !== undefined && column(claim.stopped)?.type !== 'bool') {
           out.push({ path: at('claim', 'stopped'), message: `"${entry.table}.${claim.stopped}" is not a bool of this app` });
+        } else if (claim.stopped === undefined && (table as { desk?: unknown }).desk !== undefined) {
+          // An address change, a merge and an erase stop a ticket's personal link at once: without the column, it stays open.
+          out.push({ path: at('claim', 'stopped'), message: `a ticket's personal link can be stopped: the claim on "${entry.table}" names the bool it is stopped by` });
         }
         if (key === CUSTOMER_KEY || ctx.publicKeys?.[key]?.requiresStaff !== undefined) {
           out.push({ path: at('key'), message: 'a token opens its row to whoever holds the link, on a key of its own that no staff signs in' });

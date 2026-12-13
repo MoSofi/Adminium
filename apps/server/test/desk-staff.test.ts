@@ -9,7 +9,7 @@
  * A reply's fate is told here as the mail queue tells it (`delivery.moved`),
  * through a delivery joined to the same verbs the server runs.
  */
-import { filesRepo, settingsRepo } from '@adminium/meta';
+import { filesRepo, overridesRepo, permissionsRepo, rolesRepo, settingsRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -27,6 +27,7 @@ import { createDeskStaff, type DeskStaff } from '../src/desk/staff.js';
 import { startRounds } from '../src/desk/state.js';
 import { createMailReader, MAIL_WORKER_LIMITS, parseHere, type MailEventRef } from '../src/email/inbound/index.js';
 import { addressKey } from '../src/public-api/claim-code.js';
+import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -95,7 +96,12 @@ for (const [dialect, available] of LEGS) {
     const accepted = (message: string) => mail.delivery.moved(desk, { message: { id: message }, event: 'accepted', source: 'relay', reason: 'relay', at: Date.now() });
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, deskManifest({ tables: deskTables(), roles: [STAFF_ROLE, HELPER, LEAD, URGENT_LEAD] }), { people: { ana: ['agent'], ben: ['helper'], lou: ['lead'], sam: ['agent'], uma: ['urgent-lead'] }, smtp: true });
+      s = await wholeServer(dialect, deskManifest({ tables: deskTables(), roles: [STAFF_ROLE, HELPER, LEAD, URGENT_LEAD] }), { people: { ana: ['agent'], ben: ['helper'], lou: ['lead'], sam: ['agent'], kim: ['agent'], uma: ['urgent-lead'] }, smtp: true });
+      // Kim reads every ticket as an agent, and a workspace role of hers changes only the Kettles team's (the first team made, so its key is 1).
+      const kettles = await rolesRepo(s.meta).create({ slug: 'kettles-writer', name: 'Kettles writer' });
+      await permissionsRepo(s.meta).grant(kettles.id, 'table', `${s.connectionId}/${s.t('tickets')}`, { read: true, create: false, update: true, delete: false, export: false, import: false, rowLimit: { update: { reach: 'all', while: { column: 'team_id', in: ['1'] } } } } as never);
+      for (const row of matrixRowsFromGrants(['desk:helpdesk:merge']).rows) await permissionsRepo(s.meta).grant(kettles.id, row.resourceKind, row.resourceRef, row.actions as never);
+      await rolesRepo(s.meta).assignToUser(s.ids['kim']!, kettles.id);
       db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
       const reader = `desk:${s.connectionId}:${s.t('tickets')}`;
       // The same wiring the server joins, so a reply's fate runs the verbs' own clocks and later state.
@@ -117,7 +123,7 @@ for (const [dialect, available] of LEGS) {
 
       team = await insert('teams', { name: 'Kettles' });
       otherTeam = await insert('teams', { name: 'Billing' });
-      for (const name of ['ana', 'ben', 'lou', 'sam', 'uma']) {
+      for (const name of ['ana', 'ben', 'lou', 'sam', 'uma', 'kim']) {
         agents[name] = await insert('agents', { user_id: s.ids[name], name: name[0]!.toUpperCase() + name.slice(1), active: 1 });
         if (name !== 'sam') await insert('team_members', { team_id: String(team), agent_id: String(agents[name]) });
       }
@@ -466,6 +472,74 @@ for (const [dialect, available] of LEGS) {
       expect(emails.some((one) => one.to.includes('somebody@else.example'))).toBe(false);
       await staff.acknowledge({ target: desk, ticketId: String(made!['id']), at });
       expect(await rows('ticket_messages', `ticket_id = '${String(made!['id'])}' AND side = 'system'`)).toHaveLength(1);
+    });
+
+    it('a ticket read but not changed is refused every writing verb, alone and in a bulk action; it is still read', async () => {
+      const theirs = await ticket({ team_id: String(otherTeam) });
+      const ours = await ticket();
+      const reason = (reply: { body: string }): unknown => (JSON.parse(reply.body) as { error?: { details?: { reason?: unknown } } }).error?.details?.reason;
+      for (const [path, body] of [
+        ['reply', { body: 'Hello', version: 1 }],
+        ['notes', { body: 'A note.' }],
+        ['state', { state: 'open' }],
+        ['priority', { priority: 'urgent' }],
+        ['team', { team: String(team) }],
+        ['tags', { add: [String(tag)] }],
+        ['take', {}],
+        ['assign', { assignee: String(agents['kim']) }],
+      ] as const) {
+        const refused = await post('kim', `tickets/${String(theirs)}/${path}`, body);
+        expect(said(refused), path).toBe('403 FORBIDDEN');
+        expect(reason(refused), path).toBe('DESK_NO_UPDATE_REACH');
+      }
+      expect(await one('tickets', theirs)).toMatchObject({ state: 'new', priority: 'normal', team_id: String(otherTeam), assignee_id: null });
+      expect(await rows('ticket_notes', `ticket_id = '${String(theirs)}'`)).toEqual([]);
+      expect(said(await post('kim', `tickets/${String(ours)}/state`, { state: 'open' }))).toBe('ok');
+      const lines = data<{ ticket: string; outcome: string; code?: string }[]>(await post('kim', 'bulk', { tickets: [String(ours), String(theirs)], action: { kind: 'priority', priority: 'high' } }));
+      expect(lines).toEqual([
+        { ticket: String(ours), outcome: 'done' },
+        { ticket: String(theirs), outcome: 'refused', code: 'DESK_NO_UPDATE_REACH' },
+      ]);
+      // A merge changes both tickets: into one they may not change, and back out of one, neither.
+      const merged = await post('kim', `tickets/${String(ours)}/merge`, { into: String(theirs) });
+      expect([said(merged), reason(merged)]).toEqual(['403 FORBIDDEN', 'DESK_NO_UPDATE_REACH']);
+      const away = await ticket({ email: (await one('tickets', theirs))['email'] });
+      expect(said(await post('owner', `tickets/${String(away)}/merge`, { into: String(theirs) }))).toBe('ok');
+      const undo = await post('kim', `tickets/${String(away)}/unmerge`);
+      expect([said(undo), reason(undo)]).toEqual(['403 FORBIDDEN', 'DESK_NO_UPDATE_REACH']);
+      expect(String((await one('tickets', away))['merged_into'])).toBe(String(theirs));
+      // Reading stays a read: the ticket is theirs to see, and a saved reply previewed on it.
+      const macro = await insert('macros', { name: 'Hello', body: 'Hello {{ticket.code}}', scope: 'shared', active: 1 });
+      const preview = await s.get('kim', url(`tickets/${String(theirs)}/macros/${String(macro)}`));
+      expect(said(preview), preview.body).toBe('ok');
+    });
+
+    it('taking a colleague’s ticket and moving one to another team are the assign right’s', async () => {
+      const id = await ticket();
+      expect(said(await post('ana', `tickets/${String(id)}/take`))).toBe('ok');
+      expect(said(await post('ben', `tickets/${String(id)}/take`))).toBe('409 DESK_ASSIGN_RIGHT');
+      expect(String((await one('tickets', id))['assignee_id'])).toBe(String(agents['ana']));
+      expect(said(await post('ben', `tickets/${String(id)}/team`, { team: String(otherTeam) }))).toBe('409 DESK_ASSIGN_RIGHT');
+      expect((await one('tickets', id))['team_id']).toBe(String(team));
+      // A free ticket, or one already theirs, is still theirs to take.
+      const free = await ticket();
+      expect(said(await post('ben', `tickets/${String(free)}/take`))).toBe('ok');
+      expect(said(await post('ben', `tickets/${String(free)}/take`))).toBe('ok');
+    });
+
+    it('a saved reply’s preview fills nothing from a column the person sees masked', async () => {
+      const id = await ticket();
+      const macro = await insert('macros', { name: 'Named', body: 'Hi {{customer.first_name}}, about {{ticket.code}}', scope: 'shared', active: 1 });
+      const mark = await overridesRepo(s.meta).create({ connectionId: s.connectionId, op: 'column.pii', tableName: s.t('tickets'), columnName: 'name', value: { masked: true, kind: 'name' }, origin: 'user' } as never);
+      try {
+        const preview = data<{ text: string; missing: string[] }>(await s.get('ana', url(`tickets/${String(id)}/macros/${String(macro)}`)));
+        expect(preview.text).not.toContain('Marta');
+        expect(preview.missing).toContain('customer.first_name');
+        // The owner reads the column whole.
+        expect(data<{ text: string }>(await s.get('owner', url(`tickets/${String(id)}/macros/${String(macro)}`))).text).toContain('Hi Marta');
+      } finally {
+        await overridesRepo(s.meta).delete(mark.id);
+      }
     });
 
     it('an edit to the hours puts their version up', async () => {

@@ -233,6 +233,12 @@ export function filesRepo(meta: MetaDb) {
       return (await query.orderBy('id', 'asc').limit(opts.limit).execute()).map(decode);
     },
 
+    /** Of these files, those still kept "not scanned", in id order: what the rescan passed over and is still there. */
+    async listStillNotScanned(ids: readonly string[]): Promise<StoredFile[]> {
+      if (ids.length === 0) return [];
+      return (await db.selectFrom('adminium_files').selectAll().where('id', 'in', [...ids]).where('scan', '=', 'not-scanned').orderBy('id', 'asc').execute()).map(decode);
+    },
+
     /** Soft delete — bytes are removed by the storage GC, rows stay addressable. */
     async markDeleted(id: string, at: number = Date.now()): Promise<boolean> {
       const res = await db

@@ -196,6 +196,12 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     await insert('agents', { user_id: ids['sam'], name: 'Sam', active: 1 });
     await insert('agents', { user_id: ids['ines'], name: 'Ines', active: 0 });
     await insert('agents', { user_id: ids['sue'], name: 'Sue', active: 1 });
+    // An agent who reads only the normal-priority tickets.
+    await person('tara', 'Tara Normal', [...answer]);
+    const normal = await rolesRepo(h.meta).create({ slug: 'desk-chat-tara-tickets', name: 'Normal tickets' });
+    await permissionsRepo(h.meta).grant(normal.id, 'table', `${conn}/${idOf('helpdesk', 'tickets')}`, { read: true, create: false, update: false, delete: false, export: false, import: false, rowLimit: { read: { reach: 'all', while: { column: 'priority', in: ['normal'] } } } } as never);
+    await rolesRepo(h.meta).assignToUser(ids['tara']!, normal.id);
+    await insert('agents', { user_id: ids['tara'], name: 'Tara', active: 1 });
     await insert('inboxes', { name: 'Help', address: 'help@hearth.example', team_id: team, priority: 'normal' });
     await insert('desk_settings', { per_person: 1, web_form_on: 1, reopen_days: 7, unconfirmed_days: 14 });
     for (const priority of ['normal', 'urgent']) await insert('sla_targets', { priority, first_min: 60, next_min: 120, resolution_min: 480 });
@@ -319,6 +325,10 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     expect((added.json() as Doc).data.ticket).toMatchObject({ ticketId, lines: 1 });
     expect(await ticket(ticketId)).toMatchObject({ email: 'owner@lumen.example', customer_id: null });
     expect((await lines(ticketId)).map((row) => row['body'])).toContain('Hi again, about the spout');
+    // Each line keeps whose chat it was: the visitor's address, never the ticket's; its key names the chat add-on.
+    const added_ = (await lines(ticketId)).find((row) => row['body'] === 'Hi again, about the spout')!;
+    expect(added_['address']).toBe('marta@lumen.example');
+    expect(String(added_['chat_message_id'])).toMatch(new RegExp(`^live-chat:${chat.id}:\\d+$`));
     const history = await rows(`SELECT * FROM ${table('helpdesk', 'ticket_events')} WHERE ticket_id = '${ticketId}' AND kind = 'chat'`);
     expect(history).toHaveLength(2);
     // A closed ticket takes no chat.
@@ -429,6 +439,39 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     expect((await lines(merged.ticketId)).map((row) => row['body'])).toEqual(expect.arrayContaining(['The lid rattles', 'It is the blue one.']));
     expect((await lines(kept.ticketId)).map((row) => row['body'])).not.toContain('It is the blue one.');
     expect(await rows(`SELECT * FROM ${table('helpdesk', 'ticket_merge_moves')} WHERE from_ticket = '${merged.ticketId}'`)).toEqual([]);
+  });
+
+  it.skipIf(!available)('an undo takes home only the merged chat’s lines: another add-on’s chat of the same number stays', async () => {
+    const merged = await madeTicket('The whistle is quiet');
+    const kept = await madeTicket('The whistle is still quiet');
+    const url = async (path: string) => `/api/v1/desk/${h.connectionId}/${encodeURIComponent((await chatOf()).view.table(table('helpdesk', 'tickets')).id)}/tickets/${path}`;
+    expect((await as('lee', 'POST', await url(`${merged.ticketId}/merge`), { into: kept.ticketId })).statusCode).toBe(200);
+    // A line of another chat add-on whose conversation has the same number, on the ticket it went into.
+    await insert('ticket_chat_lines', { ticket_id: kept.ticketId, chat_message_id: `other-chat:${merged.chat.id}:1`, side: 'visitor', body: 'Another chat’s line', address: 'pia@north.example', at: dialect === 'mysql' ? '2026-12-01 10:00:00' : '2026-12-01T10:00:00Z' });
+    expect((await as('lee', 'POST', await url(`${merged.ticketId}/unmerge`), {})).statusCode).toBe(200);
+    expect((await lines(kept.ticketId)).map((row) => row['body'])).toContain('Another chat’s line');
+    expect((await lines(merged.ticketId)).map((row) => row['body'])).not.toContain('Another chat’s line');
+  });
+
+  it.skipIf(!available)('add to a ticket tests the reach of the ticket the lines land on: the one a merge kept', async () => {
+    const reached = await madeTicket('The filter clogs');
+    const beyond = await madeTicket('The filter still clogs');
+    const tickets = table('helpdesk', 'tickets');
+    await db.updateTable(tickets as never).set({ state: 'open', priority: 'normal' } as never).where('id' as never, '=', reached.ticketId as never).execute();
+    await db.updateTable(tickets as never).set({ state: 'open', priority: 'urgent' } as never).where('id' as never, '=', beyond.ticketId as never).execute();
+    await db.updateTable(tickets as never).set({ merged_into: beyond.ticketId } as never).where('id' as never, '=', reached.ticketId as never).execute();
+    const chat = await started('About the filter again');
+    const refused = await act('tara', chat.id, 'add', { ticketId: reached.ticketId });
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect((refused.json() as Doc).error.details.reason).toBe('gone');
+    expect((await lines(beyond.ticketId)).map((row) => row['body'])).not.toContain('About the filter again');
+    expect((await conversation(chat.id))['became_key']).toBeNull();
+    // A ticket out of her reach by name is not there to her.
+    expect((await act('tara', chat.id, 'add', { ticketId: beyond.ticketId })).statusCode).toBe(404);
+    // One who reaches the kept ticket adds it there.
+    const added = await act('lee', chat.id, 'add', { ticketId: reached.ticketId });
+    expect(added.statusCode, added.body).toBe(200);
+    expect((await lines(beyond.ticketId)).map((row) => row['body'])).toContain('About the filter again');
   });
 
   it.skipIf(!available)('the keeping sweep copies a linked chat’s missing lines before it goes; a failed copy keeps the chat', async () => {

@@ -8,8 +8,11 @@
  *      found; down, slow, confused or too big is "unavailable", never clean;
  *      a host the network guard refuses is never dialled; a stream from a kept
  *      file; the people who manage storage told once per trouble; the test
- *      file found by "Test".
+ *      file found by "Test"; a setting not saved yet answers as clamd or gets
+ *      one answer, never sooner than a call may wait, whatever answered.
  */
+import { createServer, type Server, type Socket } from 'node:net';
+
 import { rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -198,8 +201,59 @@ describe.each(META_ENGINES)('the ClamAV scanner — $name', (engine) => {
   only('"Test" finds the standard test file, and tells a daemon that finds nothing from one that works', async () => {
     expect(await scanner.check()).toEqual({ ok: true, version: FAKE_CLAMD_VERSION, detects: true, reason: null });
     expect(await scanner.health()).toEqual({ state: 'ok', version: FAKE_CLAMD_VERSION, reason: null, checkedAt: T0 });
-    expect(await scanner.check({ via: 'socket', path: `${fake.path}.missing` })).toEqual({ ok: false, version: null, detects: null, reason: 'no-socket' });
     fake.mode = 'confused';
     expect(await scanner.check()).toEqual({ ok: false, version: null, detects: null, reason: 'not-clamd' });
+  });
+
+  only('saves only where clamd answers PING, and tells a setting not saved yet nothing of what else is there', async () => {
+    const QUICK_PAD = 400;
+    const quick = createClamavScanner({ meta: handle.meta, manageGrant: PERMISSIONS.storageManage, checkHost: async () => '127.0.0.1', quickMs: QUICK_PAD, now: () => clock });
+    // Another service on this machine, answering whatever it is sent: a web server, a cache.
+    const open = new Set<Socket>();
+    const other: Server = createServer((socket) => {
+      open.add(socket);
+      socket.on('error', () => undefined);
+      socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    });
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', () => resolve()));
+    const port = (other.address() as { port: number }).port;
+    // A port nothing listens on: taken and let go.
+    const closed: Server = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', () => resolve()));
+    const free = (closed.address() as { port: number }).port;
+    await new Promise<void>((resolve) => closed.close(() => resolve()));
+    try {
+      expect(await quick.answers({ via: 'socket', path: fake.path })).toBe(true);
+      const timed = async (run: () => Promise<unknown>) => {
+        const started = performance.now();
+        const answer = await run();
+        return { answer, ms: performance.now() - started };
+      };
+      for (const setting of [
+        { via: 'host' as const, host: '127.0.0.1', port },
+        { via: 'host' as const, host: '127.0.0.1', port: free },
+        { via: 'socket' as const, path: `${fake.path}.missing` },
+      ]) {
+        // Refused, and as late as one that never answers: a closed port is not told from an open one.
+        const saved = await timed(() => quick.answers(setting));
+        expect(saved.answer).toBe(false);
+        expect(saved.ms).toBeGreaterThanOrEqual(QUICK_PAD - 20);
+        const tested = await timed(() => quick.check(setting));
+        expect(tested.answer).toEqual({ ok: false, version: null, detects: null, reason: 'unreachable' });
+        expect(tested.ms).toBeGreaterThanOrEqual(QUICK_PAD - 20);
+      }
+      // A daemon that answers and never finishes: the same.
+      fake.mode = 'slow';
+      expect(await quick.answers({ via: 'socket', path: fake.path })).toBe(false);
+      expect(await quick.check({ via: 'socket', path: fake.path })).toEqual({ ok: false, version: null, detects: null, reason: 'unreachable' });
+      fake.mode = 'confused';
+      expect(await quick.check({ via: 'socket', path: fake.path })).toEqual({ ok: false, version: null, detects: null, reason: 'unreachable' });
+      // Clamd itself, not saved yet: told as it is.
+      fake.mode = 'ok';
+      expect(await quick.check({ via: 'socket', path: fake.path })).toEqual({ ok: true, version: FAKE_CLAMD_VERSION, detects: true, reason: null });
+    } finally {
+      for (const socket of open) socket.destroy();
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
   });
 });

@@ -54947,6 +54947,10 @@
     "status": "mt",
     "srcHash": "4fe384c73ce1"
   },
+  "studio.storage.scanner.failure.unreachable": {
+    "status": "mt",
+    "srcHash": "d7c0922b460a"
+  },
   "studio.storage.scanner.field.host": {
     "status": "src",
     "srcHash": "3960ec4ca5fb"
@@ -54994,6 +54998,14 @@
   "studio.storage.scanner.setUp": {
     "status": "mt",
     "srcHash": "8debeb533fd0"
+  },
+  "studio.storage.scanner.skippedBody": {
+    "status": "mt",
+    "srcHash": "103865f71847"
+  },
+  "studio.storage.scanner.skippedTitle": {
+    "status": "mt",
+    "srcHash": "276443149acd"
   },
   "studio.storage.scanner.state.checking": {
     "status": "mt",

@@ -13,7 +13,8 @@ import { api } from '../../app/api.js';
 
 export type ScannerSetting = { via: 'socket'; path: string } | { via: 'host'; host: string; port: number };
 
-export type ScannerFailure = 'refused' | 'no-socket' | 'timeout' | 'too-big' | 'closed' | 'error' | 'not-clamd' | 'network-policy';
+/** `unreachable`: a setting not saved yet that did not answer as clamd, said the same whatever the reason. */
+export type ScannerFailure = 'refused' | 'no-socket' | 'timeout' | 'too-big' | 'closed' | 'error' | 'not-clamd' | 'network-policy' | 'unreachable';
 
 export interface ScannerHealth {
   state: 'off' | 'ok' | 'down';
@@ -30,6 +31,8 @@ export interface ScannerView {
   /** The last answer the server kept; null before any. Drawn at once, then asked live ({@link scannerHealthQuery}). */
   health: ScannerHealth | null;
   toldAt: number | null;
+  /** Files the rescan passed over after the scanner gave no answer for them again and again: a download only. The newest named. */
+  unscannable: { count: number; files: { id: string; name: string; createdAt: number }[] };
 }
 
 export interface ScannerCheck {

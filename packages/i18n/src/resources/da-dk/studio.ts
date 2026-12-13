@@ -3307,7 +3307,8 @@ export default {
         "closed": "Den lukkede forbindelsen uden at svare.",
         "notClamd": "Det, der svarede der, er ikke clamd.",
         "networkPolicy": "Denne installation må ikke kalde den vært.",
-        "error": "clamd svarede med en fejl. Dens egen log siger hvorfor."
+        "error": "clamd svarede med en fejl. Dens egen log siger hvorfor.",
+        "unreachable": "Der blev ikke fundet noget, der svarer som clamd. Tjek adressen, og at clamd kører."
       },
       "state": {
         "ok": "Svarer",
@@ -3328,6 +3329,8 @@ export default {
       "subtitle": "Filer, som folk sender (en formulars fil, en gæsts fil til en app, en mails vedhæftning), gives til din ClamAV, før de gemmes. Det, den finder, gemmes ikke. Mens den ikke svarer, gemmes filer som ikke scannet: kun til download, vises aldrig.",
       "unscannedTitle": "Filer gemmes uden scanning",
       "unscannedBody": "Siden {at} har scanneren ikke svaret. Filer, der er gemt i mellemtiden, er kun til download. Test den, når den kører igen.",
+      "skippedTitle": "{count, plural, one {# fil kunne ikke scannes} other {# filer kunne ikke scannes}}",
+      "skippedBody": "Scanneren gav ikke noget svar for dem, tre gange hver, så de blev sprunget over. De forbliver kun til download og vises aldrig: {names}.",
       "none": "Ingen sat op: filer gemmes, når deres type er tjekket, og intet mere.",
       "setUp": "Sæt en scanner op",
       "change": "Skift",

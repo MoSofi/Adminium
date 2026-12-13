@@ -15,9 +15,19 @@
  *    keep their words without the person's name (the full name, the first
  *    name as a word, each address of theirs: "Erased person"). No rule finds a
  *    name in every form free text writes it, so the preview counts the notes
- *    as for a person to check;
+ *    as for a person to check; a note's files keep their bytes and lose the
+ *    name from their file names;
  *  - the visitor's chat lines read as the marker;
  *  - a rating keeps its score and loses its comment.
+ *
+ * Their words are followed by whose they are (`person.ts`): a mail of theirs
+ * let in on somebody else's ticket, as a message or a note (with its files),
+ * and a chat of theirs added to one, go as their own do, and the address
+ * kept beside them goes too; somebody else's words on their ticket are that
+ * person's, and only lose this one's name. A note that quotes their address
+ * (a held mail let in before notes kept the sender) loses it wherever it is.
+ * A file goes only when its stored file is bound to the desk's own row: a
+ * file id an app's row names is never trusted alone.
  *
  * Wherever their address is, on anyone's ticket: a Cc row of it goes, and so
  * does every held mail from it (an allowed sender's row too, so an
@@ -27,18 +37,21 @@
  *
  * Written as the system, past the desk's own gate, as the rest of the erase.
  */
+import { auditEntityKeyPart, filesRepo } from '@adminium/meta';
+import { sql } from 'kysely';
+
 import type { Row } from '../crud/mask.js';
 import { blankValue, columnFacts, type ErasedRole } from '../privacy/erase-values.js';
 import { DESK_OPEN_STATES } from './customer-list.js';
 import { textOf, type DeskTableName } from './door-rows.js';
-import { createDeskPersonFinder, type DeskPerson, type DeskPersonDeps, type DeskPersonInput, type DeskPersonRow } from './person.js';
+import { createDeskPersonFinder, type DeskPerson, type DeskPersonDeps, type DeskPersonInput, type DeskPersonRow, type DeskPlace } from './person.js';
 
 /** One row the erase found, as it was before it was emptied. */
 export type DeskEraseFound = DeskPersonRow;
 export type DeskEraseInput = DeskPersonInput;
 
 /** What the preview counts as going or replaced, by the key the desk's screens read. */
-export const DESK_ERASE_ITEMS = ['addresses', 'files', 'subjects', 'customerMessages', 'chatLines', 'cc', 'held', 'ratingComments'] as const;
+export const DESK_ERASE_ITEMS = ['addresses', 'files', 'subjects', 'customerMessages', 'chatLines', 'cc', 'held', 'ratingComments', 'noteFiles'] as const;
 export type DeskEraseItem = (typeof DESK_ERASE_ITEMS)[number];
 
 /** The desk's part of an erase preview. */
@@ -96,6 +109,7 @@ const COUNT_KEYS: Record<DeskEraseItem | 'tickets' | 'agentReplies' | 'notes', s
   cc: 'desk-cc',
   held: 'desk-held',
   ratingComments: 'desk-rating-comments',
+  noteFiles: 'desk-note-files',
 };
 /** Where each item lives, for the preview's `goes`. */
 const ITEM_TABLE: Record<DeskEraseItem, DeskTableName> = {
@@ -107,6 +121,7 @@ const ITEM_TABLE: Record<DeskEraseItem, DeskTableName> = {
   cc: 'people',
   held: 'held',
   ratingComments: 'ratings',
+  noteFiles: 'noteFiles',
 };
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -130,10 +145,41 @@ export function withoutPerson(text: string, person: { names: readonly string[]; 
   return out;
 }
 
+/** Rows of a desk table whose text column holds one of these addresses anywhere in it (any case). */
+async function quoting(place: DeskPlace, name: DeskTableName, column: string, addresses: readonly string[]): Promise<Row[]> {
+  const id = place.table(name);
+  if (id === null || addresses.length === 0 || !place.rows.has(name, column)) return [];
+  const { db } = place.target;
+  const found = new Map<string, Row>();
+  for (const address of addresses) {
+    const like = `%${address.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const escape = place.target.dialect === 'mysql' ? sql`` : sql` escape '\\'`;
+    const rows = (await db
+      .selectFrom(id as never)
+      .selectAll()
+      .where(sql<boolean>`lower(${db.dynamic.ref(column)}) like ${like}${escape}` as never)
+      .execute()) as Row[];
+    for (const row of rows) found.set(String(row['id']), row);
+  }
+  return [...found.values()];
+}
+
 export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
   const finder = createDeskPersonFinder(deps);
-  const { rowsIn, byAddress } = finder;
+  const { rowsIn, byAddress, wordsOf } = finder;
   const find = (input: DeskEraseInput): Promise<DeskPerson[]> => finder.find(input);
+  const stored = filesRepo(deps.meta);
+
+  /** The stored file a desk row names, when it is bound to that very row of that table: else none to touch. */
+  async function boundFile(place: DeskPlace, name: 'files' | 'noteFiles', row: Row): Promise<string | null> {
+    const fileId = textOf(row['file_id']);
+    const table = place.table(name);
+    if (fileId === null || table === null) return null;
+    const file = await stored.findById(fileId);
+    if (file === null) return null;
+    const bound = file.entityConnectionId === place.target.connectionId && file.entityTable === auditEntityKeyPart(table) && file.entityId === auditEntityKeyPart(String(row['id']));
+    return bound ? fileId : null;
+  }
 
   /** What one desk would lose, read; written as well when `write` is given. */
   async function step(found: DeskPerson, write: { erasedName: string; marker: string } | null): Promise<{ counts: Record<keyof typeof COUNT_KEYS, number>; openTickets: string[]; mailboxCopies: Map<string, number>; fileIds: string[] }> {
@@ -173,14 +219,14 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
       }
     }
 
-    // Their messages, and staff's.
+    // Their messages, and staff's: theirs on their tickets and wherever else a mail of theirs was let in; another sender's on theirs stays that sender's.
     const fileIds: string[] = [];
     const mailboxCopies = new Map<string, number>();
-    const messages = await rowsIn(place, 'messages', 'ticket_id', ticketIds);
-    const theirs = messages.filter((row) => row['side'] === 'customer');
-    const staffs = messages.filter((row) => row['side'] !== 'customer');
+    const said = await wordsOf(found, 'messages');
+    const theirs = [...said.own.filter((row) => row['side'] === 'customer'), ...said.elsewhere];
+    const staffs = [...said.own.filter((row) => row['side'] !== 'customer'), ...said.others];
     counts.customerMessages = theirs.length;
-    counts.agentReplies = staffs.length;
+    counts.agentReplies = said.own.filter((row) => row['side'] !== 'customer').length;
     const files = await rowsIn(
       place,
       'files',
@@ -189,37 +235,65 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
     );
     counts.files = files.length;
     if (deps.mailConnected !== undefined && theirs.some((row) => row['source'] === 'email') && (await deps.mailConnected())) {
-      const inboxes = new Map((await rowsIn(place, 'inboxes', 'id', [...new Set(tickets.map((row) => textOf(row['inbox_id'])).filter((id): id is string => id !== null))])).map((row) => [String(row['id']), textOf(row['address'])]));
-      const inboxOf = new Map(tickets.map((row) => [String(row['id']), inboxes.get(String(row['inbox_id'])) ?? null]));
+      const onTickets = await rowsIn(place, 'tickets', 'id', [...new Set(theirs.map((row) => String(row['ticket_id'])))]);
+      const inboxes = new Map((await rowsIn(place, 'inboxes', 'id', [...new Set(onTickets.map((row) => textOf(row['inbox_id'])).filter((id): id is string => id !== null))])).map((row) => [String(row['id']), textOf(row['address'])]));
+      const inboxOf = new Map(onTickets.map((row) => [String(row['id']), inboxes.get(String(row['inbox_id'])) ?? null]));
       for (const row of theirs.filter((one) => one['source'] === 'email')) {
         const mailbox = inboxOf.get(String(row['ticket_id'])) ?? null;
         if (mailbox !== null) mailboxCopies.set(mailbox, (mailboxCopies.get(mailbox) ?? 0) + 1);
       }
     }
+    /** The sender's address kept beside their words goes with them. */
+    const senderGone = (name: DeskTableName): Row => ({ ...(rows.has(name, 'address') ? { address: null } : {}), ...(rows.has(name, 'address_key') ? { address_key: null } : {}) });
     if (write !== null) {
-      for (const row of theirs) await rows.update('messages', String(row['id']), { body: write.marker, ...(rows.has('messages', 'full_text') ? { full_text: null } : {}) });
+      for (const row of theirs) await rows.update('messages', String(row['id']), { body: write.marker, ...(rows.has('messages', 'full_text') ? { full_text: null } : {}), ...senderGone('messages') });
       for (const row of staffs.filter((one) => changed(one['body']) || changed(one['full_text']))) {
         await rows.update('messages', String(row['id']), { body: strip(row['body']) ?? '', ...(rows.has('messages', 'full_text') && textOf(row['full_text']) !== null ? { full_text: strip(row['full_text']) } : {}) });
       }
       for (const row of files) {
-        const fileId = textOf(row['file_id']);
+        const fileId = await boundFile(place, 'files', row);
         if (fileId !== null) fileIds.push(fileId);
         await rows.remove('files', { id: String(row['id']) });
       }
     }
 
-    // Notes: the name taken out where a rule finds it; every one counted for a person to read.
-    const notes = await rowsIn(place, 'notes', 'ticket_id', ticketIds);
-    counts.notes = notes.length;
-    if (write !== null) for (const row of notes.filter((one) => changed(one['body']))) await rows.update('notes', String(row['id']), { body: strip(row['body']) ?? '' });
+    // Notes: the name taken out where a rule finds it; every one on their tickets counted for a person to read. A mail of
+    // theirs let in as a note elsewhere, or a note quoting their address, loses them too; its files are theirs.
+    const noted = await wordsOf(found, 'notes');
+    const quoted = await quoting(place, 'notes', 'body', person.addresses);
+    const notes = new Map<string, Row>([...noted.own, ...noted.others, ...noted.elsewhere, ...quoted].map((row) => [String(row['id']), row]));
+    counts.notes = noted.own.length + noted.others.length;
+    const sentNotes = new Set([...noted.own, ...noted.elsewhere].filter((row) => textOf(row['address']) !== null || textOf(row['address_key']) !== null).map((row) => String(row['id'])));
+    if (write !== null) {
+      for (const row of notes.values()) {
+        const id = String(row['id']);
+        const sender = sentNotes.has(id) ? senderGone('notes') : {};
+        if (changed(row['body']) || Object.keys(sender).length > 0) await rows.update('notes', id, { body: strip(row['body']) ?? '', ...sender });
+      }
+    }
+    const noteFiles = await rowsIn(place, 'noteFiles', 'note_id', [...notes.keys()]);
+    const sentFiles = noteFiles.filter((row) => sentNotes.has(String(row['note_id'])));
+    counts.noteFiles = sentFiles.length;
+    if (write !== null) {
+      for (const row of sentFiles) {
+        const fileId = await boundFile(place, 'noteFiles', row);
+        if (fileId !== null) fileIds.push(fileId);
+        await rows.remove('noteFiles', { id: String(row['id']) });
+      }
+      for (const row of noteFiles.filter((one) => !sentNotes.has(String(one['note_id'])) && changed(one['name']))) await rows.update('noteFiles', String(row['id']), { name: strip(row['name']) ?? '' });
+    }
 
-    // Chat lines: the visitor's read as the marker, the rest lose the name.
-    const lines = await rowsIn(place, 'chatLines', 'ticket_id', ticketIds);
+    // Chat lines: the visitor's read as the marker (theirs wherever their chat was added), the rest lose the name.
+    const chatted = await wordsOf(found, 'chatLines');
+    const lines = [...chatted.own, ...chatted.elsewhere];
     const visitor = lines.filter((row) => row['side'] === 'visitor');
     counts.chatLines = visitor.length;
     if (write !== null) {
-      for (const row of visitor) await rows.update('chatLines', String(row['id']), { body: write.marker });
-      for (const row of lines.filter((one) => one['side'] !== 'visitor' && changed(one['body']))) await rows.update('chatLines', String(row['id']), { body: strip(row['body']) ?? '' });
+      for (const row of visitor) await rows.update('chatLines', String(row['id']), { body: write.marker, ...senderGone('chatLines') });
+      for (const row of [...lines.filter((one) => one['side'] !== 'visitor'), ...chatted.others]) {
+        const sender = textOf(row['address']) !== null && chatted.others.every((other) => other['id'] !== row['id']) ? senderGone('chatLines') : {};
+        if (changed(row['body']) || Object.keys(sender).length > 0) await rows.update('chatLines', String(row['id']), { body: strip(row['body']) ?? '', ...sender });
+      }
     }
 
     // A rating's comment.

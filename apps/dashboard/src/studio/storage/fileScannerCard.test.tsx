@@ -10,7 +10,9 @@
  *  3. a saved one shows where it listens, its version, and a warning while
  *     files are being kept unscanned;
  *  4. under a strict network no socket is offered, and on a trial nothing can
- *     be set up.
+ *     be set up;
+ *  5. the files the rescan passed over are counted and named, and a save
+ *     where nothing answered as clamd says so in the reader's words.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -27,7 +29,7 @@ import { settingFromDraft, timeoutFromDraft, type ScannerCheck, type ScannerHeal
 const VERSION = 'ClamAV 1.4.1/27500/Fri Dec 11 09:21:03 2026';
 
 function view(over: Partial<ScannerView> = {}): ScannerView {
-  return { setting: null, timeoutSeconds: 30, allowed: true, socketAllowed: true, health: { state: 'off', version: null, reason: null, checkedAt: null }, toldAt: null, ...over };
+  return { setting: null, timeoutSeconds: 30, allowed: true, socketAllowed: true, health: { state: 'off', version: null, reason: null, checkedAt: null }, toldAt: null, unscannable: { count: 0, files: [] }, ...over };
 }
 
 interface Call {
@@ -36,7 +38,7 @@ interface Call {
   body: unknown;
 }
 
-function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, version: VERSION, detects: true, reason: null }, live?: Promise<ScannerHealth>) {
+function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, version: VERSION, detects: true, reason: null }, live?: Promise<ScannerHealth>, saveRefused = false) {
   const calls: Call[] = [];
   let current = shown;
   vi.stubGlobal(
@@ -48,6 +50,9 @@ function renderCard(shown: ScannerView, check: ScannerCheck = { ok: true, versio
       calls.push({ method, url, body });
       if (url === '/api/v1/storage/scanner/test') return Promise.resolve(jsonResponse(200, { data: check }));
       if (url === '/api/v1/storage/scanner/health') return (live ?? Promise.resolve(current.health ?? { state: 'off', version: null, reason: null, checkedAt: null })).then((data) => jsonResponse(200, { data }));
+      if (url === '/api/v1/storage/scanner' && method === 'PUT' && saveRefused) {
+        return Promise.resolve(jsonResponse(422, { error: { code: 'VALIDATION_FAILED', message: 'Nothing answering as ClamAV’s clamd was found there.', details: { path: 'setting', reason: 'unreachable' } } }));
+      }
       if (url === '/api/v1/storage/scanner' && method === 'PUT') {
         const sent = body as { setting: ScannerView['setting']; timeoutSeconds: number };
         current = view({ setting: sent.setting, timeoutSeconds: sent.timeoutSeconds, health: { state: 'ok', version: VERSION, reason: null, checkedAt: 1 } });
@@ -109,6 +114,27 @@ describe('the File scanning card', () => {
     renderCard(view({ setting: { via: 'socket', path: '/run/clamav/clamd.ctl' }, health: { state: 'down', version: null, reason: 'no-socket', checkedAt: 1 }, toldAt: Date.UTC(2026, 11, 13, 9, 30) }));
     expect((await screen.findByTestId('studio-storage-scanner-unscanned')).textContent).toContain('Files are being kept without a scan');
     expect((screen.getByTestId('studio-storage-scanner-state')).textContent).toContain('Not answering');
+  });
+
+  it('counts and names the files the rescan passed over', async () => {
+    const files = [
+      { id: 'fil_2', name: 'site-photos.zip', createdAt: 2 },
+      { id: 'fil_1', name: 'invoice-2207.pdf', createdAt: 1 },
+    ];
+    renderCard(view({ setting: { via: 'socket', path: '/run/clamav/clamd.ctl' }, health: { state: 'ok', version: VERSION, reason: null, checkedAt: 1 }, unscannable: { count: 2, files } }));
+    const alert = await screen.findByTestId('studio-storage-scanner-skipped');
+    expect(alert.textContent).toContain('2 files could not be scanned');
+    expect(alert.textContent).toContain('site-photos.zip and invoice-2207.pdf');
+  });
+
+  it('says a draft that did not answer as clamd the same way, saved or tested', async () => {
+    const { user } = renderCard(view(), { ok: false, version: null, detects: null, reason: 'unreachable' }, undefined, true);
+    await user.click(await screen.findByTestId('studio-storage-scanner-edit'));
+    await user.type(screen.getByTestId('studio-storage-scanner-path'), '/run/clamav/clamd.ctl');
+    await user.click(screen.getByTestId('studio-storage-scanner-test-draft'));
+    expect((await screen.findByTestId('studio-storage-scanner-check')).textContent).toContain('Nothing answering as clamd was found there');
+    await user.click(screen.getByTestId('studio-storage-scanner-save'));
+    expect((await screen.findByTestId('studio-storage-scanner-error')).textContent).toContain('Nothing answering as clamd was found there');
   });
 
   it('is drawn at once while its health is still being asked, and fills it in when the answer comes', async () => {

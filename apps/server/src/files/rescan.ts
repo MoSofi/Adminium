@@ -14,6 +14,11 @@
  *   - too big for the scanner, or its bytes gone: it stays "not scanned", a
  *     download only, and is not sent again;
  *   - no answer: the sweep stops there and that file is sent again next time.
+ *     A file the scanner gives no answer for {@link RESCAN_TRIES} runs in a
+ *     row is passed over, so one file never stops the rest: it stays "not
+ *     scanned", a download only, and the scanner's card names it among those
+ *     that could not be scanned (`files.rescanSkipped`). The runs are counted
+ *     in `files.rescanTries`, for the one file the sweep stopped at.
  *
  * "Once" is a cursor (`files.rescanAfter`): the id of the last file sent. Ids
  * sort by when a file was made, so a file kept unscanned later always comes
@@ -41,6 +46,12 @@ export const RESCAN_SETTLE_MS = 10 * 60_000;
 /** The most files one run sends; the rest wait for the next. */
 export const RESCAN_MAX_PER_RUN = 500;
 
+/** How many runs in a row may get no answer for one file before the sweep passes it over. */
+export const RESCAN_TRIES = 3;
+
+/** The most files kept on the list of those passed over; the oldest go first. */
+export const RESCAN_SKIPPED_MOST = 200;
+
 /** The notice's kind: its own row in each person's notification settings. */
 export const RESCAN_FOUND_NOTICE = 'files.scan-found';
 
@@ -64,6 +75,8 @@ export interface FileRescanRun {
   found: number;
   /** Too big for the scanner, or no bytes to read: left "not scanned", not sent again. */
   passed: number;
+  /** No answer for it {@link RESCAN_TRIES} runs in a row: passed over, left "not scanned", named on the scanner's card. */
+  skipped: number;
   /** It stopped answering part way: what is left is sent next time. */
   stopped: boolean;
 }
@@ -117,10 +130,23 @@ export function createFileRescan(deps: FileRescanDeps) {
 
   return {
     async sweep(): Promise<FileRescanRun> {
-      const run: FileRescanRun = { waiting: null, clean: 0, found: 0, passed: 0, stopped: false };
+      const run: FileRescanRun = { waiting: null, clean: 0, found: 0, passed: 0, skipped: 0, stopped: false };
       if (!(await deps.scanner.configured())) return { ...run, waiting: 'no-scanner' };
       if ((await deps.scanner.health()).state !== 'ok') return { ...run, waiting: 'down' };
       let after = await settings.get('files.rescanAfter');
+      let tries = await settings.get('files.rescanTries');
+      /** No answer for this file: true while it has runs left (the sweep stops there), false once it is passed over. */
+      const again = async (file: StoredFile): Promise<boolean> => {
+        const count = tries?.id === file.id ? tries.tries + 1 : 1;
+        if (count < RESCAN_TRIES) {
+          await settings.set('files.rescanTries', { id: file.id, tries: count }, { updatedBy: null });
+          return true;
+        }
+        const skipped = (await settings.get('files.rescanSkipped')).filter((id) => id !== file.id);
+        await settings.set('files.rescanSkipped', [...skipped, file.id].slice(-RESCAN_SKIPPED_MOST), { updatedBy: null });
+        deps.logger?.warn({ file: file.id, tries: count }, 'files rescan: the malware scanner gave no answer for a file again and again; it is passed over and stays a download only');
+        return false;
+      };
       let sent = 0;
       while (sent < RESCAN_MAX_PER_RUN) {
         const due = await files.listNotScanned({ afterId: after, before: now() - RESCAN_SETTLE_MS, limit: Math.min(PAGE, RESCAN_MAX_PER_RUN - sent) });
@@ -128,8 +154,10 @@ export function createFileRescan(deps: FileRescanDeps) {
           sent += 1;
           const verdict = await deps.scanner.scan({ open: async () => (await deps.storage.open(file)).stream, name: file.filename });
           if (verdict.verdict === 'unavailable') {
-            if (verdict.reason !== 'too-big' && verdict.reason !== 'unreadable') return { ...run, stopped: true };
-            run.passed += 1;
+            if (verdict.reason !== 'too-big' && verdict.reason !== 'unreadable') {
+              if (await again(file)) return { ...run, stopped: true };
+              run.skipped += 1;
+            } else run.passed += 1;
           } else if (verdict.verdict === 'clean') {
             await markClean(file);
             run.clean += 1;
@@ -141,6 +169,10 @@ export function createFileRescan(deps: FileRescanDeps) {
           }
           after = file.id;
           await settings.set('files.rescanAfter', after, { updatedBy: null });
+          if (tries !== null) {
+            tries = null;
+            await settings.set('files.rescanTries', null, { updatedBy: null });
+          }
         }
         if (due.length < PAGE) break;
       }
@@ -150,3 +182,19 @@ export function createFileRescan(deps: FileRescanDeps) {
 }
 
 export type FileRescan = ReturnType<typeof createFileRescan>;
+
+/** What the scanner's card says of the files passed over: how many are still kept unscanned, and the newest of them. */
+export interface RescanSkippedView {
+  count: number;
+  files: { id: string; name: string; createdAt: number }[];
+}
+
+/** The most of them the card names. */
+const SKIPPED_SHOWN = 20;
+
+/** The files the rescan passed over that are still there and still "not scanned": one since put in the bin is too, as the sweep would send it. */
+export async function rescanSkipped(meta: MetaDb): Promise<RescanSkippedView> {
+  const ids = await settingsRepo(meta).get('files.rescanSkipped');
+  const kept = await filesRepo(meta).listStillNotScanned(ids);
+  return { count: kept.length, files: kept.slice(-SKIPPED_SHOWN).reverse().map((file) => ({ id: file.id, name: file.filename, createdAt: file.createdAt })) };
+}

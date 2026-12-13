@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * A DESK'S STAFF VERBS: `/api/v1/desk/:connectionId/:table/…`, for a person
- * who reaches the ticket (its table's read, and its row by their row limits).
+ * who reaches the ticket: its table's read, and its row by their row limits.
+ * A verb that writes asks their UPDATE reach of the row (which holds their
+ * read under it): a role that reads every ticket and works one team's changes
+ * only that team's. A read (a saved reply filled, held mail listed) asks the
+ * read reach alone.
  * Every write is the door's (`desk/staff.ts`), announced once it has
  * committed as a row's own write is: live screens, the desk's rules, and the
  * audit, as the person who made it.
@@ -42,7 +46,10 @@ import type { ConnectionManager } from '../../connections/manager.js';
 import { afterRecordWrite } from '../../crud/after-record-write.js';
 import { pkLabel } from '../../crud/records.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
+import { canReadPii } from '../../crud/mask.js';
+import { readViewFor } from '../../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
+import type { RowAction } from '../../crud/row-limit.js';
 import { deskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskCc } from '../../desk/cc.js';
 import type { DeskConfirmAsk } from '../../desk/confirm-ask.js';
@@ -111,34 +118,44 @@ const ccReply = z.object({ data: z.object({ people: z.array(z.object({ id: z.str
 export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
   const now = deps.now ?? Date.now;
   return async (app) => {
-    /** The desk, this person, and whether they reach a ticket of it. */
+    /**
+     * The desk, this person, and whether they reach a ticket of it: `reaches`
+     * to change it (their update reach), `reads` to read it.
+     */
     async function deskFor(request: FastifyRequest, params: z.infer<typeof deskParams>) {
       const { view, table, rule, userId } = await deskOf(deps, request, params);
       const { db, dialect } = await deps.manager.data(params.connectionId);
       const target: DeskPlace = { connectionId: params.connectionId, view, tickets: table, rule, db: db as DeskPlace['db'], dialect, key: deskReaderKey(params.connectionId, table.id) };
       const rows = await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), params.connectionId, view.model);
-      const rowTest = rowTestOf(rows, table.id, 'read');
-      const reaches = async (ticketId: string): Promise<boolean> => {
-        const column = table.columns.get('id');
-        const id = column !== undefined && ['integer', 'bigint'].includes(column.logicalType) ? (/^\d{1,18}$/.test(ticketId) ? Number(ticketId) : null) : ticketId;
-        if (id === null) return false;
-        let query = target.db.selectFrom(`${table.id} as t` as never).select('t.id' as never).where('t.id' as never, '=', id as never);
-        if (rowTest !== null) {
-          await rowTest.prepare?.(target.db as never);
-          query = query.where(rowTest(target.db as never, 't') as never);
-        }
-        return (await query.limit(1).executeTakeFirst()) !== undefined;
+      const reachOf = (action: RowAction) => {
+        const rowTest = rowTestOf(rows, table.id, action);
+        return async (ticketId: string): Promise<boolean> => {
+          const column = table.columns.get('id');
+          const id = column !== undefined && ['integer', 'bigint'].includes(column.logicalType) ? (/^\d{1,18}$/.test(ticketId) ? Number(ticketId) : null) : ticketId;
+          if (id === null) return false;
+          let query = target.db.selectFrom(`${table.id} as t` as never).select('t.id' as never).where('t.id' as never, '=', id as never);
+          if (rowTest !== null) {
+            await rowTest.prepare?.(target.db as never);
+            query = query.where(rowTest(target.db as never, 't') as never);
+          }
+          return (await query.limit(1).executeTakeFirst()) !== undefined;
+        };
       };
       const canAssign = await holdsDeskRight(deps.meta, request, params.connectionId, table.id, 'assign');
       // Asked only by a verb that needs it (a spam mark is the sender's too for the release right).
       const mayRelease = () => holdsDeskRight(deps.meta, request, params.connectionId, table.id, 'release');
-      return { target, userId, reaches, actor: { userId, canAssign, mayRelease } };
+      return { target, userId, reaches: reachOf('update'), reads: reachOf('read'), actor: { userId, canAssign, mayRelease } };
     }
 
-    /** The ticket, when this person reaches it; anything else is not there. */
-    async function ticketFor(request: FastifyRequest, params: z.infer<typeof ticketParams>) {
+    /**
+     * The ticket, when this person reaches it to change it (`read`: to read
+     * it); anything else is not there. One they read but may not change is
+     * refused by name, so the screen can say why.
+     */
+    async function ticketFor(request: FastifyRequest, params: z.infer<typeof ticketParams>, action: 'read' | 'update' = 'update') {
       const desk = await deskFor(request, params);
-      if (!(await desk.reaches(params.ticket))) throw new NotFoundError('Ticket not found.');
+      if (!(await desk.reads(params.ticket))) throw new NotFoundError('Ticket not found.');
+      if (action === 'update' && !(await desk.reaches(params.ticket))) throw new ForbiddenError('You read this ticket but may not change it.', 'FORBIDDEN', { reason: 'DESK_NO_UPDATE_REACH' });
       return desk;
     }
 
@@ -273,8 +290,9 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         },
       },
       async (request) => {
-        const { target, actor, reaches } = await merger(request, request.params);
-        if (!(await reaches(request.body.into))) throw new NotFoundError('Ticket not found.');
+        const { target, actor, reaches, reads } = await merger(request, request.params);
+        if (!(await reads(request.body.into))) throw new NotFoundError('Ticket not found.');
+        if (!(await reaches(request.body.into))) throw new ForbiddenError('You read that ticket but may not change it.', 'FORBIDDEN', { reason: 'DESK_NO_UPDATE_REACH' });
         return { data: await finish(request, await deps.merge.merge(target, actor, request.params.ticket, request.body.into, now())) };
       },
     );
@@ -283,8 +301,8 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
       '/desk/:connectionId/:table/tickets/:ticket/unmerge',
       { ...verb, schema: { params: ticketParams, response: { 200: z.object({ data: z.object({ ticket: z.string(), from: z.string(), moved: z.record(z.string(), z.number()), stayed: z.number() }) }) } } },
       async (request) => {
-        const { target, actor } = await merger(request, request.params);
-        return { data: await finish(request, await deps.merge.unmerge(target, actor, request.params.ticket, now())) };
+        const { target, actor, reaches } = await merger(request, request.params);
+        return { data: await finish(request, await deps.merge.unmerge(target, actor, request.params.ticket, now(), reaches)) };
       },
     );
 
@@ -338,8 +356,11 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         schema: { params: ticketParams.extend({ macro: key }), response: { 200: z.object({ data: z.object({ text: z.string(), missing: z.array(z.string()), unknown: z.array(z.string()), actions: macroLine.shape.actions }) }) } },
       },
       async (request) => {
-        const { target, actor } = await ticketFor(request, request.params);
-        return { data: await deps.macros.preview(target, actor, request.params.ticket, request.params.macro) };
+        const { target, actor } = await ticketFor(request, request.params, 'read');
+        // Filled as the queue shows the ticket: a column their role hides, or a personal one they see masked, fills nothing.
+        const shown = (await readViewFor(request, target.view)).table(target.tickets.id);
+        const unmasked = await canReadPii(request, target.connectionId, target.tickets.id);
+        return { data: await deps.macros.preview(target, actor, request.params.ticket, request.params.macro, { table: shown, unmasked }) };
       },
     );
 
@@ -387,8 +408,10 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         },
       },
       async (request) => {
-        const { target, actor, reaches } = request.body.action.kind === 'not_spam' ? await releaser(request, request.params) : await deskFor(request, request.params);
-        const lines = await deps.macros.bulk(target, actor, request.body.tickets, request.body.action, reaches, async (done) => void (await finish(request, done)));
+        const { target, actor, reaches, reads } = request.body.action.kind === 'not_spam' ? await releaser(request, request.params) : await deskFor(request, request.params);
+        // A ticket they read but may not change is refused by name; one they do not read is not there.
+        const reach = async (ticketId: string): Promise<true | string> => ((await reads(ticketId)) ? ((await reaches(ticketId)) ? true : 'DESK_NO_UPDATE_REACH') : 'NOT_FOUND');
+        const lines = await deps.macros.bulk(target, actor, request.body.tickets, request.body.action, reach, async (done) => void (await finish(request, done)));
         return { data: lines };
       },
     );
@@ -397,7 +420,7 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
     async function releaser(request: FastifyRequest, params: z.infer<typeof deskParams>) {
       const desk = await deskFor(request, params);
       if (!(await holdsDeskRight(deps.meta, request, params.connectionId, desk.target.tickets.id, 'release'))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_RELEASE_ACCESS' });
-      return { ...desk, held: { ticket: desk.reaches, inbox: await inboxReach(request, desk.target) } };
+      return { ...desk, held: { ticket: desk.reads, inbox: await inboxReach(request, desk.target) } };
     }
 
     /**
@@ -495,8 +518,8 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         schema: { params: deskParams, querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }), response: { 200: z.object({ data: z.object({ lines: z.array(allowedLine), count: z.number() }) }) } },
       },
       async (request) => {
-        const { target, reaches } = await releaser(request, request.params);
-        return { data: await deps.spam.allowed(target, reaches, request.query.limit) };
+        const { target, reads } = await releaser(request, request.params);
+        return { data: await deps.spam.allowed(target, reads, request.query.limit) };
       },
     );
 

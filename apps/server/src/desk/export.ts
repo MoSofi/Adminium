@@ -7,11 +7,21 @@
  *   desk-messages      both sides: theirs, and staff's with the writer's name
  *   desk-files         each file on a message, by name, and its bytes under
  *                      `desk-files/` (a file past the size cap is named only)
+ *   desk-note-files    each file on a note in the download, likewise
  *   desk-ratings       the score and the comment they gave
  *   desk-chat-lines    the chat copied onto a ticket
  *   desk-notes         staff's internal notes on them, less the ones a person
  *                      held back after reading them (`withhold`)
  *   desk-addresses     the addresses the desk keeps for them
+ *   desk-left-out      what a table held past the most one download takes
+ *
+ * Their words are followed by whose they are (`person.ts`): a mail of theirs
+ * let in on somebody else's ticket, and a chat of theirs added to one, are in
+ * it (that ticket's code is not); somebody else's mail or chat on their
+ * ticket is not. A file's bytes are read only when its stored file is bound
+ * to the desk's own row, one at a time as the zip is written: at most
+ * {@link DESK_EXPORT_FILES_MAX} bytes of them in one download, the rest
+ * named. Each table gives at most {@link DESK_EXPORT_ROWS_MAX} rows.
  *
  * Notes are staff's words about the person: the law may let some be held back
  * (another person's data, a legal claim), so the desk's export screen shows
@@ -19,7 +29,7 @@
  * named that is not one of theirs is refused (`notTheirs`), so a request can
  * never be used to learn what is on someone else's ticket.
  */
-import { filesRepo, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
 
 import type { Row } from '../crud/mask.js';
 import type { FileStore } from '../files/store.js';
@@ -63,8 +73,8 @@ export interface DeskExportFacts {
 
 export interface DeskExport {
   finder: DeskPersonFinder;
-  /** The download's desk files, and the bytes of the files on their tickets. */
-  filesFor(input: DeskPersonInput, withhold: readonly WithheldNote[]): Promise<{ extra: DeskExportFile[]; attachments: { path: string; bytes: Uint8Array }[] }>;
+  /** The download's desk files, and the files on their tickets, read one at a time as the zip is written. */
+  filesFor(input: DeskPersonInput, withhold: readonly WithheldNote[]): Promise<{ extra: DeskExportFile[]; attachments: DeskExportAttachment[] }>;
   /** The named rows that are not a note on one of their tickets, on a desk in scope. */
   notTheirs(input: DeskPersonInput, withhold: readonly WithheldNote[]): Promise<WithheldNote[]>;
   notesOn(person: DeskPerson): Promise<DeskExportNote[]>;
@@ -75,6 +85,15 @@ export interface DeskExportDeps extends DeskPersonDeps {
   meta: MetaDb;
   storage?: Pick<FileStore, 'read'> | undefined;
 }
+
+/** A file the download carries: where in the zip, and its bytes, read when the zip comes to it. */
+export interface DeskExportAttachment {
+  path: string;
+  read(): Promise<Uint8Array>;
+}
+
+/** The most rows one table gives one download: past it the rest are counted in `desk-left-out`. */
+export const DESK_EXPORT_ROWS_MAX = 20_000;
 
 /** A file over this is named in the download, and its bytes left out. */
 export const DESK_EXPORT_FILE_MAX = 25 * 1024 * 1024;
@@ -112,7 +131,8 @@ async function bytesOf(stream: AsyncIterable<unknown>): Promise<Uint8Array> {
 
 export function createDeskExport(deps: DeskExportDeps): DeskExport {
   const finder = createDeskPersonFinder(deps);
-  const { rowsIn } = finder;
+  const { rowsIn, wordsOf } = finder;
+  const stored = filesRepo(deps.meta);
 
   async function namesOf(place: DeskPlace, ids: readonly (string | null)[]): Promise<Map<string, string | null>> {
     const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
@@ -121,56 +141,94 @@ export function createDeskExport(deps: DeskExportDeps): DeskExport {
 
   const ticketIds = (person: DeskPerson): string[] => person.tickets.map((row) => String(row['id']));
   const codes = (person: DeskPerson): Map<string, string | null> => new Map(person.tickets.map((row) => [String(row['id']), textOf(row['code'])]));
-  const notesOf = (person: DeskPerson): Promise<Row[]> => rowsIn(person.place, 'notes', 'ticket_id', ticketIds(person));
+  /** Their notes: on their tickets, less another sender's mail let in as one, and a mail of theirs let in as one elsewhere. */
+  const notesOf = async (person: DeskPerson, cap?: number): Promise<Row[]> => {
+    const noted = await wordsOf(person, 'notes', cap);
+    return [...noted.own, ...noted.elsewhere];
+  };
+  /** Their messages: theirs and staff's on their tickets, and a mail of theirs let in elsewhere. */
+  const messagesOf = async (person: DeskPerson, cap?: number): Promise<Row[]> => {
+    const said = await wordsOf(person, 'messages', cap);
+    return [...said.own, ...said.elsewhere];
+  };
+
+  /** The stored file a desk row names, when it is bound to that very row of that table. */
+  async function boundFile(place: DeskPlace, name: 'files' | 'noteFiles', row: Row): Promise<StoredFile | null> {
+    const fileId = textOf(row['file_id']);
+    const table = place.table(name);
+    if (fileId === null || table === null) return null;
+    const file = await stored.findById(fileId);
+    if (file === null || file.deletedAt !== null) return null;
+    return file.entityConnectionId === place.target.connectionId && file.entityTable === auditEntityKeyPart(table) && file.entityId === auditEntityKeyPart(String(row['id'])) ? file : null;
+  }
 
   return {
     finder,
 
     async filesFor(input, withhold) {
-      const people = (await finder.find(input)).filter((person) => person.tickets.length > 0 || person.customers.length > 0);
+      // A desk where they have a ticket or a customer row, or where words of theirs were let in on somebody else's ticket.
+      const people: DeskPerson[] = [];
+      for (const person of await finder.find(input)) {
+        if (person.tickets.length > 0 || person.customers.length > 0) people.push(person);
+        else {
+          for (const name of ['messages', 'notes', 'chatLines'] as const) {
+            if ((await finder.byAddress(person.place, name, person.person.addresses, person.addressKeys)).length === 0) continue;
+            people.push(person);
+            break;
+          }
+        }
+      }
       const held = new Set(withhold.map(noteKey));
       const extra: DeskExportFile[] = [];
-      const attachments: { path: string; bytes: Uint8Array }[] = [];
+      const attachments: DeskExportAttachment[] = [];
       let bytes = 0;
       for (const [index, person] of people.entries()) {
         const { place } = person;
         const id = (name: string): string => (people.length === 1 ? `desk-${name}` : `desk-${String(index + 1)}-${name}`);
         const code = codes(person);
         const ticket = (row: Row): string | null => code.get(String(row['ticket_id'])) ?? null;
+        const leftOut: Record<string, unknown>[] = [];
+        /** At most the cap of a table's rows, and a line saying so when there were more. */
+        const capped = (what: string, rows: Row[]): Row[] => {
+          if (rows.length <= DESK_EXPORT_ROWS_MAX) return rows;
+          leftOut.push({ table: what, most: DESK_EXPORT_ROWS_MAX });
+          return rows.slice(0, DESK_EXPORT_ROWS_MAX);
+        };
         extra.push({
           id: id('tickets'),
           rows: person.tickets.map((row) => ({ code: textOf(row['code']), subject: textOf(row['subject']), state: textOf(row['state']), source: textOf(row['source']), createdAt: isoOf(row['created_at']) })),
         });
-        const messages = await rowsIn(place, 'messages', 'ticket_id', ticketIds(person));
-        const notes = (await notesOf(person)).filter((row) => !held.has(noteKey({ connectionId: place.target.connectionId, table: place.table('notes') ?? '', key: String(row['id']) })));
+        const messages = capped('messages', await messagesOf(person, DESK_EXPORT_ROWS_MAX));
+        const notes = capped('notes', await notesOf(person, DESK_EXPORT_ROWS_MAX)).filter((row) => !held.has(noteKey({ connectionId: place.target.connectionId, table: place.table('notes') ?? '', key: String(row['id']) })));
         const authors = await namesOf(place, [...messages, ...notes].map((row) => textOf(row['author_id'])));
         extra.push({
           id: id('messages'),
           rows: messages.map((row) => ({ ticket: ticket(row), side: textOf(row['side']), author: row['side'] === 'customer' ? null : (authors.get(String(row['author_id'])) ?? null), body: textOf(row['body']), createdAt: isoOf(row['created_at']) })),
         });
         extra.push({ id: id('notes'), rows: notes.map((row) => ({ ticket: ticket(row), author: authors.get(String(row['author_id'])) ?? null, body: textOf(row['body']), createdAt: isoOf(row['created_at']) })) });
-        const fileRows: Record<string, unknown>[] = [];
-        for (const row of await rowsIn(place, 'files', 'ticket_id', ticketIds(person))) {
-          const name = textOf(row['name']) ?? 'file';
-          let path: string | null = null;
-          const fileId = textOf(row['file_id']);
-          const stored = fileId === null || deps.storage === undefined ? null : await filesRepo(deps.meta).findById(fileId);
-          if (stored !== null && deps.storage !== undefined && stored.sizeBytes <= DESK_EXPORT_FILE_MAX && bytes + stored.sizeBytes <= DESK_EXPORT_FILES_MAX) {
-            try {
-              const data = await bytesOf(await deps.storage.read(stored));
-              path = `${id('files')}/${safeName(ticket(row) ?? 'ticket')}/${String(row['id'])}-${safeName(name)}`;
-              attachments.push({ path, bytes: data });
-              bytes += data.byteLength;
-            } catch {
-              path = null;
+        /** Each file row of a message or a note in the download, and its bytes while there is room. */
+        const listed = async (name: 'files' | 'noteFiles', owner: 'message_id' | 'note_id', owners: readonly Row[], folder: string): Promise<Record<string, unknown>[]> => {
+          const out: Record<string, unknown>[] = [];
+          for (const row of capped(name, await rowsIn(place, name, owner, owners.map((one) => String(one['id'])), DESK_EXPORT_ROWS_MAX))) {
+            const fileName = textOf(row['name']) ?? 'file';
+            let path: string | null = null;
+            const file = deps.storage === undefined ? null : await boundFile(place, name, row);
+            if (file !== null && deps.storage !== undefined && file.sizeBytes <= DESK_EXPORT_FILE_MAX && bytes + file.sizeBytes <= DESK_EXPORT_FILES_MAX) {
+              const storage = deps.storage;
+              path = `${folder}/${safeName(ticket(row) ?? 'ticket')}/${String(row['id'])}-${safeName(fileName)}`;
+              bytes += file.sizeBytes;
+              attachments.push({ path, read: async () => bytesOf(await storage.read(file)) });
             }
+            out.push({ ticket: ticket(row), name: fileName, type: textOf(row['type']), size: plainValue(row['size']) ?? null, createdAt: isoOf(row['created_at']), file: path });
           }
-          fileRows.push({ ticket: ticket(row), name, type: textOf(row['type']), size: plainValue(row['size']) ?? null, createdAt: isoOf(row['created_at']), file: path });
-        }
-        extra.push({ id: id('files'), rows: fileRows });
+          return out;
+        };
+        extra.push({ id: id('files'), rows: await listed('files', 'message_id', messages, id('files')) });
+        extra.push({ id: id('note-files'), rows: await listed('noteFiles', 'note_id', notes, id('note-files')) });
         const ratings = await rowsIn(place, 'ratings', 'ticket_id', ticketIds(person));
         extra.push({ id: id('ratings'), rows: ratings.map((row) => ({ ticket: ticket(row), score: textOf(row['score']), comment: textOf(row['comment']), answeredAt: isoOf(row['answered_at']) })) });
-        const lines = await rowsIn(place, 'chatLines', 'ticket_id', ticketIds(person));
+        const chatted = await wordsOf(person, 'chatLines', DESK_EXPORT_ROWS_MAX);
+        const lines = capped('chatLines', [...chatted.own, ...chatted.elsewhere]);
         extra.push({ id: id('chat-lines'), rows: lines.map((row) => ({ ticket: ticket(row), side: textOf(row['side']), body: textOf(row['body']), at: isoOf(row['at']) })) });
         const addresses = await finder.byAddress(place, 'emails', person.person.addresses, person.addressKeys);
         const ofCustomers = await rowsIn(place, 'emails', 'customer_id', person.customers);
@@ -181,6 +239,7 @@ export function createDeskExport(deps: DeskExportDeps): DeskExport {
             .filter((row) => !seen.has(String(row['id'])) && seen.add(String(row['id'])) !== undefined)
             .map((row) => ({ address: textOf(row['address']), state: textOf(row['state']), confirmedAt: isoOf(row['confirmed_at']) })),
         });
+        if (leftOut.length > 0) extra.push({ id: id('left-out'), rows: leftOut });
       }
       return { extra, attachments };
     },
@@ -209,7 +268,8 @@ export function createDeskExport(deps: DeskExportDeps): DeskExport {
       const { place } = person;
       const open = person.tickets.filter((row) => textOf(row['merged_into']) === null);
       const ids = ticketIds(person);
-      const [messages, files, ratings] = await Promise.all([rowsIn(place, 'messages', 'ticket_id', ids), rowsIn(place, 'files', 'ticket_id', ids), rowsIn(place, 'ratings', 'ticket_id', ids)]);
+      const messages = await messagesOf(person);
+      const [files, ratings] = await Promise.all([rowsIn(place, 'files', 'message_id', messages.map((row) => String(row['id']))), rowsIn(place, 'ratings', 'ticket_id', ids)]);
       const addresses = new Set(person.person.addresses);
       // Their newest request on a privacy topic.
       const topics = await rowsIn(place, 'topics', 'id', [...new Set(open.map((row) => textOf(row['topic_id'])).filter((id): id is string => id !== null))]);
