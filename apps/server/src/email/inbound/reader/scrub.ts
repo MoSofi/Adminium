@@ -34,7 +34,8 @@ const SCOPE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/u;
 const LOCAL = /^[a-z0-9!#$%&'*/=?^_`{|}~.-]{1,64}$/u;
 
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/-]/gu, '\\$&');
+// Only the syntax characters: a `u` pattern refuses any other escape (`\-` in `no-reply` threw), and none of these lands in a class.
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&');
 
 interface Patterns {
   addresses: RegExp | null;

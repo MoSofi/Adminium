@@ -12,6 +12,7 @@
  *   7. The reader: no handler, backpressure, what ends how.
  *   8. Through the inbound core on every engine.
  */
+import { settingsRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -23,6 +24,7 @@ import {
   mailCandidate,
   MAIL_STORED_TEXT_MAX,
   MAIL_WORKER_LIMITS,
+  mailScrubScope,
   parseAuthResults,
   parseHere,
   parseInWorker,
@@ -543,6 +545,25 @@ describe.each(META_ENGINES)('mail read through the inbound core — $name', (eng
     expect(seen[0]!.text.full).not.toContain('Hx3Lm8Qw2Rt6Yv9Zc4Bn');
     // Done: the body went with it.
     expect((await rows())[0]).toMatchObject({ state: 'processed', sealedBody: null });
+  });
+
+  only('scrubs what settings say is ours, read fresh for each mail', async () => {
+    const settings = settingsRepo(handle.meta);
+    // Nothing set yet: only the mailboxes mail is read from.
+    expect(await mailScrubScope(handle.meta, async () => ['Help <help@hearth.example>', 'not-an-address'])).toEqual({ hosts: [], addresses: ['help@hearth.example'] });
+    await settings.set('system.publicOrigin', 'https://admin.hearth.example:8443');
+    await settings.set('surfaces.domains', { 'help.hearth.example': { appKey: 'desk', side: 'customer' } } as never);
+    await settings.set('surfaces.pageHosts', { 'go-now.hearth.example': { home: '/x/forms/news' } } as never);
+    await settings.set('email.smtp', { host: 'localhost', port: 587, user: 'postmaster', passEncrypted: 'x', from: 'Hearth <no-reply@hearth.example>', secure: false } as never);
+    await settings.set('email.senders', [{ address: 'billing@hearth.example', name: 'Billing' }] as never);
+    const scope = await mailScrubScope(handle.meta, async () => ['help@hearth.example']);
+    expect(new Set(scope.hosts)).toEqual(new Set(['admin.hearth.example', 'help.hearth.example', 'go-now.hearth.example']));
+    expect(new Set(scope.addresses)).toEqual(new Set(['no-reply@hearth.example', 'billing@hearth.example', 'help@hearth.example']));
+    // Settings change between mails, and the next mail sees it.
+    await settings.set('system.publicOrigin', null);
+    expect((await mailScrubScope(handle.meta, async () => [])).hosts).not.toContain('admin.hearth.example');
+    const { text } = scrubText('see https://go-now.hearth.example/s/abc and no-reply+t1@hearth.example', scrubPatterns(scope));
+    expect(text).toBe('see [link] and [reply address]');
   });
 
   only('ends a hostile mail on the failed list with its body kept, so a fixed reader can replay it', async () => {
