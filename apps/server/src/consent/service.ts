@@ -270,6 +270,10 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
         return (await entryFor(address)) !== null;
       },
 
+      async hardBounced(address) {
+        return (await entryFor(address))?.reason === 'bounce';
+      },
+
       async stoppedAmong(addresses) {
         const out = new Set<string>();
         const norms = [...new Set(addresses.filter((one) => looksLikeAddress(one)).map(normaliseAddress))];

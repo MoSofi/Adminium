@@ -3287,7 +3287,56 @@
       "unreachable": "無法執行測試"
     },
     "title": "儲存空間",
-    "usedBytes": "已使用 {size}"
+    "usedBytes": "已使用 {size}",
+    "scanner": {
+      "failure": {
+        "refused": "那裡沒有服務在監聽。請檢查 clamd 是否在執行，並在該主機和連接埠上監聽。",
+        "noSocket": "該路徑下沒有通訊端，或者 Adminium 無權開啟它。請檢查 clamd.conf 中的 LocalSocket 以及誰可以讀取它。",
+        "timeout": "它沒有及時回應。",
+        "tooBig": "檔案超過了 clamd 接受的大小（clamd.conf 中的 StreamMaxLength）。",
+        "closed": "它沒有回應就關閉了連線。",
+        "notClamd": "在那裡回應的不是 clamd。",
+        "networkPolicy": "此安裝不允許呼叫該主機。",
+        "error": "clamd 傳回了錯誤。原因見它自己的記錄。"
+      },
+      "state": {
+        "ok": "正在回應",
+        "down": "沒有回應",
+        "off": "未設定"
+      },
+      "check": {
+        "okTitle": "運作正常",
+        "okBody": "{version} 找到了標準測試檔案，符合預期。",
+        "missedTitle": "它有回應，但什麼都沒找到",
+        "missedBody": "它沒有找到每個掃描器都應能找到的標準測試檔案。請檢查它的病毒碼是否已載入並為最新（freshclam）。",
+        "downTitle": "它沒有回應",
+        "none": "尚未設定掃描器。"
+      },
+      "offByOperator": "營運方已為此安裝關閉了惡意軟體掃描器。",
+      "title": "檔案掃描",
+      "subtitle": "別人傳來的檔案（表單的檔案、訪客為應用程式上傳的檔案、郵件的附件）在儲存前會交給你的 ClamAV。它找到的內容不會被儲存。在它沒有回應期間，檔案會被標記為未掃描後儲存：只能下載，絕不顯示。",
+      "unscannedTitle": "檔案正在未經掃描就被儲存",
+      "unscannedBody": "自 {at} 起掃描器沒有回應。這期間儲存的檔案只能下載。等它重新執行後請測試一下。",
+      "none": "未設定：檔案在檢查類型後即儲存，僅此而已。",
+      "setUp": "設定掃描器",
+      "change": "變更",
+      "test": "測試",
+      "remove": "停止掃描",
+      "field": {
+        "via": "clamd 的監聽位置",
+        "path": "通訊端",
+        "pathHelper": "clamd.conf 中的 LocalSocket。",
+        "host": "主機",
+        "port": "連接埠",
+        "timeout": "單一檔案允許的秒數",
+        "timeoutHelper": "超過後，檔案會被標記為未掃描後儲存。範圍 5 到 300。"
+      },
+      "via": {
+        "socket": "此伺服器上的通訊端",
+        "host": "主機和連接埠"
+      },
+      "save": "儲存"
+    }
   },
   "tables": {
     "emptyBody": "此資料庫尚無任何資料表。您仍然可以繼續——建立資料表後，在此連線上使用「重新內省」即可將其匯入。",

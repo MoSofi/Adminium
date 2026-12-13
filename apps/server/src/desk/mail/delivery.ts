@@ -83,7 +83,7 @@ async function agentUser(target: DeskTarget, agentId: string): Promise<string | 
 }
 
 export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
-  async function tell(target: DeskTarget, ticket: DeskTicketRow, delivery: deskCore.DeskDelivery, at: number): Promise<void> {
+  async function tell(target: DeskTarget, ticket: DeskTicketRow, delivery: deskCore.DeskDelivery, reason: string, at: number): Promise<void> {
     if (ticket.assigneeId === null) return;
     try {
       const userId = await agentUser(target, ticket.assigneeId);
@@ -92,7 +92,9 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
       const code = ticket.code ?? ticket.id;
       const title = i18n.t('email:desk.undeliveredTitle', { code, defaultValue: 'Your reply on {code} did not reach the customer' });
       const body =
-        delivery === 'suppressed'
+        delivery === 'suppressed' && reason === 'hard-bounce'
+          ? i18n.t('email:desk.hardBouncedBody', { defaultValue: 'It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way.' })
+          : delivery === 'suppressed'
           ? i18n.t('email:desk.suppressedBody', { defaultValue: 'It was not sent: the address is on the do-not-email list. The ticket is open again. Check the address with the customer another way.' })
           : delivery === 'bounced'
             ? i18n.t('email:desk.bouncedBody', { defaultValue: "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way." })
@@ -142,7 +144,7 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
         if (after.effect.voidRound && deps.replan !== undefined) {
           await deps.replan({ target, ticket: after.ticket, message: after.message, at: input.at }).catch((error: unknown) => deps.logger?.warn({ err: error, ticket: after.ticket?.id }, 'the clocks could not be planned again after an undelivered reply'));
         }
-        if (after.effect.tell) await tell(target, after.ticket, after.next, input.at);
+        if (after.effect.tell) await tell(target, after.ticket, after.next, input.reason, input.at);
       }
       return 'moved';
     },

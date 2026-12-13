@@ -3297,7 +3297,56 @@ export default {
       "unreachable": "The test could not be run"
     },
     "title": "Storage",
-    "usedBytes": "{size} used"
+    "usedBytes": "{size} used",
+    "scanner": {
+      "failure": {
+        "refused": "Nothing is listening there. Check that clamd is running and listens on that host and port.",
+        "noSocket": "There is no socket at that path, or Adminium may not open it. Check LocalSocket in clamd.conf and who may read it.",
+        "timeout": "It did not answer in time.",
+        "tooBig": "The file was larger than clamd takes (StreamMaxLength in clamd.conf).",
+        "closed": "It closed the connection without an answer.",
+        "notClamd": "What answered there is not clamd.",
+        "networkPolicy": "This installation may not call that host.",
+        "error": "clamd answered with an error. Its own log says why."
+      },
+      "state": {
+        "ok": "Answering",
+        "down": "Not answering",
+        "off": "Not set up"
+      },
+      "check": {
+        "okTitle": "It works",
+        "okBody": "{version} found the standard test file, as it should.",
+        "missedTitle": "It answers, but found nothing",
+        "missedBody": "It did not find the standard test file, which every scanner is built to find. Check that its signatures are loaded and up to date (freshclam).",
+        "downTitle": "It did not answer",
+        "none": "No scanner is set up."
+      },
+      "offByOperator": "The operator has switched the malware scanner off for this installation.",
+      "title": "File scanning",
+      "subtitle": "Files people send (a form’s file, a guest’s file for an app, a mail’s attachment) are handed to your ClamAV before they are kept. What it finds is not kept. While it does not answer, files are kept as not scanned: a download only, never shown.",
+      "unscannedTitle": "Files are being kept without a scan",
+      "unscannedBody": "Since {at}, the scanner has not answered. Files kept meanwhile are a download only. Test it once it is running again.",
+      "none": "None set up: files are kept after their type is checked, and nothing more.",
+      "setUp": "Set up a scanner",
+      "change": "Change",
+      "test": "Test",
+      "remove": "Stop scanning",
+      "field": {
+        "via": "Where clamd listens",
+        "path": "Socket",
+        "pathHelper": "LocalSocket in clamd.conf.",
+        "host": "Host",
+        "port": "Port",
+        "timeout": "Seconds a file may take",
+        "timeoutHelper": "Past this, the file is kept as not scanned. From 5 to 300."
+      },
+      "via": {
+        "socket": "A socket on this server",
+        "host": "A host and port"
+      },
+      "save": "Save"
+    }
   },
   "tables": {
     "emptyBody": "This database has no tables yet. You can still continue — once you create tables, use Re-introspect on this connection to bring them in.",

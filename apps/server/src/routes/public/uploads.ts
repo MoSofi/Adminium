@@ -34,8 +34,9 @@
  * entry to name (`public-uploads/columns.ts`). It answers:
  *
  *   200 `{ data: { id, name, size, kind } }`   taken: `id` is what the write names
- *   413, 415, 429, 507, 400 `PUBLIC_UPLOAD_REFUSED` `{ reason }`
- *       `too-big`, `kind`, `cap`, `quota`, `column`
+ *   413, 415, 422, 429, 507, 400 `PUBLIC_UPLOAD_REFUSED` `{ reason }`
+ *       `too-big`, `kind`, `found` (the owner's malware scanner found
+ *       something in it; not kept), `cap`, `quota`, `column`
  *   403 `PUBLIC_PROOF_REQUIRED`                404 `PUBLIC_REF_NOT_FOUND`
  *
  * The file is never served back by its id: once a write names it, it is the
@@ -57,7 +58,7 @@ import type { PublicSessionContext } from '../../public-api/claim.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { parentOf } from '../../public-api/visible-with.js';
 import { columnUploadKey, uploadKindsOf } from '../../public-uploads/columns.js';
-import { COLUMN_UPLOAD_KIND, type PublicUploads, type UploadRefusal } from '../../public-uploads/store.js';
+import { COLUMN_UPLOAD_KIND, type PublicUploads, type UploadRefusal, UPLOAD_REFUSAL_STATUS } from '../../public-uploads/store.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 /** Room past a column's cap for nothing else: the body is the file, and the spool's own cap is the column's. */
@@ -66,7 +67,7 @@ export const UPLOAD_BODY_SLACK = 64 * 1024;
 /** The largest body the route reads: the largest file any column takes, and the slack. */
 export const UPLOAD_BODY_LIMIT = FILE_COLUMN_MAX_BYTES + UPLOAD_BODY_SLACK;
 
-const STATUS: Readonly<Record<UploadRefusal, number>> = { 'too-big': 413, kind: 415, quota: 507, cap: 429 };
+const STATUS: Readonly<Record<UploadRefusal, number>> = UPLOAD_REFUSAL_STATUS;
 
 export const publicUploadQuery = z
   .object({
@@ -148,7 +149,7 @@ export async function registerUploads(app: FastifyInstance, deps: UploadRouteDep
         },
         schema: {
           querystring: publicUploadQuery,
-          response: { 200: publicUploadReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 413: publicErrorReply, 415: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply, 507: publicErrorReply },
+          response: { 200: publicUploadReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 413: publicErrorReply, 415: publicErrorReply, 422: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply, 507: publicErrorReply },
         },
       },
       async (request: FastifyRequest<{ Querystring: z.infer<typeof publicUploadQuery> }>, reply: FastifyReply) => {

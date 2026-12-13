@@ -261,6 +261,8 @@ export function createMailFiles(deps: MailFilesDeps) {
     const type = put.sniffed.key;
     const name = namedAs(input.name, put.sniffed.ext);
     if (name !== put.file.filename) await files.rename(put.file.id, name);
+    // The scanner's word on the file itself too, so every door that serves it keeps an unscanned one a download.
+    if (scanned.state === 'clean' || scanned.state === 'not-scanned') await files.setScan(put.file.id, scanned.state);
     const preview = MAIL_PREVIEW_TYPES.has(type) && (scanned.state === 'clean' || scanned.state === 'none');
     let made: { row: MailFileRow; made: boolean };
     try {

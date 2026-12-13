@@ -793,6 +793,8 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
           }
           throw error;
         }
+        // A copy keeps what the scanner said of the file it was made from.
+        if (source.scan !== null) await files.setScan(result.file.id, source.scan);
 
         await app.rbac.audit(request, {
           category: 'data',
@@ -1027,9 +1029,11 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       // A mail's file is a stranger's: only a checked picture is ever shown,
       // and anything else (a PDF too) goes out as bare bytes to save, so no
       // browser renders it whatever it is asked to do with it.
-      const download = mail === 'download';
+      // A stranger's file the owner's malware scanner could not answer for goes out the same way: bytes to save, never shown.
+      const unscanned = file.scan === 'not-scanned';
+      const download = mail === 'download' || unscanned;
       const inline =
-        request.query.inline === true && file.mime !== 'image/svg+xml' && INLINE_SAFE.has(file.mime) && (mail === null || mail === 'preview');
+        request.query.inline === true && !unscanned && file.mime !== 'image/svg+xml' && INLINE_SAFE.has(file.mime) && (mail === null || mail === 'preview');
       const range = parseRange(request.headers.range, file.sizeBytes);
 
       let opened;

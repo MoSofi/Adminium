@@ -1271,7 +1271,8 @@ export default {
     "undeliveredTitle": "Ihre Antwort zu {code} hat den Kunden nicht erreicht",
     "suppressedBody": "Sie wurde nicht gesendet: Die Adresse steht auf der Sperrliste für E-Mails. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden.",
     "bouncedBody": "Der Mailserver des Kunden hat sie zurückgeschickt. Das Ticket ist wieder offen. Prüfen Sie die Adresse oder erreichen Sie den Kunden auf anderem Weg.",
-    "failedBody": "Sie konnte nicht gesendet werden. Das Ticket ist wieder offen, und „Erneut senden“ sendet dieselbe Antwort."
+    "failedBody": "Sie konnte nicht gesendet werden. Das Ticket ist wieder offen, und „Erneut senden“ sendet dieselbe Antwort.",
+    "hardBouncedBody": "Sie wurde nicht gesendet: Frühere Mail an diese Adresse kam endgültig zurück. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden."
   },
   "deskMail": {
     "confirm": {
@@ -1282,5 +1283,9 @@ export default {
       "subject": "Ein neuer Link zu Ihrer Anfrage {code}",
       "body": "Hallo,\n\nhier ist ein neuer Link zu Ihrer Anfrage {code} bei {business}:\n\n{link}\n\nEr funktioniert 30 Tage lang. Früher gesendete Links öffnen sie nicht mehr. Wenn Sie keinen neuen Link angefordert haben, können Sie diese E-Mail ignorieren.\n\n{business}"
     }
+  },
+  "scanner": {
+    "downTitle": "Dateien werden ohne Malware-Prüfung aufbewahrt",
+    "downBody": "Der in Speicher eingerichtete Malware-Scanner hat nicht geantwortet, deshalb werden Dateien, die Leute senden, als nicht geprüft aufbewahrt: nur zum Herunterladen, nie angezeigt. Öffnen Sie Speicher, um zu sehen warum, und testen Sie ihn."
   }
 } as const;

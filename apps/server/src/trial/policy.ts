@@ -130,6 +130,8 @@ const QUESTIONS = {
   smsProviders: profiles(false, true),
   /** Mailboxes this server reads mail from: connecting one, and reading it. */
   mailboxes: profiles(false, true),
+  /** The owner's malware scanner a stranger's files are handed to: setting one up, and testing it. */
+  fileScanner: profiles(false, true),
   /** Map pictures and routing servers (`ADMINIUM_MAP_SERVER` / `_ROUTING_SERVER`, enforced off in trial mode). */
   geoServers: profiles(false, true),
   /** The Designer's picture search and Figma. */

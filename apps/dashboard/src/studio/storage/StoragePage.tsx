@@ -75,6 +75,7 @@ import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { t } from '../../i18n/t.js';
 import { OffByOperatorNote, OffByOperatorTip, offByOperatorText, useOperatorSwitch } from '../../settings/OffByOperator.js';
+import { FileScannerCard } from './FileScannerCard.js';
 import {
   DESTINATIONS_QUERY_KEY,
   LOCAL_DESTINATION_VALUE,
@@ -524,6 +525,8 @@ export function StoragePage() {
           </CardBody>
         </Card>
       ) : null}
+
+      <FileScannerCard />
 
       {draft !== null ? (
         <DestinationEditor

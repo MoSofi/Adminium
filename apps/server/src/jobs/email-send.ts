@@ -34,7 +34,7 @@ import { emailRunsRepo, emailSendsRepo, filesRepo, type MetaDb } from '@adminium
 
 import { decryptSecret } from '../config/secrets.js';
 import { createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../email/config.js';
-import { createMarketingMail, marketingSkipSentence, saidNoSentence, STOPPED_FOR_PURPOSE_SENTENCE, type MarketingMail } from '../email/marketing.js';
+import { createMarketingMail, HARD_BOUNCED_SENTENCE, marketingSkipSentence, saidNoSentence, STOPPED_FOR_PURPOSE_SENTENCE, type MarketingMail } from '../email/marketing.js';
 import { isShippedMark, loadMarkBytes } from '../email/marks.js';
 import { campaignMessageId, campaignSendOfReport, outboxMessageId } from '../email/message-id.js';
 import type { PermanentRefusal } from '../email/refused.js';
@@ -192,11 +192,15 @@ export class PermanentlyRefusedError extends Error {
   }
 }
 
-/** Not sent, and never tried: at the hand-over the address was on the do-not-email list, no address, or said no. */
+/**
+ * Not sent, and never tried: at the hand-over the address was on the
+ * do-not-email list, no address, or said no; or, for service mail, mail to it
+ * had bounced for good (`hard-bounce`).
+ */
 export class StoppedAtDeliveryError extends Error {
   override readonly name = 'StoppedAtDeliveryError';
   constructor(
-    readonly why: 'do-not-email' | 'not-an-address' | 'not-agreed',
+    readonly why: 'do-not-email' | 'not-an-address' | 'not-agreed' | 'hard-bounce',
     sentence: string,
   ) {
     super(sentence);
@@ -426,6 +430,13 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
         ctx.progress(100, { step: 'skipped' });
         return { templateKey: payload.templateKey, locale: payload.locale, skipped: stopped ? 'do-not-email' : 'said-no' };
       }
+    }
+    // A service mail to an address that bounced for good since it was queued (a signed notice, or the relay refusing the
+    // mailbox) is not sent: it would only bounce again. A delivery report read from a mailbox never puts one there.
+    if (envelope.mailClass === 'service' && (await marketing.consent.stop.hardBounced(envelope.to.trim().toLowerCase()))) {
+      if (payload.report !== undefined && deps.onGiveUp !== undefined) await deps.onGiveUp(payload.report, new StoppedAtDeliveryError('hard-bounce', HARD_BOUNCED_SENTENCE)).catch(() => undefined);
+      ctx.progress(100, { step: 'skipped' });
+      return { templateKey: payload.templateKey, locale: payload.locale, skipped: 'hard-bounce' };
     }
     // Bytes are read HERE, never at enqueue: the queue row carries
     // ids, the message carries content, and a file trashed in between fails

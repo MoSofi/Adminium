@@ -111,7 +111,7 @@ import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
-import { configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
+import { checkSmtpHost, configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
 import { configureTrialMail, onEmailCapReached } from './email/trial-relay.js';
@@ -152,6 +152,7 @@ import { formsPackageVouched } from './forms/vouched.js';
 import { createFormsFiles, formsTablesOn } from './forms/files.js';
 import { createSurveyInvitations } from './forms/invitation.js';
 import { createPublicUploads } from './public-uploads/store.js';
+import { createClamavScanner } from './files/clamav.js';
 import { createColumnUploads } from './public-uploads/columns.js';
 import { rowNamingFile } from './files/row-naming.js';
 import { tellUploadsRefused } from './public-uploads/notices.js';
@@ -1592,9 +1593,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * attached by the answer that names them, removed with it. The owner is
    * told, once an hour, when the store is full or one address sent its day's.
    */
+  // The owner's malware scanner, when one is set up in Settings → Storage: strangers' files are handed to it (`files/clamav.ts`).
+  const fileScanner = createClamavScanner({
+    meta,
+    checkHost: (host) => checkSmtpHost(host),
+    manageGrant: PERMISSIONS.storageManage,
+    allowed: () => app.trialPolicy.allows('fileScanner').allowed,
+    strictNetwork: manager.networkPolicy === 'strict',
+    hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) },
+    logger: app.log,
+  });
   const publicUploads = createPublicUploads({
     meta,
     storage,
+    scanner: fileScanner,
     secret: env.ADMINIUM_SECRET,
     tell: (trip, values, at) => tellUploadsRefused({ meta, hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) } }, trip, values, at),
     log: app.log,
@@ -2311,6 +2323,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const mailFiles = createMailFiles({
     meta,
     storage,
+    scanner: fileScanner,
     rowNaming: rowNamingFile({ data: (connectionId) => manager.data(connectionId), viewFor: (connectionId) => publicViews.viewFor(connectionId) }),
     log: app.log,
   });
@@ -3551,6 +3564,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           storageCrypto,
           destinations: destinationResolver,
           enqueue: (input) => jobs.enqueue(input),
+          scanner: { scanner: fileScanner, checkHost: (host) => checkSmtpHost(host), strictNetwork: manager.networkPolicy === 'strict' },
         }),
       );
       // Studio → Payments. Its own three keys; setup changes are for a

@@ -1261,7 +1261,8 @@
     "undeliveredTitle": "Votre réponse sur {code} n’a pas atteint le client",
     "suppressedBody": "Elle n’a pas été envoyée : l’adresse figure sur la liste des adresses à ne pas contacter. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
     "bouncedBody": "Le serveur de messagerie du client l’a renvoyée. Le ticket est rouvert. Vérifiez l’adresse ou joignez le client par un autre moyen.",
-    "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse."
+    "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse.",
+    "hardBouncedBody": "Elle n’a pas été envoyée : un e-mail précédent à cette adresse est revenu définitivement. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen."
   },
   "deskMail": {
     "confirm": {
@@ -1272,5 +1273,9 @@
       "subject": "Un nouveau lien vers votre demande {code}",
       "body": "Bonjour,\n\nVoici un nouveau lien vers votre demande {code} auprès de {business} :\n\n{link}\n\nIl fonctionne pendant 30 jours. Les liens envoyés auparavant ne l’ouvrent plus. Si vous n’avez pas demandé de nouveau lien, vous pouvez ignorer cet e-mail.\n\n{business}"
     }
+  },
+  "scanner": {
+    "downTitle": "Des fichiers sont conservés sans analyse antivirus",
+    "downBody": "L’antivirus configuré dans Stockage n’a pas répondu : les fichiers que l’on vous envoie sont donc conservés comme non analysés, en téléchargement seulement, jamais affichés. Ouvrez Stockage pour voir pourquoi et le tester."
   }
 }

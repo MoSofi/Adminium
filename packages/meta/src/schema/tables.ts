@@ -367,6 +367,9 @@ export interface AdminiumFilesTable {
   entityConnectionId: Id | null;
   entityTable: string | null;
   entityId: string | null;
+  // ── wave 0182 ─────────────────────────────────────────────────────────────
+  /** What the owner's malware scanner said of a stranger's file: `clean`, `not-scanned`, or null (no scanner, or not a stranger's). */
+  scan: string | null;
 }
 
 /** Where bytes may be written. */

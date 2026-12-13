@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Settings → Storage → File scanning, through the whole server: set up,
+ * tested, removed and audited on an ordinary server; refused on a trial, where
+ * one saved before is never dialled; under the hosted profile's strict network
+ * a socket on its own machine is refused.
+ */
+import { auditRepo, settingsRepo } from '@adminium/meta';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { FAKE_CLAMD_VERSION, startFakeClamd, type FakeClamd } from './clamd-fake.js';
+import { HOSTED, makeFixture, offBy, ORDINARY, serveProfile, TRIAL, type Fixture } from './profile-server.helpers.js';
+
+describe('the malware scanner in Settings', () => {
+  let fixture: Fixture;
+  let fake: FakeClamd;
+
+  beforeAll(async () => {
+    fixture = await makeFixture('file-scanner-');
+  });
+  afterAll(async () => {
+    await fixture?.remove();
+  });
+  beforeEach(async () => {
+    fake = await startFakeClamd();
+  });
+  afterEach(async () => {
+    await fake.close();
+  });
+
+  it('on an ordinary server: a scanner is set up, tested and removed, and each is audited', async () => {
+    const server = await serveProfile(ORDINARY, { fixture });
+    try {
+      const off = await server.api('GET', '/api/v1/storage/scanner');
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+      expect(off.body['data']).toMatchObject({ setting: null, timeoutSeconds: 30, allowed: true, health: { state: 'off' }, toldAt: null });
+
+      // A draft tested before it is saved, and nothing saved by it.
+      const draft = await server.api('POST', '/api/v1/storage/scanner/test', { setting: { via: 'socket', path: fake.path } });
+      expect(draft.body['data']).toEqual({ ok: true, version: FAKE_CLAMD_VERSION, detects: true, reason: null });
+      expect(await settingsRepo(server.meta).get('files.scanner')).toBeNull();
+
+      expect((await server.api('PUT', '/api/v1/storage/scanner', { setting: { via: 'socket', path: 'clamd.sock' } })).status).toBe(422);
+      const saved = await server.api('PUT', '/api/v1/storage/scanner', { setting: { via: 'socket', path: fake.path }, timeoutSeconds: 20 });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      expect(saved.body['data']).toMatchObject({ setting: { via: 'socket', path: fake.path }, timeoutSeconds: 20, health: { state: 'ok', version: FAKE_CLAMD_VERSION } });
+
+      fake.mode = 'down';
+      const down = await server.api('POST', '/api/v1/storage/scanner/test', {});
+      expect(down.status).toBe(200);
+      expect(down.body['data']).toMatchObject({ ok: false, detects: null, reason: 'closed' });
+      expect((await server.api('GET', '/api/v1/storage/scanner')).body['data']).toMatchObject({ health: { state: 'down', reason: 'closed' } });
+
+      const removed = await server.api('DELETE', '/api/v1/storage/scanner');
+      expect(removed.body['data']).toMatchObject({ setting: null, health: { state: 'off' } });
+
+      const actions = (await auditRepo(server.meta).list({ limit: 50 })).map((one) => one.action).filter((action) => action.startsWith('storage.scanner'));
+      expect(actions.sort()).toEqual(['storage.scanner.remove', 'storage.scanner.set', 'storage.scanner.test', 'storage.scanner.test'].sort());
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('on a trial: no scanner is set up or tested, and one saved before is never dialled', async () => {
+    const server = await serveProfile(TRIAL, {
+      fixture,
+      before: async (store) => settingsRepo(store).set('files.scanner', { via: 'socket', path: fake.path }, { updatedBy: null }),
+    });
+    try {
+      const shown = await server.api('GET', '/api/v1/storage/scanner');
+      expect(shown.status, JSON.stringify(shown.body)).toBe(200);
+      expect(shown.body['data']).toMatchObject({ allowed: false, health: { state: 'off' } });
+      const save = await server.api('PUT', '/api/v1/storage/scanner', { setting: { via: 'socket', path: fake.path } });
+      expect(save.status).toBe(403);
+      expect(save.body).toMatchObject(offBy('fileScanner'));
+      const test = await server.api('POST', '/api/v1/storage/scanner/test', {});
+      expect(test.status).toBe(403);
+      expect(test.body).toMatchObject(offBy('fileScanner'));
+      expect(fake.commands).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('hosted: a scanner is named by a host, never a socket on the machine', async () => {
+    const server = await serveProfile(HOSTED, { fixture });
+    try {
+      const shown = await server.api('GET', '/api/v1/storage/scanner');
+      expect(shown.body['data']).toMatchObject({ allowed: true, socketAllowed: false });
+      const socket = await server.api('PUT', '/api/v1/storage/scanner', { setting: { via: 'socket', path: fake.path } });
+      expect(socket.status).toBe(422);
+      expect(fake.commands).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
+});

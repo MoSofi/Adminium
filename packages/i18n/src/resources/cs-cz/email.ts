@@ -1271,7 +1271,8 @@ export default {
     "undeliveredTitle": "Vaše odpověď k {code} se k zákazníkovi nedostala",
     "suppressedBody": "Nebyla odeslána: adresa je na seznamu adres, kterým se nepíše. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
     "bouncedBody": "Poštovní server zákazníka ji vrátil. Požadavek je znovu otevřený. Ověřte adresu, nebo zákazníka kontaktujte jinak.",
-    "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď."
+    "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď.",
+    "hardBouncedBody": "Nebyla odeslána: dřívější e-mail na tuto adresu se natrvalo vrátil. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou."
   },
   "deskMail": {
     "confirm": {
@@ -1282,5 +1283,9 @@ export default {
       "subject": "Nový odkaz na váš požadavek {code}",
       "body": "Dobrý den,\n\nposíláme nový odkaz na váš požadavek {code} pro {business}:\n\n{link}\n\nFunguje 30 dní. Dříve zaslané odkazy už požadavek neotevřou. Pokud jste o nový odkaz nežádali, můžete tento e-mail ignorovat.\n\n{business}"
     }
+  },
+  "scanner": {
+    "downTitle": "Soubory se ukládají bez kontroly malwaru",
+    "downBody": "Skener malwaru nastavený v Úložišti neodpověděl, takže se soubory, které lidé posílají, ukládají jako nezkontrolované: jen ke stažení, nikdy se nezobrazí. Otevřete Úložiště, zjistěte proč a otestujte ho."
   }
 } as const;

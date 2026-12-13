@@ -31,6 +31,7 @@ for it. The `question` names what was refused:
 | `paymentProviders` | Connecting a payment service | `trial-mode` |
 | `marketingCampaigns` | Sending a marketing campaign | `trial-mode` |
 | `liftMailHold` | Taking today's bounce or spam report off the do-not-email list | `trial-mode` |
+| `fileScanner` | Setting up or testing a malware scanner for the files people send | `trial-mode` |
 | `aiBaseUrl` | An AI address of the person's own, typed, tested or saved | `trial-mode`, `operator-ai-only` |
 | `customAiProviders` | The OpenAI-compatible and Ollama providers, and Adminium's managed AI | `trial-mode`, `operator-ai-only` |
 | `customerScreensOnOperatorAi` | A customer side, Start with an app or pictures on an app with public screens, in a session on the AI that comes with the installation | `operator-ai-scope` |

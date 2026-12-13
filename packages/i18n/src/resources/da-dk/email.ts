@@ -1271,7 +1271,8 @@ export default {
     "undeliveredTitle": "Dit svar på {code} nåede ikke frem til kunden",
     "suppressedBody": "Det blev ikke sendt: Adressen står på listen over adresser, der ikke må mailes til. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
     "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
-    "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar."
+    "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar.",
+    "hardBouncedBody": "Det blev ikke sendt: Tidligere mail til denne adresse kom endegyldigt retur. Sagen er åben igen. Tjek adressen med kunden på en anden måde."
   },
   "deskMail": {
     "confirm": {
@@ -1282,5 +1283,9 @@ export default {
       "subject": "Et nyt link til din henvendelse {code}",
       "body": "Hej\n\nHer er et nyt link til din henvendelse {code} hos {business}:\n\n{link}\n\nDet virker i 30 dage. Links, du har fået tidligere, åbner den ikke længere. Hvis du ikke har bedt om et nyt link, kan du se bort fra denne e-mail.\n\n{business}"
     }
+  },
+  "scanner": {
+    "downTitle": "Filer gemmes uden malwarescanning",
+    "downBody": "Malwarescanneren, der er sat op under Lagring, svarede ikke, så filer, som folk sender, gemmes som ikke scannet: kun til download, vises aldrig. Åbn Lagring for at se hvorfor og teste den."
   }
 } as const;

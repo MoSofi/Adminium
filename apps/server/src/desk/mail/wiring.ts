@@ -78,10 +78,14 @@ export interface DeskMailWiring {
   noticed(messageId: string, event: deskCore.DeskDeliveryEvent, reason: string, at: number): Promise<boolean>;
 }
 
-/** What a mail job's give-up says of a desk reply: refused for good is a bounce, stopped at the hand-over is suppressed. */
+/**
+ * What a mail job's give-up says of a desk reply: refused for good is a
+ * bounce; stopped at the hand-over by the do-not-email list, or by an earlier
+ * hard bounce, is suppressed.
+ */
 export function deskDeliveryOfError(error: unknown): { event: deskCore.DeskDeliveryEvent; reason: string } {
   if (error instanceof PermanentlyRefusedError) return { event: 'bounced', reason: /^\d{3}$/.test(String(error.refusal.code)) ? String(error.refusal.code) : 'refused' };
-  if (error instanceof StoppedAtDeliveryError) return error.why === 'do-not-email' ? { event: 'suppressed', reason: 'do-not-email' } : { event: 'failed', reason: error.why };
+  if (error instanceof StoppedAtDeliveryError) return error.why === 'do-not-email' || error.why === 'hard-bounce' ? { event: 'suppressed', reason: error.why } : { event: 'failed', reason: error.why };
   return { event: 'failed', reason: 'gave-up' };
 }
 

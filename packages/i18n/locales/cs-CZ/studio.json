@@ -3287,7 +3287,56 @@
       "unreachable": "Test se nepodařilo spustit"
     },
     "title": "Úložiště",
-    "usedBytes": "{size} využito"
+    "usedBytes": "{size} využito",
+    "scanner": {
+      "failure": {
+        "refused": "Nic tam nenaslouchá. Zkontrolujte, že clamd běží a naslouchá na tomto hostiteli a portu.",
+        "noSocket": "Na této cestě není žádný socket, nebo ho Adminium nesmí otevřít. Zkontrolujte LocalSocket v clamd.conf a kdo ho smí číst.",
+        "timeout": "Neodpověděl včas.",
+        "tooBig": "Soubor byl větší, než clamd přijímá (StreamMaxLength v clamd.conf).",
+        "closed": "Zavřel spojení bez odpovědi.",
+        "notClamd": "To, co tam odpovědělo, není clamd.",
+        "networkPolicy": "Tato instalace nesmí volat tohoto hostitele.",
+        "error": "clamd odpověděl chybou. Jeho vlastní protokol říká proč."
+      },
+      "state": {
+        "ok": "Odpovídá",
+        "down": "Neodpovídá",
+        "off": "Nenastaveno"
+      },
+      "check": {
+        "okTitle": "Funguje to",
+        "okBody": "{version} našel standardní testovací soubor, jak má.",
+        "missedTitle": "Odpovídá, ale nic nenašel",
+        "missedBody": "Nenašel standardní testovací soubor, který má najít každý skener. Zkontrolujte, že má načtené a aktuální signatury (freshclam).",
+        "downTitle": "Neodpověděl",
+        "none": "Žádný skener není nastaven."
+      },
+      "offByOperator": "Provozovatel pro tuto instalaci vypnul skener malwaru.",
+      "title": "Kontrola souborů",
+      "subtitle": "Soubory, které lidé posílají (soubor z formuláře, soubor hosta pro aplikaci, příloha e-mailu), se před uložením předají vašemu ClamAV. Co najde, se neuloží. Dokud neodpovídá, ukládají se soubory jako nezkontrolované: jen ke stažení, nikdy se nezobrazí.",
+      "unscannedTitle": "Soubory se ukládají bez kontroly",
+      "unscannedBody": "Od {at} skener neodpovídá. Soubory uložené mezitím jsou jen ke stažení. Otestujte ho, jakmile znovu poběží.",
+      "none": "Žádný nenastaven: soubory se uloží po kontrole typu a nic víc.",
+      "setUp": "Nastavit skener",
+      "change": "Změnit",
+      "test": "Otestovat",
+      "remove": "Přestat kontrolovat",
+      "field": {
+        "via": "Kde clamd naslouchá",
+        "path": "Socket",
+        "pathHelper": "LocalSocket v clamd.conf.",
+        "host": "Hostitel",
+        "port": "Port",
+        "timeout": "Kolik sekund smí soubor trvat",
+        "timeoutHelper": "Potom se soubor uloží jako nezkontrolovaný. Od 5 do 300."
+      },
+      "via": {
+        "socket": "Socket na tomto serveru",
+        "host": "Hostitel a port"
+      },
+      "save": "Uložit"
+    }
   },
   "tables": {
     "emptyBody": "Tato databáze zatím nemá žádné tabulky. Přesto můžete pokračovat — jakmile tabulky vytvoříte, načtěte je pomocí „Znovu introspektovat“ u tohoto připojení.",

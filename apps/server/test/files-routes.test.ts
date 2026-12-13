@@ -544,6 +544,20 @@ describe('files routes', () => {
       expect(res.headers['content-security-policy']).toBe('sandbox');
     });
 
+    it("serves a file the owner's malware scanner could not answer for as bytes to save, EVEN with ?inline=1", async () => {
+      const uploaded = await upload(t.users.editor, PDF, { filename: 'quote.pdf', connectionId: connId, table, recordId: '1043' });
+      expect(uploaded.statusCode).toBe(201);
+      const id = String(uploaded.json().data.id);
+      await filesRepo(t.meta).setScan(id, 'not-scanned');
+      const res = await t.app.inject({ method: 'GET', url: `/api/v1/files/${id}/content?inline=1`, headers: asUser(t.users.editor) });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-disposition']).toContain('attachment');
+      expect(res.headers['content-type']).toBe('application/octet-stream');
+      await filesRepo(t.meta).setScan(id, 'clean');
+      const clean = await t.app.inject({ method: 'GET', url: `/api/v1/files/${id}/content?inline=1`, headers: asUser(t.users.editor) });
+      expect(clean.headers['content-disposition']).toContain('inline');
+    });
+
     it('serves SVG as an attachment EVEN with ?inline=1', async () => {
       const uploaded = await upload(t.users.editor, SVG, {
         filename: 'logo.svg',

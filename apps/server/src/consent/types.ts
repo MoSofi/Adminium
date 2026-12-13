@@ -201,6 +201,13 @@ export interface ConsentService {
     remove(id: string): Promise<StopRemoveResult>;
     has(address: string): Promise<boolean>;
     /**
+     * Whether the address is on the list because mail to it bounced for good:
+     * a mail service's signed notice or this server's own relay refusing the
+     * mailbox (`email/refused.ts`). Only these stop service mail too; a
+     * delivery report in a mailbox never puts an address here.
+     */
+    hardBounced(address: string): Promise<boolean>;
+    /**
      * Which of these addresses are on the list, as `normaliseAddress` spells them.
      * Anything that is not an e-mail address is reported as not stopped, so a
      * phone must never be asked about here: its list is `sms/consent/`.

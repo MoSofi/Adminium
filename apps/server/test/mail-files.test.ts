@@ -169,6 +169,9 @@ for (const engine of META_ENGINES) {
         ['checked.png', 'waiting', null, 'clean', true],
       ]);
       expect(taken.files[0]!.scanName).toBe('Eicar-Test-Signature');
+      // The file itself carries the word too, so every door that serves it keeps the unchecked one a download.
+      const marks = await meta.db.selectFrom('adminium_files').select(['id', 'scan']).where('id', 'in', [taken.files[1]!.fileId!, taken.files[2]!.fileId!]).execute();
+      expect(Object.fromEntries(marks.map((one) => [one.id, one.scan]))).toEqual({ [taken.files[1]!.fileId!]: 'not-scanned', [taken.files[2]!.fileId!]: 'clean' });
       // A scanner that throws is one that could not answer.
       mailFiles = make({ scanner: { configured: async () => true, scan: async () => Promise.reject(new Error('socket closed')) } });
       expect((await take([{ name: 'late.png', type: 'image/png', bytes: png({ fill: 30 }).bytes }], 'ine_2')).taken.files[0]).toMatchObject({ scan: 'not-scanned', preview: false });

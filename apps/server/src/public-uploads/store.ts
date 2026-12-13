@@ -58,6 +58,14 @@
  * their row ({@link PublicUploads.removeOwned}) or with what they were taken
  * for ({@link PublicUploads.removeBound}).
  *
+ * ─── SCANNING ──────────────────────────────────────────────────────────────
+ * When the owner set up a malware scanner (`files/clamav.ts`), a file kept is
+ * handed to it, read back from where it is kept, before its row is written:
+ * what it finds is removed at once and refused (`found`); a scanner that
+ * could not answer leaves it kept as "not scanned" on its file
+ * (`files.scan`), handed back as a download only, never shown; "clean" is
+ * kept as such. No scanner, no mark: the type check alone, as before.
+ *
  * Never served to the public: staff open one through the grant of the row
  * that owns it (`routes/forms-files/`).
  */
@@ -69,6 +77,7 @@ import { filesRepo, publicUploadsRepo, settingsRepo, type MetaDb, type PublicUpl
 import { rateAddress } from '../public-api/limiter.js';
 import { SpoolTooLargeError } from '../files/spool.js';
 import { SvgNotKeptError, UnsupportedFileTypeError, type FileStore } from '../files/store.js';
+import { scanState, type FileScanner } from '../files/scanner.js';
 import type { SniffTypeKey } from '../files/sniff.js';
 import type { UploadTrip, UploadTripValues } from './notices.js';
 
@@ -119,7 +128,10 @@ export const UPLOAD_DAY_MS = 24 * 3_600_000;
 export const UPLOAD_NAME_MAX = 255;
 
 /** Why a file was not taken. */
-export type UploadRefusal = 'too-big' | 'kind' | 'quota' | 'cap';
+export type UploadRefusal = 'too-big' | 'kind' | 'quota' | 'cap' | 'found';
+
+/** The status each refusal is answered with, at every door a stranger uploads through. */
+export const UPLOAD_REFUSAL_STATUS: Readonly<Record<UploadRefusal, number>> = { 'too-big': 413, kind: 415, quota: 507, cap: 429, found: 422 };
 
 /** A file taken, as its stranger is told it. */
 export interface TakenUpload {
@@ -155,6 +167,8 @@ export interface PublicUploadsDeps {
   /** The owner is told uploads are refused (once an hour each; see `notices.ts`). */
   tell?: ((trip: UploadTrip, values: UploadTripValues, at: number) => Promise<unknown>) | undefined;
   log?: { warn: (fields: Record<string, unknown>, message: string) => void } | undefined;
+  /** The owner's malware scanner, when one is set up (see SCANNING above). */
+  scanner?: FileScanner | undefined;
   now?: () => number;
 }
 
@@ -307,6 +321,23 @@ export function createPublicUploads(deps: PublicUploadsDeps) {
       if (over !== null) {
         await drop();
         return over;
+      }
+      if (deps.scanner !== undefined) {
+        const kept = stored;
+        const scanned = await scanState(deps.scanner, { open: async () => (await storage.open(kept)).stream, name });
+        if (scanned.state === 'found') {
+          await drop();
+          deps.log?.warn({ found: scanned.name, kind }, 'public uploads: the malware scanner found something in a file, which was not kept');
+          return { ok: false, code: 'found' };
+        }
+        if (scanned.state === 'clean' || scanned.state === 'not-scanned') {
+          try {
+            await files.setScan(kept.id, scanned.state);
+          } catch (error) {
+            await drop();
+            throw error;
+          }
+        }
       }
       const id = randomBytes(24).toString('base64url');
       try {
