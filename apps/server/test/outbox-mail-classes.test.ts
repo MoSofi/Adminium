@@ -25,7 +25,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { walkRule, type RunOutcome } from '../src/automations/runner.js';
 import { createConsentService } from '../src/consent/index.js';
-import { createMarketingMail, type MarketingMail } from '../src/email/marketing.js';
+import { createMarketingMail, HARD_BOUNCED_SENTENCE, type MarketingMail } from '../src/email/marketing.js';
 import { createDkimKeys, createTxtLookup } from '../src/email/sender/index.js';
 import type { EmailTransport, OutboundEmail } from '../src/email/types.js';
 import { TEST_SECRET } from './helpers.js';
@@ -157,7 +157,9 @@ for (const [dialect, reachable] of LEGS) {
       s = await wholeServer(dialect, shop({ classed: false }), { smtp: true, compose: { marketingSeams: { lookup: createTxtLookup({ resolve: async () => [] }), postalAddress: async () => null } } });
       await s.rows(`INSERT INTO shop_settings (id, name) VALUES (1, 'Meridian')`);
       await s.rows(`INSERT INTO shop_customers (id, email, name) VALUES (1, 'stopped@harbour.dev', 'Sam Stopped')`);
+      await s.rows(`INSERT INTO shop_customers (id, email, name) VALUES (2, 'gone@harbour.dev', 'Gil Gone')`);
       await createConsentService({ meta: s.meta, secret: TEST_SECRET }).stop.add({ address: 'stopped@harbour.dev', reason: 'link' });
+      await createConsentService({ meta: s.meta, secret: TEST_SECRET }).stop.add({ address: 'gone@harbour.dev', reason: 'bounce', origin: 'smtp.harbour.dev' });
       await s.emails();
     }, 180_000);
     afterAll(async () => {
@@ -172,6 +174,13 @@ for (const [dialect, reachable] of LEGS) {
       expect(mail[0]).toMatchObject({ to: 'stopped@harbour.dev', subject: 'Your receipt: Desk lamp', mailClass: 'service' });
       expect(mail[0]!.headers).toBeUndefined();
       expect(await s.rows(`SELECT status, error FROM shop_messages`)).toEqual([{ status: 'sent', error: null }]);
+    });
+
+    it('skips its receipt to an address whose mail bounced for good, and says so on the row', async () => {
+      expect(said(await s.make('owner', 'orders', { id: 2, customer_id: 2, item: 'Desk fan' }))).toBe('ok');
+      await s.app.outboxSender.sendApp('shop', Date.now());
+      expect((await s.emails()).filter((one) => one.to === 'gone@harbour.dev')).toEqual([]);
+      expect(await s.rows(`SELECT status, error FROM shop_messages WHERE order_id = 2`)).toEqual([{ status: 'skipped', error: HARD_BOUNCED_SENTENCE }]);
     });
 
     it('its rule’s mail to the record’s own address (no class) goes to that address as well', async () => {

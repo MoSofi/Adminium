@@ -187,6 +187,7 @@ import {
   marketingRefusalSentence,
   marketingSkipSentence,
   saidNoSentence,
+  HARD_BOUNCED_SENTENCE,
   STOPPED_FOR_PURPOSE_SENTENCE,
   type MarketingMail,
 } from '../email/marketing.js';
@@ -1768,6 +1769,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     let marketingBasis: 'consent' | 'existing-customers' | null = null;
     let marketingPerson: { connectionId: string; table: string; key: string } | null = null;
     let objection: { purpose: NonNullable<typeof purpose>; person: { connectionId: string; table: string; key: string } | null } | undefined;
+    // A proven hard bounce (a signed notice, or the relay refusing the mailbox) stops service mail too, a receipt
+    // included: nobody can put an address there by typing it in, and every mail more hurts the sender's name.
+    if (mailClass === 'service' && (await marketing().consent.stop.hardBounced(found.trim()))) return { status: 'skipped', error: HARD_BOUNCED_SENTENCE };
     if (mailClass === 'service' && purpose !== null) {
       const person = surveyPerson ?? (await recipientPerson(ctx, box, row, found, addressed))?.ref ?? null;
       const standing = await marketing().consent.stateFor({ person, address: found.trim() }, purpose);

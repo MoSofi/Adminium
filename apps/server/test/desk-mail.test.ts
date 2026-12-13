@@ -182,6 +182,18 @@ for (const [dialect, available] of LEGS) {
         expect((await s.rows(`SELECT COUNT(*) AS n FROM ${real('ticket_events')} WHERE ticket_id = '${String(id)}'`))[0]!['n']).toBe(dialect === 'postgres' ? '2' : 2);
       });
 
+      it('a reply not sent because the address bounced for good before: open again, and the notice says why', async () => {
+        const agent = await insert('agents', { user_id: s.ids['ana'], name: 'Ana', active: 1 });
+        const id = await ticket({ assignee_id: String(agent) });
+        const latest = await message(id, { delivery: 'queued' });
+        const report = { app: 'helpdesk', connectionId: s.connectionId, table: s.t('ticket_messages'), pk: { id: latest.id } };
+        expect(await mail.reported(report, 'suppressed', 'hard-bounce', T0)).toBe(true);
+        expect((await one('ticket_messages', latest.id))['delivery']).toBe('suppressed');
+        expect((await one('tickets', id))['state']).toBe('open');
+        const told = (await notificationsRepo(s.meta).listForUser(s.ids['ana']!)).filter((row) => row.kind === 'desk.reply-undelivered');
+        expect(told.map((row) => row.body)).toContain('It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way.');
+      });
+
       it('an older reply is only marked: a newer one went since', async () => {
         const id = await ticket();
         const older = await message(id, { created_at: time(T0 - 120_000) });
@@ -199,6 +211,7 @@ for (const [dialect, available] of LEGS) {
         expect(stopped).toEqual({ event: 'suppressed', reason: 'do-not-email' });
         expect(deskDeliveryOfError(new PermanentlyRefusedError({ code: 550, response: '550 no' } as never)).event).toBe('bounced');
         expect(deskDeliveryOfError(new Error('timeout'))).toEqual({ event: 'failed', reason: 'gave-up' });
+        expect(deskDeliveryOfError(new StoppedAtDeliveryError('hard-bounce', 'bounced before'))).toEqual({ event: 'suppressed', reason: 'hard-bounce' });
         await mail.reported({ app: 'helpdesk', connectionId: s.connectionId, table: s.t('ticket_messages'), pk: { id: sent.id } }, stopped.event, stopped.reason, T0);
         expect((await one('ticket_messages', sent.id))['delivery']).toBe('suppressed');
         expect(await mail.reported({ app: 'helpdesk', connectionId: s.connectionId, table: s.t('tickets'), pk: { id } }, 'failed', 'gave-up', T0)).toBe(false);

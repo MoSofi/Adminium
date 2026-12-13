@@ -27,7 +27,7 @@ import { AddressKeysLockedError, createConsentService, looksLikeAddress } from '
 import { encryptSecret } from '../src/config/secrets.js';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { emailSecretKey } from '../src/email/config.js';
-import { createMarketingMail, marketingSkipSentence, type MarketingMail } from '../src/email/marketing.js';
+import { createMarketingMail, HARD_BOUNCED_SENTENCE, marketingSkipSentence, type MarketingMail } from '../src/email/marketing.js';
 import { emailEnvelopeKey, enqueueEmail, resetEmailRuntime } from '../src/email/send.js';
 import { createDkimKeys, createTxtLookup } from '../src/email/sender/index.js';
 import type { EmailTransport, OutboundEmail } from '../src/email/types.js';
@@ -36,7 +36,7 @@ import { permanentRefusal } from '../src/email/refused.js';
 import { readUnsubscribeTokenWith } from '../src/email/unsubscribe-token.js';
 import { campaignMarketingChecks } from '../src/jobs/email-campaign-checks.js';
 import { registerEmailCampaignRunHandler, withCampaignGiveUp } from '../src/jobs/email-campaign-run.js';
-import { PermanentlyRefusedError, registerEmailSendHandler } from '../src/jobs/email-send.js';
+import { PermanentlyRefusedError, registerEmailSendHandler, StoppedAtDeliveryError } from '../src/jobs/email-send.js';
 import { withMarketingChecks } from '../src/jobs/register.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
 import { JobWorker } from '../src/jobs/worker.js';
@@ -382,6 +382,27 @@ for (const engine of META_ENGINES) {
         expect(String((gaveUp[0]!.error as Error).message)).toBe('Not sent: on the do-not-email list (marketing mail)');
         const done = await meta.db.selectFrom('adminium_jobs').select(['status', 'lastError']).where('kind', '=', 'email.send').execute();
         expect(done.map((job) => job.status)).toEqual(['succeeded', 'succeeded']);
+      });
+
+      it('stops a service mail at the hand-over once its address bounced for good, and tells its row; mail to staff still goes', async () => {
+        await queue('moved-on@cobaltlegal.dev', 'service');
+        await queue('moved-on@cobaltlegal.dev', undefined);
+        // A signed notice, or this server's relay refusing the mailbox, since the mail was queued.
+        await kit.consent.stop.add({ address: 'moved-on@cobaltlegal.dev', reason: 'bounce', origin: 'smtp.cobaltlegal.dev' });
+        await drain(worker);
+        expect(sink.messages).toHaveLength(1);
+        expect(gaveUp).toHaveLength(1);
+        expect(gaveUp[0]!.error).toBeInstanceOf(StoppedAtDeliveryError);
+        expect((gaveUp[0]!.error as StoppedAtDeliveryError).why).toBe('hard-bounce');
+        expect((gaveUp[0]!.error as Error).message).toBe(HARD_BOUNCED_SENTENCE);
+      });
+
+      it('sends a service mail to an address stopped for any other reason', async () => {
+        await queue('opted-out@cobaltlegal.dev', 'service');
+        await kit.consent.stop.add({ address: 'opted-out@cobaltlegal.dev', reason: 'link' });
+        await drain(worker);
+        expect(sink.messages).toHaveLength(1);
+        expect(gaveUp).toEqual([]);
       });
 
       it('asks the person’s answer for the mail’s purpose again at the hand-over: a "no" since it was queued stops it, another purpose’s does not', async () => {

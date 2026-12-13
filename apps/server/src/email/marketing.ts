@@ -210,6 +210,9 @@ export function saidNoSentence(purpose: ConsentPurpose): string {
  */
 export const STOPPED_FOR_PURPOSE_SENTENCE = 'Not sent: on the do-not-email list';
 
+/** The sentence a service mail skipped for a proven hard bounce writes (the outbox's `error`, a desk reply's notice). */
+export const HARD_BOUNCED_SENTENCE = 'Not sent: mail to this address bounced for good';
+
 /** The kind of the notice a refused marketing send tells the e-mail managers. */
 export const MARKETING_REFUSED_NOTICE_KIND = 'email.marketing-refused';
 

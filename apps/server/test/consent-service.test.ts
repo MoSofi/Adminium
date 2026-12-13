@@ -109,6 +109,13 @@ describe.each(META_ENGINES)('the consent door — $name', (engine) => {
     expect(await service.stop.remove(plain.id)).toBe('removed');
     expect(await service.stop.remove(plain.id)).toBe('missing');
     expect(await service.stop.has('back@shop.example')).toBe(false);
+    // Only a bounce entry says the mail bounced for good; any other reason is an objection, and a bounce that comes off is gone.
+    const { entry: bounced } = await service.stop.add({ address: 'Moved@Shop.example', reason: 'bounce', origin: 'smtp.shop.example' });
+    expect(await service.stop.hardBounced('moved@shop.example')).toBe(true);
+    expect(await service.stop.hardBounced('gone@shop.example')).toBe(false);
+    expect(await service.stop.hardBounced('nobody@shop.example')).toBe(false);
+    expect(await service.stop.remove(bounced.id)).toBe('removed');
+    expect(await service.stop.hardBounced('moved@shop.example')).toBe(false);
   });
 
   it.runIf(engine.available)('keeps every entry matching through a change of the secret, an erased one included', async () => {
