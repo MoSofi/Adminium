@@ -2931,10 +2931,38 @@
         "title": "Microsoft 365 modifie la connexion par mot de passe pour l’e-mail",
         "body": "Ce serveur se connecte à Microsoft 365 avec un mot de passe pour envoyer des e-mails. Microsoft prévoit de désactiver cette méthode par défaut fin décembre 2026 et n’a pas encore précisé le jour exact. Une fois désactivée, Adminium n’enverra plus d’e-mails, y compris les réinitialisations de mot de passe et les reçus.",
         "options": "Ce que vous pouvez faire dès aujourd’hui : votre administrateur Microsoft 365 peut laisser SMTP AUTH activé pour cette boîte aux lettres pour le moment, ou vous pouvez passer à un autre relais de messagerie dans les champs ci-dessous. Microsoft indique qu’il annoncera une date de retrait définitive au second semestre 2027.",
-        "guide": "Comment s’y préparer"
+        "guide": "Comment s’y préparer",
+        "signIn": "Connectez-vous avec Microsoft pour continuer à envoyer : les e-mails partent alors sans mot de passe, et ce changement ne les concerne pas."
       },
       "mailboxes": "Ceci sert à l’envoi. Le courrier entrant est lu depuis une boîte aux lettres.",
-      "mailboxesLink": "Boîtes aux lettres"
+      "mailboxesLink": "Boîtes aux lettres",
+      "signIn": {
+        "missingPermission": "L’autorisation d’envoyer des e-mails n’a pas été accordée. Reconnectez-vous en laissant toutes les cases cochées.",
+        "declined": "La connexion a été annulée. Les e-mails partent comme avant.",
+        "appRefused": "Le fournisseur a refusé votre application. Vérifiez son ID client et son secret dans Boîtes aux lettres.",
+        "expired": "La connexion a pris plus de 10 minutes. Recommencez.",
+        "failed": "La connexion n’a pas pu aboutir. Réessayez.",
+        "noApp": "Enregistrez d’abord votre application {name} dans Boîtes aux lettres. L’envoi utilise la même.",
+        "noCallback": "L’adresse publique de ce serveur ne peut pas recevoir la réponse de {name}. Boîtes aux lettres indique ce qu’il faut.",
+        "networkOff": "Les fonctions réseau sont désactivées sur ce serveur : il ne peut pas joindre {name}.",
+        "startFailed": "La connexion n’a pas pu démarrer. Réessayez.",
+        "again": "Se reconnecter",
+        "with": "Se connecter avec {name}",
+        "heading": "Se connecter au lieu d’un mot de passe",
+        "body": "Microsoft 365 et Gmail peuvent envoyer les e-mails de ce serveur via une connexion qui ne peut qu’envoyer. Aucun mot de passe n’est conservé, et la fin de l’envoi par mot de passe chez Microsoft ne la concerne pas.",
+        "appSaved": "Vous avez déjà enregistré une application {name} pour vos boîtes aux lettres. L’envoi peut utiliser la même.",
+        "sendsAs": "Les e-mails partent en tant que {account}, connecté avec {name}",
+        "sendsAsBody": "La connexion ne peut qu’envoyer des e-mails. Aucun mot de passe n’est conservé. Enregistrer un mot de passe ci-dessous la remplace.",
+        "ends": "{name} met fin à cette connexion de lui-même le {at}. Reconnectez-vous avant.",
+        "stoppedTitle": "Les e-mails de ce serveur ne partent pas",
+        "stoppedBody": "La connexion de {account} a pris fin ou a été refusée. Les e-mails qui n’ont pas pu partir sont réessayés pendant un moment. Reconnectez-vous en tant que {account}.",
+        "waiting": "Terminez la connexion sur la page {name} qui s’est ouverte.",
+        "done": "Connecté. Les e-mails partent désormais en tant que {who}.",
+        "returnGood": "Connecté. Les e-mails partent désormais par cette connexion.",
+        "returnOther": "La connexion n’a pas abouti.",
+        "returnBody": "Vous pouvez fermer cet onglet.",
+        "usePassword": "Utiliser plutôt un serveur de messagerie et un mot de passe"
+      }
     },
     "identity": {
       "appName": {

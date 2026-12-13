@@ -1225,5 +1225,9 @@
     "numberingBody": "Mailserveren har omnummereret alle beskeder i {address}, så Adminium er holdt op med at læse den i stedet for at tage gammel mail for ny. Åbn postkassen for at vælge, hvor læsningen fortsætter.",
     "gapBody": "Intet har læst {address} i mere end en uge, og der venter mail. Åbn postkassen for at hente den ind eller for at starte fra nu.",
     "signedOutBody": "Loginnet for {account}, som Adminium læser {address} med, er udløbet. Intet går tabt: mail venter i postkassen. Åbn postkassen, og log ind igen som {account}."
+  },
+  "sending": {
+    "alertTitle": "Mail fra denne server bliver ikke sendt",
+    "signedOutBody": "Login for {account}, som Adminium sender denne servers mail med, er udløbet eller blev afvist. Mail, der ikke kunne sendes, forsøges igen et stykke tid. Åbn Indstillinger → E-mail, og log ind igen som {account}."
   }
 }

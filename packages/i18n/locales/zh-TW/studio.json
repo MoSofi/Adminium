@@ -2931,10 +2931,38 @@
         "title": "Microsoft 365 正在變更郵件的密碼登入方式",
         "body": "此伺服器使用密碼登入 Microsoft 365 來傳送郵件。Microsoft 計劃在 2026 年 12 月底預設關閉這種方式，確切日期尚未公布。關閉後，Adminium 將無法傳送郵件，包括密碼重設郵件和收據。",
         "options": "您現在可以這麼做：請 Microsoft 365 管理員暫時為此信箱保持開啟 SMTP AUTH，或在下方欄位改用其他郵件轉送服務。Microsoft 表示將在 2027 年下半年公布最終移除日期。",
-        "guide": "如何做好準備"
+        "guide": "如何做好準備",
+        "signIn": "使用 Microsoft 登入以繼續傳送：郵件將不再使用密碼寄出，因此不受此變更影響。"
       },
       "mailboxes": "這是用於寄信。收到的郵件會從信箱讀取。",
-      "mailboxesLink": "信箱"
+      "mailboxesLink": "信箱",
+      "signIn": {
+        "missingPermission": "未授予傳送郵件的權限。請重新登入，並保留所有勾選項目。",
+        "declined": "登入已取消。郵件仍依原方式傳送。",
+        "appRefused": "提供者拒絕了你的應用程式。請在「信箱」中檢查其用戶端 ID 和密鑰。",
+        "expired": "登入時間超過 10 分鐘。請重新開始。",
+        "failed": "無法完成登入。請再試一次。",
+        "noApp": "請先在「信箱」中登記你的 {name} 應用程式。傳送使用同一個應用程式。",
+        "noCallback": "此伺服器的公開位址無法接收 {name} 的回覆。「信箱」中列出了所需條件。",
+        "networkOff": "此伺服器已關閉網路功能，因此無法連線到 {name}。",
+        "startFailed": "無法開始登入。請再試一次。",
+        "again": "重新登入",
+        "with": "使用 {name} 登入",
+        "heading": "用登入代替密碼",
+        "body": "Microsoft 365 和 Gmail 可以透過一個只允許傳送的登入來傳送此伺服器的郵件。不保存任何密碼，Microsoft 停用密碼傳送也不會影響它。",
+        "appSaved": "你已為信箱登記了一個 {name} 應用程式。傳送可以使用同一個應用程式。",
+        "sendsAs": "郵件以 {account} 的身分寄出，已透過 {name} 登入",
+        "sendsAsBody": "該登入只能傳送郵件。不保存任何密碼。在下方儲存密碼將取代它。",
+        "ends": "{name} 將在 {at} 自動結束此登入。請在此之前重新登入。",
+        "stoppedTitle": "此伺服器的郵件沒有寄出",
+        "stoppedBody": "{account} 的登入已結束或被拒絕。未能寄出的郵件會在一段時間內重試。請以 {account} 重新登入。",
+        "waiting": "請在已開啟的 {name} 頁面上完成登入。",
+        "done": "已登入。郵件現在以 {who} 的身分寄出。",
+        "returnGood": "已登入。郵件現在透過此登入寄出。",
+        "returnOther": "登入未完成。",
+        "returnBody": "你可以關閉此分頁。",
+        "usePassword": "改用郵件伺服器和密碼"
+      }
     },
     "identity": {
       "appName": {

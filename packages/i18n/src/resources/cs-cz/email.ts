@@ -1235,5 +1235,9 @@ export default {
     "numberingBody": "Poštovní server přečísloval všechny zprávy ve schránce {address}, a tak ji Adminium přestal číst, aby starou poštu nepovažoval za novou. Otevřete schránku a zvolte, odkud má čtení pokračovat.",
     "gapBody": "Schránku {address} nic nečetlo déle než týden a čeká v ní pošta. Otevřete schránku a poštu převezměte, nebo začněte od teď.",
     "signedOutBody": "Přihlášení účtu {account}, kterým Adminium čte {address}, skončilo. Nic se neztratí: pošta čeká ve schránce. Otevřete schránku a přihlaste se znovu jako {account}."
+  },
+  "sending": {
+    "alertTitle": "Pošta z tohoto serveru neodchází",
+    "signedOutBody": "Přihlášení {account}, přes které Adminium odesílá poštu tohoto serveru, skončilo nebo bylo odmítnuto. Pošta, kterou nešlo odeslat, se ještě chvíli zkouší znovu. Otevřete Nastavení → E-mail a přihlaste se znovu jako {account}."
   }
 } as const;

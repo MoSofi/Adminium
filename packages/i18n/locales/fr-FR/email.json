@@ -1225,5 +1225,9 @@
     "numberingBody": "Le serveur de messagerie a renuméroté tous les messages de {address} ; Adminium a donc arrêté de la lire plutôt que de prendre l’ancien courrier pour du nouveau. Ouvrez la boîte aux lettres pour choisir où la lecture reprend.",
     "gapBody": "Rien n’a lu {address} depuis plus d’une semaine, et du courrier attend. Ouvrez la boîte aux lettres pour le récupérer, ou pour repartir de maintenant.",
     "signedOutBody": "La connexion de {account}, avec laquelle Adminium lit {address}, a pris fin. Rien n’est perdu : le courrier attend dans la boîte aux lettres. Ouvrez la boîte et reconnectez-vous en tant que {account}."
+  },
+  "sending": {
+    "alertTitle": "Les e-mails de ce serveur ne partent pas",
+    "signedOutBody": "La connexion de {account}, avec laquelle Adminium envoie les e-mails de ce serveur, a pris fin ou a été refusée. Les e-mails qui n’ont pas pu partir sont réessayés pendant un moment. Ouvrez Paramètres → E-mail et reconnectez-vous en tant que {account}."
   }
 }

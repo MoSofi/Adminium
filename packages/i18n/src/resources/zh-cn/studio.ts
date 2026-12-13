@@ -2941,10 +2941,38 @@ export default {
         "title": "Microsoft 365 正在更改邮件的密码登录方式",
         "body": "此服务器使用密码登录 Microsoft 365 来发送邮件。Microsoft 计划在 2026 年 12 月底默认关闭这种方式，具体日期尚未公布。关闭后，Adminium 将无法发送邮件，包括密码重置邮件和收据。",
         "options": "您现在可以这样做：请 Microsoft 365 管理员暂时为此邮箱保持开启 SMTP AUTH，或在下方字段中改用其他邮件中继。Microsoft 表示将在 2027 年下半年公布最终移除日期。",
-        "guide": "如何做好准备"
+        "guide": "如何做好准备",
+        "signIn": "使用 Microsoft 登录以继续发送：邮件将不再使用密码发送，因此不受此变更影响。"
       },
       "mailboxes": "此处用于发送。收到的邮件从邮箱中读取。",
-      "mailboxesLink": "邮箱"
+      "mailboxesLink": "邮箱",
+      "signIn": {
+        "missingPermission": "未授予发送邮件的权限。请重新登录，并保留所有勾选项。",
+        "declined": "登录已取消。邮件仍按原方式发送。",
+        "appRefused": "提供方拒绝了你的应用。请在“邮箱”中检查其客户端 ID 和密钥。",
+        "expired": "登录用时超过 10 分钟。请重新开始。",
+        "failed": "无法完成登录。请重试。",
+        "noApp": "请先在“邮箱”中登记你的 {name} 应用。发送使用同一个应用。",
+        "noCallback": "此服务器的公开地址无法接收 {name} 的回复。“邮箱”中列出了所需条件。",
+        "networkOff": "此服务器已关闭网络功能，因此无法连接 {name}。",
+        "startFailed": "无法开始登录。请重试。",
+        "again": "重新登录",
+        "with": "使用 {name} 登录",
+        "heading": "用登录代替密码",
+        "body": "Microsoft 365 和 Gmail 可以通过一个只允许发送的登录来发送此服务器的邮件。不保存任何密码，Microsoft 停用密码发送也不会影响它。",
+        "appSaved": "你已为邮箱登记了一个 {name} 应用。发送可以使用同一个应用。",
+        "sendsAs": "邮件以 {account} 的身份发出，已通过 {name} 登录",
+        "sendsAsBody": "该登录只能发送邮件。不保存任何密码。在下方保存密码将取代它。",
+        "ends": "{name} 将在 {at} 自动结束此登录。请在此之前重新登录。",
+        "stoppedTitle": "此服务器的邮件没有发出",
+        "stoppedBody": "{account} 的登录已结束或被拒绝。未能发出的邮件会在一段时间内重试。请以 {account} 重新登录。",
+        "waiting": "请在已打开的 {name} 页面上完成登录。",
+        "done": "已登录。邮件现在以 {who} 的身份发出。",
+        "returnGood": "已登录。邮件现在通过此登录发出。",
+        "returnOther": "登录未完成。",
+        "returnBody": "你可以关闭此标签页。",
+        "usePassword": "改用邮件服务器和密码"
+      }
     },
     "identity": {
       "appName": {

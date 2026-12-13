@@ -1714,7 +1714,8 @@ export default {
       "chatWaiting": "网站聊天正在等待人工",
       "chatPaused": "新的网站聊天已暂停",
       "translationsFilled": "一次 AI 填写已结束",
-      "mailMailbox": "某个邮箱已停止接收邮件"
+      "mailMailbox": "某个邮箱已停止接收邮件",
+      "mailSending": "邮件已停止通过登录发出"
     }
   },
   "theme": {

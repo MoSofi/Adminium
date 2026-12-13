@@ -8811,6 +8811,10 @@
     "status": "mt",
     "srcHash": "c8e6e5a56783"
   },
+  "common.notifications.event.mailSending": {
+    "status": "mt",
+    "srcHash": "2bbee23682e1"
+  },
   "common.notifications.event.mention": {
     "status": "mt",
     "srcHash": "2198c2c3b139"
@@ -25090,6 +25094,14 @@
   "email.sendAs.workspaceNoSender": {
     "status": "mt",
     "srcHash": "4b871371163d"
+  },
+  "email.sending.alertTitle": {
+    "status": "mt",
+    "srcHash": "e0ecf07422d4"
+  },
+  "email.sending.signedOutBody": {
+    "status": "mt",
+    "srcHash": "c57cf5964272"
   },
   "email.signInCode.codeLabel": {
     "status": "mt",
@@ -51799,6 +51811,10 @@
     "status": "mt",
     "srcHash": "e7565879f286"
   },
+  "studio.settingsHub.email.microsoft.signIn": {
+    "status": "mt",
+    "srcHash": "fd1dfc8c1ee9"
+  },
   "studio.settingsHub.email.microsoft.title": {
     "status": "mt",
     "srcHash": "031223cb0963"
@@ -51994,6 +52010,106 @@
   "studio.settingsHub.email.senders.review": {
     "status": "mt",
     "srcHash": "d39b4acaf44b"
+  },
+  "studio.settingsHub.email.signIn.again": {
+    "status": "mt",
+    "srcHash": "7842ff560609"
+  },
+  "studio.settingsHub.email.signIn.appRefused": {
+    "status": "mt",
+    "srcHash": "91fd64eddcb5"
+  },
+  "studio.settingsHub.email.signIn.appSaved": {
+    "status": "mt",
+    "srcHash": "78fa587d0557"
+  },
+  "studio.settingsHub.email.signIn.body": {
+    "status": "mt",
+    "srcHash": "1ab1f889a1d7"
+  },
+  "studio.settingsHub.email.signIn.declined": {
+    "status": "mt",
+    "srcHash": "1ae7c315415f"
+  },
+  "studio.settingsHub.email.signIn.done": {
+    "status": "mt",
+    "srcHash": "9959aa584fba"
+  },
+  "studio.settingsHub.email.signIn.ends": {
+    "status": "mt",
+    "srcHash": "f8a4ab8911c1"
+  },
+  "studio.settingsHub.email.signIn.expired": {
+    "status": "mt",
+    "srcHash": "76354b00a28b"
+  },
+  "studio.settingsHub.email.signIn.failed": {
+    "status": "mt",
+    "srcHash": "1baf114b4bf6"
+  },
+  "studio.settingsHub.email.signIn.heading": {
+    "status": "mt",
+    "srcHash": "a4d64019829f"
+  },
+  "studio.settingsHub.email.signIn.missingPermission": {
+    "status": "mt",
+    "srcHash": "313408675bb9"
+  },
+  "studio.settingsHub.email.signIn.networkOff": {
+    "status": "mt",
+    "srcHash": "1337e1217983"
+  },
+  "studio.settingsHub.email.signIn.noApp": {
+    "status": "mt",
+    "srcHash": "e4d63c7722b1"
+  },
+  "studio.settingsHub.email.signIn.noCallback": {
+    "status": "mt",
+    "srcHash": "af1fa9563335"
+  },
+  "studio.settingsHub.email.signIn.returnBody": {
+    "status": "mt",
+    "srcHash": "4346fa05c184"
+  },
+  "studio.settingsHub.email.signIn.returnGood": {
+    "status": "mt",
+    "srcHash": "4727079bd77b"
+  },
+  "studio.settingsHub.email.signIn.returnOther": {
+    "status": "mt",
+    "srcHash": "c9c49b90e1a2"
+  },
+  "studio.settingsHub.email.signIn.sendsAs": {
+    "status": "mt",
+    "srcHash": "26c7507ac5fb"
+  },
+  "studio.settingsHub.email.signIn.sendsAsBody": {
+    "status": "mt",
+    "srcHash": "7546c276cd91"
+  },
+  "studio.settingsHub.email.signIn.startFailed": {
+    "status": "mt",
+    "srcHash": "650a0e6b008d"
+  },
+  "studio.settingsHub.email.signIn.stoppedBody": {
+    "status": "mt",
+    "srcHash": "187251fa66d3"
+  },
+  "studio.settingsHub.email.signIn.stoppedTitle": {
+    "status": "mt",
+    "srcHash": "e0ecf07422d4"
+  },
+  "studio.settingsHub.email.signIn.usePassword": {
+    "status": "mt",
+    "srcHash": "22d672520f1f"
+  },
+  "studio.settingsHub.email.signIn.waiting": {
+    "status": "mt",
+    "srcHash": "8327443a4a9c"
+  },
+  "studio.settingsHub.email.signIn.with": {
+    "status": "mt",
+    "srcHash": "a13a9a19c58c"
   },
   "studio.settingsHub.email.unconfigured": {
     "status": "mt",

@@ -2941,10 +2941,38 @@ export default {
         "title": "Microsoft 365 ändert die Passwort-Anmeldung für E-Mail",
         "body": "Dieser Server meldet sich zum Senden von E-Mails mit einem Passwort bei Microsoft 365 an. Microsoft plant, dies Ende Dezember 2026 standardmäßig abzuschalten, und hat den genauen Tag noch nicht genannt. Wird es abgeschaltet, sendet Adminium keine E-Mails mehr, auch keine Passwort-Zurücksetzungen und Belege.",
         "options": "Das können Sie heute tun: Ihr Microsoft-365-Admin kann SMTP AUTH für dieses Postfach vorerst aktiviert lassen, oder Sie wechseln in den Feldern unten zu einem anderen Mail-Relay. Microsoft will in der zweiten Jahreshälfte 2027 einen endgültigen Termin für die Abschaltung bekannt geben.",
-        "guide": "So bereiten Sie sich vor"
+        "guide": "So bereiten Sie sich vor",
+        "signIn": "Melden Sie sich mit Microsoft an, um weiter zu senden: E-Mails gehen dann ohne Passwort hinaus, die Änderung betrifft sie also nicht."
       },
       "mailboxes": "Dies ist zum Senden. Eingehende E-Mails werden aus einem Postfach gelesen.",
-      "mailboxesLink": "Postfächer"
+      "mailboxesLink": "Postfächer",
+      "signIn": {
+        "missingPermission": "Die Berechtigung zum Senden von E-Mails wurde nicht erteilt. Melden Sie sich erneut an und lassen Sie alle Häkchen gesetzt.",
+        "declined": "Die Anmeldung wurde abgebrochen. E-Mails werden weiter wie bisher versendet.",
+        "appRefused": "Der Anbieter hat Ihre App abgelehnt. Prüfen Sie ihre Client-ID und ihr Geheimnis unter Postfächer.",
+        "expired": "Die Anmeldung hat länger als 10 Minuten gedauert. Starten Sie sie erneut.",
+        "failed": "Die Anmeldung konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
+        "noApp": "Registrieren Sie zuerst Ihre {name}-App unter Postfächer. Das Senden nutzt dieselbe.",
+        "noCallback": "Die öffentliche Adresse dieses Servers kann die Antwort von {name} nicht annehmen. Unter Postfächer steht, was sie braucht.",
+        "networkOff": "Netzwerkfunktionen sind auf diesem Server ausgeschaltet, daher kann er {name} nicht erreichen.",
+        "startFailed": "Die Anmeldung konnte nicht gestartet werden. Versuchen Sie es erneut.",
+        "again": "Erneut anmelden",
+        "with": "Mit {name} anmelden",
+        "heading": "Anmelden statt Passwort",
+        "body": "Microsoft 365 und Gmail können die E-Mails dieses Servers über eine Anmeldung senden, die nur senden darf. Es wird kein Passwort gespeichert, und Microsofts Abschaltung des Passwortversands betrifft sie nicht.",
+        "appSaved": "Sie haben für Ihre Postfächer bereits eine {name}-App registriert. Das Senden kann dieselbe nutzen.",
+        "sendsAs": "E-Mails gehen als {account} hinaus, angemeldet mit {name}",
+        "sendsAsBody": "Die Anmeldung darf nur E-Mails senden. Es wird kein Passwort gespeichert. Ein unten gespeichertes Passwort ersetzt sie.",
+        "ends": "{name} beendet diese Anmeldung von selbst am {at}. Melden Sie sich vorher erneut an.",
+        "stoppedTitle": "E-Mails dieses Servers gehen nicht hinaus",
+        "stoppedBody": "Die Anmeldung von {account} ist abgelaufen oder wurde abgelehnt. E-Mails, die nicht hinausgingen, werden eine Weile erneut versucht. Melden Sie sich erneut als {account} an.",
+        "waiting": "Schließen Sie die Anmeldung auf der geöffneten {name}-Seite ab.",
+        "done": "Angemeldet. E-Mails gehen jetzt als {who} hinaus.",
+        "returnGood": "Angemeldet. E-Mails gehen jetzt darüber hinaus.",
+        "returnOther": "Die Anmeldung wurde nicht abgeschlossen.",
+        "returnBody": "Sie können diesen Tab schließen.",
+        "usePassword": "Stattdessen Mailserver und Passwort verwenden"
+      }
     },
     "identity": {
       "appName": {

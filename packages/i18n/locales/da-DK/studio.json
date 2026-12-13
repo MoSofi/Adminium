@@ -2931,10 +2931,38 @@
         "title": "Microsoft 365 ændrer login med adgangskode til mail",
         "body": "Denne server logger på Microsoft 365 med en adgangskode for at sende mail. Microsoft planlægger at slå det fra som standard i slutningen af december 2026 og har endnu ikke oplyst den præcise dag. Når det er slået fra, holder Adminium op med at sende mail, også nulstilling af adgangskoder og kvitteringer.",
         "options": "Det kan du gøre i dag: Din Microsoft 365-administrator kan indtil videre lade SMTP AUTH være slået til for denne postkasse, eller du kan skifte til en anden mailrelay i felterne nedenfor. Microsoft oplyser, at en endelig dato for fjernelsen bliver annonceret i andet halvår af 2027.",
-        "guide": "Sådan forbereder du dig"
+        "guide": "Sådan forbereder du dig",
+        "signIn": "Log ind med Microsoft for at blive ved med at sende: Så sendes mail uden adgangskode, og ændringen berører den ikke."
       },
       "mailboxes": "Dette er til afsendelse. Indgående mail læses fra en postkasse.",
-      "mailboxesLink": "Postkasser"
+      "mailboxesLink": "Postkasser",
+      "signIn": {
+        "missingPermission": "Tilladelsen til at sende mail blev ikke givet. Log ind igen, og lad alle felter være markeret.",
+        "declined": "Login blev annulleret. Mail sendes som før.",
+        "appRefused": "Udbyderen afviste din app. Tjek dens klient-id og hemmelighed under Postkasser.",
+        "expired": "Login tog mere end 10 minutter. Start igen.",
+        "failed": "Login kunne ikke gennemføres. Prøv igen.",
+        "noApp": "Registrer først din {name}-app under Postkasser. Afsendelse bruger den samme.",
+        "noCallback": "Denne servers offentlige adresse kan ikke modtage svaret fra {name}. Postkasser viser, hvad den kræver.",
+        "networkOff": "Netværksfunktioner er slået fra på denne server, så den kan ikke nå {name}.",
+        "startFailed": "Login kunne ikke startes. Prøv igen.",
+        "again": "Log ind igen",
+        "with": "Log ind med {name}",
+        "heading": "Log ind i stedet for en adgangskode",
+        "body": "Microsoft 365 og Gmail kan sende denne servers mail via et login, der kun må sende. Der gemmes ingen adgangskode, og Microsofts lukning for afsendelse med adgangskode berører det ikke.",
+        "appSaved": "Du har allerede registreret en {name}-app til dine postkasser. Afsendelse kan bruge den samme.",
+        "sendsAs": "Mail sendes som {account}, logget ind med {name}",
+        "sendsAsBody": "Login må kun sende mail. Der gemmes ingen adgangskode. Gemmer du en adgangskode nedenfor, erstatter den login.",
+        "ends": "{name} afslutter selv dette login {at}. Log ind igen inden da.",
+        "stoppedTitle": "Mail fra denne server bliver ikke sendt",
+        "stoppedBody": "Login for {account} er udløbet eller blev afvist. Mail, der ikke kunne sendes, forsøges igen et stykke tid. Log ind igen som {account}.",
+        "waiting": "Gør login færdigt på den {name}-side, der åbnede.",
+        "done": "Logget ind. Mail sendes nu som {who}.",
+        "returnGood": "Logget ind. Mail sendes nu via dette login.",
+        "returnOther": "Login blev ikke gennemført.",
+        "returnBody": "Du kan lukke denne fane.",
+        "usePassword": "Brug en mailserver og adgangskode i stedet"
+      }
     },
     "identity": {
       "appName": {

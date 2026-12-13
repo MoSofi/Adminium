@@ -2931,10 +2931,38 @@
         "title": "Microsoft 365 mění přihlašování heslem pro e-mail",
         "body": "Tento server se k odesílání e-mailů přihlašuje do Microsoft 365 heslem. Microsoft plánuje tento způsob koncem prosince 2026 ve výchozím nastavení vypnout a přesný den zatím neuvedl. Po vypnutí přestane Adminium odesílat e-maily, včetně obnovení hesla a účtenek.",
         "options": "Co můžete udělat už dnes: správce Microsoft 365 může SMTP AUTH pro tuto schránku zatím ponechat zapnuté, nebo můžete v polích níže přejít na jiný poštovní relay. Microsoft uvádí, že konečné datum odstranění oznámí ve druhé polovině roku 2027.",
-        "guide": "Jak se připravit"
+        "guide": "Jak se připravit",
+        "signIn": "Přihlaste se přes Microsoft, abyste mohli dál odesílat: pošta pak odchází bez hesla, takže se jí změna netýká."
       },
       "mailboxes": "Toto slouží k odesílání. Příchozí pošta se čte ze schránky.",
-      "mailboxesLink": "Poštovní schránky"
+      "mailboxesLink": "Poštovní schránky",
+      "signIn": {
+        "missingPermission": "Oprávnění k odesílání pošty nebylo uděleno. Přihlaste se znovu a ponechte zaškrtnutá všechna políčka.",
+        "declined": "Přihlášení bylo zrušeno. Pošta se odesílá jako dosud.",
+        "appRefused": "Poskytovatel vaši aplikaci odmítl. Zkontrolujte její ID klienta a tajný klíč v části Schránky.",
+        "expired": "Přihlášení trvalo déle než 10 minut. Začněte znovu.",
+        "failed": "Přihlášení se nepodařilo dokončit. Zkuste to znovu.",
+        "noApp": "Nejprve zaregistrujte svou aplikaci {name} v části Schránky. Odesílání používá stejnou.",
+        "noCallback": "Veřejná adresa tohoto serveru nemůže přijmout odpověď od {name}. V části Schránky je uvedeno, co potřebuje.",
+        "networkOff": "Síťové funkce jsou na tomto serveru vypnuté, takže nemůže kontaktovat {name}.",
+        "startFailed": "Přihlášení se nepodařilo zahájit. Zkuste to znovu.",
+        "again": "Přihlásit znovu",
+        "with": "Přihlásit se přes {name}",
+        "heading": "Přihlášení místo hesla",
+        "body": "Microsoft 365 a Gmail mohou odesílat poštu tohoto serveru přes přihlášení, které smí jen odesílat. Neukládá se žádné heslo a vypnutí odesílání s heslem u Microsoftu se ho netýká.",
+        "appSaved": "Pro své schránky už máte zaregistrovanou aplikaci {name}. Odesílání může použít stejnou.",
+        "sendsAs": "Pošta odchází jako {account}, přihlášeno přes {name}",
+        "sendsAsBody": "Přihlášení smí jen odesílat poštu. Neukládá se žádné heslo. Uložení hesla níže ho nahradí.",
+        "ends": "{name} toto přihlášení sám ukončí {at}. Do té doby se přihlaste znovu.",
+        "stoppedTitle": "Pošta z tohoto serveru neodchází",
+        "stoppedBody": "Přihlášení {account} skončilo nebo bylo odmítnuto. Pošta, kterou nešlo odeslat, se ještě chvíli zkouší znovu. Přihlaste se znovu jako {account}.",
+        "waiting": "Dokončete přihlášení na stránce {name}, která se otevřela.",
+        "done": "Přihlášeno. Pošta teď odchází jako {who}.",
+        "returnGood": "Přihlášeno. Pošta teď odchází přes toto přihlášení.",
+        "returnOther": "Přihlášení nebylo dokončeno.",
+        "returnBody": "Tuto kartu můžete zavřít.",
+        "usePassword": "Použít místo toho poštovní server a heslo"
+      }
     },
     "identity": {
       "appName": {

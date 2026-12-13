@@ -2941,10 +2941,38 @@ export default {
         "title": "Microsoft 365 is changing password sign-in for mail",
         "body": "This server signs in to Microsoft 365 with a password to send mail. Microsoft plans to turn this off by default at the end of December 2026, and has not named the exact day. If it goes off, Adminium stops sending mail, including password resets and receipts.",
         "options": "What you can do today: your Microsoft 365 admin can keep SMTP AUTH on for this mailbox for now, or you can switch to another mail relay in the fields below. Microsoft says it will announce a final removal date in the second half of 2027.",
-        "guide": "How to prepare"
+        "guide": "How to prepare",
+        "signIn": "Sign in with Microsoft to keep sending: mail then goes out without a password, so the change does not reach it."
       },
       "mailboxes": "This is for sending. Mail coming in is read from a mailbox.",
-      "mailboxesLink": "Mailboxes"
+      "mailboxesLink": "Mailboxes",
+      "signIn": {
+        "missingPermission": "The permission to send mail was not given. Sign in again and leave every box ticked.",
+        "declined": "The sign-in was cancelled. Mail goes out as before.",
+        "appRefused": "The provider refused your app. Check its client ID and secret under Mailboxes.",
+        "expired": "The sign-in took longer than 10 minutes. Start it again.",
+        "failed": "The sign-in could not be finished. Try again.",
+        "noApp": "Register your {name} app under Mailboxes first. Sending uses the same one.",
+        "noCallback": "This server’s public address cannot take {name}’s answer. Mailboxes shows what it needs.",
+        "networkOff": "Network features are off on this server, so it cannot reach {name}.",
+        "startFailed": "The sign-in could not be started. Try again.",
+        "again": "Sign in again",
+        "with": "Sign in with {name}",
+        "heading": "Sign in instead of a password",
+        "body": "Microsoft 365 and Gmail can send this server’s mail through a sign-in that may only send. No password is kept, and Microsoft’s switch-off of password sending does not reach it.",
+        "appSaved": "You already registered a {name} app for your mailboxes. Sending can use the same one.",
+        "sendsAs": "Mail goes out as {account}, signed in with {name}",
+        "sendsAsBody": "The sign-in may only send mail. No password is kept. Saving a password below replaces it.",
+        "ends": "{name} ends this sign-in by itself on {at}. Sign in again before then.",
+        "stoppedTitle": "Mail from this server is not going out",
+        "stoppedBody": "The sign-in of {account} has ended or was refused. Mail that could not go is tried again for a while. Sign in again as {account}.",
+        "waiting": "Finish signing in on the {name} page that opened.",
+        "done": "Signed in. Mail now goes out as {who}.",
+        "returnGood": "Signed in. Mail now goes out through it.",
+        "returnOther": "The sign-in did not finish.",
+        "returnBody": "You can close this tab.",
+        "usePassword": "Use a mail server and password instead"
+      }
     },
     "identity": {
       "appName": {
