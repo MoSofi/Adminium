@@ -64,8 +64,11 @@ import type { DeskIntake, DeskIntakeInput } from './mail/inbound.js';
 import type { DeskTarget } from './mail/rows.js';
 import { nextPersonOf, routeOf, teamLock } from './routing.js';
 import { customerStateOf, moveTicketState, solvedAtOf, startRounds } from './state.js';
+import type { DeskHeldWebFiles, DeskWebFiles } from './web-files.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A message that names no file holds none. */
+const NO_WEB_FILES: DeskHeldWebFiles = { files: [], adopt: async () => undefined, release: async () => undefined };
 /** The sweep that closes the guests' requests nobody confirmed in time. */
 export const DESK_UNCONFIRMED_JOB = 'desk.unconfirmed-close';
 /** The reopen window and the unconfirmed close, when the desk's settings row says none. */
@@ -123,6 +126,8 @@ export interface DeskIntakeDeps {
   addressKey(address: string): Promise<string>;
   /** The files that came with a mail (`email/inbound/attachments`); without it a mail's files stay where they are. */
   files?: Pick<MailFiles, 'take' | 'hold' | 'keepWhileHeld'> | undefined;
+  /** The files a customer sends with the web form or a portal reply (`web-files.ts`); without it a message that names one is refused. */
+  webFiles?: DeskWebFiles | undefined;
   /** Running numbers for the ticket code; the meta store's by default. */
   sequences?: SequenceStore | undefined;
   /** What hears each ticket made or changed, once it has committed. Never what fails the intake. */
@@ -149,6 +154,8 @@ export interface DeskFormRequest {
   customerId?: string | null | undefined;
   /** What makes a repeat of the same press one request (the form's own retry key). */
   retryKey: string;
+  /** The files sent with it: the ids `POST /public/desk/files` answered. */
+  files?: readonly string[] | undefined;
 }
 
 /** A customer's reply typed on their request's page: signed in, or by its personal link. */
@@ -157,6 +164,8 @@ export interface DeskPortalReply {
   body: string;
   /** What makes a repeat of the same press one reply (the page's own retry key). */
   retryKey: string;
+  /** The files sent with it: the ids `POST /public/desk/files` answered. */
+  files?: readonly string[] | undefined;
 }
 
 /** Where a portal reply landed: on its request, or on a follow-up it opened. */
@@ -787,43 +796,78 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     });
     const locks = [senderLock(target.connectionId, addressKey), ...(signedIn && route.spread && route.team !== null ? [teamLock(target.connectionId, route.team)] : [])];
     const changes: DeskTicketChange[] = [];
-    const done = await withNamedLocks(target, locks, async (db) => {
-      const place = placeOf(target, db);
-      const rows = deskDoorRows(place);
-      // The same press twice: the first press's ticket.
-      const [again] = await rows.where('messages', { retry_key: request.retryKey }, 1);
-      if (again !== undefined) {
-        const ticket = await rows.byId('tickets', String(again['ticket_id']));
-        return { ticketId: String(again['ticket_id']), code: textOf(ticket?.['code']), created: false };
-      }
-      const unconfirmedDays = wholeOf(settings?.['unconfirmed_days'], UNCONFIRMED_DAYS);
-      const opened = await open(place, rows, {
-        subject: request.subject,
-        body: request.body,
-        fullText: null,
-        name: request.name,
-        email: address,
-        customerId: signedIn ? String(request.customerId) : null,
-        // A guest's typed address proves nothing until its confirm press; a signed-in customer's is theirs.
-        addressState: signedIn ? 'confirmed' : 'pending',
-        source: 'web',
-        inbox,
-        topicId: request.topicId ?? null,
-        columns: request.columns ?? {},
-        language: request.language ?? null,
-        route,
-        followUpOf: null,
-        at,
-        message: { side: 'customer', body: request.body, source: 'web', retry_key: request.retryKey, created_at: rows.instant('messages', 'created_at', at), received_at: rows.instant('messages', 'received_at', at) },
-        cc: deskCore.noCc(),
-        unconfirmedUntil: signedIn ? null : at + unconfirmedDays * DAY_MS,
-        files: [],
+    // The same press twice: the first press's ticket, its files already its own.
+    const pressed = await pressedBefore(outside, request.retryKey);
+    if (pressed !== null) return { ticketId: pressed.ticketId, code: pressed.code, created: false };
+    const held = await holdWebFiles(target, request.files);
+    let written: { fileId: string; row: Row }[] = [];
+    let done: { ticketId: string; code: string | null; created: boolean };
+    try {
+      done = await withNamedLocks(target, locks, async (db) => {
+        const place = placeOf(target, db);
+        const rows = deskDoorRows(place);
+        const again = await pressedBefore(rows, request.retryKey);
+        if (again !== null) return { ...again, created: false };
+        const unconfirmedDays = wholeOf(settings?.['unconfirmed_days'], UNCONFIRMED_DAYS);
+        const opened = await open(place, rows, {
+          subject: request.subject,
+          body: request.body,
+          fullText: null,
+          name: request.name,
+          email: address,
+          customerId: signedIn ? String(request.customerId) : null,
+          // A guest's typed address proves nothing until its confirm press; a signed-in customer's is theirs.
+          addressState: signedIn ? 'confirmed' : 'pending',
+          source: 'web',
+          inbox,
+          topicId: request.topicId ?? null,
+          columns: request.columns ?? {},
+          language: request.language ?? null,
+          route,
+          followUpOf: null,
+          at,
+          message: { side: 'customer', body: request.body, source: 'web', retry_key: request.retryKey, created_at: rows.instant('messages', 'created_at', at), received_at: rows.instant('messages', 'received_at', at) },
+          cc: deskCore.noCc(),
+          unconfirmedUntil: signedIn ? null : at + unconfirmedDays * DAY_MS,
+          files: held.files,
+        });
+        written = opened.files;
+        changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'intake' });
+        return { ticketId: String(opened.ticket['id']), code: textOf(opened.ticket['code']), created: true };
       });
-      changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'intake' });
-      return { ticketId: String(opened.ticket['id']), code: textOf(opened.ticket['code']), created: true };
-    });
+    } catch (error) {
+      await held.release();
+      throw error;
+    }
+    await settleWebFiles(target, held, done.created, written);
     await announce(changes);
     return done;
+  }
+
+  /** Where a press with this retry key landed already, or null. */
+  async function pressedBefore(rows: DeskDoorRows, retryKey: string): Promise<{ ticketId: string; code: string | null } | null> {
+    const [again] = await rows.where('messages', { retry_key: retryKey }, 1);
+    if (again === undefined) return null;
+    const ticket = await rows.byId('tickets', String(again['ticket_id']));
+    return { ticketId: String(again['ticket_id']), code: textOf(ticket?.['code']) };
+  }
+
+  /** The files a message names, held for its write; a refusal when any is not one sent for it. */
+  async function holdWebFiles(target: DeskTarget, ids: readonly string[] | undefined): Promise<DeskHeldWebFiles> {
+    if (ids === undefined || ids.length === 0) return NO_WEB_FILES;
+    const held = deps.webFiles === undefined ? null : await deps.webFiles.hold({ connectionId: target.connectionId, filesTableId: target.view.table(target.rule.tables.files).id, ids });
+    if (held === null) throw new ValidationFailedError('A file named with this message is not one sent for it, or is no longer waiting.', { reason: 'DESK_FILES' });
+    return held;
+  }
+
+  /** The write committed: its files rows' files become theirs. One that wrote nothing (a press repeated) lets them go. */
+  async function settleWebFiles(target: DeskTarget, held: DeskHeldWebFiles, wrote: boolean, written: readonly { fileId: string; row: Row }[]): Promise<void> {
+    if (!wrote) {
+      await held.release();
+      return;
+    }
+    const table = target.view.table(target.rule.tables.files).id;
+    await held.adopt(written.map(({ fileId, row }) => ({ fileId, record: { connectionId: target.connectionId, table, pk: { id: row['id'] as string | number }, label: String(row['id']) } })));
   }
 
   async function reply(target: DeskTarget & { key: string }, input: DeskPortalReply): Promise<DeskPortalReplied> {
@@ -855,62 +899,79 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       ...(route?.spread === true && route.team !== null ? [teamLock(target.connectionId, route.team)] : []),
     ];
     const changes: DeskTicketChange[] = [];
-    const done = await withNamedLocks(target, locks, async (db): Promise<DeskPortalReplied> => {
-      const place = placeOf(target, db);
-      const rows = deskDoorRows(place);
-      // The same press twice: where the first one landed.
-      const [again] = await rows.where('messages', { retry_key: input.retryKey }, 1);
-      if (again !== undefined) {
-        const landed = await rows.byId('tickets', String(again['ticket_id']));
-        return { ticketId: String(again['ticket_id']), code: textOf(landed?.['code']), followUpOf: textOf(landed?.['follow_up_of']), created: false };
-      }
-      const before = await rows.byId('tickets', input.ticketId);
-      if (before === null) throw new ValidationFailedError('There is no such request.');
-      const message: Row = { side: 'customer', body: input.body, source: 'portal', retry_key: input.retryKey, created_at: rows.instant('messages', 'created_at', at), received_at: rows.instant('messages', 'received_at', at) };
-      // Read again under the lock: a request closed since the check opens a follow-up all the same.
-      const move = deskCore.customerMessageMove({ state: String(before['state']), solvedAt: solvedAtOf(before), receivedAt: at, reopenDays });
-      if (move === 'follow-up') {
-        const followRoute =
-          route ??
-          (await routeOf(place, { inbox: textOf(before['inbox_id']), topic: textOf(before['topic_id']), team: null, assignee: null, priority: priorityOf(textOf(before['priority'])), source: 'web', subject: textOf(before['subject']), from: textOf(before['email']), columns: {} }));
-        const inbox = textOf(before['inbox_id']) === null ? null : await rows.byId('inboxes', String(before['inbox_id']));
-        const carried: Record<string, unknown> = {};
-        // What the customer told us about the thing itself goes on with them: the product, an order, a serial.
-        for (const column of ['product_id', 'order_ref', 'serial']) if (rows.has('tickets', column) && before[column] !== undefined) carried[column] = before[column];
-        const opened = await open(place, rows, {
-          subject: textOf(before['subject']),
-          body: input.body,
-          fullText: null,
-          name: textOf(before['name']),
-          email: textOf(before['email']),
-          customerId: textOf(before['customer_id']),
-          // The address was proved on the request it follows: the portal is reached only by a proved one.
-          addressState: 'confirmed',
-          source: 'web',
-          inbox,
-          topicId: textOf(before['topic_id']),
-          columns: carried,
-          language: textOf(before['language']),
-          route: followRoute,
-          followUpOf: input.ticketId,
-          at,
-          message,
-          cc: deskCore.noCc(),
-          unconfirmedUntil: null,
-          files: [],
-        });
-        await history(rows, input.ticketId, 'follow_up', { ticket: String(opened.ticket['id']) }, at);
-        changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'portal' });
-        return { ticketId: String(opened.ticket['id']), code: textOf(opened.ticket['code']), followUpOf: input.ticketId, created: true };
-      }
-      const written = await rows.insert('messages', { ...message, ticket_id: input.ticketId, customer_id: textOf(before['customer_id']) });
-      await rows.update('tickets', input.ticketId, { thread_version: wholeOf(before['thread_version'], 0) + 1, updated_at: rows.instant('tickets', 'updated_at', at) });
-      if (move === 'open') await moveTicketState(place, input.ticketId, 'open', { by: null, why: 'customer-reply', at, data: { message: String(written['id']) } });
-      const current = (await rows.byId('tickets', input.ticketId)) ?? before;
-      await startRounds(place, current, (await answered(place, input.ticketId)) ? ['next', 'resolution'] : ['first', 'resolution'], at);
-      changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', input.ticketId)) ?? current, verb: 'portal' });
-      return { ticketId: input.ticketId, code: textOf(before['code']), followUpOf: null, created: true };
-    });
+    // The same press twice: where the first one landed, its files already its own.
+    const [pressed] = await outside.where('messages', { retry_key: input.retryKey }, 1);
+    if (pressed !== undefined) {
+      const landed = await outside.byId('tickets', String(pressed['ticket_id']));
+      return { ticketId: String(pressed['ticket_id']), code: textOf(landed?.['code']), followUpOf: textOf(landed?.['follow_up_of']), created: false };
+    }
+    const held = await holdWebFiles(target, input.files);
+    let written: { fileId: string; row: Row }[] = [];
+    let done: DeskPortalReplied;
+    try {
+      done = await withNamedLocks(target, locks, async (db): Promise<DeskPortalReplied> => {
+        const place = placeOf(target, db);
+        const rows = deskDoorRows(place);
+        // The same press twice: where the first one landed.
+        const [again] = await rows.where('messages', { retry_key: input.retryKey }, 1);
+        if (again !== undefined) {
+          const landed = await rows.byId('tickets', String(again['ticket_id']));
+          return { ticketId: String(again['ticket_id']), code: textOf(landed?.['code']), followUpOf: textOf(landed?.['follow_up_of']), created: false };
+        }
+        const before = await rows.byId('tickets', input.ticketId);
+        if (before === null) throw new ValidationFailedError('There is no such request.');
+        const message: Row = { side: 'customer', body: input.body, source: 'portal', retry_key: input.retryKey, created_at: rows.instant('messages', 'created_at', at), received_at: rows.instant('messages', 'received_at', at) };
+        // Read again under the lock: a request closed since the check opens a follow-up all the same.
+        const move = deskCore.customerMessageMove({ state: String(before['state']), solvedAt: solvedAtOf(before), receivedAt: at, reopenDays });
+        if (move === 'follow-up') {
+          const followRoute =
+            route ??
+            (await routeOf(place, { inbox: textOf(before['inbox_id']), topic: textOf(before['topic_id']), team: null, assignee: null, priority: priorityOf(textOf(before['priority'])), source: 'web', subject: textOf(before['subject']), from: textOf(before['email']), columns: {} }));
+          const inbox = textOf(before['inbox_id']) === null ? null : await rows.byId('inboxes', String(before['inbox_id']));
+          const carried: Record<string, unknown> = {};
+          // What the customer told us about the thing itself goes on with them: the product, an order, a serial.
+          for (const column of ['product_id', 'order_ref', 'serial']) if (rows.has('tickets', column) && before[column] !== undefined) carried[column] = before[column];
+          const opened = await open(place, rows, {
+            subject: textOf(before['subject']),
+            body: input.body,
+            fullText: null,
+            name: textOf(before['name']),
+            email: textOf(before['email']),
+            customerId: textOf(before['customer_id']),
+            // The address was proved on the request it follows: the portal is reached only by a proved one.
+            addressState: 'confirmed',
+            source: 'web',
+            inbox,
+            topicId: textOf(before['topic_id']),
+            columns: carried,
+            language: textOf(before['language']),
+            route: followRoute,
+            followUpOf: input.ticketId,
+            at,
+            message,
+            cc: deskCore.noCc(),
+            unconfirmedUntil: null,
+            files: held.files,
+          });
+          written = opened.files;
+          await history(rows, input.ticketId, 'follow_up', { ticket: String(opened.ticket['id']) }, at);
+          changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'portal' });
+          return { ticketId: String(opened.ticket['id']), code: textOf(opened.ticket['code']), followUpOf: input.ticketId, created: true };
+        }
+        const posted = await rows.insert('messages', { ...message, ticket_id: input.ticketId, customer_id: textOf(before['customer_id']) });
+        written = await fileRows(rows, input.ticketId, String(posted['id']), held.files, at);
+        await rows.update('tickets', input.ticketId, { thread_version: wholeOf(before['thread_version'], 0) + 1, updated_at: rows.instant('tickets', 'updated_at', at) });
+        if (move === 'open') await moveTicketState(place, input.ticketId, 'open', { by: null, why: 'customer-reply', at, data: { message: String(posted['id']) } });
+        const current = (await rows.byId('tickets', input.ticketId)) ?? before;
+        await startRounds(place, current, (await answered(place, input.ticketId)) ? ['next', 'resolution'] : ['first', 'resolution'], at);
+        changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', input.ticketId)) ?? current, verb: 'portal' });
+        return { ticketId: input.ticketId, code: textOf(before['code']), followUpOf: null, created: true };
+      });
+    } catch (error) {
+      await held.release();
+      throw error;
+    }
+    await settleWebFiles(target, held, done.created, written);
     await announce(changes);
     return done;
   }

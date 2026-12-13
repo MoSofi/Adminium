@@ -803,7 +803,18 @@ export const linkResendReply = z.object({ data: z.object({}) });
 export const rowConfirmPeekReply = z.object({ data: z.object({}) });
 
 /** `POST /public/claim/row-confirm/take`: the address is proved (now, or already). */
-export const rowConfirmTakeReply = z.object({ data: z.object({ confirmed: z.literal(true) }) });
+/**
+ * `POST /public/claim/row-confirm/take`: the address is proved. `request`,
+ * when the app has a key that opens a request by its own link: the request's
+ * code, that key (by its name), and a short session on it that opens this one
+ * request, as `/public/claim/token` would.
+ */
+export const rowConfirmTakeReply = z.object({
+  data: z.object({
+    confirmed: z.literal(true),
+    request: z.object({ code: z.string(), key: z.string(), session: z.string(), expiresAt: z.number().int() }).optional(),
+  }),
+});
 
 /** `POST /public/claim/row-link/renew`: the code of a personal link, ended or not. */
 export const rowLinkRenewBody = z.object({ code: z.string().min(8).max(64).regex(/^[0-9A-Za-z]+$/) }).strict();

@@ -77,6 +77,7 @@ import { registerUploads } from './uploads.js';
 import { registerDeskPublic } from './desk.js';
 import type { DeskCustomerDoor } from '../../desk/customer.js';
 import type { DeskHelp } from '../../desk/help.js';
+import type { DeskTarget } from '../../desk/mail/rows.js';
 import type { PublicUploads } from '../../public-uploads/store.js';
 import type { ColumnUploads, HeldUploads, UploadRow } from '../../public-uploads/columns.js';
 import { ruledBlocksOf } from '../../files/column-blocks.js';
@@ -5313,6 +5314,50 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     app.options('/public/claim/row-confirm/peek', { schema: { hide: true } }, preflight);
     app.options('/public/claim/row-confirm/take', { schema: { hide: true } }, preflight);
     app.options('/public/claim/row-link/renew', { schema: { hide: true } }, preflight);
+    /**
+     * A session on a desk request's own link, for the one who just proved its
+     * address: on the app's key whose claim opens a ticket by its link code
+     * (as `/public/claim/token` opens one), bound to that code, so a new link
+     * or a stopped one closes it at once. Null when the app has no such key,
+     * or the request is not one its customer reads.
+     */
+    const deskLinkSession = async (
+      request: FastifyRequest,
+      ok: { key: ResolvedKey },
+      opened: { target: DeskTarget; ticketId: string; linkCode: string },
+    ): Promise<{ code: string; key: string; session: string; expiresAt: number } | null> => {
+      if (ok.key.managedBy === null) return null;
+      const { target } = opened;
+      const purposes = [...new Set((await keys.listManagedBy(ok.key.managedBy)).map((one) => one.purpose))];
+      let linkKey: Awaited<ReturnType<typeof ownLinkKeyOf>> = null;
+      let purpose: string | null = null;
+      for (const one of purposes) {
+        linkKey = await ownLinkKeyOf(ok, target.view, target.tickets, { column: 'link_code', key: one });
+        if (linkKey !== null) {
+          purpose = one;
+          break;
+        }
+      }
+      if (linkKey === null || purpose === null) return null;
+      let pk: Row;
+      try {
+        pk = parseRecordId(target.tickets, opened.ticketId);
+      } catch {
+        return null;
+      }
+      const key = target.tickets.primaryKey[0]!;
+      const row = (await target.db.selectFrom(target.tickets.id as never).selectAll().where(target.db.dynamic.ref(key), '=', pk[key] as never).executeTakeFirst()) as Row | undefined;
+      const code = row?.['code'];
+      if (row === undefined || row['link_code'] !== opened.linkCode || typeof code !== 'string' || !(row['portal_open'] === true || row['portal_open'] === 1 || row['portal_open'] === '1')) return null;
+      const now = Date.now();
+      const minted = generatePublicSessionToken();
+      const expiresAt = now + CLAIM_SESSION_TTL_MS;
+      await sessions.create(
+        { keyId: linkKey.keyId, tokenHash: minted.tokenHash, expiresAt, kind: 'token', ...(linkKey.own ? { level: 'verified' } : {}), ...ownLinkSession(linkKey, ok, target.tickets, row, 'link_code'), surface: surfaceOfRequest(request) },
+        now,
+      );
+      return { code, key: purpose, session: minted.token, expiresAt };
+    };
     const deskOfKey = (key: ResolvedKey) => async (deskKey: string) => (parseDeskReaderKey(deskKey)?.connectionId === key.connectionId ? ((await deps.deskLinks?.target(deskKey)) ?? null) : null);
 
     app.post(
@@ -5333,10 +5378,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-link-verify');
         if (ok === null) return reply;
-        const outcome = deps.deskLinks === undefined ? 'expired' : await deps.deskLinks.links.takeConfirm(deskOfKey(ok.key), { keyId: ok.key.keyId, token: request.body.token, at: Date.now() });
-        if (outcome === 'expired') return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
-        await auditWrite(request, ok, 'public.claim.row-confirm', { outcome });
-        return reply.send({ data: { confirmed: true } });
+        const pressed = deps.deskLinks === undefined ? null : await deps.deskLinks.links.takeConfirmOpening(deskOfKey(ok.key), { keyId: ok.key.keyId, token: request.body.token, at: Date.now() });
+        if (pressed === null || pressed.outcome === 'expired') return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+        // The address is proved: the request opens for the one who pressed, by a short session on its own link's key (never the link's code).
+        const opened = pressed.opened === null ? null : await deskLinkSession(request, ok, pressed.opened).catch((error: unknown) => {
+          request.log.warn({ err: error, keyId: ok.key.keyId }, 'a confirmed request could not be opened for its customer');
+          return null;
+        });
+        await auditWrite(request, ok, 'public.claim.row-confirm', { outcome: pressed.outcome, opened: opened !== null });
+        return reply.send({ data: { confirmed: true, ...(opened === null ? {} : { request: opened }) } });
       },
     );
 
@@ -5826,6 +5876,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         proofKey: proofSecret,
         surfaceOf: (request) => requestSurfaces.get(request),
         counting: async () => deps.counter !== undefined && (await deps.counter.levelNow()) !== 'off',
+        uploads: deps.uploads?.store,
+        storage: deps.storage,
+        mailFileServed: deps.mailFileServed,
       });
     }
 

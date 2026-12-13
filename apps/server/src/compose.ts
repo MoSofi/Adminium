@@ -141,6 +141,7 @@ import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
+import { createDeskWebFiles } from './desk/web-files.js';
 import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
@@ -2445,6 +2446,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     meta,
     addressKey: (address) => deskMail.keys.addressKey(address),
     files: mailFiles,
+    // A customer's files from the web form or the portal, judged as a mail's are (`desk/web-files.ts`).
+    webFiles: createDeskWebFiles({ meta, log: app.log }),
     log: app.log,
     announce: announceDesk,
   });
