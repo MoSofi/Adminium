@@ -115,7 +115,7 @@ export const deskTables = (): Doc[] => [ticketTable(), ...DESK_SETUP_KEYS.map(se
 /** The help centre's two tables, as the desk word's `help` names them. */
 export const helpTables = (): Doc[] => [
   { ref: 'kb_articles', columns: [...Object.entries(DESK_HELP_COLUMNS.articles).map(([ref, kind]) => (ref === 'visibility' ? { ref, type: 'enum', enum: ['draft', 'public', 'internal'], default: 'draft' } : column(ref, kind))), { ref: 'slug', type: 'text', maxLength: 120, nullable: true }] },
-  { ref: 'kb_misses', columns: Object.entries(DESK_HELP_COLUMNS.misses).map(([ref, kind]) => column(ref, kind)), unique: DESK_HELP_UNIQUE_SETS.misses.map((set) => [...set]) },
+  { ref: 'kb_misses', columns: Object.entries(DESK_HELP_COLUMNS.misses).map(([ref, kind]) => column(ref, kind)), unique: (DESK_HELP_UNIQUE_SETS.misses ?? []).map((set) => [...set]) },
 ];
 
 /** The desk with a help centre: the ticket table's word names its two tables. */
