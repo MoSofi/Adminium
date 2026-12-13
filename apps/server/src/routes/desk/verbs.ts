@@ -130,7 +130,9 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         return (await query.limit(1).executeTakeFirst()) !== undefined;
       };
       const canAssign = await holdsDeskRight(deps.meta, request, params.connectionId, table.id, 'assign');
-      return { target, userId, reaches, actor: { userId, canAssign } };
+      // Asked only by a verb that needs it (a spam mark is the sender's too for the release right).
+      const mayRelease = () => holdsDeskRight(deps.meta, request, params.connectionId, table.id, 'release');
+      return { target, userId, reaches, actor: { userId, canAssign, mayRelease } };
     }
 
     /** The ticket, when this person reaches it; anything else is not there. */
@@ -395,7 +397,26 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
     async function releaser(request: FastifyRequest, params: z.infer<typeof deskParams>) {
       const desk = await deskFor(request, params);
       if (!(await holdsDeskRight(deps.meta, request, params.connectionId, desk.target.tickets.id, 'release'))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_RELEASE_ACCESS' });
-      return desk;
+      return { ...desk, held: { ticket: desk.reaches, inbox: await inboxReach(request, desk.target) } };
+    }
+
+    /**
+     * Whether this person reaches an inbox, for mail held on no ticket yet: every
+     * inbox when they read every ticket, otherwise one they read a ticket of.
+     */
+    async function inboxReach(request: FastifyRequest, target: DeskPlace): Promise<(inboxId: string | null) => Promise<boolean>> {
+      const table = target.tickets;
+      const rowTest = rowTestOf(await rowLimitContextOf(deps.meta, await app.rbac.resolve(request), target.connectionId, target.view.model), table.id, 'read');
+      return async (inboxId) => {
+        if (rowTest === null) return true;
+        const column = table.columns.get('inbox_id');
+        if (inboxId === null || column === undefined) return false;
+        const id = ['integer', 'bigint'].includes(column.logicalType) ? (/^\d{1,18}$/.test(inboxId) ? Number(inboxId) : null) : inboxId;
+        if (id === null) return false;
+        await rowTest.prepare?.(target.db as never);
+        const query = target.db.selectFrom(`${table.id} as t` as never).select('t.id' as never).where('t.inbox_id' as never, '=', id as never).where(rowTest(target.db as never, 't') as never);
+        return (await query.limit(1).executeTakeFirst()) !== undefined;
+      };
     }
 
     app.get(
@@ -406,8 +427,8 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         schema: { params: deskParams, querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }), response: { 200: z.object({ data: z.object({ lines: z.array(heldLine), count: z.number() }) }) } },
       },
       async (request) => {
-        const { target, reaches } = await releaser(request, request.params);
-        return { data: await deps.held.list(target, reaches, request.query.limit) };
+        const { target, held } = await releaser(request, request.params);
+        return { data: await deps.held.list(target, held, request.query.limit) };
       },
     );
 
@@ -422,10 +443,10 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         },
       },
       async (request) => {
-        const { target, actor, reaches } = await releaser(request, request.params);
+        const { target, actor, reaches, held } = await releaser(request, request.params);
         if (request.body.ticket !== null && !(await reaches(request.body.ticket))) throw new NotFoundError('Ticket not found.');
         const own = await deps.staff.agentOf(target, actor.userId);
-        const { done, ...released } = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm, always: request.body.always }, reaches, now());
+        const { done, ...released } = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm, always: request.body.always }, held, now());
         if (done !== null) await finish(request, done);
         await auditVerb(request, target, released.allowed ? 'desk.held.allow' : 'desk.held.release', released.ticketId, { held: request.params.held, as: released.as, allowed: released.allowed });
         return { data: released };
@@ -433,8 +454,8 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
     );
 
     app.post('/desk/:connectionId/:table/held/:held/block', { ...verb, schema: { params: deskParams.extend({ held: key }), response: { 200: okReply } } }, async (request) => {
-      const { target, actor, reaches } = await releaser(request, request.params);
-      await deps.held.block(target, actor, request.params.held, reaches, now());
+      const { target, actor, held } = await releaser(request, request.params);
+      await deps.held.block(target, actor, request.params.held, held, now());
       await auditVerb(request, target, 'desk.held.block', null, { held: request.params.held });
       return { data: { blocked: true } };
     });
@@ -450,7 +471,7 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
     app.post('/desk/:connectionId/:table/tickets/:ticket/spam', { ...verb, schema: { params: ticketParams, response: { 200: okReply } } }, async (request) => {
       const { target, actor } = await ticketFor(request, request.params);
       const done = await deps.spam.mark(target, actor, request.params.ticket, now());
-      await auditVerb(request, target, 'desk.spam', request.params.ticket, { held: done.result.held });
+      await auditVerb(request, target, 'desk.spam', request.params.ticket, { held: done.result.held, sender: done.result.sender });
       return { data: await finish(request, done) };
     });
 

@@ -8,8 +8,11 @@
  *             (`spam_at`), listed under held mail with the reason `spam`. Its
  *             running clocks are void, so a spammer's request counts as no
  *             wait; no notice and no mail goes to anybody, the customer least.
- *             Its sender's later mail is held as `spam` too (`threadDecision`),
- *             and tells nobody. Anyone who reaches the ticket marks it
+ *             Anyone who reaches the ticket marks it. With the release right
+ *             the mark is the sender's too: their later mail, to any of the
+ *             desk's inboxes, is held as `spam` (`threadDecision`) and tells
+ *             nobody, and a place they had on the always-allowed list is
+ *             taken back. Without it, the mark is that ticket's alone
  *   unmark    "Not spam" (the release right): back in the queue as it was.
  *             The clocks the mark made void run on from where they stood, in
  *             new rounds: the customer was waiting all along. With `always`,
@@ -23,6 +26,11 @@
  * The rule is the held row itself, kept `allowed`: it lives with the desk's own
  * mail, per desk, and an erase of the address takes it with the row. Marking
  * the sender as spam again takes their `allowed` rows back first.
+ *
+ * A sender is their mailbox (`markMailboxOf`): every row of a spam hold keeps
+ * the mailbox's digest in `address_key`, so `seller+2@` and Gmail's
+ * `s.eller@` are the seller still. A ticket marked by someone without the
+ * release right keeps none: it marks no sender.
  */
 import { deskCore } from '@adminium/manifest';
 
@@ -30,18 +38,20 @@ import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { Row } from '../crud/mask.js';
 import { instantOf } from '../crud/states.js';
 import { NotFoundError } from '../errors.js';
-import { normaliseAddress } from '../public-api/claim-code.js';
 import { calendarOf, hoursOfTeam, readRounds, saveRound, stampTicket, type DeskClockPlace, type DeskClockRow } from './clocks.js';
 import { deskDoorRows, textOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import { DeskHeldDecidedError } from './intake.js';
 import { senderLock, ticketLock } from './locks.js';
-import type { DeskMailKeys } from './mail/keys.js';
+import { senderMarkKey, senderMarkKeys, type DeskMailKeys } from './mail/keys.js';
 import type { DeskTarget } from './mail/rows.js';
 import { DeskRefusedError, workable, type DeskActor, type DeskDone, type DeskPlace, type DeskStaffChange } from './staff.js';
 
 export interface DeskSpamDeps {
-  keys: Pick<DeskMailKeys, 'addressKey'>;
+  keys: Pick<DeskMailKeys, 'addressKey' | 'addressKeys'>;
 }
+
+/** Who marks: with `mayRelease` answering true (the desk's release right), the mark is the sender's as well as the ticket's. */
+export type DeskSpamActor = DeskActor & { mayRelease?: (() => Promise<boolean>) | undefined };
 
 /** A sender always let through, as the release screen lists one. */
 export interface DeskAllowedLine {
@@ -75,16 +85,15 @@ async function calendarFor(place: DeskDoorPlace, team: string | null) {
 export const isMarkedTicket = (row: Row): boolean => row['reason'] === 'spam' && textOf(row['ticket_id']) !== null && textOf(row['inbound_event']) === null;
 
 export function createDeskSpam(deps: DeskSpamDeps) {
-  async function keyOf(email: string | null): Promise<string | null> {
-    return email === null ? null : deps.keys.addressKey(normaliseAddress(email));
-  }
-
-  async function mark(target: DeskPlace, actor: DeskActor, ticketId: string, at: number): Promise<DeskDone<{ held: string }>> {
+  async function mark(target: DeskPlace, actor: DeskSpamActor, ticketId: string, at: number): Promise<DeskDone<{ held: string; sender: boolean }>> {
     const outside = deskDoorRows(placeOf(target));
     const found = await outside.byId('tickets', ticketId);
     if (found === null) throw new NotFoundError('Ticket not found.');
     const email = textOf(found['email']);
-    const addressKey = await keyOf(email);
+    // The sender's mark, and taking back an always-allow, are the release right's: anyone else marks this ticket alone.
+    const senderWide = email !== null && (await actor.mayRelease?.()) === true;
+    const addressKey = senderWide ? await senderMarkKey(deps.keys, email) : null;
+    const allowedKeys = senderWide ? await senderMarkKeys(deps.keys, email) : [];
     const changes: DeskStaffChange[] = [];
     const held = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId), ...(addressKey === null ? [] : [senderLock(target.connectionId, addressKey)])], async (db) => {
       const place = placeOf(target, db);
@@ -106,8 +115,8 @@ export function createDeskSpam(deps: DeskSpamDeps) {
       });
       // Marking a sender as spam again takes back their place on the always-allowed list.
       let disallowed = 0;
-      if (addressKey !== null) {
-        for (const allowed of await rows.where('held', { address_key: addressKey, state: 'allowed' }, 200)) {
+      for (const key of allowedKeys) {
+        for (const allowed of await rows.where('held', { address_key: key, state: 'allowed' }, 200)) {
           await rows.update('held', String(allowed['id']), { state: 'released' });
           disallowed += 1;
         }
@@ -121,11 +130,11 @@ export function createDeskSpam(deps: DeskSpamDeps) {
       await rows.update('tickets', ticketId, { spam_at: rows.instant('tickets', 'spam_at', at), updated_at: rows.instant('tickets', 'updated_at', at) });
       await stampTicket(clocks, ticketId, calendar);
       const id = String(row['id']);
-      await history(rows, ticketId, 'held', { held: id, reason: 'spam', by: 'agent', ...(disallowed > 0 ? { disallowed } : {}) }, at, actor.userId);
+      await history(rows, ticketId, 'held', { held: id, reason: 'spam', by: 'agent', sender: senderWide, ...(disallowed > 0 ? { disallowed } : {}) }, at, actor.userId);
       changes.push({ target, before, after: (await rows.byId('tickets', ticketId)) ?? before, verb: 'spam' });
       return id;
     });
-    return { result: { held }, changes, after: null };
+    return { result: { held, sender: senderWide }, changes, after: null };
   }
 
   /**

@@ -5,8 +5,10 @@
  * intake joins. Built once by the server; the handler is joined to the mail
  * reader, and the delivery writer to everything that learns a reply's fate.
  */
+import { createHash } from 'node:crypto';
+
 import type { deskCore } from '@adminium/manifest';
-import type { MetaDb } from '@adminium/meta';
+import { formMarksRepo, type MetaDb } from '@adminium/meta';
 
 import type { ConnectionManager } from '../../connections/manager.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
@@ -25,10 +27,14 @@ import { openPointer, sealPointer } from '../../public-api/sign-in-link.js';
 import { deskRuleOf } from '../rule.js';
 import { ownAddressGuard } from './own-addresses.js';
 import { createDeskDelivery, type DeskDelivery, type DeskDeliveryDeps } from './delivery.js';
-import { createDeskMailHandler, deskReaderKey, parseDeskReaderKey, type DeskInbox, type DeskIntake } from './inbound.js';
+import { createDeskMailHandler, DESK_NEW_TICKETS_PER_SENDER_HOUR, deskReaderKey, parseDeskReaderKey, type DeskInbox, type DeskIntake, type DeskSenderCap } from './inbound.js';
 import { deskMailKeys, deskMessageIdParts, type DeskMailKeys } from './keys.js';
 import { createDeskLinks, type DeskLinkRoutes, type DeskLinks } from './links.js';
 import { deskMailRows, type DeskTarget, type DeskTicketRow } from './rows.js';
+
+const HOUR_MS = 60 * 60_000;
+/** The mark a new ticket of a sender is counted by. */
+const NEW_TICKET_PURPOSE = 'desk-new-ticket';
 
 /** Sends a ticket's personal link again, fresh for 30 days: its words are the desk's mail. */
 export type DeskLinkMail = (input: { target: DeskTarget & { key: string }; ticket: DeskTicketRow; keyId: string; at: number }) => Promise<void>;
@@ -145,7 +151,18 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
     return resend !== undefined && resend !== null && resend.reader === readerKey && resend.address !== null ? { reader: resend.reader, address: resend.address, replyAddressing: 'plain' } : null;
   }
 
-  const handler = createDeskMailHandler({ keys, inboxOf, target, ownAddresses: deps.ownAddresses, delivery, intake: () => intake, earlierWaiting: deps.earlierWaiting, now: deps.now });
+  // A sender's new tickets, counted as a form's answers are (a mark first, then the hour counted), in Adminium's own store.
+  const marks = formMarksRepo(deps.meta);
+  const senderCap: DeskSenderCap = async ({ desk, sender, at }) => {
+    const subject = `desk-new:${createHash('sha256').update(`${desk}\n${sender}`).digest('hex')}`;
+    const id = await marks.mark({ subject, purpose: NEW_TICKET_PURPOSE }, at);
+    if ((await marks.sentSince(subject, at - HOUR_MS, NEW_TICKET_PURPOSE)) > DESK_NEW_TICKETS_PER_SENDER_HOUR) {
+      await marks.unmark([id]);
+      return { ok: false };
+    }
+    return { ok: true, release: () => marks.unmark([id]) };
+  };
+  const handler = createDeskMailHandler({ keys, inboxOf, target, ownAddresses: deps.ownAddresses, delivery, intake: () => intake, earlierWaiting: deps.earlierWaiting, senderCap, now: deps.now });
 
   /** The desk whose word keeps a table, on a connection. */
   async function targetOfTable(connectionId: string, tableId: string): Promise<DeskTarget | null> {

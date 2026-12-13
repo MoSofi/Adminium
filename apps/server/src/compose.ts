@@ -2454,7 +2454,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // …and the chats linked to a merged ticket follow it (joined below, once the live chat's store is made).
   let deskMergeChats: DeskMergeChats | null = null;
   const deskMerge = createDeskMerge({ meta, links: deskMail.links, chats: () => deskMergeChats, log: app.log });
-  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, spam: () => deskSpam, files: mailFiles, hub: jobs.hub, logger: app.log });
+  const deskHeld = createDeskHeld({ meta, keys: deskMail.keys, intake: () => deskIntake, spam: () => deskSpam, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
   const deskIntake = createDeskIntake({

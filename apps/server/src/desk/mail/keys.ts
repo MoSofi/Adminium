@@ -36,6 +36,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { MetaDb } from '@adminium/meta';
 
 import { addressKeyRing } from '../../consent/keys.js';
+import { mailboxOf } from '../../public-api/anonymous-caps.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
 
 const MATCH = 'desk-mail:match:v1';
@@ -209,4 +210,21 @@ export function deskMailKeys(meta: MetaDb, secret: string): DeskMailKeys {
       return false;
     },
   };
+}
+
+/**
+ * The mailbox a spam mark is kept under: an address without its `+tag`, and
+ * Gmail's without its dots (`mailboxOf`), so a spammer who writes
+ * `seller+2@` or `s.eller@gmail.com` is the same sender still.
+ */
+export const markMailboxOf = (address: string): string => mailboxOf(normaliseAddress(address));
+
+/** The digest a spam mark of this sender is written under now (see {@link markMailboxOf}). */
+export function senderMarkKey(keys: Pick<DeskMailKeys, 'addressKey'>, address: string): Promise<string> {
+  return keys.addressKey(markMailboxOf(address));
+}
+
+/** Every digest a mark of this sender may be under: its mailbox's, and the address's own (marks written before they keyed on the mailbox). */
+export async function senderMarkKeys(keys: Pick<DeskMailKeys, 'addressKeys'>, address: string): Promise<string[]> {
+  return [...new Set([...(await keys.addressKeys(markMailboxOf(address))), ...(await keys.addressKeys(address))])];
 }
