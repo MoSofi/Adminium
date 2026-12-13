@@ -132,8 +132,8 @@ export interface DeskCustomerDoorDeps {
   links: Pick<DeskLinks, 'startConfirm' | 'rotateTicketLinks'>;
   /** Whether an address is one of the desk's own: a request is never taken from it. */
   ownAddress(address: string): Promise<boolean>;
-  /** Whether this server can send mail now: a guest's request needs its confirm mail. */
-  mailReady(): Promise<boolean>;
+  /** Whether this desk can mail its customers now (a sender that works, and an address for its links): a guest's request needs its confirm mail. */
+  mailReady(target: DeskTarget): Promise<boolean>;
   announce?: ((change: DeskTicketChange) => Promise<void>) | undefined;
   log?: { warn(fields: Record<string, unknown>, message: string): void } | undefined;
   now?: (() => number) | undefined;
@@ -397,7 +397,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal) || (await deps.ownAddress(normal))) return { ok: false, reason: 'address' };
       const guest = customerId === null;
       // A guest's request is worked only once they press the link mailed to them: no mail, no request.
-      if (guest && (confirmMail === null || !(await deps.mailReady()))) return { ok: false, reason: 'mail' };
+      if (guest && (confirmMail === null || !(await deps.mailReady(target)))) return { ok: false, reason: 'mail' };
       let made;
       try {
         made = await deps.intake.form(target, {

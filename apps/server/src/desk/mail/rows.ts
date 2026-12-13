@@ -134,6 +134,8 @@ export interface DeskMailRows {
   setLinkExpiry(ticketId: string, expiresAt: number): Promise<void>;
   /** A new personal-link code and reply epoch; `stop` ends the personal link for good. */
   rotateLinks(ticketId: string, code: string, stop: boolean, at: number): Promise<void>;
+  /** A new personal-link code alone, open until `expiresAt`: the reply epoch and the confirm links stay. A stopped link stays stopped. */
+  renewLink(ticketId: string, code: string, expiresAt: number): Promise<void>;
   event(input: { ticketId: string; kind: string; data: Record<string, unknown>; at: number; fromState?: string | undefined; toState?: string | undefined; by?: string | undefined }): Promise<void>;
 }
 
@@ -290,6 +292,12 @@ export function deskMailRows(target: Pick<DeskTarget, 'view' | 'tickets' | 'rule
       const values: Row = { link_code: code, link_expires_at: instant(of, 'link_expires_at', at), epoch: sql`coalesce(${ref('epoch')}, 0) + 1`, updated_at: instant(of, 'updated_at', at) };
       if (stop) values['link_stopped'] = flagFor(of, 'link_stopped');
       await db.updateTable(of.id as never).set(values as never).where(ref('id'), '=', id as never).execute();
+    },
+    async renewLink(ticketId, code, expiresAt) {
+      const of = target.tickets;
+      const id = valueFor(of, 'id', ticketId);
+      if (id === undefined) return;
+      await db.updateTable(of.id as never).set({ link_code: code, link_expires_at: instant(of, 'link_expires_at', expiresAt) } as never).where(ref('id'), '=', id as never).execute();
     },
     async event({ ticketId, kind, data, at, fromState, toState, by }) {
       const of = table('events');

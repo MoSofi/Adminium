@@ -112,7 +112,7 @@ import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
 import { configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
-import { configureEmailRuntime, isEmailConfigured } from './email/send.js';
+import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
 import { configureTrialMail, onEmailCapReached } from './email/trial-relay.js';
 import { CATALOG_ENABLED_SETTING, createCatalogClient } from './add-ons/catalog.js';
@@ -133,6 +133,7 @@ import { createMailErasure, createMailFiles, createMailInboundChannel, createMai
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
 import { createDeskCustomerDoor } from './desk/customer.js';
+import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
 import { createDeskEraseLinks } from './desk/erase-links.js';
 import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
@@ -2406,16 +2407,28 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     announce: announceDesk,
   });
   deskMail.joinIntake(deskIntake);
+  // The two mails a desk sends a customer by itself (a guest's confirm, a new personal link), through the desk's own sender.
+  const deskCustomerMail = createDeskCustomerMail({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    logger: app.log,
+    hostFor: async (appKey) => {
+      const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
+      return customerHostIn(settings.domains, appKey);
+    },
+  });
+  deskMail.joinLinkMail(deskCustomerMail.link);
   // The customer's side of every desk: their requests in the portal, the web form, and the help centre's search.
   const deskCustomers = createDeskCustomerDoor({
     meta,
     intake: deskIntake,
     links: deskMail.links,
     ownAddress: (address) => deskMail.ownAddress(address),
-    mailReady: () => isEmailConfigured(meta, env.ADMINIUM_SECRET),
+    mailReady: (target) => deskCustomerMail.ready(target),
     announce: announceDesk,
     log: app.log,
   });
+  deskCustomers.joinConfirmMail(deskCustomerMail.confirm);
   const deskHelp = createDeskHelp({ meta });
   // An erased person's tickets: their links end for good.
   const deskEraseLinks = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), links: deskMail.links });

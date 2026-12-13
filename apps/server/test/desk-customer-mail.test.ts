@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE MAILS A DESK SENDS A CUSTOMER BY ITSELF, on SQLite, Postgres and MySQL:
+ * a guest's form is refused while the server has no sender that works or the
+ * customer side no address, and taken once both are there, its confirm mail
+ * going out in the request's language with the business's name and the link,
+ * as the desk's own automatic mail; the link it carries confirms the request.
+ * A new personal link goes only to a proved address, with a new code: the
+ * old link stays shut. A sign-in that stopped sending is no sender.
+ */
+import { jobsRepo, publicKeysRepo, publicScopesRepo, settingsRepo, type EnqueueJobInput, type Job } from '@adminium/meta';
+import type { Kysely } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { deskManifest, helpDeskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
+import { encryptSecret } from '../src/config/secrets.js';
+import type { SourceDatabase } from '../src/connections/manager.js';
+import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
+import { createDeskIntake } from '../src/desk/intake.js';
+import { createDeskCustomerMail, deskMailLocale, type DeskCustomerMail } from '../src/desk/mail/customer-mail.js';
+import { DESK_LINK_TTL_MS } from '../src/desk/mail/links.js';
+import type { DeskTarget } from '../src/desk/mail/rows.js';
+import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
+import { emailSecretKey } from '../src/email/config.js';
+import { emailSenderReady } from '../src/email/send-ready.js';
+import { EMAIL_SEND_JOB_KIND, resetEmailRuntime } from '../src/email/send.js';
+import type { OutboundEmail } from '../src/email/types.js';
+import { registerEmailSendHandler } from '../src/jobs/email-send.js';
+import { createJobRegistry } from '../src/jobs/registry.js';
+import { addressKey } from '../src/public-api/claim-code.js';
+import { factsViewFor } from '../src/routes/pages/column-facts.js';
+import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+const T0 = Date.parse('2026-12-15T09:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+const BOX = 'help@hearth.example';
+const SECRET = 'a-test-secret-of-some-length-0123456789';
+const ORIGIN = 'https://desk.hearth.example';
+const SMTP = { host: 'localhost', port: 587, user: 'postmaster', passEncrypted: encryptSecret('not-a-real-password', emailSecretKey(SECRET)), from: 'Hearth <desk@hearth.example>', secure: false };
+
+describe('the language a desk writes its own mail in', () => {
+  it("is the ticket's, as the mail layer names it, else US English", () => {
+    expect(deskMailLocale('de-DE')).toBe('de_DE');
+    expect(deskMailLocale('zh-TW')).toBe('zh_TW');
+    for (const other of [null, '', 'xx-XX', 'de', 42]) expect(deskMailLocale(other)).toBe('en_US');
+  });
+});
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`a desk's own mail to its customers [${dialect}]`, () => {
+    let s: WholeServer;
+    let db: Kysely<SourceDatabase>;
+    let mail: DeskMailWiring;
+    let door: DeskCustomerDoor;
+    let customerMail: DeskCustomerMail;
+    let desk: DeskTarget & { key: string };
+    let clock = T0;
+    let keyId = '';
+    const queued: Job[] = [];
+    const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
+    const ticketOf = async (id: unknown): Promise<Record<string, unknown>> => (await s.rows(`SELECT * FROM ${real('tickets')} WHERE id = ${String(id)}`))[0]!;
+    const ticketCount = async (): Promise<number> => Number((await s.rows(`SELECT count(*) AS n FROM ${real('tickets')}`))[0]!['n']);
+    const time = (ms: number): string => (dialect === 'mysql' ? new Date(ms).toISOString().slice(0, 19).replace('T', ' ') : new Date(ms).toISOString());
+    const insert = async (ref: string, values: Record<string, unknown>): Promise<number> => {
+      if (dialect === 'mysql') return Number((await db.insertInto(real(ref) as never).values(values as never).executeTakeFirstOrThrow()).insertId);
+      return Number(((await db.insertInto(real(ref) as never).values(values as never).returning('id' as never).executeTakeFirstOrThrow()) as { id: unknown }).id);
+    };
+    const guestForm = (retryKey: string, language: string | null = null) =>
+      door.form(desk, { subject: 'The lid is loose', body: 'The kettle lid will not stay shut.', name: 'Pia', email: 'pia@guest.example', topicId: null, columns: {}, language, retryKey }, { customerId: null, keyId });
+    /** What a queued mail leaves as: the send job run once, through a transport that keeps it. */
+    const delivered = async (job: Job): Promise<OutboundEmail> => {
+      const out: OutboundEmail[] = [];
+      const registry = createJobRegistry();
+      registerEmailSendHandler(registry, { meta: s.meta, secret: SECRET, createTransport: () => ({ send: async (message) => void out.push(message) }) });
+      const handler = registry.get(EMAIL_SEND_JOB_KIND)!;
+      const ctx = { jobId: job.id, kind: EMAIL_SEND_JOB_KIND, attempt: 1, maxAttempts: 5, signal: new AbortController().signal, progress: () => undefined, log: () => undefined };
+      await handler.run(handler.schema.parse(job.payload) as never, ctx as never);
+      expect(out).toHaveLength(1);
+      return out[0]!;
+    };
+    /** The token or code a mail's link carries, after its page's path. */
+    const linkIn = (text: string, path: string): string => {
+      const found = new RegExp(`${ORIGIN.replaceAll('.', '\\.')}\\S*${path}#([A-Za-z0-9_-]+)`).exec(text);
+      if (found === null) throw new Error(`no ${path} link in: ${text}`);
+      return found[1]!;
+    };
+
+    beforeAll(async () => {
+      resetEmailRuntime();
+      s = await wholeServer(dialect, deskManifest({ tables: helpDeskTables() }), { people: { ana: ['agent'] } });
+      db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
+      const reader = `desk:${s.connectionId}:${s.t('tickets')}`;
+      mail = createDeskMailWiring({
+        meta: s.meta,
+        secret: SECRET,
+        manager: s.manager,
+        viewFor: (connectionId) => factsViewFor(s.meta, connectionId),
+        mailboxes: { byAccount: async () => null, list: async () => [{ reader, address: BOX } as never] },
+        addressSecret: addressKey(SECRET),
+        ownAddresses: async () => [BOX],
+        now: () => clock,
+      });
+      const intake = createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address), now: () => clock });
+      mail.joinIntake(intake);
+      customerMail = createDeskCustomerMail({
+        meta: s.meta,
+        secret: SECRET,
+        enqueue: async (input: EnqueueJobInput) => {
+          const job = await jobsRepo(s.meta).enqueue(input);
+          queued.push(job);
+          return job;
+        },
+      });
+      mail.joinLinkMail(customerMail.link);
+      door = createDeskCustomerDoor({ meta: s.meta, intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: (target) => customerMail.ready(target), now: () => clock });
+      door.joinConfirmMail(customerMail.confirm);
+      desk = { ...(await mail.target(reader))!, key: reader };
+      const scope = await publicScopesRepo(s.meta).create({ connectionId: s.connectionId, side: 'customer', name: 'portal', timezone: 'Europe/Berlin', document: '{}' });
+      keyId = (await publicKeysRepo(s.meta).create({ name: 'portal', prefix: 'adm_pub_deskmail', tokenHash: 'adm_pub_deskmail'.padEnd(64, 'p'), tokenEncrypted: 'sealed', scopeId: scope.id, side: 'customer' })).id;
+      const team = await insert('teams', { name: 'Kettles' });
+      await insert('inboxes', { name: 'Help', address: BOX, team_id: String(team), priority: 'normal' });
+      await insert('desk_settings', { per_person: 0, web_form_on: 1, reopen_days: 7, unconfirmed_days: 14 });
+    }, 180_000);
+    afterAll(async () => {
+      resetEmailRuntime();
+      await s?.close();
+    });
+    beforeEach(() => {
+      clock += 60_000;
+    });
+
+    it("refuses a guest's form while no mail can go, and writes nothing", async () => {
+      const before = await ticketCount();
+      // No sender at all.
+      expect(await guestForm('mail-form-0000-0001')).toEqual({ ok: false, reason: 'mail' });
+      // A sender, and no address for the link to open.
+      await settingsRepo(s.meta).set('email.smtp', SMTP as never);
+      expect(await customerMail.ready(desk)).toBe(false);
+      expect(await guestForm('mail-form-0000-0002')).toEqual({ ok: false, reason: 'mail' });
+      expect(await ticketCount()).toBe(before);
+      expect(queued).toEqual([]);
+    });
+
+    it("takes it once both are there: the confirm mail goes in the request's language, and its link confirms the request", async () => {
+      await settingsRepo(s.meta).set('system.publicOrigin', ORIGIN);
+      expect(await customerMail.ready(desk)).toBe(true);
+      const made = await guestForm('mail-form-0000-0003', 'de-DE');
+      expect(made).toMatchObject({ ok: true, created: true, waitsForConfirm: true });
+      if (!made.ok) return;
+      expect(queued).toHaveLength(1);
+      const sent = await delivered(queued[0]!);
+      expect(sent.to).toBe('pia@guest.example');
+      expect(sent.subject).toMatch(/^Bestätigen Sie Ihre Anfrage an /);
+      expect(sent.autoSubmitted).toBe(true);
+      expect(sent.messageId).toMatch(/^<edm\.[a-z0-9]+@hearth\.example>$/);
+      expect(sent.from).toContain('desk@hearth.example');
+      // Nothing of the request: the address is a stranger's typing until it is pressed.
+      expect(sent.text).not.toContain('lid');
+      expect(sent.html).not.toContain('lid');
+      expect(sent.html).toContain(`<a href="${ORIGIN}`);
+      const token = linkIn(sent.text, '/confirm');
+      expect(await mail.links.takeConfirm(async () => desk, { keyId, token, at: clock })).toBe('confirmed');
+      expect((await ticketOf(made.ticketId))['address_state']).toBe('confirmed');
+    });
+
+    it('"Send it again" is the same mail while the first waits to go, and a new one once it went', async () => {
+      const made = await guestForm('mail-form-0000-0004');
+      if (!made.ok) throw new Error('refused');
+      const first = queued.at(-1)!;
+      await door.confirmAgain(desk, 'mail-form-0000-0004', keyId);
+      // Pressed twice in a row: one mail, whose link still works.
+      expect(queued.at(-1)!.id).toBe(first.id);
+      await s.meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', finishedAt: clock, dedupeKey: null }).where('id', '=', first.id).execute();
+      await door.confirmAgain(desk, 'mail-form-0000-0004', keyId);
+      expect(queued.at(-1)!.id).not.toBe(first.id);
+      const sent = await delivered(queued.at(-1)!);
+      expect(sent.subject).toMatch(/^Confirm your request to /);
+      expect(sent.text).toContain('24 hours');
+    });
+
+    it('a new personal link goes to the proved address alone, with a new code; the old one stays shut', async () => {
+      const made = await guestForm('mail-form-0000-0005', 'fr-FR');
+      if (!made.ok) throw new Error('refused');
+      const first = queued.at(-1)!;
+      const token = linkIn((await delivered(first)).text, '/confirm');
+      // The code its first mail would carry (made with it, by the reply that sends it).
+      const firstCode = 'K7Q2X9WD4M8T3VNC5RZB';
+      await db.updateTable(real('tickets') as never).set({ link_code: firstCode } as never).where('id' as never, '=', made.ticketId as never).execute();
+      // Not proved yet: nothing is sent for it.
+      const count = queued.length;
+      await mail.linkRoutes.renew({ connectionId: s.connectionId, keyId, code: firstCode, at: clock });
+      expect(queued).toHaveLength(count);
+      expect(await mail.links.takeConfirm(async () => desk, { keyId, token, at: clock })).toBe('confirmed');
+      await db.updateTable(real('tickets') as never).set({ link_expires_at: time(clock - DAY) } as never).where('id' as never, '=', made.ticketId as never).execute();
+      const old = String((await ticketOf(made.ticketId))['link_code']);
+      expect(old).toBe(firstCode);
+      await mail.linkRoutes.renew({ connectionId: s.connectionId, keyId, code: old, at: clock });
+      expect(queued).toHaveLength(count + 1);
+      const renewed = await ticketOf(made.ticketId);
+      const code = String(renewed['link_code']);
+      expect(code).not.toBe(old);
+      expect(Date.parse(String(renewed['link_expires_at']).replace(' ', 'T') + (dialect === 'mysql' ? 'Z' : ''))).toBeGreaterThan(clock + DESK_LINK_TTL_MS - DAY);
+      const sent = await delivered(queued.at(-1)!);
+      expect(sent.to).toBe('pia@guest.example');
+      expect(sent.subject).toBe(`Un nouveau lien vers votre demande ${made.code ?? ''}`);
+      expect(linkIn(sent.text, '/request')).toBe(code);
+      expect(sent.autoSubmitted).toBe(true);
+      // The old code asks for nothing more: it names no ticket now.
+      await mail.linkRoutes.renew({ connectionId: s.connectionId, keyId, code: old, at: clock });
+      expect(queued).toHaveLength(count + 1);
+    });
+
+    it('a sign-in that stopped sending is no sender; one that goes is', async () => {
+      await settingsRepo(s.meta).set('email.smtp', { ...SMTP, passEncrypted: '', host: 'graph.microsoft.com', user: 'desk@hearth.example', signIn: 'microsoft' } as never);
+      const grant = { id: 'msg_01JZ8K3M4N5P6Q7R8S9T0VWXYZ', provider: 'microsoft', account: 'desk@hearth.example', subject: 'desk-subject', sealedTokens: 'sealed', signInEndsAt: null, error: 'signed-out', errorAt: clock, createdBy: null, createdAt: clock, updatedAt: clock };
+      await s.meta.db.insertInto('adminium_mail_send_grants').values(grant as never).execute();
+      expect(await emailSenderReady(s.meta, SECRET)).toBe(false);
+      expect(await customerMail.ready(desk)).toBe(false);
+      await s.meta.db.updateTable('adminium_mail_send_grants').set({ error: null, errorAt: null } as never).where('id', '=', grant.id).execute();
+      expect(await emailSenderReady(s.meta, SECRET)).toBe(true);
+      // No secret, or a stored value it cannot read: no sender, and never a throw.
+      expect(await emailSenderReady(s.meta, '')).toBe(false);
+      await settingsRepo(s.meta).set('email.smtp', SMTP as never);
+      expect(await emailSenderReady(s.meta, 'another-secret-of-some-length-987654321')).toBe(false);
+    });
+  });
+}
