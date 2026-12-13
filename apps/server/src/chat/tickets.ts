@@ -27,7 +27,7 @@ import type { Kysely } from 'kysely';
 
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { chatTopics, type DeskChat, type DeskChatLine, type DeskChatSource } from '../desk/chat.js';
+import { chatTopics, isActiveDeskAgent, type DeskChat, type DeskChatLine, type DeskChatSource } from '../desk/chat.js';
 import { deskReaderKey } from '../desk/mail/inbound.js';
 import type { DeskTarget } from '../desk/mail/rows.js';
 import type { FormsScopes, FormsTable } from '../forms/scope.js';
@@ -160,6 +160,9 @@ export function createChatTickets(deps: ChatTicketsDeps) {
     chosen,
     linkedDesk,
     catchUp,
+
+    /** Whether this person is an active agent of the desk, who alone makes a ticket from a chat or adds one to a ticket. */
+    agent: (target: Extract<ChatTarget, { kind: 'ticket' }>, userId: string) => isActiveDeskAgent(target.desk, deps.meta, userId),
 
     /** The desk's topics, for the "Make a ticket" dialog. */
     topics: (target: Extract<ChatTarget, { kind: 'ticket' }>) => chatTopics(target.desk),

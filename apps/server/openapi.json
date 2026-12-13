@@ -238102,7 +238102,7 @@
         "tags": [
           "chat"
         ],
-        "description": "A new ticket in the support desk of the app named (else the one the chat goes to), made by the desk for someone who works its tickets (reads them): the subject and topic they chose, the name and address the visitor typed (nobody's customer, not confirmed, out of every portal), theirs to answer. The chat's lines are kept on it, staff-only, and later lines follow. 409 when the chat became a row already, or no app keeps a desk.",
+        "description": "A new ticket in the support desk of the app named (else the one the chat goes to), made by the desk for an active agent of it who works its tickets (reads them; 403 `DESK_NOT_AGENT` for anyone else): the subject and topic they chose, the name and address the visitor typed (nobody's customer, not confirmed, out of every portal), theirs to answer. The chat's lines are kept on it, staff-only, and later lines follow. 409 when the chat became a row already, or no app keeps a desk.",
         "requestBody": {
           "required": true,
           "content": {
@@ -238350,7 +238350,7 @@
         "tags": [
           "chat"
         ],
-        "description": "The chat's lines kept, staff-only, on an open ticket the person reaches (followed through a merge to the ticket that survived), with a line of its history. Who the ticket belongs to and where its mail goes stay exactly as they were. 409 when the chat became a row already, or the ticket is gone or not open.",
+        "description": "The chat's lines kept, staff-only, by an active agent of the desk (403 `DESK_NOT_AGENT` for anyone else) on an open ticket they reach (followed through a merge to the ticket that survived), with a line of its history. Who the ticket belongs to and where its mail goes stay exactly as they were. 409 when the chat became a row already, or the ticket is gone or not open.",
         "requestBody": {
           "required": true,
           "content": {

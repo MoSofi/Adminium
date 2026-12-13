@@ -6,13 +6,14 @@
  *  - the apps a chat may become a row of: the desk takes chats as tickets,
  *    chosen, with its active topics; the subject offered is the chat's first
  *    words;
- *  - "Make a ticket": only for someone who may add tickets; the desk makes it
+ *  - "Make a ticket" and "Add to a ticket": only for an active agent of the
+ *    desk whose account is here, who reads its tickets; the desk makes it
  *    (source chat, nobody's customer, the address not confirmed, theirs to
  *    answer, no clock); the chat's lines are kept on it, staff-only, never a
  *    system line, and later lines follow; the chat is linked, once;
  *  - its replies are never mailed while the ticket's address is unconfirmed;
  *  - the link as it stands: here, or not readable;
- *  - "Add to a ticket": the search finds open tickets the person may change,
+ *  - "Add to a ticket": the search finds open tickets the person reaches,
  *    a personal column only for someone who reads it; the ticket's customer
  *    and address stay; a closed ticket is refused;
  *  - close with "We've passed this to our support team": the visitor reads it;
@@ -182,10 +183,16 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     await person('sam', 'Sam Okafor', [...answer, ...t('helpdesk', 'tickets', 'read')]);
     await person('vic', 'Vic Reader', [...t('live-chat', 'conversations', 'read'), ...t('live-chat', 'messages', 'read')]);
     await person('nora', 'Nora Field', [...answer]);
+    await person('rita', 'Rita Reads', [...answer, ...t('helpdesk', 'tickets', 'read')]);
+    await person('ines', 'Ines Former', [...answer, ...t('helpdesk', 'tickets', 'read')]);
+    await person('sue', 'Sue Away', [...answer, ...t('helpdesk', 'tickets', 'read')]);
 
     const team = await insert('teams', { name: 'Kettles' });
     const agent = await insert('agents', { user_id: ids['avery'], name: 'Avery', active: 1 });
     await insert('team_members', { team_id: team, agent_id: agent });
+    await insert('agents', { user_id: ids['sam'], name: 'Sam', active: 1 });
+    await insert('agents', { user_id: ids['ines'], name: 'Ines', active: 0 });
+    await insert('agents', { user_id: ids['sue'], name: 'Sue', active: 1 });
     await insert('inboxes', { name: 'Help', address: 'help@hearth.example', team_id: team, priority: 'normal' });
     await insert('desk_settings', { per_person: 1, web_form_on: 1, reopen_days: 7, unconfirmed_days: 14 });
     for (const priority of ['normal', 'urgent']) await insert('sla_targets', { priority, first_min: 60, next_min: 120, resolution_min: 480 });
@@ -210,6 +217,27 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     const nora = ((await as('nora', 'GET', '/api/v1/chat/live-chat/targets')).json() as Doc).data;
     expect(nora.targets[0]).toMatchObject({ canMake: false, canAdd: false });
     expect((await as('vic', 'GET', '/api/v1/chat/live-chat/targets')).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('only an active agent of the desk makes a ticket or adds a chat to one: reading tickets is not enough', async () => {
+    const { ticketId } = await madeTicket('The base of my kettle sparks');
+    const chat = await started('The handle came off');
+    for (const who of ['rita', 'ines']) {
+      const targets = ((await as(who, 'GET', '/api/v1/chat/live-chat/targets')).json() as Doc).data;
+      expect(targets.targets[0], who).toMatchObject({ canMake: false, canAdd: false });
+      for (const [what, payload] of [['ticket', { subject: 'Handle came off' }], ['add', { ticketId }]] as const) {
+        const refused = await act(who, chat.id, what, payload);
+        expect([refused.statusCode, (refused.json() as Doc).error?.code], `${who} ${what}`).toEqual([403, 'DESK_NOT_AGENT']);
+      }
+    }
+    expect((await conversation(chat.id))['became_key']).toBeNull();
+    // An agent whose account is suspended works at the desk no more, as the next-person pick reads it.
+    const live = await chatOf();
+    const desk = (await composed.chat.tickets!.chosen(live)).chosen as Extract<Awaited<ReturnType<NonNullable<typeof composed.chat.tickets>['chosen']>>['chosen'], { kind: 'ticket' }>;
+    expect(await composed.chat.tickets!.agent(desk, ids['sue']!)).toBe(true);
+    await usersRepo(h.meta).updateStatus(ids['sue']!, 'suspended');
+    expect(await composed.chat.tickets!.agent(desk, ids['sue']!)).toBe(false);
+    expect(await composed.chat.tickets!.agent(desk, ids['avery']!)).toBe(true);
   });
 
   it.skipIf(!available)('make a ticket: the desk makes it, nobody’s customer and unconfirmed, the maker’s; the lines are kept, staff-only; linked once', async () => {

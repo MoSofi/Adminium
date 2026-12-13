@@ -6,8 +6,10 @@
  * page (`page:@live-chat:view`) and a hold on the chat's tables
  * (`roles[].tables`): reading the conversations and answering them, reading
  * their messages. An agent who holds that one app role finds the chat in the
- * rail, is served its page, reads the inbox, takes a chat, answers it and
- * makes a ticket of it, with no second role. An app role without the page
+ * rail, is served its page, reads the inbox, takes a chat, answers it and,
+ * being an active agent of the desk, makes a ticket of it, with no second
+ * role. The same role held by someone with no place at the desk answers
+ * chats but makes no ticket (`DESK_NOT_AGENT`). An app role without the page
  * finds no chat in the rail and is refused its code. A role may hold no more
  * of a chat table than reading it, and answering its conversations.
  *
@@ -57,7 +59,7 @@ describe.each(LEGS)('a desk agent answers chats from one app role — %s', (dial
   let db: Kysely<SourceDatabase>;
   let signIns = 0;
   const tables: Record<string, string> = {};
-  const people: Record<'agent' | 'plain', { cookie: string }> = {} as never;
+  const people: Record<'agent' | 'plain' | 'newcomer', { cookie: string; id: string }> = {} as never;
 
   const person = async (email: string, slug: string) => {
     const user = await usersRepo(h.meta).create({ email, name: email.split('@')[0]!, passwordHash: await adminPasswordHash() });
@@ -65,7 +67,7 @@ describe.each(LEGS)('a desk agent answers chats from one app role — %s', (dial
     signIns += 1;
     const res = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: `10.7.${String(signIns >> 8)}.${String(signIns & 255)}`, payload: { email, password: ADMIN_PASSWORD } });
     expect(res.statusCode, res.body).toBe(200);
-    return { cookie: sessionCookie(res.headers['set-cookie']) };
+    return { cookie: sessionCookie(res.headers['set-cookie']), id: user.id };
   };
   const call = (who: { cookie: string }, method: 'GET' | 'POST', url: string, payload?: Doc) => served.composed.app.inject({ method, url: `/api/v1${url}`, headers: { cookie: who.cookie }, ...(payload === undefined ? {} : { payload }) });
   const railPages = async (who: { cookie: string }) => {
@@ -73,13 +75,16 @@ describe.each(LEGS)('a desk agent answers chats from one app role — %s', (dial
     expect(res.statusCode, res.body).toBe(200);
     return ((res.json() as Doc).data.addOnNav?.pages ?? []).filter((page: Doc) => page.addOnKey === 'live-chat').map((page: Doc) => page.ref as string);
   };
+  const insertInto = async (name: string, values: Doc): Promise<string> => {
+    if (dialect === 'mysql') return String((await db.insertInto(name as never).values(values as never).executeTakeFirstOrThrow()).insertId);
+    return String(((await db.insertInto(name as never).values(values as never).returning('id' as never).executeTakeFirstOrThrow()) as { id: unknown }).id);
+  };
   /** A conversation waiting for a person, as the visitor's window leaves one. */
   const waiting = async (): Promise<string> => {
     const name = tables['live-chat:conversations']!;
     const at = dialect === 'sqlite' ? new Date().toISOString() : new Date();
     const values = { started_at: at, last_message_at: at, state: 'waiting', language: 'en-US', name: 'Marta Kovac', email: 'marta@lumen.example', outside_hours: dialect === 'sqlite' ? 0 : false, automatic_count: 0 };
-    if (dialect === 'mysql') return String((await db.insertInto(name as never).values(values as never).executeTakeFirstOrThrow()).insertId);
-    return String(((await db.insertInto(name as never).values(values as never).returning('id' as never).executeTakeFirstOrThrow()) as { id: unknown }).id);
+    return insertInto(name, values);
   };
 
   beforeAll(async () => {
@@ -96,6 +101,9 @@ describe.each(LEGS)('a desk agent answers chats from one app role — %s', (dial
     await served.composed.addOnsLoaded;
     people.agent = await person('agent@hearth.example', 'helpdesk-chat-agent');
     people.plain = await person('plain@hearth.example', 'helpdesk-agent');
+    people.newcomer = await person('new@hearth.example', 'helpdesk-chat-agent');
+    // The role lets them answer chats; working at the desk is being one of its agents.
+    await insertInto(tables['helpdesk:agents']!, { user_id: people.agent.id, name: 'Agent', active: 1 });
   }, 240_000);
 
   afterAll(async () => {
@@ -129,6 +137,11 @@ describe.each(LEGS)('a desk agent answers chats from one app role — %s', (dial
     const targets = await call(people.agent, 'GET', `/chat/live-chat/targets?conversation=${id}`);
     expect(targets.statusCode, targets.body).toBe(200);
     expect((targets.json() as Doc).data.targets).toEqual([expect.objectContaining({ app: 'helpdesk', kind: 'ticket', chosen: true, canMake: true, canAdd: true })]);
+    // The same role without a place at the desk answers the chat, but makes no ticket of it.
+    const newcomer = await call(people.newcomer, 'GET', `/chat/live-chat/targets?conversation=${id}`);
+    expect((newcomer.json() as Doc).data.targets[0]).toMatchObject({ canMake: false, canAdd: false });
+    const refused = await call(people.newcomer, 'POST', `/chat/live-chat/conversations/${id}/ticket`, { subject: 'The kettle lid' });
+    expect([refused.statusCode, (refused.json() as Doc).error?.code]).toEqual([403, 'DESK_NOT_AGENT']);
     const made = await call(people.agent, 'POST', `/chat/live-chat/conversations/${id}/ticket`, { subject: 'The kettle lid' });
     expect(made.statusCode, made.body).toBe(200);
     expect((made.json() as Doc).data.ticket.ticketId).toEqual(expect.any(String));

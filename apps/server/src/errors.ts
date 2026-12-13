@@ -12,6 +12,8 @@
 export type ErrorCode =
   | 'LEAVE_DOOR_ONLY'
   | 'DESK_DOOR_ONLY'
+  /** Making a ticket from a chat, or adding a chat to one, by someone who is not an active agent of the desk. */
+  | 'DESK_NOT_AGENT'
   | 'VALIDATION_FAILED'
   | 'UNAUTHENTICATED'
   | 'SESSION_EXPIRED'
@@ -179,7 +181,8 @@ export class ForbiddenError extends AppError {
       | 'APP_SCREENS_ONLY'
       | 'PAYMENT_REFUND_NOT_ALLOWED'
       | 'LEAVE_DOOR_ONLY'
-      | 'DESK_DOOR_ONLY' = 'FORBIDDEN',
+      | 'DESK_DOOR_ONLY'
+      | 'DESK_NOT_AGENT' = 'FORBIDDEN',
     details?: unknown,
   ) {
     super(403, code, message, details);

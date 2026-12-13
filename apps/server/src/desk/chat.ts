@@ -25,6 +25,7 @@
  * caller hands in what it read and a `link` to run inside the transaction.
  */
 import { DESK_OPEN_STATES } from '@adminium/manifest';
+import { usersRepo, type MetaDb } from '@adminium/meta';
 import { sql, type SqlBool } from 'kysely';
 
 import { escapeLikeBang } from '../crud/filters.js';
@@ -32,7 +33,7 @@ import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { ValidationFailedError } from '../errors.js';
-import { deskDoorRows, textOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
+import { deskDoorRows, flagOf, textOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import type { DeskChatRequest, DeskIntakeVerb, DeskTicketChange } from './intake.js';
 import { ticketLock } from './locks.js';
 import type { DeskTarget } from './mail/rows.js';
@@ -323,6 +324,19 @@ export async function searchChatTickets(
     });
   }
   return out;
+}
+
+/**
+ * Whether this person works at the desk now: an active agent of it whose
+ * account is here (not suspended or gone), as the team's next-person pick
+ * reads one. Only they make a ticket from a chat or add a chat to one; a
+ * role that reads tickets and answers chats is not enough.
+ */
+export async function isActiveDeskAgent(target: DeskTarget, meta: MetaDb, userId: string): Promise<boolean> {
+  const agents = await deskDoorRows(placeOf(target)).where('agents', { user_id: userId }, 5);
+  if (!agents.some((agent) => flagOf(agent['active'] ?? true))) return false;
+  const user = await usersRepo(meta).findById(userId);
+  return user !== null && user.status === 'active';
 }
 
 /** The desk's topics, as the "Make a ticket" dialog offers them: active ones, in their order, none chosen. */

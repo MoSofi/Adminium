@@ -604,6 +604,13 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
         return chosen;
       }
 
+      /** Only an active agent of the desk makes a ticket from a chat or adds one to a ticket: a role that reads tickets is not enough. */
+      async function assertDeskAgent(desk: Extract<ChatTarget, { kind: 'ticket' }>, userId: string): Promise<void> {
+        if (!(await tickets!.agent(desk, userId))) {
+          throw new ForbiddenError('Only an active agent of the desk makes a ticket from a chat or adds a chat to one.', 'DESK_NOT_AGENT', { reason: 'not-desk-agent', app: desk.app });
+        }
+      }
+
       /** The chat's link as an answer names it: the conversation's own row. */
       const linkedAlready = async (chat: LiveChat, id: string): Promise<ConflictError> => {
         const now = await store.conversation(chat, id);
@@ -643,7 +650,11 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
             subject = chatSubjectOf((await store.since(chat, conversation.id, '0', 200)).find((message) => message.kind === 'visitor')?.body ?? null);
           }
           const targets = [];
+          const principal = getPrincipal(request);
+          const userId = principal?.kind === 'user' ? principal.id : null;
           for (const one of all) {
+            // A desk's ticket is made or added to only by an active agent of that desk.
+            const agent = one.kind !== 'ticket' || (userId !== null && (await tickets.agent(one, userId)));
             targets.push({
               app: one.app,
               appName: one.appName,
@@ -653,8 +664,8 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
               tableId: one.tableId,
               chosen: one.app === chosen?.app,
               // A desk's tickets change only through its door: whoever works them (reads them) makes and adds; a row app's table, its own create.
-              canMake: await request.can(`table:${chat.connectionId}:${one.tableId}:${one.kind === 'ticket' ? 'read' : 'create'}`),
-              canAdd: one.kind === 'ticket' && (await request.can(`table:${chat.connectionId}:${one.tableId}:read`)),
+              canMake: agent && (await request.can(`table:${chat.connectionId}:${one.tableId}:${one.kind === 'ticket' ? 'read' : 'create'}`)),
+              canAdd: one.kind === 'ticket' && agent && (await request.can(`table:${chat.connectionId}:${one.tableId}:read`)),
               topics: one.kind === 'ticket' ? await tickets.topics(one) : [],
             });
           }
@@ -671,7 +682,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
             tags,
             summary: 'Make a ticket from a website chat',
             description:
-              'A new ticket in the support desk of the app named (else the one the chat goes to), made by the desk for someone who works its tickets (reads them): the subject and topic they chose, the name and address the visitor typed (nobody\'s customer, not confirmed, out of every portal), theirs to answer. The chat\'s lines are kept on it, staff-only, and later lines follow. 409 when the chat became a row already, or no app keeps a desk.',
+              'A new ticket in the support desk of the app named (else the one the chat goes to), made by the desk for an active agent of it who works its tickets (reads them; 403 `DESK_NOT_AGENT` for anyone else): the subject and topic they chose, the name and address the visitor typed (nobody\'s customer, not confirmed, out of every portal), theirs to answer. The chat\'s lines are kept on it, staff-only, and later lines follow. 409 when the chat became a row already, or no app keeps a desk.',
             params: conversationParams,
             querystring: query,
             body: chatTicketBody,
@@ -687,6 +698,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
           if (!(await request.can(`table:${chat.connectionId}:${desk.tableId}:read`))) {
             throw new ForbiddenError('Only someone who works the desk’s tickets makes a ticket from a chat.', 'TABLE_FORBIDDEN', { reason: 'ticket-read', table: desk.tableId });
           }
+          await assertDeskAgent(desk, actor.id);
           if (conversation.becameKey !== null) throw await linkedAlready(chat, conversation.id);
           const topicId = request.body.topicId ?? null;
           if (topicId !== null && !(await tickets.topics(desk)).some((one) => one.id === topicId)) throw new ValidationFailedError('That topic is not one of the desk’s.', { fields: { topicId: 'unknown' } });
@@ -707,7 +719,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
             tags,
             summary: 'Add a website chat to a ticket',
             description:
-              'The chat\'s lines kept, staff-only, on an open ticket the person reaches (followed through a merge to the ticket that survived), with a line of its history. Who the ticket belongs to and where its mail goes stay exactly as they were. 409 when the chat became a row already, or the ticket is gone or not open.',
+              'The chat\'s lines kept, staff-only, by an active agent of the desk (403 `DESK_NOT_AGENT` for anyone else) on an open ticket they reach (followed through a merge to the ticket that survived), with a line of its history. Who the ticket belongs to and where its mail goes stay exactly as they were. 409 when the chat became a row already, or the ticket is gone or not open.',
             params: conversationParams,
             querystring: query,
             body: chatAddBody,
@@ -723,6 +735,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
           if (!(await request.can(`table:${chat.connectionId}:${tableId}:read`))) {
             throw new ForbiddenError('Only someone who works the desk’s tickets adds a chat to one.', 'TABLE_FORBIDDEN', { reason: 'ticket-read', table: tableId });
           }
+          await assertDeskAgent(desk, actor.id);
           const rows = await rowLimitContextOf(meta, await app.rbac.resolve(request), chat.connectionId, desk.desk.view.model);
           if (rows !== null && rowLimitFor(rows, tableId, 'read') !== null && (await fetchVisible(rows, desk.desk.db as never, desk.desk.tickets, { id: request.body.ticketId }, 'read')) === undefined) {
             throw new NotFoundError('No such ticket.');
