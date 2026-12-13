@@ -783,6 +783,13 @@ export function columnRuleIssue(
         const issue = table === undefined ? null : momentStampIssue(set as Value, table, model);
         if (issue !== null) return issue;
       }
+      // Whether the link it names is the person this write proved: a yes or no, about a column of the row.
+      if (typeof set === 'object' && set !== null && 'proved' in set) {
+        if (column.logicalType !== 'boolean' && column.logicalType !== 'integer') return `Whether the person was proved is a yes or no; ${name} is ${column.logicalType}.`;
+        const link = String((set as { proved: unknown }).proved);
+        if (table?.columns.some((c) => c.name === link) !== true) return `${table?.name ?? 'This table'} has no column ${JSON.stringify(link)} that names the person.`;
+        return null;
+      }
       // A copy writes what the column it copies holds: judged by that column below, never as a person's name.
       const copied = typeof set === 'object' && set !== null && 'copy' in set;
       // A `byOrigin` side's word that is a stamp word writes what that word means (`today`: a date).

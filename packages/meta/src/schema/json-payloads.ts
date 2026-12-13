@@ -1457,6 +1457,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         z.object({ copy: ruleColumn }),
         /** A column of the signed-in person's own row; `staff` says what a staff write stamps instead. */
         z.object({ claim: ruleColumn, staff: z.enum(['user-name', 'user-id']).optional() }),
+        /** Yes when the link it names is the person this write proved (a verified session's own claim, a user naming them); no otherwise. */
+        z.object({ proved: ruleColumn }),
         /** A date so many days after another; `map` gives each value of a choice column its days. */
         z.object({
           addDays: z.object({

@@ -28,6 +28,10 @@
  *  - `copy`: another column of the row as it stands at that moment;
  *  - `claim`: a column of the signed-in person's own row on a public write
  *    (their email, their name); on a staff write, the staff word or nothing;
+ *  - `proved`: yes when the link it names holds the person this write proved
+ *    — on a public write, the one the door's verified session claims; on a
+ *    staff write, whoever a signed-in user named — and no for anyone else (a
+ *    guest's typed address, a rule, an add-on, an API key);
  *  - `addDays`: a date so many days after another — worked out after every
  *    other stamp, so a due date follows the issue date the same write stamps;
  *  - `addWorkingDays`: a date so many working days after a moment, on the
@@ -102,6 +106,11 @@ export interface DecideContext {
   zone?: string | undefined;
   /** The signed-in person's own row, on a public write made in a session. */
   claimed?: Row | null | undefined;
+  /**
+   * The person a public write's door proved for THIS save (`WriteContext.adjust.proved`): a verified session
+   * whose grant is the entry's own claim, by the table written, the column that names the person, and the row named.
+   */
+  proved?: { table: string; column: string; link: unknown } | undefined;
   /** The model's links, to follow a stamp's moment through a foreign key. */
   relations?: readonly Relation[] | undefined;
   /** What the connection's role may write: a renewed code it may not is refused by name. */
@@ -504,6 +513,7 @@ function stampValue(stamp: ColumnStamp, context: DecideContext, row: Row): unkno
     return said !== undefined && isStampWord(said) ? word(said) : said;
   }
   if ('copy' in set) return row[set.copy] ?? null;
+  if ('proved' in set) return provedNow(context, set.proved, row);
   if ('claim' in set) {
     if (guest) return context.claimed?.[set.claim] ?? undefined;
     return set.staff === undefined ? undefined : who(set.staff);
@@ -511,6 +521,22 @@ function stampValue(stamp: ColumnStamp, context: DecideContext, row: Row): unkno
   if ('addDays' in set) return daysAfter(stamp, set.addDays, row);
   // A fingerprint is sealed later, over everything the write stored.
   return undefined;
+}
+
+/**
+ * Whether the link `column` names the person this write proved: on a public write, the very row the door's verified
+ * session claims through this table's entry; on a staff write, a signed-in user's own save (they name the customer on
+ * their word, as a price rule takes it). An empty link proves nobody; a rule, an add-on and an API key prove nobody.
+ */
+function provedNow(context: DecideContext, column: string, row: Row): boolean {
+  const link = row[column];
+  if (link === null || link === undefined || link === '') return false;
+  if (context.origin === 'public') {
+    const proof = context.proved;
+    return proof !== undefined && proof.table === context.table.id && proof.column === column && proof.link !== null && proof.link !== undefined && String(proof.link) === String(link);
+  }
+  const actor = context.actor;
+  return context.origin !== 'automation' && context.origin !== 'import' && actor !== null && actor.kind === 'user' && actor.id !== null;
 }
 
 type AddDays = Extract<ColumnStamp['set'], { addDays: unknown }>['addDays'];

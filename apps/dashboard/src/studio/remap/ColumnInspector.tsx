@@ -276,6 +276,7 @@ export function ColumnInspector({ model, table, column, buffer, fieldError, shap
       }
       if ('copy' in set) return t('studio:remap.rules.decided.stampCopy', 'the value of {column}', { column: set.copy });
       if ('claim' in set) return t('studio:remap.rules.decided.stampClaim', 'the signed-in person’s {column}', { column: set.claim });
+      if ('proved' in set) return t('studio:remap.rules.decided.stampProved', 'whether {column} is a signed-in, proved person', { column: set.proved });
       if ('addDays' in set) {
         return typeof set.addDays.days === 'number'
           ? t('studio:remap.rules.decided.stampAddDays', '{date} plus {days} days', { date: set.addDays.date, days: set.addDays.days })

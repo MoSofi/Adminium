@@ -2300,6 +2300,7 @@ function decideContext(target: WriteTarget, context: WriteContext, now: Date, zo
     now,
     zone,
     claimed: context.claimed ?? null,
+    proved: context.adjust?.proved,
     relations: target.view?.model?.relations,
     rights: target.rights,
     stamps: context.stamps,

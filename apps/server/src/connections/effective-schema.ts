@@ -239,6 +239,8 @@ export type StampSet =
   | { byOrigin: { public: string; staff?: string } }
   | { copy: string }
   | { claim: string; staff?: 'user-name' | 'user-id' }
+  /** Yes when the link it names is the person this write proved (a verified session's own claim, a user naming them); no otherwise. */
+  | { proved: string }
   | { addDays: { date: string; days: string | number; map?: Record<string, number> } }
   | { hashOf: HashOf }
   /** Now plus minutes or hours, never later than `notAfter`; a setting's number is read from the settings row (its table id). */

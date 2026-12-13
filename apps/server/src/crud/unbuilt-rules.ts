@@ -575,6 +575,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.review',
   // Who proved who they are on a reviewed row: a row's own link reviews only a proved one (routes/public review, reviews/take.ts).
   'table.review.proved',
+  // How a review goes out, the site's switch over the public read and Publish, a person's own yes and the name shown
+  // (reviews/publish.ts, reviews/take.ts, public-api/derive.ts); whether a row's person was signed in (crud/decide.ts).
+  'table.review.publish',
+  'stamp.proved',
   // A booking's buffer, busy sources, "anyone" pick, capped hours and guests-only window (crud/booking-guard.ts).
   'table.booking.buffer',
   'table.booking.busy',
