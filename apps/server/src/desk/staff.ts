@@ -44,7 +44,7 @@ import { ticketLock } from './locks.js';
 import type { DeskDeliveryChanged } from './mail/delivery.js';
 import { mintMessageId } from './mail/keys.js';
 import type { DeskMailKeys } from './mail/keys.js';
-import type { DeskMailSend } from './mail/send.js';
+import { unconfirmedChat, type DeskMailSend } from './mail/send.js';
 import type { DeskTarget } from './mail/rows.js';
 import { moveTicketState, startRounds } from './state.js';
 
@@ -205,6 +205,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     const email = textOf(ticket['email']);
     if (email === null) throw new DeskRefusedError(409, 'DESK_NO_ADDRESS', 'This ticket has no address to answer.');
     if (await deps.ownAddress(email)) throw new DeskRefusedError(409, 'DESK_OWN_ADDRESS', 'This ticket’s address is one of the desk’s own: a reply would come back in.');
+    if (unconfirmedChat(ticket)) throw new DeskRefusedError(409, 'DESK_ADDRESS_UNCONFIRMED', 'This address came from a chat and is not confirmed: ask them to confirm it first. A note still works.');
   }
 
   async function reply(target: DeskPlace, actor: DeskActor, ticketId: string, input: DeskReplyInput, at: number): Promise<DeskDone<DeskReplied>> {
@@ -231,6 +232,8 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       const state = String(before['state']);
       if (state === 'closed') throw new DeskRefusedError(409, 'DESK_TICKET_CLOSED', 'This request is closed: a reply to it opens a follow-up.');
       if (before['address_state'] === 'pending') throw new DeskRefusedError(409, 'DESK_ADDRESS_PENDING', 'The customer has not confirmed their address yet: nothing goes to it until they do.');
+      // A chat's address is only what a stranger typed: no answer goes to it until it is confirmed (a mail's own From may be answered).
+      if (unconfirmedChat(before)) throw new DeskRefusedError(409, 'DESK_ADDRESS_UNCONFIRMED', 'This address came from a chat and is not confirmed: ask them to confirm it first. A note still works.');
       const version = wholeOf(before['thread_version'], 0);
       if (version !== input.version) throw new DeskRefusedError(409, 'DESK_NEW_MESSAGE', 'A new message came in while you wrote. Read it, then send again.', { since: version });
       const agent = await agentOf(rows, actor.userId);

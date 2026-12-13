@@ -61,6 +61,7 @@ import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import { senderLock, ticketLock } from './locks.js';
 import type { DeskIntake, DeskIntakeInput } from './mail/inbound.js';
+import { markMailboxOf } from './mail/keys.js';
 import type { DeskTarget } from './mail/rows.js';
 import { nextPersonOf, routeOf, teamLock } from './routing.js';
 import { customerStateOf, moveTicketState, solvedAtOf, startRounds } from './state.js';
@@ -246,6 +247,19 @@ function capped(rows: DeskDoorRows, table: Parameters<DeskDoorRows['table']>[0],
   if (value === null) return null;
   const max = rows.table(table).table.columns.find((one) => one.name === column)?.maxLength ?? null;
   return max !== null && value.length > max ? value.slice(0, max) : value;
+}
+
+/**
+ * Whether an address is a ticket's own: its address, or a confirmed address
+ * of its customer. Anybody else's words on it are theirs, not the customer's.
+ */
+export async function isTicketSender(rows: DeskDoorRows, ticket: Row, address: string | null, addressKey: (address: string) => Promise<string>): Promise<boolean> {
+  if (address === null || address.trim() === '') return false;
+  const own = textOf(ticket['email']);
+  if (own !== null && normaliseAddress(own) === normaliseAddress(address)) return true;
+  const customer = textOf(ticket['customer_id']);
+  if (customer === null) return false;
+  return (await rows.where('emails', { customer_id: customer, address_key: await addressKey(address), state: 'confirmed' }, 1)).length > 0;
 }
 
 /** The desk's settings row, or nothing. */
@@ -450,6 +464,9 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     // The whole text, before its quoted history was cut, for "Full original".
     full_text: input.reading.text.stored,
     source: 'email',
+    // Who it is from, kept with the words: an erase and an export follow the sender, wherever the words were put.
+    address: capped(rows, 'messages', 'address', input.reading.from),
+    address_key: input.keys.from,
     message_id: capped(rows, 'messages', 'message_id', input.reading.messageId),
     message_id_key: input.keys.messageId,
     inbound_event: input.event.id,
@@ -536,7 +553,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
             inbound_event: event.id,
             reason: act.reason,
             address: capped(rows, 'held', 'address', reading.from ?? ''),
-            address_key: input.keys.from,
+            // A spam hold is the sender's mark: kept by their mailbox, so a `+tag` or Gmail's dots lift none of it.
+            address_key: act.reason === 'spam' && reading.from !== null ? await deps.addressKey(markMailboxOf(reading.from)) : input.keys.from,
             subject: capped(rows, 'held', 'subject', reading.subject),
             body: reading.text.stored,
             sender_trust: reading.trust.trust,
@@ -647,7 +665,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     const ticketId = input.as === 'new' ? null : (input.ticketId ?? textOf(kept['ticket_id']));
     if (input.as !== 'new' && ticketId === null) throw new ValidationFailedError('Name the ticket this mail goes on, or make it a new ticket.', { reason: 'DESK_HELD_NO_TICKET' });
     const address = textOf(kept['address']);
-    const addressKey = textOf(kept['address_key']);
+    // The address's own digest, as a customer and a message keep it: a spam hold's is its mailbox's (`spam.ts`).
+    const addressKey = address === null ? textOf(kept['address_key']) : await deps.addressKey(address);
     const receivedAt = instantOf(kept['received_at']) ?? input.at;
     const body = String(kept['body'] ?? '');
     const subject = textOf(kept['subject']);
@@ -681,19 +700,31 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           if (ticket === null) throw new NotFoundError('Ticket not found.');
           // Who it came from and what it was called, above its words: a note keeps them, since no one may answer it.
           const words = [address, subject].filter((one): one is string => one !== null).join('\n');
-          const note = await rows.insert('notes', { ticket_id: ticketId, author_id: input.authorId, body: words === '' ? body : `${words}\n\n${body}`, created_at: rows.instant('notes', 'created_at', at) });
+          const note = await rows.insert('notes', {
+            ticket_id: ticketId,
+            author_id: input.authorId,
+            body: words === '' ? body : `${words}\n\n${body}`,
+            // Whose words they are, as a message from mail keeps it: an erase of the sender finds them here.
+            address: capped(rows, 'notes', 'address', address),
+            address_key: addressKey,
+            created_at: rows.instant('notes', 'created_at', at),
+          });
           written = await noteFileRows(rows, ticketId!, String(note['id']), files, at);
           out = { ticketId: ticketId!, messageId: null, noteId: String(note['id']), created: false };
         } else if (input.as === 'message') {
           const before = await rows.byId('tickets', ticketId!);
           if (before === null) throw new NotFoundError('Ticket not found.');
+          // The ticket's customer's words only when they are from the ticket's own address: anybody else's stay theirs.
+          const theirs = await isTicketSender(rows, before, address, (one) => deps.addressKey(one));
           const message = await rows.insert('messages', {
             ticket_id: ticketId,
-            customer_id: textOf(before['customer_id']),
+            customer_id: theirs ? textOf(before['customer_id']) : null,
             side: 'customer',
             body,
             full_text: body,
             source: 'email',
+            address: capped(rows, 'messages', 'address', address),
+            address_key: addressKey,
             inbound_event: eventId,
             sender_trust: textOf(kept['sender_trust']),
             received_at: rows.instant('messages', 'received_at', receivedAt),
@@ -727,7 +758,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
             route: route!,
             followUpOf: null,
             at,
-            message: { side: 'customer', body, full_text: body, source: 'email', inbound_event: eventId, sender_trust: textOf(kept['sender_trust']), received_at: rows.instant('messages', 'received_at', receivedAt), created_at: rows.instant('messages', 'created_at', at) },
+            message: { side: 'customer', body, full_text: body, source: 'email', address: capped(rows, 'messages', 'address', address), address_key: addressKey, inbound_event: eventId, sender_trust: textOf(kept['sender_trust']), received_at: rows.instant('messages', 'received_at', receivedAt), created_at: rows.instant('messages', 'created_at', at) },
             cc: deskCore.noCc(),
             unconfirmedUntil: null,
             files,

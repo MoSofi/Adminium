@@ -130,6 +130,15 @@ describe('threads, merges and copies', () => {
     expect(threadDecision(facts({ trust: 'pass', spamSender: false }))).toMatchObject({ act: 'new' });
   });
 
+  it('says who the sender of a held mail is to its ticket, apart from why it is held', () => {
+    // A stranger with a thread's Message-ID is held for the unproved sender, and is still nobody's customer.
+    expect(threadDecision(facts({ trust: 'unknown', byMessageId: ticket({ senderIsTicket: false }) }))).toEqual({ act: 'hold', reason: 'not-verified', ticket: '7', sender: 'other' });
+    expect(threadDecision(facts({ trust: 'fail', byToken: ticket({ senderIsTicket: false }) }))).toMatchObject({ reason: 'sender-check', sender: 'other' });
+    expect(threadDecision(facts({ trust: 'unknown', byMessageId: ticket() }))).toMatchObject({ reason: 'not-verified', sender: 'ticket' });
+    expect(threadDecision(facts({ trust: 'unknown', byMessageId: ticket({ senderIsTicket: false, senderIsCustomer: true }) }))).toMatchObject({ reason: 'not-verified', sender: 'customer' });
+    expect(threadDecision(facts({ trust: 'fail' }))).toEqual({ act: 'hold', reason: 'sender-check', ticket: null, sender: null });
+  });
+
   it('a stale token opens a new ticket, and says so', () => {
     expect(threadDecision(facts({ staleToken: true }))).toMatchObject({ act: 'new', staleToken: true });
   });

@@ -166,6 +166,10 @@ for (const [dialect, available] of LEGS) {
         expect(await form({ email: BOX.toUpperCase() })).toEqual({ ok: false, reason: 'address' });
         expect(await form({ email: 'not an address' })).toEqual({ ok: false, reason: 'address' });
         expect(await form({ email: null })).toEqual({ ok: false, reason: 'address' });
+        // One bare address: never a name around one, a list, or a quoted or commented part.
+        for (const email of ['Pia <pia@guest.example>', 'pia@guest.example, ana@guest.example', 'pia@guest.example;ana@guest.example', '"pia"@guest.example', 'pia(x)@guest.example', 'pia@guest.example>', `<${BOX}>`, 'pia:x@guest.example']) {
+          expect(await form({ email }), email).toEqual({ ok: false, reason: 'address' });
+        }
         expect(await form({ language: 'xx-XX' })).toEqual({ ok: false, reason: 'language' });
         expect(await form({ topicId: '999999' })).toEqual({ ok: false, reason: 'topic' });
         for (const column of ['state', 'code', 'assignee_id', 'link_code', 'nope', 'Bad-Name']) {
@@ -324,6 +328,33 @@ for (const [dialect, available] of LEGS) {
         expect(after.some((one) => String(one['query']).includes('12345678') || String(one['query']).includes('@'))).toBe(false);
         expect(Number(after.find((one) => one['query'] === '' && one['language'] === 'en-US')?.['count'])).toBe(2);
         expect(missQueryOf(['x'.repeat(200)])).toHaveLength(80);
+      });
+
+      it('keeps no search that looks like somebody’s details, in any of their spellings', () => {
+        for (const query of ['call me on 0176 123 4567', '+49 (30) 1234-56', 'marta at lumen dot example', 'see www.lumen.example', 'shop.lumen.com order', 'https://x.example/a', 'de89370400440532013000', 'token a1b2c3d4e5f6g7h8i9j0', 'my password is kettle', 'reisepass verloren']) {
+          expect(missQueryOf(query.toLowerCase().split(/\s+/)), query).toBe('');
+        }
+        expect(missQueryOf(['descale', 'the', 'kettle', '2024'])).toBe('descale the kettle 2024');
+      });
+
+      it('counts one visitor’s same miss once a day, and at most the desk’s day of misses', async () => {
+        // The day starts from nothing counted: the searches before this one were counted by the same marks.
+        await s.meta.db.deleteFrom('adminium_form_marks').where('purpose', 'in', ['desk-help-miss', 'desk-help-seen']).execute();
+        const capped = createDeskHelp({ meta: s.meta, missesPerDay: 3, now: () => clock });
+        const count = async (query: string) => Number((await rows('kb_misses')).find((one) => one['query'] === query && one['language'] === 'en-US')?.['count'] ?? 0);
+        await capped.search(desk, { query: 'lid squeaks', language: null, who: 'visitor-a' });
+        await capped.search(desk, { query: 'lid squeaks', language: null, who: 'visitor-a' });
+        expect(await count('lid squeaks')).toBe(1);
+        await capped.search(desk, { query: 'lid squeaks', language: null, who: 'visitor-b' });
+        expect(await count('lid squeaks')).toBe(2);
+        // The desk's three for the day are counted: a fourth miss is not, from anybody.
+        await capped.search(desk, { query: 'spout drips', language: null, who: 'visitor-c' });
+        await capped.search(desk, { query: 'spout drips', language: null, who: 'visitor-d' });
+        expect(await count('spout drips')).toBe(1);
+        // A day later, again.
+        clock += DAY + 1;
+        await capped.search(desk, { query: 'lid squeaks', language: null, who: 'visitor-a' });
+        expect(await count('lid squeaks')).toBe(3);
       });
 
       it('sweeps the misses nobody searched again for ninety days', async () => {

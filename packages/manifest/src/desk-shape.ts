@@ -125,11 +125,20 @@ export const DESK_COLUMNS = {
     /** An agent's reply: the state the ticket takes once the mail has gone (Waiting, On hold, Solved), never before. */
     then_state: 'word',
     sender_trust: 'word',
+    /**
+     * Who the words are from, when a mail brought them: the mail's own `From`
+     * (and its keyed digest), whoever's ticket it was put on. Empty for words
+     * typed on the customer side or by staff, which are the ticket's own. An
+     * erase and an export follow this address, never the ticket.
+     */
+    address: 'text',
+    address_key: 'text',
     received_at: 'time',
     created_at: 'time',
     merged_from: 'key',
   },
-  notes: { id: 'key', ticket_id: 'key', author_id: 'key', body: 'text', created_at: 'time', merged_from: 'key' },
+  /** `address`: as a message's, for a held mail let in as a note; empty for a note a person wrote. */
+  notes: { id: 'key', ticket_id: 'key', author_id: 'key', body: 'text', address: 'text', address_key: 'text', created_at: 'time', merged_from: 'key' },
   events: { id: 'key', ticket_id: 'key', kind: 'word', by_user_id: 'text', from_state: 'word', to_state: 'word', data: 'json', at: 'time' },
   /** A Cc on a ticket: the people on the mail, going forward. It grants no history and no portal. `state`: `kept`, or `pending` an agent's click. */
   people: { id: 'key', ticket_id: 'key', address: 'text', address_key: 'text', name: 'text', state: 'word', added_at: 'time', merged_from: 'key' },

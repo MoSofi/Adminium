@@ -38,6 +38,8 @@ const BOX = 'help@hearth.example';
 const HELPER = { key: 'helper', name: 'Helper', permissions: ['table:@tickets:read', 'page:@desk-tickets:view'] };
 /** A lead: assigns anyone, and releases held mail. */
 const LEAD = { ...STAFF_ROLE, key: 'lead', name: 'Lead', permissions: [...STAFF_ROLE.permissions, 'desk:@:release'] };
+/** A lead who reads the urgent tickets alone: their inboxes' mail held on no ticket is theirs, no other inbox's. */
+const URGENT_LEAD = { ...LEAD, key: 'urgent-lead', name: 'Urgent lead', limits: { tickets: { rows: { read: { reach: 'all', while: { column: 'priority', in: ['urgent'] } } } } } };
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`the desk's staff verbs [${dialect}]`, () => {
@@ -93,7 +95,7 @@ for (const [dialect, available] of LEGS) {
     const accepted = (message: string) => mail.delivery.moved(desk, { message: { id: message }, event: 'accepted', source: 'relay', reason: 'relay', at: Date.now() });
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, deskManifest({ tables: deskTables(), roles: [STAFF_ROLE, HELPER, LEAD] }), { people: { ana: ['agent'], ben: ['helper'], lou: ['lead'], sam: ['agent'] }, smtp: true });
+      s = await wholeServer(dialect, deskManifest({ tables: deskTables(), roles: [STAFF_ROLE, HELPER, LEAD, URGENT_LEAD] }), { people: { ana: ['agent'], ben: ['helper'], lou: ['lead'], sam: ['agent'], uma: ['urgent-lead'] }, smtp: true });
       db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
       const reader = `desk:${s.connectionId}:${s.t('tickets')}`;
       // The same wiring the server joins, so a reply's fate runs the verbs' own clocks and later state.
@@ -115,7 +117,7 @@ for (const [dialect, available] of LEGS) {
 
       team = await insert('teams', { name: 'Kettles' });
       otherTeam = await insert('teams', { name: 'Billing' });
-      for (const name of ['ana', 'ben', 'lou', 'sam']) {
+      for (const name of ['ana', 'ben', 'lou', 'sam', 'uma']) {
         agents[name] = await insert('agents', { user_id: s.ids[name], name: name[0]!.toUpperCase() + name.slice(1), active: 1 });
         if (name !== 'sam') await insert('team_members', { team_id: String(team), agent_id: String(agents[name]) });
       }
@@ -151,6 +153,24 @@ for (const [dialect, available] of LEGS) {
       const ours = await ticket({ email: BOX });
       await expect(staff.reply(desk, { userId: s.ids['ana']!, canAssign: true }, String(ours), { body: 'Hello', version: 1, then: null, retryKey: null, files: [] }, Date.now())).rejects.toMatchObject({ code: 'DESK_OWN_ADDRESS' });
       expect((await rows('ticket_messages', `ticket_id = '${String(pending)}' AND side = 'agent'`)).length).toBe(0);
+    });
+
+    it('a chat ticket whose typed address nobody confirmed is answered by no mail, while a note still goes in', async () => {
+      const chat = await ticket({ source: 'chat', address_state: 'unverified', email: 'typed@guest.example' });
+      expect(said(await reply('ana', chat, { body: 'Hello' }))).toBe('409 DESK_ADDRESS_UNCONFIRMED');
+      expect(said(await post('ana', `tickets/${String(chat)}/notes`, { body: 'They asked about the lid.' }))).toBe('ok');
+      expect((await rows('ticket_messages', `ticket_id = '${String(chat)}' AND side = 'agent'`)).length).toBe(0);
+      // A reply that got in before the check (an older server, a sweep) is not mailed either.
+      const stuck = await insert('ticket_messages', { ticket_id: String(chat), side: 'agent', body: 'Hello', source: 'staff', message_id: '<edm.bbbbbbbbbbbbbbbbbbbbbbbbbb@hearth.example>', delivery: 'queued', created_at: time(Date.now() - 10 * MIN) });
+      await staff.sweepQueued(desk, Date.now());
+      expect((await one('ticket_messages', stuck))['delivery']).toBe('failed');
+      expect(await s.emails()).toEqual([]);
+      // A mail's own From, not yet confirmed, is answered: the mail came from it.
+      const mailed = await ticket({ source: 'email', address_state: 'unverified' });
+      expect(said(await reply('ana', mailed, { body: 'Hello' }))).toBe('ok');
+      // Once the chat's address is confirmed, it is answered too.
+      await db.updateTable(real('tickets') as never).set({ address_state: 'confirmed' } as never).where('id' as never, '=', chat as never).execute();
+      expect(said(await reply('ana', chat, { body: 'Hello', version: 1 }))).toBe('ok');
     });
 
     it('a reply goes with its own Message-ID and the line to answer above; New becomes Open now, Solved waits for the mail', async () => {
@@ -332,6 +352,8 @@ for (const [dialect, available] of LEGS) {
       const other = await held('different-sender');
       const plain = await held('not-verified');
       const gone = await held('sender-check');
+      const address = String((await one('tickets', id))['email']);
+      const own = await insert('held_mail', { ticket_id: String(id), inbound_event: `ine_${String((serial += 1))}`, reason: 'not-verified', address, subject: 'Re: kettle', body: 'Mine, from my own address.', sender_trust: 'unknown', received_at: time(Date.now()), state: 'held' });
       expect(said(await s.get('ana', url('held')))).toBe('403 FORBIDDEN');
       const listed = data<{ lines: { id: string; reason: string }[]; count: number }>(await s.get('lou', url('held')));
       expect(listed.count).toBeGreaterThanOrEqual(3);
@@ -340,10 +362,24 @@ for (const [dialect, available] of LEGS) {
       expect(noted.as).toBe('note');
       expect(String((await one('ticket_notes', noted.noteId))['body'])).toContain('stranger@else.example');
       expect(said(await post('lou', `held/${String(other)}/release`, {}))).toBe('409 DESK_HELD_DECIDED');
-      const joined = data<{ as: string; messageId: string }>(await post('lou', `held/${String(plain)}/release`, {}));
+      // Held only for its unproved sender, a stranger's mail is still a stranger's: the customer's message only when a person says so.
+      expect(said(await post('lou', `held/${String(plain)}/release`, { as: 'message' }))).toBe('409 DESK_HELD_CONFIRM');
+      const joined = data<{ as: string; messageId: string }>(await post('lou', `held/${String(plain)}/release`, { as: 'message', confirm: true }));
       expect(joined.as).toBe('message');
-      expect(await one('ticket_messages', joined.messageId)).toMatchObject({ side: 'customer', body: 'It is my kettle too.' });
+      // Its sender stays with its words, and it is no customer's but theirs.
+      expect(await one('ticket_messages', joined.messageId)).toMatchObject({ side: 'customer', body: 'It is my kettle too.', address: 'stranger@else.example', address_key: await mail.keys.addressKey('stranger@else.example'), customer_id: null });
       expect(Number((await one('tickets', id))['thread_version'])).toBe(2);
+      // From the ticket's own address it is the customer's message, with no question asked.
+      const theirs = data<{ as: string; messageId: string }>(await post('lou', `held/${String(own)}/release`, {}));
+      expect(theirs.as).toBe('message');
+      expect(await one('ticket_messages', theirs.messageId)).toMatchObject({ address, customer_id: (await one('tickets', id))['customer_id'] });
+      const note = await one('ticket_notes', noted.noteId);
+      expect(note).toMatchObject({ address: 'stranger@else.example', address_key: await mail.keys.addressKey('stranger@else.example') });
+      // Onto another ticket, the question is that ticket's: the customer's own mail is a stranger's on somebody else's thread.
+      const elsewhere = await ticket({ state: 'open', customer_state: 'open' });
+      const mine = await insert('held_mail', { ticket_id: String(id), inbound_event: `ine_${String((serial += 1))}`, reason: 'not-verified', address, subject: 'Re: kettle', body: 'Mine.', sender_trust: 'unknown', received_at: time(Date.now()), state: 'held' });
+      expect(said(await post('lou', `held/${String(mine)}/release`, { as: 'message', ticket: String(elsewhere) }))).toBe('409 DESK_HELD_CONFIRM');
+      expect(data<{ as: string }>(await post('lou', `held/${String(mine)}/release`, { ticket: String(elsewhere) })).as).toBe('note');
       // A held mail on a ticket out of the person's reach is not there for them, to release or to block.
       const blind = createDeskHeld({ meta: s.meta, intake: () => ({ release: () => Promise.reject(new Error('never reached')) }) });
       const away = async (): Promise<boolean> => false;
@@ -355,6 +391,29 @@ for (const [dialect, available] of LEGS) {
       const made = data<{ as: string; created: boolean; ticketId: string }>(await post('lou', `held/${String(fresh)}/release`, {}));
       expect(made).toMatchObject({ as: 'new', created: true });
       expect(await one('tickets', made.ticketId)).toMatchObject({ subject: 'A question', email: 'new@person.example', address_state: 'unverified' });
+    });
+
+    it('held mail on no ticket is listed and released only for the inboxes a person reaches', async () => {
+      const urgent = await insert('inboxes', { name: 'Urgent', address: 'urgent@hearth.example', team_id: String(team), priority: 'urgent' });
+      const general = await insert('inboxes', { name: 'General', address: 'general@hearth.example', team_id: String(team), priority: 'normal' });
+      await ticket({ inbox_id: String(urgent), priority: 'urgent', priority_rank: 4 });
+      await ticket({ inbox_id: String(general) });
+      const waiting = (inbox: number | null, subject: string) =>
+        insert('held_mail', { inbox_id: inbox === null ? null : String(inbox), inbound_event: `ine_${String((serial += 1))}`, reason: 'sender-check', address: 'someone@else.example', subject, body: 'Hello?', received_at: time(Date.now()), state: 'held' });
+      const toUrgent = await waiting(urgent, 'For the urgent inbox');
+      const toGeneral = await waiting(general, 'For the general inbox');
+      const nowhere = await waiting(null, 'For no inbox');
+      const seen = async (who: string) => data<{ lines: { id: string }[] }>(await s.get(who, url('held?limit=200'))).lines.map((line) => line.id);
+      const uma = await seen('uma');
+      expect(uma).toContain(String(toUrgent));
+      expect(uma).not.toContain(String(toGeneral));
+      expect(uma).not.toContain(String(nowhere));
+      expect(said(await post('uma', `held/${String(toGeneral)}/release`, { as: 'new' }))).toBe('404 NOT_FOUND');
+      expect(said(await post('uma', `held/${String(nowhere)}/block`))).toBe('404 NOT_FOUND');
+      expect(data<{ created: boolean }>(await post('uma', `held/${String(toUrgent)}/release`, { as: 'new' })).created).toBe(true);
+      // Somebody who reads every ticket reaches every inbox.
+      const lou = await seen('lou');
+      expect(lou).toEqual(expect.arrayContaining([String(toGeneral), String(nowhere)]));
     });
 
     it('solved requests close after the desk’s days, and a reply left queued is handed over again', async () => {
@@ -379,6 +438,7 @@ for (const [dialect, available] of LEGS) {
           'Authentication-Results: mx.google.com; dkim=pass header.d=lumen.example; spf=pass smtp.mailfrom=pia@lumen.example; dmarc=pass (p=REJECT) header.from=lumen.example',
           'From: Pia <pia@lumen.example>',
           `To: ${BOX}`,
+          'Cc: Somebody <somebody@else.example>',
           'Subject: Do you repair kettles?',
           `Message-ID: <ack.${String(Date.now())}@mail.lumen.example>`,
           'Date: Tue, 15 Dec 2026 10:02:11 +0100',
@@ -400,8 +460,10 @@ for (const [dialect, available] of LEGS) {
       expect(system).toHaveLength(1);
       expect(system[0]).toMatchObject({ delivery: 'sent' });
       const emails = await s.emails();
+      // To the sender alone: a Cc a stranger put on the mail gets no copy before a person keeps it.
       expect(emails.map((one) => one.templateKey)).toEqual(['desk-received']);
       expect(emails[0]!.to).toBe('pia@lumen.example');
+      expect(emails.some((one) => one.to.includes('somebody@else.example'))).toBe(false);
       await staff.acknowledge({ target: desk, ticketId: String(made!['id']), at });
       expect(await rows('ticket_messages', `ticket_id = '${String(made!['id'])}' AND side = 'system'`)).toHaveLength(1);
     });

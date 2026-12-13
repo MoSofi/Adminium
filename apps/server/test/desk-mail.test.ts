@@ -64,8 +64,8 @@ function customerMail(opts: { from?: string; to?: string; cc?: string[]; id: str
   ]);
 }
 
-/** A bounce from a relay, about one of our mails. */
-function bounce(original: string): Buffer {
+/** A bounce from a relay, about one of our mails, for the address it says failed. */
+function bounce(original: string, recipient = 'marta.kovac@lumen.example'): Buffer {
   return crlf([
     'Return-Path: <>',
     'From: Mail Delivery System <MAILER-DAEMON@mail-relay.example>',
@@ -87,7 +87,7 @@ function bounce(original: string): Buffer {
     '',
     'Reporting-MTA: dns; mail-relay.example',
     '',
-    'Final-Recipient: rfc822; marta.kovac@lumen.example',
+    `Final-Recipient: rfc822; ${recipient}`,
     'Action: failed',
     'Status: 5.1.1',
     'Diagnostic-Code: smtp; 550 5.1.1 User unknown',
@@ -253,7 +253,10 @@ for (const [dialect, available] of LEGS) {
         const id = await ticket();
         const ours = await message(id);
         await handle(customerMail({ id: '<CAF1+a3@mail.gmail.com>', inReplyTo: ours.messageId, references: [ours.messageId] }));
-        expect(last().decision).toEqual({ act: 'hold', reason: 'not-verified', ticket: String(id) });
+        expect(last().decision).toEqual({ act: 'hold', reason: 'not-verified', ticket: String(id), sender: 'ticket' });
+        // A stranger with the thread's Message-ID is held the same, and is nobody's customer for it.
+        await handle(customerMail({ from: 'stranger@else.example', id: '<CAF1+a3b@mail.gmail.com>', inReplyTo: ours.messageId }));
+        expect(last().decision).toEqual({ act: 'hold', reason: 'not-verified', ticket: String(id), sender: 'other' });
         await handle(customerMail({ id: '<CAF1+a4@mail.gmail.com>', inReplyTo: ours.messageId, pass: true }), 'message', GMAIL);
         expect(last().decision).toMatchObject({ act: 'attach', ticket: String(id), via: 'message-id' });
       });
@@ -281,7 +284,14 @@ for (const [dialect, available] of LEGS) {
         const before = taken.length;
         await handle(crlf(['From: Marta Kovac <marta.kovac@lumen.example>', `To: ${BOX}`, 'Subject: Photos', 'Message-ID: <big@lumen.example>', '', '']), 'too-large');
         expect(taken.length).toBe(before + 1);
-        expect(last().decision).toEqual({ act: 'hold', reason: 'too-large', ticket: null });
+        expect(last().decision).toEqual({ act: 'hold', reason: 'too-large', ticket: null, sender: null });
+      });
+
+      it("a machine's mail too large to read is ignored as any machine's mail is, and tells nobody", async () => {
+        const before = taken.length;
+        expect(await handle(crlf(['From: Robot <robot@lumen.example>', `To: ${BOX}`, 'Subject: Report', 'Auto-Submitted: auto-generated', 'Message-ID: <big2@lumen.example>', '', '']), 'too-large')).toEqual({ outcome: 'ignored', reason: 'automatic' });
+        expect(await handle(crlf([`From: Help <support@hearth.example>`, `To: ${BOX}`, 'Subject: Loop', 'Message-ID: <big3@hearth.example>', '', '']), 'too-large')).toEqual({ outcome: 'ignored', reason: 'our-own' });
+        expect(taken.length).toBe(before);
       });
 
       it('a bounce is read before the loop guard, and believed only for a Message-ID we stored', async () => {
@@ -291,6 +301,37 @@ for (const [dialect, available] of LEGS) {
         expect((await one('ticket_messages', ours.id))['delivery']).toBe('bounced');
         expect((await one('tickets', id))['state']).toBe('open');
         expect(await handle(bounce(mintMessageId('hearth.example')))).toEqual({ outcome: 'ignored', reason: 'report-unmatched' });
+      });
+
+      it("a Cc's copy that bounced moves nothing of the reply; a bounce must name the address the mail went to", async () => {
+        const id = await ticket();
+        const ours = await message(id);
+        // A Cc's copy (whether its bounce is real or the Cc wrote it): the customer's reply stays as it is.
+        const copy = ccCopyMessageId(ours.messageId, await mail.keys.addressKey('jonas@lumen.example'));
+        expect(await handle(bounce(copy, 'jonas@lumen.example'))).toEqual({ outcome: 'ignored', reason: 'report-cc' });
+        expect(await handle(bounce(copy))).toEqual({ outcome: 'ignored', reason: 'report-cc' });
+        // A report of the reply's Message-ID about somebody else's address moves nothing either.
+        expect(await handle(bounce(ours.messageId, 'jonas@lumen.example'))).toEqual({ outcome: 'ignored', reason: 'report-unmatched' });
+        expect((await one('ticket_messages', ours.id))['delivery']).toBe('accepted');
+        expect((await one('tickets', id))['state']).toBe('waiting');
+        // For the ticket's own address, in its `+tag` spelling too, it is the reply's bounce.
+        expect(await handle(bounce(ours.messageId, 'marta.kovac+shop@lumen.example'))).toEqual({ outcome: 'processed' });
+        expect((await one('ticket_messages', ours.id))['delivery']).toBe('bounced');
+      });
+
+      it('a sender opens at most ten tickets an hour, however they spell their address; the next waits, unspent', async () => {
+        const before = taken.length;
+        for (let n = 0; n < 10; n += 1) {
+          const from = n % 2 === 0 ? `flood+${String(n)}@burst.example` : 'flood@burst.example';
+          expect(await handle(customerMail({ from, id: `<burst${String(n)}@burst.example>`, body: `Request ${String(n)}` }))).toEqual({ outcome: 'processed' });
+        }
+        expect(taken.slice(before).every((input) => input.decision.act === 'new')).toBe(true);
+        const error = await handle(customerMail({ from: 'flood+11@burst.example', id: '<burst11@burst.example>', body: 'Request 11' })).catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(InboundDeferError);
+        expect((error as InboundDeferError).reason).toBe('sender-cap');
+        expect(taken.length).toBe(before + 10);
+        // Another sender is counted on their own.
+        expect(await handle(customerMail({ from: 'calm@burst.example', id: '<calm1@burst.example>' }))).toEqual({ outcome: 'processed' });
       });
 
       it('auto-replies, lists and our own mail come back to nothing', async () => {
@@ -381,6 +422,26 @@ for (const [dialect, available] of LEGS) {
         expect(await mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 })).toBeNull();
         expect(isOwnAddress('h.e.l.p+x@gmail.com', ['help@gmail.com'])).toBe(true);
         expect(isOwnAddress('marta@lumen.example', [BOX])).toBe(false);
+      });
+
+      it('a new confirm link ends the one before; at most three a ticket and five a mailbox in a day', async () => {
+        const desk = { ...(await mail.target(reader))!, key: reader };
+        const id = await ticket({ email: 'cap@lumen.example', address_state: 'unverified' });
+        const first = await mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 });
+        const second = await mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 + 1 });
+        expect(await mail.links.peekConfirm({ keyId, token: first!, at: T0 + 2 })).toBe(false);
+        expect(await mail.links.peekConfirm({ keyId, token: second!, at: T0 + 2 })).toBe(true);
+        await mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 + 2 });
+        await expect(mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 + 3 })).rejects.toMatchObject({ statusCode: 429, code: 'DESK_CONFIRM_LIMIT', details: { per: 'ticket' } });
+        // One mailbox, in any `+tag` spelling, on any ticket: five a day.
+        for (const n of [1, 2]) {
+          const other = await ticket({ email: `cap+${String(n)}@lumen.example`, address_state: 'unverified' });
+          expect(await mail.links.startConfirm(desk, { keyId, ticketId: String(other), at: T0 + 10 })).not.toBeNull();
+        }
+        const last = await ticket({ email: 'CAP+3@lumen.example', address_state: 'unverified' });
+        await expect(mail.links.startConfirm(desk, { keyId, ticketId: String(last), at: T0 + 11 })).rejects.toMatchObject({ code: 'DESK_CONFIRM_LIMIT', details: { per: 'address' } });
+        // The next day, again.
+        expect(await mail.links.startConfirm(desk, { keyId, ticketId: String(id), at: T0 + 25 * 60 * 60_000 })).not.toBeNull();
       });
 
       it('a rotation makes every link again; an erase stops the personal link', async () => {

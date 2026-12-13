@@ -182,8 +182,18 @@ for (const [dialect, available] of LEGS) {
 
     it('a marked sender’s later mail is held as spam and tells nobody, until they are always allowed; taking that off holds them again', async () => {
       const from = 'flood@pills.example';
-      const marked = await ticket(from);
-      expect(said(await post('ana', `tickets/${String(marked)}/spam`))).toBe('ok');
+      // Marked by somebody without the release right, only that ticket is spam: their next mail goes in.
+      const once = await ticket(from);
+      expect(said(await post('ana', `tickets/${String(once)}/spam`))).toBe('ok');
+      expect((await rows('held_mail', `ticket_id = '${String(once)}' AND reason = 'spam'`))[0]!['address_key']).toBeNull();
+      await receive(from, 'Fewer pills');
+      expect(await rows('held_mail', `subject = 'Fewer pills'`)).toEqual([]);
+      expect(await rows('tickets', `subject = 'Fewer pills'`)).toHaveLength(1);
+      // Marked by the release right, the sender is: in any `+tag` spelling of their mailbox.
+      const marked = await ticket('Flood+promo@pills.example');
+      expect(said(await post('lou', `tickets/${String(marked)}/spam`))).toBe('ok');
+      expect((await rows('held_mail', `ticket_id = '${String(marked)}' AND reason = 'spam'`))[0]!['address_key']).not.toBeNull();
+      told.length = 0;
       await receive(from, 'More pills');
       const [held] = await rows('held_mail', `subject = 'More pills'`);
       expect(held).toMatchObject({ reason: 'spam', state: 'held' });

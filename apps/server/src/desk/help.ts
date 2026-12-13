@@ -13,10 +13,15 @@
  *  - A MISS is counted on the server, never by the browser: a search that
  *    found nothing adds one to its row (the query as words, folded, at most
  *    {@link HELP_MISS_LENGTH} characters, and its language). People type their
- *    own details into a search box, so a query holding an `@` or a run of six
- *    digits or more is never kept: it is counted under the empty query, and
- *    its words go nowhere. No visitor is kept with it. A miss not seen again
- *    for {@link HELP_MISS_KEEP_DAYS} days is swept.
+ *    own details into a search box, so a query that looks like one (an
+ *    address, a long number written with or without spaces, a link, an IBAN,
+ *    a long code, a word such as "password") is never kept: it is counted
+ *    under the empty query, and its words go nowhere. One visitor's same
+ *    search is counted once a day, and a desk counts at most
+ *    {@link HELP_MISSES_PER_DAY} misses a day: a script typing nonsense fills
+ *    neither the staff's report nor the table. No visitor is kept with a
+ *    miss (the once-a-day mark keeps a keyed digest, for two days). A miss
+ *    not seen again for {@link HELP_MISS_KEEP_DAYS} days is swept.
  *  - POPULAR: the articles strangers looked at most over the last
  *    {@link POPULAR_DAYS} days, read from the counted views (`counted` on the
  *    app's article entry), only those seen at least {@link POPULAR_FLOOR}
@@ -29,7 +34,9 @@
  *    published by now, as for the search; a draft's or an internal one's
  *    file is not there. The file must be the one that row owns.
  */
-import { viewDaysRepo, type MetaDb } from '@adminium/meta';
+import { createHash } from 'node:crypto';
+
+import { formMarksRepo, viewDaysRepo, type MetaDb } from '@adminium/meta';
 import { sql, type Expression, type SqlBool } from 'kysely';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
@@ -57,11 +64,32 @@ export const POPULAR_DAYS = 30;
 export const POPULAR_FLOOR = 5;
 /** At most this many popular articles. */
 export const POPULAR_MOST = 10;
+/** At most this many misses are counted on one desk in a day. */
+export const HELP_MISSES_PER_DAY = 500;
 /** The sweep of the misses no one searched again. */
 export const DESK_HELP_MISSES_JOB = 'desk.help-misses-sweep';
 
-/** A search that is never kept: an address, or a long number (an order, a phone, a card). */
-const PERSONAL = /@|\d{6,}/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The marks a miss is counted by: one desk's day, and one visitor's same search. */
+const MISS_PURPOSE = 'desk-help-miss';
+const SEEN_PURPOSE = 'desk-help-seen';
+
+/**
+ * A search that is never kept, because it looks like somebody's details: an
+ * address (or one spelled out, `name at host dot com`), a number of six digits
+ * or more, even written with spaces or dashes (an order, a phone, a card), a
+ * link or a host name, an IBAN, a long code or key, or the words people type
+ * beside a secret.
+ */
+const PERSONAL: readonly RegExp[] = [
+  /@|\bat\s+\S+\s+dot\b/,
+  /\d{6,}/,
+  /(?:\d[\s()./+-]*){6,}/,
+  /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|de|uk|fr|nl|es|it|eu|info|biz|me|app|dev)\b/,
+  /\b[a-z]{2}\d{2}[a-z0-9]{10,30}\b/,
+  /\b(?=[a-z0-9_-]*\d)(?=[a-z0-9_-]*[a-z])[a-z0-9_-]{16,}\b/,
+  /\b(?:password|passwort|mot de passe|contraseña|wachtwoord|pin|iban|ssn|passport|passeport|reisepass)\b/,
+];
 
 /** One article as a search or the popular list answers it: its key and the words to show; the page reads the rest through its entry. */
 export interface HelpArticleLine {
@@ -83,20 +111,26 @@ export function helpWords(query: string): string[] {
 /** What a miss keeps of a query: its words, at most {@link HELP_MISS_LENGTH} characters; the empty query for one never kept. */
 export function missQueryOf(words: readonly string[]): string {
   const joined = words.join(' ');
-  if (PERSONAL.test(joined)) return '';
+  if (PERSONAL.some((pattern) => pattern.test(joined))) return '';
   return joined.length > HELP_MISS_LENGTH ? joined.slice(0, HELP_MISS_LENGTH).trimEnd() : joined;
 }
 
 export interface DeskHelpDeps {
   meta: MetaDb;
+  /** The misses one desk counts in a day; {@link HELP_MISSES_PER_DAY} by default. */
+  missesPerDay?: number | undefined;
   now?: (() => number) | undefined;
 }
 
 export interface DeskHelp {
   /** Whether the desk has a help centre to search, switched on (`kb_on`, where the app keeps one). */
   open(target: DeskTarget): Promise<boolean>;
-  /** The articles that hold every word; a search that finds none is counted as a miss. */
-  search(target: DeskTarget, input: { query: string; language: string | null }): Promise<HelpArticleLine[]>;
+  /**
+   * The articles that hold every word; a search that finds none is counted as
+   * a miss. `who`: a keyed digest of the visitor (never their address), so
+   * their same search is counted once a day.
+   */
+  search(target: DeskTarget, input: { query: string; language: string | null; who?: string | null | undefined }): Promise<HelpArticleLine[]>;
   /** The most seen articles, from the counted views of the install's customer side. */
   popular(target: DeskTarget, input: { installId: string | null; counting: boolean; language: string | null; zone?: string | undefined }): Promise<HelpArticleLine[]>;
   /** The misses nobody searched again in {@link HELP_MISS_KEEP_DAYS} days, removed. Answers how many. */
@@ -187,6 +221,28 @@ export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
     return sql<SqlBool>`lower(${of}) like lower(${pattern}) escape '!'`;
   }
 
+  /**
+   * Whether this miss may be counted: not this visitor's same search again
+   * today, and within the desk's day. Marked first, then counted, as the
+   * public door's caps are.
+   */
+  async function mayCount(target: DeskTarget, query: string, language: string, who: string | null, at: number): Promise<boolean> {
+    const marks = formMarksRepo(deps.meta);
+    const desk = `${target.connectionId}\n${target.tickets.id}`;
+    if (who !== null) {
+      const seen = `desk-help-seen:${createHash('sha256').update(`${desk}\n${who}\n${language}\n${query}`).digest('hex')}`;
+      if ((await marks.sentSince(seen, at - DAY_MS, SEEN_PURPOSE)) > 0) return false;
+      await marks.mark({ subject: seen, purpose: SEEN_PURPOSE }, at);
+    }
+    const day = `desk-help:${createHash('sha256').update(desk).digest('hex')}`;
+    const id = await marks.mark({ subject: day, purpose: MISS_PURPOSE }, at);
+    if ((await marks.sentSince(day, at - DAY_MS, MISS_PURPOSE)) > (deps.missesPerDay ?? HELP_MISSES_PER_DAY)) {
+      await marks.unmark([id]);
+      return false;
+    }
+    return true;
+  }
+
   /** One more miss for this query and language: its row made, or added to. Safe when two land at once. */
   async function countMiss(target: DeskTarget, misses: ResolvedTable, query: string, language: string, at: number): Promise<void> {
     const { db } = target;
@@ -213,7 +269,7 @@ export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
   return {
     open,
 
-    async search(target, { query, language }) {
+    async search(target, { query, language, who }) {
       const tables = tablesOf(target);
       if (tables === null || !(await open(target))) return [];
       const words = helpWords(query);
@@ -226,7 +282,11 @@ export function createDeskHelp(deps: DeskHelpDeps): DeskHelp {
         select = select.where((eb) => eb.or(['title', 'summary', 'body'].map((column) => folds(target, column, word)) as never) as never);
       }
       const found = (await select.orderBy(ref('id')).limit(HELP_RESULTS_MOST).execute()) as Row[];
-      if (found.length === 0) await countMiss(target, tables.misses, missQueryOf(words), language ?? 'en-US', at).catch(() => undefined);
+      if (found.length === 0) {
+        const miss = missQueryOf(words);
+        const lang = language ?? 'en-US';
+        if (await mayCount(target, miss, lang, who ?? null, at).catch(() => false)) await countMiss(target, tables.misses, miss, lang, at).catch(() => undefined);
+      }
       return found.map(lineOf);
     },
 

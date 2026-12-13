@@ -44,6 +44,13 @@ import { deskMailIdentity, requestLinkOf } from './identity.js';
 import { linkExpiresAt, newLinkCode } from './links.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
 
+/**
+ * A chat's ticket whose typed address nobody confirmed: no mail goes to it,
+ * since anybody may type anybody's address into a chat. A mail's own `From`
+ * (`unverified` too) may be answered: the mail came from it.
+ */
+export const unconfirmedChat = (ticket: Readonly<Record<string, unknown>>): boolean => ticket['source'] === 'chat' && ticket['address_state'] !== 'confirmed';
+
 /** An agent's reply, as mailed. */
 export const DESK_REPLY_TEMPLATE_KEY = 'desk-reply';
 /** The acknowledgement of a new request. */
@@ -156,6 +163,11 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         if (side !== 'agent') return (await rows.update('messages', id, { delivery: 'failed' }), 'failed');
         return failed(target, id, 'no-address', at);
       }
+      // The reply verb refuses one first; a row that got here anyway (a sweep, an older server) goes nowhere either.
+      if (unconfirmedChat(ticket)) {
+        if (side !== 'agent') return (await rows.update('messages', id, { delivery: 'failed' }), 'failed');
+        return failed(target, id, 'address-unconfirmed', at);
+      }
 
       const templateKey = side === 'system' ? DESK_RECEIVED_TEMPLATE_KEY : DESK_REPLY_TEMPLATE_KEY;
       // The thread before it, oldest first: every message with a Message-ID, the customer's and ours.
@@ -163,7 +175,8 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         .filter((row) => String(row['id']) !== id && textOf(row['message_id']) !== null)
         .sort((a, b) => (instantOf(a['created_at']) ?? 0) - (instantOf(b['created_at']) ?? 0) || Number(a['id']) - Number(b['id']))
         .map((row) => String(row['message_id']));
-      const cc = (await rows.where('people', { ticket_id: ticketId, state: 'kept' }, 50)).map((row) => textOf(row['address'])).filter((one): one is string => one !== null);
+      // The desk's own mail (an acknowledgement) goes to the sender alone: a Cc a mail put on the ticket is mailed once a person answers.
+      const cc = side === 'system' ? [] : (await rows.where('people', { ticket_id: ticketId, state: 'kept' }, 50)).map((row) => textOf(row['address'])).filter((one): one is string => one !== null);
       const files = (await rows.where('files', { message_id: id }, 50)).filter((row) => String(row['ticket_id']) === ticketId);
 
       const mailbox = await deps.mailboxOf(target.key);

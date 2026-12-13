@@ -3,13 +3,15 @@
  * HELD MAIL, decided by a person who holds the desk's release right.
  *
  *   list     what waits, newest first, counted on the server: a mail held on
- *            a ticket only when the person reaches that ticket
+ *            a ticket only when the person reaches that ticket, and one held
+ *            on none only when they reach its inbox
  *   release  on its ticket as the customer's message, as an internal note, or
  *            as a new ticket (the intake writes it, with its files). A mail
- *            from somebody other than the ticket's customer becomes a note
- *            unless the person says, in so many words, that it is the
- *            customer's (`confirm`): its words are shown to nobody outside
- *            until then
+ *            whose address is not the ticket's own (nor a confirmed address
+ *            of its customer) becomes a note unless the person says, in so
+ *            many words, that it is the customer's (`confirm`): whatever it
+ *            was held for, and whichever ticket it is put on. Its words are
+ *            shown to nobody outside until then, and they keep their sender
  *   block    it goes no further: its files are let go, and its row says who
  *            decided and when
  *
@@ -38,7 +40,8 @@ import type { EmailLogger } from '../email/send.js';
 import type { MailFiles } from '../email/inbound/attachments/index.js';
 import { NotFoundError } from '../errors.js';
 import { deskDoorRows, flagOf, textOf, type DeskDoorPlace } from './door-rows.js';
-import { DeskHeldDecidedError, type DeskHeldNotice, type DeskIntakeVerb, type DeskReleaseAs, type DeskReleased } from './intake.js';
+import { DeskHeldDecidedError, isTicketSender, type DeskHeldNotice, type DeskIntakeVerb, type DeskReleaseAs, type DeskReleased } from './intake.js';
+import type { DeskMailKeys } from './mail/keys.js';
 import { senderLock, ticketLock } from './locks.js';
 import { isMarkedTicket, type DeskSpam } from './spam.js';
 import { DeskRefusedError, type DeskActor, type DeskDone, type DeskPlace } from './staff.js';
@@ -61,6 +64,8 @@ export interface DeskHeldLine {
 
 export interface DeskHeldDeps {
   meta: MetaDb;
+  /** The digest an address is kept under, to find a customer's other confirmed addresses; without it only the ticket's own address is its customer's. */
+  keys?: Pick<DeskMailKeys, 'addressKey'> | undefined;
   intake: () => Pick<DeskIntakeVerb, 'release'>;
   /** "Not spam" for a ticket marked as spam. */
   spam?: (() => Pick<DeskSpam, 'unmark'>) | undefined;
@@ -71,15 +76,32 @@ export interface DeskHeldDeps {
 
 const placeOf = (target: DeskPlace): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db: target.db, dialect: target.dialect });
 
+/**
+ * What a person reaches of held mail: a ticket, and an inbox, for a mail held
+ * on no ticket yet (null: the inbox it came in at is not known). Without
+ * `inbox`, no mail held on no ticket is theirs.
+ */
+export interface DeskHeldReach {
+  ticket: (ticketId: string) => Promise<boolean>;
+  inbox?: ((inboxId: string | null) => Promise<boolean>) | undefined;
+}
+
+/** A plain ticket check reaches no mail held on no ticket. */
+const reachOf = (reach: DeskHeldReach | ((ticketId: string) => Promise<boolean>)): DeskHeldReach => (typeof reach === 'function' ? { ticket: reach } : reach);
+
+/** Whether a held row is the person's to see: its ticket, or (on none) its inbox. */
+async function reachesRow(reach: DeskHeldReach, row: Row): Promise<boolean> {
+  const ticket = textOf(row['ticket_id']);
+  if (ticket !== null) return reach.ticket(ticket);
+  return reach.inbox === undefined ? false : reach.inbox(textOf(row['inbox_id']));
+}
+
 export function createDeskHeld(deps: DeskHeldDeps) {
-  /** What waits, as a person who reaches `reaches` sees it; at most `limit`, with how many in all. */
-  async function list(target: DeskPlace, reaches: (ticketId: string) => Promise<boolean>, limit: number): Promise<{ lines: DeskHeldLine[]; count: number }> {
+  /** What waits, as a person who reaches `reach` sees it; at most `limit`, with how many in all. */
+  async function list(target: DeskPlace, reach: DeskHeldReach | ((ticketId: string) => Promise<boolean>), limit: number): Promise<{ lines: DeskHeldLine[]; count: number }> {
     const rows = await deskDoorRows(placeOf(target)).where('held', { state: 'held' }, 2000);
     const seen: Row[] = [];
-    for (const row of rows) {
-      const ticket = textOf(row['ticket_id']);
-      if (ticket === null || (await reaches(ticket))) seen.push(row);
-    }
+    for (const row of rows) if (await reachesRow(reachOf(reach), row)) seen.push(row);
     seen.sort((a, b) => (instantOf(b['received_at']) ?? 0) - (instantOf(a['received_at']) ?? 0));
     const lines = seen.slice(0, limit).map((row) => {
       const received = instantOf(row['received_at']);
@@ -98,11 +120,10 @@ export function createDeskHeld(deps: DeskHeldDeps) {
     return { lines, count: seen.length };
   }
 
-  /** A held mail still to decide; one on a ticket out of the person's reach answers exactly as one that is not there. */
-  async function heldRow(target: DeskPlace, heldId: string, reaches: (ticketId: string) => Promise<boolean>): Promise<Row> {
+  /** A held mail still to decide; one out of the person's reach (its ticket, or its inbox) answers exactly as one that is not there. */
+  async function heldRow(target: DeskPlace, heldId: string, reach: DeskHeldReach): Promise<Row> {
     const row = await deskDoorRows(placeOf(target)).byId('held', heldId);
-    const ticket = row === null ? null : textOf(row['ticket_id']);
-    if (row === null || (ticket !== null && !(await reaches(ticket)))) throw new NotFoundError('That held mail is not there.');
+    if (row === null || !(await reachesRow(reach, row))) throw new NotFoundError('That held mail is not there.');
     if (row['state'] !== 'held') throw new DeskHeldDecidedError(String(row['state']));
     return row;
   }
@@ -112,10 +133,11 @@ export function createDeskHeld(deps: DeskHeldDeps) {
     actor: DeskActor & { authorId: string | null },
     heldId: string,
     input: { as: DeskReleaseAs | null; ticketId: string | null; confirm: boolean; always?: boolean | undefined },
-    reaches: (ticketId: string) => Promise<boolean>,
+    reaches: DeskHeldReach | ((ticketId: string) => Promise<boolean>),
     at: number,
   ): Promise<DeskReleased & { as: DeskReleaseAs | 'ticket'; allowed: boolean; done: DeskDone<unknown> | null }> {
-    const row = await heldRow(target, heldId, reaches);
+    const reach = reachOf(reaches);
+    const row = await heldRow(target, heldId, reach);
     const always = input.always === true;
     // Only a spam hold is lifted by an address: every other reason is about who wrote, which no list proves.
     if (always && row['reason'] !== 'spam') throw new DeskRefusedError(422, 'DESK_ALLOW_SPAM_ONLY', 'Only mail held as spam can be always allowed: this one is held because nothing proves who sent it.', { reason: row['reason'] });
@@ -125,16 +147,21 @@ export function createDeskHeld(deps: DeskHeldDeps) {
       const done = await spam.unmark(target, actor, String(row['ticket_id']), { always, heldId }, at);
       return { ticketId: done.result.ticketId, messageId: null, noteId: null, created: false, as: 'ticket', allowed: always, done };
     }
-    const different = row['reason'] === 'different-sender' || row['reason'] === 'from-cc';
+    // The ticket it would join: the one named, else the one it was held on. Whose words they are is asked of that ticket, whatever the hold's reason.
+    const onto = input.ticketId ?? textOf(row['ticket_id']);
+    if (input.ticketId !== null && input.ticketId !== textOf(row['ticket_id']) && !(await reach.ticket(input.ticketId))) throw new NotFoundError('Ticket not found.');
+    const ticket = onto === null ? null : await deskDoorRows(placeOf(target)).byId('tickets', onto);
+    const address = textOf(row['address']);
+    const different = ticket !== null && !(await isTicketSender(deskDoorRows(placeOf(target)), ticket, address, (one) => (deps.keys === undefined ? Promise.resolve('') : deps.keys.addressKey(one))));
     // Another sender's words become a note by default: on the customer's thread only when the person says they are the customer's.
-    const as: DeskReleaseAs = input.as ?? (textOf(row['ticket_id']) === null && input.ticketId === null ? 'new' : different ? 'note' : 'message');
+    const as: DeskReleaseAs = input.as ?? (onto === null ? 'new' : different ? 'note' : 'message');
     if (as === 'message' && different && !input.confirm) throw new DeskRefusedError(409, 'DESK_HELD_CONFIRM', 'This mail came from somebody other than the customer. Say that it is theirs, or add it as a note.', { reason: row['reason'] });
     const released = await deps.intake().release(target, { heldId, as, ticketId: input.ticketId, by: actor.userId, authorId: actor.authorId, at, allow: always });
     return { ...released, as, allowed: always, done: null };
   }
 
-  async function block(target: DeskPlace, actor: DeskActor, heldId: string, reaches: (ticketId: string) => Promise<boolean>, at: number): Promise<void> {
-    const row = await heldRow(target, heldId, reaches);
+  async function block(target: DeskPlace, actor: DeskActor, heldId: string, reaches: DeskHeldReach | ((ticketId: string) => Promise<boolean>), at: number): Promise<void> {
+    const row = await heldRow(target, heldId, reachOf(reaches));
     const ticketId = textOf(row['ticket_id']);
     const lock = ticketId !== null ? ticketLock(target.connectionId, ticketId) : senderLock(target.connectionId, textOf(row['address_key']) ?? String(row['inbound_event']));
     await withNamedLocks(target, [lock], async (db) => {

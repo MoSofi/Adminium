@@ -12,7 +12,12 @@
  *    (`link_expires_at`, stamped as each goes), and only an address that is
  *    proved is ever sent one.
  *  - The confirm link: a one-use challenge kept hashed, for 24 hours. Pressing
- *    it proves the address the ticket's mail went to, and nothing else.
+ *    it proves the address the ticket's mail went to, and nothing else. Only
+ *    the newest works: a new one takes back the one before, unless the mail
+ *    before still waits to go (that mail is the one that arrives). At most
+ *    {@link DESK_CONFIRMS_PER_TICKET_DAY} go for one ticket in a day, and at
+ *    most {@link DESK_CONFIRMS_PER_ADDRESS_DAY} to one mailbox (`mailboxOf`)
+ *    from the whole install: "Send it again" floods nobody.
  *
  * An address change, a split and an erase make all three again
  * ({@link rotateTicketLinks}); an erase also stops the personal link for
@@ -24,11 +29,13 @@
  */
 import { createHash } from 'node:crypto';
 
-import { publicChallengesRepo, type MetaDb, type PublicChallenge } from '@adminium/meta';
+import { jobsRepo, publicChallengesRepo, type MetaDb, type PublicChallenge } from '@adminium/meta';
 
 import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { generateCode } from '../../crud/decided-columns.js';
-import { hashAddress } from '../../public-api/claim-code.js';
+import { AppError } from '../../errors.js';
+import { mailboxOf } from '../../public-api/anonymous-caps.js';
+import { DAY_MS, hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
 import { hashLinkToken, newLinkToken } from '../../public-api/sign-in-link.js';
 import { ticketLock } from '../locks.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
@@ -39,6 +46,29 @@ export const DESK_CONFIRM_TTL_MS = 24 * 60 * 60_000;
 export const DESK_LINK_TTL_MS = 30 * 24 * 60 * 60_000;
 /** The challenge purpose of a confirm link. */
 export const DESK_CONFIRM_PURPOSE = 'row-confirm';
+/** Confirm mails one ticket is sent in a day. */
+export const DESK_CONFIRMS_PER_TICKET_DAY = 3;
+/** Confirm mails one mailbox is sent in a day, by every desk of the install. */
+export const DESK_CONFIRMS_PER_ADDRESS_DAY = 5;
+/** The mark a confirm mail to a mailbox is counted by: never a link, so nothing presses it. */
+const CONFIRM_SENT_PURPOSE = 'row-confirm-sent';
+
+/** A confirm mail past a day's number: nothing is sent, and the link sent before still works. */
+export class DeskConfirmLimitError extends AppError {
+  constructor(per: 'ticket' | 'address') {
+    super(429, 'DESK_CONFIRM_LIMIT', 'Enough confirm mails went to this address today. Ask again tomorrow.', { per });
+  }
+}
+
+/** What a ticket's confirm mail is queued under: one mail at a time, while it waits to go. */
+export function confirmMailDedupe(target: Pick<DeskTarget, 'connectionId' | 'tickets'>, ticketId: string): string {
+  return `desk-confirm:${target.connectionId}:${target.tickets.id}:${ticketId}`;
+}
+
+/** One-way, under the install's address key: whose confirm mails a day's count is of. */
+function mailboxSubject(addressSecret: Buffer, address: string): string {
+  return `desk-confirm:${hashAddress(addressSecret, mailboxOf(normaliseAddress(address)))}`;
+}
 /** A personal link's code: 100 bits, in the letters a code is read in. */
 const LINK_CODE_LENGTH = 20;
 
@@ -84,7 +114,11 @@ export interface DeskConfirmOpened {
 }
 
 export interface DeskLinks {
-  /** A confirm link for the ticket's address as it is now: its token, to put in the mail. Null when the ticket has no address. */
+  /**
+   * A confirm link for the ticket's address as it is now: its token, to put in
+   * the mail. Null when the ticket has no address. The one sent before stops
+   * working; past a day's number ({@link DeskConfirmLimitError}) none is made.
+   */
   startConfirm(target: DeskTarget & { key: string }, input: { keyId: string; ticketId: string; at: number }): Promise<string | null>;
   /** Whether a confirm link still works, spending nothing: what its page shows before the press. */
   peekConfirm(input: { keyId: string; token: string; at: number }): Promise<boolean>;
@@ -169,6 +203,15 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
       const ticket = await deskMailRows(target).ticket(ticketId);
       if (ticket === null || ticket.email === null) return null;
       if (await deps.ownAddress(ticket.email)) return null;
+      const subject = ticketSubject(target.key, ticket.id);
+      if ((await challenges.sentSince(subject, at - DAY_MS, DESK_CONFIRM_PURPOSE)) >= DESK_CONFIRMS_PER_TICKET_DAY) throw new DeskConfirmLimitError('ticket');
+      // The mailbox's count is marked first, then read: two asks at once cannot both slip under it. An ask refused still counts.
+      const mailbox = mailboxSubject(deps.addressSecret, ticket.email);
+      await challenges.create({ keyId, ref: target.key, destinationHash: '-', codeHash: '-', expiresAt: at, sessionId: null, purpose: CONFIRM_SENT_PURPOSE, subject: mailbox }, at);
+      if ((await challenges.sentSince(mailbox, at - DAY_MS, CONFIRM_SENT_PURPOSE)) > DESK_CONFIRMS_PER_ADDRESS_DAY) throw new DeskConfirmLimitError('address');
+      // Only the newest link works: the one in the mail before is taken back. While that mail still waits to go it is
+      // the one that will arrive (a second is the same mail), so its link is kept.
+      if ((await jobsRepo(deps.meta).active(confirmMailDedupe(target, ticket.id))) === null) await challenges.revokePurpose(subject, DESK_CONFIRM_PURPOSE, at);
       const { token, hash } = newLinkToken();
       await challenges.create(
         {
@@ -181,7 +224,7 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
           sessionId: null,
           purpose: DESK_CONFIRM_PURPOSE,
           newDestinationEnc: deps.seal.seal(JSON.stringify([target.key, ticket.id])),
-          subject: ticketSubject(target.key, ticket.id),
+          subject,
           tokenHash: hash,
         },
         at,

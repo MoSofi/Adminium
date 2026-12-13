@@ -50,6 +50,7 @@
  * A refusal says which of a closed set of reasons it is (`params.reason`):
  * nothing about another person's request, and nothing the desk keeps.
  */
+import { createHmac } from 'node:crypto';
 import type { Readable } from 'node:stream';
 
 import { LOCALES } from '@adminium/i18n';
@@ -72,7 +73,7 @@ import { deskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskTarget } from '../../desk/mail/rows.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import { hasVisitorReach } from '../../public-api/keys.js';
-import type { PublicLimit } from '../../public-api/limiter.js';
+import { rateAddress, type PublicLimit } from '../../public-api/limiter.js';
 import { checkProof } from '../../public-api/proof.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
@@ -560,7 +561,9 @@ export function registerDeskPublic(app: FastifyInstance, deps: DeskPublicDeps): 
     async (request, reply) => {
       const opened = await open(request, reply, 'public-read', 'articles');
       if (opened === null) return reply;
-      const found = await deps.help.search(opened.desk.target, { query: request.query.q, language: request.query.language ?? null });
+      // The visitor as a keyed digest of their network, never their address: their same search is a miss once a day.
+      const who = createHmac('sha256', deps.proofKey).update(`desk-help\n${rateAddress(request.ip)}`).digest('hex');
+      const found = await deps.help.search(opened.desk.target, { query: request.query.q, language: request.query.language ?? null, who });
       return reply.send({ data: found });
     },
   );
