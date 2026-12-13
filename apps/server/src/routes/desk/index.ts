@@ -13,6 +13,10 @@
  *   GET /reports  the desk's figures over a period, for a holder of its
  *                 reports right, over the tickets they reach; with each
  *                 person's open tickets while the per-person switch is on
+ *   GET /customers  a page of the people who wrote in, the most recent
+ *                 real contact first, for whoever reads the customers
+ *                 table; each with how many open tickets of theirs the
+ *                 reader reaches
  *
  * A table that is not a desk, or one this person may not read, is not there.
  */
@@ -30,6 +34,7 @@ import { readViewFor } from '../../crud/read-view.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskCore } from '@adminium/manifest';
 
+import { readCustomerPage } from '../../desk/customer-list.js';
 import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/figures.js';
 import { readDeskQueue } from '../../desk/queue.js';
 import { DESK_RIGHTS } from '@adminium/manifest';
@@ -133,6 +138,18 @@ const reportReply = z.object({
   }),
 });
 
+const customersQuery = z.object({
+  q: z.string().max(200).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(50),
+});
+const customersReply = z.object({
+  data: z.object({
+    total: z.number(),
+    lines: z.array(z.object({ id: z.string(), name: z.string().nullable(), address: z.string().nullable(), lastContactAt: z.string().nullable(), open: z.number() })),
+  }),
+});
+
 /** The desk a route names, for somebody signed in who may read its tickets. Anything else is not there. */
 export async function deskOf(
   deps: DeskRouteDeps,
@@ -222,6 +239,34 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
             : (await rows.where('teamMembers', { agent_id: String(agentRow!['id']) }, 500)).map((row) => String(row['team_id']));
         const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number], boolean>;
         return { data: { agent, teams, rights } };
+      },
+    );
+
+    app.get(
+      '/desk/:connectionId/:table/customers',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading a desk\'s customers: nothing changes') },
+        schema: { params: deskParams, querystring: customersQuery, response: { 200: customersReply } },
+      },
+      async (request) => {
+        const { connectionId } = request.params;
+        const { view, table, rule } = await deskOf(deps, request, request.params);
+        let customers: ResolvedTable;
+        try {
+          customers = view.table(rule.tables.customers);
+        } catch {
+          throw new NotFoundError('There is no desk here.');
+        }
+        if (!(await request.can(`table:${connectionId}:${customers.id}:read`))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_TABLE_ACCESS' });
+        const resolution = await app.rbac.resolve(request);
+        const rows = await rowLimitContextOf(deps.meta, resolution, connectionId, view.model);
+        const { db, dialect } = await deps.manager.data(connectionId);
+        const page = await readCustomerPage(
+          { db, dialect, view, tickets: table, rule, ticketTest: rowTestOf(rows, table.id, 'read'), customerTest: rowTestOf(rows, customers.id, 'read'), unmasked: await canReadPii(request, connectionId, customers.id) },
+          request.query,
+        );
+        return { data: page };
       },
     );
 

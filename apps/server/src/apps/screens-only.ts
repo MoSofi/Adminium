@@ -269,6 +269,7 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
   'GET /desk/:connectionId/:table/queue',
   'GET /desk/:connectionId/:table/me',
   'GET /desk/:connectionId/:table/reports',
+  'GET /desk/:connectionId/:table/customers',
   'POST /desk/:connectionId/:table/tickets/:ticket/reply',
   'POST /desk/:connectionId/:table/tickets/:ticket/notes',
   'POST /desk/:connectionId/:table/tickets/:ticket/state',
