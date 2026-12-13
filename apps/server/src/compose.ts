@@ -140,7 +140,7 @@ import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from '.
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
 import { withDeskMacrosGuard } from './desk/macros-guard.js';
-import { createDeskMerge } from './desk/merge.js';
+import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { createDeskWebFiles } from './desk/web-files.js';
@@ -194,7 +194,7 @@ import { chatBudgetPeople } from './chat/budget-alert.js';
 import { chatLanguageOf } from './chat/settings.js';
 import { chatAiRoutes } from './routes/chat-ai/index.js';
 import { createChatCaps, type ChatCaps } from './chat/caps.js';
-import { createChatCatalog, type ChatCatalog } from './chat/catalog.js';
+import { createChatCatalog, type ChatCatalog, type LiveChat } from './chat/catalog.js';
 import { createChatDoor, type ChatDoor } from './chat/door.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
@@ -202,7 +202,7 @@ import { createChatStaff, type ChatStaff } from './chat/staff.js';
 import { createChatTickets, type ChatTickets } from './chat/tickets.js';
 import { createDeskChat } from './desk/chat.js';
 import { createChatWaiting, type ChatWaiting } from './chat/waiting.js';
-import { sweepChatTranscripts } from './chat/transcripts.js';
+import { storedChatAddOns, sweepChatTranscripts } from './chat/transcripts.js';
 import { withLeadsGuard } from './leads/guard.js';
 import { foundPersonBy, keepFoundPeople, untoldAddress, untoldBy, type KeepFoundPeopleDeps, type KeepFoundPeopleInput, type KeptPeople } from './leads/people.js';
 import { sourceLanguages } from './leads/registers.js';
@@ -2445,7 +2445,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   deskStaffJoined = deskStaff;
   const deskMacros = createDeskMacros(deskStaff);
   // A merge, its undo, a split and a follow-up: rows moved between tickets, each ticket's links made again after.
-  const deskMerge = createDeskMerge({ meta, links: deskMail.links, log: app.log });
+  // …and the chats linked to a merged ticket follow it (joined below, once the live chat's store is made).
+  let deskMergeChats: DeskMergeChats | null = null;
+  const deskMerge = createDeskMerge({ meta, links: deskMail.links, chats: () => deskMergeChats, log: app.log });
   const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
@@ -5393,6 +5395,33 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The tables apps open to a chat: where a question left outside hours, and an enquiry made in hours, become a row.
   const chatScopes = createFormsScopes({ meta, modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null, door: 'chat' });
   // Which app a chat goes to (a desk's ticket, or a row of a table opened to it), and the ticket's side of a chat.
+  // A desk's merge moves the chats linked to its ticket, in its own transaction: only a chat on the desk's own database shares it.
+  deskMergeChats = {
+    async on(target) {
+      const table = (await addOnInstalls.fresh()).refOf(target.connectionId, target.tickets.id);
+      const chats: LiveChat[] = [];
+      for (const stored of await storedChatAddOns(meta)) {
+        if (stored.connectionId !== target.connectionId) continue;
+        const chat = await chatCatalog.forStaff(stored.key);
+        if (chat !== null && chat.connectionId === target.connectionId) chats.push(chat);
+      }
+      return {
+        async relink(input, db) {
+          const moved: string[] = [];
+          const told: (() => void)[] = [];
+          for (const chat of chats) {
+            const only = input.only?.filter((one) => one.startsWith(`${chat.addOn}:`)).map((one) => one.slice(chat.addOn.length + 1));
+            if (only !== undefined && only.length === 0) continue;
+            for (const id of await chatStore.relink(chat, { table, from: input.from, to: input.to, only }, { on: db })) {
+              moved.push(`${chat.addOn}:${id}`);
+              told.push(() => chatStore.announceLinked(chat, id, { table, key: input.to }));
+            }
+          }
+          return { moved, announce: () => told.forEach((one) => one()) };
+        },
+      };
+    },
+  };
   chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), log: app.log });
   /*
    * The automatic answerer (`chat/answerer.ts`): off in a trial and on the

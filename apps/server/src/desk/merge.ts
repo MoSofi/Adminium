@@ -7,7 +7,8 @@
  *
  *   merge      the thread of one ticket moved onto another of the same
  *              customer: its messages, notes, files, chat lines, tags and held
- *              mail, each moved row written down in the merge's moves, so the
+ *              mail, and the link of each chat made into it or added to it
+ *              (`became_key`), each moved row written down in the merge's moves, so the
  *              undo is a replay of them. A row that keeps `merged_from` is
  *              marked with the ticket it came from unless it already names
  *              one. A Cc is never carried across: the people on one request
@@ -71,9 +72,31 @@ export const DESK_MOVE_MAX = 5000;
 export const DESK_SPLIT_MAX = 200;
 /** A round of a clock stopped by a merge, as its moves write it down. */
 const CLOCK_MOVE = 'clocks';
+/** A chat linked to the ticket, as its moves write it down (`addOn:conversation`). */
+const CHAT_MOVE = 'chat';
+
+/**
+ * The chats linked to a ticket, as the chat's own store keeps them: moved to
+ * another ticket in the caller's transaction (a merge), or back (its undo).
+ */
+export interface DeskMergeChats {
+  /**
+   * The chats on the desk's database, read before the move's transaction
+   * opens (a chat's own reads never wait on it): each relinks inside it.
+   */
+  on(target: DeskTarget): Promise<DeskChatRelinker>;
+}
+
+/** Relinks the chats of one desk's database, on the move's transaction. */
+export interface DeskChatRelinker {
+  /** Answers each chat moved, as `addOn:conversation`, and the announcement to make once committed. `only`: those named. */
+  relink(input: { from: string; to: string; only?: readonly string[] | undefined }, db: DeskTarget['db']): Promise<{ moved: string[]; announce: () => void }>;
+}
 
 export interface DeskMergeDeps {
   meta: MetaDb;
+  /** The chats linked to tickets, once the live chat joins. */
+  chats?: (() => DeskMergeChats | null) | undefined;
   links: Pick<DeskLinks, 'rotateTicketLinks'>;
   /** Running numbers for a new ticket's code; the meta store's by default. */
   sequences?: SequenceStore | undefined;
@@ -156,6 +179,23 @@ export function createDeskMerge(deps: DeskMergeDeps) {
     }
   }
 
+  /** The chats of the desk's database, when the live chat has joined. */
+  async function chatsOn(target: DeskPlace): Promise<DeskChatRelinker | null> {
+    const chats = deps.chats?.() ?? null;
+    return chats === null ? null : chats.on(target);
+  }
+
+  /** What the chats' store wrote in a move's transaction, told once it stood. */
+  function tell(announced: readonly (() => void)[]): void {
+    for (const one of announced) {
+      try {
+        one();
+      } catch (error) {
+        deps.log?.warn({ err: error }, 'desk: a moved chat could not be announced');
+      }
+    }
+  }
+
   /** The ticket as it stands now, for the announcement. */
   async function changed(rows: DeskDoorRows, target: DeskPlace, before: Row, verb: string, into: DeskStaffChange[]): Promise<void> {
     const after = (await rows.byId('tickets', String(before['id']))) ?? before;
@@ -166,6 +206,8 @@ export function createDeskMerge(deps: DeskMergeDeps) {
     if (ticketId === intoId) throw new DeskRefusedError(422, 'DESK_MERGE_SELF', 'A ticket is merged into another one.');
     const mergeId = randomUUID();
     const changes: DeskStaffChange[] = [];
+    const announced: (() => void)[] = [];
+    const chats = await chatsOn(target);
     const result = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId), ticketLock(target.connectionId, intoId)], async (db): Promise<DeskMerged> => {
       const place = placeOf(target, db);
       const rows = deskDoorRows(place);
@@ -196,6 +238,14 @@ export function createDeskMerge(deps: DeskMergeDeps) {
         moved['held'] = (moved['held'] ?? 0) + 1;
       }
 
+      // A chat linked to it is linked to where its lines now are.
+      if (chats !== null) {
+        const relinked = await chats.relink({ from: ticketId, to: intoId }, db);
+        for (const chat of relinked.moved) await record(CHAT_MOVE, chat);
+        if (relinked.moved.length > 0) moved['chats'] = relinked.moved.length;
+        announced.push(relinked.announce);
+      }
+
       // Its live rounds stop with it, void: the wait they measured goes on on the other ticket.
       const clocks = clocksOf(place);
       const calendar = await calendarFor(place, textOf(source['team_id']));
@@ -224,7 +274,7 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       await changed(rows, target, into, 'merge', changes);
       return { ticket: ticketId, into: intoId, moved };
     });
-    return { result, changes, after: async () => (await rotate(target, [ticketId, intoId], at), result) };
+    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at), result) };
   }
 
   async function unmerge(target: DeskPlace, actor: DeskActor, ticketId: string, at: number): Promise<DeskDone<DeskUnmerged>> {
@@ -233,6 +283,8 @@ export function createDeskMerge(deps: DeskMergeDeps) {
     const intoId = textOf(named['merged_into']);
     if (intoId === null) throw new DeskRefusedError(409, 'DESK_NOT_MERGED', 'This ticket is not merged into another.');
     const changes: DeskStaffChange[] = [];
+    const announced: (() => void)[] = [];
+    const chats = await chatsOn(target);
     const result = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId), ticketLock(target.connectionId, intoId)], async (db): Promise<DeskUnmerged> => {
       const place = placeOf(target, db);
       const rows = deskDoorRows(place);
@@ -260,10 +312,15 @@ export function createDeskMerge(deps: DeskMergeDeps) {
         moved[name] = (moved[name] ?? 0) + 1;
       };
       const stopped: string[] = [];
+      const chatsMoved: string[] = [];
       for (const move of moves) {
         const name = String(move['table_key']);
         if (name === CLOCK_MOVE) {
           stopped.push(String(move['row_id']));
+          continue;
+        }
+        if (name === CHAT_MOVE) {
+          chatsMoved.push(String(move['row_id']));
           continue;
         }
         if (name !== 'held' && !MOVED.includes(name as DeskTableName)) continue;
@@ -281,6 +338,21 @@ export function createDeskMerge(deps: DeskMergeDeps) {
         }
       }
       for (const message of came) for (const row of await allOf(rows, 'files', { ticket_id: intoId, message_id: message })) await home('files', row);
+      // The chats the merge moved, linked back: only those still linked where it put them.
+      if (chats !== null && chatsMoved.length > 0) {
+        const relinked = await chats.relink({ from: intoId, to: ticketId, only: chatsMoved }, db);
+        if (relinked.moved.length > 0) moved['chats'] = relinked.moved.length;
+        announced.push(relinked.announce);
+        // …with the lines it wrote while merged, copied where its link then led.
+        const kept = new Set((await allOf(rows, 'chatLines', { ticket_id: ticketId })).map((row) => String(row['chat_message_id'])));
+        for (const chat of relinked.moved) {
+          const prefix = `${chat.slice(chat.lastIndexOf(':') + 1)}:`;
+          for (const row of await allOf(rows, 'chatLines', { ticket_id: intoId })) {
+            const key = String(row['chat_message_id']);
+            if (key.startsWith(prefix) && !kept.has(key)) await home('chatLines', row);
+          }
+        }
+      }
       const stayed = mergedAt === null ? 0 : (await allOf(rows, 'messages', { ticket_id: intoId })).filter((row) => (instantOf(row['created_at']) ?? 0) >= mergedAt).length;
 
       // A stopped round keeps its result: each the merge stopped runs on in a new round, from the minutes it had.
@@ -310,7 +382,7 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       await changed(rows, target, into, 'unmerge', changes);
       return { ticket: ticketId, from: intoId, moved, stayed };
     });
-    return { result, changes, after: async () => (await rotate(target, [ticketId, intoId], at), result) };
+    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at), result) };
   }
 
   /** A new ticket for the same customer as `from`, as the desk opens one: its code, its words, and no clock yet. */
