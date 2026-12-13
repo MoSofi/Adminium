@@ -17,7 +17,7 @@ import { t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { bringInMailbox, mailboxDayQuery, mailboxesQuery, startMailboxFromNow, type Mailbox, type MailboxEvent, type MailboxHour } from './mailboxesApi.js';
-import { changeDialog, readerName, SignInReturn, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
+import { changeDialog, readerName, senderCheckLine, SignInReturn, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
 import { failureAdvice, failureTitle, healthWords, hourOf, wayName, when } from './mailboxWords.js';
 
 /** The most a "bring it in" reads in one go: more waits for the next read. */
@@ -209,6 +209,7 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
     { key: 'reader', label: t('studio:mailboxes.fact.reader', 'Read by'), value: readerName(list.data, mailbox.reader) },
     { key: 'since', label: t('studio:mailboxes.fact.since', 'Mail read since'), value: when(mailbox.baselineAt), mono: true },
     { key: 'checked', label: t('studio:mailboxes.fact.checked', 'Last checked'), value: mailbox.checkedAt === null ? t('studio:mailboxes.fact.never', 'Not yet') : when(mailbox.checkedAt), mono: mailbox.checkedAt !== null },
+    { key: 'sender-check', label: t('studio:mailboxes.senderCheck.label', 'Sender checks'), value: senderCheckLine(mailbox) },
   ];
 
   return (
