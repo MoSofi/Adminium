@@ -2700,6 +2700,8 @@ export interface AdminiumMailboxSignInsTable {
   id: Id;
   stateHash: string;
   provider: string;
+  /** `read` or `send`. */
+  purpose: string;
   mailboxId: Id | null;
   address: string;
   shared: boolean | number;
@@ -2712,6 +2714,22 @@ export interface AdminiumMailboxSignInsTable {
   outcomeMailbox: Id | null;
   expiresAt: Ts;
   createdAt: Ts;
+}
+
+/** The server's own mail going out through a Microsoft or Google sign-in (0178). One row at most. */
+export interface AdminiumMailSendGrantsTable {
+  id: Id;
+  provider: string;
+  account: string;
+  subject: string;
+  /** The refresh and access tokens, sealed. */
+  sealedTokens: string;
+  signInEndsAt: Ts | null;
+  error: string | null;
+  errorAt: Ts | null;
+  createdBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
 }
 
 /** What became of one text. Holds no body and no number (0128). */
@@ -3621,6 +3639,7 @@ export interface MetaDB {
   adminium_mailboxes: AdminiumMailboxesTable;
   adminium_mailbox_apps: AdminiumMailboxAppsTable;
   adminium_mailbox_sign_ins: AdminiumMailboxSignInsTable;
+  adminium_mail_send_grants: AdminiumMailSendGrantsTable;
   adminium_text_deliveries: AdminiumTextDeliveriesTable;
   adminium_text_send_days: AdminiumTextSendDaysTable;
   adminium_text_runs: AdminiumTextRunsTable;
@@ -3785,6 +3804,7 @@ export const META_TABLE_NAMES = [
   'adminium_mailboxes',
   'adminium_mailbox_apps',
   'adminium_mailbox_sign_ins',
+  'adminium_mail_send_grants',
   'adminium_text_deliveries',
   'adminium_text_send_days',
   'adminium_text_runs',

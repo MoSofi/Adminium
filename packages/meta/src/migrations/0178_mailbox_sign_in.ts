@@ -16,6 +16,11 @@
  *   sign-in by itself (`sign_in_ends_at`, Google's 7 days for an app still in
  *   testing). For these mailboxes `sealed_secret` holds the sealed tokens and
  *   `username` the address that signed in.
+ * - `mail_send_grants`: the server's own mail going out through a Microsoft or
+ *   Google sign-in instead of an SMTP password. One row at most. Its own
+ *   sign-in and its own tokens, apart from any mailbox's: a grant to send is
+ *   never a grant to read, nor the other way round. `email.smtp` names the
+ *   provider; the tokens are only here, sealed, and never in a config export.
  *
  * A sign-in's person is a named, table-level foreign key, CASCADE: a sign-in
  * started by someone who is gone can never be finished. The app's is SET NULL.
@@ -60,6 +65,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('id', c.id, (col) => col.primaryKey())
     .addColumn('state_hash', c.str(64), (col) => col.notNull())
     .addColumn('provider', c.str(16), (col) => col.notNull())
+    // `read` (a mailbox) or `send` (the server's own mail going out).
+    .addColumn('purpose', c.str(8), (col) => col.notNull())
     // The mailbox signed in again; null for a new one.
     .addColumn('mailbox_id', c.id)
     .addColumn('address', c.str(254), (col) => col.notNull())
@@ -78,4 +85,25 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .execute();
   await createIndexUnlessMade(db, c.dialect, 'uq_adminium_mailbox_sign_ins_state', signIns, ['state_hash'], { unique: true });
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_mailbox_sign_ins_expires', signIns, ['expires_at']);
+
+  const grants = metaTable('mail_send_grants');
+  await db.schema
+    .createTable(grants)
+    .ifNotExists()
+    .addColumn('id', c.id, (col) => col.primaryKey())
+    .addColumn('provider', c.str(16), (col) => col.notNull())
+    // The account that signed in: the address mail goes out as.
+    .addColumn('account', c.str(254), (col) => col.notNull())
+    // The provider's stable id for it.
+    .addColumn('subject', c.str(255), (col) => col.notNull())
+    .addColumn('sealed_tokens', c.text, (col) => col.notNull())
+    .addColumn('sign_in_ends_at', c.ts)
+    // Why sending stopped (`signed-out`, `app-refused`), and since when; null while it goes.
+    .addColumn('error', c.str(24))
+    .addColumn('error_at', c.ts)
+    .addColumn('created_by', c.id)
+    .addColumn('created_at', c.ts, (col) => col.notNull())
+    .addColumn('updated_at', c.ts, (col) => col.notNull())
+    .addForeignKeyConstraint('fk_adminium_mail_send_grants_created_by', ['created_by'], metaTable('users'), ['id'], (cb) => cb.onDelete('set null'))
+    .execute();
 }
