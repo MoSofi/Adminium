@@ -73,6 +73,13 @@ export function linkExpiresAt(sentAt: number): number {
 
 export type DeskConfirmOutcome = 'confirmed' | 'already' | 'expired';
 
+/** A press that proved the address, and the request it opens for whoever pressed: its desk, the ticket, and its personal link's code. */
+export interface DeskConfirmOpened {
+  outcome: DeskConfirmOutcome;
+  /** Null when the press proved nothing, or the request cannot be opened by its link (merged, its link stopped for good). */
+  opened: { target: DeskTarget & { key: string }; ticketId: string; linkCode: string } | null;
+}
+
 export interface DeskLinks {
   /** A confirm link for the ticket's address as it is now: its token, to put in the mail. Null when the ticket has no address. */
   startConfirm(target: DeskTarget & { key: string }, input: { keyId: string; ticketId: string; at: number }): Promise<string | null>;
@@ -80,6 +87,14 @@ export interface DeskLinks {
   peekConfirm(input: { keyId: string; token: string; at: number }): Promise<boolean>;
   /** The press: the address is proved, once. `already` for an address proved since by other means. */
   takeConfirm(target: (deskKey: string) => Promise<DeskTarget | null>, input: { keyId: string; token: string; at: number }): Promise<DeskConfirmOutcome>;
+  /**
+   * The press, and then the request opened for the one who pressed it: they
+   * hold the mailbox the confirm link went to, which is all the personal link
+   * asks of anyone it is mailed to. Its code is kept (open for 30 days from
+   * now, when it had ended), and made when there is none yet; a link stopped
+   * for good stays stopped.
+   */
+  takeConfirmOpening(target: (deskKey: string) => Promise<DeskTarget | null>, input: { keyId: string; token: string; at: number }): Promise<DeskConfirmOpened>;
   /** A sent mail carried the personal link: it works for 30 days from now. */
   stampLinkExpiry(target: DeskTarget, ticketId: string, sentAt: number): Promise<void>;
   /**
@@ -92,7 +107,7 @@ export interface DeskLinks {
 
 /** What the public routes are given of a desk's links. */
 export interface DeskLinkRoutes {
-  links: Pick<DeskLinks, 'peekConfirm' | 'takeConfirm'>;
+  links: Pick<DeskLinks, 'peekConfirm' | 'takeConfirm' | 'takeConfirmOpening'>;
   /** A desk's tables, by its reader key. */
   target(deskKey: string): Promise<DeskTarget | null>;
   /** Whether an address is one this install reads mail at: it signs nobody in. */
@@ -111,6 +126,38 @@ async function liveConfirm(meta: MetaDb, keyId: string, token: string, at: numbe
 
 export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
   const challenges = publicChallengesRepo(deps.meta);
+
+  /** The press itself: the address proved once, and where the link led back to. */
+  async function press(targetOf: (deskKey: string) => Promise<DeskTarget | null>, { keyId, token, at }: { keyId: string; token: string; at: number }): Promise<{ outcome: DeskConfirmOutcome; place: { target: DeskTarget & { key: string }; ticketId: string } | null }> {
+    const expired = { outcome: 'expired' as const, place: null };
+    const challenge = await liveConfirm(deps.meta, keyId, token, at);
+    if (challenge === null) return expired;
+    let place: unknown;
+    try {
+      place = JSON.parse(deps.seal.open(challenge.newDestinationEnc) ?? 'null');
+    } catch {
+      return expired;
+    }
+    if (!Array.isArray(place) || typeof place[0] !== 'string' || typeof place[1] !== 'string' || place[0] !== challenge.ref) return expired;
+    const [deskKey, ticketId] = place as [string, string];
+    const target = await targetOf(deskKey);
+    if (target === null) return expired;
+    const outcome = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+      const rows = deskMailRows({ ...target, db });
+      const ticket = await rows.ticket(ticketId);
+      // The address changed since: this link proves an address the ticket no longer has.
+      if (ticket === null || ticket.email === null || hashAddress(deps.addressSecret, ticket.email) !== challenge.destinationHash) return 'expired' as const;
+      if (await deps.ownAddress(ticket.email)) return 'expired' as const;
+      if (!(await challenges.consume(challenge.id, at))) return 'expired' as const;
+      if (ticket.addressState === 'confirmed') return 'already' as const;
+      await rows.setAddressState(ticket.id, 'confirmed', at);
+      await rows.event({ ticketId: ticket.id, kind: 'confirmed', data: { by: 'confirm-link' }, at });
+      return 'confirmed' as const;
+    });
+    // Proved: a request that waited on the press is somebody's work from now. The press is done whatever this does.
+    if (outcome === 'confirmed') await deps.afterConfirm?.()?.({ ...target, key: deskKey }, ticketId, at).catch(() => undefined);
+    return { outcome, place: outcome === 'expired' ? null : { target: { ...target, key: deskKey }, ticketId } };
+  }
 
   return {
     async startConfirm(target, { keyId, ticketId, at }) {
@@ -141,34 +188,31 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
       return (await liveConfirm(deps.meta, keyId, token, at)) !== null;
     },
 
-    async takeConfirm(targetOf, { keyId, token, at }) {
-      const challenge = await liveConfirm(deps.meta, keyId, token, at);
-      if (challenge === null) return 'expired';
-      let place: unknown;
-      try {
-        place = JSON.parse(deps.seal.open(challenge.newDestinationEnc) ?? 'null');
-      } catch {
-        return 'expired';
-      }
-      if (!Array.isArray(place) || typeof place[0] !== 'string' || typeof place[1] !== 'string' || place[0] !== challenge.ref) return 'expired';
-      const [deskKey, ticketId] = place as [string, string];
-      const target = await targetOf(deskKey);
-      if (target === null) return 'expired';
-      const outcome = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+    async takeConfirm(targetOf, input) {
+      return (await press(targetOf, input)).outcome;
+    },
+
+    async takeConfirmOpening(targetOf, input) {
+      const pressed = await press(targetOf, input);
+      if (pressed.outcome === 'expired' || pressed.place === null) return { outcome: pressed.outcome, opened: null };
+      const { target, ticketId } = pressed.place;
+      const linkCode = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
         const rows = deskMailRows({ ...target, db });
         const ticket = await rows.ticket(ticketId);
-        // The address changed since: this link proves an address the ticket no longer has.
-        if (ticket === null || ticket.email === null || hashAddress(deps.addressSecret, ticket.email) !== challenge.destinationHash) return 'expired' as const;
-        if (await deps.ownAddress(ticket.email)) return 'expired' as const;
-        if (!(await challenges.consume(challenge.id, at))) return 'expired' as const;
-        if (ticket.addressState === 'confirmed') return 'already' as const;
-        await rows.setAddressState(ticket.id, 'confirmed', at);
-        await rows.event({ ticketId: ticket.id, kind: 'confirmed', data: { by: 'confirm-link' }, at });
-        return 'confirmed' as const;
+        if (ticket === null || ticket.mergedInto !== null || ticket.linkStopped || ticket.addressState !== 'confirmed') return null;
+        if (ticket.linkCode !== null && ticket.linkExpiresAt !== null && ticket.linkExpiresAt > input.at) return ticket.linkCode;
+        // A code made already is kept, so a mail that carries it opens it too: its 30 days start now, as a mail's would.
+        if (ticket.linkCode !== null) {
+          await rows.setLinkExpiry(ticket.id, linkExpiresAt(input.at));
+          await rows.event({ ticketId: ticket.id, kind: 'link', data: { by: 'confirm' }, at: input.at });
+          return ticket.linkCode;
+        }
+        const code = newLinkCode();
+        await rows.renewLink(ticket.id, code, linkExpiresAt(input.at));
+        await rows.event({ ticketId: ticket.id, kind: 'link', data: { by: 'confirm' }, at: input.at });
+        return code;
       });
-      // Proved: a request that waited on the press is somebody's work from now. The press is done whatever this does.
-      if (outcome === 'confirmed') await deps.afterConfirm?.()?.({ ...target, key: deskKey }, ticketId, at).catch(() => undefined);
-      return outcome;
+      return { outcome: pressed.outcome, opened: linkCode === null ? null : { target, ticketId, linkCode } };
     },
 
     async stampLinkExpiry(target, ticketId, sentAt) {
