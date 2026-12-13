@@ -6,11 +6,14 @@
  * routes the screens ask; an agent is told no and never reaches them.
  */
 import { auditRepo, jobsRepo } from '@adminium/meta';
+import { strFromU8, unzipSync } from 'fflate';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deskManifest, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { readInstant } from '../src/crud/moments.js';
+import { monthAfter } from '../src/desk/export.js';
 import { customersWithPhone, DESK_PEOPLE } from './desk-customers.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -39,16 +42,18 @@ for (const [dialect, available] of LEGS) {
       const team = await insert('teams', { name: 'Kettles' });
       for (const name of ['ana', 'nia']) {
         const agent = await insert('agents', { user_id: s.ids[name], name, active: 1 });
+        ids[name] = agent;
         await insert('team_members', { team_id: String(team), agent_id: String(agent) });
       }
+      const privacyTopic = await insert('topics', { kind: 'privacy' });
       const ago = (minutes: number): string => time(Date.now() - minutes * MIN);
-      const bram = await insert('customers', { name: 'Bram de Vries', email: 'bram@example.net', created_at: ago(90) });
+      const bram = (ids.bram = await insert('customers', { name: 'Bram de Vries', email: 'bram@example.net', created_at: ago(90) }));
       const olly = await insert('customers', { name: 'Olly Fen', email: 'olly@example.net', created_at: ago(80) });
       await insert('customer_emails', { customer_id: String(bram), address: 'bram@example.net', state: 'confirmed' });
       await insert('customer_emails', { customer_id: String(bram), address: 'Bram.Work@example.org', state: 'confirmed' });
       const inbox = await insert('inboxes', { name: 'Support', address: 'help@hearth.test' });
       const ticket = (values: Record<string, unknown>) => insert('tickets', { team_id: String(team), inbox_id: String(inbox), created_at: ago(60), ...values });
-      ids.mail = await ticket({ code: 'T-1001', subject: 'Kettle broke', body: 'My kettle broke, Bram', name: 'Bram de Vries', email: 'bram@example.net', customer_id: bram, source: 'email', state: 'open' });
+      ids.mail = await ticket({ code: 'T-1001', subject: 'Kettle broke', body: 'My kettle broke, Bram', name: 'Bram de Vries', email: 'bram@example.net', customer_id: bram, source: 'email', state: 'open', topic_id: String(privacyTopic) });
       ids.staff = await ticket({ code: 'T-1002', subject: 'Call Bram back', name: 'Bram de Vries', email: 'bram@example.net', customer_id: bram, source: 'staff', state: 'solved' });
       // A guest's request from a second address of theirs: theirs by the address alone.
       ids.guest = await ticket({ code: 'T-1003', subject: 'Order 55', body: 'Where is it?', name: 'Bram', email: 'bram.work@example.org', source: 'web', state: 'waiting' });
@@ -57,7 +62,8 @@ for (const [dialect, available] of LEGS) {
       ids.reply = await insert('ticket_messages', { ticket_id: String(ids.mail), side: 'agent', body: 'Hello Bram de Vries, we wrote to bram@example.net. Brambles aside, Bram, all is well.', source: 'staff', created_at: ago(58) });
       ids.ollyReply = await insert('ticket_messages', { ticket_id: String(ids.olly), side: 'agent', body: 'Hello Olly, Bram is not you.', source: 'staff', created_at: ago(58) });
       ids.file = await insert('ticket_files', { ticket_id: String(ids.mail), message_id: String(ids.theirs), file_id: 'no-such-file', name: 'kettle.jpg' });
-      ids.note = await insert('ticket_notes', { ticket_id: String(ids.mail), body: 'Bram called; he is upset.', created_at: ago(57) });
+      ids.note = await insert('ticket_notes', { ticket_id: String(ids.mail), author_id: String(ids['nia']), body: 'Bram called; he is upset.', created_at: ago(57) });
+      ids.ollyNote = await insert('ticket_notes', { ticket_id: String(ids.olly), body: 'Olly is lovely.', created_at: ago(57) });
       ids.visitor = await insert('ticket_chat_lines', { ticket_id: String(ids.guest), chat_message_id: 'c1', side: 'visitor', body: 'I am Bram', at: ago(56) });
       ids.agentLine = await insert('ticket_chat_lines', { ticket_id: String(ids.guest), chat_message_id: 'c2', side: 'agent', body: 'Hi Bram!', at: ago(56) });
       ids.rating = await insert('ticket_ratings', { ticket_id: String(ids.staff), score: 'good', comment: 'Bram says thanks', answered_at: ago(30) });
@@ -110,6 +116,48 @@ for (const [dialect, available] of LEGS) {
       );
       // Nothing was written.
       expect((await one('held_mail', ids.spam!))?.['address']).toBe('bram@example.net');
+    });
+
+    it('counts what their download will hold, and when the answer to their request is due', async () => {
+      const facts = data<Record<string, unknown>>(await s.send('nia', 'POST', url(`customers/${String(ids.bram)}/export-facts`), {}));
+      // On a privacy topic: when it came in, as the desk reads the stored time, and due a calendar month on.
+      const receivedAt = readInstant((await one('tickets', ids.mail!))?.['created_at'])!.toISOString();
+      expect(facts).toEqual({ addresses: 2, requests: 3, messages: 2, files: 1, ratings: 1, asked: { code: 'T-1001', receivedAt, dueAt: monthAfter(receivedAt) } });
+      // An agent's role gives no privacy action: the desk's screens never ask for them.
+      expect(said(await s.send('ana', 'POST', url(`customers/${String(ids.bram)}/export-facts`), {}))).toBe('403 FORBIDDEN');
+    });
+
+    it('shows the notes on their tickets for review, and holds back only notes of theirs', async () => {
+      const notes = data<Record<string, unknown>[]>(await s.send('nia', 'POST', url(`customers/${String(ids.bram)}/export-notes`), {}));
+      expect(notes).toEqual([{ id: String(ids.note), code: 'T-1001', createdAt: expect.any(String), author: 'nia', text: 'Bram called; he is upset.' }]);
+      expect(said(await s.send('ana', 'POST', url(`customers/${String(ids.bram)}/export-notes`), {}))).toBe('403 FORBIDDEN');
+      const notesTable = s.t('ticket_notes');
+      // A note on someone else's ticket is never theirs to hold back: asking would tell what is there.
+      const stranger = await s.send('nia', 'POST', '/api/v1/privacy/exports', { address: 'bram@example.net', withhold: [{ connectionId: s.connectionId, table: notesTable, key: String(ids.ollyNote) }] });
+      expect(said(stranger)).toBe('422 VALIDATION_FAILED');
+      const asked = await s.send('nia', 'POST', '/api/v1/privacy/exports', { address: 'bram@example.net', withhold: [{ connectionId: s.connectionId, table: notesTable, key: String(ids.note) }] });
+      expect(asked.statusCode, asked.body).toBe(202);
+      const exportId = data<{ id: string }>(asked).id;
+      await s.jobs();
+      const download = await s.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${exportId}/download`, headers: { cookie: s.cookie['nia']! } });
+      expect(download.statusCode, download.body).toBe(200);
+      const zip = unzipSync(new Uint8Array(download.rawPayload));
+      const json = (name: string): Record<string, unknown>[] => JSON.parse(strFromU8(zip[`${name}.json`]!)) as Record<string, unknown>[];
+      expect(json('desk-tickets').map((row) => row['code']).sort()).toEqual(['T-1001', 'T-1002', 'T-1003']);
+      expect(json('desk-messages').map((row) => [row['side'], row['body']])).toEqual(
+        expect.arrayContaining([
+          ['customer', 'Hi, Bram here: my kettle broke.'],
+          ['agent', 'Hello Bram de Vries, we wrote to bram@example.net. Brambles aside, Bram, all is well.'],
+        ]),
+      );
+      // Held back after review, so not in the download.
+      expect(zip['desk-notes.json']).toBeUndefined();
+      expect(json('desk-files')).toEqual([expect.objectContaining({ ticket: 'T-1001', name: 'kettle.jpg', file: null })]);
+      expect(json('desk-ratings')).toEqual([expect.objectContaining({ ticket: 'T-1002', score: 'good', comment: 'Bram says thanks' })]);
+      expect(json('desk-chat-lines').map((row) => row['body'])).toEqual(['I am Bram', 'Hi Bram!']);
+      expect(json('desk-addresses').map((row) => String(row['address']).toLowerCase()).sort()).toEqual(['bram.work@example.org', 'bram@example.net']);
+      // Nothing of another customer's.
+      expect(JSON.stringify(json('desk-messages'))).not.toContain('Olly');
     });
 
     it('erases their words, their name from staff\'s, their addresses, and every mail held from them, spam and always-allow too', async () => {
@@ -174,3 +222,12 @@ for (const [dialect, available] of LEGS) {
     });
   });
 }
+
+describe('when a request for their data is due', () => {
+  it('is one calendar month on, the day held to the end of a shorter month', () => {
+    expect(monthAfter('2026-01-31T10:00:00.000Z')).toBe('2026-02-28T10:00:00.000Z');
+    expect(monthAfter('2028-01-31T10:00:00.000Z')).toBe('2028-02-29T10:00:00.000Z');
+    expect(monthAfter('2026-03-15T08:30:00.000Z')).toBe('2026-04-15T08:30:00.000Z');
+    expect(monthAfter('2026-12-31T23:00:00.000Z')).toBe('2027-01-31T23:00:00.000Z');
+  });
+});

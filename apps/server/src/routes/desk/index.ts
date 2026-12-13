@@ -40,7 +40,9 @@ import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/f
 import { readDeskQueue } from '../../desk/queue.js';
 import { DESK_RIGHTS } from '@adminium/manifest';
 import { deskSwitchOn } from '../../desk/workload.js';
+import type { DeskExport } from '../../desk/export.js';
 import { holdsDeskPrivacy, holdsDeskRight } from '../../desk/rights.js';
+import { privacyScopeOf, refuseStaffAddress } from '../../privacy/scope.js';
 import { deskDoorRows } from '../../desk/door-rows.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
@@ -49,10 +51,28 @@ export interface DeskRouteDeps {
   meta: MetaDb;
   manager: ConnectionManager;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
+  /** A person's support requests, for the export screen's notes to review and its counts (`desk/export.ts`). */
+  deskExport?: Pick<DeskExport, 'finder' | 'notesOn' | 'factsOn'>;
   now?: () => number;
 }
 
 const deskParams = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200) });
+const customerParams = deskParams.extend({ id: z.string().min(1).max(64) });
+/** A read asked by POST, so no customer's key sits in a log line's query: nothing in the body. */
+const emptyBody = z.object({}).strict().optional();
+const exportNotesReply = z.object({
+  data: z.array(z.object({ id: z.string(), code: z.string().nullable(), createdAt: z.string().nullable(), author: z.string().nullable(), text: z.string() })),
+});
+const exportFactsReply = z.object({
+  data: z.object({
+    addresses: z.number(),
+    requests: z.number(),
+    messages: z.number(),
+    files: z.number(),
+    ratings: z.number(),
+    asked: z.object({ code: z.string().nullable(), receivedAt: z.string(), dueAt: z.string() }).nullable(),
+  }),
+});
 
 const filterValue = z.string().min(1).max(64).optional();
 const queueQuery = z.object({
@@ -271,6 +291,55 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
         );
         return { data: page };
       },
+    );
+
+    /**
+     * The customer as their download will hold them: found by their row and
+     * their addresses, for one whom the privacy action reaches here, and never
+     * a staff account's address for one who does not manage privacy for the
+     * whole workspace.
+     */
+    async function exportPerson(request: FastifyRequest, params: { connectionId: string; table: string; id: string }) {
+      const { connectionId } = params;
+      const { view, table, rule, userId } = await deskOf(deps, request, params);
+      if (deps.deskExport === undefined || !(await holdsDeskPrivacy(deps.meta, userId, connectionId, table.id))) {
+        throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_PRIVACY' });
+      }
+      let customers: ResolvedTable;
+      try {
+        customers = view.table(rule.tables.customers);
+      } catch {
+        throw new NotFoundError('There is no desk here.');
+      }
+      const { db, dialect } = await deps.manager.data(connectionId);
+      const place = deps.deskExport.finder.placeOf({ connectionId, view, tickets: table, rule, db, dialect });
+      const customer = await place.rows.byId('customers', params.id);
+      if (customer === null) throw new NotFoundError('There is no such customer.');
+      const address = typeof customer['email'] === 'string' && customer['email'].includes('@') ? customer['email'].trim().toLowerCase() : '';
+      const scope = await privacyScopeOf(deps.meta, userId);
+      if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_PRIVACY' });
+      if (address !== '') await refuseStaffAddress(deps.meta, scope, address);
+      return deps.deskExport.finder.findOn(place, { address, byAddress: address !== '', apps: null, rows: [{ connectionId, table: customers.id, key: params.id, before: customer }] });
+    }
+
+    app.post(
+      '/desk/:connectionId/:table/customers/:id/export-notes',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt("reading the notes a customer's download may hold back: nothing changes") },
+        schema: { params: customerParams, body: emptyBody, response: { 200: exportNotesReply } },
+      },
+      async (request) => ({ data: await deps.deskExport!.notesOn(await exportPerson(request, request.params)) }),
+    );
+
+    app.post(
+      '/desk/:connectionId/:table/customers/:id/export-facts',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt("counting what a customer's download will hold: nothing changes") },
+        schema: { params: customerParams, body: emptyBody, response: { 200: exportFactsReply } },
+      },
+      async (request) => ({ data: await deps.deskExport!.factsOn(await exportPerson(request, request.params)) }),
     );
 
     app.get(

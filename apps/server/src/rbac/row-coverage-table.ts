@@ -60,6 +60,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/desk/:connectionId/:table/reports': rows('list', 'For a holder of the desk\'s reports right: the reader\'s row test on the ticket table holds every ticket, round and answer counted, and the per-person open counts.'),
   'GET /api/v1/desk/:connectionId/:table/queue': rows('list', 'The reader\'s row test on the ticket table is ANDed into the page and into every view\'s count.'),
   'GET /api/v1/desk/:connectionId/:table/customers': rows('list', 'For whoever reads the customers table: the reader\'s row test on it decides who is listed, and their row test on the ticket table decides which open tickets are counted; personal columns are masked as their role reads them.'),
+  'POST /api/v1/desk/:connectionId/:table/customers/:id/export-notes': rows('system', "The notes on one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: their download holds them whatever rows the asker's role reaches."),
+  'POST /api/v1/desk/:connectionId/:table/customers/:id/export-facts': rows('system', "Counts of one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: what their download will hold."),
   'GET /api/v1/desk/:connectionId/:table/me': rows('safe', 'Who the signed-in person is on the desk: their own agent row by their user id, their teams and which desk rights their role holds; no ticket is read.'),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/reply': rows(['visible', 'link'], DESK_VERB),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/notes': rows(['visible', 'link'], DESK_VERB),
@@ -1119,6 +1121,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'app-download': noRows('Fetches a package.'),
   'app-catalog-refresh': noRows('Refreshes the app catalogue.'),
   'app-sample-add': rows('system', 'Adds an app\'s sample rows as the system, under the manifests grant.'),
+  'privacy.erase.again': rows('system', 'An erasure that reached a support desk, once more a quarter of an hour on: as the system, with the reach the first run had (the same apps, for the same asker).'),
   'privacy.export': rows('system', 'Writes a person\'s data for the person who asked, read as the privacy search reads it, only while they still hold the privacy action.'),
   'operator.event': rows('system', 'Tells the server\'s operator what strangers are served: a live form\'s published definition is read as the forms door serves it, as the system; no other row is read or sent.'),
 };

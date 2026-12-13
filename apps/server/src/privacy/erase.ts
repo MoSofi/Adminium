@@ -97,7 +97,7 @@ import { eraseCustomerActivity, findCustomerActivity } from './customer-activity
 import { erasePageVisits, findPageVisits } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
 import type { AnswerFilesRemover } from '../forms/answers.js';
-import { personHash, personHashes } from './export.js';
+import { foundRowsOf, personHash, personHashes } from './export.js';
 import type { AppScope } from './scope.js';
 import { erasedNameOf, findPerson, searchAddress, type PersonFound } from './sources.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
@@ -296,8 +296,7 @@ function peopleRefs(rows: PersonRows): PersonRowRef[] {
 }
 
 /** Every row the search found, as it was: what a desk's step reads their names and addresses from. */
-const foundRows = (rows: PersonRows): DeskEraseFound[] =>
-  rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key, before: row.before }))));
+const foundRows = (rows: PersonRows): DeskEraseFound[] => foundRowsOf(rows);
 
 const imageTarget = (source: ErasedSource): ImageTarget => ({
   connectionId: source.connectionId,

@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { DESK_ERASE_ITEMS } from '../../desk/erase.js';
+import { DESK_WITHHOLD_MAX } from '../../privacy/export.js';
 import { SOURCE_KINDS } from '../../privacy/sources.js';
 
 /** An address as typed into the search; checked as an address by the route. */
@@ -61,6 +62,11 @@ export const publicNoticeReply = z.object({
     businessName: z.string(),
     noticeUrl: z.string().nullable(),
   }),
+});
+
+/** "Download everything" for an address; a desk's notes the person who asked read and held back. */
+export const privacyExportBody = privacyAddressBody.extend({
+  withhold: z.array(z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(64) }).strict()).max(DESK_WITHHOLD_MAX).optional(),
 });
 
 export const postalAddressBody = z.object({ postalAddress: z.string().trim().max(300).nullable() });

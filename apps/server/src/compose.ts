@@ -135,6 +135,7 @@ import { createResendWiring, type ResendWiringDeps } from './email/resend/index.
 import { createDeskCustomerDoor } from './desk/customer.js';
 import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
 import { createDeskErasure } from './desk/erase.js';
+import { createDeskExport } from './desk/export.js';
 import { createDeskEraseLinks } from './desk/erase-links.js';
 import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
@@ -2503,6 +2504,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An erased person's tickets: their links end for good.
   const deskEraseLinks = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), links: deskMail.links });
   // An erased person's tickets, addresses and held mail on every desk in scope; the mail a connected mailbox keeps is said to stay.
+  // A person's support requests in their download, and the notes a person may hold back from it.
+  const deskExport = createDeskExport({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), keys: deskMail.keys, storage });
   const deskErasure = createDeskErasure({
     meta,
     viewFor: (connectionId) => factsViewFor(meta, connectionId),
@@ -2700,7 +2703,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -3381,7 +3384,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
-      await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
@@ -3862,6 +3865,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           deskLinks: deskEraseLinks,
           // …and their tickets' words, their addresses and the mail held from them.
           desk: deskErasure,
+          // A download may hold back notes on their tickets, once a person has read them.
+          deskExport,
           // A phone number's text records, for an erasure.
           texts: sms.erasure,
           // …and the mail a person sent in, by their address.
