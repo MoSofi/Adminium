@@ -13,6 +13,12 @@
  *   block    it goes no further: its files are let go, and its row says who
  *            decided and when
  *
+ * A spam hold (`spam.ts`) is released the same way, and may be released with
+ * `always`: its sender is always let through on this desk from then on. No
+ * other hold takes `always`, since an address proves nothing of who wrote. A
+ * ticket marked as spam is listed here too (`marked`); releasing it is "Not
+ * spam", and puts the ticket back in the queue.
+ *
  * A mail that is held moves no state and no clock. Who is told it waits: the
  * ticket's assignee, and the people who may release it and reach its
  * ticket; the desk's settings holders when nobody may release it.
@@ -34,7 +40,8 @@ import { NotFoundError } from '../errors.js';
 import { deskDoorRows, flagOf, textOf, type DeskDoorPlace } from './door-rows.js';
 import { DeskHeldDecidedError, type DeskHeldNotice, type DeskIntakeVerb, type DeskReleaseAs, type DeskReleased } from './intake.js';
 import { senderLock, ticketLock } from './locks.js';
-import { DeskRefusedError, type DeskActor, type DeskPlace } from './staff.js';
+import { isMarkedTicket, type DeskSpam } from './spam.js';
+import { DeskRefusedError, type DeskActor, type DeskDone, type DeskPlace } from './staff.js';
 
 /** The notice's kind: its own row in each person's notification settings. */
 export const DESK_HELD_NOTICE = 'desk.mail-held';
@@ -48,11 +55,15 @@ export interface DeskHeldLine {
   body: string;
   senderTrust: string | null;
   receivedAt: string | null;
+  /** A ticket a person marked as spam, rather than a mail held at the door: releasing it is "Not spam". */
+  marked: boolean;
 }
 
 export interface DeskHeldDeps {
   meta: MetaDb;
   intake: () => Pick<DeskIntakeVerb, 'release'>;
+  /** "Not spam" for a ticket marked as spam. */
+  spam?: (() => Pick<DeskSpam, 'unmark'>) | undefined;
   files?: Pick<MailFiles, 'eraseEvents'> | undefined;
   hub?: NotificationPublisher | undefined;
   logger?: EmailLogger | undefined;
@@ -81,6 +92,7 @@ export function createDeskHeld(deps: DeskHeldDeps) {
         body: String(row['body'] ?? ''),
         senderTrust: textOf(row['sender_trust']),
         receivedAt: received === null ? null : new Date(received).toISOString(),
+        marked: isMarkedTicket(row),
       };
     });
     return { lines, count: seen.length };
@@ -95,14 +107,30 @@ export function createDeskHeld(deps: DeskHeldDeps) {
     return row;
   }
 
-  async function release(target: DeskPlace, actor: DeskActor & { authorId: string | null }, heldId: string, input: { as: DeskReleaseAs | null; ticketId: string | null; confirm: boolean }, reaches: (ticketId: string) => Promise<boolean>, at: number): Promise<DeskReleased & { as: DeskReleaseAs }> {
+  async function release(
+    target: DeskPlace,
+    actor: DeskActor & { authorId: string | null },
+    heldId: string,
+    input: { as: DeskReleaseAs | null; ticketId: string | null; confirm: boolean; always?: boolean | undefined },
+    reaches: (ticketId: string) => Promise<boolean>,
+    at: number,
+  ): Promise<DeskReleased & { as: DeskReleaseAs | 'ticket'; allowed: boolean; done: DeskDone<unknown> | null }> {
     const row = await heldRow(target, heldId, reaches);
+    const always = input.always === true;
+    // Only a spam hold is lifted by an address: every other reason is about who wrote, which no list proves.
+    if (always && row['reason'] !== 'spam') throw new DeskRefusedError(422, 'DESK_ALLOW_SPAM_ONLY', 'Only mail held as spam can be always allowed: this one is held because nothing proves who sent it.', { reason: row['reason'] });
+    if (isMarkedTicket(row)) {
+      const spam = deps.spam?.();
+      if (spam === undefined) throw new NotFoundError('That held mail is not there.');
+      const done = await spam.unmark(target, actor, String(row['ticket_id']), { always, heldId }, at);
+      return { ticketId: done.result.ticketId, messageId: null, noteId: null, created: false, as: 'ticket', allowed: always, done };
+    }
     const different = row['reason'] === 'different-sender' || row['reason'] === 'from-cc';
     // Another sender's words become a note by default: on the customer's thread only when the person says they are the customer's.
     const as: DeskReleaseAs = input.as ?? (textOf(row['ticket_id']) === null && input.ticketId === null ? 'new' : different ? 'note' : 'message');
     if (as === 'message' && different && !input.confirm) throw new DeskRefusedError(409, 'DESK_HELD_CONFIRM', 'This mail came from somebody other than the customer. Say that it is theirs, or add it as a note.', { reason: row['reason'] });
-    const released = await deps.intake().release(target, { heldId, as, ticketId: input.ticketId, by: actor.userId, authorId: actor.authorId, at });
-    return { ...released, as };
+    const released = await deps.intake().release(target, { heldId, as, ticketId: input.ticketId, by: actor.userId, authorId: actor.authorId, at, allow: always });
+    return { ...released, as, allowed: always, done: null };
   }
 
   async function block(target: DeskPlace, actor: DeskActor, heldId: string, reaches: (ticketId: string) => Promise<boolean>, at: number): Promise<void> {
@@ -116,8 +144,8 @@ export function createDeskHeld(deps: DeskHeldDeps) {
       await rows.update('held', heldId, { state: 'blocked', decided_by: actor.userId, decided_at: rows.instant('held', 'decided_at', at) });
       if (ticketId !== null) await rows.insert('events', { ticket_id: ticketId, kind: 'released', by_user_id: actor.userId, data: { held: heldId, as: 'blocked', reason: textOf(row['reason']) }, at: rows.instant('events', 'at', at) });
     });
-    // Its files go no further: nothing will ever hold them.
-    await deps.files?.eraseEvents([String(row['inbound_event'])]).catch((error: unknown) => deps.logger?.warn({ err: error, held: heldId }, 'desk: a blocked mail’s files could not be let go'));
+    // Its files go no further: nothing will ever hold them. A ticket marked as spam brought none of its own.
+    if (textOf(row['inbound_event']) !== null) await deps.files?.eraseEvents([String(row['inbound_event'])]).catch((error: unknown) => deps.logger?.warn({ err: error, held: heldId }, 'desk: a blocked mail’s files could not be let go'));
   }
 
   /** The people told a mail waits (see the header). */

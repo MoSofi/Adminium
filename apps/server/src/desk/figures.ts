@@ -65,7 +65,7 @@ async function countedTickets(place: DeskFactsPlace, ids: readonly string[]): Pr
       .selectFrom(`${place.table.id} as t` as never)
       .select(['t.id', 't.team_id', 't.topic_id', 't.created_at'] as never)
       .where('t.id' as never, 'in', ids.slice(start, start + CHUNK) as never)
-      .where(sql`t.merged_into is null and t.unconfirmed_until is null` as never);
+      .where(sql`t.merged_into is null and t.spam_at is null and t.unconfirmed_until is null` as never);
     if (reach !== null) query = query.where(reach as never);
     out.push(...((await query.execute()) as Row[]));
   }
@@ -183,7 +183,7 @@ export async function openByPerson(place: DeskFactsPlace, names: ReadonlyMap<str
   let query = place.db
     .selectFrom(`${place.table.id} as t` as never)
     .select(['t.assignee_id', sql`count(*)`.as('n')] as never)
-    .where(sql`t.merged_into is null and t.unconfirmed_until is null and t.assignee_id is not null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))` as never)
+    .where(sql`t.merged_into is null and t.spam_at is null and t.unconfirmed_until is null and t.assignee_id is not null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))` as never)
     .groupBy('t.assignee_id' as never);
   if (place.rowTest !== null) {
     await place.rowTest.prepare?.(place.db as never);

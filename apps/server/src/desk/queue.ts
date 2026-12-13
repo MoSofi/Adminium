@@ -7,7 +7,8 @@
  * fixed by the first page and carried in the cursor, so a ticket does not
  * jump between pages as its band changes while they are read.
  *
- * A merged ticket is in no queue. A guest's ticket waiting for its sender to
+ * A merged ticket is in no queue, nor one a person marked as spam (it waits
+ * under held mail). A guest's ticket waiting for its sender to
  * confirm their address is in none of the views and none of their counts: it
  * is found under "Waiting to confirm" alone. A solved or closed ticket is in
  * no view but its own state's, so it can still be found.
@@ -153,7 +154,7 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
   // A chat's ticket nobody has asked to confirm has no clock, and still waits on somebody: it sorts with the running ones.
   const unasked = table.columns.has('source') && table.columns.has('address_state') ? sql`when t.source = 'chat' and t.address_state = 'unverified' then 2 ` : sql``;
   const band = sql<number>`case when t.sla_miss_at is not null and t.sla_miss_at <= ${now} then 0 when t.sla_risk_at is not null and t.sla_risk_at <= ${now} then 1 when t.sla_running = ${isTrue(dialect, table, 'sla_running')} then 2 ${unasked}else 3 end`;
-  const open = sql<boolean>`t.merged_into is null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))`;
+  const open = sql<boolean>`t.merged_into is null and t.spam_at is null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))`;
   // A done state's own view reads the tickets that left the queue in it.
   const done = (DESK_DONE_STATES as readonly string[]).includes(input.view);
   const waiting = sql<boolean>`t.unconfirmed_until is not null`;
@@ -165,7 +166,7 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
   const base = (left = false) => {
     let query = db.selectFrom(`${table.id} as t` as never);
     if (reach !== null) query = query.where(reach as never);
-    return query.where((left ? sql`t.merged_into is null` : open) as never);
+    return query.where((left ? sql`t.merged_into is null and t.spam_at is null` : open) as never);
   };
 
   // The page's own narrowing: a column this reader's view does not show is never filtered by.

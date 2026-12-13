@@ -104,6 +104,8 @@ export interface DeskReleaseInput {
   /** Their agents row, as a note's author. */
   authorId: string | null;
   at: number;
+  /** Mail from this sender is always let through on this desk from now (a spam hold only): the row is kept `allowed`, as the rule. */
+  allow?: boolean | undefined;
 }
 
 export interface DeskReleased {
@@ -606,7 +608,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       throw error;
     }
     await announce(changes);
-    if (heldRow !== null && act.act === 'hold') await tellHeld(desk, heldRow, act.ticket, act.reason, at);
+    // Mail from a sender a person marked as spam tells nobody: it is listed under held mail, and a spammer's flood is no one's notice.
+    if (heldRow !== null && act.act === 'hold' && act.reason !== 'spam') await tellHeld(desk, heldRow, act.ticket, act.reason, at);
     if (acknowledged !== null) await sendAcknowledgement(desk, acknowledged, at);
     // A guest's reply proved the address: their request is somebody's work from now, as a press of the link makes it.
     if (becameWork !== null) await confirmed(desk, becameWork, at);
@@ -726,8 +729,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'release' });
           out = { ticketId: String(opened.ticket['id']), messageId: opened.message === null ? null : String(opened.message['id']), noteId: null, created: true };
         }
-        await rows.update('held', input.heldId, { state: 'released', decided_by: input.by, decided_at: rows.instant('held', 'decided_at', at), ...(textOf(kept['ticket_id']) === null ? { ticket_id: out.ticketId } : {}) });
-        await history(rows, out.ticketId, 'released', { held: input.heldId, as: input.as, reason: textOf(kept['reason']) }, at, input.by);
+        await rows.update('held', input.heldId, { state: input.allow === true ? 'allowed' : 'released', decided_by: input.by, decided_at: rows.instant('held', 'decided_at', at), ...(textOf(kept['ticket_id']) === null ? { ticket_id: out.ticketId } : {}) });
+        await history(rows, out.ticketId, 'released', { held: input.heldId, as: input.as, reason: textOf(kept['reason']), ...(input.allow === true ? { allowed: true } : {}) }, at, input.by);
         return out;
       });
       if (held !== null) await held.adopt(written.map(({ fileId, row }) => ({ fileId, record: { connectionId: target.connectionId, table: filesTable, pk: { id: row['id'] as string | number }, label: String(row['id']) } })));

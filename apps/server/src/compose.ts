@@ -139,6 +139,8 @@ import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
+import { createDeskCc } from './desk/cc.js';
+import { createDeskSpam } from './desk/spam.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { createDeskWebFiles } from './desk/web-files.js';
@@ -2437,8 +2439,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
-  const deskMacros = createDeskMacros(deskStaff);
-  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
+  // Spam and the senders always let through, and a ticket's Cc's as staff set them.
+  const deskSpam = createDeskSpam({ keys: deskMail.keys });
+  const deskCc = createDeskCc({ keys: deskMail.keys, ownAddress: (address) => deskMail.ownAddress(address) });
+  const deskMacros = createDeskMacros(deskStaff, Date.now, () => deskSpam);
+  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, spam: () => deskSpam, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
   const deskIntake = createDeskIntake({
@@ -3337,7 +3342,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, spam: deskSpam, cc: deskCc }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

@@ -114,11 +114,12 @@ async function calendarFor(place: DeskDoorPlace, team: string | null) {
   return (await calendarOf(clocks, await hoursOfTeam(clocks, team))).calendar;
 }
 
-/** The ticket, or 404; refused when it is merged into another (its work is there). */
-async function workable(rows: DeskDoorRows, ticketId: string): Promise<Row> {
+/** The ticket, or 404; refused when it is merged into another (its work is there), or marked as spam (it is let back in first). */
+export async function workable(rows: DeskDoorRows, ticketId: string): Promise<Row> {
   const ticket = await rows.byId('tickets', ticketId);
   if (ticket === null) throw new NotFoundError('Ticket not found.');
   if (textOf(ticket['merged_into']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_MERGED', 'This ticket was merged into another: work on that one.', { into: textOf(ticket['merged_into']) });
+  if (textOf(ticket['spam_at']) !== null) throw new DeskRefusedError(409, 'DESK_TICKET_SPAM', 'This ticket is marked as spam: say it is not spam first.');
   return ticket;
 }
 

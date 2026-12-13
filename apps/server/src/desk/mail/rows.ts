@@ -45,6 +45,8 @@ export interface DeskTicketRow {
   linkCode: string | null;
   linkStopped: boolean;
   linkExpiresAt: number | null;
+  /** A person marked it as spam. */
+  spam: boolean;
 }
 
 export interface DeskMessageRow {
@@ -92,6 +94,7 @@ function ticketRow(row: Row): DeskTicketRow {
     linkCode: text(row['link_code']),
     linkStopped: [1, true, '1', 'true'].includes(row['link_stopped'] as never),
     linkExpiresAt: instantOf(row['link_expires_at']),
+    spam: text(row['spam_at']) !== null,
   };
 }
 
@@ -129,6 +132,12 @@ export interface DeskMailRows {
   ccOf(ticketId: string, keys: readonly string[]): Promise<{ id: string; state: string } | null>;
   /** Whether an address (by its digests) is a confirmed address of a customer. */
   customerHolds(customerId: string, keys: readonly string[]): Promise<boolean>;
+  /**
+   * What a person said of a sender, by its address keys: `allowed` when they
+   * let them always through (that wins), `spam` when mail of theirs marked as
+   * spam is still held or blocked, otherwise null.
+   */
+  senderMark(keys: readonly string[]): Promise<'spam' | 'allowed' | null>;
   setDelivery(messageId: string, delivery: deskCore.DeskDelivery): Promise<void>;
   setAddressState(ticketId: string, state: deskCore.DeskAddressState, at: number): Promise<void>;
   setLinkExpiry(ticketId: string, expiresAt: number): Promise<void>;
@@ -266,6 +275,21 @@ export function deskMailRows(target: Pick<DeskTarget, 'view' | 'tickets' | 'rule
         .limit(1)
         .executeTakeFirst();
       return found !== undefined;
+    },
+    async senderMark(keys) {
+      const of = table('held');
+      const wanted = someKeys(keys);
+      if (wanted.length === 0) return null;
+      const found = (await db
+        .selectFrom(of.id as never)
+        .select(['state'] as never)
+        .where(ref('address_key'), 'in', wanted as never)
+        .where(ref('reason'), '=', 'spam' as never)
+        .where(ref('state'), 'in', ['held', 'blocked', 'allowed'] as never)
+        .limit(50)
+        .execute()) as Row[];
+      if (found.some((row) => row['state'] === 'allowed')) return 'allowed';
+      return found.length > 0 ? 'spam' : null;
     },
     async setDelivery(messageId, delivery) {
       const of = table('messages');

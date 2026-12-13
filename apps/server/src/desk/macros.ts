@@ -20,6 +20,7 @@ import { deskCore } from '@adminium/manifest';
 import type { Row } from '../crud/mask.js';
 import { AppError, NotFoundError } from '../errors.js';
 import { deskDoorRows, textOf, type DeskDoorPlace } from './door-rows.js';
+import type { DeskSpam } from './spam.js';
 import type { DeskActor, DeskDone, DeskPlace, DeskReplied, DeskStaff, DeskStaffChange } from './staff.js';
 
 /** The most tickets one bulk action names. */
@@ -41,7 +42,11 @@ export type DeskBulkAction =
   | { kind: 'assign'; assignee: string | null }
   | { kind: 'team'; team: string | null }
   | { kind: 'tags'; add: readonly string[]; remove: readonly string[] }
-  | { kind: 'macro'; macro: string };
+  | { kind: 'macro'; macro: string }
+  /** Marked as spam: out of the queue, under held mail. */
+  | { kind: 'spam' }
+  /** Let back in ("Not spam"), the release right's; `always` lets each sender always through. */
+  | { kind: 'not_spam'; always: boolean };
 
 export interface DeskBulkLine {
   ticket: string;
@@ -58,7 +63,7 @@ export interface DeskMacroStep {
 const placeOf = (target: DeskPlace): DeskDoorPlace => ({ connectionId: target.connectionId, view: target.view, tickets: target.tickets, rule: target.rule, db: target.db, dialect: target.dialect });
 const codeOf = (error: unknown): string => (error instanceof AppError ? error.code : 'FAILED');
 
-export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now) {
+export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now, spam: (() => Pick<DeskSpam, 'mark' | 'unmark'> | null) | null = null) {
   function lineOf(row: Row): DeskMacroLine {
     return { id: String(row['id']), name: textOf(row['name']) ?? '', scope: row['scope'] === 'personal' ? 'personal' : 'shared', body: textOf(row['body']) ?? '', actions: deskCore.macroActions(row) };
   }
@@ -181,7 +186,9 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now)
                   ? await staff.team(target, actor, ticket, action.team, at)
                   : action.kind === 'tags'
                     ? await staff.tags(target, actor, ticket, { add: action.add, remove: action.remove }, at)
-                    : await apply(target, actor, ticket, action.macro, null, at);
+                    : action.kind === 'spam' || action.kind === 'not_spam'
+                      ? await spamStep(target, actor, ticket, action, at)
+                      : await apply(target, actor, ticket, action.macro, null, at);
         await announce(done);
         const refused = action.kind === 'macro' ? ((done.result as { steps: DeskMacroStep[] }).steps.find((step) => step.outcome === 'refused') ?? null) : null;
         out.push(refused === null ? { ticket, outcome: 'done' } : { ticket, outcome: 'refused', code: refused.code });
@@ -191,6 +198,13 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now)
       }
     }
     return out;
+  }
+
+  /** One ticket marked as spam, or let back in. */
+  async function spamStep(target: DeskPlace, actor: DeskActor, ticket: string, action: Extract<DeskBulkAction, { kind: 'spam' | 'not_spam' }>, at: number): Promise<DeskDone<unknown>> {
+    const verbs = spam?.() ?? null;
+    if (verbs === null) throw new NotFoundError('Spam is not joined on this server.');
+    return action.kind === 'spam' ? verbs.mark(target, actor, ticket, at) : verbs.unmark(target, actor, ticket, { always: action.always }, at);
   }
 
   return { list, preview, apply, bulk };
