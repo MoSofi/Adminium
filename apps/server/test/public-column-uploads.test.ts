@@ -18,7 +18,7 @@
  * A customer's SVG logo is kept only as the cleaner writes it, refused when it
  * is more than a drawing, and handed back as a download. A file that came with
  * a received mail is served once a row has it: a checked picture shown, a PDF
- * only as bytes to save.
+ * only as bytes to save; a guest's own PDF goes to staff the same way.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -260,6 +260,27 @@ describe.each(LEGS)("a guest's file into an app's file column — %s", (dialect,
     const staff = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${String(made['brief'])}/content?inline=true`, headers: { cookie } });
     expect(staff.statusCode, staff.body).toBe(200);
     expect(staff.headers['content-disposition']).toMatch(/^attachment/);
+  });
+
+  it.skipIf(!available)("opens a guest's PDF to staff only as bytes to save, even when asked to show it, and shows a guest's picture", async () => {
+    const brief = await uploaded(ref.orders(), 'brief', pdf(4 * KB), { session: ada, name: 'brief.pdf' });
+    expect((await order(ada, { note: 'A brief to read', brief })).statusCode).toBe(201);
+    const made = (await rows('orders')).at(-1)!;
+    // A stranger's PDF, as the desk's web form takes one: never drawn in the staff's own origin.
+    const staffPdf = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${String(made['brief'])}/content?inline=true`, headers: { cookie } });
+    expect(staffPdf.statusCode, staffPdf.body).toBe(200);
+    expect(staffPdf.headers['content-type']).toBe('application/octet-stream');
+    expect(staffPdf.headers['content-disposition']).toMatch(/^attachment; filename="brief\.pdf"/);
+    expect(staffPdf.headers['content-security-policy']).toBe('sandbox');
+    expect(staffPdf.rawPayload.equals(pdf(4 * KB))).toBe(true);
+    // A picture the server wrote again is shown.
+    const artwork = await uploaded(ref.orders(), 'order_lines.artwork', png({ fill: 70 }).bytes, { session: ada, name: 'flyer.png', type: 'image/png' });
+    expect((await order(ada, { note: 'A flyer' }, [{ label: 'Flyer', artwork }])).statusCode).toBe(201);
+    const line = (await rows('order_lines')).at(-1)!;
+    const staffPicture = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${String(line['artwork'])}/content?inline=true`, headers: { cookie } });
+    expect(staffPicture.statusCode, staffPicture.body).toBe(200);
+    expect(staffPicture.headers['content-type']).toBe('image/png');
+    expect(staffPicture.headers['content-disposition']).toMatch(/^inline;/);
   });
 
   it.skipIf(!available)("serves a received mail's files once a row has them: a checked picture shown, a PDF only as bytes to save, nothing before", async () => {
