@@ -111,7 +111,7 @@ const DESCRIPTIONS = {
   storage:
     'Where uploaded and generated files are stored — configure destinations ' +
     '(this server’s disk, an S3-compatible bucket, a WebDAV server), test one, ' +
-    'choose the default, and move existing files between them',
+    'choose the default, and move existing files between them; and the malware scanner (ClamAV) the files people send are handed to',
   auth: 'Login, logout, session listing, 2FA enrolment, password change and reset',
   bootstrap: 'Everything the dashboard needs on first paint, in one call',
   branding: 'Instance name, colours and logo (read is public; writes are admin)',

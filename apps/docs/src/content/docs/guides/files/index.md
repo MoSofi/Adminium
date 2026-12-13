@@ -285,6 +285,25 @@ on the row. Files download rather than render, except images, PDF, audio and
 video, which can be previewed in place. **SVG always downloads**, even when a
 preview is asked for: it is a document that can carry script.
 
+### Scanning the files people send
+
+Files from outside (a form's file question, a guest's file for an app's column, a mail's attachment)
+can be handed to your own ClamAV before they are kept. Adminium does not install or run it: run
+`clamd` yourself, then set it up under **Studio → Storage → File scanning**, by its socket on this
+server or by a host and port (`3310` is clamd's own). **Test** sends the standard anti-virus test
+file, so a scanner that answers but finds nothing is told apart from one that works.
+
+- What it finds is not kept. A guest's upload is refused (`found`); a mail keeps the attachment's
+  name, marked refused.
+- While it does not answer (stopped, too slow, or the file is past clamd's `StreamMaxLength`), the
+  file is kept as **not scanned**: it always downloads and is never previewed or shown on a page,
+  even after the scanner is back. Everyone who can manage storage is told once, until it answers
+  again.
+- With none set up, a file is kept once its type is checked, as before.
+
+On a trial it cannot be set up. Under `ADMINIUM_NETWORK_POLICY=strict` it is named by host and
+port only, and the host goes through the same check as a mail server's.
+
 ## Deleting is not deleting
 
 Deleting a file moves it to the trash. The Files panel offers **Undo** straight

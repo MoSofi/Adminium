@@ -130518,6 +130518,698 @@
         }
       }
     },
+    "/api/v1/storage/scanner": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "setting": {
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "socket"
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 1024,
+                                      "pattern": "^\\/"
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "path"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host"
+                                      ]
+                                    },
+                                    "host": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 253
+                                    },
+                                    "port": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 65535
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "host",
+                                    "port"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "timeoutSeconds": {
+                          "type": "number"
+                        },
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "socketAllowed": {
+                          "type": "boolean"
+                        },
+                        "health": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "ok",
+                                "down"
+                              ]
+                            },
+                            "version": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "no-socket",
+                                    "timeout",
+                                    "too-big",
+                                    "closed",
+                                    "error",
+                                    "not-clamd",
+                                    "network-policy"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "version",
+                            "reason",
+                            "checkedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "toldAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "setting",
+                        "timeoutSeconds",
+                        "allowed",
+                        "socketAllowed",
+                        "health",
+                        "toldAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "setting": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "socket"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 1024,
+                            "pattern": "^\\/"
+                          }
+                        },
+                        "required": [
+                          "via",
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "host"
+                            ]
+                          },
+                          "host": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 253
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          }
+                        },
+                        "required": [
+                          "via",
+                          "host",
+                          "port"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 300
+                  }
+                },
+                "required": [
+                  "setting"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "setting": {
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "socket"
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 1024,
+                                      "pattern": "^\\/"
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "path"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host"
+                                      ]
+                                    },
+                                    "host": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 253
+                                    },
+                                    "port": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 65535
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "host",
+                                    "port"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "timeoutSeconds": {
+                          "type": "number"
+                        },
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "socketAllowed": {
+                          "type": "boolean"
+                        },
+                        "health": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "ok",
+                                "down"
+                              ]
+                            },
+                            "version": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "no-socket",
+                                    "timeout",
+                                    "too-big",
+                                    "closed",
+                                    "error",
+                                    "not-clamd",
+                                    "network-policy"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "version",
+                            "reason",
+                            "checkedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "toldAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "setting",
+                        "timeoutSeconds",
+                        "allowed",
+                        "socketAllowed",
+                        "health",
+                        "toldAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "setting": {
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "socket"
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 1024,
+                                      "pattern": "^\\/"
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "path"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "via": {
+                                      "type": "string",
+                                      "enum": [
+                                        "host"
+                                      ]
+                                    },
+                                    "host": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 253
+                                    },
+                                    "port": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 65535
+                                    }
+                                  },
+                                  "required": [
+                                    "via",
+                                    "host",
+                                    "port"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "timeoutSeconds": {
+                          "type": "number"
+                        },
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "socketAllowed": {
+                          "type": "boolean"
+                        },
+                        "health": {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "off",
+                                "ok",
+                                "down"
+                              ]
+                            },
+                            "version": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reason": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "refused",
+                                    "no-socket",
+                                    "timeout",
+                                    "too-big",
+                                    "closed",
+                                    "error",
+                                    "not-clamd",
+                                    "network-policy"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "version",
+                            "reason",
+                            "checkedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "toldAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "setting",
+                        "timeoutSeconds",
+                        "allowed",
+                        "socketAllowed",
+                        "health",
+                        "toldAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/scanner/test": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "setting": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "socket"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 1024,
+                            "pattern": "^\\/"
+                          }
+                        },
+                        "required": [
+                          "via",
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "host"
+                            ]
+                          },
+                          "host": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 253
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          }
+                        },
+                        "required": [
+                          "via",
+                          "host",
+                          "port"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "detects": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "refused",
+                                "no-socket",
+                                "timeout",
+                                "too-big",
+                                "closed",
+                                "error",
+                                "not-clamd",
+                                "network-policy"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ok",
+                        "version",
+                        "detects",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/storage/migrate": {
       "post": {
         "requestBody": {
@@ -248285,6 +248977,45 @@
             }
           },
           "415": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
             "description": "Default Response",
             "content": {
               "application/json": {
