@@ -483,8 +483,14 @@ export async function copyFileIds(meta: MetaDb, copies: readonly CopyRowFiles[])
   return [...out];
 }
 
-/** Files deleted past the bin: bytes first, then the row (as the bin's own sweep does). Answers how many went and how many could not. */
-export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: readonly string[]): Promise<{ purged: number; failed: number }> {
+/**
+ * Files deleted past the bin: bytes first, then the row (as the bin's own
+ * sweep does). The rows that tell where a file came from — a received mail's
+ * part, a guest's upload — keep no name of it either: a file name is often a
+ * person's own ("passport-marta-kovac.pdf"). Answers how many went and how
+ * many could not.
+ */
+export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: readonly string[], at: number = Date.now()): Promise<{ purged: number; failed: number }> {
   const files = filesRepo(meta);
   let purged = 0;
   let failed = 0;
@@ -494,6 +500,7 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
     try {
       await removeCleanedPicture(storage, file);
       await storage.remove(file);
+      await forgetFileNames(meta, file.id, at);
       await files.purge(file.id);
       purged += 1;
     } catch {
@@ -501,4 +508,11 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
     }
   }
   return { purged, failed };
+}
+
+/** A purged file's name, where a received mail's part or a guest's upload kept it: emptied, and the row names no file. */
+export async function forgetFileNames(meta: MetaDb, fileId: string, at: number): Promise<void> {
+  // A mail's part goes as the attachment sweep removes one: dropped by its own sweep from now.
+  await meta.db.updateTable('adminium_mail_files').set({ name: '', fileId: null, state: 'removed', preview: meta.dialect === 'postgres' ? false : 0, expiresAt: at }).where('fileId', '=', fileId).execute();
+  await meta.db.updateTable('adminium_public_uploads').set({ name: null, fileId: null, removedAt: at }).where('fileId', '=', fileId).execute();
 }

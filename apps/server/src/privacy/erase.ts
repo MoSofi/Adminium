@@ -295,6 +295,21 @@ function peopleRefs(rows: PersonRows): PersonRowRef[] {
   );
 }
 
+/** The columns of a ticket's audited image that a desk's erase empties. */
+const DESK_IMAGE_COLUMNS = ['name', 'email', 'subject', 'body'];
+
+/** A desk's tickets of theirs, by connection and table, as the audit's images are scrubbed. */
+function deskImageTargets(tickets: readonly { connectionId: string; table: string; key: string }[]): ImageTarget[] {
+  const by = new Map<string, { connectionId: string; table: string; keys: string[] }>();
+  for (const one of tickets) {
+    const at = `${one.connectionId}\n${one.table}`;
+    const target = by.get(at) ?? { connectionId: one.connectionId, table: one.table, keys: [] };
+    by.set(at, target);
+    if (!target.keys.includes(one.key)) target.keys.push(one.key);
+  }
+  return [...by.values()].map((one) => ({ ...one, columns: new Map(one.keys.map((key) => [key, DESK_IMAGE_COLUMNS])), own: false }));
+}
+
 /** Every row the search found, as it was: what a desk's step reads their names and addresses from. */
 const foundRows = (rows: PersonRows): DeskEraseFound[] => foundRowsOf(rows);
 
@@ -705,6 +720,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     const desk = await deps.desk.erase({ address, byAddress: only === undefined && address !== '', apps, rows: foundRows(rows) });
     if (desk.counts !== null) Object.assign(counts, desk.counts);
     deskTickets.push(...desk.tickets);
+    // Each change of their tickets was audited with the ticket's image, and the desk finds tickets the search did not:
+    // those images lose what the desk step empties, now and for an entry written while this ran.
+    const ticketTargets = deskImageTargets(desk.tickets);
+    audit += await scrubAuditImages(meta, ticketTargets);
+    targets.push(...ticketTargets);
     if (desk.fileIds.length > 0) {
       // `desk-files` counts their rows; the stored files go with their bytes, counted with the rest.
       const gone = await purgeRowFiles(meta, deps.storage, [...new Set(desk.fileIds)]);

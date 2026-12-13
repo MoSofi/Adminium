@@ -5,6 +5,13 @@
  * customer row's, and those written from an address of theirs), their names
  * and their addresses. What the erase writes (`erase.ts`) and the export
  * holds (`export.ts`) are read from this.
+ *
+ * WHOSE WORDS. A message or a note a mail brought keeps its sender's address,
+ * and a chat line the address its visitor typed (`address`, `address_key`):
+ * a mail from somebody else let in on a person's ticket, or a chat added to
+ * it, is the sender's, never the ticket's. So a person's words are those on
+ * their tickets that name no other sender, and those anywhere that name them
+ * ({@link DeskPersonFinder.wordsOf}).
  */
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -14,6 +21,7 @@ import type { Row } from '../crud/mask.js';
 import { appKeyOfTable } from '../leave/runtime.js';
 import { inScope, type AppScope } from '../privacy/scope.js';
 import { NO_SECRETS, PRESENT } from '../privacy/sources.js';
+import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, textOf, type DeskDoorRows, type DeskTableName } from './door-rows.js';
 import { deskReaderKey } from './mail/inbound.js';
 import type { DeskMailKeys } from './mail/keys.js';
@@ -74,10 +82,20 @@ export interface DeskPersonFinder {
   find(input: DeskPersonInput): Promise<DeskPerson[]>;
   /** The person on one desk. */
   findOn(place: DeskPlace, input: DeskPersonInput): Promise<DeskPerson>;
-  /** Rows of a desk table whose column is one of the values. */
-  rowsIn(place: DeskPlace, name: DeskTableName, column: string, values: readonly string[]): Promise<Row[]>;
+  /** Rows of a desk table whose column is one of the values; at most `cap` when given (one past it says there were more). */
+  rowsIn(place: DeskPlace, name: DeskTableName, column: string, values: readonly string[], cap?: number): Promise<Row[]>;
   /** Rows of a desk table holding one of these addresses (any case) or address keys. */
   byAddress(place: DeskPlace, name: DeskTableName, addresses: readonly string[], keys: readonly string[]): Promise<Row[]>;
+  /**
+   * The person's words in a table that keeps whose they are (see the
+   * header): `own`, on their tickets and naming no other sender (staff's
+   * included: they are on the person's ticket); `elsewhere`, naming them on
+   * somebody else's ticket; `others`, on their tickets but naming another
+   * sender, which are that sender's.
+   */
+  wordsOf(person: DeskPerson, name: 'messages' | 'notes' | 'chatLines', cap?: number): Promise<{ own: Row[]; elsewhere: Row[]; others: Row[] }>;
+  /** Whether a row names a sender who is not this person. */
+  otherSender(person: DeskPerson, row: Row): boolean;
 }
 
 export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
@@ -119,16 +137,39 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
 
   const ref = (place: DeskPlace, column: string) => place.target.db.dynamic.ref(column);
 
-  /** Rows of a desk table whose column is one of the values, in batches. */
-  async function rowsIn(place: DeskPlace, name: DeskTableName, column: string, values: readonly string[]): Promise<Row[]> {
+  /** Rows of a desk table whose column is one of the values, in batches; past `cap`, one more and no further. */
+  async function rowsIn(place: DeskPlace, name: DeskTableName, column: string, values: readonly string[], cap?: number): Promise<Row[]> {
     const id = place.table(name);
     if (id === null || values.length === 0 || !place.rows.has(name, column)) return [];
     const out: Row[] = [];
     for (const batch of chunks(values)) {
-      const query = place.target.db.selectFrom(id as never).selectAll().where(ref(place, column), 'in', batch.map((one) => place.rows.bound(name, column, one)) as never);
+      let query = place.target.db.selectFrom(id as never).selectAll().where(ref(place, column), 'in', batch.map((one) => place.rows.bound(name, column, one)) as never);
+      if (cap !== undefined) query = query.orderBy(ref(place, 'id')).limit(cap + 1 - out.length);
       out.push(...((await query.execute()) as Row[]));
+      if (cap !== undefined && out.length > cap) break;
     }
     return out;
+  }
+
+  /** Whether a row names a sender who is not this person: an address of somebody else's, or a key of none of theirs. */
+  function otherSender(person: DeskPerson, row: Row): boolean {
+    const address = textOf(row['address']);
+    const key = textOf(row['address_key']);
+    if (address === null && key === null) return false;
+    if (address !== null && person.person.addresses.some((one) => normaliseAddress(one) === normaliseAddress(address))) return false;
+    if (key !== null && person.addressKeys.includes(key)) return false;
+    return true;
+  }
+
+  async function wordsOf(person: DeskPerson, name: 'messages' | 'notes' | 'chatLines', cap?: number): Promise<{ own: Row[]; elsewhere: Row[]; others: Row[] }> {
+    const { place } = person;
+    const ids = new Set(person.tickets.map((row) => String(row['id'])));
+    const on = await rowsIn(place, name, 'ticket_id', [...ids], cap);
+    const own = on.filter((row) => !otherSender(person, row));
+    const others = on.filter((row) => otherSender(person, row));
+    const named = person.person.addresses.length > 0 || person.addressKeys.length > 0 ? await byAddress(place, name, person.person.addresses, person.addressKeys) : [];
+    const elsewhere = named.filter((row) => !ids.has(String(row['ticket_id'])));
+    return { own, elsewhere: cap === undefined ? elsewhere : elsewhere.slice(0, cap + 1), others };
   }
 
   /** Rows of a desk table whose text column is one of these addresses (any case), or whose key column is one of these keys. */
@@ -194,5 +235,5 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
     }
   }
 
-  return { desksIn, placeOf, find: async (input) => Promise.all((await desksIn(input.apps)).map((place) => findOn(place, input))), findOn, rowsIn, byAddress };
+  return { desksIn, placeOf, find: async (input) => Promise.all((await desksIn(input.apps)).map((place) => findOn(place, input))), findOn, rowsIn, byAddress, wordsOf, otherSender };
 }

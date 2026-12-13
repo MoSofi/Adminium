@@ -37,16 +37,16 @@
  * them, each with when, who and through which door).
  */
 import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExportsRepo, readLogRepo, settingsRepo, usersRepo, type MetaDb, type PrivacyExport, type ReadLogOpen } from '@adminium/meta';
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8, Zip, ZipDeflate, ZipPassThrough, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
 
 import { addressKeyRing, openAddress } from '../consent/keys.js';
 import { PRIVACY_EXPORT_REF } from '../crud/read-log-door.js';
 import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
-import type { FileStore } from '../files/store.js';
+import type { FileStore, StoreWriter } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { TextExport } from '../sms/export.js';
-import type { DeskExport } from '../desk/export.js';
+import type { DeskExport, DeskExportAttachment } from '../desk/export.js';
 import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
@@ -102,6 +102,41 @@ export function personZip(found: PersonFound, at: number, extra: readonly ExtraF
     files[`${source.id}.csv`] = strToU8(sourceCsv(source.csvRows ?? source.rows));
   }
   return zipSync(files, { mtime: new Date(at) });
+}
+
+/**
+ * The same .zip written as it is made, into a store's writer: each file of
+ * theirs read when the zip comes to it and let go once written, so a download
+ * of many files holds one of them in memory at a time, never all of them
+ * and the zip besides.
+ */
+export async function writePersonZip(found: PersonFound, at: number, extra: readonly ExtraFile[], attachments: readonly DeskExportAttachment[], writer: Pick<StoreWriter, 'write'>): Promise<void> {
+  const pending: Uint8Array[] = [];
+  let failed: Error | null = null;
+  const zip = new Zip((error, chunk) => {
+    if (error !== null) failed = error;
+    else if (chunk.length > 0) pending.push(chunk);
+  });
+  const drain = async (): Promise<void> => {
+    if (failed !== null) throw failed;
+    // A view of the chunk's own bytes: nothing is copied.
+    for (let chunk = pending.shift(); chunk !== undefined; chunk = pending.shift()) await writer.write(Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+  };
+  const add = async (entry: ZipDeflate | ZipPassThrough, bytes: Uint8Array): Promise<void> => {
+    entry.mtime = new Date(at);
+    zip.add(entry);
+    entry.push(bytes, true);
+    await drain();
+  };
+  for (const one of attachments) await add(new ZipPassThrough(one.path), await one.read());
+  const all: { id: string; rows: Record<string, unknown>[]; csvRows?: Record<string, unknown>[] | undefined }[] = [...found.sources, ...extra];
+  for (const source of all) {
+    if (source.rows.length === 0) continue;
+    await add(new ZipDeflate(`${source.id}.json`, { level: 6 }), strToU8(JSON.stringify(source.rows, null, 2)));
+    await add(new ZipDeflate(`${source.id}.csv`, { level: 6 }), strToU8(sourceCsv(source.csvRows ?? source.rows)));
+  }
+  zip.end();
+  await drain();
 }
 
 /** What a request by phone carries in place of an address. */
@@ -218,7 +253,7 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       extra.push(...rowsFoundBy(rows));
     }
     // Their support requests: found by their rows and their address, less the notes held back.
-    const attachments: { path: string; bytes: Uint8Array }[] = [];
+    const attachments: DeskExportAttachment[] = [];
     if (deps.desk !== undefined && staffId === null && phone === null) {
       rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
       const desk = await deps.desk.filesFor({ address: searchAddress(subject), byAddress: true, apps: scope.apps, rows: foundRowsOf(rows) }, payload.withhold ?? []);
@@ -240,10 +275,18 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       ];
       for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), at);
     }
-    const bytes = Buffer.from(personZip(found, at, extra, attachments));
     const fileId = newId('file');
     const filename = `person-data-${new Date(at).toISOString().slice(0, 10)}.zip`;
-    const stored = await deps.storage.write({ id: fileId, kind: 'export', filename, mime: 'application/zip', bytes });
+    // Written as it is made: the files it holds are read one at a time (`writePersonZip`).
+    const writer = await deps.storage.openWriter({ id: fileId, kind: 'export', filename, mime: 'application/zip' });
+    let stored: Awaited<ReturnType<typeof writer.close>>;
+    try {
+      await writePersonZip(found, at, extra, attachments, writer);
+      stored = await writer.close();
+    } catch (error) {
+      await writer.abort();
+      throw error;
+    }
     await filesRepo(meta).create({ id: fileId, filename, mime: 'application/zip', sizeBytes: stored.sizeBytes, sha256: stored.sha256, kind: 'export', uploadedBy: payload.userId, storageKey: stored.storageKey, destinationId: stored.destinationId, storage: stored.storage }, at);
     const days = await settingsRepo(meta).get('retention.exportsDays');
     const counts = { ...countsOf(found.sources), ...Object.fromEntries(extra.filter((file) => file.rows.length > 0).map((file) => [file.id, file.rows.length])) };
