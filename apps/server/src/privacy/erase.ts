@@ -700,9 +700,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   // 6. Their rows.
   Object.assign(counts, await writePersonRows(rows));
   // A support desk's tickets of theirs, read by what their rows were: their words, the name in staff's, their addresses and held mail.
+  const deskTickets: { connectionId: string; table: string; key: string }[] = [];
   if (deps.desk !== undefined && staff === undefined) {
     const desk = await deps.desk.erase({ address, byAddress: only === undefined && address !== '', apps, rows: foundRows(rows) });
     if (desk.counts !== null) Object.assign(counts, desk.counts);
+    deskTickets.push(...desk.tickets);
     if (desk.fileIds.length > 0) {
       // `desk-files` counts their rows; the stored files go with their bytes, counted with the rest.
       const gone = await purgeRowFiles(meta, deps.storage, [...new Set(desk.fileIds)]);
@@ -745,7 +747,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   }
   // Their tickets' links, mailed to the address that is gone: none opens anything again.
   if (deps.deskLinks !== undefined) {
-    const written = rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key }))));
+    // …a desk's tickets from an address the search did not know too: `onErased` takes each ticket once.
+    const seen = new Set<string>();
+    const written = [...rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))), ...deskTickets].filter((one) => {
+      const key = `${one.connectionId}\n${one.table}\n${one.key}`;
+      return !seen.has(key) && seen.add(key) !== undefined;
+    });
     const stopped = await deps.deskLinks.onErased(written, now()).catch(() => 0);
     if (stopped > 0) counts['desk-links'] = stopped;
   }

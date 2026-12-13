@@ -68,6 +68,8 @@ export interface DeskEraseDone {
   counts: Record<string, number> | null;
   /** The stored files of their messages, whose rows are gone: the caller deletes them with their bytes. */
   fileIds: string[];
+  /** Every ticket of theirs it wrote, those found by an address the search did not know too: their links end with the rest. */
+  tickets: { connectionId: string; table: string; key: string }[];
 }
 
 export interface DeskErasure {
@@ -295,16 +297,18 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
 
     async erase(input) {
       const desks = await find(input);
-      if (desks.length === 0) return { counts: null, fileIds: [] };
+      if (desks.length === 0) return { counts: null, fileIds: [], tickets: [] };
       const write = { erasedName: await deps.erasedName(), marker: await deps.marker() };
       const counts: Record<string, number> = {};
       const fileIds: string[] = [];
+      const tickets: DeskEraseDone['tickets'] = [];
       for (const found of desks) {
+        tickets.push(...found.tickets.map((row) => ({ connectionId: found.place.target.connectionId, table: found.place.target.tickets.id, key: String(row['id']) })));
         const done = await step(found, write);
         for (const [key, count] of Object.entries(done.counts)) counts[COUNT_KEYS[key as keyof typeof COUNT_KEYS]] = (counts[COUNT_KEYS[key as keyof typeof COUNT_KEYS]] ?? 0) + count;
         fileIds.push(...done.fileIds);
       }
-      return { counts, fileIds };
+      return { counts, fileIds, tickets };
     },
   };
 }
