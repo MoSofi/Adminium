@@ -799,6 +799,15 @@ export const tokenClaimBody = z.object({ token: z.string().min(8).max(40) }).str
 /** A resend always answers the same: nothing about the link or its person. */
 export const linkResendReply = z.object({ data: z.object({}) });
 
+/** `POST /public/claim/row-confirm/peek`: the confirm link still works. */
+export const rowConfirmPeekReply = z.object({ data: z.object({}) });
+
+/** `POST /public/claim/row-confirm/take`: the address is proved (now, or already). */
+export const rowConfirmTakeReply = z.object({ data: z.object({ confirmed: z.literal(true) }) });
+
+/** `POST /public/claim/row-link/renew`: the code of a personal link, ended or not. */
+export const rowLinkRenewBody = z.object({ code: z.string().min(8).max(64).regex(/^[0-9A-Za-z]+$/) }).strict();
+
 /** A customer's review of a row they read (`POST /public/records/:ref/:id/review`): whole stars, and plain words. */
 export const publicReviewBody = z
   .object({ stars: z.number().int().min(1).max(5), title: z.string().max(400).nullable().optional(), body: z.string().max(8_000).nullable().optional() })

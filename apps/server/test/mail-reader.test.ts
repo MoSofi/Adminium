@@ -433,7 +433,7 @@ describe('the reader', () => {
     const handler: MailHandler = async (reading, ref) => (seen.push({ reading, ref }), { outcome: 'processed' });
     reader.joinHandler(handler);
     expect(await reader.read(event())).toEqual({ outcome: 'processed' });
-    expect(seen[0]!.ref).toEqual({ id: 'ine_1', source: 'imap', account: 'box1' });
+    expect(seen[0]!.ref).toEqual({ id: 'ine_1', source: 'imap', account: 'box1', kind: 'message' });
     expect(seen[0]!.reading.trust.trust).toBe('pass');
   });
 

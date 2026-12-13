@@ -287,6 +287,9 @@ import {
   linkStartBody,
   linkStartReply,
   linkTokenBody,
+  rowConfirmPeekReply,
+  rowConfirmTakeReply,
+  rowLinkRenewBody,
   linkVerifyBody,
   linkVerifyReply,
   tokenClaimBody,
@@ -323,6 +326,8 @@ import {
   publicReviewStateReply,
   publicReviewTakenReply,
 } from './schema.js';
+import { parseDeskReaderKey } from '../../desk/mail/inbound.js';
+import type { DeskLinkRoutes } from '../../desk/mail/links.js';
 import type { PublicErrorCode } from './schema.js';
 import {
   createPublicRateLimiter,
@@ -364,6 +369,11 @@ export interface PublicRoutesDeps {
    * made it its own. Absent: such files are not served.
    */
   mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
+  /**
+   * A support desk's links: the press of a confirm link, and a new personal
+   * link asked for. Absent: the routes answer as for a link that has ended.
+   */
+  deskLinks?: DeskLinkRoutes | undefined;
   /** Where every write goes, with the project's hooks. A service with no hooks otherwise. */
   writes?: RecordWriteService | undefined;
   /**
@@ -2266,7 +2276,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return payload;
     });
     // A link's job on the shared queue, and the watch on a signed-in person's address.
-    if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, logger: app.log, hostFor: hostForOf(app) });
+    if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, logger: app.log, hostFor: hostForOf(app), ownAddress: deps.deskLinks?.ownAddress });
     if (deps.stats !== undefined) {
       const stats = deps.stats;
       app.addHook('onResponse', async (request, reply) => {
@@ -5274,6 +5284,56 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * any of that is known — the job does the rest — and `/peek` and
      * `/verify` answer one 410 for every link that cannot open a session.
      */
+    /*
+     * A support desk's links. The confirm link proves the address a ticket's
+     * mail went to, once, for a day; a page shows it before the press
+     * (`peek`) so a mail app that opens links to look at them spends
+     * nothing. Every link that cannot be used answers one 410. A new personal
+     * link is asked for with the old one's code and always answered 202: it
+     * goes only to the ticket's own address, and only when that is proved.
+     */
+    app.options('/public/claim/row-confirm/peek', { schema: { hide: true } }, preflight);
+    app.options('/public/claim/row-confirm/take', { schema: { hide: true } }, preflight);
+    app.options('/public/claim/row-link/renew', { schema: { hide: true } }, preflight);
+    const deskOfKey = (key: ResolvedKey) => async (deskKey: string) => (parseDeskReaderKey(deskKey)?.connectionId === key.connectionId ? ((await deps.deskLinks?.target(deskKey)) ?? null) : null);
+
+    app.post(
+      '/public/claim/row-confirm/peek',
+      { config: { rateLimitBucket: 'public' }, schema: { body: linkTokenBody, response: { 200: rowConfirmPeekReply, 401: publicErrorReply, 403: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-link-verify');
+        if (ok === null) return reply;
+        const live = deps.deskLinks !== undefined && (await deps.deskLinks.links.peekConfirm({ keyId: ok.key.keyId, token: request.body.token, at: Date.now() }));
+        if (!live) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+        return reply.send({ data: {} });
+      },
+    );
+
+    app.post(
+      '/public/claim/row-confirm/take',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: linkTokenBody, response: { 200: rowConfirmTakeReply, 401: publicErrorReply, 403: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-link-verify');
+        if (ok === null) return reply;
+        const outcome = deps.deskLinks === undefined ? 'expired' : await deps.deskLinks.links.takeConfirm(deskOfKey(ok.key), { keyId: ok.key.keyId, token: request.body.token, at: Date.now() });
+        if (outcome === 'expired') return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+        await auditWrite(request, ok, 'public.claim.row-confirm', { outcome });
+        return reply.send({ data: { confirmed: true } });
+      },
+    );
+
+    app.post(
+      '/public/claim/row-link/renew',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: rowLinkRenewBody, response: { 202: linkResendReply, 401: publicErrorReply, 403: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-link', { proof: 'claim' });
+        if (ok === null) return reply;
+        // Whatever the code names, or nothing: the same answer, and the work is the desk's.
+        await deps.deskLinks?.renew({ connectionId: ok.key.connectionId, keyId: ok.key.keyId, code: request.body.code, at: Date.now() }).catch((error: unknown) => request.log.warn({ err: error, keyId: ok.key.keyId }, 'a new personal link could not be asked for'));
+        return reply.code(202).send({ data: {} });
+      },
+    );
+
     app.options('/public/claim/link', { schema: { hide: true } }, preflight);
     app.options('/public/claim/link/peek', { schema: { hide: true } }, preflight);
     app.options('/public/claim/link/verify', { schema: { hide: true } }, preflight);

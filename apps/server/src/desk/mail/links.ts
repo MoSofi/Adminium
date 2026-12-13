@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A TICKET'S LINKS, AND THE PROOF OF ITS ADDRESS.
+ *
+ * Three secrets go out in a desk's mail, and each is kept the least it can be:
+ *
+ *  - The reply token, in the Reply-To (`keys.ts`): an HMAC over the ticket and
+ *    its `epoch`. Nothing usable is stored; adding one to the epoch ends every
+ *    token sent before.
+ *  - The personal link: a hidden code on the ticket (`link_code`), which opens
+ *    the ticket's page. It lasts 30 days from the newest mail that carried it
+ *    (`link_expires_at`, stamped as each goes), and only an address that is
+ *    proved is ever sent one.
+ *  - The confirm link: a one-use challenge kept hashed, for 24 hours. Pressing
+ *    it proves the address the ticket's mail went to, and nothing else.
+ *
+ * An address change, a merge, its undo, a split and an erase make all three
+ * again ({@link rotateTicketLinks}); an erase also stops the personal link for
+ * good. A confirm is taken only while the ticket's address is still the one
+ * it was sent to.
+ */
+import { createHash } from 'node:crypto';
+
+import { publicChallengesRepo, type MetaDb, type PublicChallenge } from '@adminium/meta';
+
+import { withNamedLocks } from '../../crud/capacity/locks.js';
+import { generateCode } from '../../crud/decided-columns.js';
+import { hashAddress } from '../../public-api/claim-code.js';
+import { hashLinkToken, newLinkToken } from '../../public-api/sign-in-link.js';
+import { ticketLock } from '../locks.js';
+import { deskMailRows, type DeskTarget } from './rows.js';
+
+/** How long a confirm link works, once. */
+export const DESK_CONFIRM_TTL_MS = 24 * 60 * 60_000;
+/** How long a personal link works after the newest mail that carried it. */
+export const DESK_LINK_TTL_MS = 30 * 24 * 60 * 60_000;
+/** The challenge purpose of a confirm link. */
+export const DESK_CONFIRM_PURPOSE = 'row-confirm';
+/** A personal link's code: 100 bits, in the letters a code is read in. */
+const LINK_CODE_LENGTH = 20;
+
+/** Where a confirm link leads back to: the desk and the ticket, sealed, never in the clear. */
+export interface DeskLinkSeal {
+  seal(value: string): string;
+  open(sealed: string | null): string | null;
+}
+
+export interface DeskLinkDeps {
+  meta: MetaDb;
+  /** The key addresses are hashed with (`claim-code.ts` `addressKey`). */
+  addressSecret: Buffer;
+  seal: DeskLinkSeal;
+  /** Our own addresses: never proved as a customer's. */
+  ownAddress(address: string): Promise<boolean>;
+}
+
+/** One-way, for a challenge's `subject`: which ticket's confirm links a rotation takes back. */
+export function ticketSubject(deskKey: string, ticketId: string): string {
+  return `desk:${createHash('sha256').update(JSON.stringify([deskKey, ticketId])).digest('hex')}`;
+}
+
+/** A fresh personal-link code. */
+export function newLinkCode(): string {
+  return generateCode('', LINK_CODE_LENGTH);
+}
+
+/** When a personal link stamped at `sentAt` ends. */
+export function linkExpiresAt(sentAt: number): number {
+  return sentAt + DESK_LINK_TTL_MS;
+}
+
+export type DeskConfirmOutcome = 'confirmed' | 'already' | 'expired';
+
+export interface DeskLinks {
+  /** A confirm link for the ticket's address as it is now: its token, to put in the mail. Null when the ticket has no address. */
+  startConfirm(target: DeskTarget & { key: string }, input: { keyId: string; ticketId: string; at: number }): Promise<string | null>;
+  /** Whether a confirm link still works, spending nothing: what its page shows before the press. */
+  peekConfirm(input: { keyId: string; token: string; at: number }): Promise<boolean>;
+  /** The press: the address is proved, once. `already` for an address proved since by other means. */
+  takeConfirm(target: (deskKey: string) => Promise<DeskTarget | null>, input: { keyId: string; token: string; at: number }): Promise<DeskConfirmOutcome>;
+  /** A sent mail carried the personal link: it works for 30 days from now. */
+  stampLinkExpiry(target: DeskTarget, ticketId: string, sentAt: number): Promise<void>;
+  /**
+   * Every link of a ticket made again: a new personal-link code, a new reply
+   * epoch, its confirm links taken back. `stop`: an erase, after which no
+   * personal link opens it again. Runs in the caller's transaction when it has one.
+   */
+  rotateTicketLinks(target: DeskTarget & { key: string }, input: { ticketId: string; at: number; stop?: boolean | undefined }): Promise<void>;
+}
+
+/** What the public routes are given of a desk's links. */
+export interface DeskLinkRoutes {
+  links: Pick<DeskLinks, 'peekConfirm' | 'takeConfirm'>;
+  /** A desk's tables, by its reader key. */
+  target(deskKey: string): Promise<DeskTarget | null>;
+  /** Whether an address is one this install reads mail at: it signs nobody in. */
+  ownAddress(address: string): Promise<boolean>;
+  /** A new personal link asked for with an old one's code: sent, or not, without saying which. */
+  renew(input: { connectionId: string; keyId: string; code: string; at: number }): Promise<void>;
+}
+
+/** The live confirm challenge a token names on this key. */
+async function liveConfirm(meta: MetaDb, keyId: string, token: string, at: number): Promise<PublicChallenge | null> {
+  const challenge = await publicChallengesRepo(meta).findByTokenHash(hashLinkToken(token));
+  if (challenge === null || challenge.purpose !== DESK_CONFIRM_PURPOSE || challenge.keyId !== keyId) return null;
+  if (challenge.consumedAt !== null || challenge.expiresAt <= at) return null;
+  return challenge;
+}
+
+export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
+  const challenges = publicChallengesRepo(deps.meta);
+
+  return {
+    async startConfirm(target, { keyId, ticketId, at }) {
+      const ticket = await deskMailRows(target).ticket(ticketId);
+      if (ticket === null || ticket.email === null) return null;
+      if (await deps.ownAddress(ticket.email)) return null;
+      const { token, hash } = newLinkToken();
+      await challenges.create(
+        {
+          keyId,
+          ref: target.key,
+          destinationHash: hashAddress(deps.addressSecret, ticket.email),
+          // No code goes with it: the link is the only way it is used.
+          codeHash: '-',
+          expiresAt: at + DESK_CONFIRM_TTL_MS,
+          sessionId: null,
+          purpose: DESK_CONFIRM_PURPOSE,
+          newDestinationEnc: deps.seal.seal(JSON.stringify([target.key, ticket.id])),
+          subject: ticketSubject(target.key, ticket.id),
+          tokenHash: hash,
+        },
+        at,
+      );
+      return token;
+    },
+
+    async peekConfirm({ keyId, token, at }) {
+      return (await liveConfirm(deps.meta, keyId, token, at)) !== null;
+    },
+
+    async takeConfirm(targetOf, { keyId, token, at }) {
+      const challenge = await liveConfirm(deps.meta, keyId, token, at);
+      if (challenge === null) return 'expired';
+      let place: unknown;
+      try {
+        place = JSON.parse(deps.seal.open(challenge.newDestinationEnc) ?? 'null');
+      } catch {
+        return 'expired';
+      }
+      if (!Array.isArray(place) || typeof place[0] !== 'string' || typeof place[1] !== 'string' || place[0] !== challenge.ref) return 'expired';
+      const [deskKey, ticketId] = place as [string, string];
+      const target = await targetOf(deskKey);
+      if (target === null) return 'expired';
+      return withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+        const rows = deskMailRows({ ...target, db });
+        const ticket = await rows.ticket(ticketId);
+        // The address changed since: this link proves an address the ticket no longer has.
+        if (ticket === null || ticket.email === null || hashAddress(deps.addressSecret, ticket.email) !== challenge.destinationHash) return 'expired' as const;
+        if (await deps.ownAddress(ticket.email)) return 'expired' as const;
+        if (!(await challenges.consume(challenge.id, at))) return 'expired' as const;
+        if (ticket.addressState === 'confirmed') return 'already' as const;
+        await rows.setAddressState(ticket.id, 'confirmed', at);
+        await rows.event({ ticketId: ticket.id, kind: 'address-confirmed', data: { by: 'confirm-link' }, at });
+        return 'confirmed' as const;
+      });
+    },
+
+    async stampLinkExpiry(target, ticketId, sentAt) {
+      await deskMailRows(target).setLinkExpiry(ticketId, linkExpiresAt(sentAt));
+    },
+
+    async rotateTicketLinks(target, { ticketId, at, stop }) {
+      await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+        await deskMailRows({ ...target, db }).rotateLinks(ticketId, newLinkCode(), stop === true, at);
+      });
+      // Confirm links live in Adminium's own store: taken back after the ticket's own write, so a failure leaves them only shorter-lived.
+      await challenges.revokePurpose(ticketSubject(target.key, ticketId), DESK_CONFIRM_PURPOSE, at);
+    },
+  };
+}

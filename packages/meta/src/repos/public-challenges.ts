@@ -243,6 +243,18 @@ export function publicChallengesRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows);
     },
 
+    /** Every open challenge of one purpose for a subject, taken back (a ticket's confirm links, when its links are made again). */
+    async revokePurpose(subject: string, purpose: string, at: number = Date.now()): Promise<number> {
+      const res = await db
+        .updateTable('adminium_public_challenges')
+        .set({ consumedAt: at })
+        .where('subject', '=', subject)
+        .where('purpose', '=', purpose)
+        .where('consumedAt', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows);
+    },
+
     /** The session's open code for a purpose: not used, not expired. */
     async findOpen(sessionId: string, purpose: string, at: number = Date.now()): Promise<PublicChallenge | null> {
       const row = await db

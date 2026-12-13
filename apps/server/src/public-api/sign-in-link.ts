@@ -331,6 +331,8 @@ export interface SignInLinkDeps {
   addressSecret: Buffer;
   codeSecret: Buffer;
   hostFor?: ((appKey: string) => Promise<string | undefined>) | undefined;
+  /** An address that is one of this install's own (a mailbox a desk reads, its reply addresses): never sent a link, as if nobody had it. */
+  ownAddress?: ((address: string) => Promise<boolean>) | undefined;
   logger?: { warn(obj: Record<string, unknown>, msg?: string): void; info(obj: Record<string, unknown>, msg?: string): void } | undefined;
   now?: () => number;
 }
@@ -389,6 +391,11 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
     resent = true;
   }
 
+  // One of our own addresses signs nobody in: a stranger's ticket would read the link.
+  if (deps.ownAddress !== undefined && (await deps.ownAddress(address))) {
+    deps.logger?.info({ keyId: keyed.keyId }, 'sign-in link not sent: the address is one this install reads mail at');
+    return;
+  }
   const destinationHash = hashAddress(deps.addressSecret, address);
   const subject = linkSubject(destinationHash);
   // The caps, before anything about the address is looked up.
