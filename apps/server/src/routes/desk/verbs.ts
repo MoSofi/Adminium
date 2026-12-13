@@ -22,6 +22,7 @@
  *   POST tickets/:ticket/unmerge            the merge undone (the merge right)
  *   POST tickets/:ticket/split              messages to a new ticket (the merge right)
  *   POST tickets/:ticket/follow-up          a closed request followed up
+ *   POST tickets/:ticket/confirm-ask        the customer asked to confirm their address
  *   GET  macros                             the saved replies this person may use
  *   GET  tickets/:ticket/macros/:macro      one filled from the ticket
  *   POST tickets/:ticket/macros/:macro      used on it
@@ -44,6 +45,7 @@ import type { SnapshotView } from '../../crud/identifiers.js';
 import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskCc } from '../../desk/cc.js';
+import type { DeskConfirmAsk } from '../../desk/confirm-ask.js';
 import type { DeskHeld } from '../../desk/held.js';
 import type { DeskMacros } from '../../desk/macros.js';
 import type { DeskMerge } from '../../desk/merge.js';
@@ -63,6 +65,8 @@ export interface DeskVerbRouteDeps {
   merge: DeskMerge;
   spam: DeskSpam;
   cc: DeskCc;
+  /** "Ask them to confirm": the desk's confirm mail to an address nothing has proved. */
+  confirmAsk: DeskConfirmAsk;
   now?: () => number;
 }
 
@@ -301,6 +305,17 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         const done = await deps.merge.followUp(target, actor, request.params.ticket, request.body, now());
         if (done.result.created) await auditVerb(request, target, 'desk.follow-up', done.result.ticket, { follow_up_of: request.params.ticket });
         return { data: await finish(request, done) };
+      },
+    );
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/confirm-ask',
+      { ...verb, schema: { params: ticketParams, response: { 200: z.object({ data: z.object({ ticket: z.string(), againAt: z.number() }) }) } } },
+      async (request) => {
+        const { target, actor } = await ticketFor(request, request.params);
+        const asked = await deps.confirmAsk.ask(target, actor, request.params.ticket, now());
+        await auditVerb(request, target, 'desk.confirm-ask', asked.ticket, {});
+        return { data: asked };
       },
     );
 

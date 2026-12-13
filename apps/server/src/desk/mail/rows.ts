@@ -145,7 +145,8 @@ export interface DeskMailRows {
   setAddressState(ticketId: string, state: deskCore.DeskAddressState, at: number): Promise<void>;
   setLinkExpiry(ticketId: string, expiresAt: number): Promise<void>;
   /** A new personal-link code and reply epoch; `stop` ends the personal link for good. */
-  rotateLinks(ticketId: string, code: string, stop: boolean, at: number): Promise<void>;
+  /** `keepEpoch`: the reply tokens sent before stay good (a merge, its undo). */
+  rotateLinks(ticketId: string, code: string, stop: boolean, at: number, keepEpoch?: boolean): Promise<void>;
   /** A new personal-link code alone, open until `expiresAt`: the reply epoch and the confirm links stay. A stopped link stays stopped. */
   renewLink(ticketId: string, code: string, expiresAt: number): Promise<void>;
   event(input: { ticketId: string; kind: string; data: Record<string, unknown>; at: number; fromState?: string | undefined; toState?: string | undefined; by?: string | undefined }): Promise<void>;
@@ -312,11 +313,12 @@ export function deskMailRows(target: Pick<DeskTarget, 'view' | 'tickets' | 'rule
       if (id === undefined) return;
       await db.updateTable(of.id as never).set({ link_expires_at: instant(of, 'link_expires_at', expiresAt) } as never).where(ref('id'), '=', id as never).execute();
     },
-    async rotateLinks(ticketId, code, stop, at) {
+    async rotateLinks(ticketId, code, stop, at, keepEpoch = false) {
       const of = target.tickets;
       const id = valueFor(of, 'id', ticketId);
       if (id === undefined) return;
-      const values: Row = { link_code: code, link_expires_at: instant(of, 'link_expires_at', at), epoch: sql`coalesce(${ref('epoch')}, 0) + 1`, updated_at: instant(of, 'updated_at', at) };
+      const values: Row = { link_code: code, link_expires_at: instant(of, 'link_expires_at', at), updated_at: instant(of, 'updated_at', at) };
+      if (!keepEpoch) values['epoch'] = sql`coalesce(${ref('epoch')}, 0) + 1`;
       if (stop) values['link_stopped'] = flagFor(of, 'link_stopped');
       await db.updateTable(of.id as never).set(values as never).where(ref('id'), '=', id as never).execute();
     },

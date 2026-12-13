@@ -169,10 +169,11 @@ export function createDeskMerge(deps: DeskMergeDeps) {
   const sequences = deps.sequences ?? documentSequencesRepo(deps.meta);
 
   /** Each ticket's links made again, once the move has committed. A failure leaves the move in, and says so. */
-  async function rotate(target: DeskPlace, tickets: readonly string[], at: number): Promise<void> {
+  /** `keepEpoch`: a merge and its undo keep the reply tokens sent before (they follow the merge, and come home with the undo). */
+  async function rotate(target: DeskPlace, tickets: readonly string[], at: number, keepEpoch = false): Promise<void> {
     for (const ticketId of tickets) {
       try {
-        await deps.links.rotateTicketLinks(target, { ticketId, at });
+        await deps.links.rotateTicketLinks(target, { ticketId, at, keepEpoch });
       } catch (error) {
         deps.log?.warn({ err: error, ticket: ticketId }, 'desk: a moved ticket’s links could not be made again');
       }
@@ -274,7 +275,7 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       await changed(rows, target, into, 'merge', changes);
       return { ticket: ticketId, into: intoId, moved };
     });
-    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at), result) };
+    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at, true), result) };
   }
 
   async function unmerge(target: DeskPlace, actor: DeskActor, ticketId: string, at: number): Promise<DeskDone<DeskUnmerged>> {
@@ -300,7 +301,8 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       }, null);
       const refuse = (reason: string, message: string) => new DeskRefusedError(409, 'DESK_UNDO_REFUSED', message, { reason });
       if (textOf(into['merged_into']) !== null) throw refuse('merged-again', 'The ticket it went into has been merged since: undo that first.');
-      if (flagOf(source['link_stopped']) || flagOf(into['link_stopped'])) throw refuse('erased', 'A customer of these requests was erased: the merge stays.');
+      const erased = async (id: string) => (await allOf(rows, 'events', { ticket_id: id, kind: 'erased' })).length > 0;
+      if (flagOf(source['link_stopped']) || flagOf(into['link_stopped']) || (await erased(ticketId)) || (await erased(intoId))) throw refuse('erased', 'A customer of these requests was erased: the merge stays.');
       const since = (await allOf(rows, 'events', { ticket_id: intoId, kind: 'split' })).some((event) => mergedAt === null || (instantOf(event['at']) ?? 0) >= mergedAt);
       if (since) throw refuse('split', 'The ticket it went into has been split since: the merge stays.');
 
@@ -382,7 +384,7 @@ export function createDeskMerge(deps: DeskMergeDeps) {
       await changed(rows, target, into, 'unmerge', changes);
       return { ticket: ticketId, from: intoId, moved, stayed };
     });
-    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at), result) };
+    return { result, changes, after: async () => (tell(announced), await rotate(target, [ticketId, intoId], at, true), result) };
   }
 
   /** A new ticket for the same customer as `from`, as the desk opens one: its code, its words, and no clock yet. */

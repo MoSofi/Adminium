@@ -7,13 +7,14 @@
  * link code and stopped (`rotateTicketLinks` with `stop`): the old code finds
  * no row, a session opened by it ends on its next request, and a confirm
  * challenge still waiting is taken back. A new link is never asked for one.
+ * Each ticket's history says so (`erased`): a merge of it is never undone.
  */
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { deskDoorRows } from './door-rows.js';
 import { deskReaderKey } from './mail/inbound.js';
 import type { DeskLinks } from './mail/links.js';
-import type { DeskTarget } from './mail/rows.js';
+import { deskMailRows, type DeskTarget } from './mail/rows.js';
 
 /** One row an erase wrote: its connection, its table's id and its key as text. */
 export interface ErasedRow {
@@ -66,6 +67,7 @@ export function createDeskEraseLinks(deps: {
           }
           for (const ticketId of tickets) {
             await deps.links.rotateTicketLinks({ ...target, key }, { ticketId, at, stop: true });
+            await deskMailRows(target).event({ ticketId, kind: 'erased', data: {}, at });
             stopped += 1;
           }
         }
