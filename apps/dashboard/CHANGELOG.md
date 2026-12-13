@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.2
+
+### Patch Changes
+
+- ef66a9e: Received mail now has a place on the server, ready for the mail sources that come next. Each mail is kept exactly as it arrived; one over 256 KiB is kept sealed in your file storage instead of the database and removed with its record. Mail that could not be read is listed, with the sender masked, under Settings for whoever manages settings, who can read it again or set it aside. A failed mail that names no sender keeps its body a week. Erasing a person now finds the mail they sent by their address, and the Privacy page's Keeping list shows received mail once a mailbox is connected or mail is stored.
+- a35de74: Email settings now warn you if your mail signs in to Microsoft 365 with a password. Microsoft plans to turn that off by default at the end of December 2026. The warning says what you can do today: have your Microsoft 365 admin keep SMTP AUTH on for now, or switch to another mail relay.
+- @adminium/add-on-contracts@0.4.0-rc.2
+  - @adminium/charts@0.4.0-rc.2
+  - @adminium/engine@0.4.0-rc.2
+  - @adminium/i18n@0.4.0-rc.2
+  - @adminium/legal-kit@0.4.0-rc.2
+  - @adminium/site@0.4.0-rc.2
+  - @adminium/tokens@0.4.0-rc.2
+  - @adminium/ui@0.4.0-rc.2
+  - @adminium/widgets@0.4.0-rc.2
+
 ## 0.4.0-rc.1
 
 ### Patch Changes

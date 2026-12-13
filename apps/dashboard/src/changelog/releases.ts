@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.2',
+    date: '2026-12-13',
+    title: 'A warning for Microsoft 365 mail, and safer uninstalls',
+    summary:
+      'Email settings warn you before Microsoft turns off password sign-in for mail, and removing an app now takes back every permission it gave.',
+    changes: [
+      { tag: 'New', text: 'Email settings warn you if your mail signs in to Microsoft 365 with a password, which Microsoft plans to turn off at the end of December 2026, and say what to do today.' },
+      { tag: 'Fixed', text: 'Removing an app, an add-on or a table takes back the permissions it gave, so installing it again later opens nothing for roles nobody chose.' },
+      { tag: 'Fixed', text: 'The payment panel shows each payment on the day it was paid in your shop’s time zone, on every database.' },
+      { tag: 'Improved', text: 'The server can now keep received mail, ready for the mailboxes that come next. Erasing a person also finds the mail they sent.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.1',
     date: '2026-12-12',
     title: 'A guide to Translations, and add-ons that show your words',

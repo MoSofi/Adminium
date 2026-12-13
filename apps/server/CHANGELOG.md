@@ -1,5 +1,26 @@
 # @adminium/server
 
+## 0.4.0-rc.2
+
+### Patch Changes
+
+- ef66a9e: Received mail now has a place on the server, ready for the mail sources that come next. Each mail is kept exactly as it arrived; one over 256 KiB is kept sealed in your file storage instead of the database and removed with its record. Mail that could not be read is listed, with the sender masked, under Settings for whoever manages settings, who can read it again or set it aside. A failed mail that names no sender keeps its body a week. Erasing a person now finds the mail they sent by their address, and the Privacy page's Keeping list shows received mail once a mailbox is connected or mail is stored.
+- 2d24c56: **The payment panel shows each payment on the shop's own day.** An app whose payments table keeps only the moment a payment was paid showed the day that moment fell on in UTC, and on SQLite the day on the server's own clock, so a shop away from UTC, or a server set to another zone, saw a payment taken in its evening on the next day or the one before. The day is now the moment on the shop's time zone, on every engine and whatever zone the server runs in, as the payment's write already gives an app's date column. A payment recorded by hand keeps the day typed in a shop at UTC+12 and beyond (Fiji, New Zealand, Kiribati), where it used to be written as the next day.
+- 16720e8: **An uninstall takes back every grant it leaves without a home.** A role of the server's own kept an app's refund and connected-accounts rights after the app's last install was removed, and one install's conversations, staff, leave report and legal-texts rights after that install was removed, so a later install at the same key or address opened them for roles nobody gave them to. Both now go: the rights of one install with it, the app's own with its last install. An add-on's record panels are taken back with its pages when its last install goes, and dropping a table, in the schema editor or by an uninstall that deletes an app's tables, takes every role's grant on it, so a table made again under the same name opens for no one unasked.
+- @adminium/adapter-mysql@0.4.0-rc.2
+  - @adminium/adapter-postgres@0.4.0-rc.2
+  - @adminium/adapter-sqlite@0.4.0-rc.2
+  - @adminium/add-on-contracts@0.4.0-rc.2
+  - @adminium/engine@0.4.0-rc.2
+  - @adminium/i18n@0.4.0-rc.2
+  - @adminium/legal-kit@0.4.0-rc.2
+  - @adminium/llm@0.4.0-rc.2
+  - @adminium/manifest@0.4.0-rc.2
+  - @adminium/meta@0.4.0-rc.2
+  - @adminium/schema-import@0.4.0-rc.2
+  - @adminium/site@0.4.0-rc.2
+  - @adminium/skin-kit@0.4.0-rc.2
+
 ## 0.4.0-rc.1
 
 ### Patch Changes

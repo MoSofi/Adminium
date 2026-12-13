@@ -1,5 +1,12 @@
 # @adminium/charts
 
+## 0.4.0-rc.2
+
+### Patch Changes
+
+- @adminium/i18n@0.4.0-rc.2
+  - @adminium/tokens@0.4.0-rc.2
+
 ## 0.4.0-rc.1
 
 ### Patch Changes
