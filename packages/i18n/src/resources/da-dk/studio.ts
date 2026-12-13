@@ -8490,7 +8490,10 @@ export default {
       "subset": "Overskrifter, afsnit, lister og links.",
       "fieldLabel": "{title}, Markdown",
       "save": "Gem kladde",
-      "publish": "Udgiv som version {number}"
+      "publish": "Udgiv som version {number}",
+      "writtenIn": "Skrevet på",
+      "serverLanguage": "Denne servers sprog",
+      "writtenInHint": "Kunder, der læser siden på et andet sprog, får at vide, hvilket sprog teksten er skrevet på."
     },
     "source": {
       "onWaiting": "Denne app bruger nu denne servers tekst. Den viser den fra serverens første version.",

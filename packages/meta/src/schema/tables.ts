@@ -2282,6 +2282,8 @@ export interface AdminiumLegalDraftsTable {
   kind: string;
   body: string | null;
   followsServer: BoolColumn;
+  /** The language the text is written in, a BCP 47 tag (0183); null: none picked, the server's default stands in. */
+  language: string | null;
   updatedAt: Ts;
   updatedBy: Id | null;
   updatedByName: string | null;
@@ -2305,6 +2307,8 @@ export interface AdminiumLegalTextsTable {
   kind: string;
   body: string;
   fromServerNumber: number | null;
+  /** The language the text was published in (0183); null on texts from before, and where none was picked. */
+  language: string | null;
 }
 
 /** Whether an install's earlier legal texts were copied into Adminium (0161): one row per install, tried again until done. */

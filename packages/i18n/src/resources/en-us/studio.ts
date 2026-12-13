@@ -8490,7 +8490,10 @@ export default {
       "subset": "Headings, paragraphs, lists and links.",
       "fieldLabel": "{title}, Markdown",
       "save": "Save draft",
-      "publish": "Publish as version {number}"
+      "publish": "Publish as version {number}",
+      "writtenIn": "Written in",
+      "serverLanguage": "This server’s language",
+      "writtenInHint": "Customers reading the page in another language are told which language this text is in."
     },
     "source": {
       "onWaiting": "This app now uses this server’s text. It shows it from the server’s first version.",

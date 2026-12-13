@@ -8490,7 +8490,10 @@ export default {
       "subset": "Überschriften, Absätze, Listen und Links.",
       "fieldLabel": "{title}, Markdown",
       "save": "Entwurf speichern",
-      "publish": "Als Version {number} veröffentlichen"
+      "publish": "Als Version {number} veröffentlichen",
+      "writtenIn": "Verfasst auf",
+      "serverLanguage": "Sprache dieses Servers",
+      "writtenInHint": "Wer die Seite in einer anderen Sprache liest, erfährt, in welcher Sprache dieser Text verfasst ist."
     },
     "source": {
       "onWaiting": "Diese App verwendet jetzt den Text dieses Servers. Sie zeigt ihn ab der ersten Version des Servers.",

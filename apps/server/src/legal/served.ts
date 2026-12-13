@@ -80,3 +80,17 @@ export function legalForRefs(
   }
   return { ...rest, ...(Object.keys(out).length === 0 ? {} : { legalVersion: out }) };
 }
+
+/**
+ * The server's own language as a language tag (`en_US` → `en-US`): the one a
+ * legal text published with no language of its own is read as. English when
+ * the setting holds nothing a tag can be made of.
+ */
+export function serverLanguageOf(locale: unknown): string {
+  if (typeof locale !== 'string' || locale.trim() === '') return 'en-US';
+  try {
+    return Intl.getCanonicalLocales(locale.trim().replaceAll('_', '-'))[0] ?? 'en-US';
+  } catch {
+    return 'en-US';
+  }
+}

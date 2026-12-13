@@ -116,15 +116,16 @@ export const publicLegalVersionParams = z.object({ number: z.coerce.number().int
 
 /**
  * `GET /public/legal` — the install's legal texts as its customers read them:
- * the newest published version (or the one asked for), each kind's text and
- * whose it is, and the business they deal with. No version yet: `version`
- * null and no texts.
+ * the newest published version (or the one asked for), each kind's text,
+ * whose it is and the language it is written in, and the business they deal
+ * with. No version yet: `version` null and no texts.
  */
 export const publicLegalReply = z.object({
   data: z.object({
     version: z.number().int().nullable(),
     publishedAt: z.string().nullable(),
-    texts: z.partialRecord(z.enum(['legal_notice', 'privacy', 'terms', 'withdrawal_info']), z.object({ body: z.string(), source: z.enum(['own', 'server']) })),
+    // `language`: the language the text is written in (a BCP 47 tag): the one it was published in, else the server's own.
+    texts: z.partialRecord(z.enum(['legal_notice', 'privacy', 'terms', 'withdrawal_info']), z.object({ body: z.string(), source: z.enum(['own', 'server']), language: z.string() })),
     identity: z
       .object({
         name: z.string().optional(),

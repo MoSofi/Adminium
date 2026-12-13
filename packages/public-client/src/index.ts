@@ -835,7 +835,12 @@ export interface PublicLegalTexts {
   version: number | null;
   /** When the version was published (ISO); null with no version. */
   publishedAt: string | null;
-  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server' }>>;
+  /**
+   * Each kind's text, whose it is, and the language it is written in (a BCP 47
+   * tag such as `de-DE`): mark the text up as that language (`lang`), and say
+   * so when it is not the reader's. Absent from servers before 0.4.0-rc.4.
+   */
+  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server'; language?: string }>>;
   identity: PublicLegalIdentity | null;
 }
 

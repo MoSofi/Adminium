@@ -133,7 +133,7 @@ async function anotherDatabase(h: Harness, dialect: Dialect): Promise<{ id: stri
 
 interface LegalRead {
   version: number | null;
-  texts: Record<string, { body: string; source: 'own' | 'server' }>;
+  texts: Record<string, { body: string; source: 'own' | 'server'; language?: string }>;
   identity: { name?: string; address?: string; email?: string } | null;
 }
 
@@ -307,7 +307,8 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     expect((await ok('a', 'POST', '/legal/apps/shop/publish', { expect: 2 }))['number']).toBe(2);
     const a = await legalOf(aPublicKey);
     expect(a.version).toBe(2);
-    expect(a.texts).toEqual({ privacy: { body: 'Kestrel privacy', source: 'own' }, terms: { body: '# Terms\nKestrel terms 2', source: 'own' } });
+    // A text written with no language is read as the server's own (`locale.default`, `en_US` → `en-US`).
+    expect(a.texts).toEqual({ privacy: { body: 'Kestrel privacy', source: 'own', language: 'en-US' }, terms: { body: '# Terms\nKestrel terms 2', source: 'own', language: 'en-US' } });
     // An old version is read by its number, and only the install's own.
     const old = await publicRead(aPublicKey, {}, '/legal/versions/1');
     expect(old.statusCode, old.body).toBe(200);
@@ -350,7 +351,7 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     const first = await ok('admin', 'POST', '/legal/server/publish', {});
     expect(first).toEqual({ number: 1, copies: [] });
     // Nobody follows yet: both shops keep their own.
-    expect((await legalOf(aPublicKey)).texts['legal_notice']).toEqual({ body: 'Kestrel notice', source: 'own' });
+    expect((await legalOf(aPublicKey)).texts['legal_notice']).toEqual({ body: 'Kestrel notice', source: 'own', language: 'en-US' });
     expect((await legalOf(bPublicKey)).texts['legal_notice']).toBeUndefined();
     // B's owner switches it on: B's next version takes the server's text at once.
     const followed = await ok('b', 'PUT', `/legal/apps/${bKey}/follow/legal_notice`, { follows: true });
@@ -363,7 +364,7 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     const second = await ok('admin', 'POST', '/legal/server/publish', {});
     expect(second).toEqual({ number: 2, copies: [{ scope: bId, number: 3 }] });
     expect(await legalOf(bPublicKey)).toMatchObject({ version: 3, texts: { legal_notice: { body: 'Server notice 2', source: 'server' }, terms: { body: 'Oaktide terms', source: 'own' } } });
-    expect((await legalOf(aPublicKey)).texts['legal_notice']).toEqual({ body: 'Kestrel notice', source: 'own' });
+    expect((await legalOf(aPublicKey)).texts['legal_notice']).toEqual({ body: 'Kestrel notice', source: 'own', language: 'en-US' });
     // Studio's cell: "Server's, version 3" (the install's number), and the server's own number beside it.
     const state = await ok('b', 'GET', `/legal/apps/${bKey}`);
     expect(state['number']).toBe(3);
@@ -435,6 +436,49 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     expect(await ok('b', 'PUT', `/legal/apps/${bKey}/identity`, { name: '' })).toMatchObject({ source: 'app', written: null, identity: { name: 'Oaktide Tea' } });
   });
 
+  it.skipIf(!available)("says each text's language: the one it was written in, else the server's; a language alone is a new version", async () => {
+    // A's owner says the privacy notice is German (any casing; kept canonical), with the text as it was.
+    const before = await ok('a', 'GET', '/legal/apps/shop');
+    const privacy = (before['kinds'] as Doc[]).find((one) => one['kind'] === 'privacy')!;
+    const saved = await ok('a', 'PUT', '/legal/apps/shop/drafts/privacy', { body: String(privacy['published']), language: 'de-de' });
+    expect(saved['language']).toBe('de-DE');
+    const drafted = await ok('a', 'GET', '/legal/apps/shop');
+    expect((drafted['kinds'] as Doc[]).find((one) => one['kind'] === 'privacy')).toMatchObject({ language: 'de-DE', publishedLanguage: null, changed: true });
+    // Only the language changed, and that is a version: the text's page says another language now.
+    const next = Number(before['next']);
+    expect((await ok('a', 'POST', '/legal/apps/shop/publish', { expect: next }))['number']).toBe(next);
+    const read = await legalOf(aPublicKey);
+    expect(read.texts['privacy']).toMatchObject({ language: 'de-DE' });
+    expect(read.texts['terms']).toMatchObject({ language: 'en-US' });
+    // A save that names no language keeps the one there; nothing new to publish.
+    await ok('a', 'PUT', '/legal/apps/shop/drafts/privacy', { body: String(privacy['published']) });
+    expect((await legalTextsRepo(h.meta).draft(aId, 'privacy'))?.language).toBe('de-DE');
+    expect(((await send('a', 'POST', '/legal/apps/shop/publish', {})).json() as { error: { code: string } }).error.code).toBe('LEGAL_NOTHING_TO_PUBLISH');
+    // A text with no language of its own follows the server's language; one with its own keeps it.
+    await settingsRepo(h.meta).set('locale.default', 'fr_FR');
+    expect((await legalOf(aPublicKey)).texts).toMatchObject({ privacy: { language: 'de-DE' }, terms: { language: 'fr-FR' } });
+    await settingsRepo(h.meta).set('locale.default', 'en_US');
+    // The version a customer read before keeps the language it was published with.
+    const old = await publicRead(aPublicKey, {}, `/legal/versions/${String(next - 1)}`);
+    expect((old.json() as { data: LegalRead }).data.texts['privacy']).toMatchObject({ language: 'en-US' });
+    // Studio's version view says it too.
+    const version = await ok('a', 'GET', `/legal/apps/shop/versions/${String(next)}`);
+    expect((version['texts'] as Doc[]).find((one) => one['kind'] === 'privacy')).toMatchObject({ language: 'de-DE' });
+    // Not a language: refused, the draft untouched.
+    const bad = await send('a', 'PUT', '/legal/apps/shop/drafts/privacy', { body: 'x', language: 'not a language!' });
+    expect(bad.statusCode, bad.body).toBe(422);
+    expect((await legalTextsRepo(h.meta).draft(aId, 'privacy'))?.body).toBe(String(privacy['published']));
+    // The server's text carries its language into every install that follows it; B never sees A's.
+    await ok('b', 'PUT', `/legal/apps/${bKey}/follow/legal_notice`, { follows: true });
+    await ok('admin', 'PUT', '/legal/server/drafts/legal_notice', { body: 'Server notice 3', language: 'da-DK' });
+    const third = await ok('admin', 'POST', '/legal/server/publish', {});
+    expect(third['copies']).toEqual([{ scope: bId, number: expect.any(Number) }]);
+    const b = await legalOf(bPublicKey);
+    expect(b.texts['legal_notice']).toMatchObject({ body: 'Server notice 3', source: 'server', language: 'da-DK' });
+    expect(b.texts['terms']).toMatchObject({ language: 'en-US' });
+    expect((await legalOf(aPublicKey)).texts['legal_notice']).toMatchObject({ language: 'en-US' });
+  });
+
   it.skipIf(!available)('keeps an uninstalled install\'s versions and stops serving them', async () => {
     const before = await legalTextsRepo(h.meta).history(bId);
     expect(before.length).toBeGreaterThan(0);
@@ -451,6 +495,6 @@ describe.each(LEGS)('legal texts per install — %s', (dialect, available) => {
     // No longer listed; A untouched, and the server set no longer copies into it.
     expect(((await ok('admin', 'GET', '/legal'))['installs'] as Doc[]).map((one) => one['scope'])).toEqual([aId]);
     expect(await legalTextsRepo(h.meta).followers('legal_notice')).toEqual([]);
-    expect((await legalTextsRepo(h.meta).latest(LEGAL_SERVER_SCOPE))?.number).toBe(3);
+    expect((await legalTextsRepo(h.meta).latest(LEGAL_SERVER_SCOPE))?.number).toBe(4);
   });
 });

@@ -8490,7 +8490,10 @@ export default {
       "subset": "Nadpisy, odstavce, seznamy a odkazy.",
       "fieldLabel": "{title}, Markdown",
       "save": "Uložit koncept",
-      "publish": "Zveřejnit jako verzi {number}"
+      "publish": "Zveřejnit jako verzi {number}",
+      "writtenIn": "Napsáno v jazyce",
+      "serverLanguage": "Jazyk tohoto serveru",
+      "writtenInHint": "Zákazníkům, kteří stránku čtou v jiném jazyce, se zobrazí, v jakém jazyce je tento text napsán."
     },
     "source": {
       "onWaiting": "Tato aplikace teď používá text tohoto serveru. Zobrazuje ho od první verze serveru.",

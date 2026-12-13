@@ -65,7 +65,8 @@ const numberParam = z.coerce.number().int().min(1).max(1_000_000);
 const appVersionParams = z.object({ key: appKey, number: numberParam });
 const serverVersionParams = z.object({ number: numberParam });
 
-const draftBody = z.object({ body: z.string().max(LEGAL_TEXT_MAX) }).strict();
+/** A draft: its text, and the language it is written in (a language tag; null for none; left out, kept as it was). */
+const draftBody = z.object({ body: z.string().max(LEGAL_TEXT_MAX), language: z.string().max(64).nullable().optional() }).strict();
 const followBody = z.object({ follows: z.boolean() }).strict();
 /** `expect`: the number the owner was shown ("Publish as version N"); another publish meanwhile answers 409. */
 const publishBody = z.object({ expect: z.number().int().min(1).optional() }).strict().optional();
@@ -108,6 +109,8 @@ const kindState = z.object({
   published: z.string().nullable(),
   source: z.enum(['own', 'server']).nullable(),
   fromServerNumber: z.number().nullable(),
+  publishedLanguage: z.string().nullable(),
+  language: z.string().nullable(),
   draft: z.string().nullable(),
   changed: z.boolean(),
   followsServer: z.boolean(),
@@ -190,7 +193,7 @@ const versionReply = z.object({
     cause: z.enum(['publish', 'server', 'follow', 'import']),
     publishedAt: z.number(),
     publishedByName: z.string().nullable(),
-    texts: z.array(z.object({ kind: kindParam, body: z.string(), fromServerNumber: z.number().nullable() })),
+    texts: z.array(z.object({ kind: kindParam, body: z.string(), fromServerNumber: z.number().nullable(), language: z.string().nullable() })),
   }),
 });
 const publishReply = z.object({
@@ -200,7 +203,7 @@ const publishReply = z.object({
     copies: z.array(z.object({ scope: z.string(), number: z.number() })).optional(),
   }),
 });
-const draftReply = z.object({ data: z.object({ kind: kindParam, body: z.string().nullable(), followsServer: z.boolean(), updatedAt: z.number() }) });
+const draftReply = z.object({ data: z.object({ kind: kindParam, body: z.string().nullable(), followsServer: z.boolean(), language: z.string().nullable(), updatedAt: z.number() }) });
 const followReply = z.object({ data: z.object({ kind: kindParam, follows: z.boolean(), number: z.number().nullable() }) });
 const matrixReply = z.object({
   data: z.object({
@@ -395,9 +398,9 @@ export function legalRoutes(deps: LegalRoutesDeps): FastifyPluginAsyncZod {
       const actor = await serverFor(request);
       const { kind } = request.params;
       if (!isServerLegalKind(kind)) throw new ValidationFailedError('The server keeps the legal notice and the privacy notice; terms and the withdrawal information are each app\'s own.', { field: 'kind' });
-      const saved = await saveDraft(meta, { server: true }, kind, request.body.body, actor, app.rbac.now());
-      await app.rbac.audit(request, { category: 'settings', action: 'legal.draft.update', changes: { after: { scope: LEGAL_SERVER_SCOPE, kind, length: request.body.body.length } } });
-      return { data: { kind: saved.kind, body: saved.body, followsServer: saved.followsServer, updatedAt: saved.updatedAt } };
+      const saved = await saveDraft(meta, { server: true }, kind, request.body.body, actor, app.rbac.now(), request.body.language);
+      await app.rbac.audit(request, { category: 'settings', action: 'legal.draft.update', changes: { after: { scope: LEGAL_SERVER_SCOPE, kind, length: request.body.body.length, language: saved.language } } });
+      return { data: { kind: saved.kind, body: saved.body, followsServer: saved.followsServer, language: saved.language, updatedAt: saved.updatedAt } };
     });
 
     app.post('/legal/server/publish', { ...write, schema: { body: publishBody, response: { 200: publishReply } } }, async (request) => {
@@ -442,9 +445,9 @@ export function legalRoutes(deps: LegalRoutesDeps): FastifyPluginAsyncZod {
 
     app.put('/legal/apps/:key/drafts/:kind', { ...write, schema: { params: appKindParams, body: draftBody, response: { 200: draftReply } } }, async (request) => {
       const { actor, install } = await installFor(request, request.params.key);
-      const saved = await saveDraft(meta, { install }, request.params.kind, request.body.body, actor, app.rbac.now());
-      await app.rbac.audit(request, { category: 'settings', action: 'legal.draft.update', changes: { after: { scope: install.id, install: install.address, kind: saved.kind, length: request.body.body.length } } });
-      return { data: { kind: saved.kind, body: saved.body, followsServer: saved.followsServer, updatedAt: saved.updatedAt } };
+      const saved = await saveDraft(meta, { install }, request.params.kind, request.body.body, actor, app.rbac.now(), request.body.language);
+      await app.rbac.audit(request, { category: 'settings', action: 'legal.draft.update', changes: { after: { scope: install.id, install: install.address, kind: saved.kind, length: request.body.body.length, language: saved.language } } });
+      return { data: { kind: saved.kind, body: saved.body, followsServer: saved.followsServer, language: saved.language, updatedAt: saved.updatedAt } };
     });
 
     app.put('/legal/apps/:key/follow/:kind', { ...write, schema: { params: appKindParams, body: followBody, response: { 200: followReply } } }, async (request) => {

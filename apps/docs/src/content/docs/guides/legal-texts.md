@@ -48,6 +48,12 @@ You write a **draft**. The toolbar adds the marks the apps read: headings, bulle
 lists, and links. **Preview** shows the text as a customer's page, in English or as an Arabic page
 read right to left. **Save draft** keeps it; customers see nothing until you publish.
 
+**Written in** names the language the text is in: a German legal notice on a site your customers
+read in English, say. The app's page tells a customer reading in another language which language
+the text is in, and marks the text up as that language for screen readers and translation tools.
+Left at **This server's language**, a text is read as written in the server's own language
+(its default locale). Changing only the language is a change: the next version carries it.
+
 **Publish as version N** publishes the install's drafts together:
 
 - **One number per install.** A version holds every text the install shows, so an order names one
@@ -163,7 +169,10 @@ Add a [`legal` block](/reference/manifest/#legal-texts) and raise `minAdminiumVe
 ### Read the texts
 
 `GET /api/v1/public/legal` answers the install's newest published version, its texts by kind and
-its business. It is open on every customer surface of the install, also one that is closed, one for
+its business. Each text comes with `body`, `source` (`own`, or `server` for this server's text) and,
+from Adminium 0.4.0-rc.4, `language`: the language tag it is written in (`de-DE`), or the server's own
+language for a text published with none. Mark the text up with it (`lang`), and when it differs
+from the reader's, say so: "The business wrote this text in German, and it shows here as written." It is open on every customer surface of the install, also one that is closed, one for
 signed-in customers only, or one switched off. `GET /api/v1/public/legal/versions/{number}` answers an
 older version. The texts are a small Markdown: draw them as text, never as HTML (`parse` in the
 legal kit reads them).
