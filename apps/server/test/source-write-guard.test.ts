@@ -20,6 +20,8 @@ const SRC = join(import.meta.dirname, '..', 'src');
 
 const ALLOWED: Record<string, string> = {
   'crud/write-service.ts': 'the write service itself',
+  'email/inbound/attachments/repo.ts':
+    "a received mail's files, one row each in Adminium's own meta table `adminium_mail_files` (named through a constant, so this guard cannot tell it from a source table): never a person's record, and no hook, rule or live frame is owed for it. The row a file is kept on is written by the desk door through the write service",
   'reviews/take.ts':
     "a customer's review, written by Adminium into the add-on's own reviews table with the row's stamp, in one transaction under the row's lock: every column the server's own, the add-on's table one no person, hook or rule writes, and the stamp the reviewed row's only change, told to the rules as a change of that row after it commits",
   'reviews/tables.ts':
