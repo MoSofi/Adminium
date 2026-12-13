@@ -66,6 +66,8 @@ export interface Mailbox {
   heldBack: 'backpressure' | 'no-reader' | null;
   plusAddressing: 'unknown' | 'yes' | 'no';
   test: { state: MailboxTestState; sentAt: number; plainAt: number | null; plusAt: number | null } | null;
+  /** Whose checks its mail's senders are judged by: what the last test mail showed over IMAP (null before any), the provider's own otherwise. */
+  senderCheck: { state: 'found' | 'none' | 'no-dmarc' | 'unclear' | 'provider'; server: string | null; at: number | null } | null;
   baselineAt: number;
   createdAt: number;
 }

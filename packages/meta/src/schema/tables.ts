@@ -2709,6 +2709,11 @@ export interface AdminiumMailboxesTable {
   cursor: string | null;
   /** When the provider ends the sign-in by itself (0178). */
   signInEndsAt: Ts | null;
+  /** What the last plain test mail showed of this mailbox's server's sender checks (0180): `found`, `none`, `no-dmarc` or `unclear`. */
+  senderCheck: string | null;
+  /** The name that server writes its checks under, with `found` only (0180). */
+  senderCheckServer: string | null;
+  senderCheckAt: Ts | null;
 }
 
 /** The owner's own app at Microsoft or Google, which its mailboxes sign in through (0178). */

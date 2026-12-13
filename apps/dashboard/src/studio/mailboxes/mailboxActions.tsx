@@ -30,6 +30,18 @@ export function readerName(list: Pick<MailboxesList, 'readers'>, reader: string 
   return list.readers.find((one) => one.key === reader)?.name ?? reader;
 }
 
+/** Whose checks its mail's senders are judged by, in one line for the mailbox's facts. */
+export function senderCheckLine(mailbox: Pick<Mailbox, 'way' | 'senderCheck'>): string {
+  const check = mailbox.senderCheck;
+  if (mailbox.way === 'microsoft') return t('studio:mailboxes.senderCheck.microsoft', 'Done by Microsoft 365, for mail from outside your organisation');
+  if (mailbox.way === 'google') return t('studio:mailboxes.senderCheck.google', 'Done by Gmail');
+  if (check?.state === 'found' && check.server !== null) return t('studio:mailboxes.senderCheck.found', 'Done by {server}', { server: check.server });
+  if (check?.state === 'none') return t('studio:mailboxes.senderCheck.none', 'This mail server adds none, so senders are not confirmed.');
+  if (check?.state === 'no-dmarc') return t('studio:mailboxes.senderCheck.noDmarc', 'This mail server gives no DMARC verdict, so senders are not confirmed.');
+  if (check === null || check === undefined) return t('studio:mailboxes.senderCheck.unknown', 'Not known yet. Send a test to find out.');
+  return t('studio:mailboxes.senderCheck.unclear', 'The last test was unclear, so senders are not confirmed.');
+}
+
 /** What the last "Send a test" found, in one sentence. */
 export function testLine(mailbox: Mailbox, locale?: string): string | null {
   const test = mailbox.test;

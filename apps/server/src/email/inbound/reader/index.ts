@@ -10,6 +10,7 @@ export { createMailReader, MAIL_WORKER_LIMITS, type MailEventRef, type MailHandl
 export { capUtf8, cleanText, readingOf, type MailReading, type MailSignals, type MailText, type ReadingContext } from './read.js';
 export { messageIdOf, readReport, reportTypeOf, REPORT_RECIPIENTS_MAX, type DeliveryAction, type DeliveryRecipient, type DeliveryReport } from './report.js';
 export { mailScrubScope } from './scope.js';
+export { MICROSOFT_AUTH_AS, parseIdlessAuthResults, senderCheckOf } from './trust.js';
 export { scrubPatterns, scrubText, SCRUBBED_ADDRESS, SCRUBBED_LINK, type ScrubScope } from './scrub.js';
 export { REPLY_MARKER_CLOSE, REPLY_MARKER_OPEN, trimReply, type TrimCut, type Trimmed } from './trim.js';
 export { parseAuthResults, senderTrust, SENDER_TRUSTS, type AuthResult, type AuthResults, type MailTrustRule, type SenderTrust, type TrustVerdict, type TrustWhy } from './trust.js';

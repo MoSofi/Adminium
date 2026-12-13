@@ -10,6 +10,7 @@ export { guardMailboxHost, mailboxSecretKey, MAILBOX_KEY_SALT, openMailboxSecret
 export { createImapNet, ImapFailure, ImapSession, IMAP_FAILURES, IMAP_PORTS, IMAP_STEPS, type ImapFailureCode, type ImapNet, type ImapStep } from './imap-client.js';
 export {
   createMailboxPoller,
+  GMAIL_AUTHSERV_ID,
   imapProviderId,
   IMAP_SOURCE,
   MAILBOX_ALERT_AFTER_MS,
@@ -33,6 +34,6 @@ export { callbackOf, MAILBOX_PROVIDERS, scopesFor, SIGN_IN_CALLBACK_PATH, type M
 export { createMailSendGrant, EMAIL_SETTINGS_PAGE, MAIL_SENDING_NOTICE, sendGrantView, forgetSendGrant, type MailSendGrant, type SendGrantView } from './send-grant.js';
 export { createMailboxSignIn, SIGN_IN_MS, SIGN_IN_OUTCOMES, type MailboxSignIn, type SignInOutcome } from './sign-in.js';
 export { createMailboxService, mailboxView, MAILBOX_WAYS, type MailboxService, type MailboxView } from './service.js';
-export { createMailboxStore, MailboxConflictError, MAILBOX_KINDS, type MailboxRow, type MailboxStore } from './store.js';
+export { createMailboxStore, MailboxConflictError, MAILBOX_KINDS, MAILBOX_SENDER_CHECKS, type MailboxRow, type MailboxSenderCheck, type MailboxStore } from './store.js';
 export { mailboxReplyAddressing, plusFormOf, sendMailboxTest, testStateOf } from './test-mail.js';
 export { createMailboxWiring, type MailboxWiring, type MailboxWiringDeps } from './wiring.js';

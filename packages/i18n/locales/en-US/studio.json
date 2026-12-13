@@ -9010,6 +9010,16 @@
       "replace": "Replace",
       "sealed": "Saved encrypted on this server. The secret is never shown again.",
       "save": "Save and continue"
+    },
+    "senderCheck": {
+      "label": "Sender checks",
+      "unknown": "Not known yet. Send a test to find out.",
+      "found": "Done by {server}",
+      "none": "This mail server adds none, so senders are not confirmed.",
+      "noDmarc": "This mail server gives no DMARC verdict, so senders are not confirmed.",
+      "unclear": "The last test was unclear, so senders are not confirmed.",
+      "microsoft": "Done by Microsoft 365, for mail from outside your organisation",
+      "google": "Done by Gmail"
     }
   }
 }

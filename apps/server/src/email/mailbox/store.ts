@@ -47,6 +47,21 @@ export type MailboxHold = (typeof MAILBOX_HOLDS)[number];
 
 export type PlusAddressing = 'unknown' | 'yes' | 'no';
 
+/**
+ * What the last plain test mail showed of the mailbox server's sender checks
+ * (`reader/trust.ts`): `found`, a name its verdicts are believed under; `none`,
+ * no `Authentication-Results` at all; `no-dmarc`, one without a DMARC verdict;
+ * `unclear`, more than one under its name, or one that cannot be read.
+ */
+export const MAILBOX_SENDER_CHECKS = ['found', 'none', 'no-dmarc', 'unclear'] as const;
+export type MailboxSenderCheckState = (typeof MAILBOX_SENDER_CHECKS)[number];
+export interface MailboxSenderCheck {
+  state: MailboxSenderCheckState;
+  /** The server's name, with `found` only. */
+  server: string | null;
+  at: number;
+}
+
 export interface MailboxRow {
   id: string;
   revision: number;
@@ -83,6 +98,8 @@ export interface MailboxRow {
   cursor: string | null;
   /** When the provider ends the sign-in by itself, when it said. */
   signInEndsAt: number | null;
+  /** IMAP: what the last plain test mail showed of its server's sender checks; null before any. */
+  senderCheck: MailboxSenderCheck | null;
 }
 
 const kindOf = z.enum(MAILBOX_KINDS);
@@ -91,6 +108,7 @@ const holdOf = z.enum(MAILBOX_HOLDS);
 const errorOf = z.enum(MAILBOX_FAILURES as unknown as [MailboxFailureCode, ...MailboxFailureCode[]]);
 const stepOf = z.enum(IMAP_STEPS);
 const plusOf = z.enum(['unknown', 'yes', 'no']);
+const senderCheckOf = z.enum(MAILBOX_SENDER_CHECKS);
 
 const num = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
 
@@ -111,6 +129,9 @@ function decode(row: NonNullable<Stored>): MailboxRow | null {
   const plus = plusOf.safeParse(row.plusAddressing);
   const testSentAt = num(row.testSentAt);
   const testFromUid = num(row.testFromUid);
+  const check = senderCheckOf.safeParse(row.senderCheck);
+  const checkAt = num(row.senderCheckAt);
+  const checkServer = row.senderCheckServer ?? null;
   return {
     id: row.id,
     revision: Number(row.revision),
@@ -147,6 +168,11 @@ function decode(row: NonNullable<Stored>): MailboxRow | null {
     subject: row.subject ?? null,
     cursor: row.cursor ?? null,
     signInEndsAt: num(row.signInEndsAt),
+    // A name is only ever believed with `found`; a `found` that lost its name is no check at all.
+    senderCheck:
+      check.success && checkAt !== null && (check.data !== 'found' || (checkServer !== null && checkServer !== ''))
+        ? { state: check.data, server: check.data === 'found' ? checkServer : null, at: checkAt }
+        : null,
   };
 }
 
@@ -190,6 +216,8 @@ export interface MailboxPollFields {
   cursor?: string;
   /** Microsoft and Google: renewed tokens, sealed. */
   sealedSecret?: string;
+  /** IMAP: what the plain test mail showed of the server's sender checks. */
+  senderCheck?: MailboxSenderCheck;
 }
 
 function pollColumns(fields: MailboxPollFields): Record<string, unknown> {
@@ -221,6 +249,11 @@ function pollColumns(fields: MailboxPollFields): Record<string, unknown> {
   if (fields.plusAddressing !== undefined) out.plusAddressing = fields.plusAddressing;
   if (fields.cursor !== undefined) out.cursor = fields.cursor;
   if (fields.sealedSecret !== undefined) out.sealedSecret = fields.sealedSecret;
+  if (fields.senderCheck !== undefined) {
+    out.senderCheck = fields.senderCheck.state;
+    out.senderCheckServer = fields.senderCheck.state === 'found' ? fields.senderCheck.server : null;
+    out.senderCheckAt = fields.senderCheck.at;
+  }
   return out;
 }
 
@@ -349,6 +382,9 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
             subject: fields.subject ?? null,
             cursor: fields.cursor ?? null,
             signInEndsAt: fields.signInEndsAt ?? null,
+            senderCheck: null,
+            senderCheckServer: null,
+            senderCheckAt: null,
           })
           .execute();
       } catch (error) {
@@ -362,6 +398,10 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
     },
 
     async change(id, revision, fields, at) {
+      const before = await one(id);
+      // Another server, or another account, writes its checks under its own name, if any: learnt again from a test.
+      const forget =
+        fields.fresh !== null || (before !== null && before.host.toLowerCase() !== fields.host.toLowerCase()) ? { senderCheck: null, senderCheckServer: null, senderCheckAt: null } : {};
       const fresh =
         fields.fresh === null
           ? {}
@@ -388,7 +428,7 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
       return bump(
         id,
         revision,
-        { host: fields.host, port: fields.port, username: fields.username, sealedSecret: fields.sealedSecret, ...fresh, okAt: at, checkedAt: at, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null },
+        { host: fields.host, port: fields.port, username: fields.username, sealedSecret: fields.sealedSecret, ...fresh, ...forget, okAt: at, checkedAt: at, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null },
         at,
       );
     },

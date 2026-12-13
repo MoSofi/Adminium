@@ -25,6 +25,20 @@
  * two readings of one header is how a forged sender hides (duplicate `From`
  * lines, quoted local parts, comments in the domain).
  *
+ * Microsoft 365 is read its own way (`microsoft-365`): its
+ * `Authentication-Results` has no server ID, so a copy a sender wrote looks
+ * the same. Its verdict is believed only on mail Exchange itself stamped as
+ * from outside, `X-MS-Exchange-Organization-AuthAs: Anonymous`, exactly once.
+ * Exchange takes every `X-MS-Exchange-Organization-` header out of mail
+ * arriving from outside, and adds its own results above the mail's on
+ * receipt. So that mail's topmost results are Exchange's, and a second
+ * header of the same shape below them is a sender's copy: `unknown`. Mail from
+ * inside the organisation (another stamp, or none) is `unknown`.
+ *
+ * A mailbox's own server's name is learnt from the plain test mail this
+ * server sent it ({@link senderCheckOf}): that mail carried no results when it
+ * left, so the topmost ones it arrived with are the receiving server's.
+ *
  * What each value lets the mail do is the thread's to decide. This only says
  * how far its sender can be believed.
  */
@@ -35,6 +49,8 @@ export type SenderTrust = (typeof SENDER_TRUSTS)[number];
 
 /** Where a source's verdict comes from. */
 export type MailTrustRule =
+  /** Microsoft 365's own results, on mail Exchange stamped as from outside (see the header). */
+  | { kind: 'microsoft-365' }
   /** The topmost `Authentication-Results`, when its server ID is one of these. */
   | { kind: 'authentication-results'; authservIds: readonly string[] }
   /** Nothing this server can believe: every mail is `unknown`. */
@@ -55,7 +71,11 @@ export type TrustWhy =
   | 'no-rule'
   | 'no-results'
   | 'untrusted-server'
-  | 'results-repeated';
+  | 'results-repeated'
+  /** Microsoft 365: no single `X-MS-Exchange-Organization-AuthAs` stamp. */
+  | 'exchange-unstamped'
+  /** Microsoft 365: stamped as from inside the organisation (or a partner), where its results are not written the same way. */
+  | 'exchange-internal';
 
 export interface TrustVerdict {
   trust: SenderTrust;
@@ -129,13 +149,8 @@ function splitOutsideQuotes(value: string, sep: RegExp): string[] {
 
 const unquote = (value: string): string => (value.startsWith('"') && value.endsWith('"') && value.length >= 2 ? value.slice(1, -1).replace(/\\(.)/gu, '$1') : value);
 
-/** Reads one `Authentication-Results` value, or null when it has no server ID. */
-export function parseAuthResults(value: string): AuthResults | null {
-  const segments = splitOutsideQuotes(withoutComments(value), /;/u).map((one) => one.trim());
-  const head = segments.shift() ?? '';
-  // `authserv-id [version]`.
-  const authservId = (head.split(/\s+/u)[0] ?? '').toLowerCase();
-  if (authservId === '' || authservId.includes('=')) return null;
+/** The `method=result prop=value…` segments of a header, as results. */
+function resultsOf(segments: readonly string[]): AuthResult[] {
   const results: AuthResult[] = [];
   for (const segment of segments) {
     if (segment === '' || segment.toLowerCase() === 'none') continue;
@@ -154,7 +169,32 @@ export function parseAuthResults(value: string): AuthResults | null {
     }
     results.push({ method, result, props });
   }
-  return { authservId, results };
+  return results;
+}
+
+/** The value's segments, comments out, split on `;` outside quotes. */
+const segmentsOf = (value: string): string[] => splitOutsideQuotes(withoutComments(value), /;/u).map((one) => one.trim());
+
+/** Reads one `Authentication-Results` value, or null when it has no server ID. */
+export function parseAuthResults(value: string): AuthResults | null {
+  const segments = segmentsOf(value);
+  const head = segments.shift() ?? '';
+  // `authserv-id [version]`.
+  const authservId = (head.split(/\s+/u)[0] ?? '').toLowerCase();
+  if (authservId === '' || authservId.includes('=')) return null;
+  return { authservId, results: resultsOf(segments) };
+}
+
+/**
+ * Reads an `Authentication-Results` value written with no server ID, as
+ * Microsoft 365 writes it (`spf=pass (…) smtp.mailfrom=…; dmarc=pass …`), or
+ * null when it starts with one.
+ */
+export function parseIdlessAuthResults(value: string): AuthResult[] | null {
+  const segments = segmentsOf(value);
+  const first = (segments[0] ?? '').split(/\s+/u)[0] ?? '';
+  if (!first.includes('=')) return null;
+  return resultsOf(segments);
 }
 
 /** A domain as DNS reads it: A-labels, lower case, no trailing dot. */
@@ -184,6 +224,7 @@ export function senderTrust(input: TrustInput): TrustVerdict {
   if (input.from === null) return { trust: 'fail', why: 'from-unreadable' };
   const parsed = input.parsedFrom.map((one) => one.address.trim().toLowerCase());
   if (parsed.length !== 1 || parsed[0] !== input.from.toLowerCase()) return { trust: 'fail', why: 'from-disagrees' };
+  if (input.rule.kind === 'microsoft-365') return microsoftVerdict({ ...input, from: input.from });
   if (input.rule.kind === 'none') return { trust: 'unknown', why: 'no-rule' };
 
   const trusted = new Set(input.rule.authservIds.map((one) => one.trim().toLowerCase()).filter((one) => one !== ''));
@@ -193,7 +234,12 @@ export function senderTrust(input: TrustInput): TrustVerdict {
   if (top === null || !trusted.has(top.authservId)) return { trust: 'unknown', why: 'untrusted-server' };
   if (all.filter((one) => one !== null && trusted.has(one.authservId)).length > 1) return { trust: 'unknown', why: 'results-repeated' };
 
-  const dmarc = top.results.filter((one) => one.method === 'dmarc');
+  return dmarcVerdict(top.results, input.from);
+}
+
+/** The DMARC verdict among a trusted header's results, for the `From` this server read. */
+function dmarcVerdict(results: readonly AuthResult[], from: string): TrustVerdict {
+  const dmarc = results.filter((one) => one.method === 'dmarc');
   if (dmarc.length === 0) return { trust: 'unknown', why: 'dmarc-absent' };
   const verdicts = new Set(dmarc.map((one) => one.result));
   if (verdicts.size > 1) return verdicts.has('fail') ? { trust: 'fail', why: 'dmarc-mixed' } : { trust: 'unknown', why: 'dmarc-mixed' };
@@ -208,6 +254,42 @@ export function senderTrust(input: TrustInput): TrustVerdict {
   // A pass is for the domain it names. Another domain than the From read here: two readings of one header.
   const named = only!.props['header.from'];
   if (named === undefined || named.trim() === '') return { trust: 'unknown', why: 'dmarc-unaligned' };
-  if ((named.includes('@') ? domainOf(named) : asciiDomain(named)) !== domainOf(input.from)) return { trust: 'fail', why: 'dmarc-unaligned' };
+  if ((named.includes('@') ? domainOf(named) : asciiDomain(named)) !== domainOf(from)) return { trust: 'fail', why: 'dmarc-unaligned' };
   return { trust: 'pass', why: 'dmarc-pass' };
+}
+
+/** The stamp Exchange gives mail by how its sender reached it; taken out of any mail arriving from outside. */
+export const MICROSOFT_AUTH_AS = 'x-ms-exchange-organization-authas';
+
+/** Microsoft 365's verdict (see the header). */
+function microsoftVerdict(input: TrustInput & { from: string }): TrustVerdict {
+  const stamps = input.headers.filter((one) => one.name === MICROSOFT_AUTH_AS);
+  if (stamps.length !== 1) return { trust: 'unknown', why: 'exchange-unstamped' };
+  if (stamps[0]!.value.trim().toLowerCase() !== 'anonymous') return { trust: 'unknown', why: 'exchange-internal' };
+  const all = input.headers.filter((one) => one.name === 'authentication-results');
+  const top = all[0];
+  if (top === undefined) return { trust: 'unknown', why: 'no-results' };
+  const results = parseIdlessAuthResults(top.value);
+  if (results === null) return { trust: 'unknown', why: 'untrusted-server' };
+  if (all.filter((one) => parseIdlessAuthResults(one.value) !== null).length > 1) return { trust: 'unknown', why: 'results-repeated' };
+  return dmarcVerdict(results, input.from);
+}
+
+/** A server name as `Authentication-Results` gives it: a host name, nothing that could be read two ways. */
+const AUTHSERV_ID = /^[a-z0-9](?:[a-z0-9._-]{0,253}[a-z0-9])?$/u;
+
+/**
+ * What a test mail shows of the server that received it: the name its
+ * topmost `Authentication-Results` is written under, when that is one clear
+ * header with a DMARC verdict. The mail must be one this server sent itself,
+ * carrying no such header when it left.
+ */
+export function senderCheckOf(headers: readonly { name: string; value: string }[]): { state: 'found'; server: string } | { state: 'none' | 'no-dmarc' | 'unclear'; server: null } {
+  const all = headers.filter((one) => one.name === 'authentication-results');
+  if (all.length === 0) return { state: 'none', server: null };
+  const top = parseAuthResults(all[0]!.value);
+  if (top === null || !AUTHSERV_ID.test(top.authservId)) return { state: 'unclear', server: null };
+  if (all.filter((one) => parseAuthResults(one.value)?.authservId === top.authservId).length > 1) return { state: 'unclear', server: null };
+  if (!top.results.some((one) => one.method === 'dmarc')) return { state: 'no-dmarc', server: null };
+  return { state: 'found', server: top.authservId };
 }

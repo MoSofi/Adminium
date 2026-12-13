@@ -9020,6 +9020,16 @@ export default {
       "replace": "Nahradit",
       "sealed": "Uloženo zašifrovaně na tomto serveru. Tajný klíč se už nikdy nezobrazí.",
       "save": "Uložit a pokračovat"
+    },
+    "senderCheck": {
+      "label": "Kontrola odesílatelů",
+      "unknown": "Zatím neznámé. Zjistíte to odesláním testu.",
+      "found": "Provádí {server}",
+      "none": "Tento poštovní server žádnou nepřidává, takže odesílatelé nejsou potvrzeni.",
+      "noDmarc": "Tento poštovní server neuvádí výsledek DMARC, takže odesílatelé nejsou potvrzeni.",
+      "unclear": "Poslední test nebyl jednoznačný, takže odesílatelé nejsou potvrzeni.",
+      "microsoft": "Provádí Microsoft 365 u pošty zvenčí vaší organizace",
+      "google": "Provádí Gmail"
     }
   }
 } as const;

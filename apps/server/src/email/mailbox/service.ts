@@ -27,8 +27,8 @@ import { isImapPort, openMailboxSecret, sealMailboxSecret, type MailboxHostCheck
 import { ApiFailure, type ApiFailureCode } from './api-http.js';
 import type { ApiContext, ApiReader } from './api-readers.js';
 import { ImapFailure, IMAP_STEPS, type ImapFailureCode, type ImapNet, type ImapStep } from './imap-client.js';
-import { MAILBOX_POLL_MAX, MAILBOX_POLL_MS, openMailbox } from './poll.js';
-import { MailboxConflictError, type MailboxFailureCode, type MailboxHold, type MailboxPause, type MailboxRow, type MailboxStore, type PlusAddressing } from './store.js';
+import { GMAIL_AUTHSERV_ID, MAILBOX_POLL_MAX, MAILBOX_POLL_MS, openMailbox } from './poll.js';
+import { MailboxConflictError, type MailboxFailureCode, type MailboxHold, type MailboxPause, type MailboxRow, type MailboxSenderCheckState, type MailboxStore, type PlusAddressing } from './store.js';
 import { sendMailboxTest, testStateOf, type MailboxTestDeps, type MailboxTestState } from './test-mail.js';
 
 /** The ways a mailbox can be connected: a password (`imap`), a Microsoft or Google sign-in, or Resend (not in this version). */
@@ -88,6 +88,11 @@ export interface MailboxView {
   heldBack: MailboxHold | null;
   plusAddressing: PlusAddressing;
   test: { state: MailboxTestState; sentAt: number; plainAt: number | null; plusAt: number | null } | null;
+  /**
+   * Whose checks its mail's senders are judged by. IMAP: what the last plain test mail showed (null before any).
+   * Microsoft and Google: `provider`, their own (Gmail's under `server`).
+   */
+  senderCheck: { state: MailboxSenderCheckState | 'provider'; server: string | null; at: number | null } | null;
   /** Since when mail is read: the connect, or the last "start from now". */
   baselineAt: number;
   createdAt: number;
@@ -190,6 +195,12 @@ export function mailboxView(row: MailboxRow, allowed: boolean, at: number): Mail
     heldBack: row.heldBack,
     plusAddressing: row.plusAddressing,
     test: row.test === null || state === null ? null : { state, sentAt: row.test.sentAt, plainAt: row.test.plainAt, plusAt: row.test.plusAt },
+    senderCheck:
+      row.kind === 'microsoft'
+        ? { state: 'provider', server: null, at: null }
+        : row.kind === 'google'
+          ? { state: 'provider', server: GMAIL_AUTHSERV_ID, at: null }
+          : row.senderCheck,
     baselineAt: row.baselineAt,
     createdAt: row.createdAt,
   };

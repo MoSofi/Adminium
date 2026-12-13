@@ -37,7 +37,7 @@ import { API_FAILURES } from './api-http.js';
 import { IMAP_FAILURES, IMAP_PORTS, IMAP_STEPS } from './imap-client.js';
 import { MAILBOX_AUDIENCES, MAILBOX_PROVIDERS } from './providers.js';
 import { SignInError, SIGN_IN_OUTCOMES, type MailboxSignIn } from './sign-in.js';
-import { MailboxConflictError, MAILBOX_FAILURES, MAILBOX_HOLDS, MAILBOX_PAUSES } from './store.js';
+import { MailboxConflictError, MAILBOX_FAILURES, MAILBOX_HOLDS, MAILBOX_PAUSES, MAILBOX_SENDER_CHECKS } from './store.js';
 import { MAILBOX_WAYS, MailboxInputError, MailboxStateError, type MailboxConnectResult, type MailboxService } from './service.js';
 import { MailboxSendingOffError } from './test-mail.js';
 import type { MailSendGrant } from './send-grant.js';
@@ -86,6 +86,8 @@ const mailboxView = z
     heldBack: z.enum(MAILBOX_HOLDS).nullable(),
     plusAddressing: z.enum(['unknown', 'yes', 'no']),
     test: z.object({ state: z.enum(['waiting', 'passed', 'plus-failed', 'not-arrived']), sentAt: z.number(), plainAt: z.number().nullable(), plusAt: z.number().nullable() }).nullable(),
+    /** Whose checks its mail's senders are judged by: what the last test mail showed over IMAP, the provider's own otherwise. */
+    senderCheck: z.object({ state: z.enum([...MAILBOX_SENDER_CHECKS, 'provider']), server: z.string().nullable(), at: z.number().nullable() }).nullable(),
     baselineAt: z.number(),
     createdAt: z.number(),
   })

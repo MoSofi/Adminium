@@ -139451,6 +139451,46 @@
                                   }
                                 ]
                               },
+                              "senderCheck": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "found",
+                                          "none",
+                                          "no-dmarc",
+                                          "unclear",
+                                          "provider"
+                                        ]
+                                      },
+                                      "server": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "at": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "server",
+                                      "at"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "baselineAt": {
                                 "type": "number"
                               },
@@ -139481,6 +139521,7 @@
                               "heldBack",
                               "plusAddressing",
                               "test",
+                              "senderCheck",
                               "baselineAt",
                               "createdAt"
                             ],
@@ -140012,6 +140053,46 @@
                                     }
                                   ]
                                 },
+                                "senderCheck": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "found",
+                                            "none",
+                                            "no-dmarc",
+                                            "unclear",
+                                            "provider"
+                                          ]
+                                        },
+                                        "server": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "server",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "baselineAt": {
                                   "type": "number"
                                 },
@@ -140042,6 +140123,7 @@
                                 "heldBack",
                                 "plusAddressing",
                                 "test",
+                                "senderCheck",
                                 "baselineAt",
                                 "createdAt"
                               ],
@@ -140424,6 +140506,46 @@
                                 }
                               ]
                             },
+                            "senderCheck": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "enum": [
+                                        "found",
+                                        "none",
+                                        "no-dmarc",
+                                        "unclear",
+                                        "provider"
+                                      ]
+                                    },
+                                    "server": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "at": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "state",
+                                    "server",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "baselineAt": {
                               "type": "number"
                             },
@@ -140454,6 +140576,7 @@
                             "heldBack",
                             "plusAddressing",
                             "test",
+                            "senderCheck",
                             "baselineAt",
                             "createdAt"
                           ],
@@ -140877,6 +141000,46 @@
                                     }
                                   ]
                                 },
+                                "senderCheck": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "found",
+                                            "none",
+                                            "no-dmarc",
+                                            "unclear",
+                                            "provider"
+                                          ]
+                                        },
+                                        "server": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "server",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "baselineAt": {
                                   "type": "number"
                                 },
@@ -140907,6 +141070,7 @@
                                 "heldBack",
                                 "plusAddressing",
                                 "test",
+                                "senderCheck",
                                 "baselineAt",
                                 "createdAt"
                               ],
@@ -141339,6 +141503,46 @@
                             }
                           ]
                         },
+                        "senderCheck": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "found",
+                                    "none",
+                                    "no-dmarc",
+                                    "unclear",
+                                    "provider"
+                                  ]
+                                },
+                                "server": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "at": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "server",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "baselineAt": {
                           "type": "number"
                         },
@@ -141369,6 +141573,7 @@
                         "heldBack",
                         "plusAddressing",
                         "test",
+                        "senderCheck",
                         "baselineAt",
                         "createdAt"
                       ],
@@ -141694,6 +141899,46 @@
                                     }
                                   ]
                                 },
+                                "senderCheck": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "found",
+                                            "none",
+                                            "no-dmarc",
+                                            "unclear",
+                                            "provider"
+                                          ]
+                                        },
+                                        "server": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "server",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "baselineAt": {
                                   "type": "number"
                                 },
@@ -141724,6 +141969,7 @@
                                 "heldBack",
                                 "plusAddressing",
                                 "test",
+                                "senderCheck",
                                 "baselineAt",
                                 "createdAt"
                               ],
@@ -142132,6 +142378,46 @@
                                     }
                                   ]
                                 },
+                                "senderCheck": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "state": {
+                                          "type": "string",
+                                          "enum": [
+                                            "found",
+                                            "none",
+                                            "no-dmarc",
+                                            "unclear",
+                                            "provider"
+                                          ]
+                                        },
+                                        "server": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "state",
+                                        "server",
+                                        "at"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "baselineAt": {
                                   "type": "number"
                                 },
@@ -142162,6 +142448,7 @@
                                 "heldBack",
                                 "plusAddressing",
                                 "test",
+                                "senderCheck",
                                 "baselineAt",
                                 "createdAt"
                               ],
@@ -142541,6 +142828,46 @@
                             }
                           ]
                         },
+                        "senderCheck": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "found",
+                                    "none",
+                                    "no-dmarc",
+                                    "unclear",
+                                    "provider"
+                                  ]
+                                },
+                                "server": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "at": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "server",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "baselineAt": {
                           "type": "number"
                         },
@@ -142571,6 +142898,7 @@
                         "heldBack",
                         "plusAddressing",
                         "test",
+                        "senderCheck",
                         "baselineAt",
                         "createdAt"
                       ],

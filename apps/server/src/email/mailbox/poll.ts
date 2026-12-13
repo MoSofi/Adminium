@@ -26,7 +26,11 @@
  * ─── What a poll reads but never stores ─────────────────────────────────────
  * The plus-address test's own mails (`test.ts`): each carries the test's secret
  * in one header, and only the hash of the secret is kept. One that matches
- * counts as arrived, and is never handed to the core.
+ * counts as arrived, and is never handed to the core. The plain one also shows
+ * the name the mailbox's server writes its sender checks under: this server
+ * sent it with none, so the topmost `Authentication-Results` it arrives with
+ * are that server's (`senderCheckOf`). Mail on that mailbox is then judged by
+ * that name (the source's `trustRule`), and until a test shows one, by none.
  *
  * ─── Health ─────────────────────────────────────────────────────────────────
  * Every poll records when it asked and how it ended. A failure keeps its
@@ -40,7 +44,7 @@ import { createHash } from 'node:crypto';
 import type { MetaDb } from '@adminium/meta';
 
 import type { InboundAccept, InboundCandidate } from '../../inbound/index.js';
-import { mailCandidate, mailTooLargeCandidate, MAIL_INBOUND_CHANNEL, type MailSource } from '../inbound/index.js';
+import { headerLines, mailCandidate, mailHeadOf, mailTooLargeCandidate, MAIL_INBOUND_CHANNEL, senderCheckOf, type MailSource, type MailTrustRule } from '../inbound/index.js';
 import { ApiFailure } from './api-http.js';
 import { createApiPollOne } from './api-poll.js';
 import type { ApiContext, ApiReader } from './api-readers.js';
@@ -90,6 +94,9 @@ export function testMailOf(header: Buffer | string, hash: string): 'plain' | 'pl
 export function imapProviderId(uidValidity: string, uid: number): string {
   return `${IMAP_SOURCE}:${uidValidity}:${uid}`;
 }
+
+/** Gmail writes its sender checks under this name, above what a mail arrived with. */
+export const GMAIL_AUTHSERV_ID = 'mx.google.com';
 
 /** Why the admins are told: reading has failed for a while, a sign-in ended, or a person must decide. */
 export type MailboxAlert = 'failing' | 'signed-out' | MailboxPause;
@@ -211,7 +218,11 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
       const which = testMailOf(Buffer.concat([header, Buffer.from('\r\n')]), test.hash);
       if (which === null) continue;
       uids.add(uid);
-      if (which === 'plain' && test.plainAt === null) fields.testPlainAt = at;
+      if (which === 'plain' && test.plainAt === null) {
+        fields.testPlainAt = at;
+        const whole = (await session.fetchHeaders([uid])).get(uid);
+        if (whole !== undefined) fields.senderCheck = { ...senderCheckOf(headerLines(mailHeadOf(Buffer.concat([whole, Buffer.from('\r\n\r\n')])))), at };
+      }
       if (which === 'plus' && test.plusAt === null) fields.testPlusAt = at;
     }
     if ((fields.testPlusAt ?? test.plusAt) !== null) fields.plusAddressing = 'yes';
@@ -370,11 +381,17 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
     /**
      * The mail channel's `imap` source. `addresses` lists the connected mailboxes' own addresses, lower-cased, for a
      * reader that leaves this server's own addresses out of a mail's people; a channel that does not ask ignores it.
-     * No trust rule: a mailbox's own server's verdict is not believed until its name is known, so its mail reads as unknown.
+     * Its trust rule is the name the mailbox's server writes its sender checks under, once a test mail showed it.
+     * Until then (and for a mailbox gone) none: its mail reads as unknown.
      */
     source(): MailSource {
       const source = {
         name: IMAP_SOURCE,
+        trustRule: async (account: string): Promise<MailTrustRule> => {
+          const mailbox = await deps.store.byAccount(account);
+          const check = mailbox?.kind === 'imap' ? mailbox.senderCheck : null;
+          return check?.state === 'found' && check.server !== null ? { kind: 'authentication-results', authservIds: [check.server] } : { kind: 'none' };
+        },
         connected: async () => deps.allowed() && (await deps.store.list()).some((one) => one.paused === null && one.kind === 'imap'),
         poll: (accept: InboundAccept) => pollAll(accept),
         addresses: async (): Promise<string[]> => [...new Set((await deps.store.list()).map((one) => one.address.toLowerCase()))],
@@ -382,7 +399,11 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
       return source;
     },
 
-    /** The `graph` and `gmail` sources: Microsoft and Google mailboxes, read through their APIs. */
+    /**
+     * The `graph` and `gmail` sources: Microsoft and Google mailboxes, read through their APIs. Their trust rules
+     * are the provider's own checks: Microsoft 365's on mail Exchange stamped as from outside, Gmail's under
+     * {@link GMAIL_AUTHSERV_ID} (`reader/trust.ts`).
+     */
     apiSources(): MailSource[] {
       return (
         [
@@ -392,6 +413,10 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
       ).map(([name, kind]) => ({
         name,
         connected: async () => deps.api !== undefined && deps.allowed() && (await deps.store.list()).some((one) => one.paused === null && one.kind === kind),
+        trustRule: async (account: string): Promise<MailTrustRule> => {
+          if ((await deps.store.byAccount(account))?.kind !== kind) return { kind: 'none' };
+          return kind === 'microsoft' ? { kind: 'microsoft-365' } : { kind: 'authentication-results', authservIds: [GMAIL_AUTHSERV_ID] };
+        },
         poll: async (accept: InboundAccept) => {
           // Ended sign-ins are cleared a minute at a time; never in a test's way.
           await deps.api?.sweep?.().catch(() => undefined);

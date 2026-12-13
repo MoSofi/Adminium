@@ -156,3 +156,36 @@ again for a while.
 
 To go back to a password, choose **Use a mail server and password instead**
 and save the mail server. The sign-in is then forgotten.
+
+## Sender checks
+
+Anyone can type any address into the From line of a mail. The mail server that
+receives a mail can check it against the sender domain's DMARC record and
+writes what it found into an `Authentication-Results` header. A sender can
+write that same header into their own mail, so Adminium believes it only under
+the name of the server that received this mailbox's mail. A mail is then:
+
+- **confirmed**, when that server's DMARC check passed for the From domain;
+- **not confirmed**, when it failed, or the From cannot be read as exactly one
+  address;
+- **not known**, for anything else: no check, no DMARC record, a second copy
+  of the header under the same name, or a mailbox whose server is not known.
+
+What the app that reads the mailbox does with each is up to that app. A
+mailbox's page shows whose checks apply under **Sender checks**:
+
+- **Mailbox login (IMAP)** — learnt from **Send a test**. That test mail left
+  this server with no such header, so the topmost one it arrives with is the
+  mailbox server's own. Until a test has arrived, no sender is confirmed. A
+  server that adds no check, or no DMARC verdict, confirms no sender either.
+  Pointing the mailbox at another server forgets the name; send a test again.
+- **Sign in with Google** — Gmail's own checks, written as `mx.google.com`.
+- **Sign in with Microsoft** — Microsoft 365's own checks. Microsoft writes
+  them with no server name, so they are believed only on mail that Exchange
+  marked as coming from outside your organisation
+  (`X-MS-Exchange-Organization-AuthAs: Anonymous`). Exchange removes that
+  header from any mail that arrives with it. Mail from inside your
+  organisation is not known.
+
+A mailbox at Microsoft 365 read over IMAP has no server name to learn, so its
+senders are not confirmed; sign in with Microsoft instead.

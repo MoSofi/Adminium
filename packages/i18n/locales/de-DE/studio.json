@@ -9010,6 +9010,16 @@
       "replace": "Ersetzen",
       "sealed": "Verschlüsselt auf diesem Server gespeichert. Das Geheimnis wird nie wieder angezeigt.",
       "save": "Speichern und weiter"
+    },
+    "senderCheck": {
+      "label": "Absenderprüfung",
+      "unknown": "Noch nicht bekannt. Senden Sie einen Test, um es herauszufinden.",
+      "found": "Durchgeführt von {server}",
+      "none": "Dieser Mailserver fügt keine hinzu, daher werden Absender nicht bestätigt.",
+      "noDmarc": "Dieser Mailserver liefert kein DMARC-Ergebnis, daher werden Absender nicht bestätigt.",
+      "unclear": "Der letzte Test war nicht eindeutig, daher werden Absender nicht bestätigt.",
+      "microsoft": "Durchgeführt von Microsoft 365, für E-Mails von außerhalb Ihrer Organisation",
+      "google": "Durchgeführt von Gmail"
     }
   }
 }

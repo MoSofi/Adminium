@@ -52,6 +52,7 @@ const mailbox = (over: Partial<Mailbox> = {}): Mailbox => ({
   heldBack: null,
   plusAddressing: 'unknown',
   test: null,
+  senderCheck: null,
   baselineAt: AT,
   createdAt: AT,
   ...over,
@@ -296,6 +297,17 @@ describe('one mailbox', () => {
     await user.click(document.querySelector('[data-part="start-from-now"]') as HTMLButtonElement);
     await waitFor(() => expect(writes().map((call) => `${call.method} ${call.url}`)).toEqual(['POST /api/v1/mailboxes/mbx_1/start-from-now']));
     expect(writes()[0]!.body).toEqual({ revision: 1 });
+  });
+
+  it.each([
+    ['before a test', {}, 'Not known yet. Send a test to find out.'],
+    ['the server a test found', { senderCheck: { state: 'found', server: 'mx.mailbox.example', at: AT } }, 'Done by mx.mailbox.example'],
+    ['a server with no DMARC verdict', { senderCheck: { state: 'no-dmarc', server: null, at: AT } }, 'This mail server gives no DMARC verdict, so senders are not confirmed.'],
+    ['Microsoft 365', { way: 'microsoft', senderCheck: { state: 'provider', server: null, at: null } }, 'Done by Microsoft 365, for mail from outside your organisation'],
+  ] as const)('says whose sender checks its mail is judged by: %s', async (_case, over, words) => {
+    mount({ mailboxId: 'mbx_1', list: listOf({ mailboxes: [mailbox()] }), day: day(over as Partial<Mailbox>) });
+    expect(await screen.findByText('Sender checks')).toBeTruthy();
+    expect(screen.getByText(words)).toBeTruthy();
   });
 
   it('does not offer to bring in more than a read takes', async () => {
