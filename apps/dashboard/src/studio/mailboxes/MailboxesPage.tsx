@@ -12,7 +12,7 @@
  * a mailbox's password is a server-wide secret. Anyone else reads who may.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Activity, AppWindow, ArrowDownToLine, ArrowRight, Lock, MailPlus, MailWarning, Send, Server, Trash2 } from 'lucide-react';
+import { Activity, AppWindow, ArrowDownToLine, ArrowRight, Lock, LogIn, MailPlus, MailWarning, Send, Server, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, Button, Card, IconTile, StatusPill } from '@adminium/ui';
 
@@ -20,10 +20,10 @@ import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
-import { readerName, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
+import { changeDialog, readerName, SignInReturn, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
 import { MailboxDetail } from './MailboxDetail.js';
 import { mailboxesQuery, type Mailbox, type MailboxesList } from './mailboxesApi.js';
-import { failureTitle, healthWords, wayName, wayReason, when } from './mailboxWords.js';
+import { failureTitle, healthWords, wayName, wayReason, wayWho, when } from './mailboxWords.js';
 
 function InOutNote({ onOpenEmailSettings }: { onOpenEmailSettings: () => void }): ReactNode {
   return (
@@ -56,7 +56,11 @@ function MailboxCard({ mailbox, list, onOpen, actions }: { mailbox: Mailbox; lis
         <IconTile tone="accent" size="md" icon={<Server />} />
         <div className="min-w-0 flex-1 basis-52">
           <h3 className="break-all font-mono text-[14px] font-semibold text-fg [unicode-bidi:isolate]">{mailbox.address}</h3>
-          <p className="mt-0.5 text-caption text-fg-muted">{t('studio:mailboxes.way.imapLong', 'Mailbox login (IMAP)')}</p>
+          <p className="mt-0.5 text-caption text-fg-muted">
+            {mailbox.way === 'imap'
+              ? t('studio:mailboxes.way.imapLong', 'Mailbox login (IMAP)')
+              : t('studio:mailboxes.way.signedInAs', '{way} · signed in as {who}', { way: wayName(mailbox.way), who: mailbox.username })}
+          </p>
         </div>
         <StatusPill status={mailbox.health} tone={health.tone}>
           {health.label}
@@ -76,6 +80,12 @@ function MailboxCard({ mailbox, list, onOpen, actions }: { mailbox: Mailbox; lis
         </p>
       )}
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+        {mailbox.error?.code === 'signed-out' ? (
+          <Button size="sm" className="max-sm:min-h-11" onClick={() => actions.setDialog(changeDialog(mailbox))} data-part="sign-in-again">
+            <LogIn aria-hidden className="size-4" />
+            {t('studio:mailboxes.action.signInAgain', 'Sign in again')}
+          </Button>
+        ) : null}
         {mailbox.reader === null ? (
           <Button size="sm" className="max-sm:min-h-11" onClick={() => actions.setDialog({ kind: 'reader', mailbox })}>
             <AppWindow aria-hidden className="size-4" />
@@ -124,7 +134,9 @@ function Stopped({ mailboxes, onOpen }: { mailboxes: readonly Mailbox[]; onOpen:
       data-part="mailbox-stopped"
       title={t('studio:mailboxes.stopped.title', '{address} stopped receiving mail', { address: mailbox.address })}
       body={
-        mailbox.paused === null
+        mailbox.paused === null && mailbox.error?.code === 'signed-out'
+          ? t('studio:mailboxes.stopped.signedOut', 'The sign-in of {account}, which Adminium reads it with, has ended. Nothing is lost: mail waits in the mailbox. Sign in again as {account}.', { account: mailbox.username })
+          : mailbox.paused === null
           ? t('studio:mailboxes.stopped.failing', 'Adminium cannot read it: {why}. Nothing is lost: mail waits in the mailbox until it can be read again.', {
               why: mailbox.error === null ? '' : failureTitle(mailbox.error.code),
             })
@@ -194,6 +206,7 @@ function MailboxList({ onOpenMailbox, onOpenEmailSettings }: MailboxesPageProps)
 
       {off?.reason == null ? null : <Alert tone="info" data-part="mailboxes-off" title={t('studio:mailboxes.off', 'Mailboxes are off on this server.')} body={wayReason(off.reason)} />}
       {actions.notice === null ? null : <Alert tone={actions.notice.tone} role={actions.notice.tone === 'danger' ? 'alert' : 'status'} title={actions.notice.text} />}
+      <SignInReturn />
       <Stopped mailboxes={list.mailboxes} onOpen={onOpenMailbox} />
 
       {list.mailboxes.length === 0 ? (
@@ -215,11 +228,11 @@ function MailboxList({ onOpenMailbox, onOpenEmailSettings }: MailboxesPageProps)
                 type="button"
                 data-part={`way-${one.way}`}
                 disabled={!one.available}
-                onClick={() => actions.setDialog({ kind: 'connect' })}
+                onClick={() => actions.setDialog(one.way === 'microsoft' || one.way === 'google' ? { kind: 'sign-in', provider: one.way, mailbox: null } : { kind: 'connect' })}
                 className="flex min-h-11 flex-col items-start gap-1.5 rounded-lg border border-border bg-surface-2 p-4 text-start transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
               >
                 <span className="text-body-sm font-extrabold text-fg">{wayName(one.way)}</span>
-                <span className="text-caption text-fg-muted">{one.available || one.reason === null ? t('studio:mailboxes.empty.imap', 'Any mailbox with IMAP: an address and its password.') : wayReason(one.reason)}</span>
+                <span className="text-caption text-fg-muted">{one.available || one.reason === null ? (one.way === 'imap' ? t('studio:mailboxes.empty.imap', 'Any mailbox with IMAP: an address and its password.') : wayWho(one.way)) : wayReason(one.reason)}</span>
               </button>
             ))}
           </div>

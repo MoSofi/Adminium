@@ -8,7 +8,7 @@
  * sender. The mail belongs to the app that reads it, not to this page.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppWindow, ArrowLeft, ChartColumn, MailWarning, Pencil, Send, Trash2 } from 'lucide-react';
+import { AppWindow, ArrowLeft, ChartColumn, LogIn, MailWarning, Pencil, Send, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, Card, CardBody, CardHeader, StatusPill } from '@adminium/ui';
 
@@ -17,8 +17,8 @@ import { t } from '../../i18n/t.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { bringInMailbox, mailboxDayQuery, mailboxesQuery, startMailboxFromNow, type Mailbox, type MailboxEvent, type MailboxHour } from './mailboxesApi.js';
-import { readerName, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
-import { failureTitle, healthWords, hourOf, when } from './mailboxWords.js';
+import { changeDialog, readerName, SignInReturn, testLine, useMailboxActions, type MailboxesPageProps } from './mailboxActions.js';
+import { failureAdvice, failureTitle, healthWords, hourOf, wayName, when } from './mailboxWords.js';
 
 /** The most a "bring it in" reads in one go: more waits for the next read. */
 const BRING_IN_MAX = 500;
@@ -192,10 +192,20 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
     void actions.refresh();
   };
   const test = testLine(mailbox);
+  const signsIn = mailbox.way === 'microsoft' || mailbox.way === 'google';
   const facts: { key: string; label: string; value: string; mono?: boolean }[] = [
-    { key: 'server', label: t('studio:mailboxes.fact.server', 'Incoming server'), value: `${mailbox.host}:${mailbox.port}`, mono: true },
-    { key: 'user', label: t('studio:mailboxes.fact.username', 'Sign-in name'), value: mailbox.username, mono: true },
-    { key: 'password', label: t('studio:mailboxes.fact.password', 'Password'), value: t('studio:mailboxes.fact.passwordSaved', 'Saved, never shown') },
+    ...(signsIn
+      ? [
+          { key: 'way', label: t('studio:mailboxes.fact.way', 'Connected with'), value: wayName(mailbox.way) },
+          { key: 'user', label: t('studio:mailboxes.fact.signedInAs', 'Signed in as'), value: mailbox.username, mono: true },
+          ...(mailbox.shared ? [{ key: 'shared', label: t('studio:mailboxes.fact.shared', 'Mailbox'), value: t('studio:mailboxes.fact.sharedValue', 'Shared, read with this sign-in') }] : []),
+          ...(mailbox.signInEndsAt === null ? [] : [{ key: 'ends', label: t('studio:mailboxes.fact.signInEnds', 'Sign-in ends'), value: when(mailbox.signInEndsAt), mono: true }]),
+        ]
+      : [
+          { key: 'server', label: t('studio:mailboxes.fact.server', 'Incoming server'), value: `${mailbox.host}:${mailbox.port}`, mono: true },
+          { key: 'user', label: t('studio:mailboxes.fact.username', 'Sign-in name'), value: mailbox.username, mono: true },
+          { key: 'password', label: t('studio:mailboxes.fact.password', 'Password'), value: t('studio:mailboxes.fact.passwordSaved', 'Saved, never shown') },
+        ]),
     { key: 'reader', label: t('studio:mailboxes.fact.reader', 'Read by'), value: readerName(list.data, mailbox.reader) },
     { key: 'since', label: t('studio:mailboxes.fact.since', 'Mail read since'), value: when(mailbox.baselineAt), mono: true },
     { key: 'checked', label: t('studio:mailboxes.fact.checked', 'Last checked'), value: mailbox.checkedAt === null ? t('studio:mailboxes.fact.never', 'Not yet') : when(mailbox.checkedAt), mono: mailbox.checkedAt !== null },
@@ -212,6 +222,7 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
         </StatusPill>
       </div>
 
+      <SignInReturn />
       {actions.notice === null ? null : <Alert tone={actions.notice.tone} role={actions.notice.tone === 'danger' ? 'alert' : 'status'} title={actions.notice.text} />}
       {mailbox.paused === null ? null : <Paused mailbox={mailbox} onDone={refresh} />}
       {mailbox.paused === null && mailbox.error !== null ? (
@@ -222,11 +233,18 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
           body={
             <>
               {mailbox.failingSince === null ? null : t('studio:mailboxes.failingSince', 'Since {at}. Mail waits in the mailbox until it can be read again.', { at: when(mailbox.failingSince) })}
+              {signsIn ? <span className="mt-1 block">{failureAdvice({ code: mailbox.error.code === 'numbering-changed' ? 'provider-error' : mailbox.error.code }, 'own').join(' ')}</span> : null}
               {mailbox.error.detail === null ? null : (
                 <pre dir="ltr" className="mt-2 whitespace-pre-wrap break-all rounded bg-surface p-2 font-mono text-caption text-fg">
                   {mailbox.error.detail}
                 </pre>
               )}
+              {signsIn && (mailbox.error.code === 'signed-out' || mailbox.error.code === 'no-access') ? (
+                <Button size="sm" className="mt-2" onClick={() => actions.setDialog(changeDialog(mailbox))} data-part="sign-in-again">
+                  <LogIn aria-hidden className="size-4" />
+                  {t('studio:mailboxes.signIn.againButton', 'Sign in again as {who}', { who: mailbox.username })}
+                </Button>
+              ) : null}
             </>
           }
         />
@@ -258,9 +276,9 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
             </p>
           )}
           <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-            <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => actions.setDialog({ kind: 'change', mailbox })} data-part="change-connection">
-              <Pencil aria-hidden className="size-4" />
-              {t('studio:mailboxes.action.change', 'Change connection')}
+            <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => actions.setDialog(changeDialog(mailbox))} data-part="change-connection">
+              {signsIn ? <LogIn aria-hidden className="size-4" /> : <Pencil aria-hidden className="size-4" />}
+              {signsIn ? t('studio:mailboxes.action.signInAgain', 'Sign in again') : t('studio:mailboxes.action.change', 'Change connection')}
             </Button>
             <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => actions.setDialog({ kind: 'reader', mailbox })}>
               <AppWindow aria-hidden className="size-4" />
