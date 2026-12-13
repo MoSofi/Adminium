@@ -185,6 +185,7 @@ export default defineConfig({
               items: [
                 { label: 'Email templates', link: '/guides/email/' },
                 { label: 'Campaigns', link: '/guides/email/campaigns/' },
+                { label: 'Mailboxes', link: '/guides/email/mailboxes/' },
               ],
             },
             {

@@ -1,0 +1,121 @@
+---
+title: Mailboxes
+description: Let Adminium read a mailbox, over IMAP or by signing in with Microsoft or Google through an app you register yourself. Read only, from the moment it is connected.
+---
+
+A **mailbox** is an address whose incoming mail Adminium reads and hands to
+one app, such as a help desk. Connect one under **Settings → Mailboxes**.
+Reading is read only: nothing in the mailbox is moved, marked or deleted.
+Mail is read from the moment the mailbox is connected; what is already in
+it stays there.
+
+There are three ways in:
+
+- **Mailbox login (IMAP)** — any mailbox with IMAP, with its address and a
+  password or app password. Works everywhere, the desktop app included.
+- **Sign in with Microsoft** — Microsoft 365 and Outlook.com, with no
+  password stored.
+- **Sign in with Google** — Google Workspace. A personal Gmail account is
+  simpler over Mailbox login with an app password.
+
+Adminium checks every mailbox once a minute. A mailbox never reads more than
+500 messages in one check; the rest come in the next minute.
+
+## Signing in with Microsoft or Google
+
+Signing in goes through **an app you register in your own Microsoft tenant
+or Google Cloud project**. You do it once, and every mailbox of that kind can
+use it. Adminium the company hosts nothing for it and never sees your mail:
+the sign-in goes from your server to Microsoft or Google and back.
+
+### The return address
+
+Microsoft and Google send you back to your server after you sign in, to:
+
+```
+https://<your server>/api/v1/mailboxes/sign-in/callback
+```
+
+The **Sign in with …** dialog shows the exact address to paste, built from
+the server's public address (**Settings → General**). It works only when that
+address is:
+
+- `https` on a name, like `https://admin.example.com`, or
+- this computer: `http://localhost:<port>` or `http://127.0.0.1:<port>`.
+
+Plain `http` on a name, or a raw IP address, is refused by both. Google also
+refuses a name only your network knows (no dot, or ending in `.local`,
+`.lan`, `.internal` or `.home.arpa`). The dialog says which applies and stops
+before you register anything.
+
+### Registering a Microsoft app
+
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com), open
+   **App registrations** and choose **New registration**.
+2. Give it a name you will recognise; people see it when they sign in.
+3. **Supported account types**:
+   - for Microsoft 365, *Accounts in this organizational directory only*;
+   - for an Outlook.com or Hotmail mailbox, *Personal Microsoft accounts only*.
+4. **Redirect URI**: choose **Web** and paste the return address exactly.
+5. Under **API permissions**, add these Microsoft Graph *delegated*
+   permissions: `Mail.Read`, `offline_access`, `User.Read`. Add
+   `Mail.Read.Shared` too if you will read a shared mailbox.
+6. Under **Certificates & secrets**, create a client secret and copy its
+   **Value** (not the Secret ID). Microsoft shows it once. Note when it
+   ends: paste a new one in Adminium before then, or reading stops.
+
+In Adminium, choose *Work or school* or *Personal*, and paste the
+**Application (client) ID**, for work also the **Directory (tenant) ID**
+(both on the app's Overview page), and the secret. The secret is saved
+encrypted and never shown again; the dialog offers **Replace** instead.
+
+### Registering a Google app
+
+1. In [Google Cloud console](https://console.cloud.google.com), create a
+   project.
+2. Under **APIs & Services**, enable the **Gmail API**.
+3. Open **Google Auth platform** and set up the consent screen. For
+   **Audience**:
+   - **Internal** — only people in your Google Workspace organisation. No
+     Google review is needed, and sign-ins last.
+   - **External** — any Google account. While the app's publishing status is
+     *Testing*, Google ends every sign-in after **7 days**, and Adminium says
+     when. Reading mail with an external app in production needs Google's
+     review.
+4. Under **Data access**, add the scope
+   `https://www.googleapis.com/auth/gmail.readonly`.
+5. Under **Clients**, create an OAuth client of type **Web application** and
+   add the return address as an authorized redirect URI.
+6. Paste the **Client ID** and **Client secret** into Adminium.
+
+### Signing in
+
+Type the mailbox's address and choose **Sign in with Microsoft** or **Sign in
+with Google**. The provider's page opens in a new tab (in the desktop app, in
+your browser); sign in and accept. The dialog updates by itself.
+
+The account you sign in as must be the address you typed. Signing in as
+someone else connects nothing and says so.
+
+**A shared mailbox (Microsoft 365).** Choose *A shared mailbox* before signing
+in, and sign in as yourself. You need *Full Access* to that mailbox in
+Exchange. Adminium reads it with your sign-in, so it stops if you leave or
+lose that access: someone else can sign in again later.
+
+What Adminium asks for is read only: `Mail.Read` (or `Mail.Read.Shared` for
+a shared mailbox), `offline_access` to keep the access, and `User.Read` to
+know who signed in; with Google, `gmail.readonly`. It cannot send, move or
+delete anything with it. Only the inbox is read.
+
+### When a sign-in ends
+
+A sign-in ends when the password changes, an admin revokes it, the client
+secret expires, or Google's 7 days pass. Adminium tells the people who
+manage settings at once, naming the account. Nothing is lost: mail waits in
+the mailbox. Open the mailbox and choose **Sign in again**, as the same
+account; another account is another mailbox.
+
+If the provider forgets where reading stood (it does after a long pause),
+Adminium reads the inbox again from an hour before the last mail it read,
+and stores nothing twice. When more than 500 messages would come in that way,
+it stops and asks someone to bring them in or start from now.
