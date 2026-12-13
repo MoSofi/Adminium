@@ -16,7 +16,9 @@
  * its day. One address past its day of bytes, and a full pool, are refused;
  * a full forms pool never stops a column. A 100 MB file streams to disk.
  * A customer's SVG logo is kept only as the cleaner writes it, refused when it
- * is more than a drawing, and handed back as a download.
+ * is more than a drawing, and handed back as a download. A file that came with
+ * a received mail is served once a row has it: a checked picture shown, a PDF
+ * only as bytes to save.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,10 +33,13 @@ import { cleanSvg } from '../src/files/svg.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { createColumnUploads, HOLD_RECOVER_MS } from '../src/public-uploads/columns.js';
+import { createMailFiles } from '../src/email/inbound/index.js';
+import { recordOf } from '../src/files/row-naming.js';
 import { purgeRowFiles, rowFileIds } from '../src/privacy/erase-meta.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { createTestFileStore } from './helpers/file-store.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { mailWith, takeMail } from './mail-files.helpers.js';
 import { png } from './picture-images.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
@@ -255,6 +260,64 @@ describe.each(LEGS)("a guest's file into an app's file column — %s", (dialect,
     const staff = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${String(made['brief'])}/content?inline=true`, headers: { cookie } });
     expect(staff.statusCode, staff.body).toBe(200);
     expect(staff.headers['content-disposition']).toMatch(/^attachment/);
+  });
+
+  it.skipIf(!available)("serves a received mail's files once a row has them: a checked picture shown, a PDF only as bytes to save, nothing before", async () => {
+    // The mail files store over the server's own disk, as the server keeps them.
+    const mailFiles = createMailFiles({ meta: h.meta, storage: createTestFileStore({ dataDir, meta: h.meta }) });
+    const { taken } = await takeMail(
+      mailFiles,
+      mailWith([
+        { name: 'invoice.pdf', type: 'application/pdf', bytes: pdf(2 * KB) },
+        { name: 'logo.png', type: 'image/png', bytes: png({ fill: 90 }).bytes },
+        { name: 'spare.pdf', type: 'application/pdf', bytes: pdf(3 * KB) },
+      ]),
+      'ine_mail_door',
+    );
+    const [invoice, logo, spare] = taken.files.map((file) => file.fileId!);
+    // Waiting: nobody's, so staff can neither read nor open it, and a lookup names nothing.
+    expect((await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${spare!}`, headers: { cookie } })).statusCode).toBe(404);
+    expect((await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${spare!}/content`, headers: { cookie } })).statusCode).toBe(404);
+    const looked = await served.composed.app.inject({ method: 'POST', url: '/api/v1/files/resolve', headers: { cookie }, payload: { refs: [spare!] } });
+    expect(looked.statusCode, looked.body).toBe(200);
+    expect((looked.json() as { data: Record<string, unknown> }).data[spare!]).toBeNull();
+
+    // Ada's order names the invoice, her own row the logo: each adopted as that row's.
+    const adaRow = (await rows('clients')).find((row) => row['email'] === 'ada@example.com')!;
+    await h.rows(`insert into ${h.real('orders')} (client_id, note, brief) values (${String(adaRow['id'])}, 'From a mail', '${invoice!}')`);
+    const orderRow = (await rows('orders')).at(-1)!;
+    await h.rows(`update ${h.real('clients')} set logo = '${logo!}' where id = ${String(adaRow['id'])}`);
+    const writer = await writerFor(h);
+    const tables = { orders: writer.targetOf('orders').table, clients: writer.targetOf('clients').table };
+    const owner = (table: 'orders' | 'clients', column: string) => ({ connectionId: h.connectionId, table: tables[table].id, column });
+    const forOrder = (await mailFiles.hold({ eventId: 'ine_mail_door', owner: owner('orders', 'brief'), fileIds: [invoice!] }))!;
+    await forOrder.adopt([{ fileId: invoice!, record: recordOf(h.connectionId, tables.orders, orderRow) }]);
+    const forClient = (await mailFiles.hold({ eventId: 'ine_mail_door', owner: owner('clients', 'logo'), fileIds: [logo!] }))!;
+    await forClient.adopt([{ fileId: logo!, record: recordOf(h.connectionId, tables.clients, adaRow) }]);
+
+    // The PDF: bare bytes to save, for staff even when asked to open it, and for Ada.
+    const staffPdf = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${invoice!}/content?inline=true`, headers: { cookie } });
+    expect(staffPdf.statusCode, staffPdf.body).toBe(200);
+    expect(staffPdf.headers['content-type']).toBe('application/octet-stream');
+    expect(staffPdf.headers['content-disposition']).toMatch(/^attachment; filename="invoice\.pdf"/);
+    expect(staffPdf.headers['content-security-policy']).toBe('sandbox');
+    expect(staffPdf.rawPayload.equals(pdf(2 * KB))).toBe(true);
+    const ownPdf = await served.get(`/files/${ref.ordersRead()}/${String(orderRow['id'])}/brief`, ada);
+    expect(ownPdf.statusCode, ownPdf.body).toBe(200);
+    expect(ownPdf.headers['content-type']).toBe('application/octet-stream');
+    expect(ownPdf.headers['content-disposition']).toMatch(/^attachment;/);
+    // The checked picture: shown, to both.
+    const staffLogo = await served.composed.app.inject({ method: 'GET', url: `/api/v1/files/${logo!}/content?inline=true`, headers: { cookie } });
+    expect(staffLogo.headers['content-type']).toBe('image/png');
+    expect(staffLogo.headers['content-disposition']).toMatch(/^inline;/);
+    expect(staffLogo.rawPayload.equals(png({ fill: 90 }).clean)).toBe(true);
+    const ownLogo = await served.get(`/files/${ref.clients()}/${String(adaRow['id'])}/logo`, ada);
+    expect(ownLogo.statusCode, ownLogo.body).toBe(200);
+    expect(ownLogo.headers['content-type']).toBe('image/png');
+    // Ben reaches neither.
+    expect((await served.get(`/files/${ref.clients()}/${String(adaRow['id'])}/logo`, ben)).statusCode).toBe(404);
+    // A file from a mail is changed and copied through its row alone.
+    expect((await served.composed.app.inject({ method: 'POST', url: `/api/v1/files/${invoice!}/copy`, headers: { cookie }, payload: { connectionId: h.connectionId, table: tables.orders.id, column: 'brief' } })).statusCode).toBe(404);
   });
 
   it.skipIf(!available)("never lets another column, another table, a raw file id or an expired upload be named", async () => {

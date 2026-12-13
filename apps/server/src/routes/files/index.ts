@@ -39,6 +39,7 @@ import type { Readable } from 'node:stream';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  MAIL_FILE_KIND,
   SHIPPING_LABEL_FILE_KIND,
   destinationsRepo,
   filesRepo,
@@ -117,6 +118,15 @@ const INLINE_SAFE: ReadonlySet<string> = new Set([
 ]);
 
 export interface FilesRoutesDeps {
+  /**
+   * How a file that came with a received mail is served
+   * (`email/inbound/attachments`): `preview` (shown on a page, a checked
+   * picture), `download` (every other file, never rendered whatever its
+   * type), or null while no app row has made it its own (not served). Only
+   * read and opened here: it is changed through its row. Absent: such files
+   * are not served here.
+   */
+  mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
   /** A trial's per-file upload limit (`ADMINIUM_TRIAL_UPLOAD_MAX_MB`): no upload is larger, whatever the settings say. */
   uploadMaxBytes?: number | null | undefined;
   meta: MetaDb;
@@ -320,6 +330,21 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
     const file = await files.findById(id);
     if (file === null || !SERVED_KINDS.has(file.kind)) throw new NotFoundError(`File ${id} not found.`);
     return file;
+  }
+
+  /**
+   * Load a file to read or open: a served-kind file, or a mail's file an app
+   * row has made its own (with how it is served). Everything else 404s, a
+   * mail's file no row has taken included.
+   */
+  async function loadToRead(id: string): Promise<{ file: StoredFile; mail: 'preview' | 'download' | null }> {
+    const file = await files.findById(id);
+    if (file !== null && file.kind === MAIL_FILE_KIND && deps.mailFileServed !== undefined) {
+      const served = await deps.mailFileServed(file.id);
+      if (served !== null) return { file, mail: served };
+    }
+    if (file === null || !SERVED_KINDS.has(file.kind)) throw new NotFoundError(`File ${id} not found.`);
+    return { file, mail: null };
   }
 
   /**
@@ -935,7 +960,7 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       '/files/:id',
       { schema: { params: fileIdParams, response: { 200: filesGetReply } } },
       async (request) => {
-        const file = await load(request.params.id);
+        const { file } = await loadToRead(request.params.id);
         if (!(await canRead(request, file))) throw new NotFoundError(`File ${request.params.id} not found.`);
         return { data: toView(file) };
       },
@@ -970,8 +995,10 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
           // Unreadable and absent are deliberately indistinguishable here —
           // "this exists but you cannot see it" is a disclosure a grid has no
           // use for.
+          // A mail's file no row has taken is nobody's yet: not even its name is shown.
+          const waitingMail = file !== null && file.kind === MAIL_FILE_KIND && ((await deps.mailFileServed?.(file.id)) ?? null) === null;
           out[ref] =
-            file === null || file.deletedAt !== null || file.kind === SHIPPING_LABEL_FILE_KIND || !(await canRead(request, file)) ? null : toView(file);
+            file === null || file.deletedAt !== null || file.kind === SHIPPING_LABEL_FILE_KIND || waitingMail || !(await canRead(request, file)) ? null : toView(file);
         }
         return { data: out };
       },
@@ -981,7 +1008,7 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       '/files/:id/content',
       { schema: { params: fileIdParams, querystring: filesContentQuery } },
       async (request, reply) => {
-      const file = await load(request.params.id);
+      const { file, mail } = await loadToRead(request.params.id);
       // Trashed bytes 404: the row is still addressable so it can be
       // restored, but its content is gone as far as every reader is concerned.
       if (file.deletedAt !== null) throw new NotFoundError(`File ${request.params.id} not found.`);
@@ -997,8 +1024,12 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
 
       // SVG is NEVER inline, whatever is asked: it is a document that can
       // carry script, and same-origin inline SVG is a stored-XSS primitive.
+      // A mail's file is a stranger's: only a checked picture is ever shown,
+      // and anything else (a PDF too) goes out as bare bytes to save, so no
+      // browser renders it whatever it is asked to do with it.
+      const download = mail === 'download';
       const inline =
-        request.query.inline === true && file.mime !== 'image/svg+xml' && INLINE_SAFE.has(file.mime);
+        request.query.inline === true && file.mime !== 'image/svg+xml' && INLINE_SAFE.has(file.mime) && (mail === null || mail === 'preview');
       const range = parseRange(request.headers.range, file.sizeBytes);
 
       let opened;
@@ -1012,7 +1043,7 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       }
 
       reply
-        .header('content-type', file.mime)
+        .header('content-type', download ? 'application/octet-stream' : file.mime)
         .header('content-length', String(opened.sizeBytes))
         .header('content-disposition', contentDisposition(inline ? 'inline' : 'attachment', file.filename))
         .header('x-content-type-options', 'nosniff')
@@ -1026,7 +1057,7 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       // An inline response renders in the user's origin, so it is sandboxed
       // even though the allowlist already excludes SVG and HTML — defence in
       // depth for the day a type is added to INLINE_SAFE without this thought.
-      if (inline) reply.header('content-security-policy', 'sandbox');
+      if (inline || mail !== null) reply.header('content-security-policy', 'sandbox');
       if (opened.contentRange !== undefined) {
         reply.status(206).header('content-range', opened.contentRange);
       }

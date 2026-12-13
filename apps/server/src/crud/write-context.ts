@@ -160,7 +160,9 @@ export interface WriteContext {
    * file each became, with the table (by id) and the column it was uploaded
    * for (`public-uploads/columns.ts`). A public write may name these, there
    * and nowhere else. Set by the public routes from the holds they made;
-   * never from anything a writer sent.
+   * never from anything a writer sent. On a desk write, the same for the
+   * files that came with a received mail (`email/inbound/attachments`,
+   * `HeldMailFiles.named`).
    */
   held?: ReadonlyMap<string, { table: string; column: string }> | undefined;
   /**

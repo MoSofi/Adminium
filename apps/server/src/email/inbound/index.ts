@@ -20,3 +20,4 @@ export { createMailErasure, type MailErasure } from './erasure.js';
 export { fromAddressOf, headerLines, mailHeadOf, mailSubject } from './head.js';
 export { mailInboundRoutes, type MailInboundRoutesDeps } from './routes.js';
 export * from './reader/index.js';
+export * from './attachments/index.js';

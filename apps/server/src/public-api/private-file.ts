@@ -19,7 +19,10 @@
  * Only the kinds a page draws as they are open inline: PNG, JPEG, WebP, GIF
  * and PDF. Everything else is a download: SVG (a document that can carry
  * script), TIFF (stored for print, drawn by some browsers and not others), and
- * any kind added later until it is put on the list on purpose.
+ * any kind added later until it is put on the list on purpose. A file that
+ * came with a received mail is a stranger's: unless it is a checked picture
+ * it goes out as bare bytes to save (`download`), a PDF included, so no
+ * browser renders it whatever the page asks of it.
  */
 import type { StoredFile } from '@adminium/meta';
 import { z } from 'zod';
@@ -48,18 +51,24 @@ export function opensInline(mime: string): boolean {
   return INLINE_TYPES.has(mime.toLowerCase().split(';')[0]!.trim());
 }
 
+/** How a file goes out: `download` keeps it from opening, whatever its type. */
+export interface PrivateFileSend {
+  download?: boolean | undefined;
+}
+
 /** A `Content-Disposition` value, the filename quoted and its UTF-8 form alongside. */
-export function dispositionOf(file: Pick<StoredFile, 'filename' | 'mime'>): string {
+export function dispositionOf(file: Pick<StoredFile, 'filename' | 'mime'>, send: PrivateFileSend = {}): string {
   const plain = file.filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `${opensInline(file.mime) ? 'inline' : 'attachment'}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  const inline = send.download !== true && opensInline(file.mime);
+  return `${inline ? 'inline' : 'attachment'}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
 }
 
 /** The headers every private download carries, whatever its type. */
-export function privateFileHeaders(file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'>): Record<string, string> {
+export function privateFileHeaders(file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'>, send: PrivateFileSend = {}): Record<string, string> {
   return {
-    'content-type': file.mime,
+    'content-type': send.download === true ? 'application/octet-stream' : file.mime,
     'content-length': String(file.sizeBytes),
-    'content-disposition': dispositionOf(file),
+    'content-disposition': dispositionOf(file, send),
     'content-security-policy': 'sandbox',
     'x-content-type-options': 'nosniff',
     'cache-control': 'private, max-age=0, must-revalidate',

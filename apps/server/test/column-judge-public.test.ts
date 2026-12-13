@@ -7,7 +7,8 @@
  * another column or table, a staff upload and a binned file are each refused
  * as `file-not-here`; a public write that holds nothing names nothing. A
  * held SVG is one the upload store cleaned: cleaned again, the bytes kept;
- * and so is an SVG a sample's add made (an import).
+ * and so is an SVG a sample's add made (an import). A desk write names a
+ * received mail's files the same way, and only those: never a guest's.
  */
 import { createHash } from 'node:crypto';
 
@@ -50,7 +51,7 @@ for (const engine of META_ENGINES) {
       await handle.destroy();
     });
 
-    const made = async (over: { kind?: 'stranger' | 'upload'; mime?: string; size?: number } = {}) =>
+    const made = async (over: { kind?: 'stranger' | 'upload' | 'mail'; mime?: string; size?: number } = {}) =>
       (await filesRepo(meta).create({ filename: 'a.pdf', mime: over.mime ?? 'application/pdf', sizeBytes: over.size ?? 100, sha256: 'f'.repeat(64), kind: over.kind ?? 'stranger', uploadedBy: null })).id;
 
     const judge = (values: Record<string, unknown>, held?: ReadonlyMap<string, { table: string; column: string }>) =>
@@ -67,6 +68,20 @@ for (const engine of META_ENGINES) {
       // Not held by this write at all, or no holds.
       expect(await judge({ artwork }, new Map())).toEqual({ artwork: { code: 'file-not-here' } });
       expect(await judge({ artwork })).toEqual({ artwork: { code: 'file-not-here' } });
+    });
+
+    it('lets a desk write name the mail files it holds, there only, and a public write none of them', async () => {
+      const mailed = await made({ kind: 'mail' });
+      const guests = await made();
+      const holds = new Map([mailed, guests].map((id) => [id, { table: LINES.id, column: 'artwork' }]));
+      const desk = (values: Record<string, unknown>, held?: ReadonlyMap<string, { table: string; column: string }>) =>
+        createFileColumnJudge({ meta }).judge({ connectionId: 'conn_1', table: LINES, origin: 'desk', actor: { kind: 'system', id: null, label: 'desk' }, values, stored: null, held });
+      expect(await desk({ artwork: mailed }, holds)).toBeNull();
+      expect(await desk({ proof: mailed }, holds)).toEqual({ proof: { code: 'file-not-here' } });
+      expect(await desk({ artwork: mailed })).toEqual({ artwork: { code: 'file-not-here' } });
+      // A guest's upload is no mail's file, and a mail's file is no guest's.
+      expect(await desk({ artwork: guests }, holds)).toEqual({ artwork: { code: 'file-not-here' } });
+      expect(await judge({ artwork: mailed }, holds)).toEqual({ artwork: { code: 'file-not-here' } });
     });
 
     it('takes a held SVG only when its bytes are the cleaner\'s own', async () => {

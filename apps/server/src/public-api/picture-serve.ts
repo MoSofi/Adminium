@@ -15,18 +15,23 @@
  *    (bounded: two at once, one per address), kept, and sent.
  */
 import type { StoredFile } from '@adminium/meta';
-import { SHIPPING_LABEL_FILE_KIND } from '@adminium/meta';
+import { MAIL_FILE_KIND, SHIPPING_LABEL_FILE_KIND } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { FileStore } from '../files/store.js';
 import { isPictureMime, matchesTag, pictureHeaders, PICTURE_MAX_BYTES, readCapped, type PictureCache, type PictureMime } from './picture.js';
 import type { PictureStore } from './picture-store.js';
 
-/** Whether a file is one a row's picture may show: live, attached to exactly this row, a picture by its bytes. */
+/**
+ * Whether a file is one a row's picture may show: live, attached to exactly
+ * this row, a picture by its bytes. Never a file that came with a received
+ * mail: a stranger's file is not shown to every visitor.
+ */
 export function pictureFileFits(file: StoredFile | null, at: { connectionId: string; tableId: string; entityId: string }): file is StoredFile {
   return (
     file !== null &&
     file.kind !== SHIPPING_LABEL_FILE_KIND &&
+    file.kind !== MAIL_FILE_KIND &&
     file.deletedAt === null &&
     file.entityConnectionId === at.connectionId &&
     file.entityTable === at.tableId &&

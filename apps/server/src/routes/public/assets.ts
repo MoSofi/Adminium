@@ -24,7 +24,7 @@
  * count is touched. Counted as pictures are, per address and per key.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { SHIPPING_LABEL_FILE_KIND, filesRepo, publicKeysRepo, type DsnCrypto, type MetaDb } from '@adminium/meta';
+import { MAIL_FILE_KIND, SHIPPING_LABEL_FILE_KIND, filesRepo, publicKeysRepo, type DsnCrypto, type MetaDb } from '@adminium/meta';
 import { PUBLIC_ASSET_MAX_BYTES } from '@adminium/manifest';
 import { z } from 'zod';
 
@@ -203,12 +203,13 @@ export function registerAssets(app: FastifyInstance, deps: AssetDeps): void {
       return none();
     }
     if (!fileIdsIn(value).includes(fileId)) return none();
-    // The file as it stands now: gone, moved, not an asset by its bytes, or over its kind's cap — nothing.
+    // The file as it stands now: gone, moved, not an asset by its bytes, or over its kind's cap — nothing. A received mail's file never loads for visitors.
     const file = await filesRepo(deps.meta).findById(fileId);
     const kind = file === null ? null : assetKindOf(file.mime);
     if (
       file === null ||
       file.kind === SHIPPING_LABEL_FILE_KIND ||
+      file.kind === MAIL_FILE_KIND ||
       kind === null ||
       file.deletedAt !== null ||
       file.entityConnectionId !== key.connectionId ||

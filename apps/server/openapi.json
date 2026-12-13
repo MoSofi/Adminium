@@ -124113,7 +124113,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -124256,7 +124257,8 @@
                 "package",
                 "stranger",
                 "landing",
-                "ship-label"
+                "ship-label",
+                "mail"
               ]
             },
             "in": "query",
@@ -124448,7 +124450,8 @@
                               "package",
                               "stranger",
                               "landing",
-                              "ship-label"
+                              "ship-label",
+                              "mail"
                             ]
                           },
                           "destinationId": {
@@ -124639,7 +124642,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -124859,7 +124863,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -125029,7 +125034,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -125179,7 +125185,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -125351,7 +125358,8 @@
                                   "package",
                                   "stranger",
                                   "landing",
-                                  "ship-label"
+                                  "ship-label",
+                                  "mail"
                                 ]
                               },
                               "destinationId": {
@@ -125568,7 +125576,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -125720,7 +125729,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {
@@ -125872,7 +125882,8 @@
                             "package",
                             "stranger",
                             "landing",
-                            "ship-label"
+                            "ship-label",
+                            "mail"
                           ]
                         },
                         "destinationId": {

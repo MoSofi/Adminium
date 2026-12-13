@@ -129,7 +129,7 @@ import {
   type AddOnRuntimeState,
 } from './add-ons/runtime.js';
 import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
-import { createMailErasure, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope } from './email/inbound/index.js';
+import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
@@ -145,6 +145,7 @@ import { createFormsFiles, formsTablesOn } from './forms/files.js';
 import { createSurveyInvitations } from './forms/invitation.js';
 import { createPublicUploads } from './public-uploads/store.js';
 import { createColumnUploads } from './public-uploads/columns.js';
+import { rowNamingFile } from './files/row-naming.js';
 import { tellUploadsRefused } from './public-uploads/notices.js';
 import { formsFilesRoutes } from './routes/forms-files/index.js';
 import { listedWebsitesOf } from './forms/websites.js';
@@ -2286,7 +2287,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     scrubScope: () => mailScrubScope(meta, () => mailIn.ownAddresses()),
   });
   mailIn.joinReader((event) => mailReader.read(event));
-  const mailInErasure = createMailErasure(inboundEvents.core);
+  // The files that come with a mail: kept as they arrive for the app that acts on the mail to take, gone with the
+  // mail when none does, and served only once a row has them: a checked picture shown, anything else a download.
+  const mailFiles = createMailFiles({
+    meta,
+    storage,
+    rowNaming: rowNamingFile({ data: (connectionId) => manager.data(connectionId), viewFor: (connectionId) => publicViews.viewFor(connectionId) }),
+    log: app.log,
+  });
+  const mailInErasure = createMailErasure(inboundEvents.core, mailFiles);
   // The mailboxes this server reads, joined to the mail channel as its `imap`, `graph` and `gmail` sources: read once a minute, from the moment each was connected.
   const mailboxes = createMailboxWiring({
     meta,
@@ -2421,6 +2430,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const { adopted, released } = await columnUploads.recover();
     const { swept, dropped } = await publicUploads.sweep();
     if (swept > 0 || dropped > 0 || adopted > 0 || released > 0) app.log.info({ swept, dropped, adopted, released }, 'public uploads sweep');
+    // The files mails brought, the same way: a hold a stopped write left, then those no app took once the mail's keep is over.
+    try {
+      const held = await mailFiles.recover();
+      const done = await mailFiles.sweep();
+      if (held.adopted > 0 || held.released > 0 || done.removed > 0 || done.gone > 0) app.log.info({ ...held, ...done }, 'mail files sweep');
+    } catch (error) {
+      app.log.warn({ err: error }, 'mail files sweep: not finished, tried again on the next run');
+    }
   });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
     // A download of somebody on hold stays. If who that is cannot be read, none goes this run.
@@ -3312,6 +3329,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           meta,
           storage,
           storageCrypto,
+          // A mail's file: served once a row has it, a checked picture shown and anything else a download.
+          mailFileServed: (fileId) => mailFiles.servedAs(fileId),
           uploadMaxBytes: caps?.uploadMaxBytes ?? null,
           // A file held only in a column the reader's role does not read is not theirs.
           hiddenFile: hiddenFileCheck(meta, manager),
@@ -5234,6 +5253,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         await api.register(publicRoutes({
         env,
         meta,
+        mailFileServed: (fileId) => mailFiles.servedAs(fileId),
         limiter: opts.publicLimiter,
         manager,
         isEnabled: publicGate.isEnabled,
@@ -5752,7 +5772,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     for (; heldFiles !== null; ) {
       // `upload` only, asked in the query: an export's bytes are the exports
       // sweep's business and its retention is a different setting.
-      const due = await repo.listTrashedUploadsBefore(at - trashDays * DAY_MS, { afterId: lastDue, limit: 100 });
+      // A mail's file a row let go is in the same bin, with the same days.
+      const due = await repo.listTrashedUploadsBefore(at - trashDays * DAY_MS, { afterId: lastDue, limit: 100, kinds: ['upload', 'mail'] });
       if (due.length === 0) break;
       lastDue = due[due.length - 1]!.id;
       for (const file of due) {

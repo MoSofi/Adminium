@@ -6,7 +6,7 @@
  * (`joinHandler`) and acts on the {@link MailReading}.
  */
 export * from './limits.js';
-export { createMailReader, MAIL_WORKER_LIMITS, type MailEventRef, type MailHandler, type MailReader, type MailReaderDeps } from './reader.js';
+export { createMailReader, MAIL_WORKER_LIMITS, type MailEventRef, type MailHandler, type MailPartBytes, type MailReader, type MailReaderDeps } from './reader.js';
 export { capUtf8, cleanText, readingOf, type MailReading, type MailSignals, type MailText, type ReadingContext } from './read.js';
 export { messageIdOf, readReport, reportTypeOf, REPORT_RECIPIENTS_MAX, type DeliveryAction, type DeliveryRecipient, type DeliveryReport } from './report.js';
 export { mailScrubScope } from './scope.js';

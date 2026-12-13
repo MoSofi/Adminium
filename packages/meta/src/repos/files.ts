@@ -44,6 +44,9 @@ import { affected, packJson, readJsonOrNull } from './util.js';
  */
 export type FileKind = z.infer<typeof fileKindSchema>;
 
+/** What a file that came with a received mail is filed as, for its whole life. */
+export const MAIL_FILE_KIND = 'mail' satisfies FileKind;
+
 export interface StoredFile {
   id: string;
   /** The driver that wrote the bytes; informational, `destinationId` is the authority. */
@@ -244,15 +247,16 @@ export function filesRepo(meta: MetaDb) {
 
     /**
      * Trashed UPLOADS before `cutoff`, one id-keyset page after `afterId` — the
-     * purge's worklist. The kind is asked in the query, so trashed exports at
+     * purge's worklist. `kinds` widens it to the other files a row holds as an
+     * upload is held (a mail's file). The kind is asked in the query, so trashed exports at
      * the head never stand in front of the uploads; the keyset moves past a
      * file whose bytes could not be removed instead of listing it again.
      */
-    async listTrashedUploadsBefore(cutoff: number, opts: { afterId?: string | undefined; limit?: number } = {}): Promise<StoredFile[]> {
+    async listTrashedUploadsBefore(cutoff: number, opts: { afterId?: string | undefined; limit?: number; kinds?: readonly FileKind[] | undefined } = {}): Promise<StoredFile[]> {
       let query = db
         .selectFrom('adminium_files')
         .selectAll()
-        .where('kind', '=', 'upload')
+        .where('kind', 'in', [...(opts.kinds ?? ['upload'])])
         .where('deletedAt', 'is not', null)
         .where('deletedAt', '<', cutoff);
       if (opts.afterId !== undefined) query = query.where('id', '>', opts.afterId);

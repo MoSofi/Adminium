@@ -2629,6 +2629,37 @@ export interface AdminiumInboundEventsTable {
   retainUntil: Ts | null;
 }
 
+/** A file that came with a received mail, kept or refused (0179). */
+export interface AdminiumMailFilesTable {
+  id: Id;
+  /** The stored mail it came with. */
+  eventId: string;
+  /** Its place among the mail's parts; -1 is the mail's whole text. */
+  part: number;
+  /** Its `adminium_files` row (kind `mail`); null when refused or removed. */
+  fileId: string | null;
+  name: string;
+  size: number;
+  /** What its bytes are, sniffed. */
+  typeKey: string | null;
+  /** `waiting`, `held`, `attached`, `refused`, `removed`. */
+  state: string;
+  refused: string | null;
+  /** `clean`, `none`, `not-scanned`, `found`. */
+  scan: string;
+  scanName: string | null;
+  preview: boolean | number;
+  related: boolean | number;
+  ownerConnectionId: string | null;
+  ownerTable: string | null;
+  ownerKey: string | null;
+  ownerColumn: string | null;
+  heldAt: Ts | null;
+  attachedAt: Ts | null;
+  expiresAt: Ts | null;
+  createdAt: Ts;
+}
+
 /** A mailbox this server reads mail from (0177). */
 export interface AdminiumMailboxesTable {
   id: Id;
@@ -3640,6 +3671,7 @@ export interface MetaDB {
   adminium_mailbox_apps: AdminiumMailboxAppsTable;
   adminium_mailbox_sign_ins: AdminiumMailboxSignInsTable;
   adminium_mail_send_grants: AdminiumMailSendGrantsTable;
+  adminium_mail_files: AdminiumMailFilesTable;
   adminium_text_deliveries: AdminiumTextDeliveriesTable;
   adminium_text_send_days: AdminiumTextSendDaysTable;
   adminium_text_runs: AdminiumTextRunsTable;
@@ -3805,6 +3837,7 @@ export const META_TABLE_NAMES = [
   'adminium_mailbox_apps',
   'adminium_mailbox_sign_ins',
   'adminium_mail_send_grants',
+  'adminium_mail_files',
   'adminium_text_deliveries',
   'adminium_text_send_days',
   'adminium_text_runs',
