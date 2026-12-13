@@ -282,6 +282,7 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
   'POST /desk/:connectionId/:table/tickets/:ticket/unmerge',
   'POST /desk/:connectionId/:table/tickets/:ticket/split',
   'POST /desk/:connectionId/:table/tickets/:ticket/follow-up',
+  'POST /desk/:connectionId/:table/tickets/:ticket/confirm-ask',
   'GET /desk/:connectionId/:table/macros',
   'GET /desk/:connectionId/:table/tickets/:ticket/macros/:macro',
   'POST /desk/:connectionId/:table/tickets/:ticket/macros/:macro',

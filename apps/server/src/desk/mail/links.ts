@@ -14,9 +14,12 @@
  *  - The confirm link: a one-use challenge kept hashed, for 24 hours. Pressing
  *    it proves the address the ticket's mail went to, and nothing else.
  *
- * An address change, a merge, its undo, a split and an erase make all three
- * again ({@link rotateTicketLinks}); an erase also stops the personal link for
- * good. A confirm is taken only while the ticket's address is still the one
+ * An address change, a split and an erase make all three again
+ * ({@link rotateTicketLinks}); an erase also stops the personal link for
+ * good. A merge and its undo make the personal link and the confirm links
+ * again, but keep the reply epoch: a merge joins one customer's tickets, so
+ * an old reply token reaches nobody new, and a reply with it lands where the
+ * ticket went (and comes home with the undo). A confirm is taken only while the ticket's address is still the one
  * it was sent to.
  */
 import { createHash } from 'node:crypto';
@@ -100,9 +103,10 @@ export interface DeskLinks {
   /**
    * Every link of a ticket made again: a new personal-link code, a new reply
    * epoch, its confirm links taken back. `stop`: an erase, after which no
-   * personal link opens it again. Runs in the caller's transaction when it has one.
+   * personal link opens it again. `keepEpoch`: the reply tokens sent before
+   * stay good (a merge, its undo). Runs in the caller's transaction when it has one.
    */
-  rotateTicketLinks(target: DeskTarget & { key: string }, input: { ticketId: string; at: number; stop?: boolean | undefined }): Promise<void>;
+  rotateTicketLinks(target: DeskTarget & { key: string }, input: { ticketId: string; at: number; stop?: boolean | undefined; keepEpoch?: boolean | undefined }): Promise<void>;
 }
 
 /** What the public routes are given of a desk's links. */
@@ -220,9 +224,9 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
       await deskMailRows(target).setLinkExpiry(ticketId, linkExpiresAt(sentAt));
     },
 
-    async rotateTicketLinks(target, { ticketId, at, stop }) {
+    async rotateTicketLinks(target, { ticketId, at, stop, keepEpoch }) {
       await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
-        await deskMailRows({ ...target, db }).rotateLinks(ticketId, newLinkCode(), stop === true, at);
+        await deskMailRows({ ...target, db }).rotateLinks(ticketId, newLinkCode(), stop === true, at, keepEpoch === true);
       });
       // Confirm links live in Adminium's own store: taken back after the ticket's own write, so a failure leaves them only shorter-lived.
       await challenges.revokePurpose(ticketSubject(target.key, ticketId), DESK_CONFIRM_PURPOSE, at);

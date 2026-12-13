@@ -299,8 +299,12 @@ export const DESK_UNIQUE_COLUMNS: Readonly<Partial<Record<DeskKeptKey, readonly 
   emails: ['address_key'],
 };
 
-/** The kept tables a merge moves and an undo moves back: each holds `merged_from`. */
-export const DESK_MOVED_KEYS: readonly DeskKeptKey[] = ['messages', 'notes', 'people', 'files', 'noteFiles', 'chatLines', 'ticketTags'];
+/**
+ * The kept tables a merge moves and an undo moves back: each holds
+ * `merged_from`. A ticket's Cc's never move: who may read one ticket is never
+ * carried onto another (its `people.merged_from` is kept, unused).
+ */
+export const DESK_MOVED_KEYS: readonly DeskKeptKey[] = ['messages', 'notes', 'files', 'noteFiles', 'chatLines', 'ticketTags'];
 
 /** The kept tables with no public door at all: staff-only, so no filter mistake can show one to a customer. */
 export const DESK_NEVER_PUBLIC: readonly DeskKeptKey[] = ['notes', 'noteFiles', 'chatLines', 'events', 'clocks', 'mergeMoves', 'held', 'people'];

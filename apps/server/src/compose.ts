@@ -140,6 +140,7 @@ import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from '.
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
 import { withDeskMacrosGuard } from './desk/macros-guard.js';
+import { createDeskConfirmAsk } from './desk/confirm-ask.js';
 import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
 import { createDeskCc } from './desk/cc.js';
 import { createDeskSpam } from './desk/spam.js';
@@ -2490,6 +2491,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
   });
   deskCustomers.joinConfirmMail(deskCustomerMail.confirm);
+  // "Ask them to confirm": staff send that same mail to an address nothing has proved (a chat's, a mail's From).
+  const deskConfirmAsk = createDeskConfirmAsk({ meta, links: deskMail.links, mail: { ready: (target) => deskCustomerMail.ready(target), confirm: deskCustomerMail.confirm }, log: app.log });
   const deskHelp = createDeskHelp({ meta });
   // An erased person's tickets: their links end for good.
   const deskEraseLinks = createDeskEraseLinks({ viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), links: deskMail.links });
@@ -3352,7 +3355,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

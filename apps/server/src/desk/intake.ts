@@ -1024,8 +1024,13 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       const place = placeOf(target, db);
       const rows = deskDoorRows(place);
       const before = await rows.byId('tickets', ticketId);
+      if (before === null) return;
+      // A ticket that never waited on the press (a chat's typed address, a mail's From) was proved by one staff asked for.
+      if (textOf(before['unconfirmed_until']) === null) {
+        await provedLater(place, rows, before, address, addressKey, at, changes, target);
+        return;
+      }
       // Only a ticket that was waiting on the press becomes work by it; one confirmed in another way already is.
-      if (before === null || textOf(before['unconfirmed_until']) === null) return;
       const values: Row = { address_state: 'confirmed', unconfirmed_until: null, portal_open: textOf(before['merged_into']) === null, updated_at: rows.instant('tickets', 'updated_at', at) };
       if (address !== null && addressKey !== null && textOf(before['customer_id']) === null) {
         values['customer_id'] = await customerFor(rows, { address: normaliseAddress(address), addressKey, name: textOf(before['name']), confirmed: true, at });
@@ -1039,6 +1044,29 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', ticketId)) ?? current, verb: 'confirmed' });
     });
     await announce(changes);
+  }
+
+  /**
+   * A ticket whose address a press proved after staff asked (`confirm-ask`):
+   * it joins its customer and their portal now, as a mail from a proved
+   * address would have, and a ticket that had no clock (a chat's) starts its
+   * clocks from the press. Clocks already counting are left as they are.
+   */
+  async function provedLater(place: DeskDoorPlace, rows: DeskDoorRows, before: Row, address: string | null, addressKey: string | null, at: number, changes: DeskTicketChange[], target: DeskTarget & { key: string }): Promise<void> {
+    const ticketId = String(before['id']);
+    if (textOf(before['merged_into']) !== null) return;
+    const values: Row = {};
+    if (address !== null && addressKey !== null && textOf(before['customer_id']) === null) {
+      values['customer_id'] = await customerFor(rows, { address: normaliseAddress(address), addressKey, name: textOf(before['name']), confirmed: true, at });
+      for (const message of await rows.where('messages', { ticket_id: ticketId, side: 'customer' }, 50)) await rows.update('messages', String(message['id']), { customer_id: values['customer_id'] });
+    }
+    if (!flagOf(before['portal_open']) && !flagOf(before['link_stopped'])) values['portal_open'] = true;
+    const clockless = (await rows.where('clocks', { ticket_id: ticketId }, 1)).length === 0 && (DESK_OPEN_STATES as readonly string[]).includes(String(before['state']));
+    if (Object.keys(values).length === 0 && !clockless) return;
+    await rows.update('tickets', ticketId, { ...values, updated_at: rows.instant('tickets', 'updated_at', at) });
+    const current = (await rows.byId('tickets', ticketId)) ?? before;
+    if (clockless) await startRounds(place, current, ['first', 'resolution'], at);
+    changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', ticketId)) ?? current, verb: 'confirmed' });
   }
 
   async function chat(target: DeskTarget & { key: string }, request: DeskChatRequest, beside: (place: DeskDoorPlace, ticket: Row) => Promise<void>): Promise<{ ticketId: string; code: string | null; ticket: Row }> {
