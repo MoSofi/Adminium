@@ -331,6 +331,12 @@ export function publicUploadsRepo(meta: MetaDb) {
       return rows.map(decode);
     },
 
+    /** The upload whose file is `fileId`, if a stranger's upload holds it. */
+    async byFileId(fileId: string): Promise<PublicUpload | null> {
+      const row = await db.selectFrom('adminium_public_uploads').selectAll().where('fileId', '=', fileId).executeTakeFirst();
+      return row === undefined ? null : decode(row);
+    },
+
     async delete(ids: readonly string[]): Promise<number> {
       if (ids.length === 0) return 0;
       const res = await db.deleteFrom('adminium_public_uploads').where('id', 'in', [...ids]).executeTakeFirst();
