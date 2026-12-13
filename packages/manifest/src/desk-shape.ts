@@ -135,8 +135,12 @@ export const DESK_COLUMNS = {
   people: { id: 'key', ticket_id: 'key', address: 'text', address_key: 'text', name: 'text', state: 'word', added_at: 'time', merged_from: 'key' },
   files: { id: 'key', ticket_id: 'key', message_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
   noteFiles: { id: 'key', ticket_id: 'key', note_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
-  /** A chat's lines, copied for staff alone. Live chat's sweep never reaches them. */
-  chatLines: { id: 'key', ticket_id: 'key', chat_message_id: 'text', side: 'word', body: 'text', at: 'time', merged_from: 'key' },
+  /**
+   * A chat's lines, copied for staff alone. Live chat's sweep never reaches them. `address`: the one the
+   * visitor typed, on every line of their chat, so an erase or a download follows their words to whichever
+   * ticket the chat was added to, never to that ticket's own customer.
+   */
+  chatLines: { id: 'key', ticket_id: 'key', chat_message_id: 'text', side: 'word', body: 'text', address: 'text', at: 'time', merged_from: 'key' },
   ticketTags: { id: 'key', ticket_id: 'key', tag_id: 'key', merged_from: 'key' },
   /**
    * One row per round of a clock. `used_min` is counted up to the last

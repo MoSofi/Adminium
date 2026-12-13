@@ -737,11 +737,12 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
           }
           await assertDeskAgent(desk, actor.id);
           const rows = await rowLimitContextOf(meta, await app.rbac.resolve(request), chat.connectionId, desk.desk.view.model);
-          if (rows !== null && rowLimitFor(rows, tableId, 'read') !== null && (await fetchVisible(rows, desk.desk.db as never, desk.desk.tickets, { id: request.body.ticketId }, 'read')) === undefined) {
-            throw new NotFoundError('No such ticket.');
-          }
+          // Adding lines writes the ticket: the person's update reach of it, which holds their read too.
+          const reaches = async (id: string): Promise<boolean> => rows === null || rowLimitFor(rows, tableId, 'update') === null || (await fetchVisible(rows, desk.desk.db as never, desk.desk.tickets, { id }, 'update')) !== undefined;
+          if (!(await reaches(request.body.ticketId))) throw new NotFoundError('No such ticket.');
           if (conversation.becameKey !== null) throw await linkedAlready(chat, conversation.id);
-          const done = await tickets.add(chat, conversation, desk, request.body.ticketId, actor.id).catch((error: unknown) => deskRefusal(chat, conversation, error));
+          // …and of the ticket the lines land on, the one a merge kept.
+          const done = await tickets.add(chat, conversation, desk, request.body.ticketId, actor.id, reaches).catch((error: unknown) => deskRefusal(chat, conversation, error));
           const added = await store.add(chat, conversation.id, { kind: 'system', body: SYSTEM_LINES['added']!, event: 'added', authorId: actor.id }, {}, { at: now() });
           await audit(request, chat, 'chat.add', conversation.id, { app: desk.app, table: done.became.table, key: done.ticketId, lines: done.lines });
           return { data: { ticket: { connectionId: chat.connectionId, tableId, ticketId: done.ticketId, code: done.code, lines: done.lines }, conversation: await staff.view(added?.conversation ?? conversation) } };
