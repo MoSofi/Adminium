@@ -4,7 +4,12 @@
  * table carrying the desk word.
  *
  *   GET /queue    the open tickets this person reaches, banded and ordered
- *                 by the server's now, with each view's count
+ *                 by the server's now, with each view's count; a page may
+ *                 be narrowed by inbox, team, assignee, priority, topic,
+ *                 product or tag
+ *   GET /me       who this person is on the desk: their agent row, their
+ *                 teams and the desk's rights they hold, so a screen leaves
+ *                 out what the door would refuse
  *   GET /reports  the desk's figures over a period, for a holder of its
  *                 reports right, over the tickets they reach; with each
  *                 person's open tickets while the per-person switch is on
@@ -27,8 +32,10 @@ import { deskCore } from '@adminium/manifest';
 
 import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/figures.js';
 import { readDeskQueue } from '../../desk/queue.js';
+import { DESK_RIGHTS } from '@adminium/manifest';
 import { deskSwitchOn } from '../../desk/workload.js';
 import { holdsDeskRight } from '../../desk/rights.js';
+import { deskDoorRows } from '../../desk/door-rows.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
 
@@ -41,10 +48,20 @@ export interface DeskRouteDeps {
 
 const deskParams = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200) });
 
+const filterValue = z.string().min(1).max(64).optional();
 const queueQuery = z.object({
   view: z.string().min(1).max(64).regex(/^[a-z][a-z0-9_]*$/).default('all'),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(300).optional(),
+  inbox: filterValue,
+  team: filterValue,
+  /** An agent, or `none` for the tickets nobody has. */
+  assignee: filterValue,
+  state: z.enum(['new', 'open', 'waiting', 'on_hold', 'solved', 'closed']).optional(),
+  priority: z.enum(['urgent', 'high', 'normal', 'low']).optional(),
+  topic: filterValue,
+  product: filterValue,
+  tag: filterValue,
 });
 
 const countsReply = z.object({ all: z.number(), mine: z.number(), unassigned: z.number(), at_risk: z.number(), missed: z.number(), unconfirmed: z.number() });
@@ -52,9 +69,35 @@ const queueReply = z.object({
   data: z.object({
     now: z.string(),
     view: z.string(),
-    lines: z.array(z.object({ band: z.enum(['missed', 'at_risk', 'ok', 'paused']), dueAt: z.string().nullable(), row: z.record(z.string(), z.unknown()) })),
+    lines: z.array(
+      z.object({
+        band: z.enum(['missed', 'at_risk', 'ok', 'paused']),
+        dueAt: z.string().nullable(),
+        clock: z
+          .object({
+            name: z.enum(['first', 'next', 'resolution']),
+            basis: z.enum(['business', 'calendar']),
+            band: z.enum(['missed', 'at_risk', 'ok', 'paused']),
+            target: z.number(),
+            left: z.number(),
+            dueAt: z.string().nullable(),
+            noHours: z.boolean(),
+          })
+          .nullable(),
+        row: z.record(z.string(), z.unknown()),
+      }),
+    ),
     next: z.string().nullable(),
     counts: countsReply,
+  }),
+});
+
+const meReply = z.object({
+  data: z.object({
+    /** This person's agent row on the desk; null for somebody who reads it without working it. */
+    agent: z.object({ id: z.string(), name: z.string().nullable(), active: z.boolean() }).nullable(),
+    teams: z.array(z.string()),
+    rights: z.record(z.enum(DESK_RIGHTS), z.boolean()),
   }),
 });
 
@@ -142,8 +185,43 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
           limit: request.query.limit,
           cursor: request.query.cursor,
           now: deps.now?.() ?? Date.now(),
+          filters: {
+            inbox: request.query.inbox,
+            team: request.query.team,
+            assignee: request.query.assignee,
+            state: request.query.state,
+            priority: request.query.priority,
+            topic: request.query.topic,
+            product: request.query.product,
+            tag: request.query.tag,
+          },
+          clocks: { view, rule, db, dialect },
         });
         return { data: queue };
+      },
+    );
+
+    app.get(
+      '/desk/:connectionId/:table/me',
+      {
+        preHandler: app.requireAuth,
+        config: { audit: auditExempt('reading who one is on a desk: nothing changes') },
+        schema: { params: deskParams, response: { 200: meReply } },
+      },
+      async (request) => {
+        const { connectionId } = request.params;
+        const { view, table, rule, userId } = await deskOf(deps, request, request.params);
+        const { db, dialect } = await deps.manager.data(connectionId);
+        // Each table keys by its own type: a value is bound as its column takes it.
+        const rows = deskDoorRows({ connectionId, view, tickets: table, rule, db, dialect });
+        const [agentRow] = await rows.where('agents', { user_id: userId }, 1);
+        const agent = agentRow === undefined ? null : { id: String(agentRow['id']), name: typeof agentRow['name'] === 'string' ? agentRow['name'] : null, active: agentRow['active'] === true || agentRow['active'] === 1 || agentRow['active'] === '1' };
+        const teams =
+          agent === null
+            ? []
+            : (await rows.where('teamMembers', { agent_id: String(agentRow!['id']) }, 500)).map((row) => String(row['team_id']));
+        const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number], boolean>;
+        return { data: { agent, teams, rights } };
       },
     );
 
