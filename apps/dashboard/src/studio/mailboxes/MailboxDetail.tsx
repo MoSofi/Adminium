@@ -60,6 +60,14 @@ function DayChart({ hours }: { hours: readonly MailboxHour[] }): ReactNode {
         </div>
       )}
       <figcaption className="text-caption text-fg-muted">{t('studio:mailboxes.day.caption', '{count} messages arrived in the last 24 hours.', { count: total })}</figcaption>
+      <dl data-part="mailbox-day-totals" className="flex flex-wrap gap-x-5 gap-y-1 text-caption">
+        {(['done', 'waiting', 'ignored', 'failed'] as const).map((state) => (
+          <div key={state} className="flex items-baseline gap-1.5">
+            <dt className="text-fg-muted">{eventWords({ at: 0, state, reason: null, tooLarge: false }).label}</dt>
+            <dd className="font-mono font-semibold text-fg">{hours.reduce((sum, hour) => sum + hour[state], 0)}</dd>
+          </div>
+        ))}
+      </dl>
       <table className="sr-only">
         <caption>{t('studio:mailboxes.day.table', 'Messages per hour')}</caption>
         <thead>
@@ -198,7 +206,7 @@ export function MailboxDetail({ mailboxId, onOpenMailbox }: MailboxesPageProps &
       <PageActions title={title} />
       <div>{back}</div>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="min-w-0 break-all font-mono text-[18px] font-bold text-fg [unicode-bidi:isolate]">{mailbox.address}</h2>
+        <h2 className="min-w-0 break-all font-mono text-[18px] font-semibold text-fg [unicode-bidi:isolate]">{mailbox.address}</h2>
         <StatusPill status={mailbox.health} tone={health.tone}>
           {health.label}
         </StatusPill>

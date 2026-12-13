@@ -294,13 +294,16 @@ describe('one mailbox', () => {
 
   it('says what became of each message, with no subject or sender, and how it is reached', async () => {
     mount({ mailboxId: 'mbx_1', list: listOf({ mailboxes: [mailbox()] }), day: day() });
-    const recent = await screen.findByText('Read by the app');
-    const list = recent.closest('[data-part="mailbox-recent"]') as HTMLElement;
+    await screen.findByText('What happened');
+    const list = document.querySelector<HTMLElement>('[data-part="mailbox-recent"]')!;
+    expect(within(list).getByText('Read by the app')).toBeTruthy();
     expect(within(list).getByText('Waiting for the app')).toBeTruthy();
     expect(within(list).getByText(/Over 25 MB/)).toBeTruthy();
     expect(screen.getByText('imap.gmail.com:993')).toBeTruthy();
     expect(screen.getByText('Saved, never shown')).toBeTruthy();
     expect(screen.getByText('3 messages arrived in the last 24 hours.')).toBeTruthy();
+    const totals = document.querySelector('[data-part="mailbox-day-totals"]')!;
+    expect([...totals.querySelectorAll('dt')].map((term) => `${term.textContent} ${term.nextElementSibling!.textContent}`)).toEqual(['Read by the app 2', 'Waiting for the app 1', 'Skipped by the app 0', 'The app could not read it 0']);
   });
 
   it('changes the connection without sending the password unless one is typed', async () => {
