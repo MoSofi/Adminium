@@ -285,6 +285,11 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
   'GET /desk/:connectionId/:table/held',
   'POST /desk/:connectionId/:table/held/:held/release',
   'POST /desk/:connectionId/:table/held/:held/block',
+  'POST /desk/:connectionId/:table/tickets/:ticket/cc',
+  'POST /desk/:connectionId/:table/tickets/:ticket/spam',
+  'POST /desk/:connectionId/:table/tickets/:ticket/not-spam',
+  'GET /desk/:connectionId/:table/allowed',
+  'DELETE /desk/:connectionId/:table/allowed/:held',
 ]);
 
 /**

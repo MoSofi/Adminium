@@ -127,7 +127,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/consent/*` | 7 | Consent and the do-not-email list — the list itself (search, add, remove), and a record's consent: its standing per purpose, its history, recording a yes, "Replied" and "They said no" |
 | `/api/v1/data/*` | 26 | Rows in your database — list, read, create, update, delete, bulk write, undo, and inbound references |
 | `/api/v1/designer/*` | 2 | Adminium Designer on a server people reach — whether it is allowed and switched on, and the switch itself (a Super Admin, with their password). The Designer’s own routes exist only while the server runs it |
-| `/api/v1/desk/*` | 19 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there |
+| `/api/v1/desk/*` | 24 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there |
 | `/api/v1/documents/*` | 14 | Documents drawn from your own records — the register of what was issued, the bytes behind each one, and the mappings that say which columns make which document. A document keeps a frozen copy of what it was drawn from, so editing or deleting the source row never changes an invoice somebody already has. Reading one needs read access to every table its mapping uses; a caller without all of them is told the document exists and not what is in it. |
 | `/api/v1/email/*` | 9 | The marketing mail settings — each sender’s DKIM key and DNS checks, where replies go, and the addresses a mail service calls to report bounces and spam (no reply ever carries a key or a secret) |
 | `/api/v1/email-audience/*` | 8 | A campaign to the people of a table — the tables you may send to, their saved views, the first send’s review of people ticked before records were kept, the owner’s switch for existing customers, and a table’s e-mail settings (whether campaigns may mail it, its address and name columns) |
@@ -655,6 +655,11 @@ POST /api/v1/desk/{connectionId}/{table}/bulk
 GET /api/v1/desk/{connectionId}/{table}/held
 POST /api/v1/desk/{connectionId}/{table}/held/{held}/release
 POST /api/v1/desk/{connectionId}/{table}/held/{held}/block
+POST /api/v1/desk/{connectionId}/{table}/tickets/{ticket}/cc
+POST /api/v1/desk/{connectionId}/{table}/tickets/{ticket}/spam
+POST /api/v1/desk/{connectionId}/{table}/tickets/{ticket}/not-spam
+GET /api/v1/desk/{connectionId}/{table}/allowed
+DELETE /api/v1/desk/{connectionId}/{table}/allowed/{held}
 ```
 
 ### `/documents`
