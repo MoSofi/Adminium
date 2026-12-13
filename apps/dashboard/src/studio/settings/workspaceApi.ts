@@ -111,6 +111,38 @@ export interface EmailSettings {
    * mail server fields (`TrialEmailPanel`). Null or absent on any other server.
    */
   relay?: TrialRelayView | null;
+  /**
+   * Mail goes out through a Microsoft or Google sign-in instead of a password:
+   * who signed in, and why it stopped, if it did. Null or absent otherwise.
+   */
+  signIn?: EmailSignInView | null;
+  /** The providers whose app is saved under Settings → Mailboxes. Absent from an older server. */
+  signInApps?: ('microsoft' | 'google')[];
+}
+
+/** The sign-in mail goes out through. Never a token. */
+export interface EmailSignInView {
+  provider: 'microsoft' | 'google';
+  account: string;
+  /** When the provider ends it by itself (Google, an app still in testing). */
+  signInEndsAt: number | null;
+  error: 'signed-out' | 'app-refused' | 'no-access' | null;
+  errorAt: number | null;
+}
+
+/** Starts a sign-in that this server's mail goes out through: the provider's page to open. */
+export async function startEmailSignIn(body: { provider: 'microsoft' | 'google'; address?: string }): Promise<{ id: string; authorizeUrl: string }> {
+  return (await api.post<{ data: { id: string; authorizeUrl: string } }>('/api/v1/settings/email/sign-in', body)).data;
+}
+
+export interface EmailSignInStatus {
+  state: 'waiting' | 'ended';
+  outcome: string | null;
+  signedInAs: string | null;
+}
+
+export async function emailSignInStatus(id: string): Promise<EmailSignInStatus> {
+  return (await api.get<{ data: EmailSignInStatus }>(`/api/v1/settings/email/sign-in/${encodeURIComponent(id)}`)).data;
 }
 
 export interface EmailSender {
