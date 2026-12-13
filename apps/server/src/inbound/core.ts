@@ -186,6 +186,8 @@ export interface InboundCore {
   erase(input: { subject: string }): Promise<{ events: number }>;
   /** How many events {@link InboundCore.erase} would empty for this subject. Writes nothing. */
   countFrom(subject: string): Promise<number>;
+  /** The ids of those events, at most `limit`, for what a channel keeps beside them (a mail's files). Writes nothing. */
+  idsFrom(subject: string, limit: number): Promise<string[]>;
 }
 
 function cursorOf(event: { receivedAt: number; id: string }): string {
@@ -593,6 +595,10 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
 
     async countFrom(subject) {
       return store.countSubject(await ring.hashesOf(subject));
+    },
+
+    async idsFrom(subject, limit) {
+      return store.idsOfSubject(await ring.hashesOf(subject), limit);
     },
   };
 }

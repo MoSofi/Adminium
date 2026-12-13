@@ -114,6 +114,8 @@ export interface InboundEventStore {
   eraseSubject(hashes: readonly AddressHash[], at: number, retainUntil: number): Promise<number>;
   /** How many events still hold something of theirs: what an erasure would empty. */
   countSubject(hashes: readonly AddressHash[]): Promise<number>;
+  /** The ids of the events {@link InboundEventStore.eraseSubject} would empty, at most `limit`. */
+  idsOfSubject(hashes: readonly AddressHash[], limit: number): Promise<string[]>;
 }
 
 const orNull = (value: number | string | null): number | null => (value === null ? null : Number(value));
@@ -454,6 +456,17 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
         .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
         .executeTakeFirst();
       return Number(result.numUpdatedRows);
+    },
+
+    async idsOfSubject(hashes, limit) {
+      if (hashes.length === 0) return [];
+      const rows = await db
+        .selectFrom(TABLE)
+        .select('id')
+        .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
+        .limit(limit)
+        .execute();
+      return rows.map((row) => row.id);
     },
 
     async countSubject(hashes) {

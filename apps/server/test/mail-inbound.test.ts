@@ -221,11 +221,15 @@ describe.each(META_ENGINES)('mail through the door and the core — $name', (eng
     expect((given as Buffer | null)?.equals(raw)).toBe(true);
   });
 
-  only('finds and erases a person\'s mail by their address however it is spelt, and leaves nameless mail', async () => {
+  only('finds and erases a person\'s mail by their address however it is spelt, with its files, and leaves nameless mail', async () => {
     await core.accept({ channel: 'mail', account: 'acct1', source: 'imap', events: [mailCandidate({ providerId: 'a', raw: mail('Marta <Marta@Lumen.example>'), occurredAt: null }), mailCandidate({ providerId: 'b', raw: mail('marta@lumen.example'), occurredAt: null }), mailCandidate({ providerId: 'c', raw: mail(null), occurredAt: null })] });
-    const erasure = createMailErasure(core);
+    // The files those mails brought are asked for by the mails, before they are emptied.
+    const filesOf: string[] = [];
+    const erasure = createMailErasure(core, { eraseEvents: async (ids) => (filesOf.push(...ids), 0) });
     expect(await erasure.count('MARTA@lumen.example')).toBe(2);
     expect(await erasure.erase(' marta@LUMEN.example ')).toBe(2);
+    const marta = (await rows()).filter((one) => one['state'] === 'erased').map((one) => String(one['id']));
+    expect([...filesOf].sort()).toEqual([...marta].sort());
     expect(await erasure.count('marta@lumen.example')).toBe(0);
     const after = await rows();
     expect(after.filter((one) => one['state'] === 'erased')).toHaveLength(2);

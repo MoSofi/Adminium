@@ -32,6 +32,7 @@ import {
   auditEntityKeyPart,
   CUSTOMER_KEY_PURPOSE,
   keyStaffBinding,
+  MAIL_FILE_KIND,
   SHIPPING_LABEL_FILE_KIND,
   filesRepo,
   auditRepo,
@@ -357,6 +358,12 @@ export interface PublicRoutesDeps {
   documents?: RenderDeps | undefined;
   /** Where a document's bytes are read from, for the content route. */
   storage?: FileStore | undefined;
+  /**
+   * How a file that came with a received mail is served: `preview` (a
+   * checked picture), `download` (anything else), or null while no row has
+   * made it its own. Absent: such files are not served.
+   */
+  mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
   /** Where every write goes, with the project's hooks. A service with no hooks otherwise. */
   writes?: RecordWriteService | undefined;
   /**
@@ -5685,6 +5692,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         ) {
           return none();
         }
+        // A mail's file: served only once its row has it, and as bare bytes unless it is a checked picture.
+        const mail = file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
+        if (mail === null) return none();
         let opened;
         try {
           opened = await storage.open(file);
@@ -5693,7 +5703,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         await touchKey(ok.key.keyId);
         reply.headers({
-          ...privateFileHeaders(file),
+          ...privateFileHeaders(file, { download: mail === 'download' }),
           'content-length': String(opened.sizeBytes),
           // A person's own file (an ID, a form they sent), read with their session: kept by no browser, as their rows are not.
           ...(ok.session === null ? {} : { 'cache-control': 'no-store' }),

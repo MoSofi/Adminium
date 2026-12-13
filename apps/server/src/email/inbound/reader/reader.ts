@@ -75,16 +75,25 @@ export interface MailEventRef {
   account: string;
 }
 
+/**
+ * The decoded bytes of the mail's parts, by each part's `index` in
+ * {@link MailReading.parts}: what keeps a mail's files (`../attachments/`).
+ * Only while the handler runs; null for an index the mail has not got.
+ */
+export interface MailPartBytes {
+  bytesOf(index: number): Uint8Array | null;
+}
+
 /** What acts on a reading: the support thread, joined once it is built. Must be safe to run twice, as every inbound handler. */
-export type MailHandler = (reading: MailReading, event: MailEventRef) => Promise<InboundHandled>;
+export type MailHandler = (reading: MailReading, event: MailEventRef, parts: MailPartBytes) => Promise<InboundHandled>;
 
 export interface MailReaderDeps {
   /** How far a mail from this source and account can be believed (`trust.ts`). */
   trustRule(source: string, account: string): Promise<MailTrustRule>;
   /** Our hosts and addresses, scrubbed out of stored text (`scrub.ts`). */
   scrubScope(): Promise<ScrubScope>;
-  /** The parse; the worker thread when left out. */
-  parse?: ((raw: Uint8Array, limits: WorkerLimits) => Promise<WorkerAnswer>) | undefined;
+  /** The parse; the worker thread when left out. Asked for the parts' bytes when a handler reads a mail. */
+  parse?: ((raw: Uint8Array, limits: WorkerLimits, options?: { withContents?: boolean }) => Promise<WorkerAnswer>) | undefined;
   limits?: Partial<WorkerLimits> | undefined;
   /** Parse slots and the queue for one, when not the defaults. */
   slots?: { atOnce: number; waiting: number } | undefined;
@@ -131,13 +140,23 @@ export function createMailReader(deps: MailReaderDeps): MailReader {
     }
   }
 
-  async function reading(input: { raw: Buffer; source: string; account: string; occurredAt: number | null; storedAt: number }): Promise<MailReading> {
+  type ReadInput = { raw: Buffer; source: string; account: string; occurredAt: number | null; storedAt: number };
+
+  async function readWith(input: ReadInput, withContents: boolean): Promise<{ reading: MailReading; parts: MailPartBytes }> {
     if (input.raw.length > MAIL_RAW_MAX) throw new InboundFailedError('mail-too-large');
     // Read before the parse: a store that is away now is an outage, and no parse is spent on it.
     const [rule, scope] = await Promise.all([deps.trustRule(input.source, input.account), deps.scrubScope()]);
-    const answer = await slot(() => parse(input.raw, limits));
+    const answer = await slot(() => (withContents ? parse(input.raw, limits, { withContents: true }) : parse(input.raw, limits)));
     if (!answer.ok) throw failureOf(answer.reason);
-    return readingOf(answer.mail, { from: fromAddressOf(mailHeadOf(input.raw)), rule, scope, occurredAt: input.occurredAt, storedAt: input.storedAt });
+    const contents = answer.contents ?? [];
+    return {
+      reading: readingOf(answer.mail, { from: fromAddressOf(mailHeadOf(input.raw)), rule, scope, occurredAt: input.occurredAt, storedAt: input.storedAt }),
+      parts: { bytesOf: (index) => (Number.isInteger(index) && index >= 0 ? (contents[index] ?? null) : null) },
+    };
+  }
+
+  async function reading(input: ReadInput): Promise<MailReading> {
+    return (await readWith(input, false)).reading;
   }
 
   return {
@@ -145,8 +164,8 @@ export function createMailReader(deps: MailReaderDeps): MailReader {
       const act = handler;
       // Nothing would act on it: it waits, unparsed, for the thread.
       if (act === null) throw new InboundDeferError('no-handler');
-      const read = await reading({ raw: event.raw, source: event.source, account: event.account, occurredAt: event.occurredAt, storedAt: event.receivedAt });
-      return act(read, { id: event.id, source: event.source, account: event.account });
+      const read = await readWith({ raw: event.raw, source: event.source, account: event.account, occurredAt: event.occurredAt, storedAt: event.receivedAt }, true);
+      return act(read.reading, { id: event.id, source: event.source, account: event.account }, read.parts);
     },
     reading,
     joinHandler(next) {

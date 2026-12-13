@@ -221,6 +221,8 @@ export const ID_PREFIXES = {
   mba: 'adminium_mailbox_apps',
   mbs: 'adminium_mailbox_sign_ins',
   msg: 'adminium_mail_send_grants',
+  // wave 0179 — a file that came with a received mail.
+  mlf: 'adminium_mail_files',
   // wave 0128 — one text's delivery. Also the Telnyx `Idempotency-Key`, so it keeps to `[A-Za-z0-9_-]`.
   tdl: 'adminium_text_deliveries',
   // waves 0130–0132 — a marketing text run, one person it reaches, and a marketing yes waiting to be confirmed.

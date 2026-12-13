@@ -37,13 +37,13 @@
  * hold go, to expire as any waiting file does.
  */
 import { filesRepo, publicUploadsRepo, type MetaDb, type PublicUpload, type RecordRef } from '@adminium/meta';
-import { sql, type Kysely } from 'kysely';
+import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { pkLabel } from '../crud/records.js';
 import { fileIdsIn, namedIn } from '../files/column-values.js';
+import { recordOf, rowNamingFile } from '../files/row-naming.js';
 import { COLUMN_UPLOAD_KIND, COLUMN_UPLOAD_TTL_MS, PUBLIC_UPLOAD_KINDS, type PublicUploadKind } from './store.js';
 
 /** How old a hold is before the recovery pass asks whether its write committed. */
@@ -111,18 +111,13 @@ export interface ColumnUploadsDeps {
   now?: () => number;
 }
 
-/** A file's record: its table, its key, and the label the files store keeps. */
-function recordOf(connectionId: string, table: ResolvedTable, record: Row): RecordRef {
-  const pk = Object.fromEntries(table.primaryKey.map((column) => [column, record[column]]));
-  return { connectionId, table: table.id, pk, label: pkLabel(table, pk) };
-}
-
 /** The holds a nothing-held write answers. */
 const NOTHING_HELD: HeldUploads = { files: new Map(), any: false, release: async () => undefined, adopt: async () => undefined };
 
 export function createColumnUploads(deps: ColumnUploadsDeps) {
   const now = deps.now ?? Date.now;
   const repo = publicUploadsRepo(deps.meta);
+  const rowNaming = rowNamingFile(deps);
   const files = filesRepo(deps.meta);
   const warn = (fields: Record<string, unknown>, message: string) => deps.log?.warn(fields, message);
 
@@ -274,31 +269,9 @@ export function createColumnUploads(deps: ColumnUploadsDeps) {
             continue;
           }
           const column = upload.binding.key.slice(upload.binding.key.lastIndexOf('/') + 1);
-          const view = await deps.viewFor(upload.owner.connectionId);
-          let table: ResolvedTable | null = null;
-          try {
-            table = view?.table(upload.owner.table) ?? null;
-          } catch {
-            table = null;
-          }
-          const rule = table?.columns.get(column)?.file;
-          if (table === null || rule === undefined) {
-            await letGo([upload]);
-            out.released += 1;
-            continue;
-          }
-          // The row that names the file: by its key when the write knew it, else by the file id in the column.
-          const { db, dialect } = await deps.data(upload.owner.connectionId);
-          const ref = db.dynamic.ref(column);
-          const asText = dialect === 'mysql' ? sql`cast(${ref} as char)` : sql`cast(${ref} as text)`;
-          const rows = (await db
-            .selectFrom(table.id)
-            .selectAll()
-            .where(rule.maxCount === undefined ? sql<boolean>`${ref} = ${upload.fileId}` : sql<boolean>`${asText} like ${`%"${upload.fileId}"%`}`)
-            .limit(2)
-            .execute()) as Row[];
-          const mine = rows.filter((record) => fileIdsIn(record[column]).includes(upload.fileId!));
-          if (mine.length === 1 && (await adoptOne(upload, recordOf(upload.owner.connectionId, table, mine[0]!)))) {
+          // The row that names the file in the column it was held for.
+          const record = await rowNaming({ connectionId: upload.owner.connectionId, table: upload.owner.table, column }, upload.fileId);
+          if (record !== null && (await adoptOne(upload, record))) {
             out.adopted += 1;
             continue;
           }

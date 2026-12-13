@@ -3135,6 +3135,15 @@ export const fileKindSchema = z.enum([
    * Short because the column holds twelve characters.
    */
   'ship-label',
+  /*
+   * A file that came with a received mail (0179's `adminium_mail_files` says
+   * which mail, and what was checked). Not `upload`: a stranger chose its
+   * bytes, so it is shown on a page only when it is a picture the server read
+   * and wrote again, and a write may name it only while it is held for that
+   * write (`apps/server/src/email/inbound/attachments/`). It keeps this kind
+   * once an app's row holds it, so no other row can be made to take it.
+   */
+  'mail',
 ]);
 
 // --- storage destinations --------------------------------------
