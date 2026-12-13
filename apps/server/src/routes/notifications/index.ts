@@ -80,6 +80,8 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'forms.limit',
   // A fill of a language with AI that ended or stopped by itself, to the person who started it (`translations/fill/service.ts`).
   'translations.filled',
+  // A mailbox that keeps failing, or that stopped until a person decides (`email/mailbox/alerts.ts`).
+  'mail.mailbox',
 ];
 
 /**

@@ -8,8 +8,10 @@
  * TLS with a certificate the test made: from the first byte (`tls: 'implicit'`),
  * or after `STARTTLS`.
  */
-import { createServer, type Server, type Socket } from 'node:net';
+import { connect as netConnect, createServer, type Server, type Socket } from 'node:net';
 import { TLSSocket } from 'node:tls';
+
+import type { ImapNet } from '../../src/email/mailbox/imap-client.js';
 
 export interface FakeMessage {
   uid: number;
@@ -152,6 +154,7 @@ export class ImapFake {
         }
       } else if (verb === 'LOGIN') {
         let next = 0;
+        // eslint-disable-next-line no-control-regex -- a NUL stands where a literal was cut out of the line.
         const args = [...rest.matchAll(/"((?:[^"\\]|\\.)*)"|\u0000/g)].map((m) => (m[0] === '\u0000' ? (literals[next++]?.toString('utf8') ?? '') : m[1]!.replace(/\\(.)/g, '$1')));
         if (args[0] === (this.options.user ?? 'help@desk.example') && args[1] === (this.options.pass ?? 'app-password')) {
           signedIn = true;
@@ -247,4 +250,16 @@ export class ImapFake {
     raw.on('error', () => undefined);
     send(`${this.options.greeting ?? '* OK fake IMAP ready'}\r\n`);
   }
+}
+
+/** A net that dials the fake in the clear and pretends to wrap: the wire is under test, not TLS. */
+export function plainNet(fake: { port: number }): ImapNet {
+  return {
+    open: () =>
+      new Promise((resolve, reject) => {
+        const socket: Socket = netConnect({ host: '127.0.0.1', port: fake.port }, () => resolve(socket));
+        socket.once('error', reject);
+      }),
+    upgrade: async (socket) => socket as unknown as TLSSocket,
+  };
 }

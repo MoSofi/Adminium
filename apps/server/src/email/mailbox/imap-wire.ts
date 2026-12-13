@@ -222,7 +222,7 @@ export function statusOf(response: ImapResponse): ImapStatus {
  */
 export const SERVER_WORDS_MAX = 200;
 export function serverWords(rest: string): string | null {
-  // eslint-disable-next-line no-control-regex -- a server's control characters are dropped, never shown.
+  // A server's control characters are dropped, never shown.
   const plain = rest.replace(/\{#\d+\}/g, '').replace(/[^\x20-\x7e]/g, '').trim();
   if (plain.length === 0) return null;
   return plain.length > SERVER_WORDS_MAX ? `${plain.slice(0, SERVER_WORDS_MAX - 1)}…` : plain;

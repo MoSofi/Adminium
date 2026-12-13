@@ -11,28 +11,14 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { connect as netConnect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { TLSSocket } from 'node:tls';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createImapNet, ImapFailure, ImapSession, uidSet, type ImapNet } from '../src/email/mailbox/imap-client.js';
+import { createImapNet, ImapFailure, ImapSession, uidSet } from '../src/email/mailbox/imap-client.js';
 import { fetchItems, ImapResponseReader, ImapWireError, internalDateMs, parseValues, searchDay, serverWords, statusOf } from '../src/email/mailbox/imap-wire.js';
-import { ImapFake } from './helpers/imap-fake.js';
-
-/** A net that dials the fake in the clear and pretends to wrap: the wire is under test, not TLS. */
-export function plainNet(fake: { port: number }): ImapNet {
-  return {
-    open: () =>
-      new Promise((resolve, reject) => {
-        const socket: Socket = netConnect({ host: '127.0.0.1', port: fake.port }, () => resolve(socket));
-        socket.once('error', reject);
-      }),
-    upgrade: async (socket) => socket as unknown as TLSSocket,
-  };
-}
+import { ImapFake, plainNet } from './helpers/imap-fake.js';
 
 const fakes: ImapFake[] = [];
 afterEach(async () => {

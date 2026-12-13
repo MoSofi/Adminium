@@ -178,6 +178,10 @@ const DESCRIPTIONS = {
   mail:
     'Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them ' +
     'again, and setting one aside. Needs the settings grant and a signed-in person, never an API key',
+  mailboxes:
+    'Mailboxes the server reads its mail from over IMAP: connecting one (tested step by step, saved only when every ' +
+    'step passes), changing it, the app that reads it, where reading goes on after a pause, a test mail, its last ' +
+    'day, and removing it. The password is never returned. Needs the settings grant and a signed-in person, never an API key',
   meta: 'Where the meta store lives, and relocating it',
   onboarding: 'The first-run checklist',
   'option-lists':

@@ -229,7 +229,7 @@ export function uidSet(uids: readonly number[]): string {
 
 /** A string as an IMAP quoted string, or null when it needs a literal (non-ASCII, a line break). */
 function quoted(value: string): string | null {
-  // eslint-disable-next-line no-control-regex -- control characters and anything past ASCII go as a literal.
+  // Control characters and anything past ASCII go as a literal.
   if (/[^\x20-\x7e]/.test(value)) return null;
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }

@@ -103,6 +103,10 @@ const SWEEP: Record<PolicyQuestion, BothWays> = {
     refused: p('operator-lock.test.ts', 'in trial mode a value stored before the lock is not obeyed'),
     allowed: p('operator-lock.test.ts', 'on an ordinary server and a hosted one: open, as before'),
   },
+  mailboxes: {
+    refused: p('mailboxes.test.ts', 'on a trial: no mailbox is connected or read, and every way says why'),
+    allowed: p('mailboxes.test.ts', 'on an ordinary server: a mailbox is connected and read'),
+  },
   ownSmtp: {
     refused: p('trial-email.test.ts', 'on a trial: the user’s own mail server is refused, the relay is shown read-only, and campaigns are off'),
     allowed: p('trial-email.test.ts', 'on an ordinary server: the mail server is saved, nothing is locked'),
