@@ -38,8 +38,47 @@ The app puts a `review` word on the table of the rows reviewed:
 | `proved` | Optional: the yes/no along links that says the person proved who they are when the row was made (a guest's typed address proves nothing). With it, the row's own link may review only a proved row, and is never told the name of an unproved one's person; a person signed in on their own row always may. Needs Adminium 0.3.70. |
 | `shownName` | How the name is shown: `first` and `last`, or `full`. |
 | `stamp` | A nullable moment Adminium sets when the review is taken. No entry writes it. |
+| `publish` | Optional: how reviews go out, from the app's settings. Needs Adminium 0.4.0-rc.4. See below. |
 
 Only an app's own table takes the word, and the table has one key column.
+
+### How reviews go out (`publish`)
+
+```json
+"publish": {
+  "mode": { "table": "settings", "column": "reviews_publish" },
+  "site": { "table": "settings", "column": "reviews_public" },
+  "mayPublish": ["visit_id", "may_show_review"],
+  "showAs": { "path": ["visit_id", "review_name"], "name": ["name"] }
+}
+```
+
+| Key | Means |
+|---|---|
+| `mode` | A choice column of the app's settings with exactly `check`, `hold` and `open`: check each first (every review waits), publish at once and hold flagged ones, or publish at once with no filter. |
+| `site` | The yes/no "Show reviews on our site". While it is off, no review and no total is read through the app's keys (`403 PUBLIC_SWITCHED_OFF`), nobody can publish a review, and a review taken then is marked **taken private** and is never published. |
+| `mayPublish` | Optional: the yes/no along links that the person ticked ("You may show my review"). Without a yes the review stays private for good. |
+| `showAs` | Optional: the value along `path` that shows the person's name, one of `name`. Any other value shows no name: the page draws its own word ("A patient"). |
+
+A mode applies to reviews taken after it is set. When it changes, nothing already taken moves.
+
+### The filter
+
+When a review is taken, Adminium reads its words in every mode and keeps what it finds, as codes:
+
+| Code | What it found |
+|---|---|
+| `abuse` | A swear word or abuse from Adminium's own lists, in all eight languages. Whole words, letters swapped or doubled; a German compound may hold one; never a single Chinese character. A word of another language counts only when it is never an ordinary word. The business's names and the reviewer's own name never count. |
+| `web-address` | An address the refusal missed: "shop dot com", "bit ly", a domain with an ending the refusal does not know. |
+| `phone` | A run of 8 or more digits (10 in Chinese), any kind of digit, joined only by spaces, `-`, `.`, `/`, brackets or a leading `+`. Dates, prices and sizes do not reach it. |
+| `copied` | The same words as another person's review of this app in the last 30 days: 5 words or more, or 15 characters in a script without spaces. |
+| `shouting` | 20 cased letters or more, 70 % of them capitals, or one character 12 times in a row. |
+| `name-abuse` | Abuse in the name the review shows. |
+
+Only in `hold` does a code keep a review waiting. In `check`, and while the site is off, the codes
+are advice for staff; in `open` nothing is held. The filter never refuses. The business's own
+e-mail address, domain and phone (its outbox settings' reply address and phone, and this server's
+public address) pass both the filter and the refusal.
 
 ## The customer: asking and sending
 
@@ -57,7 +96,7 @@ GET /api/v1/public/records/<ref>/<id>/review
 ```text
 POST /api/v1/public/records/<ref>/<id>/review
 { "stars": 4, "title": "Warm", "body": "Kept me dry for three days." }
-→ 201 { "data": { "reviewedAt": "2026-11-20T10:00:00.000Z" } }
+→ 201 { "data": { "reviewedAt": "2026-11-20T10:00:00.000Z", "state": "published" } }
 ```
 
 The browser sends whole stars from 1 to 5, and optional words: a title of up to 80 characters and a
@@ -66,7 +105,9 @@ web address, an e-mail address or a handle; they are always shown as text. Every
 by Adminium: the app, the row, what it is about and its name, the name shown, and whose review it is.
 
 The name shown is the person's first name and the first letter of their last name ("Priya R.").
-With no name it is empty, and the page shows "A customer" in its reader's language.
+A title before it (Dr., Frau, M.) is left out. A name in a script written without spaces (王小明)
+shows its first character and "＊＊". With no name, or when the person chose to show none, it is
+empty, and the page shows its own word ("A customer") in its reader's language.
 
 | Answer | When |
 |---|---|
@@ -79,7 +120,10 @@ With no name it is empty, and the page shows "A customer" in its reader's langua
 | `400 PUBLIC_WRITE_REJECTED` | The words hold an address |
 | `429 PUBLIC_RATE_LIMITED` | More than 10 tries an hour from one session |
 
-A review starts **waiting**. The line's stamp tells the page it was sent ("Your review: sent").
+`state` says whether the review went on the site now (`published`) or waits to be checked
+(`waiting`); the reasons are never told. Without `publish`, every review waits. A row whose review
+was deleted takes no other (`409 PUBLIC_REVIEW_DONE`). The line's stamp tells the page it was sent
+("Your review: sent").
 
 ## The add-on: where reviews are kept
 
@@ -106,14 +150,36 @@ What may hold them:
 ## Staff: moderating
 
 Staff move a review between its states, give a reason to hide it, and reply. Whoever they are, the
-Super Admin included, they cannot change anything else, create a review, or delete one, and they
-change one review at a time. A review is hidden only with one of the four reasons; the reasons are
-never about the stars. A reply is stamped by Adminium. A published review can be hidden later.
+Super Admin included, they cannot change anything else or create a review, and they change one
+review at a time. A review is hidden only with one of the reasons; the reasons are never about the
+stars. A reply is stamped by Adminium. A published review can be hidden later. Publishing is
+refused while the site shows no reviews, and for a review taken private.
+
+Why a review waits, for the reviews you reach on the table (codes only):
+
+```text
+GET /api/v1/reviews/<connectionId>/<reviews table>/holds?ids=12,13
+→ { "data": [{ "id": "12", "reasons": ["phone"], "private": null, "mode": "hold", "held": true }] }
+```
+
+**Delete** takes a review away for good, with a reason from the hide list:
+
+```text
+POST /api/v1/reviews/<connectionId>/<reviews table>/<id>/delete
+{ "reason": "looks-fake" }
+→ { "data": { "deleted": true } }
+```
+
+Only the Super Admin and the Admin may delete (the `reviews.delete` grant). There is no undo. The
+review leaves the totals in the same transaction; its row stays stamped, and Adminium keeps a record
+of it, so the row is never reviewed again even if the stamp is cleared. The audit log keeps who,
+when, the reason and the stars, never the words or the name, and earlier entries about the review
+lose its words and its name.
 
 ## Totals
 
-Adminium keeps the totals in the same transaction as every change of a review's state. A review that
-becomes published adds one to the count, its stars to the sum and one to its stars' bar, on its
+Adminium keeps the totals in the same transaction as every change of a review's state, a review
+published as it is taken and a deleted one included. A review that becomes published adds one to the count, its stars to the sum and one to its stars' bar, on its
 thing's row and on the app's row; one that stops being published takes them off. Waiting and hidden
 reviews are in no total. The average is `sum / count`, to one decimal. When the add-on is installed
 or updated, every total is worked out again from the published reviews.

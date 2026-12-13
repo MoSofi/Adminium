@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "und hält den Schlüssel dieser Zeile in {row}",
         "stampToday": "das Datum",
         "stampClaim": "{column} der angemeldeten Person",
+        "stampProved": "ob {column} eine angemeldete, bestätigte Person ist",
         "stampAddDays": "{date} plus {days} Tage",
         "stampAddDaysColumn": "{date} plus die Tage, die {column} angibt",
         "stampAddWorkingDays": "{from} plus {days} Arbeitstage",

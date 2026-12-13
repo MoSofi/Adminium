@@ -100,7 +100,8 @@ export default {
     "privacyRecords": "See what is kept and who opened what, and place holds",
     "analyticsView": "See visitors and what is counted",
     "translationsManage": "Edit, import and export translations",
-    "translationsAi": "Fill translations with AI"
+    "translationsAi": "Fill translations with AI",
+    "reviewsDelete": "Delete reviews for good"
   },
   "rename": {
     "failed": "Could not rename the role",

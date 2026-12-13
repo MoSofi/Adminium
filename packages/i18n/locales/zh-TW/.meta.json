@@ -30915,6 +30915,10 @@
     "status": "mt",
     "srcHash": "d5cea4e24afb"
   },
+  "roles.permission.reviewsDelete": {
+    "status": "mt",
+    "srcHash": "f43d5b30e237"
+  },
   "roles.permission.rolesManage": {
     "status": "mt",
     "srcHash": "40ac3d72ee9b"
@@ -49954,6 +49958,10 @@
   "studio.remap.rules.decided.stampNow": {
     "status": "mt",
     "srcHash": "266cd12c614e"
+  },
+  "studio.remap.rules.decided.stampProved": {
+    "status": "mt",
+    "srcHash": "9bbbb9bd37b4"
   },
   "studio.remap.rules.decided.stampToday": {
     "status": "mt",

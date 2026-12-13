@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "and keeps that row’s key in {row}",
         "stampToday": "the date",
         "stampClaim": "the signed-in person’s {column}",
+        "stampProved": "whether {column} is a signed-in, proved person",
         "stampAddDays": "{date} plus {days} days",
         "stampAddDaysColumn": "{date} plus the days {column} gives",
         "stampAddWorkingDays": "{from} plus {days} working days",

@@ -100,7 +100,8 @@ export default {
     "privacyRecords": "Aufbewahrung und Zugriffe einsehen und Löschsperren setzen",
     "analyticsView": "Besucher sehen und was gezählt wird",
     "translationsManage": "Übersetzungen bearbeiten, importieren und exportieren",
-    "translationsAi": "Übersetzungen mit KI füllen"
+    "translationsAi": "Übersetzungen mit KI füllen",
+    "reviewsDelete": "Bewertungen endgültig löschen"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

@@ -2,6 +2,14 @@
 
 # Manifest spec: Pages
 
+The manifest is refused when a name is not a column of the right table and type. Without
+`calendar`, a table with a booking rule is plotted by the booking's `start`; any other table by
+the first date Adminium finds. On a page with a `form`, **Add event** and a click on an empty day
+open that form, with the day filled in.
+
+`config.board` says what the columns of a `page-board` are. It needs
+`"minAdminiumVersion": "0.3.28"`.
+
 ```json
 "config": { "board": {
   "column": "stage_id",

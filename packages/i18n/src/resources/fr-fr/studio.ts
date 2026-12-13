@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "et conserve la clé de cette ligne dans {row}",
         "stampToday": "la date",
         "stampClaim": "{column} de la personne connectée",
+        "stampProved": "si {column} est une personne connectée et confirmée",
         "stampAddDays": "{date} plus {days} jours",
         "stampAddDaysColumn": "{date} plus les jours indiqués par {column}",
         "stampAddWorkingDays": "{from} plus {days} jours ouvrés",

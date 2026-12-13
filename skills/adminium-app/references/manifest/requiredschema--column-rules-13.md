@@ -2,6 +2,14 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A change is judged against the stored row, so sending a status the row already holds stamps
+nothing again. A create that already holds one of the values (a walk-in written as checked in)
+is stamped too. A stamp wins over a value the writer sent. Between its moments a stamped column
+is Adminium's, and a value a writer sends there is dropped, with two exceptions for staff: an
+`addDays` date (the desk may still move a due date) and a `byOrigin` column with no `staff`
+value. A `byOrigin` value that is itself `now`, `today`, `user-name` or `user-id` writes what that
+stamp would.
+
 A public write stamps like any other write, except `user-name` and `user-id`: a browser key is
 nobody, so they write nothing. What it knows of the person is their own signed-in row, which is
 what `claim` reads. For an automation, `user-name` is the rule's name. Sample data, an app's seed

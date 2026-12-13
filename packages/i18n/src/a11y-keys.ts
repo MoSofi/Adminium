@@ -2138,6 +2138,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'roles:permission.privacyRecords',
   'roles:permission.projectRead',
   'roles:permission.reportsManage',
+  'roles:permission.reviewsDelete',
   'roles:permission.rolesManage',
   'roles:permission.schemaDdl',
   'roles:permission.schemaRemap',

@@ -8,7 +8,7 @@
 | `references/manifest/a-small-app-manifest.md` | A small app manifest | 1478 |
 | `references/manifest/conventions.md` | Conventions | 1241 |
 | `references/manifest/identity.md` | Identity | 2267 |
-| `references/manifest/compatibility.md` | Compatibility | 1783 |
+| `references/manifest/compatibility.md` | Compatibility | 2056 |
 | `references/manifest/capabilities.md` | Capabilities | 928 |
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
@@ -27,8 +27,8 @@
 | `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7540 |
 | `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7384 |
 | `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7715 |
-| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7815 |
-| `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 6978 |
+| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7643 |
+| `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 7560 |
 | `references/manifest/requiredschema--moments.md` | requiredSchema — Moments | 2748 |
 | `references/manifest/requiredschema--capacity.md` | requiredSchema — Capacity | 7647 |
 | `references/manifest/requiredschema--capacity-2.md` | requiredSchema — Capacity (part 2) | 5558 |
@@ -53,8 +53,8 @@
 | `references/manifest/parts.md` | Parts | 6422 |
 | `references/manifest/maps.md` | Maps | 4830 |
 | `references/manifest/option-lists.md` | Option lists | 960 |
-| `references/manifest/pages.md` | Pages | 7310 |
-| `references/manifest/pages-2.md` | Pages (part 2) | 6752 |
+| `references/manifest/pages.md` | Pages | 7495 |
+| `references/manifest/pages-2.md` | Pages (part 2) | 7180 |
 | `references/manifest/pages-3.md` | Pages (part 3) | 3800 |
 | `references/manifest/pages--tab-words-filters-and-bulk-actions.md` | Pages — Tab words, filters and bulk actions | 5603 |
 | `references/manifest/pages--navgroups.md` | Pages — navGroups | 789 |

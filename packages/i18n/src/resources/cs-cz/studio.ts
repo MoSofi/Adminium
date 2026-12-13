@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "a klíč toho řádku drží v {row}",
         "stampToday": "datum",
         "stampClaim": "{column} přihlášené osoby",
+        "stampProved": "zda je {column} přihlášená, ověřená osoba",
         "stampAddDays": "{date} plus {days} dní",
         "stampAddDaysColumn": "{date} plus počet dní podle {column}",
         "stampAddWorkingDays": "{from} plus {days} pracovních dnů",

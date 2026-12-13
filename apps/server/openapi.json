@@ -162570,6 +162570,205 @@
         }
       }
     },
+    "/api/v1/reviews/{connectionId}/{table}/holds": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "private": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "site-off",
+                                  "not-allowed"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "check",
+                              "hold",
+                              "open"
+                            ]
+                          },
+                          "held": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reasons",
+                          "private",
+                          "mode",
+                          "held"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reviews/{connectionId}/{table}/{id}/delete": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "abusive",
+                      "names-someone",
+                      "not-about-us",
+                      "looks-fake",
+                      "author-asked"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/privacy/records/classes": {
       "get": {
         "responses": {
@@ -263314,10 +263513,18 @@
                       "properties": {
                         "reviewedAt": {
                           "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "published",
+                            "waiting"
+                          ]
                         }
                       },
                       "required": [
-                        "reviewedAt"
+                        "reviewedAt",
+                        "state"
                       ],
                       "additionalProperties": false
                     }
@@ -263942,10 +264149,18 @@
                       "properties": {
                         "reviewedAt": {
                           "type": "string"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "published",
+                            "waiting"
+                          ]
                         }
                       },
                       "required": [
-                        "reviewedAt"
+                        "reviewedAt",
+                        "state"
                       ],
                       "additionalProperties": false
                     }
