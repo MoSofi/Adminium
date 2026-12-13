@@ -724,7 +724,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           });
           written = opened.files;
           changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'release' });
-          out = { ticketId: String(opened.ticket['id']), messageId: String(opened.message['id']), noteId: null, created: true };
+          out = { ticketId: String(opened.ticket['id']), messageId: opened.message === null ? null : String(opened.message['id']), noteId: null, created: true };
         }
         await rows.update('held', input.heldId, { state: 'released', decided_by: input.by, decided_at: rows.instant('held', 'decided_at', at), ...(textOf(kept['ticket_id']) === null ? { ticket_id: out.ticketId } : {}) });
         await history(rows, out.ticketId, 'released', { held: input.heldId, as: input.as, reason: textOf(kept['reason']) }, at, input.by);
