@@ -133,8 +133,8 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
         key: DESK_CONFIRM_MAIL_KEY,
         to,
         locale,
-        subject: t('email:deskMail.confirm.subject', values),
-        text: t('email:deskMail.confirm.body', values),
+        subject: t('email:deskMail.confirm.subject', { ...values, defaultValue: "Confirm your request to {business}" }),
+        text: t('email:deskMail.confirm.body', { ...values, defaultValue: "Hello,\n\nYou sent a request to {business}. It starts once you confirm that this address is yours. Open the link, then press Confirm:\n\n{link}\n\nThe link works once, for 24 hours. If you didn’t send a request, ignore this email: nothing happens unless the button is pressed.\n\n{business}" }),
         link,
         dedupe: `desk-confirm:${target.connectionId}:${target.tickets.id}:${ticketId}`,
       });
@@ -166,8 +166,8 @@ export function createDeskCustomerMail(deps: DeskCustomerMailDeps): DeskCustomer
         key: DESK_LINK_MAIL_KEY,
         to: renewed.to,
         locale,
-        subject: t('email:deskMail.link.subject', values),
-        text: t('email:deskMail.link.body', values),
+        subject: t('email:deskMail.link.subject', { ...values, defaultValue: "A new link to your request {code}" }),
+        text: t('email:deskMail.link.body', { ...values, defaultValue: "Hello,\n\nHere is a new link to your request {code} at {business}:\n\n{link}\n\nIt works for 30 days. Links sent to you before no longer open it. If you didn’t ask for a new link, you can ignore this email.\n\n{business}" }),
         link,
         // Never collapsed: a second ask made the code again, and only its own mail carries the code that opens.
         dedupe: null,
