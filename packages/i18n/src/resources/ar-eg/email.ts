@@ -1195,6 +1195,29 @@ export default {
       "confidential": "مستندات سرية يحين موعدها"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "مفتوحة",
+      "atRisk": "معرّضة للتأخر",
+      "missed": "فائتة",
+      "created": "أُنشئت",
+      "solved": "حُلّت",
+      "firstReplyMedian": "الرد الأول، الوسيط بالدقائق",
+      "targetsMet": "الأهداف المحققة، %",
+      "rating": "تقييم جيد، %"
+    },
+    "weeks": {
+      "created": "أُنشئت",
+      "solved": "حُلّت"
+    },
+    "needsYou": {
+      "what": "ماذا",
+      "atRisk": "على وشك تفويت هدفه",
+      "privacy": "طلب حماية بيانات معرّض للتأخر",
+      "mailbox": "صندوق بريد لا يجلب الرسائل",
+      "held": "بريد محتجز لشخص"
+    }
+  },
   "leaveWeekly": {
     "heading": "الغائبون الأسبوع القادم · {range}",
     "range": "من {first} إلى {last}",

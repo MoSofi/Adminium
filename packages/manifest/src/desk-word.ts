@@ -26,6 +26,9 @@ import {
   DESK_TICKET_COLUMNS,
   DESK_UNIQUE_COLUMNS,
   DESK_UNIQUE_SETS,
+  DESK_WORDS,
+  DESK_WORKLOAD,
+  DESK_TICKET_WORKLOAD,
   type DeskColumnKind,
   type DeskKeptKey,
   type DeskSetupKey,
@@ -34,11 +37,24 @@ import {
 
 const tableRef = z.string().regex(/^[a-z][a-z0-9_]*$/, 'a table ref');
 
+/** How many person columns of its own an app may name. */
+export const DESK_WORKLOAD_MAX = 40;
+
 export const deskSchema = z
   .object({
     version: z.literal(1),
     /** Each of the desk's tables, by the short ref the manifest declares it under. */
     tables: z.object(Object.fromEntries(DESK_TABLE_KEYS.map((key) => [key, tableRef])) as Record<DeskTableKey, typeof tableRef>).strict(),
+    /**
+     * The app's other PERSON COLUMNS, beside the shape's own (`DESK_WORKLOAD`):
+     * each a staff column, or a link to the agents, of any of its tables. No
+     * generic figure groups, filters or counts by one while the desk's
+     * per-person switch is off.
+     */
+    workload: z
+      .array(z.object({ table: tableRef, column: z.string().min(1).max(128) }).strict())
+      .max(DESK_WORKLOAD_MAX)
+      .optional(),
   })
   .strict();
 export type DeskRule = z.infer<typeof deskSchema>;
@@ -57,6 +73,7 @@ export interface DeskIssue {
 interface ColumnLike {
   ref: string;
   type: string;
+  enum?: readonly string[] | undefined;
   nullable?: boolean | undefined;
   unique?: true | undefined;
   references?: string | undefined;
@@ -108,6 +125,13 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
       else if (kind === 'staff' && column.rules?.['staff'] !== true) out.push({ path, message: `"${of.ref}.${name}" holds a staff member: mark it (rules.staff)` });
     }
   };
+  // A word the engine writes or reads by meaning holds the engine's values.
+  const wordsHold = (of: TableLike, words: Readonly<Record<string, readonly string[]>> | undefined, path: (string | number)[]) => {
+    for (const [name, values] of Object.entries(words ?? {})) {
+      const column = of.columns.find((one) => one.ref === name);
+      if (column?.type === 'enum' && !sameSet(column.enum ?? [], values)) out.push({ path, message: `"${of.ref}.${name}" holds ${values.map((value) => `"${value}"`).join(', ')}` });
+    }
+  };
 
   // The tables and their columns.
   columnsHold(table, DESK_TICKET_COLUMNS, here());
@@ -119,7 +143,25 @@ export function deskIssues(table: TableLike, rule: DeskRule, context: DeskContex
     }
     if (of.ref === table.ref) out.push({ path: here('tables', key), message: 'the ticket table is not one of the tables it names' });
     columnsHold(of, key in DESK_COLUMNS ? DESK_COLUMNS[key as DeskKeptKey] : DESK_SETUP_COLUMNS[key as DeskSetupKey], here('tables', key));
+    wordsHold(of, (DESK_WORDS as Readonly<Partial<Record<DeskTableKey, Readonly<Record<string, readonly string[]>>>>>)[key], here('tables', key));
   }
+
+  // The app's own person columns: a staff member or an agent, named once, beside the shape's.
+  const agentsRef = refOf('agents');
+  const fixed = new Set<string>([...DESK_TICKET_WORKLOAD.map((column) => `${table.ref}.${column}`), ...Object.entries(DESK_WORKLOAD).flatMap(([key, columns]) => (columns ?? []).map((column) => `${refOf(key as DeskTableKey)}.${column}`))]);
+  const seen = new Set<string>();
+  (rule.workload ?? []).forEach((one, w) => {
+    const path = here('workload', w);
+    const of = byRef.get(one.table);
+    const column = of?.columns.find((candidate) => candidate.ref === one.column);
+    const named = `${one.table}.${one.column}`;
+    if (of === undefined) out.push({ path, message: `"${one.table}" is not a table of this app` });
+    else if (column === undefined) out.push({ path, message: `"${one.table}" has no column "${one.column}"` });
+    else if (fixed.has(named)) out.push({ path, message: `"${named}" is a person column already: the desk marks it itself` });
+    else if (column.rules?.['staff'] !== true && column.references !== agentsRef) out.push({ path, message: `"${named}" is a person column only if it holds a staff member (rules.staff) or links to "${agentsRef}"` });
+    else if (seen.has(named)) out.push({ path, message: `"${named}" is named twice` });
+    seen.add(named);
+  });
   const named = DESK_TABLE_KEYS.map(refOf);
   named.forEach((ref, i) => {
     if (named.indexOf(ref) !== i) out.push({ path: here('tables', DESK_TABLE_KEYS[i]!), message: `"${ref}" is named twice` });

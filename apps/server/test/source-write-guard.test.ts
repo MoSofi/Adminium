@@ -43,6 +43,8 @@ const ALLOWED: Record<string, string> = {
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
   'leave/rows.ts':
     "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
+  'desk/clocks.ts':
+    "a ticket's clocks as Adminium keeps them (a round made, paused or stopped, and the ticket's due, risk and miss times worked from its rounds), as the system: tables and columns every other door refuses (`desk/gate.ts`), written by the desk's own record events and its re-plan job, so a save would only run the desk's watch again on its own write; a stopped round is never written again",
   'leave/periods/bundle.ts':
     "the nightly sweep's step for a record class the app marks `bundle`: one person's closed year past its period (a request's events, sick record and notes, and the request) deleted whole, as the system, under the person's lock and never for a held person; no person's save is involved, and nothing still kept depends on what goes",
   'crud/rows-naming.ts':

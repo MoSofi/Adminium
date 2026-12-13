@@ -147,6 +147,8 @@ export function analyticsAlertsRoutes(deps: AnalyticsAlertsDeps): FastifyPluginA
       try {
         await readDescriptorAs(meta, manager, { userId, connectionId: body.connectionId, descriptor, at: new Date(app.rbac.now()) });
       } catch (error) {
+        // A figure about one person is not the person's to read while the desk keeps figures to teams: said in its own words, which name the switch.
+        if (error instanceof AppError && error.code === 'DESK_PER_PERSON_OFF') throw error;
         if (error instanceof AppError && (error.statusCode === 403 || error.statusCode === 404)) {
           throw new ForbiddenError('You cannot read this figure, so it cannot alert you.', 'FORBIDDEN', { connectionId: body.connectionId });
         }

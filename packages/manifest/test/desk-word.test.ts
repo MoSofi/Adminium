@@ -51,6 +51,28 @@ describe('the desk word', () => {
     said(deskManifest({ tables: withTable('agents', (table) => changed(table, 'user_id', ({ rules: _rules, ...column }) => column)) }), '"agents.user_id" holds a staff member');
   });
 
+  it('holds the words the engine writes, where a column is an enum of them', () => {
+    const enumOf = (values: string[]) => ({ maxLength: _maxLength, ...column }: Doc): Doc => ({ ...column, type: 'enum', enum: values, nullable: false });
+    expect(messages(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'basis', enumOf(['business', 'calendar']))) }))).toEqual([]);
+    said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'basis', enumOf(['working', 'calendar']))) }), '"ticket_clocks.basis" holds "business", "calendar"');
+    said(deskManifest({ tables: withTable('ticket_clocks', (table) => changed(table, 'outcome', enumOf(['met', 'missed']))) }), '"ticket_clocks.outcome" holds "running", "met", "missed", "void"');
+    said(deskManifest({ tables: withTable('ticket_ratings', (table) => changed(table, 'score', enumOf(['1', '2', '3']))) }), '"ticket_ratings.score" holds "good", "bad"');
+  });
+
+  it("names the app's own person columns: a staff member or an agent, once, beside the desk's", () => {
+    const desk = ticketTable()['desk'] as Doc;
+    const withWorkload = (workload: Doc[], tables = deskTables()): Doc[] => tables.map((table) => (table['ref'] === 'tickets' ? { ...table, desk: { ...desk, workload } } : table));
+    const macros = (table: Doc): Doc => ({ ...table, columns: [...columnsOf(table), { ref: 'owner_user_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } }, { ref: 'set_agent_id', type: 'fk', references: 'agents', nullable: true }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] });
+    const tables = deskTables().map((table) => (table['ref'] === 'macros' ? macros(table) : table));
+    expect(messages(deskManifest({ tables: withWorkload([{ table: 'macros', column: 'owner_user_id' }, { table: 'macros', column: 'set_agent_id' }], tables) }))).toEqual([]);
+    said(deskManifest({ tables: withWorkload([{ table: 'nowhere', column: 'x' }], tables) }), '"nowhere" is not a table of this app');
+    said(deskManifest({ tables: withWorkload([{ table: 'macros', column: 'gone' }], tables) }), '"macros" has no column "gone"');
+    said(deskManifest({ tables: withWorkload([{ table: 'macros', column: 'name' }], tables) }), '"macros.name" is a person column only if it holds a staff member (rules.staff) or links to "agents"');
+    said(deskManifest({ tables: withWorkload([{ table: 'tickets', column: 'assignee_id' }], tables) }), '"tickets.assignee_id" is a person column already');
+    said(deskManifest({ tables: withWorkload([{ table: 'ticket_messages', column: 'author_id' }], tables) }), '"ticket_messages.author_id" is a person column already');
+    said(deskManifest({ tables: withWorkload([{ table: 'macros', column: 'owner_user_id' }, { table: 'macros', column: 'owner_user_id' }], tables) }), '"macros.owner_user_id" is named twice');
+  });
+
   it('holds what posts a row once, and the ticket code, unique', () => {
     said(deskManifest({ tables: withTable('ticket_messages', (table) => changed(table, 'inbound_event', ({ unique: _unique, ...column }) => column)) }), '"ticket_messages.inbound_event" is what posts a row once');
     said(deskManifest({ tables: withTable('held_mail', (table) => changed(table, 'inbound_event', ({ unique: _unique, ...column }) => column)) }), '"held_mail.inbound_event" is what posts a row once');

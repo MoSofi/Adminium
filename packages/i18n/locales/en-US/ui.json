@@ -1657,6 +1657,10 @@
         "title": "Switched off",
         "body": "The absence by team report is switched off. It can be switched on in Settings."
       },
+      "personOff": {
+        "title": "Kept to the team",
+        "body": "This figure would be about one person. The desk keeps its figures to teams while “{name}” is off."
+      },
       "tooNew": {
         "title": "Update to see this figure",
         "body": "This figure was saved by a newer version of Adminium. Reload the page; if it stays, the server needs an update."

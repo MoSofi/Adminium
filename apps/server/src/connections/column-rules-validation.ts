@@ -1525,6 +1525,14 @@ export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseMo
     const issue = has(named, Object.keys(key in DESK_COLUMNS ? DESK_COLUMNS[key as DeskKeptKey] : DESK_SETUP_COLUMNS[key as DeskSetupKey]));
     if (issue !== null) return issue;
   }
+  // A person column renamed or dropped would stop keeping that column out of the figures.
+  const workload = ((raw ?? {}) as Value)['workload'];
+  for (const one of Array.isArray(workload) ? (workload as { table?: unknown; column?: unknown }[]) : []) {
+    const of = model.tables.find((candidate) => candidate.id === one.table);
+    if (of === undefined) return `The desk rule of ${table.name} names a person column of a table that is gone: ${String(one.table)}.`;
+    const issue = has(of, [String(one.column)]);
+    if (issue !== null) return issue;
+  }
   return null;
 }
 

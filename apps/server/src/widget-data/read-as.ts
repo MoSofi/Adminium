@@ -26,6 +26,7 @@ import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import { answerCohort } from './cohorts.js';
 import { compileWidgetQuery, resolveSource } from './compiler.js';
 import { answerFunnel } from './funnels.js';
+import { refusePersonSplit } from '../desk/workload.js';
 import { shapeRows, type ShapedPayload } from './shapers.js';
 import { capSqliteFigure, figureLimitOf, readFigure } from './time-limit.js';
 
@@ -65,10 +66,13 @@ export async function readDescriptorAs(meta: MetaDb, manager: ConnectionManager,
     const canReadTable = async (tableId: string): Promise<boolean> => set === null || permissionSetAllows(set, `table:${connectionId}:${tableId}:read`);
     return (await answerCohort({ ...common, connectionId, canReadTable })).shaped as unknown as ShapedPayload;
   }
+  // A figure that splits by a person is the desk's to allow, as on its card.
+  await refusePersonSplit(db, view, table, descriptor);
   const compiled = compileWidgetQuery({
     db,
     view,
     descriptor,
+    personSplit: 'checked',
     ...(reach === null ? {} : { rowTestFor: (tableId: string) => rowTestOf(reach, tableId, 'read') }),
     // Masked, as every read no request asked for: a figure over a personal column is refused.
     canReadPii: false,

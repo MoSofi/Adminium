@@ -55,6 +55,7 @@ import type { Dialect } from '@adminium/engine';
 
 import { ValidationFailedError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
+import { PerPersonOffError, personColumnsTouched } from '../desk/workload.js';
 import { compileFilter, type CompileFilterContext, type FilterCondition, type RecordFilter } from '../crud/filters.js';
 import type { ResolvedColumn, ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { lookupSelections, type ResolvedLookup } from '../crud/lookups.js';
@@ -244,6 +245,13 @@ export interface CompileWidgetQueryOptions {
   rowTestFor?: ((tableId: string) => RowTest | null) | undefined;
   /** The group label's source when the reader may read it (ranking ties). */
   groupLabel?: GroupLabelSource | undefined;
+  /**
+   * `checked`: the caller has asked whether a desk keeps this figure's person
+   * columns to its teams (`desk/workload.ts` `refusePersonSplit`). Absent, a
+   * figure that splits by a person column is refused, so a caller that never
+   * asked cannot read one.
+   */
+  personSplit?: 'checked' | undefined;
 }
 
 /**
@@ -1317,6 +1325,9 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
   if (descriptor.kind === 'booking-occupancy' || descriptor.occupancy !== undefined) {
     reject('`occupancy` belongs to a `booking-occupancy` binding, answered from the table\'s booking rule.', { kind: descriptor.kind });
   }
+  if (descriptor.kind === 'desk-figures' || descriptor.desk !== undefined) {
+    reject('`desk` belongs to a `desk-figures` binding, answered from the desk\'s tickets and clocks.', { kind: descriptor.kind });
+  }
   if (descriptor.kind === 'leave-figures' || descriptor.leave !== undefined) {
     reject('`leave` belongs to a `leave-figures` binding, answered from the table\'s leave rows.', { kind: descriptor.kind });
   }
@@ -1343,6 +1354,10 @@ export function compileWidgetQuery(opts: CompileWidgetQueryOptions): CompiledWid
     reject('`lookups` is supported on "record-list" descriptors only.', { shape: descriptor.shape });
   }
   const table = resolveSource(view, descriptor);
+  if (opts.personSplit !== 'checked') {
+    const touched = personColumnsTouched(view, table, descriptor);
+    if (touched.length > 0) throw new PerPersonOffError(`This figure splits by a person (${touched.map((one) => one.column).join(', ')}), which this read does not ask the desk about.`, { columns: touched.map((one) => one.column), switch: 'per-person workload' });
+  }
   assertDescriptorFilterLimits(descriptor.filters, table);
   const dynamic = db.dynamic;
   const filterCtx: CompileFilterContext = { view, table, canReadPii, dynamic, dialect };

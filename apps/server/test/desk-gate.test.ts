@@ -110,7 +110,9 @@ for (const [dialect, available] of LEGS) {
     it("refuses every write of a ticket, the Super Admin's too", async () => {
       refused(await s.make('owner', 'tickets', { code: 'T-3', subject: 'Made by hand' }));
       refused(await s.change('owner', 'tickets', 1, { state: 'closed' }));
-      // A ticket's thread points at it: the delete is asked to be confirmed first, and then refused.
+      // A ticket's thread points at it, and still nobody is asked to confirm a delete that will not happen: refused at once, a dry run too.
+      refused(await s.send('owner', 'DELETE', url('tickets', '/1')));
+      refused(await s.send('owner', 'DELETE', url('tickets', '/1?dryRun=true')));
       refused(await s.send('owner', 'DELETE', url('tickets', '/1?confirm=true')));
       refused(await s.send('owner', 'POST', url('tickets', '/bulk'), { action: 'delete', ids: [1] }));
       refused(await s.send('owner', 'POST', url('tickets', '/bulk'), { action: 'update', ids: [1], values: { subject: 'Changed' } }));

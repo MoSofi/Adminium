@@ -1195,6 +1195,29 @@ export default {
       "confidential": "即将到期的保密文件"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "未结",
+      "atRisk": "有风险",
+      "missed": "已超时",
+      "created": "新建",
+      "solved": "已解决",
+      "firstReplyMedian": "首次回复，中位数（分钟）",
+      "targetsMet": "达标率，%",
+      "rating": "好评率，%"
+    },
+    "weeks": {
+      "created": "新建",
+      "solved": "已解决"
+    },
+    "needsYou": {
+      "what": "事项",
+      "atRisk": "即将超出目标",
+      "privacy": "有风险的数据保护请求",
+      "mailbox": "未收取邮件的邮箱",
+      "held": "等待人工处理的邮件"
+    }
+  },
   "leaveWeekly": {
     "heading": "下周不在 · {range}",
     "range": "{first}至{last}",

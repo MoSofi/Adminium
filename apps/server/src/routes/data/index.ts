@@ -11,6 +11,7 @@
  * `widget-data:<connectionId>:<schema.table>` when the realtime hub is wired.
  */
 
+import { refuseDeskWrite } from '../../desk/gate.js';
 import { onceFor } from './once.js';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -4425,6 +4426,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * included: nobody is asked to confirm what goes with a row that will
          * not go. The delete below judges again, holding the row.
          */
+        // A ticket, and what is kept with it, goes only through its desk: refused before anything is counted or asked to be confirmed.
+        refuseDeskWrite(ctx.target, context);
         const refused = await writes.deleteRefusal(ctx.target, context, [before]);
         if (refused !== null) throw refused;
         // Rows the caller cannot see still hang off it: not theirs to carry away, and not counted for them either — asked before

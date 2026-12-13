@@ -16,6 +16,8 @@
  * reader's locale.
  */
 
+import { answerDeskFigures } from '../../widget-data/desk-figures.js';
+import { holdsDeskRight } from '../../desk/rights.js';
 import { closedToOthers } from '../../connections/closed-to-others.js';
 import { createHash } from 'node:crypto';
 
@@ -53,6 +55,7 @@ import { groupLabelSourceOf, groupLabelsFor } from '../../widget-data/group-labe
 import { daysSinceOf, isStaffColumn, peopleColumnsOf, peopleNames, staffGroupLabels, withDaysSince } from '../../widget-data/people-names.js';
 import { translatorFor } from '../../i18n/server-i18n.js';
 import { answerTeamFigures, type ShapedTeam } from '../../widget-data/team-figures.js';
+import { refusePersonSplit } from '../../desk/workload.js';
 import { resolveLinkFilters } from '../../widget-data/link-filters.js';
 import { resolvePaths } from '../../widget-data/paths.js';
 import { moneyFiguresOf, shapeRows, toNumber, type ShapedPayload } from '../../widget-data/shapers.js';
@@ -281,6 +284,12 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
       // And per venue day: "today" (a day filter, a calendar window, a limit's counts) moves at the venue's midnight.
       const venueDay = venueClock(deps.now?.() ?? new Date(), (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC').day;
       const key = cacheKeyOf({ descriptor, params: params ?? null, connectionId, roleScope, locale: locale ?? null, day: venueDay });
+      /*
+       * A figure that splits by a person, while the desk keeps its figures to
+       * teams, is refused before anything is read or a kept answer is given:
+       * one kept while the switch was on must not outlive it.
+       */
+      if (descriptor.kind === 'table-query' || descriptor.kind === 'team-figures') await refusePersonSplit((await manager.data(connectionId)).db, view, table, descriptor);
       const hit = cache.get(key);
       if (hit !== undefined) return { result: hit as ShapedPayload, cached: true };
 
@@ -345,6 +354,30 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
        * once per reader's scope and day and picked by each binding
        * (`widget-data/leave-figures.ts`).
        */
+      /*
+       * A desk's figures: whole or refused, worked out by the function its
+       * Reports use (`widget-data/desk-figures.ts`). Their bands move with
+       * the minute, so an answer is never kept.
+       */
+      if (descriptor.kind === 'desk-figures') {
+        const { db, dialect } = await manager.data(connectionId);
+        const { t } = await translatorOf(request);
+        const shaped = await answerDeskFigures({
+          descriptor,
+          meta: deps.meta,
+          connectionId,
+          view,
+          table,
+          db,
+          dialect,
+          reach: rowsCtx,
+          holdsReports: await holdsDeskRight(deps.meta, request, connectionId, table.id, 'reports'),
+          now: (deps.now?.() ?? new Date()).getTime(),
+          word: (key) => t(key),
+        });
+        return { result: shaped as unknown as ShapedPayload, cached: false };
+      }
+
       if (descriptor.kind === 'leave-figures') {
         const { db, dialect } = await manager.data(connectionId);
         const runtime = deps.leave?.();
@@ -496,6 +529,7 @@ export function widgetDataRoutes(deps: WidgetDataRoutesDeps): FastifyPluginAsync
         paths,
         groupLabel,
         ...(rowsCtx === null ? {} : { rowTestFor }),
+        personSplit: 'checked',
       });
 
       // A percentile read by the scan on SQLite: refused above the heavy figures' rows, as it cannot be stopped.

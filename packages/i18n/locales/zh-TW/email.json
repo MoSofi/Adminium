@@ -1185,6 +1185,29 @@
       "confidential": "即將到期的機密文件"
     }
   },
+  "deskFigures": {
+    "tiles": {
+      "open": "未結",
+      "atRisk": "有風險",
+      "missed": "已逾時",
+      "created": "新建",
+      "solved": "已解決",
+      "firstReplyMedian": "首次回覆，中位數（分鐘）",
+      "targetsMet": "達標率，%",
+      "rating": "好評率，%"
+    },
+    "weeks": {
+      "created": "新建",
+      "solved": "已解決"
+    },
+    "needsYou": {
+      "what": "事項",
+      "atRisk": "即將超出目標",
+      "privacy": "有風險的資料保護請求",
+      "mailbox": "未收取郵件的信箱",
+      "held": "等待人工處理的郵件"
+    }
+  },
   "leaveWeekly": {
     "heading": "下週不在 · {range}",
     "range": "{first}至{last}",

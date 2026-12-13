@@ -1657,6 +1657,10 @@
         "title": "Ausgeschaltet",
         "body": "Der Bericht „Abwesenheit nach Team“ ist ausgeschaltet. Er kann in den Einstellungen eingeschaltet werden."
       },
+      "personOff": {
+        "title": "Nur fürs Team",
+        "body": "Diese Zahl würde eine einzelne Person zeigen. Der Helpdesk zeigt Zahlen nur für Teams, solange „{name}“ ausgeschaltet ist."
+      },
       "tooNew": {
         "title": "Aktualisieren, um diese Kennzahl zu sehen",
         "body": "Diese Kennzahl wurde von einer neueren Version von Adminium gespeichert. Laden Sie die Seite neu; bleibt der Hinweis, braucht der Server ein Update."

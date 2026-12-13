@@ -95,7 +95,13 @@ describe('queryDescriptorSchema', () => {
     expect(queryDescriptorSchema.parse({ ...minimal, kind: 'leave-figures', shape: 'single-metric', leave: { figure: 'tiles', metric: 'awayToday', year: 2026 } }).leave?.metric).toBe('awayToday');
   });
 
+  it('accepts a desk figure, over a period it knows', () => {
+    expect(queryDescriptorSchema.parse({ ...minimal, kind: 'desk-figures', source: { name: 'tickets' }, shape: 'single-metric', desk: { figure: 'tiles', metric: 'atRisk', days: 30 } }).desk).toEqual({ figure: 'tiles', metric: 'atRisk', days: 30 });
+  });
+
   it.each([
+    ['a desk figure by person', { kind: 'desk-figures', desk: { figure: 'tiles', by: 'person' } }],
+    ['a desk period it does not keep', { kind: 'desk-figures', desk: { figure: 'tiles', days: 14 } }],
     ['a leave figure there is not', { kind: 'leave-figures', leave: { figure: 'sickest' } }],
     ['a leave figure with a word it does not take', { kind: 'leave-figures', leave: { figure: 'tiles', by: 'person' } }],
     ['a tile there is not', { kind: 'leave-figures', leave: { figure: 'tiles', metric: 'sickDays' } }],

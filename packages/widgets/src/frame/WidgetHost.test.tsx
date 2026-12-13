@@ -144,6 +144,23 @@ describe('WidgetHost', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
+  it("a figure about one person, while the desk keeps its figures to teams → empty state naming the switch, no retry", () => {
+    const refetch = vi.fn();
+    render(
+      <WidgetHost
+        widgetId="test-stat-card"
+        instanceId="inst-person-off"
+        config={{}}
+        data={{ status: 'error', error: Object.assign(new Error('This figure splits by a person.'), { code: 'DESK_PER_PERSON_OFF', details: { columns: ['assignee_id'], switch: "Show each person's workload" } }), refetch }}
+        registry={registry}
+      />,
+    );
+    expect(hostState()).toBe('empty');
+    expect(screen.getByText('Kept to the team')).toBeDefined();
+    expect(screen.getByText("This figure would be about one person. The desk keeps its figures to teams while “Show each person's workload” is off.")).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('success with empty payload (per dataContract) → empty state', () => {
     render(
       <WidgetHost
