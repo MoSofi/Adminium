@@ -289,6 +289,8 @@ describe.each(LEGS)('a website chat and a support desk — %s', (dialect, availa
     expect((replied.json() as Doc).data).toMatchObject({ presence: 'left', mailed: false, reason: 'unconfirmed' });
     const presence = (await as('avery', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/presence`)).json() as Doc;
     expect(presence.data.mail).toMatchObject({ ready: false, reason: 'unconfirmed' });
+    // The reply's line is copied onto the ticket after it stands, never awaited by the reply.
+    await eventually(async () => (await lines(ticketId)).length === 3);
     const link = (await as('avery', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/link`)).json() as Doc;
     expect(link.data.link).toMatchObject({ state: 'here', ticketId, addressState: 'unverified', mergedFrom: null, lines: 3 });
     expect(((await as('vic', 'GET', `/api/v1/chat/live-chat/conversations/${chat.id}/link`)).json() as Doc).data.link).toEqual({ state: 'no-access' });
