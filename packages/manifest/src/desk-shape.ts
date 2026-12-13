@@ -120,6 +120,8 @@ export const DESK_COLUMNS = {
     dedupe_key: 'text',
     retry_key: 'text',
     delivery: 'word',
+    /** An agent's reply: the state the ticket takes once the mail has gone (Waiting, On hold, Solved), never before. */
+    then_state: 'word',
     sender_trust: 'word',
     received_at: 'time',
     created_at: 'time',
@@ -195,7 +197,25 @@ export const DESK_SETUP_COLUMNS = {
   /** `kind`: `privacy` for a data-protection request, whose clock runs on the calendar. */
   topics: { id: 'key', kind: 'word' },
   tags: { id: 'key', name: 'text' },
-  macros: { id: 'key' },
+  /**
+   * A saved reply: its words, with placeholders the server fills, and what it
+   * does with them. `scope` `shared` is everyone's, `personal` its owner's
+   * alone. The `set_*` and `add_tag_id` columns are its actions; a state other
+   * than one a person sets (Open, Waiting, On hold, Solved) is not taken.
+   */
+  macros: {
+    id: 'key',
+    name: 'text',
+    body: 'text',
+    scope: 'word',
+    owner_user_id: 'staff',
+    set_state: 'word',
+    set_priority: 'word',
+    set_assignee_id: 'key',
+    set_team_id: 'key',
+    add_tag_id: 'key',
+    active: 'flag',
+  },
   /**
    * A routing rule: WHEN every condition of `when_match` holds (`desk/route.ts`),
    * THEN a team, a person or the team's next person, a priority, a tag. Every
@@ -226,9 +246,11 @@ export const DESK_SETUP_COLUMNS = {
    * one person's workload; `web_form_on` takes requests from the web form;
    * `reopen_days` is how long after a solve a reply reopens a request rather
    * than opening a follow-up; `unconfirmed_days` how long a request nobody
-   * confirms waits before it closes.
+   * confirms waits before it closes; `close_after_days` how long a solved
+   * request waits before the desk closes it; `business_name` the name its
+   * mail is signed with.
    */
-  settings: { id: 'key', per_person: 'flag', web_form_on: 'flag', reopen_days: 'int', unconfirmed_days: 'int' },
+  settings: { id: 'key', per_person: 'flag', web_form_on: 'flag', reopen_days: 'int', unconfirmed_days: 'int', close_after_days: 'int', business_name: 'text' },
   /** A customer's answer to "Did we help?": one a ticket, `good` or `bad`. */
   ratings: { id: 'key', ticket_id: 'key', score: 'word', answered_at: 'time' },
 } as const satisfies Readonly<Record<DeskSetupKey, Readonly<Record<string, DeskColumnKind>>>>;
@@ -318,6 +340,7 @@ export const DESK_WORDS = {
   messages: {
     side: ['customer', 'agent', 'system'],
     source: ['email', 'web', 'portal', 'chat', 'staff'],
+    then_state: ['open', 'waiting', 'on_hold', 'solved'],
   },
   /** What happened to a ticket, as its history says it. */
   events: {
@@ -362,6 +385,7 @@ export const DESK_WORDS = {
     outcome: ['running', 'met', 'missed', 'void'],
   },
   ratings: { score: ['good', 'bad'] },
+  macros: { scope: ['shared', 'personal'] },
 } as const satisfies Readonly<Partial<Record<DeskTableKey, Readonly<Record<string, readonly string[]>>>>>;
 
 /**

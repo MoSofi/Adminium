@@ -66,7 +66,7 @@ describe('the desk word', () => {
   it("names the app's own person columns: a staff member or an agent, once, beside the desk's", () => {
     const desk = ticketTable()['desk'] as Doc;
     const withWorkload = (workload: Doc[], tables = deskTables()): Doc[] => tables.map((table) => (table['ref'] === 'tickets' ? { ...table, desk: { ...desk, workload } } : table));
-    const macros = (table: Doc): Doc => ({ ...table, columns: [...columnsOf(table), { ref: 'owner_user_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } }, { ref: 'set_agent_id', type: 'fk', references: 'agents', nullable: true }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] });
+    const macros = (table: Doc): Doc => ({ ...table, columns: [...columnsOf(table), { ref: 'set_agent_id', type: 'fk', references: 'agents', nullable: true }] });
     const tables = deskTables().map((table) => (table['ref'] === 'macros' ? macros(table) : table));
     expect(messages(deskManifest({ tables: withWorkload([{ table: 'macros', column: 'owner_user_id' }, { table: 'macros', column: 'set_agent_id' }], tables) }))).toEqual([]);
     said(deskManifest({ tables: withWorkload([{ table: 'nowhere', column: 'x' }], tables) }), '"nowhere" is not a table of this app');
