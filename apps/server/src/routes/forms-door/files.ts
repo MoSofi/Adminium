@@ -22,6 +22,7 @@
  *   200 `{ id, name, size, kind }`          taken, unattached, for the answer to name
  *   413 `{ code: 'too-big' }`               415 `{ code: 'kind' }`
  *   507 `{ code: 'quota' }`                 429 `{ code: 'cap' }`
+ *   422 `{ code: 'found' }` (the owner's malware scanner found something in it; not kept)
  *   403 `{ code: 'proof' }`                 400 `{ code: 'question' }`
  *   404 `{ state: 'unavailable', … }`       the form is not there for strangers
  *
@@ -41,13 +42,13 @@ import { spentKeyOf } from '../../forms/answer.js';
 import type { LiveForm } from '../../forms/catalog.js';
 import { FORM_FILE_MB, FORM_UPLOAD_KIND, formUploadKey } from '../../forms/files.js';
 import { checkProof } from '../../public-api/proof.js';
-import type { PublicUploads, UploadRefusal } from '../../public-uploads/store.js';
+import { UPLOAD_REFUSAL_STATUS, type PublicUploads, type UploadRefusal } from '../../public-uploads/store.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
 /** The most a file question allows (`maxMb` ≤ 10), plus room for nothing else: the spool's own cap is the question's. */
 export const FORM_FILE_BODY_LIMIT = 10 * FORM_FILE_MB + 64 * 1024;
 
-const STATUS: Readonly<Record<UploadRefusal, number>> = { 'too-big': 413, kind: 415, quota: 507, cap: 429 };
+const STATUS: Readonly<Record<UploadRefusal, number>> = UPLOAD_REFUSAL_STATUS;
 
 export interface FormsFileRoutesDeps {
   meta: MetaDb;

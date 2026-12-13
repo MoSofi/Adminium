@@ -64,7 +64,9 @@ export function dispositionOf(file: Pick<StoredFile, 'filename' | 'mime'>, send:
 }
 
 /** The headers every private download carries, whatever its type. */
-export function privateFileHeaders(file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'>, send: PrivateFileSend = {}): Record<string, string> {
+export function privateFileHeaders(file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'> & { scan?: StoredFile['scan'] | undefined }, given: PrivateFileSend = {}): Record<string, string> {
+  // A stranger's file the owner's malware scanner could not answer for: bytes to save, whatever else is asked.
+  const send = file.scan === 'not-scanned' ? { ...given, download: true } : given;
   return {
     'content-type': send.download === true ? 'application/octet-stream' : file.mime,
     'content-length': String(file.sizeBytes),

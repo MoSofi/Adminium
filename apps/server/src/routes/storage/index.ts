@@ -50,6 +50,7 @@ import {
   type DestinationView,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { registerScannerRoutes, type ScannerRoutesDeps } from './scanner.js';
 
 export const STORAGE_MANAGE_PERMISSION = 'system:storage:manage';
 
@@ -58,6 +59,8 @@ export interface StorageRoutesDeps {
   storageCrypto: DsnCrypto;
   destinations: DestinationResolver;
   enqueue: (input: EnqueueJobInput) => Promise<Job>;
+  /** The malware scanner's own routes (`scanner.ts`); absent in a harness that does not ask for them. */
+  scanner?: Omit<ScannerRoutesDeps, 'meta'> | undefined;
 }
 
 export function storageRoutes(deps: StorageRoutesDeps): FastifyPluginAsyncZod {
@@ -314,6 +317,8 @@ export function storageRoutes(deps: StorageRoutesDeps): FastifyPluginAsyncZod {
         return { data: await toView(await load(row.id)) };
       },
     );
+
+    if (deps.scanner !== undefined) await registerScannerRoutes(app, { meta, ...deps.scanner });
 
     app.post(
       '/storage/migrate',

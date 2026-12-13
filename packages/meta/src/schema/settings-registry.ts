@@ -778,6 +778,8 @@ export const SETTINGS_REGISTRY = {
   // socket, or a host and port (the mail server's guard decides which hosts may be called). Null: none set up, and a
   // stranger's file is kept with the type check alone. A machine's own setting, so not portable.
   'files.scanner': def<z.infer<typeof fileScannerSchema>>(fileScannerSchema, null, "The malware scanner a stranger's files are handed to"),
+  // When everyone who manages storage was told files are being kept unscanned; cleared by the scanner's next answer.
+  'files.scannerToldAt': def<number | null>(z.number().int().nullable(), null, 'When the people who manage storage were told the malware scanner did not answer'),
   'files.scannerTimeoutSeconds': def(z.number().int().min(5).max(300), 30, 'Seconds one file may take at the malware scanner before it is kept as not scanned'),
   // An upload nobody attached is litter: the create form was abandoned, the
   // tab was closed. 24 hours is long enough that a form left open over lunch

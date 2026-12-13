@@ -210,6 +210,8 @@ export function registerAssets(app: FastifyInstance, deps: AssetDeps): void {
       file === null ||
       file.kind === SHIPPING_LABEL_FILE_KIND ||
       file.kind === MAIL_FILE_KIND ||
+      // A stranger's file the owner's malware scanner could not answer for: a download for staff, never drawn on a page.
+      file.scan === 'not-scanned' ||
       kind === null ||
       file.deletedAt !== null ||
       file.entityConnectionId !== key.connectionId ||

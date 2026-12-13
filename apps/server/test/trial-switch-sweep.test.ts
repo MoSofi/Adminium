@@ -107,6 +107,10 @@ const SWEEP: Record<PolicyQuestion, BothWays> = {
     refused: p('mailboxes.test.ts', 'on a trial: no mailbox is connected or read, and every way says why'),
     allowed: p('mailboxes.test.ts', 'on an ordinary server: a mailbox is connected and read'),
   },
+  fileScanner: {
+    refused: p('file-scanner-routes.test.ts', 'on a trial: no scanner is set up or tested, and one saved before is never dialled'),
+    allowed: p('file-scanner-routes.test.ts', 'on an ordinary server: a scanner is set up, tested and removed, and each is audited'),
+  },
   ownSmtp: {
     refused: p('trial-email.test.ts', 'on a trial: the user’s own mail server is refused, the relay is shown read-only, and campaigns are off'),
     allowed: p('trial-email.test.ts', 'on an ordinary server: the mail server is saved, nothing is locked'),

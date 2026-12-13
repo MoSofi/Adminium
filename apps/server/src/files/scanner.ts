@@ -23,11 +23,12 @@
 /** What a scanner said about one file. */
 export type ScanVerdict = { verdict: 'clean' } | { verdict: 'found'; name: string } | { verdict: 'unavailable'; reason: string };
 
-/** One file to scan: its bytes, and what it is called, for the scanner's own log. */
-export interface ScanInput {
-  bytes: Uint8Array;
-  name: string;
-}
+/**
+ * One file to scan: its bytes, held whole (a mail's part) or read as they are
+ * scanned (a kept upload, `open`), and what it is called, for the scanner's
+ * own log.
+ */
+export type ScanInput = { bytes: Uint8Array; name: string } | { open: () => Promise<AsyncIterable<Uint8Array>>; name: string };
 
 export interface FileScanner {
   /** Whether a scanner is set up at all. */

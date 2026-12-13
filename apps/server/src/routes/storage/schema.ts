@@ -95,3 +95,45 @@ export const storageMigrateBody = z.object({
   kinds: z.array(z.string().min(1).max(20)).max(10).optional(),
 });
 export const storageMigrateReply = z.object({ data: z.object({ jobId: z.string() }) });
+
+// ── the malware scanner (`files/clamav.ts`) ─────────────────────────────────
+
+/** Where clamd listens. A socket is an absolute path on this machine; a host is a name or an address, and a port. */
+export const scannerSettingBody = z.discriminatedUnion('via', [
+  z.object({ via: z.literal('socket'), path: z.string().trim().min(2).max(1024).regex(/^\//, 'An absolute path, starting with /') }).strict(),
+  z.object({ via: z.literal('host'), host: z.string().trim().min(1).max(253), port: z.number().int().min(1).max(65_535) }).strict(),
+]);
+
+export const scannerSaveBody = z.object({
+  setting: scannerSettingBody,
+  timeoutSeconds: z.number().int().min(5).max(300).optional(),
+});
+
+/** Test a scanner before it is saved, or the saved one (no `setting`). */
+export const scannerTestBody = z.object({ setting: scannerSettingBody.optional() });
+
+const scannerFailure = z.enum(['refused', 'no-socket', 'timeout', 'too-big', 'closed', 'error', 'not-clamd', 'network-policy']);
+
+export const scannerView = z.object({
+  setting: scannerSettingBody.nullable(),
+  timeoutSeconds: z.number(),
+  /** Whether this installation lets one be set up (off on a trial). */
+  allowed: z.boolean(),
+  /** Whether a socket on this machine may be named: not under a strict network policy. */
+  socketAllowed: z.boolean(),
+  health: z.object({
+    state: z.enum(['off', 'ok', 'down']),
+    version: z.string().nullable(),
+    reason: scannerFailure.nullable(),
+    checkedAt: z.number().nullable(),
+  }),
+  /** Since when the people who manage storage were told files are kept unscanned; null while it answers. */
+  toldAt: z.number().nullable(),
+});
+export type ScannerView = z.infer<typeof scannerView>;
+export const scannerReply = z.object({ data: scannerView });
+
+/** "Test": a 200 whatever it found, as a destination's test is. */
+export const scannerTestReply = z.object({
+  data: z.object({ ok: z.boolean(), version: z.string().nullable(), detects: z.boolean().nullable(), reason: scannerFailure.nullable() }),
+});

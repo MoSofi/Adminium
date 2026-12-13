@@ -145,7 +145,9 @@ export const PUBLIC_ERROR_CODES = [
    * A file `upload` sent was not taken, `params.reason` saying why: `too-big`
    * (413), `kind` (415: its bytes are no kind the column takes), `cap` (429:
    * this visitor sent the day's files), `quota` (507: no room is left for
-   * guests' files right now), `column` (400: the entry takes no upload there).
+   * guests' files right now), `found` (422: the owner's malware scanner found
+   * something in it, and it was not kept), `column` (400: the entry takes no
+   * upload there).
    */
   'PUBLIC_UPLOAD_REFUSED',
   'PUBLIC_UPSTREAM_UNAVAILABLE',

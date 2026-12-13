@@ -955,6 +955,10 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/storage/destinations/:id/test': noRows('Where files are kept.'),
   'POST /api/v1/storage/destinations/test': noRows('Where files are kept.'),
   'POST /api/v1/storage/migrate': noRows('Where files are kept.'),
+  'GET /api/v1/storage/scanner': noRows('The malware scanner strangers\' files are handed to.'),
+  'PUT /api/v1/storage/scanner': noRows('The malware scanner strangers\' files are handed to.'),
+  'DELETE /api/v1/storage/scanner': noRows('The malware scanner strangers\' files are handed to.'),
+  'POST /api/v1/storage/scanner/test': noRows('The malware scanner strangers\' files are handed to.'),
   // --- /surfaces
   'GET /api/v1/surfaces': noRows('Where an app\'s screens are served.'),
   'PUT /api/v1/surfaces/:appKey/connection': noRows('Where an app\'s screens are served.'),
