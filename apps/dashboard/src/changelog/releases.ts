@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.3',
+    date: '2026-12-13',
+    title: 'Read your mailboxes, and send through Microsoft or Google',
+    summary:
+      'Connect a mailbox and Adminium reads its mail, and send this server\u2019s mail through a Microsoft or Google sign-in instead of a password.',
+    changes: [
+      { tag: 'New', text: 'Settings \u203a Email can send this server\u2019s mail through a Microsoft or Google sign-in, which keeps working after Microsoft turns off password sign-in for mail. The Microsoft 365 warning has the button.' },
+      { tag: 'New', text: 'Settings \u203a Mailboxes connects a mailbox over IMAP, with a Microsoft or Google sign-in, or through your Resend account, and reads its inbox once a minute from the moment you connect it.' },
+      { tag: 'New', text: 'Received mail is read safely in a worker of its own: its sender is checked, its attachments are judged by their bytes, and Adminium\u2019s own links are taken out of it.' },
+      { tag: 'New', text: 'Apps can now declare a support desk, with its own queue, working-time clocks and figures. The new Support Desk app arrives in a later release.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.2',
     date: '2026-12-13',
     title: 'A warning for Microsoft 365 mail, and safer uninstalls',

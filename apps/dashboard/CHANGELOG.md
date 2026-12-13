@@ -1,5 +1,31 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.3
+
+### Patch Changes
+
+- 31875d6: **An app can declare a support desk.** A ticket table's `desk` word names the desk's lists (agents, teams, inboxes, topics, tags, saved replies, rules, targets, hours, closed days, settings) and the tables kept with each ticket (its thread, notes, files, Cc's, clocks, history, held mail and its customers). It needs Adminium 0.4.0-rc.3 or later, and the check refuses a desk whose tables, columns, states or rules differ from the fixed shape. Only the desk itself writes a ticket or a kept row: every other write, the Super Admin's included, is refused with `DESK_DOOR_ONLY`, and only an app's own sample rows get in beside it. An app's roles can be given six rights at the desk (`desk:@:assign`, `merge`, `release`, `macros`, `reports` and `settings`), which the install check lists and an update that adds one asks about. The manifest package also carries the desk's working-time clock, which counts working minutes in the desk's own time zone across daylight-saving changes and closed days.
+- cdfc685: Settings → Email can send this server's mail (password resets, receipts, every app's mail) through a Microsoft or Google sign-in instead of an SMTP password, through the same app as the mailboxes: a sign-in of its own that may only send (`Mail.Send`, `gmail.send`), with mail going out through Graph `sendMail` or the Gmail API, which keeps working where Microsoft switches SMTP AUTH off. The Microsoft 365 password warning now points to it. An ended sign-in tells the settings managers and is mended by signing in again.
+- 465156f: Mail read from a mailbox can now have its sender confirmed. Over IMAP, "Send a test" learns the name the mailbox's own server writes its `Authentication-Results` under, and that server's DMARC verdict is believed from then on. A mailbox signed in with Google is judged by Gmail's own checks. One signed in with Microsoft is judged by Microsoft 365's own checks, on mail Exchange marked as coming from outside the organisation. A mailbox's page shows whose checks apply under "Sender checks".
+- 069c2ba: **Settings → Mailboxes: connect a mailbox and Adminium reads its mail.** Give an address and its password (or app password) and the server tests the connection step by step: find the server, open a secure connection, sign in, open the inbox, read the newest message. Nothing is saved until every step passes, and a refusal shows the mail server's own words and what to do. The incoming server is guessed for Google, Microsoft 365, iCloud, Yahoo, QQ Mail and 163 Mail, with how to get each one's app password. Adminium only reads, over TLS on port 993 or STARTTLS on 143, and only the inbox: nothing in the mailbox is marked, moved or deleted. Mail is read from the moment a mailbox is connected, and an app you choose reads it; until you choose one it stays in the mailbox. If the mail server renumbers the mailbox, or nothing read it for over a week, reading stops and you choose to start from now or bring the waiting mail in. A mailbox that stops receiving mail tells whoever manages the server's settings after ten minutes. "Send a test" checks that mail sent to the address arrives, and whether a plus-address of it does too. Mailboxes are managed under the server's settings right, are off on a trial server, and are left out of a full export, since they hold a password.
+- 266562a: Settings → Mailboxes can sign in with Microsoft (Microsoft 365, Outlook.com, shared mailboxes) or Google (Workspace) through an app the owner registers in their own tenant or project, and reads the inbox read-only through Graph or the Gmail API once a minute, from the moment it is connected. The client secret and tokens are sealed and never returned; an ended sign-in tells the settings managers at once and is mended by signing in again as the same account.
+- 6c060a1: **Settings → Mailboxes → Resend address: receive support mail through your own Resend account, with no DNS changes.** Paste a Resend API key with full access (a key that may only send is refused with what to do), give the address Resend receives at, and have your usual support address forward to it; Gmail's forwarding confirmation code shows up on the page, and only from Google. Mail is read from the moment the key is saved, oldest first, as the exact message Resend received, with what Resend's receiving server found about its sender put in front; the mail reader believes that line, and only it, for how far the sender can be trusted, and a copy a sender wrote into their own mail is taken out first. On a server Resend can reach over https, Adminium registers a signed webhook so mail is read the moment it arrives; anywhere else, including the desktop app, it checks every minute. The webhook only says that mail arrived: nothing is taken from it, and a webhook whose signature does not match, or that was sent more than five minutes ago, is refused. Until an app reads the mail, it waits at Resend, which keeps received mail for 30 days; mail that waited three weeks tells whoever manages the server's settings, as does Resend failing for ten minutes. Removing the address deletes the webhook Adminium registered and forgets the key; the mail Resend received stays in your Resend account. Resend is off with network features, and on a trial server.
+- Updated dependencies [d1995f3]
+- Updated dependencies [cdfc685]
+- Updated dependencies [465156f]
+- Updated dependencies [069c2ba]
+- Updated dependencies [266562a]
+- Updated dependencies [6c060a1]
+  - @adminium/widgets@0.4.0-rc.3
+  - @adminium/i18n@0.4.0-rc.3
+  - @adminium/legal-kit@0.4.0-rc.3
+  - @adminium/engine@0.4.0-rc.3
+  - @adminium/charts@0.4.0-rc.3
+  - @adminium/add-on-contracts@0.4.0-rc.3
+  - @adminium/site@0.4.0-rc.3
+  - @adminium/tokens@0.4.0-rc.3
+  - @adminium/ui@0.4.0-rc.3
+
 ## 0.4.0-rc.2
 
 ### Patch Changes

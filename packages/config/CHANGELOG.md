@@ -1,5 +1,9 @@
 # @adminium/config
 
+## 0.4.0-rc.3
+
+No changes in this release.
+
 ## 0.4.0-rc.2
 
 No changes in this release.
