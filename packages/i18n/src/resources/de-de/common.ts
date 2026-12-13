@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "Neue Website-Chats wurden pausiert",
       "translationsFilled": "Eine Füllung mit KI ist beendet",
       "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr",
-      "mailSending": "E-Mails gehen nicht mehr über eine Anmeldung hinaus"
+      "mailSending": "E-Mails gehen nicht mehr über eine Anmeldung hinaus",
+      "deskReplyUndelivered": "Eine Antwort hat den Kunden nicht erreicht"
     }
   },
   "theme": {

@@ -64,6 +64,8 @@ export interface MailNoticeDeps extends MailDoorDeps {
   snsFetch?: SnsFetch | undefined;
   /** A hard bounce of a message an app's outbox sent: that row was not delivered after all. */
   onOutboxBounce?: ((report: EmailSendReport) => Promise<void>) | undefined;
+  /** A hard bounce of a desk's reply, by the `Message-ID` it left with: its ticket is put back in front of a person. */
+  onDeskBounce?: ((messageId: string, at: number) => Promise<boolean>) | undefined;
 }
 
 /** The stop-list reason for an event the service says is for good. */
@@ -142,6 +144,16 @@ export async function markOutboxBounces(meta: MetaDb, events: readonly NoticeEve
   return told;
 }
 
+/** Each hard bounce naming a `Message-ID` tells the desk, which finds its reply by that id alone, or finds none. */
+export async function markDeskBounces(events: readonly NoticeEvent[], onBounce: (messageId: string, at: number) => Promise<boolean>, now: number): Promise<number> {
+  let told = 0;
+  for (const event of events) {
+    if (!event.permanent || event.kind !== 'bounce' || event.messageId === undefined) continue;
+    if (await onBounce(event.messageId, event.at ?? now)) told += 1;
+  }
+  return told;
+}
+
 export async function writeNoticeEvents(consent: ConsentService, service: NoticeService, events: readonly NoticeEvent[], now: number): Promise<number> {
   let written = 0;
   for (const event of events) {
@@ -196,6 +208,7 @@ export function mailNoticeRoutes(deps: MailNoticeDeps): FastifyPluginAsyncZod {
           await writeNoticeEvents(deps.consent, endpoint.service, verdict.events, now());
           await markSendLog(meta, endpoint.service, verdict.events, now());
           if (deps.onOutboxBounce !== undefined) await markOutboxBounces(meta, verdict.events, deps.onOutboxBounce);
+          if (deps.onDeskBounce !== undefined) await markDeskBounces(verdict.events, deps.onDeskBounce, now());
           // SNS's handshakes say the channel was set up or stopped; only a real notice shows it is working.
           if (verdict.reply?.kind === 'subscription-confirmed') await endpoints.confirmed(endpoint.id);
           else if (verdict.reply === undefined) await endpoints.noticed(endpoint.id);

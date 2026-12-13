@@ -84,6 +84,8 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'mail.mailbox',
   // Mail from this server that stopped going out through a Microsoft or Google sign-in (`email/mailbox/send-grant.ts`).
   'mail.sending',
+  // A desk's reply that did not reach its customer, to the ticket's assignee (`desk/mail/delivery.ts`).
+  'desk.reply-undelivered',
 ];
 
 /**

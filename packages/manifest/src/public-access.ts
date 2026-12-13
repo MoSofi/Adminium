@@ -1857,6 +1857,12 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
           const found = column(claim.expires);
           if (found === undefined) out.push({ path: at('claim', 'expires'), message: `"${entry.table}" has no column "${claim.expires}"` });
           else if (found.type !== 'date' && found.type !== 'timestamptz') out.push({ path: at('claim', 'expires'), message: `"${entry.table}.${claim.expires}" is not a date` });
+          // A ticket's link ends 30 days after its newest mail; an empty date would leave it open for ever.
+          else if ((table as { desk?: unknown }).desk !== undefined && (found as { nullable?: boolean }).nullable === true) {
+            out.push({ path: at('claim', 'expires'), message: `"${entry.table}.${claim.expires}" ends a ticket's link: it may not be empty, or the link never ends` });
+          }
+        } else if ((table as { desk?: unknown }).desk !== undefined) {
+          out.push({ path: at('claim', 'expires'), message: `a ticket's link ends: the claim on "${entry.table}" names the column its end is kept in` });
         }
         if (claim.stopped !== undefined && column(claim.stopped)?.type !== 'bool') {
           out.push({ path: at('claim', 'stopped'), message: `"${entry.table}.${claim.stopped}" is not a bool of this app` });

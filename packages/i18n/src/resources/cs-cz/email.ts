@@ -1266,5 +1266,11 @@ export default {
   "sending": {
     "alertTitle": "Pošta z tohoto serveru neodchází",
     "signedOutBody": "Přihlášení {account}, přes které Adminium odesílá poštu tohoto serveru, skončilo nebo bylo odmítnuto. Pošta, kterou nešlo odeslat, se ještě chvíli zkouší znovu. Otevřete Nastavení → E-mail a přihlaste se znovu jako {account}."
+  },
+  "desk": {
+    "undeliveredTitle": "Vaše odpověď k {code} se k zákazníkovi nedostala",
+    "suppressedBody": "Nebyla odeslána: adresa je na seznamu adres, kterým se nepíše. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
+    "bouncedBody": "Poštovní server zákazníka ji vrátil. Požadavek je znovu otevřený. Ověřte adresu, nebo zákazníka kontaktujte jinak.",
+    "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď."
   }
 } as const;

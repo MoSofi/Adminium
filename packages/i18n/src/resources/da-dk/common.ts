@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "Nye chats på hjemmesiden blev sat på pause",
       "translationsFilled": "En udfyldning med AI er afsluttet",
       "mailMailbox": "En postkasse modtager ikke længere mail",
-      "mailSending": "Mail sendes ikke længere via et login"
+      "mailSending": "Mail sendes ikke længere via et login",
+      "deskReplyUndelivered": "Et svar nåede ikke frem til kunden"
     }
   },
   "theme": {

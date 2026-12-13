@@ -127,6 +127,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/consent/*` | 7 | Consent and the do-not-email list — the list itself (search, add, remove), and a record's consent: its standing per purpose, its history, recording a yes, "Replied" and "They said no" |
 | `/api/v1/data/*` | 26 | Rows in your database — list, read, create, update, delete, bulk write, undo, and inbound references |
 | `/api/v1/designer/*` | 2 | Adminium Designer on a server people reach — whether it is allowed and switched on, and the switch itself (a Super Admin, with their password). The Designer’s own routes exist only while the server runs it |
+| `/api/v1/desk/*` | 2 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there |
 | `/api/v1/documents/*` | 14 | Documents drawn from your own records — the register of what was issued, the bytes behind each one, and the mappings that say which columns make which document. A document keeps a frozen copy of what it was drawn from, so editing or deleting the source row never changes an invoice somebody already has. Reading one needs read access to every table its mapping uses; a caller without all of them is told the document exists and not what is in it. |
 | `/api/v1/email/*` | 9 | The marketing mail settings — each sender’s DKIM key and DNS checks, where replies go, and the addresses a mail service calls to report bounces and spam (no reply ever carries a key or a secret) |
 | `/api/v1/email-audience/*` | 8 | A campaign to the people of a table — the tables you may send to, their saved views, the first send’s review of people ticked before records were kept, the owner’s switch for existing customers, and a table’s e-mail settings (whether campaigns may mail it, its address and name columns) |
@@ -163,7 +164,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 47 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 50 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -621,6 +622,13 @@ POST /api/v1/data/{connectionId}/{table}/{recordId}/actions/{actionId}
 ```http
 GET /api/v1/designer/live
 PUT /api/v1/designer/live
+```
+
+### `/desk`
+
+```http
+GET /api/v1/desk/{connectionId}/{table}/queue
+GET /api/v1/desk/{connectionId}/{table}/reports
 ```
 
 ### `/documents`
@@ -1251,6 +1259,9 @@ POST /api/v1/public/claim
 POST /api/v1/public/claim/code
 POST /api/v1/public/claim/verify
 POST /api/v1/public/claim/token
+POST /api/v1/public/claim/row-confirm/peek
+POST /api/v1/public/claim/row-confirm/take
+POST /api/v1/public/claim/row-link/renew
 POST /api/v1/public/claim/link
 POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek

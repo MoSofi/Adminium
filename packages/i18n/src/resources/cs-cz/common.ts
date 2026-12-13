@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "Nové chaty na webu byly pozastaveny",
       "translationsFilled": "Vyplnění pomocí AI skončilo",
       "mailMailbox": "Schránka přestala přijímat poštu",
-      "mailSending": "Pošta přestala odcházet přes přihlášení"
+      "mailSending": "Pošta přestala odcházet přes přihlášení",
+      "deskReplyUndelivered": "Odpověď se k zákazníkovi nedostala"
     }
   },
   "theme": {

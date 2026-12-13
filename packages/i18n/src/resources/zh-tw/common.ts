@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "新的網站聊天已暫停",
       "translationsFilled": "一次 AI 填寫已結束",
       "mailMailbox": "某個信箱已停止接收郵件",
-      "mailSending": "郵件已停止透過登入寄出"
+      "mailSending": "郵件已停止透過登入寄出",
+      "deskReplyUndelivered": "有回覆未送達客戶"
     }
   },
   "theme": {

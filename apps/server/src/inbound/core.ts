@@ -182,6 +182,8 @@ export interface InboundCore {
   catchUp(channel: string): Promise<boolean>;
   /** Whether an event of these kinds from this subject is stored and not yet acted on, a failed one included. */
   waitingFrom(subject: string, kinds: readonly string[]): Promise<boolean>;
+  /** Whether an older event from this event's sender, on its channel, is still to be acted on. */
+  earlierWaiting(eventId: string): Promise<boolean>;
   /** `subject` as the channel wrote it (`tel:+49…`, `mailto:a@b`). */
   erase(input: { subject: string }): Promise<{ events: number }>;
   /** How many events {@link InboundCore.erase} would empty for this subject. Writes nothing. */
@@ -583,6 +585,8 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       for (const one of failed) if ((await summaryOf(one.channel, one.kind, one.sealed, true)).holds) return true;
       return false;
     },
+
+    earlierWaiting: (eventId) => store.earlierWaiting(eventId),
 
     async erase(input) {
       const at = now();

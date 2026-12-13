@@ -73,6 +73,8 @@ export interface MailEventRef {
   id: string;
   source: string;
   account: string;
+  /** The event's kind: a whole mail, or one too large to keep, of which only the header block was (`MAIL_TOO_LARGE_KIND`). */
+  kind: string;
 }
 
 /**
@@ -165,7 +167,7 @@ export function createMailReader(deps: MailReaderDeps): MailReader {
       // Nothing would act on it: it waits, unparsed, for the thread.
       if (act === null) throw new InboundDeferError('no-handler');
       const read = await readWith({ raw: event.raw, source: event.source, account: event.account, occurredAt: event.occurredAt, storedAt: event.receivedAt }, true);
-      return act(read.reading, { id: event.id, source: event.source, account: event.account }, read.parts);
+      return act(read.reading, { id: event.id, source: event.source, account: event.account, kind: event.kind }, read.parts);
     },
     reading,
     joinHandler(next) {

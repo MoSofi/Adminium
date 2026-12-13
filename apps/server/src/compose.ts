@@ -132,6 +132,7 @@ import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
+import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
 import { keepAddOnInstalls } from './apps/table-ref.js';
@@ -2085,8 +2086,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     email: {
       secret: env.ADMINIUM_SECRET,
       storage,
-      onGiveUp: (report, error) => outboxSender.markUndelivered(report, error),
-      onAccepted: (report, at) => outboxSender.markRelayAccepted(report, at),
+      // A desk's reply is told on its message, and its ticket opened again; every other row is the outbox's.
+      onGiveUp: async (report, error) => {
+        const { event, reason } = deskDeliveryOfError(error);
+        if (!(await deskMail.reported(report, event, reason, Date.now()))) await outboxSender.markUndelivered(report, error);
+      },
+      onAccepted: async (report, at) => {
+        if (!(await deskMail.reported(report, 'accepted', 'relay', at))) await outboxSender.markRelayAccepted(report, at);
+      },
       marketing: marketingMail,
       campaignSeams: tableAudienceSeams({ meta, manager, consent: marketingMail.consent }),
       // A campaign skips a found person who has not been told yet.
@@ -2286,7 +2293,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
   inboundEvents.addChannel(mailIn);
   // …read in a worker thread of its own: trust, the scrub of our own tokens, the trimmed reply, delivery reports.
-  // Nothing acts on a reading until the support thread joins it (`mailReader.joinHandler`); until then mail waits.
+  // Nothing acts on a reading until the desk joins it (`mailReader.joinHandler`, below); until then mail waits.
   const mailReader = createMailReader({
     trustRule: (source, account) => mailIn.trustRule(source, account),
     scrubScope: () => mailScrubScope(meta, () => mailIn.ownAddresses()),
@@ -2338,6 +2345,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     logger: app.log,
     ...(opts.resendSeams ?? {}),
   });
+
+  // A received mail, at the desk that reads its mailbox: its thread, what it may do there, and what a reply's fate does to its ticket.
+  const deskMail = createDeskMailWiring({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    manager,
+    viewFor: (connectionId) => factsViewFor(meta, connectionId),
+    mailboxes: mailboxes.store,
+    resend: resend.store,
+    addressSecret: addressKey(env.ADMINIUM_SECRET),
+    ownAddresses: () => mailIn.ownAddresses(),
+    earlierWaiting: (eventId) => inboundEvents.core.earlierWaiting(eventId),
+    hub: jobs.hub,
+    logger: app.log,
+  });
+  mailReader.joinHandler(deskMail.handler);
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -3505,7 +3528,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));
       // Where a mail service tells of bounces, spam reports and its own unsubscribes: no session, its own proof is the gate.
-      await api.register(mailNoticeRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, onOutboxBounce: (report) => outboxSender.markUndelivered(report, new Error('The mail service says this message bounced.')), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
+      await api.register(mailNoticeRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, onOutboxBounce: (report) => outboxSender.markUndelivered(report, new Error('The mail service says this message bounced.')), onDeskBounce: (messageId, at) => deskMail.noticed(messageId, 'bounced', 'notice', at), networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
       // Studio → Text messages, and the door a provider hands texts and reports to. Its token is scrubbed from the request log (`log-scrub.ts`).
       await api.register(sms.settingsRoutes());
       await api.register(sms.consoleRoutes());
@@ -5289,6 +5312,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         manager,
         isEnabled: publicGate.isEnabled,
         switches: publicSwitches,
+        deskLinks: deskMail.linkRoutes,
         resolver: publicResolver,
         views: publicViews,
         stats: publicStats,

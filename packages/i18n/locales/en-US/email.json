@@ -1256,5 +1256,11 @@
   "sending": {
     "alertTitle": "Mail from this server is not going out",
     "signedOutBody": "The sign-in of {account}, which Adminium sends this server’s mail with, has ended or was refused. Mail that could not go is tried again for a while. Open Settings → Email and sign in again as {account}."
+  },
+  "desk": {
+    "undeliveredTitle": "Your reply on {code} did not reach the customer",
+    "suppressedBody": "It was not sent: the address is on the do-not-email list. The ticket is open again. Check the address with the customer another way.",
+    "bouncedBody": "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way.",
+    "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply."
   }
 }

@@ -92,6 +92,8 @@ export const DESK_TICKET_COLUMNS = {
   link_expires_at: 'time',
   link_stopped: 'flag',
   epoch: 'int',
+  /** How far the address is proven: `unverified`, `pending` or `confirmed` (`desk/mail.ts`). */
+  address_state: 'word',
   created_at: 'time',
   solved_at: 'time',
   updated_at: 'time',
@@ -120,8 +122,8 @@ export const DESK_COLUMNS = {
   },
   notes: { id: 'key', ticket_id: 'key', author_id: 'key', body: 'text', created_at: 'time', merged_from: 'key' },
   events: { id: 'key', ticket_id: 'key', kind: 'word', by_user_id: 'text', from_state: 'word', to_state: 'word', data: 'json', at: 'time' },
-  /** A Cc on a ticket: the people on the mail, going forward. It grants no history and no portal. */
-  people: { id: 'key', ticket_id: 'key', address: 'text', address_key: 'text', name: 'text', added_at: 'time', merged_from: 'key' },
+  /** A Cc on a ticket: the people on the mail, going forward. It grants no history and no portal. `state`: `kept`, or `pending` an agent's click. */
+  people: { id: 'key', ticket_id: 'key', address: 'text', address_key: 'text', name: 'text', state: 'word', added_at: 'time', merged_from: 'key' },
   files: { id: 'key', ticket_id: 'key', message_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
   noteFiles: { id: 'key', ticket_id: 'key', note_id: 'key', file_id: 'text', name: 'text', type: 'text', size: 'int', scanned: 'word', created_at: 'time', merged_from: 'key' },
   /** A chat's lines, copied for staff alone. Live chat's sweep never reaches them. */
@@ -305,5 +307,6 @@ export const DESK_DECIDED = [
   'link_expires_at',
   'link_stopped',
   'epoch',
+  'address_state',
   'solved_at',
 ] as const;

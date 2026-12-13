@@ -54,6 +54,7 @@ const EVENT_LABELS: Record<string, { key: string; en: string }> = {
   'translations.filled': { key: 'notifications.event.translationsFilled', en: 'A fill with AI ended' },
   'mail.mailbox': { key: 'notifications.event.mailMailbox', en: 'A mailbox stopped receiving mail' },
   'mail.sending': { key: 'notifications.event.mailSending', en: 'Mail stopped going out through a sign-in' },
+  'desk.reply-undelivered': { key: 'notifications.event.deskReplyUndelivered', en: 'A reply did not reach the customer' },
 };
 
 export function eventLabel(eventKey: string): string {

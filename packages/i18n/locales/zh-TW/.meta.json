@@ -8799,6 +8799,10 @@
     "status": "mt",
     "srcHash": "b7e54201390f"
   },
+  "common.notifications.event.deskReplyUndelivered": {
+    "status": "mt",
+    "srcHash": "ccdbe25d4ce1"
+  },
   "common.notifications.event.formsAnswer": {
     "status": "mt",
     "srcHash": "c8db13a7d8ac"
@@ -23342,6 +23346,22 @@
   "email.delete.title": {
     "status": "mt",
     "srcHash": "7fd57c94c8dc"
+  },
+  "email.desk.bouncedBody": {
+    "status": "mt",
+    "srcHash": "9e499a01c6a2"
+  },
+  "email.desk.failedBody": {
+    "status": "mt",
+    "srcHash": "4e78ed81d1e0"
+  },
+  "email.desk.suppressedBody": {
+    "status": "mt",
+    "srcHash": "968ab4afdfbb"
+  },
+  "email.desk.undeliveredTitle": {
+    "status": "mt",
+    "srcHash": "c8bac10beba1"
   },
   "email.deskFigures.needsYou.atRisk": {
     "status": "mt",

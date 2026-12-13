@@ -1705,7 +1705,8 @@
       "chatPaused": "New website chats were paused",
       "translationsFilled": "A fill with AI ended",
       "mailMailbox": "A mailbox stopped receiving mail",
-      "mailSending": "Mail stopped going out through a sign-in"
+      "mailSending": "Mail stopped going out through a sign-in",
+      "deskReplyUndelivered": "A reply did not reach the customer"
     }
   },
   "theme": {
