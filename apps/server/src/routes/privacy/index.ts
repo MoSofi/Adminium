@@ -161,6 +161,7 @@ export interface PrivacyRoutesDeps {
   reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
   /** The calendar sync, told of what an erasure wrote. */
   calendars?: EraseDeps['calendars'];
+  deskLinks?: EraseDeps['deskLinks'];
   /** A phone number's text records, for an erasure (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
   /** The mail they sent in, for an erasure (`email/inbound/erasure.ts`). */
@@ -195,7 +196,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, texts: deps.texts, mailIn: deps.mailIn };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, texts: deps.texts, mailIn: deps.mailIn };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {

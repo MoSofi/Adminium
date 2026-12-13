@@ -1054,6 +1054,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'connected-accounts.end': rows('system', 'Ends a connection whose row is gone or switched off: a system job, reading that one row by key.'),
   'calendar.sync-row': rows('system', 'Reads one booking as the system and writes its event to its person\'s own calendar.'),
   'desk.unconfirmed-close': rows('system', 'Closes, as the system, the guests\' requests on each desk whose confirm window has ended, reading only their key, state and address check; it answers a count to nobody.'),
+  'desk.help-misses-sweep': rows('system', 'Removes, as the system, the help centre\'s missed searches on each desk that nobody made again in ninety days, reading only their last time; it answers a count to nobody.'),
   'desk.clocks-replan': rows('system', 'After an edit to a desk\'s hours, closed days or targets, reads its tickets\' running clocks as the system and writes them again under the edit; it answers counts to nobody.'),
   'calendar.poll': rows('system', 'Reads a connected calendar\'s busy times and swaps them into the table only Adminium writes, as the system.'),
   'payments.refund': rows('system', 'Asks the payment service how a refund stands and writes what stands refunded into the record\'s payments, as the system.'),

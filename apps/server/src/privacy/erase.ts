@@ -124,6 +124,8 @@ export interface EraseDeps {
   reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
   /** The calendar sync: their events in staff calendars lose their name, and a connected account at this address ends. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<{ events: number; accounts: number }> } | undefined;
+  /** A support desk's ticket links: those of their tickets end for good (`desk/erase-links.ts`). */
+  deskLinks?: { onErased(rows: readonly { connectionId: string; table: string; key: string }[], at: number): Promise<number> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
   /** The mail they sent in, stored before it was read (`email/inbound/erasure.ts`): by the address alone. */
@@ -718,6 +720,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
       .catch(() => ({ events: 0, accounts: 0 }));
     if (told.events > 0) counts['calendar-events'] = told.events;
     if (told.accounts > 0) counts['calendar-accounts'] = told.accounts;
+  }
+  // Their tickets' links, mailed to the address that is gone: none opens anything again.
+  if (deps.deskLinks !== undefined) {
+    const written = rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key }))));
+    const stopped = await deps.deskLinks.onErased(written, now()).catch(() => 0);
+    if (stopped > 0) counts['desk-links'] = stopped;
   }
   // An entry written about one of their rows while this ran.
   audit += await scrubAuditImages(meta, targets, started);
