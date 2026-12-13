@@ -21,6 +21,7 @@ import type {
   CrudFormRelationField,
   FormRelationFact,
 } from '../../page-config/index.js';
+import { fieldForReader, shownWhen } from '../../page-config/index.js';
 import { dateOnlyValue } from '../../families/tables/column-spec.js';
 import {
   coerceFieldValue,
@@ -824,7 +825,8 @@ export function RecordForm({
     const fact = relationId === null ? facts?.[column.name] : undefined;
     const resolved = relationId === null ? controlForColumn(column, fact, listOptions) : 'reference-chips';
     if (resolved === 'hidden') return null;
-    const field = overrides.field;
+    // Its help in the reader's language.
+    const field = overrides.field === undefined ? undefined : fieldForReader(overrides.field, locale);
     /*
      * A designed form froze a control the day it was designed. A column that
      * has since become a yes/no (SQLite keeps one as a whole number until it
@@ -1009,6 +1011,8 @@ export function RecordForm({
       if (entry.column.name.startsWith(UNAVAILABLE_PREFIX)) {
         return <UnavailableField key={entry.column.name} label={'label' in entry.field ? entry.field.label : undefined} />;
       }
+      // A field shown only while another field holds one of its values: gone from the screen otherwise, its value kept.
+      if ('column' in entry.field && !shownWhen(entry.field.showWhen, values)) return null;
       return renderField(entry.column, {
         sectioned: true,
         // A relation's entry is not a column field: it carries no bounds, no

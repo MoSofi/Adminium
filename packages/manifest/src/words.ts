@@ -424,6 +424,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'sampleData.pdfAssets',
   // A form's reference picker narrowed by another field of the same form (an order line among the chosen order's).
   'form.referenceScope',
+  // A form field's help in each language, and a field shown only while another holds a value.
+  'form.helpByLocale',
+  'form.showWhen',
   // A stamp that never moves its date earlier than the one the column holds.
   'stamp.notEarlier',
   // Other states a new row may be made in (an order made already waiting for its payment).
@@ -815,6 +818,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'sampleData.pdfAssets': '0.4.0',
   // A release before drops the key at install, and the picker offers every row.
   'form.referenceScope': '0.3.53',
+  'form.helpByLocale': REVIEW_MODERATION_FLOOR,
+  'form.showWhen': REVIEW_MODERATION_FLOOR,
   // A release before refuses the key.
   'stamp.notEarlier': '0.3.53',
   // A release before refuses the key (and a new row made outside `initial`), or the value list.
@@ -1375,6 +1380,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(field) && isDoc(field['reference']) && field['reference']['scope'] !== undefined) {
           out.push({ word: 'form.referenceScope', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.reference.scope` });
         }
+        if (isDoc(field) && isDoc(field['help'])) out.push({ word: 'form.helpByLocale', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.help` });
+        if (isDoc(field) && field['showWhen'] !== undefined) out.push({ word: 'form.showWhen', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.showWhen` });
       });
     });
     const board = isDoc(config['board']) ? config['board'] : {};

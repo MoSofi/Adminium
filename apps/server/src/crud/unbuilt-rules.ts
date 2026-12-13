@@ -447,6 +447,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'config.columns',
   // A form's reference picker narrowed by another field: kept in the form at install, read by the picker (widgets reference.tsx).
   'form.referenceScope',
+  // A form field's help in the reader's language, and a field shown only while another holds a value (page-config/crud-form.ts).
+  'form.helpByLocale',
+  'form.showWhen',
   // A stamp that keeps the later of the date it gives and the one held (crud/decide.ts `notEarlier`).
   'stamp.notEarlier',
   // Where a self-made app was saved: stored with its manifest, read by nothing that runs.

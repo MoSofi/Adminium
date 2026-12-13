@@ -11,7 +11,7 @@
  * switch, and what lets the designer offer a control per column without the
  * renderer growing a branch for each pair.
  */
-import type { CrudFormColumnField } from '../../../page-config/index.js';
+import type { ReaderColumnField } from '../../../page-config/index.js';
 import type { GridColumnSpec } from '../../../families/tables/column-spec.js';
 import type { ResolvedFile } from '../../../families/tables/cells.js';
 import type { CrudApi } from '../crud-api.js';
@@ -48,8 +48,8 @@ export interface SlotInjected {
 
 export interface ControlProps extends SlotInjected {
   column: GridColumnSpec;
-  /** The field as the document describes it: prefix, unit, bounds, words. */
-  field?: CrudFormColumnField | undefined;
+  /** The field as the document describes it: prefix, unit, bounds, words (its help in the reader's language). */
+  field?: ReaderColumnField | undefined;
   value: unknown;
   onChange: (next: unknown) => void;
   /** The answers this column accepts, already resolved. */
