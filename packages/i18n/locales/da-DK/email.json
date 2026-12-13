@@ -1256,5 +1256,11 @@
   "sending": {
     "alertTitle": "Mail fra denne server bliver ikke sendt",
     "signedOutBody": "Login for {account}, som Adminium sender denne servers mail med, er udløbet eller blev afvist. Mail, der ikke kunne sendes, forsøges igen et stykke tid. Åbn Indstillinger → E-mail, og log ind igen som {account}."
+  },
+  "desk": {
+    "undeliveredTitle": "Dit svar på {code} nåede ikke frem til kunden",
+    "suppressedBody": "Det blev ikke sendt: Adressen står på listen over adresser, der ikke må mailes til. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
+    "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
+    "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar."
   }
 }

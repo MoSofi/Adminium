@@ -1266,5 +1266,11 @@ export default {
   "sending": {
     "alertTitle": "此服务器的邮件没有发出",
     "signedOutBody": "Adminium 用于发送此服务器邮件的 {account} 登录已结束或被拒绝。未能发出的邮件会在一段时间内重试。请打开“设置 → 邮件”，以 {account} 重新登录。"
+  },
+  "desk": {
+    "undeliveredTitle": "您在 {code} 上的回复未送达客户",
+    "suppressedBody": "未发送：该地址在禁止发送邮件名单上。工单已重新打开。请通过其他方式与客户核对地址。",
+    "bouncedBody": "客户的邮件服务器退回了这封邮件。工单已重新打开。请核对地址，或通过其他方式联系客户。",
+    "failedBody": "无法发送。工单已重新打开，点击“重试”会发送同一回复。"
   }
 } as const;

@@ -1256,5 +1256,11 @@
   "sending": {
     "alertTitle": "Les e-mails de ce serveur ne partent pas",
     "signedOutBody": "La connexion de {account}, avec laquelle Adminium envoie les e-mails de ce serveur, a pris fin ou a été refusée. Les e-mails qui n’ont pas pu partir sont réessayés pendant un moment. Ouvrez Paramètres → E-mail et reconnectez-vous en tant que {account}."
+  },
+  "desk": {
+    "undeliveredTitle": "Votre réponse sur {code} n’a pas atteint le client",
+    "suppressedBody": "Elle n’a pas été envoyée : l’adresse figure sur la liste des adresses à ne pas contacter. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
+    "bouncedBody": "Le serveur de messagerie du client l’a renvoyée. Le ticket est rouvert. Vérifiez l’adresse ou joignez le client par un autre moyen.",
+    "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse."
   }
 }

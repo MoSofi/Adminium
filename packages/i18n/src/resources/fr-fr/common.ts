@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "Les nouveaux chats du site ont été mis en pause",
       "translationsFilled": "Un remplissage avec l’IA est terminé",
       "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier",
-      "mailSending": "Les e-mails ne partent plus par une connexion"
+      "mailSending": "Les e-mails ne partent plus par une connexion",
+      "deskReplyUndelivered": "Une réponse n’a pas atteint le client"
     }
   },
   "theme": {

@@ -1256,5 +1256,11 @@
   "sending": {
     "alertTitle": "E-Mails dieses Servers gehen nicht hinaus",
     "signedOutBody": "Die Anmeldung von {account}, mit der Adminium die E-Mails dieses Servers sendet, ist abgelaufen oder wurde abgelehnt. E-Mails, die nicht hinausgingen, werden eine Weile erneut versucht. Öffnen Sie Einstellungen → E-Mail und melden Sie sich erneut als {account} an."
+  },
+  "desk": {
+    "undeliveredTitle": "Ihre Antwort zu {code} hat den Kunden nicht erreicht",
+    "suppressedBody": "Sie wurde nicht gesendet: Die Adresse steht auf der Sperrliste für E-Mails. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden.",
+    "bouncedBody": "Der Mailserver des Kunden hat sie zurückgeschickt. Das Ticket ist wieder offen. Prüfen Sie die Adresse oder erreichen Sie den Kunden auf anderem Weg.",
+    "failedBody": "Sie konnte nicht gesendet werden. Das Ticket ist wieder offen, und „Erneut senden“ sendet dieselbe Antwort."
   }
 }

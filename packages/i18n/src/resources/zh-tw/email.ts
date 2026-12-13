@@ -1266,5 +1266,11 @@ export default {
   "sending": {
     "alertTitle": "此伺服器的郵件沒有寄出",
     "signedOutBody": "Adminium 用於傳送此伺服器郵件的 {account} 登入已結束或被拒絕。未能寄出的郵件會在一段時間內重試。請開啟「設定 → 電子郵件」，以 {account} 重新登入。"
+  },
+  "desk": {
+    "undeliveredTitle": "您在 {code} 上的回覆未送達客戶",
+    "suppressedBody": "未寄出：該地址在禁止寄送郵件名單上。工單已重新開啟。請透過其他方式與客戶核對地址。",
+    "bouncedBody": "客戶的郵件伺服器退回了這封郵件。工單已重新開啟。請核對地址，或透過其他方式聯絡客戶。",
+    "failedBody": "無法寄出。工單已重新開啟，按下「重試」會寄出同一則回覆。"
   }
 } as const;

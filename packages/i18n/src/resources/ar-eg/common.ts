@@ -1715,7 +1715,8 @@ export default {
       "chatPaused": "تم إيقاف دردشات الموقع الجديدة مؤقتًا",
       "translationsFilled": "انتهى ملء بالذكاء الاصطناعي",
       "mailMailbox": "توقف صندوق بريد عن استقبال البريد",
-      "mailSending": "توقف إرسال البريد عبر تسجيل دخول"
+      "mailSending": "توقف إرسال البريد عبر تسجيل دخول",
+      "deskReplyUndelivered": "لم يصل رد إلى العميل"
     }
   },
   "theme": {
