@@ -2672,6 +2672,46 @@ export interface AdminiumMailboxesTable {
   createdBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
+  /** The provider's stable id for the account that signed in (0178); null over IMAP. */
+  subject: string | null;
+  /** Where reading stands in the provider's own terms (0178): a Graph delta link or a Gmail history id. */
+  cursor: string | null;
+  /** When the provider ends the sign-in by itself (0178). */
+  signInEndsAt: Ts | null;
+}
+
+/** The owner's own app at Microsoft or Google, which its mailboxes sign in through (0178). */
+export interface AdminiumMailboxAppsTable {
+  id: Id;
+  provider: string;
+  revision: number;
+  clientId: string;
+  /** `enc:v1:` under the mailbox key: the client secret. Never shown again. */
+  sealedSecret: string;
+  audience: string;
+  tenant: string | null;
+  createdBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** A mailbox sign-in in progress, and how it ended (0178). */
+export interface AdminiumMailboxSignInsTable {
+  id: Id;
+  stateHash: string;
+  provider: string;
+  mailboxId: Id | null;
+  address: string;
+  shared: boolean | number;
+  /** The PKCE verifier, sealed. */
+  verifierSealed: string;
+  redirectUri: string;
+  createdBy: Id;
+  outcome: string | null;
+  outcomeAddress: string | null;
+  outcomeMailbox: Id | null;
+  expiresAt: Ts;
+  createdAt: Ts;
 }
 
 /** What became of one text. Holds no body and no number (0128). */
@@ -3579,6 +3619,8 @@ export interface MetaDB {
   adminium_text_consent_log: AdminiumTextConsentLogTable;
   adminium_inbound_events: AdminiumInboundEventsTable;
   adminium_mailboxes: AdminiumMailboxesTable;
+  adminium_mailbox_apps: AdminiumMailboxAppsTable;
+  adminium_mailbox_sign_ins: AdminiumMailboxSignInsTable;
   adminium_text_deliveries: AdminiumTextDeliveriesTable;
   adminium_text_send_days: AdminiumTextSendDaysTable;
   adminium_text_runs: AdminiumTextRunsTable;
@@ -3741,6 +3783,8 @@ export const META_TABLE_NAMES = [
   'adminium_text_consent_log',
   'adminium_inbound_events',
   'adminium_mailboxes',
+  'adminium_mailbox_apps',
+  'adminium_mailbox_sign_ins',
   'adminium_text_deliveries',
   'adminium_text_send_days',
   'adminium_text_runs',
