@@ -233,6 +233,33 @@ export const DESK_SETUP_COLUMNS = {
   ratings: { id: 'key', ticket_id: 'key', score: 'word', answered_at: 'time' },
 } as const satisfies Readonly<Record<DeskSetupKey, Readonly<Record<string, DeskColumnKind>>>>;
 
+/**
+ * The help centre's tables, named in the word's optional `help`: the articles,
+ * which staff write and the customer side reads, and the searches that found
+ * nothing, which the desk counts on the server (a browser never decides that
+ * figure). Neither is held to the door: staff edit and clear them under their
+ * grants. The desk's own search reads only an article that is `public` and
+ * published, in the reader's language.
+ */
+export const DESK_HELP_KEYS = ['articles', 'misses'] as const;
+export type DeskHelpKey = (typeof DESK_HELP_KEYS)[number];
+
+export const DESK_HELP_COLUMNS = {
+  articles: { id: 'key', title: 'text', summary: 'text', body: 'text', visibility: 'word', language: 'word', published_at: 'time' },
+  /** One row a query and a language: how often it found nothing, and when last. */
+  misses: { id: 'key', query: 'text', language: 'word', count: 'int', last_at: 'time' },
+} as const satisfies Readonly<Record<DeskHelpKey, Readonly<Record<string, DeskColumnKind>>>>;
+
+/** The words the desk reads an article's columns by. */
+export const DESK_HELP_WORDS = {
+  articles: { visibility: ['draft', 'public', 'internal'] },
+} as const satisfies Readonly<Partial<Record<DeskHelpKey, Readonly<Record<string, readonly string[]>>>>>;
+
+/** A missed search is counted on one row a query and a language, so two at once never make two rows. */
+export const DESK_HELP_UNIQUE_SETS: Readonly<Partial<Record<DeskHelpKey, readonly (readonly string[])[]>>> = {
+  misses: [['query', 'language']],
+};
+
 /** The sets of columns a kept table holds unique, beside the single unique columns below. */
 export const DESK_UNIQUE_SETS: Readonly<Partial<Record<DeskKeptKey, readonly (readonly string[])[]>>> = {
   people: [['ticket_id', 'address_key']],

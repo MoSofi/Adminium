@@ -37,7 +37,7 @@
  * by name instead of storing a table that is not there (the live-model check).
  */
 
-import { DESK_TABLE_KEYS, LEAVE_TABLE_KEYS } from '@adminium/manifest';
+import { DESK_HELP_KEYS, DESK_TABLE_KEYS, LEAVE_TABLE_KEYS } from '@adminium/manifest';
 
 type Map = (ref: string) => string | undefined;
 
@@ -113,8 +113,10 @@ export function deskValue(value: Record<string, unknown>, map: (ref: string) => 
   const mapped = mapTableRefs(value['tables'] as Record<string, unknown>, map, { refKeys: DESK_TABLE_KEYS });
   // The app's own person columns each name their table.
   const workload = Array.isArray(value['workload']) ? mapTableRefs(value['workload'], map) : null;
-  const missing = [...mapped.missing, ...(workload?.missing ?? []).filter((ref) => !mapped.missing.includes(ref))];
-  return { value: { ...value, tables: mapped.value, ...(workload === null ? {} : { workload: workload.value }) }, missing };
+  // The help centre's two tables, by what each is for.
+  const help = value['help'] !== null && typeof value['help'] === 'object' ? mapTableRefs(value['help'] as Record<string, unknown>, map, { refKeys: DESK_HELP_KEYS }) : null;
+  const missing = [...new Set([...mapped.missing, ...(workload?.missing ?? []), ...(help?.missing ?? [])])];
+  return { value: { ...value, tables: mapped.value, ...(workload === null ? {} : { workload: workload.value }), ...(help === null ? {} : { help: help.value }) }, missing };
 }
 
 /** Every table ref in `value`, the same three ways (no mapping). */

@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1524,6 +1524,16 @@ export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseMo
     if (named.id === table.id) return `The desk rule of ${table.name} names the ticket table for ${key}.`;
     const issue = has(named, Object.keys(key in DESK_COLUMNS ? DESK_COLUMNS[key as DeskKeptKey] : DESK_SETUP_COLUMNS[key as DeskSetupKey]));
     if (issue !== null) return issue;
+  }
+  // The help centre's tables: a renamed or dropped one would leave its search reading nothing, or its misses written nowhere.
+  const help = ((raw ?? {}) as Value)['help'] as Record<string, unknown> | undefined;
+  if (help !== undefined && help !== null && typeof help === 'object') {
+    for (const key of DESK_HELP_KEYS) {
+      const named = model.tables.find((candidate) => candidate.id === help[key]);
+      if (named === undefined) return `The desk rule of ${table.name} names no table for its help centre's ${key}.`;
+      const issue = has(named, Object.keys(DESK_HELP_COLUMNS[key]));
+      if (issue !== null) return issue;
+    }
   }
   // A person column renamed or dropped would stop keeping that column out of the figures.
   const workload = ((raw ?? {}) as Value)['workload'];
