@@ -37,6 +37,18 @@ for (const dialect of TEST_DIALECTS) {
       return uid(n);
     }
 
+    it("keeps what the owner's scanner said of a stranger's file, and nothing it does not know", async () => {
+      const files = filesRepo(meta());
+      const id = await fileRow();
+      expect((await files.findById(id))?.scan).toBeNull();
+      await files.setScan(id, 'not-scanned');
+      expect((await files.findById(id))?.scan).toBe('not-scanned');
+      await files.setScan(id, 'clean');
+      expect((await files.findById(id))?.scan).toBe('clean');
+      await meta().db.updateTable('adminium_files').set({ scan: 'whatever' }).where('id', '=', id).execute();
+      expect((await files.findById(id))?.scan).toBeNull();
+    });
+
     it('holds every file named or none, from any address: another column, expired, taken or missing refuses all', async () => {
       const repo = publicUploadsRepo(meta());
       const one = await upload(1, LOGO);

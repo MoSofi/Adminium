@@ -179,6 +179,7 @@ import { up as up0178 } from './0178_mailbox_sign_in.js';
 import { up as up0179 } from './0179_mail_files.js';
 import { up as up0180 } from './0180_mailbox_sender_checks.js';
 import { up as up0181 } from './0181_resend_receiving.js';
+import { up as up0182 } from './0182_file_scan.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -345,4 +346,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0179_mail_files', up: up0179 },
   { name: '0180_mailbox_sender_checks', up: up0180 },
   { name: '0181_resend_receiving', up: up0181 },
+  { name: '0182_file_scan', up: up0182 },
 ];

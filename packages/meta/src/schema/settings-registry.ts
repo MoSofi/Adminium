@@ -61,6 +61,14 @@ function def<T>(
 /** Shorthand for the common case: operator-authored config that a bundle carries. */
 const P: DefOptions = { portable: true };
 
+/** Where the owner's clamd listens: a socket on this machine, or a host and port. */
+export const fileScannerSchema = z
+  .discriminatedUnion('via', [
+    z.object({ via: z.literal('socket'), path: z.string().min(1).max(1024) }).strict(),
+    z.object({ via: z.literal('host'), host: z.string().min(1).max(253), port: z.number().int().min(1).max(65_535) }).strict(),
+  ])
+  .nullable();
+
 /**
  * `llm.yoursAssist`. `undo` is the apply's before-image (`ApplyUndo` in the
  * server): ids and the rows an apply replaced, kept as JSON.
@@ -766,6 +774,11 @@ export const SETTINGS_REGISTRY = {
     'File types accepted on upload (the sniffed type must be one of these)',
     P,
   ),
+  // The owner's own malware scanner (ClamAV's clamd), a stranger's files handed to it before they are kept: its local
+  // socket, or a host and port (the mail server's guard decides which hosts may be called). Null: none set up, and a
+  // stranger's file is kept with the type check alone. A machine's own setting, so not portable.
+  'files.scanner': def<z.infer<typeof fileScannerSchema>>(fileScannerSchema, null, "The malware scanner a stranger's files are handed to"),
+  'files.scannerTimeoutSeconds': def(z.number().int().min(5).max(300), 30, 'Seconds one file may take at the malware scanner before it is kept as not scanned'),
   // An upload nobody attached is litter: the create form was abandoned, the
   // tab was closed. 24 hours is long enough that a form left open over lunch
   // still saves, and short enough that the litter does not accumulate.

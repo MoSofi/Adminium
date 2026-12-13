@@ -68,6 +68,16 @@ export interface StoredFile {
   entityConnectionId: string | null;
   entityTable: string | null;
   entityId: string | null;
+  /** What the owner's scanner said of a stranger's file; null when none was set up, or it is not a stranger's (0182). */
+  scan: FileScanMark | null;
+}
+
+/** A scanner's word kept on a file: it looked and found nothing, or it could not answer (served as a download only). */
+export const FILE_SCAN_MARKS = ['clean', 'not-scanned'] as const;
+export type FileScanMark = (typeof FILE_SCAN_MARKS)[number];
+
+function scanOf(value: string | null | undefined): FileScanMark | null {
+  return (FILE_SCAN_MARKS as readonly string[]).includes(value ?? '') ? (value as FileScanMark) : null;
 }
 
 export interface CreateFileInput {
@@ -137,6 +147,7 @@ function decode(row: Selectable<AdminiumFilesTable>): StoredFile {
     entityConnectionId: row.entityConnectionId,
     entityTable: row.entityTable,
     entityId: row.entityId,
+    scan: scanOf(row.scan),
   };
 }
 
@@ -189,6 +200,7 @@ export function filesRepo(meta: MetaDb) {
         deletedAt: null,
         destinationId: input.destinationId ?? null,
         attachedAt: input.attachedAt ?? null,
+        scan: null,
         ...entityColumns(
           entity === null
             ? null
@@ -203,6 +215,11 @@ export function filesRepo(meta: MetaDb) {
       };
       await db.insertInto('adminium_files').values(row).execute();
       return decode(row as Selectable<AdminiumFilesTable>);
+    },
+
+    /** Keeps what the owner's scanner said of a file. */
+    async setScan(id: string, scan: FileScanMark | null): Promise<void> {
+      await db.updateTable('adminium_files').set({ scan }).where('id', '=', id).execute();
     },
 
     /** Soft delete — bytes are removed by the storage GC, rows stay addressable. */
