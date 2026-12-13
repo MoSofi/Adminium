@@ -42,6 +42,16 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/claim/token` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `POST` | `/api/v1/public/claim/verify` |  | 200, 401, 403, 404, 410, 429, 503 |
 | `GET` | `/api/v1/public/config` |  | 200, 401, 403, 429, 503 |
+| `GET` | `/api/v1/public/desk/help/popular` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/desk/help/search` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/desk/requests` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests/confirm-again` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests/withdraw` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/desk/requests/{code}` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests/{code}/reopen` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests/{code}/reply` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/desk/requests/{code}/solve` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/documents` |  | 200, 400, 401, 404, 429, 503 |
 | `POST` | `/api/v1/public/documents/render` |  | 200, 201, 400, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/documents/{id}` |  | 200, 401, 404, 429, 503 |

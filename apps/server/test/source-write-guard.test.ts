@@ -47,6 +47,8 @@ const ALLOWED: Record<string, string> = {
     "the desk door's own statements (`origin: 'desk'`): a ticket opened from a mail or the web form, its message, files, people, tags and history, a held mail, a customer found or made by their address, a state moved, a ticket handed back from a person who left; tables and columns every other door refuses (`desk/gate.ts`), written in the intake's or the verb's one transaction under the ticket's, the sender's and the team's locks, and told to live screens, rules and the audit as the desk's own write once it commits (`desk/intake.ts`)",
   'leave/rows.ts':
     "a person's leave as Adminium keeps it (their day rows, what each charges, lots, entries, year figures, events and notices): tables no role can write and every door refuses (`leave/gate.ts`), written only inside the leave save's own transaction under the person's lock",
+  'desk/help.ts':
+    "a help centre's count of missed searches (one row per query and language: the words searched, folded, never a person's, and a count and a time), added to by the desk's search and swept after ninety days by the desk's own job: a count about no person or record, so no hook, rule or live frame is owed for it, on a table the desk word names and the public door never shows",
   'desk/clocks.ts':
     "a ticket's clocks as Adminium keeps them (a round made, paused or stopped, and the ticket's due, risk and miss times worked from its rounds), as the system: tables and columns every other door refuses (`desk/gate.ts`), written by the desk's own record events and its re-plan job, so a save would only run the desk's watch again on its own write; a stopped round is never written again",
   'leave/periods/bundle.ts':
