@@ -51,7 +51,7 @@ export const DESK_BANDS = ['missed', 'at_risk', 'ok', 'paused'] as const;
 export type DeskBand = (typeof DESK_BANDS)[number];
 
 /** The columns a queue line shows, where this reader's view of the table has them. */
-const LINE_COLUMNS = ['id', 'code', 'subject', 'name', 'email', 'body', 'state', 'priority', 'team_id', 'assignee_id', 'topic_id', 'inbox_id', 'product_id', 'customer_id', 'source', 'address_state', 'created_at', 'updated_at', 'sla_due_at', 'unconfirmed_until'] as const;
+const LINE_COLUMNS = ['id', 'code', 'subject', 'name', 'email', 'body', 'state', 'priority', 'team_id', 'assignee_id', 'topic_id', 'inbox_id', 'product_id', 'customer_id', 'source', 'address_state', 'created_at', 'updated_at', 'sla_due_at', 'unconfirmed_until', 'link_stopped'] as const;
 
 /** The most of a ticket's first words a line carries. */
 export const DESK_SNIPPET_CHARS = 160;

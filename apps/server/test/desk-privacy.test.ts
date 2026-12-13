@@ -199,6 +199,10 @@ for (const [dialect, available] of LEGS) {
       // Each ticket of theirs says in its history that it was erased, the one from their second address too.
       const events = (await db.selectFrom(real('ticket_events') as never).selectAll().where('kind' as never, '=', 'erased' as never).execute()) as Record<string, unknown>[];
       expect(events.map((row) => String(row['ticket_id'])).sort()).toEqual([String(ids.mail), String(ids.staff), String(ids.guest)].sort());
+      // The queue's lines say so too: an erased ticket's name is empty, and its stopped link tells it from a nameless chat.
+      const lines = data<{ lines: { row: Record<string, unknown> }[] }>(await s.get('nia', url('queue?view=all'))).lines;
+      const stopped = (id: number | undefined): boolean => [1, true, '1', 'true'].includes(lines.find((line) => String(line.row['id']) === String(id))?.row['link_stopped'] as never);
+      expect([stopped(ids.mail), stopped(ids.guest), stopped(ids.olly)]).toEqual([true, true, false]);
     });
 
     it('erases again a quarter of an hour on, taking what a write in flight left, silently and audited', async () => {

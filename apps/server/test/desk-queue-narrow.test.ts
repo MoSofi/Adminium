@@ -144,10 +144,10 @@ for (const [dialect, available] of LEGS) {
       const lena = (JSON.parse(me.body) as { data: { agent: { id: string; name: string; active: boolean } | null; teams: string[]; rights: Record<string, boolean> } }).data;
       expect(lena.agent).toEqual({ id: '1', name: 'Lena', active: true });
       expect([...lena.teams].sort()).toEqual(['1', '2']);
-      expect(lena.rights).toEqual({ assign: true, merge: false, release: false, macros: false, reports: false, settings: false });
+      expect(lena.rights).toEqual({ assign: true, merge: false, release: false, macros: false, reports: false, settings: false, privacy: false });
       const other = await s.get('rosa', `${desk()}/me`);
       expect(other.statusCode, other.body).toBe(200);
-      expect(JSON.parse(other.body).data).toEqual({ agent: null, teams: [], rights: { assign: false, merge: false, release: false, macros: false, reports: false, settings: false } });
+      expect(JSON.parse(other.body).data).toEqual({ agent: null, teams: [], rights: { assign: false, merge: false, release: false, macros: false, reports: false, settings: false, privacy: false } });
       const none = await s.get('lena', `/api/v1/desk/${s.connectionId}/${encodeURIComponent(s.t('hours'))}/me`);
       expect(none.statusCode, none.body).toBe(404);
     });
