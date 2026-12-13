@@ -9,7 +9,18 @@
  *
  * A merged ticket is in no queue. A guest's ticket waiting for its sender to
  * confirm their address is in none of the views and none of their counts: it
- * is found under "Waiting to confirm" alone.
+ * is found under "Waiting to confirm" alone. A solved or closed ticket is in
+ * no view but its own state's, so it can still be found.
+ *
+ * A page can be narrowed by the ticket's inbox, team, assignee, priority,
+ * topic, product or tag. The counts stay each view's whole count: a filter
+ * narrows the page, never the tabs. Each line carries the clock that decides
+ * its band, read at the same now (which round, its basis, the minutes left or
+ * gone past), so a screen words it in its own language.
+ *
+ * A ticket made from a chat whose address nobody has asked them to confirm has
+ * no clock, yet somebody has something to do: it sorts with the running
+ * tickets, above the paused ones.
  */
 import type { Dialect } from '@adminium/engine';
 import { DESK_STATES } from '@adminium/manifest';
@@ -24,6 +35,8 @@ import type { RowTest } from '../crud/row-limit.js';
 import { instantOf } from '../crud/states.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { ValidationFailedError } from '../errors.js';
+import { deskCore } from '@adminium/manifest';
+import { calendarOf, hoursOfTeam, roundOfRow, type DeskClockName, type DeskClockPlace } from './clocks.js';
 
 /** The states a ticket has left the queue in. */
 export const DESK_DONE_STATES = ['solved', 'closed'] as const;
@@ -37,11 +50,43 @@ export const DESK_BANDS = ['missed', 'at_risk', 'ok', 'paused'] as const;
 export type DeskBand = (typeof DESK_BANDS)[number];
 
 /** The columns a queue line shows, where this reader's view of the table has them. */
-const LINE_COLUMNS = ['id', 'code', 'subject', 'name', 'email', 'state', 'priority', 'team_id', 'assignee_id', 'topic_id', 'inbox_id', 'customer_id', 'created_at', 'updated_at', 'sla_due_at', 'unconfirmed_until'] as const;
+const LINE_COLUMNS = ['id', 'code', 'subject', 'name', 'email', 'body', 'state', 'priority', 'team_id', 'assignee_id', 'topic_id', 'inbox_id', 'product_id', 'customer_id', 'source', 'address_state', 'created_at', 'updated_at', 'sla_due_at', 'unconfirmed_until'] as const;
+
+/** The most of a ticket's first words a line carries. */
+export const DESK_SNIPPET_CHARS = 160;
+
+/** What a page may be narrowed by: each a ticket column, or a tag the ticket carries. */
+export const DESK_QUEUE_FILTERS = ['inbox', 'team', 'assignee', 'state', 'priority', 'topic', 'product', 'tag'] as const;
+export type DeskQueueFilters = Partial<Record<(typeof DESK_QUEUE_FILTERS)[number], string | undefined>>;
+
+/** The column each filter reads; a tag is read through the ticket's tags. `assignee: none` is a ticket nobody has. */
+const FILTER_COLUMN: Readonly<Record<Exclude<(typeof DESK_QUEUE_FILTERS)[number], 'tag'>, string>> = {
+  inbox: 'inbox_id',
+  team: 'team_id',
+  assignee: 'assignee_id',
+  // An open state within a view; a done state is read as its own view, since the views read open tickets.
+  state: 'state',
+  priority: 'priority',
+  topic: 'topic_id',
+  product: 'product_id',
+};
+
+/** The clock that decides a line's band, read at the queue's now. `left` is negative once the target has passed. */
+export interface DeskQueueClock {
+  name: DeskClockName;
+  basis: 'business' | 'calendar';
+  band: 'missed' | 'at_risk' | 'ok' | 'paused';
+  target: number;
+  left: number;
+  dueAt: string | null;
+  /** A working round on a calendar with no working time set: it can never move. */
+  noHours: boolean;
+}
 
 export interface DeskQueueLine {
   band: DeskBand;
   dueAt: string | null;
+  clock: DeskQueueClock | null;
   row: Row;
 }
 
@@ -66,6 +111,9 @@ function readCursor(cursor: string | undefined, now: number): { now: number; off
 
 const writeCursor = (place: { now: number; offset: number }): string => Buffer.from(JSON.stringify(place)).toString('base64url');
 
+/** A value as text, the way each engine casts one. */
+const asText = (dialect: Dialect, value: RawBuilder<unknown> | ReturnType<typeof sql.ref>): RawBuilder<unknown> => (dialect === 'mysql' ? sql`cast(${value} as char)` : sql`cast(${value} as text)`);
+
 /** A flag column's true, as its engine and its type compare it. */
 const isTrue = (dialect: Dialect, table: ResolvedTable, column: string): RawBuilder<unknown> => (dialect === 'postgres' && table.columns.get(column)?.logicalType === 'boolean' ? sql`true` : sql`1`);
 
@@ -84,6 +132,9 @@ export interface DeskQueueInput {
   limit: number;
   cursor?: string | undefined;
   now: number;
+  filters?: DeskQueueFilters | undefined;
+  /** Where the desk's clocks are kept; without it a line carries no clock. */
+  clocks?: DeskClockPlace | undefined;
 }
 
 /** One page of a desk's queue, and the counts of its views. */
@@ -99,19 +150,45 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
     return resolved === undefined ? iso : bindWriteValue(resolved, iso, dialect);
   };
   const now = at('sla_miss_at');
-  const band = sql<number>`case when t.sla_miss_at is not null and t.sla_miss_at <= ${now} then 0 when t.sla_risk_at is not null and t.sla_risk_at <= ${now} then 1 when t.sla_running = ${isTrue(dialect, table, 'sla_running')} then 2 else 3 end`;
+  // A chat's ticket nobody has asked to confirm has no clock, and still waits on somebody: it sorts with the running ones.
+  const unasked = table.columns.has('source') && table.columns.has('address_state') ? sql`when t.source = 'chat' and t.address_state = 'unverified' then 2 ` : sql``;
+  const band = sql<number>`case when t.sla_miss_at is not null and t.sla_miss_at <= ${now} then 0 when t.sla_risk_at is not null and t.sla_risk_at <= ${now} then 1 when t.sla_running = ${isTrue(dialect, table, 'sla_running')} then 2 ${unasked}else 3 end`;
   const open = sql<boolean>`t.merged_into is null and (t.state is null or t.state not in (${sql.join([...DESK_DONE_STATES])}))`;
+  // A done state's own view reads the tickets that left the queue in it.
+  const done = (DESK_DONE_STATES as readonly string[]).includes(input.view);
   const waiting = sql<boolean>`t.unconfirmed_until is not null`;
   // The reader's own agent rows, read first: an assignee is compared with values, whatever type each table keys by.
   const agents = ((await db.selectFrom(rule.tables.agents as never).select('id' as never).where('user_id' as never, '=', input.userId as never).execute()) as Row[]).map((row) => String(row['id']));
   const mine = agents.length === 0 ? sql<boolean>`1 = 0` : sql<boolean>`t.assignee_id in (${sql.join(agents)})`;
   const reach = input.rowTest === null ? null : (await input.rowTest.prepare?.(db as never), input.rowTest(db as never, 't'));
 
-  const base = () => {
+  const base = (left = false) => {
     let query = db.selectFrom(`${table.id} as t` as never);
     if (reach !== null) query = query.where(reach as never);
-    return query.where(open as never);
+    return query.where((left ? sql`t.merged_into is null` : open) as never);
   };
+
+  // The page's own narrowing: a column this reader's view does not show is never filtered by.
+  const narrowed: RawBuilder<unknown>[] = [];
+  for (const [filter, raw] of Object.entries(input.filters ?? {})) {
+    if (raw === undefined || raw === '') continue;
+    if (filter === 'tag') {
+      const tags = rule.tables.ticketTags;
+      // Each table keys by its own type: a link kept as text is compared as text, or Postgres refuses the join.
+      const linked = input.clocks?.view.table(tags);
+      const ticketKey = linked?.columns.get('ticket_id');
+      const same = ticketKey !== undefined && ticketKey.logicalType === table.columns.get('id')?.logicalType;
+      const join = same ? sql`qt.ticket_id = t.id` : sql`${asText(dialect, sql.ref('qt.ticket_id'))} = ${asText(dialect, sql.ref('t.id'))}`;
+      const tagKey = linked?.columns.get('tag_id');
+      narrowed.push(sql`exists (select 1 from ${sql.table(tags)} as qt where ${join} and qt.tag_id = ${tagKey === undefined ? raw : bindWriteValue(tagKey, raw, dialect)})`);
+      continue;
+    }
+    const column = FILTER_COLUMN[filter as keyof typeof FILTER_COLUMN];
+    const resolved = column === undefined ? undefined : table.columns.get(column);
+    if (column === undefined || resolved === undefined) continue;
+    if (filter === 'assignee' && raw === 'none') narrowed.push(sql`${sql.ref(`t.${column}`)} is null`);
+    else narrowed.push(sql`${sql.ref(`t.${column}`)} = ${bindWriteValue(resolved, raw, dialect)}`);
+  }
 
   const viewWhere = (view: string) => {
     if (view === 'unconfirmed') return waiting;
@@ -133,8 +210,9 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
   };
 
   const columns = LINE_COLUMNS.filter((column) => table.columns.has(column));
-  const page = (await base()
-    .where(viewWhere(input.view) as never)
+  let paged = base(done).where(viewWhere(input.view) as never);
+  for (const where of narrowed) paged = paged.where(where as never);
+  const page = (await paged
     .select([...columns.map((column) => `t.${column}`), band.as('queue_band'), sql`t.sla_due_at`.as('queue_due')] as never)
     .orderBy(band as never)
     .orderBy(sql`case when t.sla_due_at is null then 1 else 0 end` as never)
@@ -160,10 +238,15 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
   const totals = counted[0] ?? {};
 
   const more = page.length > input.limit;
-  const lines = page.slice(0, input.limit).map((row): DeskQueueLine => {
+  const kept = page.slice(0, input.limit);
+  const clocks = input.clocks === undefined ? new Map<string, DeskQueueClock>() : await deciding(input.clocks, kept.map((row) => String(row['id'])), place.now);
+  const lines = kept.map((row): DeskQueueLine => {
     const { queue_band: rank, queue_due: due, ...rest } = row;
     const dueAt = instantOf(due);
-    return { band: DESK_BANDS[whole(rank)] ?? 'paused', dueAt: dueAt === null ? null : new Date(dueAt).toISOString(), row: maskRow(rest, table, input.unmasked) };
+    const masked = maskRow(rest, table, input.unmasked);
+    // A line carries the first words only: a long first message stays on the ticket.
+    if (typeof masked['body'] === 'string' && masked['body'].length > DESK_SNIPPET_CHARS) masked['body'] = `${masked['body'].slice(0, DESK_SNIPPET_CHARS).trimEnd()}…`;
+    return { band: DESK_BANDS[whole(rank)] ?? 'paused', dueAt: dueAt === null ? null : new Date(dueAt).toISOString(), clock: clocks.get(String(row['id'])) ?? null, row: masked };
   });
   return {
     now: new Date(place.now).toISOString(),
@@ -179,4 +262,51 @@ export async function readDeskQueue(input: DeskQueueInput): Promise<DeskQueue> {
       unconfirmed: whole(totals['unconfirmed']),
     },
   };
+}
+
+/** How urgent a reading is, for picking the one that decides a line: gone past, then at risk, then running, then paused. */
+const URGENCY: Readonly<Record<DeskQueueClock['band'], number>> = { missed: 0, at_risk: 1, ok: 2, paused: 3 };
+
+/**
+ * The clock that decides each ticket's band, read at `now` on its own team's
+ * calendar: the most urgent live round, and of equals the one with the least
+ * time left. One read for the page's rounds; one calendar per set of hours.
+ */
+async function deciding(place: DeskClockPlace, tickets: readonly string[], now: number): Promise<Map<string, DeskQueueClock>> {
+  const out = new Map<string, DeskQueueClock>();
+  if (tickets.length === 0) return out;
+  const rows = (await place.db
+    .selectFrom(place.rule.tables.clocks as never)
+    .selectAll()
+    .where('ticket_id' as never, 'in', tickets as never)
+    .where('stopped_at' as never, 'is', null as never)
+    .execute()) as Row[];
+  const calendars = new Map<string, deskCore.WorkingCalendar>();
+  const calendarFor = async (team: string | null): Promise<deskCore.WorkingCalendar> => {
+    const hours = await hoursOfTeam(place, team);
+    const key = hours ?? '';
+    const known = calendars.get(key);
+    if (known !== undefined) return known;
+    const { calendar } = await calendarOf(place, hours);
+    calendars.set(key, calendar);
+    return calendar;
+  };
+  for (const row of rows) {
+    const round = roundOfRow(row);
+    if (round === null || round.state.stoppedAt !== null) continue;
+    const reading = deskCore.readRound(await calendarFor(round.team), round.state, now);
+    if (reading.band !== 'missed' && reading.band !== 'at_risk' && reading.band !== 'ok' && reading.band !== 'paused') continue;
+    const clock: DeskQueueClock = {
+      name: round.name,
+      basis: round.state.basis,
+      band: reading.band,
+      target: round.state.target,
+      left: reading.left,
+      dueAt: reading.dueAt === null ? null : new Date(reading.dueAt).toISOString(),
+      noHours: reading.noHours,
+    };
+    const held = out.get(round.ticket);
+    if (held === undefined || URGENCY[clock.band] < URGENCY[held.band] || (URGENCY[clock.band] === URGENCY[held.band] && clock.left < held.left)) out.set(round.ticket, clock);
+  }
+  return out;
 }

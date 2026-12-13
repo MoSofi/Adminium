@@ -59,6 +59,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/leave/:connectionId/:table/queue': rows('safe', LEAVE_DOOR),
   'GET /api/v1/desk/:connectionId/:table/reports': rows('list', 'For a holder of the desk\'s reports right: the reader\'s row test on the ticket table holds every ticket, round and answer counted, and the per-person open counts.'),
   'GET /api/v1/desk/:connectionId/:table/queue': rows('list', 'The reader\'s row test on the ticket table is ANDed into the page and into every view\'s count.'),
+  'GET /api/v1/desk/:connectionId/:table/me': rows('safe', 'Who the signed-in person is on the desk: their own agent row by their user id, their teams and which desk rights their role holds; no ticket is read.'),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/reply': rows(['visible', 'link'], DESK_VERB),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/notes': rows(['visible', 'link'], DESK_VERB),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/state': rows('visible', DESK_VERB),

@@ -12532,6 +12532,96 @@
               "minLength": 1,
               "maxLength": 64
             },
+            "in": "query",
+            "name": "inbox",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "team",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "assignee",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "open",
+                "waiting",
+                "on_hold",
+                "solved",
+                "closed"
+              ]
+            },
+            "in": "query",
+            "name": "state",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "urgent",
+                "high",
+                "normal",
+                "low"
+              ]
+            },
+            "in": "query",
+            "name": "priority",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "topic",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "product",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "tag",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
             "in": "path",
             "name": "connectionId",
             "required": true
@@ -12584,6 +12674,67 @@
                                   "null"
                                 ]
                               },
+                              "clock": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "enum": [
+                                          "first",
+                                          "next",
+                                          "resolution"
+                                        ]
+                                      },
+                                      "basis": {
+                                        "type": "string",
+                                        "enum": [
+                                          "business",
+                                          "calendar"
+                                        ]
+                                      },
+                                      "band": {
+                                        "type": "string",
+                                        "enum": [
+                                          "missed",
+                                          "at_risk",
+                                          "ok",
+                                          "paused"
+                                        ]
+                                      },
+                                      "target": {
+                                        "type": "number"
+                                      },
+                                      "left": {
+                                        "type": "number"
+                                      },
+                                      "dueAt": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "noHours": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "basis",
+                                      "band",
+                                      "target",
+                                      "left",
+                                      "dueAt",
+                                      "noHours"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "row": {
                                 "type": "object",
                                 "propertyNames": {
@@ -12595,6 +12746,7 @@
                             "required": [
                               "band",
                               "dueAt",
+                              "clock",
                               "row"
                             ],
                             "additionalProperties": false
@@ -12645,6 +12797,122 @@
                         "lines",
                         "next",
                         "counts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desk/{connectionId}/{table}/me": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "agent": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "active": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "active"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teams": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "rights": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "assign",
+                              "merge",
+                              "release",
+                              "macros",
+                              "reports",
+                              "settings"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "boolean"
+                          },
+                          "required": [
+                            "assign",
+                            "merge",
+                            "release",
+                            "macros",
+                            "reports",
+                            "settings"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "agent",
+                        "teams",
+                        "rights"
                       ],
                       "additionalProperties": false
                     }
