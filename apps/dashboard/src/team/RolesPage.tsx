@@ -204,6 +204,8 @@ function permissionLabel(entry: GrantableCatalogEntry): string {
       return t('roles:permission.translationsManage', 'Edit, import and export translations');
     case 'system:translations:ai':
       return t('roles:permission.translationsAi', 'Fill translations with AI');
+    case 'system:reviews:delete':
+      return t('roles:permission.reviewsDelete', 'Delete reviews for good');
     default:
       return entry.label;
   }

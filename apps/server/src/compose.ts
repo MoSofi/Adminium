@@ -545,6 +545,7 @@ import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { legalRoutes } from './routes/legal/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
+import { reviewRoutes } from './routes/reviews/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
@@ -3880,6 +3881,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
+      // A reviews add-on's holds and its delete (`routes/reviews`).
+      await api.register(reviewRoutes({ meta, manager, installs: () => addOnInstalls.fresh() }));
       await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle }));
       await api.register(
         privacyRoutes({

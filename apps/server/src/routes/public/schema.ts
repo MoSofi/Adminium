@@ -835,7 +835,8 @@ export const publicReviewLinkTakeBody = publicReviewBody.extend({ token: z.strin
 /** One booking as a calendar entry, for a page's "Add to calendar" (`GET /public/records/:ref/:id/calendar`). */
 export const publicCalendarReply = z.object({ data: z.object({ ics: z.string(), google: z.string(), outlook: z.string() }) });
 /** A review taken: the moment the row was stamped. */
-export const publicReviewTakenReply = z.object({ data: z.object({ reviewedAt: z.string() }) });
+/** A review taken: when, and whether it went on the site now (`published`) or waits to be checked (`waiting`, never why). */
+export const publicReviewTakenReply = z.object({ data: z.object({ reviewedAt: z.string(), state: z.enum(['published', 'waiting']) }) });
 /** A verified person's own standing on the app's texts (`GET /public/texts/standing`, `sms/consent/standing-view.ts`). */
 const publicTextAnswer = z.object({ at: z.number(), source: z.string(), how: z.string().nullable(), by: z.object({ id: z.string(), label: z.string() }).nullable(), wordingVersion: z.string().nullable() });
 const publicTextPurpose = z.object({ state: z.enum(['yes', 'no', 'not-asked', 'stopped', 'no-phone']), answer: publicTextAnswer.nullable() });

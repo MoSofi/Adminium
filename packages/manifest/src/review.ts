@@ -49,6 +49,16 @@ export const REVIEW_TITLE_MAX = 80;
 export const REVIEW_BODY_MAX = 2_000;
 /** The longest name a review shows ("Priya R."). */
 export const REVIEW_SHOWN_NAME_MAX = 80;
+/**
+ * How a new review goes out, as the app's settings say: `check` each first
+ * (every review waits), `hold` (published at once, held when the filter
+ * finds something), `open` (published at once, no filter). The refusal of
+ * web and e-mail addresses stays in every mode.
+ */
+export const REVIEW_PUBLISH_MODES = ['check', 'hold', 'open'] as const;
+export type ReviewPublishMode = (typeof REVIEW_PUBLISH_MODES)[number];
+
+const settingColumn = z.object({ table: refSchema, column: refSchema }).strict();
 
 // ── the host's word ──────────────────────────────────────────────────────────
 
@@ -80,9 +90,29 @@ export const reviewSchema = z
     shownName: z.union([z.object({ first: refSchema, last: refSchema.optional() }).strict(), z.object({ full: refSchema }).strict()]),
     /** The moment Adminium writes on the row when its review is taken. */
     stamp: refSchema,
+    /**
+     * How reviews go out, as the app's settings say (read when each review is taken and each is published):
+     *  - `mode`: a choice column of the settings, its values {@link REVIEW_PUBLISH_MODES};
+     *  - `site`: the yes/no "show reviews on our site". Off: no review and no total is read through the app's
+     *    keys, nothing is published, and a review taken while it is off is never published;
+     *  - `mayPublish`: the yes/no along this path the person ticked ("you may show my review"). Without a yes the
+     *    review is never published (a patient's, in a practice);
+     *  - `showAs`: the value along `path` that shows the person's name: one of `name`. Any other shows no name,
+     *    and every page draws its own fallback word ("A patient").
+     */
+    publish: z
+      .object({
+        mode: settingColumn,
+        site: settingColumn,
+        mayPublish: pathSchema.optional(),
+        showAs: z.object({ path: pathSchema, name: z.array(scalarSchema).min(1).max(8) }).strict().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Review = z.infer<typeof reviewSchema>;
+export type ReviewPublish = NonNullable<Review['publish']>;
 
 /** A path given as one column or as steps. */
 export const pathOf = (path: string | readonly string[]): readonly string[] => (typeof path === 'string' ? [path] : path);
@@ -245,7 +275,7 @@ export function reviewsBlockIssues(block: AddOnReviews, m: ReviewsAddOnShape): R
 /** What the host's checks read of a table. */
 export interface ReviewHostTableShape {
   ref: string;
-  columns: readonly { ref: string; type: string; role?: string | undefined; nullable?: boolean | undefined; references?: string | undefined }[];
+  columns: readonly { ref: string; type: string; role?: string | undefined; nullable?: boolean | undefined; references?: string | undefined; enum?: readonly string[] | undefined }[];
 }
 
 /** What the host's checks read of an entry: how a person reaches the rows. */
@@ -350,6 +380,32 @@ export function reviewIssues(
   if (review.proved !== undefined) {
     const proved = follow(review.proved, here('proved'), 'column');
     if (proved?.column !== undefined && proved.column.type !== 'bool') out.push({ path: here('proved'), message: `"${proved.table.ref}.${proved.column.ref}" says whether the person proved who they are: a yes/no column` });
+  }
+
+  // How reviews go out: two settings of the app, and the person's own yes and name along this row's links.
+  if (review.publish !== undefined) {
+    const publish = review.publish;
+    const setting = (ref: { table: string; column: string }, where: string) => {
+      const of = ctx.tables.get(ref.table);
+      if (of === undefined) {
+        out.push({ path: here('publish', where, 'table'), message: `"${ref.table}" is not one of this app's tables` });
+        return undefined;
+      }
+      const found = column(of, ref.column);
+      if (found === undefined) out.push({ path: here('publish', where, 'column'), message: `"${ref.table}" has no column "${ref.column}"` });
+      return found;
+    };
+    const mode = setting(publish.mode, 'mode');
+    if (mode !== undefined && (mode.type !== 'enum' || REVIEW_PUBLISH_MODES.some((one) => !(mode.enum ?? []).includes(one)) || (mode.enum ?? []).length !== REVIEW_PUBLISH_MODES.length)) {
+      out.push({ path: here('publish', 'mode', 'column'), message: `"${publish.mode.table}.${publish.mode.column}" says how reviews go out: a choice of ${REVIEW_PUBLISH_MODES.join(', ')}` });
+    }
+    const site = setting(publish.site, 'site');
+    if (site !== undefined && site.type !== 'bool') out.push({ path: here('publish', 'site', 'column'), message: `"${publish.site.table}.${publish.site.column}" says whether the site shows reviews: a yes/no column` });
+    if (publish.mayPublish !== undefined) {
+      const may = follow(publish.mayPublish, here('publish', 'mayPublish'), 'column');
+      if (may?.column !== undefined && may.column.type !== 'bool') out.push({ path: here('publish', 'mayPublish'), message: `"${may.table.ref}.${may.column.ref}" says whether the person said their review may be shown: a yes/no column` });
+    }
+    if (publish.showAs !== undefined) follow(publish.showAs.path, here('publish', 'showAs', 'path'), 'column');
   }
 
   // Whose review it is: the way the app's own entries reach a person from this row, never another link.

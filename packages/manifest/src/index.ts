@@ -518,6 +518,7 @@ export {
   REVIEW_BODY_MAX,
   REVIEW_COLUMNS,
   REVIEW_HIDE_REASONS,
+  REVIEW_PUBLISH_MODES,
   REVIEW_SHOWN_NAME_MAX,
   REVIEW_STAFF_COLUMNS,
   REVIEW_STATES,
@@ -528,6 +529,8 @@ export {
   reviewSchema,
   type AddOnReviews,
   type Review,
+  type ReviewPublish,
+  type ReviewPublishMode,
 } from './review.js';
 export {
   SHOPPER_COUNT_MOST,

@@ -222,23 +222,40 @@ function sumsOf(rows: readonly Row[]): Map<string, { app: string; about_table: s
   return sums;
 }
 
+/** Words before a name that are no part of it: titles and forms of address. */
+const TITLES: ReadonlySet<string> = new Set(['dr', 'prof', 'mr', 'mrs', 'ms', 'miss', 'mx', 'sir', 'dame', 'herr', 'frau', 'hr', 'fr', 'm', 'mme', 'mlle', 'me', 'pan', 'pani', 'paní', 'ing', 'mgr', 'dipl', 'السيد', 'السيدة', 'الدكتور', 'د']);
+const isTitle = (word: string): boolean => TITLES.has(word.toLocaleLowerCase().replace(/\.+$/, ''));
+/** A name in a script written without spaces (王小明): shown as its first character and two stars. */
+const NO_SPACES = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u;
+const veiled = (whole: string): string => `${[...whole][0]!}＊＊`;
+
 /**
  * The name a review shows: the first name and the last name's first letter
  * ("Priya R."), the first name alone, or — when there is none — empty, which
- * every page draws as "A customer" in its reader's language. Never more than
- * 80 characters; never a name typed by the reviewer.
+ * every page draws as "A customer" in its reader's language. A title before
+ * it (Dr., Frau, M.) is no part of it. A name in a script written without
+ * spaces (王小明, or 王 and 小明) shows its first character and "＊＊". Never
+ * more than 80 characters; never a name typed by the reviewer.
  */
 export function shownNameOf(first: unknown, last: unknown): string {
   const clean = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
-  const given = clean(first);
+  const words = clean(first).split(' ').filter((word) => word !== '');
+  // A title before a name; alone, only when it is written as one ("Dr."), so a person called Pan or M keeps it.
+  while (words.length > 0 && isTitle(words[0]!) && (words.length > 1 || words[0]!.endsWith('.'))) words.shift();
+  const given = words.join(' ');
   const family = clean(last);
+  if (given !== '' && NO_SPACES.test(given) && (family === '' || NO_SPACES.test(family))) return veiled(`${family}${given}`);
+  if (given === '' && family !== '' && NO_SPACES.test(family)) return veiled(family);
   const initial = family === '' ? '' : `${[...family][0]!.toLocaleUpperCase()}.`;
   const shown = given === '' ? '' : initial === '' ? given : `${given} ${initial}`;
   return [...shown].slice(0, 80).join('');
 }
 
-/** A whole name cut as {@link shownNameOf} cuts two: its first word, and its last word's initial. */
+/** A whole name cut as {@link shownNameOf} cuts two: its first word, and its last word's initial; a title before it left out. */
 export function shownNameOfFull(full: unknown): string {
   const words = typeof full === 'string' ? full.trim().split(/\s+/).filter((word) => word !== '') : [];
+  while (words.length > 1 && isTitle(words[0]!)) words.shift();
+  if (words.length === 1 && isTitle(words[0]!) && words[0]!.endsWith('.')) return '';
+  if (words.length === 1 && NO_SPACES.test(words[0]!)) return veiled(words[0]!);
   return shownNameOf(words[0] ?? '', words.length > 1 ? words[words.length - 1] : '');
 }

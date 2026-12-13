@@ -344,6 +344,7 @@ export const SYSTEM_ACTION_KEYS = [
   // Filling missing words with AI, through the instance's default AI connection and up to the cap the admin sets.
   // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
   'translations.ai',
+  'reviews.delete',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
