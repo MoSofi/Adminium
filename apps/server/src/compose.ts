@@ -139,6 +139,8 @@ import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
+import { withDeskMacrosGuard } from './desk/macros-guard.js';
+import { createDeskMerge } from './desk/merge.js';
 import { createDeskMailSend } from './desk/mail/send.js';
 import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { createDeskWebFiles } from './desk/web-files.js';
@@ -1705,17 +1707,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // An app's outbox table takes only the moves a person may make: a sent message is never queued again.
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
     // …and an order's legal texts are a version of its own install's, kept once (`legal/order-version.ts`).
+    // …and a desk's shared saved replies, and another person's own, are the desk's macros right's (`desk/macros-guard.ts`).
     hooks: () =>
-      withLegalVersions(
-        withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
-          meta,
-          manager,
-          secret: env.ADMINIUM_SECRET,
-          reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-          // Asked on every create and update (each line of an import): the stamp is read at most once a second.
-          installs: () => addOnInstalls.recent(),
-        }),
-        { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+      withDeskMacrosGuard(
+        withLegalVersions(
+          withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
+            meta,
+            manager,
+            secret: env.ADMINIUM_SECRET,
+            reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+            // Asked on every create and update (each line of an import): the stamp is read at most once a second.
+            installs: () => addOnInstalls.recent(),
+          }),
+          { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+        ),
+        { meta },
       ),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
@@ -2438,6 +2444,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
   deskStaffJoined = deskStaff;
   const deskMacros = createDeskMacros(deskStaff);
+  // A merge, its undo, a split and a follow-up: rows moved between tickets, each ticket's links made again after.
+  const deskMerge = createDeskMerge({ meta, links: deskMail.links, log: app.log });
   const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
   // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
   deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
@@ -3337,7 +3345,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

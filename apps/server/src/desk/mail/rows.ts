@@ -54,6 +54,8 @@ export interface DeskMessageRow {
   delivery: deskCore.DeskDelivery | null;
   messageId: string | null;
   dedupeKey: string | null;
+  /** The ticket it was written on, while a merge holds it on another. */
+  mergedFrom: string | null;
 }
 
 /** Where a desk's tables are: the connection, its snapshot, the word, and a database to ask. */
@@ -67,7 +69,7 @@ export interface DeskTarget {
   dialect: Dialect;
 }
 
-const MESSAGE_COLUMNS = ['id', 'ticket_id', 'side', 'delivery', 'message_id', 'dedupe_key'];
+const MESSAGE_COLUMNS = ['id', 'ticket_id', 'side', 'delivery', 'message_id', 'dedupe_key', 'merged_from'];
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
 /** A stored time as its instant, read the way the write path stores one (`crud/moments.ts`). */
 const instantOf = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
@@ -104,6 +106,7 @@ function messageRow(row: Row): DeskMessageRow {
     delivery: DELIVERIES.has(delivery) ? (delivery as deskCore.DeskDelivery) : null,
     messageId: text(row['message_id']),
     dedupeKey: text(row['dedupe_key']),
+    mergedFrom: text(row['merged_from']),
   };
 }
 

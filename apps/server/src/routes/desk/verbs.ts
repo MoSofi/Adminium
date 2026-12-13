@@ -15,6 +15,10 @@
  *   POST tickets/:ticket/team
  *   POST tickets/:ticket/tags
  *   POST tickets/:ticket/messages/:message/resend
+ *   POST tickets/:ticket/merge              into another ticket (the merge right)
+ *   POST tickets/:ticket/unmerge            the merge undone (the merge right)
+ *   POST tickets/:ticket/split              messages to a new ticket (the merge right)
+ *   POST tickets/:ticket/follow-up          a closed request followed up
  *   GET  macros                             the saved replies this person may use
  *   GET  tickets/:ticket/macros/:macro      one filled from the ticket
  *   POST tickets/:ticket/macros/:macro      used on it
@@ -36,6 +40,7 @@ import { rowLimitContextOf, rowTestOf } from '../../crud/row-limit-context.js';
 import { deskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskHeld } from '../../desk/held.js';
 import type { DeskMacros } from '../../desk/macros.js';
+import type { DeskMerge } from '../../desk/merge.js';
 import { holdsDeskRight } from '../../desk/rights.js';
 import type { DeskDone, DeskPlace, DeskStaff, DeskStaffChange } from '../../desk/staff.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
@@ -48,6 +53,7 @@ export interface DeskVerbRouteDeps {
   staff: DeskStaff;
   macros: DeskMacros;
   held: DeskHeld;
+  merge: DeskMerge;
   now?: () => number;
 }
 
@@ -219,6 +225,61 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         const { target, actor } = await ticketFor(request, request.params);
         const done = await deps.staff.resend(target, actor, request.params.ticket, request.params.message, now());
         await auditVerb(request, target, 'desk.resend', request.params.ticket, { message: request.params.message });
+        return { data: await finish(request, done) };
+      },
+    );
+
+    /** The merge right, for a move of rows between tickets. */
+    async function merger(request: FastifyRequest, params: z.infer<typeof ticketParams>) {
+      const desk = await ticketFor(request, params);
+      if (!(await holdsDeskRight(deps.meta, request, params.connectionId, desk.target.tickets.id, 'merge'))) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { reason: 'NO_DESK_MERGE_ACCESS' });
+      return desk;
+    }
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/merge',
+      {
+        ...verb,
+        schema: {
+          params: ticketParams,
+          body: z.object({ into: key }).strict(),
+          response: { 200: z.object({ data: z.object({ ticket: z.string(), into: z.string(), moved: z.record(z.string(), z.number()) }) }) },
+        },
+      },
+      async (request) => {
+        const { target, actor, reaches } = await merger(request, request.params);
+        if (!(await reaches(request.body.into))) throw new NotFoundError('Ticket not found.');
+        return { data: await finish(request, await deps.merge.merge(target, actor, request.params.ticket, request.body.into, now())) };
+      },
+    );
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/unmerge',
+      { ...verb, schema: { params: ticketParams, response: { 200: z.object({ data: z.object({ ticket: z.string(), from: z.string(), moved: z.record(z.string(), z.number()), stayed: z.number() }) }) } } },
+      async (request) => {
+        const { target, actor } = await merger(request, request.params);
+        return { data: await finish(request, await deps.merge.unmerge(target, actor, request.params.ticket, now())) };
+      },
+    );
+
+    const opened = z.object({ data: z.object({ ticket: z.string(), code: z.string().nullable(), created: z.boolean() }) });
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/split',
+      { ...verb, schema: { params: ticketParams, body: z.object({ messages: z.array(key).min(1).max(200), subject: z.string().max(191).nullable().default(null) }).strict(), response: { 200: opened } } },
+      async (request) => {
+        const { target, actor } = await merger(request, request.params);
+        return { data: await finish(request, await deps.merge.split(target, actor, request.params.ticket, request.body, now())) };
+      },
+    );
+
+    app.post(
+      '/desk/:connectionId/:table/tickets/:ticket/follow-up',
+      { ...verb, schema: { params: ticketParams, body: z.object({ subject: z.string().max(191).nullable().default(null) }).strict(), response: { 200: opened } } },
+      async (request) => {
+        const { target, actor } = await ticketFor(request, request.params);
+        const done = await deps.merge.followUp(target, actor, request.params.ticket, request.body, now());
+        if (done.result.created) await auditVerb(request, target, 'desk.follow-up', done.result.ticket, { follow_up_of: request.params.ticket });
         return { data: await finish(request, done) };
       },
     );

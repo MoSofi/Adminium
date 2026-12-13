@@ -137,7 +137,8 @@ export function createDeskMailHandler(deps: DeskMailHandlerDeps): (reading: Mail
       const ours = deskMessageIdParts(id);
       const message = await rows.messageByKeys(await deps.keys.messageKeys(ours?.message ?? id));
       if (message === null) continue;
-      const landing = await rows.landing(message.ticketId);
+      // A message a merge moved answers the ticket it was written on: followed from there, the mail is marked as that ticket's.
+      const landing = await rows.landing(message.mergedFrom ?? message.ticketId);
       if (landing === null) continue;
       // An answer to the copy a Cc was sent: only `In-Reply-To` says which copy was answered.
       if (at === 0 && ours?.ccMark !== null && ours?.ccMark !== undefined && fromKeys.some((key) => isCcMarkOf(ours.ccMark!, key))) ccCopy = landing;
