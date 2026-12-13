@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { deskManifest, helpDeskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { bindWriteValue } from '../src/crud/write-values.js';
 import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
 import { createDeskEraseLinks } from '../src/desk/erase-links.js';
 import { createDeskHelp, HELP_MISS_KEEP_DAYS, missQueryOf, type DeskHelp } from '../src/desk/help.js';
@@ -24,6 +25,19 @@ import { dayIn } from '../src/views/counter.js';
 import { addressKey } from '../src/public-api/claim-code.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+/**
+ * Every leg runs on a server clock five hours east of UTC, whatever zone the
+ * machine runs in: a MySQL `DATETIME` holds this process's wall time, so a
+ * time this file writes in any other spelling than the engine's reads back
+ * hours off, and on a machine that runs in UTC nothing would show it.
+ */
+const ZONE_BEFORE = process.env['TZ'];
+process.env['TZ'] = 'Asia/Karachi';
+afterAll(() => {
+  if (ZONE_BEFORE === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = ZONE_BEFORE;
+});
 
 const T0 = Date.parse('2026-12-15T09:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -46,7 +60,8 @@ for (const [dialect, available] of LEGS) {
     let marta = '';
     let topic = 0;
     const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
-    const time = (ms: number): string => (dialect === 'mysql' ? new Date(ms).toISOString().slice(0, 19).replace('T', ' ') : new Date(ms).toISOString());
+    /** A moment as the engine binds it for that column (a MySQL `DATETIME` holds the server's wall time). */
+    const time = (ref: string, column: string, ms: number): unknown => bindWriteValue(desk.view.table(s.t(ref)).columns.get(column)!, new Date(ms).toISOString(), dialect);
     const rows = (ref: string, where = '1 = 1'): Promise<Record<string, unknown>[]> => s.rows(`SELECT * FROM ${real(ref)} WHERE ${where} ORDER BY id`);
     const ticketOf = async (id: unknown): Promise<Record<string, unknown>> => (await rows('tickets', `id = ${String(id)}`))[0]!;
     const byCode = async (code: string): Promise<Record<string, unknown>> => (await rows('tickets', `code = '${code}'`))[0]!;
@@ -95,7 +110,7 @@ for (const [dialect, available] of LEGS) {
       await insert('desk_settings', { per_person: 1, web_form_on: 1, reopen_days: 7, unconfirmed_days: 14 });
       for (const priority of ['normal', 'urgent']) await insert('sla_targets', { priority, first_min: 60, next_min: 120, resolution_min: 480 });
       topic = await insert('topics', { kind: 'question' });
-      marta = String(await insert('customers', { name: 'Marta Kovac', email: 'marta.kovac@lumen.example', language: 'en-US', created_at: time(T0 - 30 * DAY) }));
+      marta = String(await insert('customers', { name: 'Marta Kovac', email: 'marta.kovac@lumen.example', language: 'en-US', created_at: time('customers', 'created_at', T0 - 30 * DAY) }));
     }, 180_000);
     afterAll(async () => {
       await s?.close();
@@ -201,8 +216,8 @@ for (const [dialect, available] of LEGS) {
         const code = await opened('A thread');
         const ticket = await byCode(code);
         const ana = (await rows('agents'))[0]!;
-        await insert('ticket_messages', { ticket_id: String(ticket['id']), side: 'agent', author_id: String(ana['id']), body: 'We are sending a new lid.', source: 'staff', created_at: time(clock + 1000) });
-        await insert('ticket_notes', { ticket_id: String(ticket['id']), author_id: String(ana['id']), body: 'Second lid this month.', created_at: time(clock + 2000) });
+        await insert('ticket_messages', { ticket_id: String(ticket['id']), side: 'agent', author_id: String(ana['id']), body: 'We are sending a new lid.', source: 'staff', created_at: time('ticket_messages', 'created_at', clock + 1000) });
+        await insert('ticket_notes', { ticket_id: String(ticket['id']), author_id: String(ana['id']), body: 'Second lid this month.', created_at: time('ticket_notes', 'created_at', clock + 2000) });
         const thread = await door.request(desk, asMarta(), code);
         expect(thread?.messages.map((message) => [message.side, message.author, message.body])).toEqual([
           ['customer', null, 'The kettle lid will not stay shut.'],
@@ -255,7 +270,7 @@ for (const [dialect, available] of LEGS) {
       it('a reply to a closed request opens a follow-up that names it', async () => {
         const code = await opened('Closed already');
         const ticket = await byCode(code);
-        await set('tickets', ticket['id'], { state: 'closed', customer_state: 'closed', closed_at: time(clock - DAY) });
+        await set('tickets', ticket['id'], { state: 'closed', customer_state: 'closed', closed_at: time('tickets', 'closed_at', clock - DAY) });
         const replied = await door.reply(desk, asMarta(), code, { body: 'It broke again.', retryKey: 'portal-reply-000002' });
         if (!replied.ok) throw new Error('refused');
         expect(replied.value.created).toBe(true);
@@ -271,13 +286,13 @@ for (const [dialect, available] of LEGS) {
     describe('the help centre', () => {
       let doorbell = 0;
       const article = (values: Record<string, unknown>) =>
-        insert('kb_articles', { title: 'Untitled', summary: null, body: '', visibility: 'public', language: 'en-US', published_at: time(T0 - DAY), ...values });
+        insert('kb_articles', { title: 'Untitled', summary: null, body: '', visibility: 'public', language: 'en-US', published_at: time('kb_articles', 'published_at', T0 - DAY), ...values });
 
       beforeAll(async () => {
         doorbell = await article({ title: 'Doorbell goes offline', summary: 'Every night at ten', body: 'If the doorbell goes offline every night, move the router.', slug: 'doorbell-offline' });
         await article({ title: 'Doorbell offline (draft)', body: 'doorbell offline night', visibility: 'draft' });
         await article({ title: 'Doorbell offline (internal)', body: 'doorbell offline night', visibility: 'internal' });
-        await article({ title: 'Doorbell offline (later)', body: 'doorbell offline night', published_at: time(T0 + 365 * DAY) });
+        await article({ title: 'Doorbell offline (later)', body: 'doorbell offline night', published_at: time('kb_articles', 'published_at', T0 + 365 * DAY) });
         await article({ title: 'Türklingel offline', body: 'Die Türklingel ist nachts offline.', language: 'de-DE' });
         await article({ title: '100% off', body: 'Discounts for the doorbell.' });
       });
@@ -312,7 +327,7 @@ for (const [dialect, available] of LEGS) {
       });
 
       it('sweeps the misses nobody searched again for ninety days', async () => {
-        await insert('kb_misses', { query: 'an old one', language: 'en-US', count: 3, last_at: time(clock - (HELP_MISS_KEEP_DAYS + 1) * DAY) });
+        await insert('kb_misses', { query: 'an old one', language: 'en-US', count: 3, last_at: time('kb_misses', 'last_at', clock - (HELP_MISS_KEEP_DAYS + 1) * DAY) });
         expect(await help.sweep(desk)).toBe(1);
         expect((await rows('kb_misses')).some((one) => one['query'] === 'an old one')).toBe(false);
         expect((await rows('kb_misses')).length).toBeGreaterThan(0);

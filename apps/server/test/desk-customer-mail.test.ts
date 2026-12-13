@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deskManifest, helpDeskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import { encryptSecret } from '../src/config/secrets.js';
 import { readInstant } from '../src/crud/moments.js';
+import { bindWriteValue } from '../src/crud/write-values.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
 import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
 import { createDeskIntake } from '../src/desk/intake.js';
@@ -31,6 +32,19 @@ import { createJobRegistry } from '../src/jobs/registry.js';
 import { addressKey } from '../src/public-api/claim-code.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+/**
+ * Every leg runs on a server clock five hours east of UTC, whatever zone the
+ * machine runs in: a MySQL `DATETIME` holds this process's wall time, so a
+ * link's end written or read in any other spelling than the engine's is hours
+ * off, and on a machine that runs in UTC nothing would show it.
+ */
+const ZONE_BEFORE = process.env['TZ'];
+process.env['TZ'] = 'Asia/Karachi';
+afterAll(() => {
+  if (ZONE_BEFORE === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = ZONE_BEFORE;
+});
 
 const T0 = Date.parse('2026-12-15T09:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -63,7 +77,8 @@ for (const [dialect, available] of LEGS) {
     const ticketCount = async (): Promise<number> => Number((await s.rows(`SELECT count(*) AS n FROM ${real('tickets')}`))[0]!['n']);
     /** A stored time, read as the desk reads it on each engine. */
     const msOf = (value: unknown): number => readInstant(value)?.getTime() ?? Number.NaN;
-    const time = (ms: number): string => (dialect === 'mysql' ? new Date(ms).toISOString().slice(0, 19).replace('T', ' ') : new Date(ms).toISOString());
+    /** A moment as the engine binds it for that column (a MySQL `DATETIME` holds the server's wall time). */
+    const time = (ref: string, column: string, ms: number): unknown => bindWriteValue(desk.view.table(s.t(ref)).columns.get(column)!, new Date(ms).toISOString(), dialect);
     const insert = async (ref: string, values: Record<string, unknown>): Promise<number> => {
       if (dialect === 'mysql') return Number((await db.insertInto(real(ref) as never).values(values as never).executeTakeFirstOrThrow()).insertId);
       return Number(((await db.insertInto(real(ref) as never).values(values as never).returning('id' as never).executeTakeFirstOrThrow()) as { id: unknown }).id);
@@ -194,7 +209,7 @@ for (const [dialect, available] of LEGS) {
       await mail.linkRoutes.renew({ connectionId: s.connectionId, keyId, code: firstCode, at: clock });
       expect(queued).toHaveLength(count);
       expect(await mail.links.takeConfirm(async () => desk, { keyId, token, at: clock })).toBe('confirmed');
-      await db.updateTable(real('tickets') as never).set({ link_expires_at: time(clock - DAY) } as never).where('id' as never, '=', made.ticketId as never).execute();
+      await db.updateTable(real('tickets') as never).set({ link_expires_at: time('tickets', 'link_expires_at', clock - DAY) } as never).where('id' as never, '=', made.ticketId as never).execute();
       const old = String((await ticketOf(made.ticketId))['link_code']);
       expect(old).toBe(firstCode);
       await mail.linkRoutes.renew({ connectionId: s.connectionId, keyId, code: old, at: clock });
@@ -233,7 +248,7 @@ for (const [dialect, available] of LEGS) {
       const second = await guestForm('mail-form-0000-0008');
       if (!second.ok) throw new Error('refused');
       const secondToken = linkIn((await delivered(queued.at(-1)!)).text, '/confirm');
-      await db.updateTable(real('tickets') as never).set({ link_code: 'K7Q2X9WD4M8T3VNC5RZC', link_expires_at: time(clock - DAY) } as never).where('id' as never, '=', second.ticketId as never).execute();
+      await db.updateTable(real('tickets') as never).set({ link_code: 'K7Q2X9WD4M8T3VNC5RZC', link_expires_at: time('tickets', 'link_expires_at', clock - DAY) } as never).where('id' as never, '=', second.ticketId as never).execute();
       const kept = await mail.links.takeConfirmOpening(async () => desk, { keyId, token: secondToken, at: clock });
       expect(kept.opened?.linkCode).toBe('K7Q2X9WD4M8T3VNC5RZC');
       expect((await ticketOf(second.ticketId))['link_code']).toBe('K7Q2X9WD4M8T3VNC5RZC');
