@@ -199,7 +199,9 @@ for (const [dialect, available] of LEGS) {
       const renewed = await ticketOf(made.ticketId);
       const code = String(renewed['link_code']);
       expect(code).not.toBe(old);
-      expect(Date.parse(String(renewed['link_expires_at']).replace(' ', 'T') + (dialect === 'mysql' ? 'Z' : ''))).toBeGreaterThan(clock + DESK_LINK_TTL_MS - DAY);
+      const ends = renewed['link_expires_at'];
+      const endsAt = ends instanceof Date ? ends.getTime() : Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(String(ends)) ? String(ends) : `${String(ends).replace(' ', 'T')}Z`);
+      expect(endsAt).toBeGreaterThan(clock + DESK_LINK_TTL_MS - DAY);
       const sent = await delivered(queued.at(-1)!);
       expect(sent.to).toBe('pia@guest.example');
       expect(sent.subject).toBe(`Un nouveau lien vers votre demande ${made.code ?? ''}`);
