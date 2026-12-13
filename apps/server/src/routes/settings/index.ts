@@ -28,6 +28,7 @@ import { payAddressMovedWith } from '../../payments/links.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { effectiveValue, refuseLockedChange, SetByOperatorError, settingLock, type SettingLock } from '../../trial/operator-lock.js';
 import { trialMailPanel, waitingEmails } from '../../email/trial-relay.js';
+import { forgetSendGrant, sendGrantView, signInAppsOf } from '../../email/mailbox/send-grant.js';
 import { ORDINARY_POLICY, type TrialPolicy } from '../../trial/policy.js';
 import {
   PUBLIC_ORIGIN_SETTING,
@@ -110,12 +111,13 @@ function sameSmtp(a: StoredSmtp, b: StoredSmtp): boolean {
     a.user === b.user &&
     a.passEncrypted === b.passEncrypted &&
     a.from === b.from &&
-    a.secure === b.secure
+    a.secure === b.secure &&
+    a.signIn === b.signIn
   );
 }
 
 /** Everything on the email section that is not the transport. */
-type EmailExtras = Pick<SettingsEmailView, 'senders' | 'maxAttachmentBytes' | 'publicOrigin' | 'locks' | 'relay'>;
+type EmailExtras = Pick<SettingsEmailView, 'senders' | 'maxAttachmentBytes' | 'publicOrigin' | 'locks' | 'relay' | 'signIn' | 'signInApps'>;
 
 /** The password-free projection used by both the reply and the audit row. */
 function viewOf(stored: StoredSmtp, extra: EmailExtras): SettingsEmailView {
@@ -199,7 +201,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
       settings.get('email.maxAttachmentBytes'),
       settings.get(PUBLIC_ORIGIN_SETTING),
     ]);
-    return { senders, maxAttachmentBytes, publicOrigin, locks: { publicOrigin: publicOriginLock(), smtp: settingLock(policy, 'email.smtp') }, relay: await trialMailPanel(meta) };
+    return { senders, maxAttachmentBytes, publicOrigin, locks: { publicOrigin: publicOriginLock(), smtp: settingLock(policy, 'email.smtp') }, relay: await trialMailPanel(meta), signIn: await sendGrantView(meta), signInApps: await signInAppsOf(meta) };
   }
 
   /** The address in email links is the operator's while the environment names one (`trial/operator-hosts.ts`). */
@@ -213,8 +215,10 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
 
   /** The section as it stands: on a trial the stored mail server is not the transport, so none is shown; the relay is. */
   function emailView(stored: StoredSmtp, extras: EmailExtras): SettingsEmailView {
-    if (extras.locks.smtp.allowed) return viewOf(stored, extras);
-    return { ...viewOf(null, extras), configured: extras.relay?.from != null };
+    // A grant `email.smtp` no longer names is not how mail goes.
+    const signIn = stored?.signIn === undefined ? null : extras.signIn;
+    if (extras.locks.smtp.allowed) return viewOf(stored, { ...extras, signIn });
+    return { ...viewOf(null, { ...extras, signIn: null }), configured: extras.relay?.from != null };
   }
 
   async function readDefaults(): Promise<{
@@ -652,6 +656,8 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
         const value = next === undefined ? stored : next === null ? null : await buildSmtpValue(next, stored);
         if (next !== undefined && !sameSmtp(stored, value)) {
           await settings.set('email.smtp', value, { updatedBy: actingUserId, at });
+          // A password, or no mail server: the sign-in mail went out through is forgotten, its tokens with it.
+          if (stored?.signIn !== undefined) await forgetSendGrant(meta);
         }
         // The senders list and the attachment cap, each written
         // only when the body carries it.

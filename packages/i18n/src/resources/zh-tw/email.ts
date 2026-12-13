@@ -1233,6 +1233,11 @@ export default {
     "alertTitle": "{address} 已停止接收郵件",
     "failingBody": "Adminium 已有十分鐘無法讀取 {address}。不會遺失任何郵件：郵件會留在信箱中，直到可以再次讀取。開啟該信箱查看原因。",
     "numberingBody": "郵件伺服器將 {address} 中的所有郵件重新編號，因此 Adminium 停止讀取，以免把舊郵件當成新郵件。開啟該信箱，選擇從哪裡繼續讀取。",
-    "gapBody": "{address} 已超過一週沒有被讀取，且有郵件在等待。開啟該信箱，將郵件匯入，或從現在開始。"
+    "gapBody": "{address} 已超過一週沒有被讀取，且有郵件在等待。開啟該信箱，將郵件匯入，或從現在開始。",
+    "signedOutBody": "Adminium 用來讀取 {address} 的 {account} 的登入已結束。不會遺失任何內容：郵件會留在信箱中。請開啟該信箱，並以 {account} 重新登入。"
+  },
+  "sending": {
+    "alertTitle": "此伺服器的郵件沒有寄出",
+    "signedOutBody": "Adminium 用於傳送此伺服器郵件的 {account} 登入已結束或被拒絕。未能寄出的郵件會在一段時間內重試。請開啟「設定 → 電子郵件」，以 {account} 重新登入。"
   }
 } as const;

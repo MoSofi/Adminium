@@ -1760,7 +1760,8 @@ export default {
       "chatWaiting": "A website chat is waiting for a person",
       "chatPaused": "New website chats were paused",
       "translationsFilled": "A fill with AI ended",
-      "mailMailbox": "A mailbox stopped receiving mail"
+      "mailMailbox": "A mailbox stopped receiving mail",
+      "mailSending": "Mail stopped going out through a sign-in"
     }
   },
   "desktop": {

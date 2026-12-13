@@ -111,7 +111,7 @@ import { paidLabelJudge } from './shipping/order-guard.js';
 import { UndoStore } from './crud/undo.js';
 import { builtinEmailReseeder, seedBuiltinEmailTemplatesIfChanged } from './email/builtins.js';
 import { installedFolderOf, settleUnusedWords } from './translations/packages.js';
-import { configureSmtpNetwork, emailSecretKey } from './email/config.js';
+import { configureMailSignIn, configureSmtpNetwork, emailSecretKey } from './email/config.js';
 import { configureEmailRuntime } from './email/send.js';
 import { operatorMailSetupOf, trialMailSetupOf } from './email/trial-mail-setup.js';
 import { configureTrialMail, onEmailCapReached } from './email/trial-relay.js';
@@ -887,7 +887,7 @@ export interface ComposeServerOptions {
    * For tests only: how a mailbox is dialled (a local fake on its own port, with its own certificate authority), how its
    * host is checked, and the transport "Send a test" sends through (`email/mailbox`). There is no setting for this.
    */
-  mailboxSeams?: Pick<MailboxWiringDeps, 'net' | 'hostCheck' | 'transport' | 'readers'> | undefined;
+  mailboxSeams?: Pick<MailboxWiringDeps, 'net' | 'hostCheck' | 'transport' | 'readers' | 'endpoints' | 'fetch'> | undefined;
 }
 
 export interface ComposedServer {
@@ -2287,7 +2287,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   mailIn.joinReader((event) => mailReader.read(event));
   const mailInErasure = createMailErasure(inboundEvents.core);
-  // The mailboxes this server reads, joined to the mail channel as its `imap` source: read once a minute, from the moment each was connected.
+  // The mailboxes this server reads, joined to the mail channel as its `imap`, `graph` and `gmail` sources: read once a minute, from the moment each was connected.
   const mailboxes = createMailboxWiring({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2300,8 +2300,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     manageGrant: PERMISSIONS.settingsManage,
     hub: jobs.hub,
     logger: app.log,
+    publicOrigin: () => storedPublicOrigin(meta),
     ...(opts.mailboxSeams ?? {}),
   });
+  // Mail going out through a Microsoft or Google sign-in, when Settings → Email says so.
+  configureMailSignIn(meta, () => mailboxes.sendGrant.sender());
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -3412,6 +3415,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       await api.register(connectCallbackRoutes());
+      // Where Microsoft and Google send a mailbox sign-in back: no session is read there.
+      await api.register(mailboxes.callbackRoutes());
       // The calendar sync: where a calendar service calls, and what the desk asks.
       await api.register(calendarHookRoutes({ sync: calendarSync }));
       await api.register(

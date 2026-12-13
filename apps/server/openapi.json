@@ -122826,6 +122826,85 @@
                           ],
                           "additionalProperties": false
                         },
+                        "signIn": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "enum": [
+                                    "microsoft",
+                                    "google"
+                                  ]
+                                },
+                                "account": {
+                                  "type": "string"
+                                },
+                                "signInEndsAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "signed-out",
+                                        "app-refused",
+                                        "no-access"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "account",
+                                "signInEndsAt",
+                                "error",
+                                "errorAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signInApps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "microsoft",
+                              "google"
+                            ]
+                          }
+                        },
                         "relay": {
                           "anyOf": [
                             {
@@ -122957,6 +123036,8 @@
                         "maxAttachmentBytes",
                         "publicOrigin",
                         "locks",
+                        "signIn",
+                        "signInApps",
                         "relay"
                       ],
                       "additionalProperties": false
@@ -123225,6 +123306,85 @@
                           ],
                           "additionalProperties": false
                         },
+                        "signIn": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider": {
+                                  "type": "string",
+                                  "enum": [
+                                    "microsoft",
+                                    "google"
+                                  ]
+                                },
+                                "account": {
+                                  "type": "string"
+                                },
+                                "signInEndsAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "signed-out",
+                                        "app-refused",
+                                        "no-access"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "provider",
+                                "account",
+                                "signInEndsAt",
+                                "error",
+                                "errorAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signInApps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "microsoft",
+                              "google"
+                            ]
+                          }
+                        },
                         "relay": {
                           "anyOf": [
                             {
@@ -123356,6 +123516,8 @@
                         "maxAttachmentBytes",
                         "publicOrigin",
                         "locks",
+                        "signIn",
+                        "signInApps",
                         "relay"
                       ],
                       "additionalProperties": false
@@ -139057,6 +139219,15 @@
                                   true
                                 ]
                               },
+                              "shared": {
+                                "type": "boolean"
+                              },
+                              "signInEndsAt": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
                               "reader": {
                                 "type": [
                                   "string",
@@ -139128,6 +139299,12 @@
                                           "auth",
                                           "no-inbox",
                                           "dropped",
+                                          "signed-out",
+                                          "app-refused",
+                                          "no-access",
+                                          "rate-limited",
+                                          "provider-error",
+                                          "unreachable",
                                           "numbering-changed"
                                         ]
                                       },
@@ -139279,6 +139456,8 @@
                               "port",
                               "username",
                               "passwordSaved",
+                              "shared",
+                              "signInEndsAt",
                               "reader",
                               "health",
                               "paused",
@@ -139360,13 +139539,137 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "apps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "provider": {
+                                "type": "string",
+                                "enum": [
+                                  "microsoft",
+                                  "google"
+                                ]
+                              },
+                              "saved": {
+                                "type": "boolean"
+                              },
+                              "clientId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "audience": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "work",
+                                      "personal",
+                                      "any"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tenant": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "secretSaved": {
+                                "type": "boolean"
+                              },
+                              "updatedAt": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "provider",
+                              "saved",
+                              "clientId",
+                              "audience",
+                              "tenant",
+                              "secretSaved",
+                              "updatedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "callback": {
+                          "type": "object",
+                          "properties": {
+                            "uri": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "problems": {
+                              "type": "object",
+                              "properties": {
+                                "microsoft": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "not-set",
+                                        "not-https",
+                                        "raw-ip",
+                                        "local-name"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "google": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "not-set",
+                                        "not-https",
+                                        "raw-ip",
+                                        "local-name"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "microsoft",
+                                "google"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "uri",
+                            "problems"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "mailboxes",
                         "ways",
                         "sending",
-                        "readers"
+                        "readers",
+                        "apps",
+                        "callback"
                       ],
                       "additionalProperties": false
                     }
@@ -139477,6 +139780,15 @@
                                     true
                                   ]
                                 },
+                                "shared": {
+                                  "type": "boolean"
+                                },
+                                "signInEndsAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
                                 "reader": {
                                   "type": [
                                     "string",
@@ -139548,6 +139860,12 @@
                                             "auth",
                                             "no-inbox",
                                             "dropped",
+                                            "signed-out",
+                                            "app-refused",
+                                            "no-access",
+                                            "rate-limited",
+                                            "provider-error",
+                                            "unreachable",
                                             "numbering-changed"
                                           ]
                                         },
@@ -139699,6 +140017,8 @@
                                 "port",
                                 "username",
                                 "passwordSaved",
+                                "shared",
+                                "signInEndsAt",
                                 "reader",
                                 "health",
                                 "paused",
@@ -139762,7 +140082,13 @@
                                     "login-disabled",
                                     "auth",
                                     "no-inbox",
-                                    "dropped"
+                                    "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable"
                                   ]
                                 },
                                 "detail": {
@@ -139866,6 +140192,15 @@
                                 true
                               ]
                             },
+                            "shared": {
+                              "type": "boolean"
+                            },
+                            "signInEndsAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
                             "reader": {
                               "type": [
                                 "string",
@@ -139937,6 +140272,12 @@
                                         "auth",
                                         "no-inbox",
                                         "dropped",
+                                        "signed-out",
+                                        "app-refused",
+                                        "no-access",
+                                        "rate-limited",
+                                        "provider-error",
+                                        "unreachable",
                                         "numbering-changed"
                                       ]
                                     },
@@ -140088,6 +140429,8 @@
                             "port",
                             "username",
                             "passwordSaved",
+                            "shared",
+                            "signInEndsAt",
                             "reader",
                             "health",
                             "paused",
@@ -140302,6 +140645,15 @@
                                     true
                                   ]
                                 },
+                                "shared": {
+                                  "type": "boolean"
+                                },
+                                "signInEndsAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
                                 "reader": {
                                   "type": [
                                     "string",
@@ -140373,6 +140725,12 @@
                                             "auth",
                                             "no-inbox",
                                             "dropped",
+                                            "signed-out",
+                                            "app-refused",
+                                            "no-access",
+                                            "rate-limited",
+                                            "provider-error",
+                                            "unreachable",
                                             "numbering-changed"
                                           ]
                                         },
@@ -140524,6 +140882,8 @@
                                 "port",
                                 "username",
                                 "passwordSaved",
+                                "shared",
+                                "signInEndsAt",
                                 "reader",
                                 "health",
                                 "paused",
@@ -140587,7 +140947,13 @@
                                     "login-disabled",
                                     "auth",
                                     "no-inbox",
-                                    "dropped"
+                                    "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable"
                                   ]
                                 },
                                 "detail": {
@@ -140741,6 +141107,15 @@
                             true
                           ]
                         },
+                        "shared": {
+                          "type": "boolean"
+                        },
+                        "signInEndsAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "reader": {
                           "type": [
                             "string",
@@ -140812,6 +141187,12 @@
                                     "auth",
                                     "no-inbox",
                                     "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable",
                                     "numbering-changed"
                                   ]
                                 },
@@ -140963,6 +141344,8 @@
                         "port",
                         "username",
                         "passwordSaved",
+                        "shared",
+                        "signInEndsAt",
                         "reader",
                         "health",
                         "paused",
@@ -141079,6 +141462,15 @@
                                     true
                                   ]
                                 },
+                                "shared": {
+                                  "type": "boolean"
+                                },
+                                "signInEndsAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
                                 "reader": {
                                   "type": [
                                     "string",
@@ -141150,6 +141542,12 @@
                                             "auth",
                                             "no-inbox",
                                             "dropped",
+                                            "signed-out",
+                                            "app-refused",
+                                            "no-access",
+                                            "rate-limited",
+                                            "provider-error",
+                                            "unreachable",
                                             "numbering-changed"
                                           ]
                                         },
@@ -141301,6 +141699,8 @@
                                 "port",
                                 "username",
                                 "passwordSaved",
+                                "shared",
+                                "signInEndsAt",
                                 "reader",
                                 "health",
                                 "paused",
@@ -141364,7 +141764,13 @@
                                     "login-disabled",
                                     "auth",
                                     "no-inbox",
-                                    "dropped"
+                                    "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable"
                                   ]
                                 },
                                 "detail": {
@@ -141494,6 +141900,15 @@
                                     true
                                   ]
                                 },
+                                "shared": {
+                                  "type": "boolean"
+                                },
+                                "signInEndsAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
                                 "reader": {
                                   "type": [
                                     "string",
@@ -141565,6 +141980,12 @@
                                             "auth",
                                             "no-inbox",
                                             "dropped",
+                                            "signed-out",
+                                            "app-refused",
+                                            "no-access",
+                                            "rate-limited",
+                                            "provider-error",
+                                            "unreachable",
                                             "numbering-changed"
                                           ]
                                         },
@@ -141716,6 +142137,8 @@
                                 "port",
                                 "username",
                                 "passwordSaved",
+                                "shared",
+                                "signInEndsAt",
                                 "reader",
                                 "health",
                                 "paused",
@@ -141779,7 +142202,13 @@
                                     "login-disabled",
                                     "auth",
                                     "no-inbox",
-                                    "dropped"
+                                    "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable"
                                   ]
                                 },
                                 "detail": {
@@ -141880,6 +142309,15 @@
                             true
                           ]
                         },
+                        "shared": {
+                          "type": "boolean"
+                        },
+                        "signInEndsAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "reader": {
                           "type": [
                             "string",
@@ -141951,6 +142389,12 @@
                                     "auth",
                                     "no-inbox",
                                     "dropped",
+                                    "signed-out",
+                                    "app-refused",
+                                    "no-access",
+                                    "rate-limited",
+                                    "provider-error",
+                                    "unreachable",
                                     "numbering-changed"
                                   ]
                                 },
@@ -142102,6 +142546,8 @@
                         "port",
                         "username",
                         "passwordSaved",
+                        "shared",
+                        "signInEndsAt",
                         "reader",
                         "health",
                         "paused",
@@ -142116,6 +142562,476 @@
                         "test",
                         "baselineAt",
                         "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/apps/{provider}": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "work",
+                      "personal"
+                    ]
+                  },
+                  "tenant": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "clientId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "microsoft",
+                "google"
+              ]
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "enum": [
+                            "microsoft",
+                            "google"
+                          ]
+                        },
+                        "saved": {
+                          "type": "boolean"
+                        },
+                        "clientId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "audience": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "work",
+                                "personal",
+                                "any"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "tenant": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "secretSaved": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "saved",
+                        "clientId",
+                        "audience",
+                        "tenant",
+                        "secretSaved",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/sign-in": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "microsoft",
+                      "google"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "mailboxId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "authorizeUrl": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "authorizeUrl"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mailboxes/sign-in/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "waiting",
+                            "ended"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "connected",
+                                "signed-in-again",
+                                "other-account",
+                                "another-account",
+                                "no-access",
+                                "missing-permission",
+                                "declined",
+                                "app-refused",
+                                "already-connected",
+                                "expired",
+                                "failed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedInAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mailboxId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "signInEndsAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "outcome",
+                        "signedInAs",
+                        "mailboxId",
+                        "signInEndsAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/email/sign-in": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "microsoft",
+                      "google"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "authorizeUrl": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "authorizeUrl"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings/email/sign-in/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "waiting",
+                            "ended"
+                          ]
+                        },
+                        "outcome": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "connected",
+                                "signed-in-again",
+                                "other-account",
+                                "another-account",
+                                "no-access",
+                                "missing-permission",
+                                "declined",
+                                "app-refused",
+                                "already-connected",
+                                "expired",
+                                "failed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedInAs": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mailboxId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "signInEndsAt": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "outcome",
+                        "signedInAs",
+                        "mailboxId",
+                        "signInEndsAt"
                       ],
                       "additionalProperties": false
                     }

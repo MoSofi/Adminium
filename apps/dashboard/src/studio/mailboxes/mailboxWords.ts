@@ -214,6 +214,18 @@ export function failureTitle(code: MailboxFailureCode | 'numbering-changed'): st
       return t('studio:mailboxes.failure.dropped', 'The mail server closed the connection');
     case 'numbering-changed':
       return t('studio:mailboxes.failure.numbering', 'The mail server renumbered the mailbox');
+    case 'signed-out':
+      return t('studio:mailboxes.failure.signedOut', 'The sign-in has ended');
+    case 'app-refused':
+      return t('studio:mailboxes.failure.appRefused', 'The provider refused your app');
+    case 'no-access':
+      return t('studio:mailboxes.failure.noAccess', 'This sign-in may not read the mailbox');
+    case 'rate-limited':
+      return t('studio:mailboxes.failure.rateLimited', 'The provider asked to slow down');
+    case 'provider-error':
+      return t('studio:mailboxes.failure.providerError', 'The provider answered with an error');
+    case 'unreachable':
+      return t('studio:mailboxes.failure.unreachable', 'The provider could not be reached');
   }
 }
 
@@ -244,13 +256,23 @@ export function failureAdvice(failure: Pick<MailboxFailure, 'code'>, provider: P
         t('studio:mailboxes.advice.appPassword', 'If this mailbox uses two-step sign-in, create an app password and use it instead of the normal password.'),
         t('studio:mailboxes.advice.imapOn', 'Check that IMAP is switched on for this mailbox in your mail host’s settings.'),
       ];
-      if (provider === 'microsoft') lines.push(t('studio:mailboxes.advice.microsoft', 'Microsoft 365 usually has password sign-in switched off. Sign in with Microsoft comes in a later version.'));
+      if (provider === 'microsoft') lines.push(t('studio:mailboxes.advice.microsoftSignIn', 'Microsoft 365 has password sign-in switched off. Connect it with Sign in with Microsoft instead.'));
       return lines;
     }
     case 'no-inbox':
       return [t('studio:mailboxes.advice.noInbox', 'The account signed in but has no inbox to read. Check that it is a mailbox, not an alias.')];
     case 'dropped':
       return [t('studio:mailboxes.advice.dropped', 'Try again in a minute. If it keeps happening, the mail host may be limiting connections.')];
+    case 'signed-out':
+      return [t('studio:mailboxes.advice.signedOut', 'Sign in again as the same account. Nothing is lost: mail waits in the mailbox until then.')];
+    case 'app-refused':
+      return [t('studio:mailboxes.advice.appRefused', 'The client secret may have ended or been replaced. Create a new one in your app and paste it here.')];
+    case 'no-access':
+      return [t('studio:mailboxes.advice.noAccess', 'A permission was taken back, or the account lost its access to this mailbox. Sign in again as someone who can open it.')];
+    case 'rate-limited':
+    case 'provider-error':
+    case 'unreachable':
+      return [t('studio:mailboxes.advice.provider', 'Adminium tries again every minute. Nothing is lost: mail waits in the mailbox.')];
   }
 }
 

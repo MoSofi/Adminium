@@ -2931,10 +2931,38 @@
         "title": "Microsoft 365 mění přihlašování heslem pro e-mail",
         "body": "Tento server se k odesílání e-mailů přihlašuje do Microsoft 365 heslem. Microsoft plánuje tento způsob koncem prosince 2026 ve výchozím nastavení vypnout a přesný den zatím neuvedl. Po vypnutí přestane Adminium odesílat e-maily, včetně obnovení hesla a účtenek.",
         "options": "Co můžete udělat už dnes: správce Microsoft 365 může SMTP AUTH pro tuto schránku zatím ponechat zapnuté, nebo můžete v polích níže přejít na jiný poštovní relay. Microsoft uvádí, že konečné datum odstranění oznámí ve druhé polovině roku 2027.",
-        "guide": "Jak se připravit"
+        "guide": "Jak se připravit",
+        "signIn": "Přihlaste se přes Microsoft, abyste mohli dál odesílat: pošta pak odchází bez hesla, takže se jí změna netýká."
       },
       "mailboxes": "Toto slouží k odesílání. Příchozí pošta se čte ze schránky.",
-      "mailboxesLink": "Poštovní schránky"
+      "mailboxesLink": "Poštovní schránky",
+      "signIn": {
+        "missingPermission": "Oprávnění k odesílání pošty nebylo uděleno. Přihlaste se znovu a ponechte zaškrtnutá všechna políčka.",
+        "declined": "Přihlášení bylo zrušeno. Pošta se odesílá jako dosud.",
+        "appRefused": "Poskytovatel vaši aplikaci odmítl. Zkontrolujte její ID klienta a tajný klíč v části Schránky.",
+        "expired": "Přihlášení trvalo déle než 10 minut. Začněte znovu.",
+        "failed": "Přihlášení se nepodařilo dokončit. Zkuste to znovu.",
+        "noApp": "Nejprve zaregistrujte svou aplikaci {name} v části Schránky. Odesílání používá stejnou.",
+        "noCallback": "Veřejná adresa tohoto serveru nemůže přijmout odpověď od {name}. V části Schránky je uvedeno, co potřebuje.",
+        "networkOff": "Síťové funkce jsou na tomto serveru vypnuté, takže nemůže kontaktovat {name}.",
+        "startFailed": "Přihlášení se nepodařilo zahájit. Zkuste to znovu.",
+        "again": "Přihlásit znovu",
+        "with": "Přihlásit se přes {name}",
+        "heading": "Přihlášení místo hesla",
+        "body": "Microsoft 365 a Gmail mohou odesílat poštu tohoto serveru přes přihlášení, které smí jen odesílat. Neukládá se žádné heslo a vypnutí odesílání s heslem u Microsoftu se ho netýká.",
+        "appSaved": "Pro své schránky už máte zaregistrovanou aplikaci {name}. Odesílání může použít stejnou.",
+        "sendsAs": "Pošta odchází jako {account}, přihlášeno přes {name}",
+        "sendsAsBody": "Přihlášení smí jen odesílat poštu. Neukládá se žádné heslo. Uložení hesla níže ho nahradí.",
+        "ends": "{name} toto přihlášení sám ukončí {at}. Do té doby se přihlaste znovu.",
+        "stoppedTitle": "Pošta z tohoto serveru neodchází",
+        "stoppedBody": "Přihlášení {account} skončilo nebo bylo odmítnuto. Pošta, kterou nešlo odeslat, se ještě chvíli zkouší znovu. Přihlaste se znovu jako {account}.",
+        "waiting": "Dokončete přihlášení na stránce {name}, která se otevřela.",
+        "done": "Přihlášeno. Pošta teď odchází jako {who}.",
+        "returnGood": "Přihlášeno. Pošta teď odchází přes toto přihlášení.",
+        "returnOther": "Přihlášení nebylo dokončeno.",
+        "returnBody": "Tuto kartu můžete zavřít.",
+        "usePassword": "Použít místo toho poštovní server a heslo"
+      }
     },
     "identity": {
       "appName": {
@@ -8579,14 +8607,20 @@
       "password": "Heslo",
       "passwordSaved": "Uloženo, nikdy se nezobrazí",
       "checked": "Naposledy zkontrolováno",
-      "never": "Zatím ne"
+      "never": "Zatím ne",
+      "way": "Připojeno přes",
+      "signedInAs": "Přihlášeno jako",
+      "shared": "Schránka",
+      "sharedValue": "Sdílená, čtená tímto přihlášením",
+      "signInEnds": "Přihlášení končí"
     },
     "way": {
       "imapLong": "Přihlášení do schránky (IMAP)",
       "imap": "Přihlášení do schránky",
       "microsoft": "Přihlásit se přes Microsoft",
       "google": "Přihlásit se přes Google",
-      "resend": "Adresa Resend"
+      "resend": "Adresa Resend",
+      "signedInAs": "{way} · přihlášeno jako {who}"
     },
     "action": {
       "chooseApp": "Vybrat aplikaci",
@@ -8597,7 +8631,8 @@
       "removeFor": "Odebrat {address}",
       "remove": "Odebrat",
       "change": "Změnit připojení",
-      "reader": "Změnit aplikaci"
+      "reader": "Změnit aplikaci",
+      "signInAgain": "Přihlásit se znovu"
     },
     "test": {
       "needsSending": "Nejprve nastavte odesílání v Nastavení e-mailu.",
@@ -8622,7 +8657,8 @@
       "failing": "Adminium ji nemůže číst: {why}. Nic se neztratí: pošta čeká ve schránce, dokud ji nepůjde znovu přečíst.",
       "gap": "Déle než týden ji nic nečetlo a čeká v ní pošta. Načtěte ji, nebo začněte od teď.",
       "numbering": "Její poštovní server přečísloval všechny zprávy, proto se čtení zastavilo, aby se stará pošta nebrala jako nová. Vyberte, jak čtení pokračuje.",
-      "open": "Otevřít schránku"
+      "open": "Otevřít schránku",
+      "signedOut": "Přihlášení účtu {account}, kterým ji Adminium čte, skončilo. Nic se neztratí: pošta čeká ve schránce. Přihlaste se znovu jako {account}."
     },
     "title": "Poštovní schránky",
     "noPermission": {
@@ -8783,7 +8819,13 @@
       "auth": "Server odmítl heslo",
       "noInbox": "Doručenou poštu se nepodařilo otevřít",
       "dropped": "Poštovní server ukončil připojení",
-      "numbering": "Poštovní server schránku přečísloval"
+      "numbering": "Poštovní server schránku přečísloval",
+      "signedOut": "Přihlášení skončilo",
+      "appRefused": "Poskytovatel vaši aplikaci odmítl",
+      "noAccess": "Toto přihlášení možná nesmí schránku číst",
+      "rateLimited": "Poskytovatel žádá o zpomalení",
+      "providerError": "Poskytovatel odpověděl chybou",
+      "unreachable": "Poskytovatele se nepodařilo zastihnout"
     },
     "advice": {
       "notFound": "Zkontrolujte název serveru příchozí pošty. Váš poskytovatel pošty ho uvádí v nastavení IMAP.",
@@ -8794,9 +8836,13 @@
       "notImap": "Na tomto portu něco odpovědělo, ale ne poštovní server. Zkontrolujte server příchozí pošty a port.",
       "appPassword": "Pokud tato schránka používá dvoufázové přihlášení, vytvořte heslo aplikace a použijte ho místo běžného hesla.",
       "imapOn": "Ověřte, že má tato schránka v nastavení vašeho poskytovatele pošty zapnutý IMAP.",
-      "microsoft": "Microsoft 365 má přihlašování heslem obvykle vypnuté. Přihlášení přes Microsoft přijde v některé z dalších verzí.",
       "noInbox": "Účet se přihlásil, ale nemá doručenou poštu ke čtení. Ověřte, že jde o schránku, ne o alias.",
-      "dropped": "Zkuste to znovu za minutu. Pokud se to opakuje, poskytovatel pošty možná omezuje počet připojení."
+      "dropped": "Zkuste to znovu za minutu. Pokud se to opakuje, poskytovatel pošty možná omezuje počet připojení.",
+      "microsoftSignIn": "Microsoft 365 má vypnuté přihlášení heslem. Připojte ji místo toho přes Přihlásit se přes Microsoft.",
+      "signedOut": "Přihlaste se znovu stejným účtem. Nic se neztratí: pošta do té doby čeká ve schránce.",
+      "appRefused": "Tajný klíč klienta mohl vypršet nebo být nahrazen. Vytvořte ve své aplikaci nový a vložte ho sem.",
+      "noAccess": "Oprávnění bylo odebráno, nebo účet přišel o přístup k této schránce. Přihlaste se znovu jako někdo, kdo ji může otevřít.",
+      "provider": "Adminium to zkouší znovu každou minutu. Nic se neztratí: pošta čeká ve schránce."
     },
     "health": {
       "healthy": "V pořádku",
@@ -8857,6 +8903,113 @@
       "label": "Způsob připojení",
       "continue": "Pokračovat"
     },
-    "done": "Hotovo"
+    "done": "Hotovo",
+    "signIn": {
+      "microsoft": "Microsoft",
+      "google": "Google",
+      "callbackNotSet": "Tento server zatím nemá veřejnou adresu, takže vás poskytovatel nemá kam vrátit. Nastavte ji v Nastavení → Obecné a vraťte se.",
+      "callbackNotHttps": "Adresa tohoto serveru je obyčejné http. Microsoft a Google vás vrátí jen na https, nebo na tento počítač (localhost).",
+      "callbackRawIp": "Adresa tohoto serveru je holá IP adresa. Microsoft a Google vás vrátí jen na jméno, například mail.example.com, nebo na tento počítač (localhost).",
+      "callbackLocalName": "Adresa tohoto serveru je jméno, které zná jen vaše síť. Google vás vrátí jen na veřejné jméno, nebo na tento počítač (localhost).",
+      "connectedAs": "Připojeno. Přihlášeno jako {who}.",
+      "otherAccount": "Přihlásili jste se jako {who}, ne jako {address}. Přihlaste se jako {address}, nebo připojte {who} jako samostatnou schránku.",
+      "anotherAccount": "Přihlásili jste se jako {who}, což je jiný účet než ten, se kterým je schránka připojená. Chcete-li číst tento účet, připojte ho jako novou schránku.",
+      "noAccess": "{who} nemůže otevřít {address}. V Exchange dejte účtu {who} plný přístup (Full Access) k této schránce a pak se přihlaste znovu.",
+      "missingPermission": "Oprávnění číst poštu nebylo uděleno. Přihlaste se znovu a nechte zaškrtnuté všechny volby.",
+      "declined": "Přihlášení bylo zrušeno. Nic se nepřipojilo.",
+      "appRefused": "Poskytovatel vaši aplikaci odmítl. Zkontrolujte ID klienta a tajný klíč a také to, že přesměrovací adresa je zaregistrovaná přesně tak, jak je uvedená.",
+      "alreadyConnected": "{address} byla mezitím připojena.",
+      "expired": "Přihlášení trvalo déle než 10 minut. Začněte znovu.",
+      "failed": "Přihlášení se nepodařilo dokončit. Zkuste to znovu.",
+      "copyAria": "Kopírovat {value}",
+      "copied": "Zkopírováno",
+      "copy": "Kopírovat",
+      "startFailed": "Přihlášení se nepodařilo spustit. Zkuste to znovu.",
+      "againTitle": "Znovu se přihlásit k {address}",
+      "msTitle": "Přihlásit se přes Microsoft",
+      "googleTitle": "Přihlásit se přes Google",
+      "stepOf": "Krok {n} ze 4",
+      "cannotTitle": "Přihlášení na této adrese zatím nemůže fungovat",
+      "intro": "V nové kartě se otevře stránka {provider}. Přihlaste se jako někdo, kdo může schránku otevřít. Adminium si přístup ponechá, dokud schránku neodeberete nebo dokud přihlášení neskončí.",
+      "which": "Kterou schránku má Adminium číst?",
+      "own": "Vlastní schránka této adresy",
+      "ownBody": "Přihlaste se jako tato adresa.",
+      "shared": "Sdílená schránka",
+      "sharedBody": "Přihlaste se sami za sebe; musíte mít v Exchange plný přístup (Full Access). Adminium ji čte vaším přihlášením, takže přestane, když odejdete nebo o přístup přijdete.",
+      "againBody": "Přihlaste se jako {who}, účet, se kterým byla tato schránka připojena. Jiný účet je jiná schránka.",
+      "waiting": "Čekáme na vaše přihlášení. Dokončete ho v otevřené kartě; tato stránka se aktualizuje sama.",
+      "openAgain": "Otevřít přihlašovací stránku",
+      "changeApp": "Změnit údaje vaší aplikace",
+      "againDone": "Čtení pokračuje tam, kde přestalo. Pošta, která čekala, přijde, nejstarší první.",
+      "endsTitle": "Google ukončí toto přihlášení {at}",
+      "endsBody": "Vaše aplikace je v režimu Testing, takže Google každé přihlášení po 7 dnech ukončí. Publikujte ji, nebo nastavte její Audience na Internal, a pak se přihlaste znovu.",
+      "registered": "Zaregistroval jsem ji",
+      "back": "Zpět",
+      "waitingButton": "Čekám…",
+      "msButton": "Přihlásit se přes Microsoft",
+      "googleButton": "Přihlásit se přes Google",
+      "returnGood": "Přihlášeno. Tuto kartu můžete zavřít.",
+      "returnOther": "Přihlášením se nepřipojila žádná schránka. Tuto kartu můžete zavřít.",
+      "returnBody": "Okno, ze kterého jste začali, ukazuje, co se stalo.",
+      "againButton": "Přihlásit se znovu jako {who}"
+    },
+    "walk": {
+      "ms1": "V Microsoft Entra admin center otevřete App registrations a zvolte New registration.",
+      "msOpen": "Otevřít Entra admin center",
+      "ms2": "Pojmenujte ji tak, abyste ji poznali. Toto jméno lidé uvidí při přihlášení.",
+      "ms3": "Supported account types: pro Microsoft 365 zvolte „Accounts in this organizational directory only“. Pro schránku Outlook.com zvolte „Personal Microsoft accounts only“.",
+      "ms4": "Redirect URI: zvolte „Web“ a vložte tuto adresu přesně tak, jak je.",
+      "ms5": "V API permissions přidejte tato delegovaná oprávnění Microsoft Graph. Mail.Read.Shared je potřeba jen ke čtení sdílené schránky.",
+      "ms6": "V Certificates & secrets vytvořte tajný klíč klienta a zkopírujte jeho Value. Microsoft ho ukáže jen jednou. Poznamenejte si, kdy vyprší: před tím sem vložíte nový.",
+      "g1": "V Google Cloud console pro to vytvořte projekt.",
+      "gOpen": "Otevřít Google Cloud console",
+      "g2": "V APIs & Services povolte Gmail API.",
+      "g3": "Otevřete Google Auth platform a nastavte obrazovku souhlasu. U Audience zvolte Internal pro vaši organizaci Google Workspace: kontrola ze strany Googlu není potřeba. External funguje pro jakýkoli účet Google, ale dokud je aplikace v režimu Testing, Google každé přihlášení po 7 dnech ukončí.",
+      "g4": "V Data access přidejte tento scope:",
+      "g5": "V Clients vytvořte klienta OAuth typu „Web application“ a přidejte tento redirect URI:",
+      "g6": "Zkopírujte Client ID a Client secret pro další krok.",
+      "msIntro": "Pošta se čte přes aplikaci, kterou zaregistrujete ve vlastním tenantu Microsoft. Děláte to jednou; může ji použít každá schránka Microsoft.",
+      "gIntro": "Pošta se čte přes projekt, který vytvoříte ve vlastním účtu Google Cloud. Děláte to jednou; může ho použít každá schránka vaší organizace.",
+      "msOwn": "Tato aplikace žije ve vašem tenantu Microsoft. Firma Adminium pro ni nic nehostuje a vaši poštu nikdy nevidí.",
+      "gOwn": "Tento projekt žije ve vašem účtu Google Cloud. Firma Adminium pro něj nic nehostuje a vaši poštu nikdy nevidí.",
+      "personalTitle": "Osobní účet Gmail?",
+      "personalBody": "Nic z toho nepotřebujete. Zapněte dvoustupňové ověření, vytvořte heslo aplikace a připojte se přes přihlášení do schránky.",
+      "useLogin": "Použít místo toho přihlášení do schránky"
+    },
+    "consent": {
+      "gmail": "Zobrazit vaše e-maily a nastavení",
+      "readShared": "Číst poštu, kterou můžete otevřít, včetně sdílených schránek",
+      "read": "Číst vaši poštu",
+      "offline": "Zachovat přístup, který jste udělili",
+      "user": "Přihlásit vás a číst váš profil",
+      "head": "{provider} se vás zeptá, zda svou aplikaci opravdu pustit k těmto věcem:",
+      "readOnly": "Jen čtení. S tímto přístupem Adminium nic nemůže odeslat, přesunout ani smazat."
+    },
+    "ids": {
+      "clientIdError": "Vložte ID klienta.",
+      "tenantError": "Vložte ID adresáře (tenanta).",
+      "secretError": "Vložte tajný klíč klienta.",
+      "msIntro": "Vložte to, co jste zkopírovali z registrace aplikace.",
+      "gIntro": "Vložte to, co jste zkopírovali ze svého klienta OAuth.",
+      "audience": "Které účty se přihlašují",
+      "work": "Pracovní nebo školní (Microsoft 365)",
+      "workBody": "Přihlašuje se přes adresář vaší organizace.",
+      "personal": "Osobní (Outlook.com, Hotmail)",
+      "personalBody": "Přihlašuje se osobním účtem Microsoft. Žádný adresář se nevkládá.",
+      "msClient": "Application (client) ID",
+      "gClient": "Client ID",
+      "msClientHint": "Na stránce Overview vaší aplikace.",
+      "gClientHint": "V Clients, u klienta, kterého jste vytvořili.",
+      "tenant": "Directory (tenant) ID",
+      "tenantHint": "Také na stránce Overview vaší aplikace.",
+      "msSecret": "Value tajného klíče klienta",
+      "gSecret": "Client secret",
+      "msSecretHint": "Value, ne Secret ID.",
+      "gSecretHint": "Zobrazí se při vytvoření klienta.",
+      "secretSaved": "Tajný klíč klienta je uložen. Už se nikdy nezobrazí.",
+      "replace": "Nahradit",
+      "sealed": "Uloženo zašifrovaně na tomto serveru. Tajný klíč se už nikdy nezobrazí.",
+      "save": "Uložit a pokračovat"
+    }
   }
 }

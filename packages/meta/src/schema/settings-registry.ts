@@ -218,6 +218,12 @@ const smtpSchema = z
     passEncrypted: z.string(),
     from: z.string(),
     secure: z.boolean(),
+    /**
+     * Mail goes out through a Microsoft or Google sign-in instead (Graph
+     * `sendMail`, Gmail `messages.send`), with `user` the account that signed
+     * in and no password. Its tokens are not here: `adminium_mail_send_grants`.
+     */
+    signIn: z.enum(['microsoft', 'google']).optional(),
   })
   .nullable();
 

@@ -38,6 +38,8 @@ const mailbox = (over: Partial<Mailbox> = {}): Mailbox => ({
   port: 993,
   username: 'help@gmail.com',
   passwordSaved: true,
+  shared: false,
+  signInEndsAt: null,
   reader: 'desk',
   health: 'healthy',
   paused: null,
@@ -62,7 +64,17 @@ const LATER: MailboxWayView[] = [
   { way: 'resend', available: false, reason: 'later' },
 ];
 
-const listOf = (over: Partial<MailboxesList> = {}): MailboxesList => ({ mailboxes: [], ways: LATER, sending: true, readers: [{ key: 'desk', name: 'Support Desk' }], ...over });
+const NO_APPS: MailboxesList['apps'] = (['microsoft', 'google'] as const).map((provider) => ({ provider, saved: false, clientId: null, audience: null, tenant: null, secretSaved: false, updatedAt: null }));
+const CALLBACK = 'https://desk.example.com/api/v1/mailboxes/sign-in/callback';
+const listOf = (over: Partial<MailboxesList> = {}): MailboxesList => ({
+  mailboxes: [],
+  ways: LATER,
+  sending: true,
+  readers: [{ key: 'desk', name: 'Support Desk' }],
+  apps: NO_APPS,
+  callback: { uri: CALLBACK, problems: { microsoft: null, google: null } },
+  ...over,
+});
 
 interface Call {
   method: string;
@@ -332,5 +344,109 @@ describe('one mailbox', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove mailbox' }));
     await waitFor(() => expect(opened).toEqual([null]));
     expect(writes().map((call) => `${call.method} ${call.url}`)).toEqual(['DELETE /api/v1/mailboxes/mbx_1']);
+  });
+});
+
+describe('signing in with Microsoft or Google', () => {
+  const OPEN: MailboxWayView[] = [
+    { way: 'imap', available: true, reason: null },
+    { way: 'microsoft', available: true, reason: null },
+    { way: 'google', available: true, reason: null },
+    { way: 'resend', available: false, reason: 'later' },
+  ];
+  const SECRET = 'Qx8~fake-client-secret-value';
+  const AUTHORIZE = 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=s';
+  const signedIn = mailbox({ id: 'mbx_2', way: 'microsoft', address: 'help@hearth.example', host: 'graph.microsoft.com', port: 443, username: 'help@hearth.example', reader: null, health: 'waiting-for-app', heldBack: 'no-reader' });
+  const waiting = ok({ state: 'waiting', outcome: null, signedInAs: null, mailboxId: null, signInEndsAt: null });
+  const savedApp = (provider: 'microsoft' | 'google'): MailboxesList['apps'] =>
+    NO_APPS.map((one) => (one.provider === provider ? { ...one, saved: true, clientId: provider === 'google' ? '123-abc.apps.googleusercontent.com' : '11111111-2222-3333-4444-555555555555', audience: 'work', tenant: provider === 'google' ? null : '99999999-2222-3333-4444-555555555555', secretSaved: true, updatedAt: AT } : one));
+
+  it('walks the registration with the real return address, saves the app, signs in in a new tab, and asks which app reads it — the secret in no cache', async () => {
+    const user = userEvent.setup();
+    const opened = vi.fn();
+    vi.stubGlobal('open', opened);
+    const { client, writes } = mount({
+      list: listOf({ ways: OPEN }),
+      day: { mailbox: signedIn, hours: [], recent: [] },
+      replies: {
+        'PUT /apps/microsoft': ok(savedApp('microsoft')[0]),
+        'POST /sign-in': ok({ id: 'si_1', authorizeUrl: AUTHORIZE }),
+        'GET /sign-in/si_1': [waiting, ok({ state: 'ended', outcome: 'connected', signedInAs: 'help@hearth.example', mailboxId: 'mbx_2', signInEndsAt: null })],
+        'PUT /mbx_2/reader': ok(signedIn),
+      },
+    });
+    await user.click(await screen.findByText('Sign in with Microsoft'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(CALLBACK)).toBeTruthy();
+    expect(within(dialog).getByText('Mail.Read')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'I’ve registered it' }));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save and continue' }));
+    expect(within(dialog).getByText('Paste the client ID.')).toBeTruthy();
+    await user.type(within(dialog).getByLabelText('Application (client) ID'), '11111111-2222-3333-4444-555555555555');
+    await user.type(within(dialog).getByLabelText('Directory (tenant) ID'), '99999999-2222-3333-4444-555555555555');
+    await user.type(within(dialog).getByLabelText('Client secret Value'), SECRET);
+    await user.click(within(dialog).getByRole('button', { name: 'Save and continue' }));
+
+    await user.type(await within(dialog).findByLabelText('Email address'), 'help@hearth.example');
+    expect(within(dialog).getByText('Read your mail')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in with Microsoft' }));
+    expect(opened).toHaveBeenCalledWith(AUTHORIZE, '_blank', 'noopener,noreferrer');
+    expect(await within(dialog).findByText(/Waiting for you to sign in/)).toBeTruthy();
+    expect(await within(dialog).findByText('Connected. Signed in as help@hearth.example.', {}, { timeout: 6000 })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Choose which app reads it' }));
+    expect(await screen.findByRole('dialog', { name: 'Which app reads it' })).toBeTruthy();
+
+    const sent = writes();
+    expect(sent.map((call) => `${call.method} ${call.url}`)).toEqual(['PUT /api/v1/mailboxes/apps/microsoft', 'POST /api/v1/mailboxes/sign-in']);
+    expect(sent[0]!.body).toEqual({ clientId: '11111111-2222-3333-4444-555555555555', clientSecret: SECRET, audience: 'work', tenant: '99999999-2222-3333-4444-555555555555' });
+    expect(sent[1]!.body).toEqual({ provider: 'microsoft', address: 'help@hearth.example' });
+    expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain(SECRET);
+  }, 15_000);
+
+  it('a saved app goes straight to signing in, shows its secret only as saved, and a shared mailbox asks for the shared permission', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('open', vi.fn());
+    const { writes } = mount({
+      list: listOf({ ways: OPEN, apps: savedApp('microsoft') }),
+      replies: { 'POST /sign-in': ok({ id: 'si_1', authorizeUrl: AUTHORIZE }), 'GET /sign-in/si_1': ok({ state: 'ended', outcome: 'no-access', signedInAs: 'rhea@hearth.example', mailboxId: null, signInEndsAt: null }) },
+    });
+    await user.click(await screen.findByText('Sign in with Microsoft'));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Email address'), 'returns@hearth.example');
+    await user.click(within(dialog).getByText('A shared mailbox'));
+    expect(within(dialog).getByText('Mail.Read.Shared')).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in with Microsoft' }));
+    expect(await within(dialog).findByText(/rhea@hearth.example cannot open returns@hearth.example/, {}, { timeout: 6000 })).toBeTruthy();
+    expect(writes()[0]!.body).toEqual({ provider: 'microsoft', address: 'returns@hearth.example', shared: true });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Change your app’s details' }));
+    expect(within(dialog).getByText('Client secret saved. It is never shown again.')).toBeTruthy();
+    expect(within(dialog).queryByLabelText('Client secret Value')).toBeNull();
+  }, 15_000);
+
+  it('says why signing in cannot work on this address, and offers personal Gmail the Mailbox login', async () => {
+    const user = userEvent.setup();
+    mount({ list: listOf({ ways: OPEN, callback: { uri: 'http://192.168.1.20:4600/api/v1/mailboxes/sign-in/callback', problems: { microsoft: 'raw-ip', google: 'raw-ip' } } }) });
+    await user.click(await screen.findByText('Sign in with Google'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/is a raw IP address/)).toBeTruthy();
+    expect((within(dialog).getByRole('button', { name: 'I’ve registered it' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Use Mailbox login instead' }));
+    expect(await screen.findByRole('dialog', { name: /Connect a mailbox/ })).toBeTruthy();
+  });
+
+  it('an ended sign-in says whose, and signing in again names the same account', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('open', vi.fn());
+    const ended = mailbox({ ...signedIn, reader: 'desk', health: 'failing', heldBack: null, error: { code: 'signed-out', step: 'sign-in', detail: null, at: AT }, failingSince: AT });
+    const { writes } = mount({ list: listOf({ ways: OPEN, apps: savedApp('microsoft'), mailboxes: [ended] }), replies: { 'POST /sign-in': ok({ id: 'si_1', authorizeUrl: AUTHORIZE }), 'GET /sign-in/si_1': waiting } });
+    const banner = (await screen.findByText('help@hearth.example stopped receiving mail')).closest('[data-part="mailbox-stopped"]') as HTMLElement;
+    expect(banner.textContent).toContain('Sign in again as help@hearth.example');
+    await user.click(screen.getByRole('button', { name: 'Sign in again' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in again to help@hearth.example' });
+    expect(within(dialog).queryByLabelText('Email address')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in with Microsoft' }));
+    await waitFor(() => expect(writes()[0]?.body).toEqual({ provider: 'microsoft', mailboxId: 'mbx_2' }));
   });
 });

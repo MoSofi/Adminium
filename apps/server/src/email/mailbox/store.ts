@@ -16,10 +16,16 @@
 import { newId, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
+import { API_FAILURES, type ApiFailureCode } from './api-http.js';
 import { IMAP_FAILURES, IMAP_STEPS, type ImapFailureCode, type ImapStep } from './imap-client.js';
 
-export const MAILBOX_KINDS = ['imap'] as const;
+/** `imap` reads with a password; `microsoft` and `google` with the owner's sign-in, through Graph and the Gmail API. */
+export const MAILBOX_KINDS = ['imap', 'microsoft', 'google'] as const;
 export type MailboxKind = (typeof MAILBOX_KINDS)[number];
+
+/** Every stable reason a mailbox's last read failed. */
+export const MAILBOX_FAILURES = [...new Set([...IMAP_FAILURES, ...API_FAILURES, 'numbering-changed'] as const)] as readonly (ImapFailureCode | ApiFailureCode | 'numbering-changed')[];
+export type MailboxFailureCode = ImapFailureCode | ApiFailureCode | 'numbering-changed';
 
 /** Why reading stopped until a person decides. */
 export const MAILBOX_PAUSES = [
@@ -63,7 +69,7 @@ export interface MailboxRow {
   lastMessageAt: number | null;
   backlog: number;
   heldBack: MailboxHold | null;
-  error: { code: ImapFailureCode | 'numbering-changed'; step: ImapStep | null; detail: string | null; at: number } | null;
+  error: { code: MailboxFailureCode; step: ImapStep | null; detail: string | null; at: number } | null;
   failingSince: number | null;
   alertedAt: number | null;
   plusAddressing: PlusAddressing;
@@ -71,12 +77,18 @@ export interface MailboxRow {
   createdBy: string | null;
   createdAt: number;
   updatedAt: number;
+  /** A Microsoft or Google mailbox: the provider's stable id for the account that signed in. */
+  subject: string | null;
+  /** A Microsoft or Google mailbox: where reading stands, in the provider's terms. */
+  cursor: string | null;
+  /** When the provider ends the sign-in by itself, when it said. */
+  signInEndsAt: number | null;
 }
 
 const kindOf = z.enum(MAILBOX_KINDS);
 const pauseOf = z.enum(MAILBOX_PAUSES);
 const holdOf = z.enum(MAILBOX_HOLDS);
-const errorOf = z.enum([...IMAP_FAILURES, 'numbering-changed']);
+const errorOf = z.enum(MAILBOX_FAILURES as unknown as [MailboxFailureCode, ...MailboxFailureCode[]]);
 const stepOf = z.enum(IMAP_STEPS);
 const plusOf = z.enum(['unknown', 'yes', 'no']);
 
@@ -132,6 +144,9 @@ function decode(row: NonNullable<Stored>): MailboxRow | null {
     createdBy: row.createdBy,
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
+    subject: row.subject ?? null,
+    cursor: row.cursor ?? null,
+    signInEndsAt: num(row.signInEndsAt),
   };
 }
 
@@ -143,10 +158,14 @@ export interface MailboxConnectFields {
   port: number;
   username: string;
   sealedSecret: string;
-  uidValidity: string;
-  /** The newest UID there is at connect: reading starts after it. */
-  lastUid: number;
-  uidNext: number;
+  /** IMAP: the numbering, and the newest UID there is at connect: reading starts after it. Null for the others. */
+  uidValidity: string | null;
+  lastUid: number | null;
+  uidNext: number | null;
+  /** Microsoft and Google: who signed in, where reading starts, and when the sign-in ends by itself. */
+  subject?: string | null | undefined;
+  cursor?: string | null | undefined;
+  signInEndsAt?: number | null | undefined;
 }
 
 /** What a poll writes: only what it learnt. Absent fields are left alone. */
@@ -160,13 +179,17 @@ export interface MailboxPollFields {
   lastMessageAt?: number;
   backlog?: number;
   heldBack?: MailboxHold | null;
-  error?: { code: ImapFailureCode | 'numbering-changed'; step: ImapStep | null; detail: string | null; at: number } | null;
+  error?: { code: MailboxFailureCode; step: ImapStep | null; detail: string | null; at: number } | null;
   failingSince?: number | null;
   alertedAt?: number | null;
   paused?: { reason: MailboxPause; at: number; count: number | null } | null;
   testPlainAt?: number;
   testPlusAt?: number;
   plusAddressing?: PlusAddressing;
+  /** Microsoft and Google: where reading stands now. */
+  cursor?: string;
+  /** Microsoft and Google: renewed tokens, sealed. */
+  sealedSecret?: string;
 }
 
 function pollColumns(fields: MailboxPollFields): Record<string, unknown> {
@@ -196,6 +219,8 @@ function pollColumns(fields: MailboxPollFields): Record<string, unknown> {
   if (fields.testPlainAt !== undefined) out.testPlainAt = fields.testPlainAt;
   if (fields.testPlusAt !== undefined) out.testPlusAt = fields.testPlusAt;
   if (fields.plusAddressing !== undefined) out.plusAddressing = fields.plusAddressing;
+  if (fields.cursor !== undefined) out.cursor = fields.cursor;
+  if (fields.sealedSecret !== undefined) out.sealedSecret = fields.sealedSecret;
   return out;
 }
 
@@ -221,8 +246,13 @@ export interface MailboxStore {
     at: number,
   ): Promise<MailboxRow>;
   setReader(id: string, revision: number, reader: string | null, at: number): Promise<MailboxRow>;
-  /** A person's "start from now": reading resumes after `lastUid`, the pause lifted. */
-  restart(id: string, revision: number, place: { uidValidity: string; lastUid: number; uidNext: number }, at: number): Promise<MailboxRow>;
+  /** A person's "start from now": reading resumes after `lastUid` (or from `cursor`), the pause lifted. */
+  restart(id: string, revision: number, place: { uidValidity: string | null; lastUid: number | null; uidNext: number | null; cursor?: string | undefined }, at: number): Promise<MailboxRow>;
+  /**
+   * The same account signed in again: its new tokens kept, its failure cleared,
+   * where reading stands left as it was.
+   */
+  signedInAgain(id: string, fields: { sealedSecret: string; username: string; signInEndsAt: number | null }, at: number): Promise<MailboxRow>;
   /** A person's "bring them in": the pause lifted, reading resumes where it was (or after `lastUid`). */
   resume(id: string, revision: number, place: { uidValidity: string; lastUid: number } | null, at: number): Promise<MailboxRow>;
   /** A new plus-address test: the old one's arrivals forgotten, the answer kept until this one decides. */
@@ -316,6 +346,9 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
             createdBy: by,
             createdAt: at,
             updatedAt: at,
+            subject: fields.subject ?? null,
+            cursor: fields.cursor ?? null,
+            signInEndsAt: fields.signInEndsAt ?? null,
           })
           .execute();
       } catch (error) {
@@ -363,7 +396,7 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
     setReader: (id, revision, reader, at) => bump(id, revision, { reader }, at),
 
     restart: (id, revision, place, at) =>
-      bump(id, revision, { uidValidity: place.uidValidity, lastUid: place.lastUid, uidNext: place.uidNext, baselineAt: at, movedAt: at, backlog: 0, pausedReason: null, pausedAt: null, pausedCount: null, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null }, at),
+      bump(id, revision, { uidValidity: place.uidValidity, lastUid: place.lastUid, uidNext: place.uidNext, ...(place.cursor === undefined ? {} : { cursor: place.cursor }), baselineAt: at, movedAt: at, backlog: 0, pausedReason: null, pausedAt: null, pausedCount: null, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null }, at),
 
     resume: (id, revision, place, at) =>
       bump(
@@ -372,6 +405,17 @@ export function createMailboxStore(meta: MetaDb): MailboxStore {
         { ...(place === null ? {} : { uidValidity: place.uidValidity, lastUid: place.lastUid }), movedAt: at, pausedReason: null, pausedAt: null, pausedCount: null, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null },
         at,
       ),
+
+    async signedInAgain(id, fields, at) {
+      const before = await one(id);
+      if (before === null) throw new MailboxConflictError('The mailbox was removed meanwhile.');
+      return bump(
+        id,
+        before.revision,
+        { sealedSecret: fields.sealedSecret, username: fields.username, signInEndsAt: fields.signInEndsAt, okAt: at, errorCode: null, errorStep: null, errorDetail: null, errorAt: null, failingSince: null, alertedAt: null },
+        at,
+      );
+    },
 
     async startTest(id, test, at) {
       await db

@@ -1704,7 +1704,8 @@
       "chatWaiting": "Ein Website-Chat wartet auf eine Person",
       "chatPaused": "Neue Website-Chats wurden pausiert",
       "translationsFilled": "Eine Füllung mit KI ist beendet",
-      "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr"
+      "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr",
+      "mailSending": "E-Mails gehen nicht mehr über eine Anmeldung hinaus"
     }
   },
   "theme": {

@@ -151,7 +151,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/legal/*` | 15 | The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), per install beside the server’s own set: every scope you may write with what each shows and whose it is, drafts, publishing as the next locked version, history, using the server’s text for the legal notice or the privacy notice, the business the customers deal with, and the needed texts still empty |
 | `/api/v1/llm/*` | 18 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
 | `/api/v1/mail/*` | 4 | Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them again, and setting one aside. Needs the settings grant and a signed-in person, never an API key |
-| `/api/v1/mailboxes/*` | 9 | Mailboxes the server reads its mail from over IMAP: connecting one (tested step by step, saved only when every step passes), changing it, the app that reads it, where reading goes on after a pause, a test mail, its last day, and removing it. The password is never returned. Needs the settings grant and a signed-in person, never an API key |
+| `/api/v1/mailboxes/*` | 12 | Mailboxes the server reads its mail from, over IMAP or by signing in with Microsoft or Google: connecting one (over IMAP tested step by step, saved only when every step passes), changing it, the owner’s own Microsoft or Google app, starting a sign-in and asking how it ended, the app that reads it, where reading goes on after a pause, a test mail, its last day, and removing it. No password, client secret or token is ever returned. Needs the settings grant and a signed-in person, never an API key; the return from the provider needs neither |
 | `/api/v1/me/*` | 18 | The signed-in user — profile, preferences, notifications, saved layouts |
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
@@ -174,7 +174,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
-| `/api/v1/settings/*` | 15 | Instance settings — defaults, branding, email, security, telemetry |
+| `/api/v1/settings/*` | 17 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
@@ -1004,6 +1004,9 @@ PUT /api/v1/mailboxes/{id}/reader
 POST /api/v1/mailboxes/{id}/start-from-now
 POST /api/v1/mailboxes/{id}/bring-in
 POST /api/v1/mailboxes/{id}/test
+PUT /api/v1/mailboxes/apps/{provider}
+POST /api/v1/mailboxes/sign-in
+GET /api/v1/mailboxes/sign-in/{id}
 ```
 
 ### `/me`
@@ -1383,6 +1386,8 @@ PUT /api/v1/settings/email
 GET /api/v1/settings/email/waiting
 GET /api/v1/settings/local-databases
 PUT /api/v1/settings/local-databases
+POST /api/v1/settings/email/sign-in
+GET /api/v1/settings/email/sign-in/{id}
 ```
 
 ### `/setup`

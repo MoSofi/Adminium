@@ -1714,7 +1714,8 @@ export default {
       "chatWaiting": "Chat na webu čeká na člověka",
       "chatPaused": "Nové chaty na webu byly pozastaveny",
       "translationsFilled": "Vyplnění pomocí AI skončilo",
-      "mailMailbox": "Schránka přestala přijímat poštu"
+      "mailMailbox": "Schránka přestala přijímat poštu",
+      "mailSending": "Pošta přestala odcházet přes přihlášení"
     }
   },
   "theme": {

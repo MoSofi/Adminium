@@ -1233,6 +1233,11 @@ export default {
     "alertTitle": "{address} stopped receiving mail",
     "failingBody": "Adminium has not been able to read {address} for ten minutes. Nothing is lost: mail waits in the mailbox until it can be read again. Open the mailbox to see why.",
     "numberingBody": "The mail server renumbered every message in {address}, so Adminium stopped reading it rather than take old mail for new. Open the mailbox to choose where reading goes on.",
-    "gapBody": "Nothing read {address} for more than a week, and mail is waiting. Open the mailbox to bring it in, or to start from now."
+    "gapBody": "Nothing read {address} for more than a week, and mail is waiting. Open the mailbox to bring it in, or to start from now.",
+    "signedOutBody": "The sign-in of {account}, which Adminium reads {address} with, has ended. Nothing is lost: mail waits in the mailbox. Open the mailbox and sign in again as {account}."
+  },
+  "sending": {
+    "alertTitle": "Mail from this server is not going out",
+    "signedOutBody": "The sign-in of {account}, which Adminium sends this server’s mail with, has ended or was refused. Mail that could not go is tried again for a while. Open Settings → Email and sign in again as {account}."
   }
 } as const;

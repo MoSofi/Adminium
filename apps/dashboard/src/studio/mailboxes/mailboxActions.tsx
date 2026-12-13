@@ -12,7 +12,8 @@ import { Alert, Button, Modal, ModalBody, ModalFooter, ModalHeader, RadioCard, R
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { ConnectMailbox } from './ConnectMailbox.js';
-import { MAILBOXES_QUERY_KEY, removeMailbox, setMailboxReader, testMailbox, type Mailbox, type MailboxesList, type MailboxReader } from './mailboxesApi.js';
+import { SignInMailbox } from './SignInMailbox.js';
+import { MAILBOXES_QUERY_KEY, removeMailbox, setMailboxReader, testMailbox, type Mailbox, type MailboxesList, type MailboxProvider, type MailboxReader } from './mailboxesApi.js';
 import { when } from './mailboxWords.js';
 
 export interface MailboxesPageProps {
@@ -136,7 +137,19 @@ function RemoveMailbox({ mailbox, reader, onClose, onRemoved }: { mailbox: Mailb
 }
 
 /** The dialogs a page opens: shared by the list and one mailbox's page. */
-export type MailboxDialog = { kind: 'connect' } | { kind: 'change'; mailbox: Mailbox } | { kind: 'reader'; mailbox: Mailbox } | { kind: 'remove'; mailbox: Mailbox } | null;
+export type MailboxDialog =
+  | { kind: 'connect' }
+  | { kind: 'change'; mailbox: Mailbox }
+  | { kind: 'reader'; mailbox: Mailbox }
+  | { kind: 'remove'; mailbox: Mailbox }
+  /** Sign in with Microsoft or Google: a new mailbox, or one signed in again. */
+  | { kind: 'sign-in'; provider: MailboxProvider; mailbox: Mailbox | null }
+  | null;
+
+/** How a mailbox is changed: over IMAP its connection, with Microsoft or Google a sign-in again. */
+export function changeDialog(mailbox: Mailbox): Exclude<MailboxDialog, null> {
+  return mailbox.way === 'microsoft' || mailbox.way === 'google' ? { kind: 'sign-in', provider: mailbox.way, mailbox } : { kind: 'change', mailbox };
+}
 
 export function useMailboxActions(onRemoved: () => void) {
   const queryClient = useQueryClient();
@@ -175,6 +188,22 @@ export function useMailboxActions(onRemoved: () => void) {
           void refresh();
           if (fresh) setDialog({ kind: 'reader', mailbox });
         }}
+        onSignIn={(provider) => setDialog({ kind: 'sign-in', provider, mailbox: null })}
+      />
+    ) : dialog.kind === 'sign-in' ? (
+      <SignInMailbox
+        provider={dialog.provider}
+        list={list}
+        mailbox={dialog.mailbox}
+        onClose={() => {
+          setDialog((was) => (was === dialog ? null : was));
+          void refresh();
+        }}
+        onConnected={(mailbox, fresh) => {
+          void refresh();
+          if (fresh) setDialog({ kind: 'reader', mailbox });
+        }}
+        onUseLogin={() => setDialog({ kind: 'connect' })}
       />
     ) : dialog.kind === 'reader' ? (
       <PickReader mailbox={dialog.mailbox} readers={list.readers} onClose={() => setDialog(null)} onSaved={() => void refresh()} />
@@ -190,4 +219,23 @@ export function useMailboxActions(onRemoved: () => void) {
       />
     );
   return { dialog, setDialog, notice, test, refresh, dialogs };
+}
+
+/**
+ * The tab a provider sent back after a sign-in. The dialog that started it
+ * has the answer already; this tab only says so.
+ */
+export function SignInReturn(): ReactNode {
+  const [outcome] = useState(() => new URLSearchParams(window.location.search).get('signIn'));
+  if (outcome === null) return null;
+  const good = outcome === 'connected' || outcome === 'signed-in-again';
+  return (
+    <Alert
+      tone={good ? 'pos' : 'warn'}
+      role="status"
+      data-part="sign-in-return"
+      title={good ? t('studio:mailboxes.signIn.returnGood', 'Signed in. You can close this tab.') : t('studio:mailboxes.signIn.returnOther', 'The sign-in did not connect a mailbox. You can close this tab.')}
+      body={t('studio:mailboxes.signIn.returnBody', 'The window you started from shows what happened.')}
+    />
+  );
 }

@@ -1714,7 +1714,8 @@ export default {
       "chatWaiting": "Un chat du site attend une personne",
       "chatPaused": "Les nouveaux chats du site ont été mis en pause",
       "translationsFilled": "Un remplissage avec l’IA est terminé",
-      "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier"
+      "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier",
+      "mailSending": "Les e-mails ne partent plus par une connexion"
     }
   },
   "theme": {

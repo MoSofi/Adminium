@@ -70,7 +70,7 @@ import {
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { MapsSettingsPage } from './MapsSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
-import { MicrosoftSmtpNotice } from './MicrosoftSmtpNotice.js';
+import { EmailSignIn, EmailSignInReturn } from './EmailSignIn.js';
 import { signsInToMicrosoft365WithPassword } from './microsoftSmtp.js';
 import { isLocked } from '../../settings/SetByOperator.js';
 import { DoNotEmailPage } from '../marketing/DoNotEmailPage.js';
@@ -485,6 +485,9 @@ function WorkspaceForm({
   );
   const [reviewOpen, setReviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Mail goes out through a sign-in: the password fields stay hidden until someone chooses a password instead.
+  const [usePassword, setUsePassword] = useState(false);
+  const signedIn = (initialEmail.signIn ?? null) !== null && !usePassword;
 
   const before = toValues(initial, initialSecurity, initialEmail, initialMarketing);
   // The senders' keys and DNS move without the draft: read live, not from the form's snapshot.
@@ -1080,8 +1083,33 @@ function WorkspaceForm({
               <TrialEmailPanelLazy relay={relayPanel} />
             </Suspense>
           ) : null}
-          {trialRelay === null && signsInToMicrosoft365WithPassword(initialEmail.host, initialEmail.user) ? (
-            <MicrosoftSmtpNotice />
+          {trialRelay === null && initialEmail.locks?.smtp?.allowed !== false && !values.smtpRemove && !usePassword ? (
+            <>
+              <EmailSignInReturn />
+              <EmailSignIn
+                signIn={initialEmail.signIn ?? null}
+                apps={initialEmail.signInApps ?? []}
+                hint={initialEmail.user}
+                microsoft365={signsInToMicrosoft365WithPassword(initialEmail.host, initialEmail.user)}
+                onSignedIn={() => void queryClient.invalidateQueries({ queryKey: EMAIL_SETTINGS_QUERY_KEY })}
+                onOpenMailboxes={() => void navigate({ to: '/settings/mailboxes' })}
+              />
+            </>
+          ) : null}
+          {signedIn ? (
+            <p className="mb-4 text-caption text-fg-muted">
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => {
+                  // A password instead: the fields start empty, and a save replaces the sign-in.
+                  setUsePassword(true);
+                  setValues((current) => ({ ...current, smtpHost: '', smtpPort: '587', smtpUser: '', smtpPass: '', smtpSecure: false }));
+                }}
+              >
+                {t('studio:settingsHub.email.signIn.usePassword', 'Use a mail server and password instead')}
+              </Button>
+            </p>
           ) : null}
           {trialRelay !== null || operatorRelay !== null || initialEmail.configured ? null : (
             <div className="mb-4 flex items-start gap-2 rounded-md border border-border bg-surface-2 p-3">
@@ -1097,7 +1125,7 @@ function WorkspaceForm({
 
           {/* Staged removal, like the logo's: nothing is cleared until Save, and
               the review modal names it. */}
-          {trialRelay !== null ? null : (
+          {trialRelay !== null || signedIn ? null : (
           <fieldset disabled={values.smtpRemove} className="contents">
             <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
               <FormField
@@ -1464,6 +1492,8 @@ function WorkspaceFormLoader(): ReactNode {
     email.user ?? '',
     email.from ?? '',
     String(email.secure ?? ''),
+    email.signIn?.account ?? '',
+    email.signIn?.error ?? '',
     email.senders.map((sender) => `${sender.name}<${sender.address}>`).join(','),
     String(email.maxAttachmentBytes),
     email.publicOrigin ?? '',

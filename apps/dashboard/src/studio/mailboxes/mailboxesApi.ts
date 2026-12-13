@@ -25,7 +25,14 @@ export type MailboxFailureCode =
   | 'login-disabled'
   | 'auth'
   | 'no-inbox'
-  | 'dropped';
+  | 'dropped'
+  // Microsoft and Google.
+  | 'signed-out'
+  | 'app-refused'
+  | 'no-access'
+  | 'rate-limited'
+  | 'provider-error'
+  | 'unreachable';
 
 export type MailboxWay = 'imap' | 'microsoft' | 'google' | 'resend';
 export type MailboxWayReason = 'network-off' | 'trial-mode' | 'hosted-mode' | 'later';
@@ -39,8 +46,13 @@ export interface Mailbox {
   address: string;
   host: string;
   port: number;
+  /** Over IMAP the user name; with Microsoft or Google the account that signed in. */
   username: string;
   passwordSaved: true;
+  /** Microsoft: a shared mailbox, read with `username`'s sign-in. */
+  shared: boolean;
+  /** When the provider ends the sign-in by itself (Google, an app in testing); null when it did not say. */
+  signInEndsAt: number | null;
   /** The app that reads it; null: none, and its mail stays in the mailbox. */
   reader: string | null;
   health: MailboxHealth;
@@ -75,6 +87,45 @@ export interface MailboxesList {
   /** Whether this server sends mail, which "Send a test" needs. */
   sending: boolean;
   readers: MailboxReader[];
+  /** The owner's apps at Microsoft and Google. Never a secret. */
+  apps: MailboxAppView[];
+  /** The address to register at the providers, and per provider why it cannot work. */
+  callback: { uri: string | null; problems: Record<MailboxProvider, CallbackProblem | null> };
+}
+
+export type MailboxProvider = 'microsoft' | 'google';
+export type CallbackProblem = 'not-set' | 'not-https' | 'raw-ip' | 'local-name';
+
+export interface MailboxAppView {
+  provider: MailboxProvider;
+  saved: boolean;
+  clientId: string | null;
+  audience: 'work' | 'personal' | 'any' | null;
+  tenant: string | null;
+  /** True once saved: a secret is kept, and never shown again. */
+  secretSaved: boolean;
+  updatedAt: number | null;
+}
+
+export type SignInOutcome =
+  | 'connected'
+  | 'signed-in-again'
+  | 'other-account'
+  | 'another-account'
+  | 'no-access'
+  | 'missing-permission'
+  | 'declined'
+  | 'app-refused'
+  | 'already-connected'
+  | 'expired'
+  | 'failed';
+
+export interface SignInStatus {
+  state: 'waiting' | 'ended';
+  outcome: SignInOutcome | null;
+  signedInAs: string | null;
+  mailboxId: string | null;
+  signInEndsAt: number | null;
 }
 
 export interface MailboxFailure {
@@ -159,4 +210,22 @@ export async function testMailbox(id: string): Promise<Mailbox> {
 
 export async function removeMailbox(id: string): Promise<void> {
   await api.delete(one(id));
+}
+
+/** Saves the owner's app. The secret is sent only when typed, and never comes back. */
+export async function saveMailboxApp(provider: MailboxProvider, body: { clientId: string; clientSecret?: string; audience?: 'work' | 'personal'; tenant?: string | null }): Promise<MailboxAppView> {
+  return (await api.put<{ data: MailboxAppView }>(`/api/v1/mailboxes/apps/${provider}`, body)).data;
+}
+
+/** Starts a sign-in: the provider's page to open. */
+export async function startMailboxSignIn(body: { provider: MailboxProvider; address?: string; shared?: boolean; mailboxId?: string }): Promise<{ id: string; authorizeUrl: string }> {
+  return (await api.post<{ data: { id: string; authorizeUrl: string } }>('/api/v1/mailboxes/sign-in', body)).data;
+}
+
+export async function mailboxSignInStatus(id: string): Promise<SignInStatus> {
+  return (await api.get<{ data: SignInStatus }>(`/api/v1/mailboxes/sign-in/${encodeURIComponent(id)}`)).data;
+}
+
+export async function mailboxDay(id: string): Promise<MailboxDay> {
+  return (await api.get<{ data: MailboxDay }>(one(id))).data;
 }

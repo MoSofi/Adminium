@@ -53,6 +53,7 @@ const EVENT_LABELS: Record<string, { key: string; en: string }> = {
   'forms.limit': { key: 'notifications.event.formsLimit', en: 'A form hit its limit' },
   'translations.filled': { key: 'notifications.event.translationsFilled', en: 'A fill with AI ended' },
   'mail.mailbox': { key: 'notifications.event.mailMailbox', en: 'A mailbox stopped receiving mail' },
+  'mail.sending': { key: 'notifications.event.mailSending', en: 'Mail stopped going out through a sign-in' },
 };
 
 export function eventLabel(eventKey: string): string {

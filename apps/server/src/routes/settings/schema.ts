@@ -320,6 +320,22 @@ export const settingsEmailView = z.object({
    */
   locks: z.object({ publicOrigin: settingLockSchema, smtp: settingLockSchema }),
   /**
+   * Mail goes out through a Microsoft or Google sign-in instead of an SMTP
+   * password: who signed in, when the provider ends it by itself, and why it
+   * stopped, if it did. Null when mail goes out with a password, or not at all.
+   */
+  signIn: z
+    .object({
+      provider: z.enum(['microsoft', 'google']),
+      account: z.string(),
+      signInEndsAt: z.number().int().nullable(),
+      error: z.enum(['signed-out', 'app-refused', 'no-access']).nullable(),
+      errorAt: z.number().int().nullable(),
+    })
+    .nullable(),
+  /** The providers whose app is saved under Settings → Mailboxes: a sign-in to send goes through the same app. */
+  signInApps: z.array(z.enum(['microsoft', 'google'])),
+  /**
    * On a trial: the operator's mail relay as this card shows it in place of
    * the mail server fields (`email/trial-relay.ts`). On another server whose
    * operator set a mail server (`ADMINIUM_OPERATOR_SMTP_URL`), that server

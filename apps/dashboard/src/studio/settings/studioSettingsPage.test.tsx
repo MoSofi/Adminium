@@ -116,6 +116,8 @@ let publicApi = { enabled: true, registered: true, origins: ['https://shop.examp
 let marketing: MarketingSettings = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
 /** What `GET /legal/needs` answers: the installs that still need a legal text. */
 let legalNeeds: LegalNeeds[] = [];
+/** How a sign-in to send mail answers: started, refused for want of an app, or ended. */
+let emailSignIn: { start: 'ok' | 'no-app'; outcome: string | null } = { start: 'ok', outcome: 'connected' };
 
 function stubFetch(
   roles: string[],
@@ -158,6 +160,13 @@ function stubFetch(
     if (url === '/api/v1/settings/security' && method === 'PUT') {
       // The route is a full-object write, so the reply is the body.
       return Promise.resolve(jsonResponse(200, { data: body }));
+    }
+    if (url === '/api/v1/settings/email/sign-in' && method === 'POST') {
+      if (emailSignIn.start === 'no-app') return Promise.resolve(jsonResponse(409, { error: { code: 'CONFLICT', message: 'Save the app’s details first.', details: { reason: 'no-app' } } }));
+      return Promise.resolve(jsonResponse(200, { data: { id: 'mbs_1', authorizeUrl: 'https://login.example/authorize?state=x' } }));
+    }
+    if (url === '/api/v1/settings/email/sign-in/mbs_1' && method === 'GET') {
+      return Promise.resolve(jsonResponse(200, { data: { state: emailSignIn.outcome === null ? 'waiting' : 'ended', outcome: emailSignIn.outcome, signedInAs: 'mail@acme.io', mailboxId: null, signInEndsAt: null } }));
     }
     if (url === '/api/v1/settings/email' && method === 'GET') {
       return Promise.resolve(jsonResponse(200, { data: email }));
@@ -286,6 +295,7 @@ afterEach(() => {
   publicApi = { enabled: true, registered: true, origins: ['https://shop.example.com'], docsEnabled: false };
   marketing = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
   legalNeeds = [];
+  emailSignIn = { start: 'ok', outcome: 'connected' };
 });
 
 describe('StudioSettingsPage', () => {
@@ -450,6 +460,61 @@ describe('StudioSettingsPage', () => {
       expect(screen.getByRole('link', { name: /How to prepare/ }).getAttribute('href')).toContain(
         'guides/email#sending-through-microsoft-365',
       );
+    });
+
+    it('points the Microsoft 365 warning to signing in with Microsoft, which sends without a password', async () => {
+      const user = userEvent.setup();
+      const opened = vi.fn();
+      vi.stubGlobal('open', opened);
+      const { calls } = await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({
+        configured: true,
+        host: 'smtp.office365.com',
+        port: 587,
+        user: 'mail@acme.io',
+        from: 'mail@acme.io',
+        secure: false,
+        signIn: null,
+        signInApps: ['microsoft'],
+      }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      expect(screen.getByText(/Sign in with Microsoft to keep sending/)).toBeDefined();
+      expect(screen.getByText('You already registered a Microsoft app for your mailboxes. Sending can use the same one.')).toBeDefined();
+      await user.click(screen.getByRole('button', { name: 'Sign in with Microsoft' }));
+      expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v1/settings/email/sign-in')?.body).toEqual({ provider: 'microsoft', address: 'mail@acme.io' });
+      expect(opened).toHaveBeenCalledWith('https://login.example/authorize?state=x', '_blank', 'noopener,noreferrer');
+      expect(await screen.findByText('Signed in. Mail now goes out as mail@acme.io.', undefined, { timeout: 5000 })).toBeDefined();
+    });
+
+    it('says why a sign-in to send cannot start, and where to fix it', async () => {
+      const user = userEvent.setup();
+      emailSignIn = { start: 'no-app', outcome: null };
+      await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({ signIn: null, signInApps: [] }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+      expect(await screen.findByText(/Register your Google app under Mailboxes first/)).toBeDefined();
+    });
+
+    it('shows mail going out through a sign-in in place of the password fields, and a password instead on request', async () => {
+      const user = userEvent.setup();
+      await renderPage(['super-admin'], undefined, undefined, undefined, makeEmail({
+        configured: true,
+        host: 'graph.microsoft.com',
+        port: 443,
+        user: 'mail@acme.io',
+        from: 'Acme <mail@acme.io>',
+        secure: true,
+        signIn: { provider: 'microsoft', account: 'mail@acme.io', signInEndsAt: null, error: 'signed-out', errorAt: 1 },
+        signInApps: ['microsoft'],
+      }));
+      await screen.findByRole('heading', { name: 'Email (SMTP)' });
+      expect(screen.getByText('Mail goes out as mail@acme.io, signed in with Microsoft')).toBeDefined();
+      expect(screen.getByText('Mail from this server is not going out')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Sign in again' })).toBeDefined();
+      expect(screen.queryByLabelText('SMTP host')).toBeNull();
+      expect(screen.queryByText('Microsoft 365 is changing password sign-in for mail')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Use a mail server and password instead' }));
+      expect((screen.getByLabelText('SMTP host') as HTMLInputElement).value).toBe('');
+      expect(screen.queryByText(/Mail goes out as/)).toBeNull();
     });
 
     it('does not warn a server on another mail host', async () => {

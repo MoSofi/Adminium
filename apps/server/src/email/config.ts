@@ -150,6 +150,20 @@ export function configureSmtpNetwork(network: SmtpNetwork | null): void {
   smtpNetwork = network ?? { strict: false };
 }
 
+/** Per meta database: a test process builds many servers, each with its own. */
+const mailSignIns = new WeakMap<MetaDb, () => Promise<NonNullable<SmtpConfig['signIn']> | null>>();
+
+/** From `compose.ts`: where the sign-in to send mail is kept (`mailbox/send-grant.ts`). Null: none. */
+export function configureMailSignIn(meta: MetaDb, source: (() => Promise<NonNullable<SmtpConfig['signIn']> | null>) | null): void {
+  if (source === null) mailSignIns.delete(meta);
+  else mailSignIns.set(meta, source);
+}
+
+/** Said when mail is set to go out through a sign-in this process cannot reach. */
+function signInGone(account: string): NonNullable<SmtpConfig['signIn']>['send'] {
+  return () => Promise.reject(new Error(`Mail is set to go out as ${account} through a sign-in that is gone. Sign in again under Settings → Email.`));
+}
+
 /**
  * {@link assertSmtpHostAllowed}, then, under a strict network, the address the
  * host is to be dialled at: every address its name gives checked, and this
@@ -191,6 +205,14 @@ export async function resolveSmtpConfig(meta: MetaDb, key: Uint8Array): Promise<
   const stored = await settingsRepo(meta).get('email.smtp');
   // No mail server of its own: the operator's (`ADMINIUM_OPERATOR_SMTP_URL`), when there is one. Its own always wins.
   if (stored === null) return operatorRelaySmtp();
+
+  // Through a Microsoft or Google sign-in: the provider's API, never a host the row names.
+  if (stored.signIn !== undefined) {
+    const source = mailSignIns.get(meta);
+    const sender = source === undefined ? null : await source();
+    const signIn = sender ?? { provider: stored.signIn, account: stored.user, send: signInGone(stored.user) };
+    return { host: stored.host, port: stored.port, user: stored.user, pass: '', from: stored.from, secure: true, signIn };
+  }
 
   // Re-guard: this row can also arrive from a config-bundle import or an archive
   // restore, which never passed through the settings route's validation. Asked
@@ -274,6 +296,7 @@ export function mailOptionsOf(msg: OutboundEmail, defaultFrom: string) {
  * subcommand, the desktop shell, the majority of test suites — never loads it.
  */
 export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
+  if (cfg.signIn !== undefined) return signInTransport(cfg, cfg.signIn);
   assertSmtpHostAllowed(cfg.host);
 
   return {
@@ -320,6 +343,25 @@ export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
       } finally {
         transporter.close();
       }
+    },
+  };
+}
+
+/**
+ * Mail through a Microsoft or Google sign-in: nodemailer builds the message
+ * exactly as it would for SMTP (headers, DKIM signature, attachments,
+ * invitation), and the provider's API is handed its bytes. Its acceptance is
+ * the reply line. No retry here either.
+ */
+function signInTransport(cfg: SmtpConfig, signIn: NonNullable<SmtpConfig['signIn']>): EmailTransport {
+  return {
+    async send(msg: OutboundEmail): Promise<EmailSendResult> {
+      const { createTransport } = await import('nodemailer');
+      const builder = createTransport({ streamTransport: true, buffer: true, newline: 'windows', disableFileAccess: true, disableUrlAccess: true });
+      const built = await builder.sendMail(mailOptionsOf(msg, cfg.from));
+      const mime = Buffer.isBuffer(built.message) ? built.message : Buffer.from(String(built.message));
+      const answer = await signIn.send(mime);
+      return { ...answer, ...(typeof built.messageId === 'string' ? { messageId: built.messageId } : {}) };
     },
   };
 }
