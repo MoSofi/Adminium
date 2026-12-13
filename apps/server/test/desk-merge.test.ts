@@ -343,6 +343,29 @@ for (const [dialect, available] of LEGS) {
       expect(said(await post('ana', `tickets/${String(chat)}/confirm-ask`))).toBe('409 DESK_ADDRESS_CONFIRMED');
     });
 
+    it('a ticket marked as spam is merged, split, followed up, asked or undone by nobody', async () => {
+      const spam = await ticket({ spam_at: time(Date.now()) });
+      const open = await ticket();
+      const closed = await ticket({ state: 'closed', spam_at: time(Date.now()) });
+      const [first] = await on('ticket_messages', spam);
+      for (const [path, body] of [
+        [`tickets/${String(spam)}/merge`, { into: String(open) }],
+        [`tickets/${String(open)}/merge`, { into: String(spam) }],
+        [`tickets/${String(spam)}/split`, { messages: [String(first!['id'])] }],
+        [`tickets/${String(closed)}/follow-up`, {}],
+        [`tickets/${String(spam)}/confirm-ask`, {}],
+      ] as const) {
+        expect(said(await post('lou', path, body)), path).toBe('409 DESK_TICKET_SPAM');
+      }
+      // Merged first, then marked: the undo waits until it is let back in.
+      const source = await ticket();
+      expect(said(await post('lou', `tickets/${String(source)}/merge`, { into: String(open) }))).toBe('ok');
+      await db.updateTable(real('tickets') as never).set({ spam_at: time(Date.now()) } as never).where('id' as never, '=', open as never).execute();
+      expect(said(await post('lou', `tickets/${String(source)}/unmerge`))).toBe('409 DESK_TICKET_SPAM');
+      await db.updateTable(real('tickets') as never).set({ spam_at: null } as never).where('id' as never, '=', open as never).execute();
+      expect(said(await post('lou', `tickets/${String(source)}/unmerge`))).toBe('ok');
+    });
+
     it('an undo runs each stopped round on in a new one, from the minutes it had; a stopped round keeps its result', async () => {
       const source = await ticket({}, Date.now() - 45 * MIN);
       const into = await ticket();
