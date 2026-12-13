@@ -1272,7 +1272,20 @@ export default {
     "suppressedBody": "It was not sent: the address is on the do-not-email list. The ticket is open again. Check the address with the customer another way.",
     "bouncedBody": "The customer's mail server sent it back. The ticket is open again. Check the address, or reach them another way.",
     "failedBody": "It could not be sent. The ticket is open again, and Retry sends the same reply.",
-    "hardBouncedBody": "It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way."
+    "hardBouncedBody": "It was not sent: earlier mail to this address bounced for good. The ticket is open again. Check the address with the customer another way.",
+    "replyName": "Help desk reply",
+    "replySubject": "Re: {subject} [{code}]",
+    "replyPreheader": "{business} answered your request {code}.",
+    "replyAbove": "Please type your reply above this line",
+    "receivedName": "Help desk: request received",
+    "receivedSubject": "We received your request [{code}]",
+    "receivedPreheader": "{business} received your request {code}.",
+    "receivedHeading": "We received your request",
+    "receivedBody": "Thank you for writing to {business}. Your request has the number {code}, and we will answer it as soon as we can. To add something, reply to this e-mail.",
+    "receivedStored": "We received your request and will answer it as soon as we can.",
+    "heldTitle": "A mail is waiting for a person",
+    "heldOnTitle": "A mail on {code} is waiting for a person",
+    "heldBody": "It was held before it reached a ticket. Open held mail to read it, then release it or block it."
   },
   "deskMail": {
     "confirm": {

@@ -46,6 +46,8 @@ export interface DeskDoorRows {
   byId(name: DeskTableName, id: string): Promise<Row | null>;
   /** Rows where each column equals its value, in key order, at most `limit`. */
   where(name: DeskTableName, equal: Row, limit?: number): Promise<Row[]>;
+  /** Rows taken off where each column equals its value (a tag off a ticket); nothing when a value can name no row. */
+  remove(name: DeskTableName, equal: Row): Promise<void>;
   /** A value bound for one column, as an insert or an update writes it. */
   bound(name: DeskTableName, column: string, value: unknown): unknown;
   /** An instant bound for one column. */
@@ -122,6 +124,19 @@ export function deskDoorRows(place: DeskDoorPlace): DeskDoorRows {
         query = value === null ? query.where(ref(column), 'is', null) : query.where(ref(column), '=', key as never);
       }
       return (await query.orderBy(ref('id')).limit(limit).execute()) as Row[];
+    },
+    async remove(name, equal) {
+      const of = table(name);
+      // Never a whole table: a statement with nothing to match takes nothing.
+      if (Object.keys(equal).length === 0) return;
+      let query = db.deleteFrom(of.id as never);
+      for (const [column, value] of Object.entries(equal)) {
+        if (!of.columns.has(column)) return;
+        const key = keyFor(of, column, value);
+        if (key === undefined || key === null) return;
+        query = query.where(ref(column), '=', key as never);
+      }
+      await query.execute();
     },
     bound: (name, column, value) => bound(table(name), column, value),
     instant: (name, column, at) => (at === null ? null : bound(table(name), column, new Date(at).toISOString())),

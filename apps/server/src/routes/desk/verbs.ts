@@ -314,15 +314,15 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
         const { target, actor, reaches } = await releaser(request, request.params);
         if (request.body.ticket !== null && !(await reaches(request.body.ticket))) throw new NotFoundError('Ticket not found.');
         const own = await deps.staff.agentOf(target, actor.userId);
-        const released = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm }, now());
+        const released = await deps.held.release(target, { ...actor, authorId: own === null ? null : String(own['id']) }, request.params.held, { as: request.body.as, ticketId: request.body.ticket, confirm: request.body.confirm }, reaches, now());
         await auditVerb(request, target, 'desk.held.release', released.ticketId, { held: request.params.held, as: released.as });
         return { data: released };
       },
     );
 
     app.post('/desk/:connectionId/:table/held/:held/block', { ...verb, schema: { params: deskParams.extend({ held: key }), response: { 200: okReply } } }, async (request) => {
-      const { target, actor } = await releaser(request, request.params);
-      await deps.held.block(target, actor, request.params.held, now());
+      const { target, actor, reaches } = await releaser(request, request.params);
+      await deps.held.block(target, actor, request.params.held, reaches, now());
       await auditVerb(request, target, 'desk.held.block', null, { held: request.params.held });
       return { data: { blocked: true } };
     });

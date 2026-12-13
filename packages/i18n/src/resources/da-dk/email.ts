@@ -1272,7 +1272,20 @@ export default {
     "suppressedBody": "Det blev ikke sendt: Adressen står på listen over adresser, der ikke må mailes til. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
     "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
     "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar.",
-    "hardBouncedBody": "Det blev ikke sendt: Tidligere mail til denne adresse kom endegyldigt retur. Sagen er åben igen. Tjek adressen med kunden på en anden måde."
+    "hardBouncedBody": "Det blev ikke sendt: Tidligere mail til denne adresse kom endegyldigt retur. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
+    "replyName": "Svar fra helpdesk",
+    "replySubject": "Sv: {subject} [{code}]",
+    "replyPreheader": "{business} har svaret på din henvendelse {code}.",
+    "replyAbove": "Skriv venligst dit svar over denne linje",
+    "receivedName": "Helpdesk: henvendelse modtaget",
+    "receivedSubject": "Vi har modtaget din henvendelse [{code}]",
+    "receivedPreheader": "{business} har modtaget din henvendelse {code}.",
+    "receivedHeading": "Vi har modtaget din henvendelse",
+    "receivedBody": "Tak, fordi du skrev til {business}. Din henvendelse har nummeret {code}, og vi svarer så hurtigt, vi kan. Svar på denne e-mail, hvis du vil tilføje noget.",
+    "receivedStored": "Vi har modtaget din henvendelse og svarer så hurtigt, vi kan.",
+    "heldTitle": "En mail venter på en person",
+    "heldOnTitle": "En mail om {code} venter på en person",
+    "heldBody": "Den blev holdt tilbage, før den nåede en sag. Åbn tilbageholdte mails for at læse den, og frigiv eller bloker den."
   },
   "deskMail": {
     "confirm": {

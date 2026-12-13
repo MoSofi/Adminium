@@ -1716,7 +1716,8 @@ export default {
       "translationsFilled": "Vyplnění pomocí AI skončilo",
       "mailMailbox": "Schránka přestala přijímat poštu",
       "mailSending": "Pošta přestala odcházet přes přihlášení",
-      "deskReplyUndelivered": "Odpověď se k zákazníkovi nedostala"
+      "deskReplyUndelivered": "Odpověď se k zákazníkovi nedostala",
+      "deskMailHeld": "Na podpoře je zadržený e-mail"
     }
   },
   "theme": {

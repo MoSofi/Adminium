@@ -1716,7 +1716,8 @@ export default {
       "translationsFilled": "Eine Füllung mit KI ist beendet",
       "mailMailbox": "Ein Postfach empfängt keine E-Mails mehr",
       "mailSending": "E-Mails gehen nicht mehr über eine Anmeldung hinaus",
-      "deskReplyUndelivered": "Eine Antwort hat den Kunden nicht erreicht"
+      "deskReplyUndelivered": "Eine Antwort hat den Kunden nicht erreicht",
+      "deskMailHeld": "Eine E-Mail wurde am Helpdesk angehalten"
     }
   },
   "theme": {

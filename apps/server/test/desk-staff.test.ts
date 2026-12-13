@@ -16,6 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
 import { deskDoorRows } from '../src/desk/door-rows.js';
+import { createDeskHeld } from '../src/desk/held.js';
 import { createDeskIntake } from '../src/desk/intake.js';
 import { createDeskMailSend } from '../src/desk/mail/send.js';
 import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
@@ -303,6 +304,11 @@ for (const [dialect, available] of LEGS) {
       expect(joined.as).toBe('message');
       expect(await one('ticket_messages', joined.messageId)).toMatchObject({ side: 'customer', body: 'It is my kettle too.' });
       expect(Number((await one('tickets', id))['thread_version'])).toBe(2);
+      // A held mail on a ticket out of the person's reach is not there for them, to release or to block.
+      const blind = createDeskHeld({ meta: s.meta, intake: () => ({ release: () => Promise.reject(new Error('never reached')) }) });
+      const away = async (): Promise<boolean> => false;
+      await expect(blind.release(desk, { userId: s.ids['lou']!, canAssign: true, authorId: null }, String(gone), { as: null, ticketId: null, confirm: false }, away, Date.now())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(blind.block(desk, { userId: s.ids['lou']!, canAssign: true }, String(gone), away, Date.now())).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(said(await post('lou', `held/${String(gone)}/block`))).toBe('ok');
       expect(await one('held_mail', gone)).toMatchObject({ state: 'blocked', decided_by: s.ids['lou'] });
       const fresh = await insert('held_mail', { inbound_event: `ine_${String((serial += 1))}`, reason: 'unconfirmed', address: 'new@person.example', address_key: 'k'.repeat(64), subject: 'A question', body: 'Do you ship abroad?', received_at: time(Date.now()), state: 'held' });

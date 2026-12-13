@@ -86,15 +86,17 @@ export function createDeskHeld(deps: DeskHeldDeps) {
     return { lines, count: seen.length };
   }
 
-  async function heldRow(target: DeskPlace, heldId: string): Promise<Row> {
+  /** A held mail still to decide; one on a ticket out of the person's reach answers exactly as one that is not there. */
+  async function heldRow(target: DeskPlace, heldId: string, reaches: (ticketId: string) => Promise<boolean>): Promise<Row> {
     const row = await deskDoorRows(placeOf(target)).byId('held', heldId);
-    if (row === null) throw new NotFoundError('That held mail is not there.');
+    const ticket = row === null ? null : textOf(row['ticket_id']);
+    if (row === null || (ticket !== null && !(await reaches(ticket)))) throw new NotFoundError('That held mail is not there.');
     if (row['state'] !== 'held') throw new DeskHeldDecidedError(String(row['state']));
     return row;
   }
 
-  async function release(target: DeskPlace, actor: DeskActor & { authorId: string | null }, heldId: string, input: { as: DeskReleaseAs | null; ticketId: string | null; confirm: boolean }, at: number): Promise<DeskReleased & { as: DeskReleaseAs }> {
-    const row = await heldRow(target, heldId);
+  async function release(target: DeskPlace, actor: DeskActor & { authorId: string | null }, heldId: string, input: { as: DeskReleaseAs | null; ticketId: string | null; confirm: boolean }, reaches: (ticketId: string) => Promise<boolean>, at: number): Promise<DeskReleased & { as: DeskReleaseAs }> {
+    const row = await heldRow(target, heldId, reaches);
     const different = row['reason'] === 'different-sender' || row['reason'] === 'from-cc';
     // Another sender's words become a note by default: on the customer's thread only when the person says they are the customer's.
     const as: DeskReleaseAs = input.as ?? (textOf(row['ticket_id']) === null && input.ticketId === null ? 'new' : different ? 'note' : 'message');
@@ -103,8 +105,8 @@ export function createDeskHeld(deps: DeskHeldDeps) {
     return { ...released, as };
   }
 
-  async function block(target: DeskPlace, actor: DeskActor, heldId: string, at: number): Promise<void> {
-    const row = await heldRow(target, heldId);
+  async function block(target: DeskPlace, actor: DeskActor, heldId: string, reaches: (ticketId: string) => Promise<boolean>, at: number): Promise<void> {
+    const row = await heldRow(target, heldId, reaches);
     const ticketId = textOf(row['ticket_id']);
     const lock = ticketId !== null ? ticketLock(target.connectionId, ticketId) : senderLock(target.connectionId, textOf(row['address_key']) ?? String(row['inbound_event']));
     await withNamedLocks(target, [lock], async (db) => {

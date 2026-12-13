@@ -127,13 +127,6 @@ async function agentOf(rows: DeskDoorRows, userId: string): Promise<Row | null> 
   return (await rows.where('agents', { user_id: userId }, 1))[0] ?? null;
 }
 
-/** Rows taken off: only the door removes a row of a kept table. */
-async function remove(rows: DeskDoorRows, db: DeskDoorPlace['db'], name: DeskTableName, equal: Row): Promise<void> {
-  let query = db.deleteFrom(rows.table(name).id as never);
-  for (const [column, value] of Object.entries(equal)) query = query.where(db.dynamic.ref(column), '=', rows.bound(name, column, value) as never);
-  await query.execute();
-}
-
 export interface DeskReplyInput {
   body: string;
   /** The thread version the reply was written against. */
@@ -407,7 +400,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       }
       for (const tag of new Set(input.remove)) {
         if ((await rows.where('ticketTags', { ticket_id: ticketId, tag_id: tag }, 1)).length === 0) continue;
-        await remove(rows, place.db, 'ticketTags', { ticket_id: ticketId, tag_id: tag });
+        await rows.remove('ticketTags', { ticket_id: ticketId, tag_id: tag });
         removed.push(tag);
       }
       if (added.length + removed.length > 0) {
