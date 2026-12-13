@@ -148,3 +148,63 @@ describe('the help search', () => {
     expect(calls.map((call) => { const u = new URL(call.url); return u.pathname + u.search; })).toEqual(['/api/v1/public/desk/help/search?q=door+bell&language=de-DE', '/api/v1/public/desk/help/popular']);
   });
 });
+
+describe('the customer’s files, the confirm that opens, and the product', () => {
+  const file = (bytes: string, disposition: string) => new Response(bytes, { status: 200, headers: { 'content-disposition': disposition } });
+
+  it('sends a file as the body with its name, and names the ids in the form and the reply', async () => {
+    const { c, calls } = client((url) =>
+      url.includes('/desk/files') ? { data: { id: 'up1', name: 'receipt.pdf', size: 4, kind: 'pdf' } } : url.endsWith('/reply') ? { data: { code: 'HH-3506', followsUp: null, created: false } } : { data: { code: 'HH-3507', created: true, waitsForConfirm: false } },
+    );
+    const sent = await c.desk.uploadFile(new Blob(['%PDF'], { type: 'application/pdf' }), { name: 'receipt.pdf' });
+    expect(sent).toEqual({ id: 'up1', name: 'receipt.pdf', size: 4, kind: 'pdf' });
+    expect(new URL(calls[0]!.url).pathname + new URL(calls[0]!.url).search).toBe('/api/v1/public/desk/files?name=receipt.pdf');
+    expect(calls[0]!.init?.method).toBe('POST');
+    expect(calls[0]!.init?.body).toBeInstanceOf(Blob);
+    expect((calls[0]!.init?.headers as Record<string, string>)['content-type']).toBe('application/pdf');
+    await c.desk.send({ subject: 'Broken', body: 'It broke', name: 'Ada', email: 'ada@example.com', files: ['up1'], retryKey: 'r'.repeat(20) });
+    expect(body(calls[1]!.init)['files']).toEqual(['up1']);
+    await c.desk.reply('HH-3506', { body: 'Here it is', retryKey: 'k'.repeat(20), files: ['up1'] });
+    expect(body(calls[2]!.init)).toEqual({ body: 'Here it is', retryKey: 'k'.repeat(20), files: ['up1'] });
+  });
+
+  it('answers a form refused for its files as an ordinary outcome', async () => {
+    const { c } = client(() => err(400, 'PUBLIC_WRITE_REFUSED', { reason: 'files' }));
+    expect(await c.desk.send({ subject: 'S', body: 'B', name: 'A', email: 'a@example.com', files: ['gone'], retryKey: 'r'.repeat(20) })).toEqual({ ok: false, reason: 'files' });
+  });
+
+  it('opens the request a confirm press proved, and says when nothing opens or the link ended', async () => {
+    const opened = { code: 'HH-3506', key: 'ticket', session: 's'.repeat(43), expiresAt: 1_800_000 };
+    let answer: () => unknown = () => ({ data: { confirmed: true, request: opened } });
+    const { c } = client(() => answer());
+    expect(await c.desk.confirmAndOpen('t'.repeat(43))).toEqual({ request: opened });
+    answer = () => ({ data: { confirmed: true } });
+    expect(await c.desk.confirmAndOpen('t'.repeat(43))).toEqual({ request: null });
+    expect(await c.desk.confirm('t'.repeat(43))).toBe(true);
+    answer = () => err(410, 'LINK_EXPIRED');
+    expect(await c.desk.confirmAndOpen('t'.repeat(43))).toBeNull();
+    expect(await c.desk.confirm('t'.repeat(43))).toBe(false);
+  });
+
+  it('downloads a thread’s file and a help article’s file with the key, as blobs with their names', async () => {
+    const { c, calls } = client((url) => (url.includes('/help/files/') ? file('manual', "inline; filename*=UTF-8''Manual%20v2.pdf") : file('img', "attachment; filename*=UTF-8''photo.png")));
+    const thread = await c.desk.file('HH 35/06', 'f1');
+    expect(thread.filename).toBe('photo.png');
+    expect(thread.inline).toBe(false);
+    expect(await thread.blob.text()).toBe('img');
+    const help = await c.desk.helpFile('a9');
+    expect(help).toMatchObject({ filename: 'Manual v2.pdf', inline: true });
+    expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/api/v1/public/desk/requests/HH%2035%2F06/files/f1', '/api/v1/public/desk/help/files/a9']);
+    expect((calls[0]!.init?.headers as Record<string, string>)['authorization']).toBe('Bearer adm_pub_x');
+  });
+
+  it('refuses a file the request doesn’t show as the server says', async () => {
+    const { c } = client(() => err(404, 'PUBLIC_REF_NOT_FOUND'));
+    await expect(c.desk.file('HH-3506', 'nope')).rejects.toMatchObject({ code: 'PUBLIC_REF_NOT_FOUND', status: 404 });
+  });
+
+  it('reads the product a request is about', async () => {
+    const { c } = client(() => ({ data: [{ ...LINE, productId: 'p7' }] }));
+    expect((await c.desk.requests())[0]?.productId).toBe('p7');
+  });
+});
