@@ -12893,7 +12893,8 @@
                               "release",
                               "macros",
                               "reports",
-                              "settings"
+                              "settings",
+                              "privacy"
                             ]
                           },
                           "additionalProperties": {
@@ -12905,7 +12906,8 @@
                             "release",
                             "macros",
                             "reports",
-                            "settings"
+                            "settings",
+                            "privacy"
                           ]
                         }
                       },
@@ -12913,6 +12915,365 @@
                         "agent",
                         "teams",
                         "rights"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desk/{connectionId}/{table}/customers": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "number"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "address": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastContactAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "open": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "address",
+                              "lastContactAt",
+                              "open"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "lines"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desk/{connectionId}/{table}/customers/{id}/export-notes": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "author": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "createdAt",
+                          "author",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/desk/{connectionId}/{table}/customers/{id}/export-facts": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "path",
+            "name": "table",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "addresses": {
+                          "type": "number"
+                        },
+                        "requests": {
+                          "type": "number"
+                        },
+                        "messages": {
+                          "type": "number"
+                        },
+                        "files": {
+                          "type": "number"
+                        },
+                        "ratings": {
+                          "type": "number"
+                        },
+                        "asked": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "receivedAt": {
+                                  "type": "string"
+                                },
+                                "dueAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "receivedAt",
+                                "dueAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "addresses",
+                        "requests",
+                        "messages",
+                        "files",
+                        "ratings",
+                        "asked"
                       ],
                       "additionalProperties": false
                     }
@@ -165919,6 +166280,36 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 320
+                  },
+                  "withhold": {
+                    "maxItems": 2000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "table": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "table",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -166265,7 +166656,8 @@
                                   "reviews",
                                   "text-records",
                                   "surface-invites",
-                                  "received-mail"
+                                  "received-mail",
+                                  "desk"
                                 ]
                               },
                               "count": {
@@ -166398,6 +166790,90 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "desk": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tickets": {
+                                  "type": "number"
+                                },
+                                "agentReplies": {
+                                  "type": "number"
+                                },
+                                "notesToCheck": {
+                                  "type": "number"
+                                },
+                                "openTickets": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "items": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "enum": [
+                                      "addresses",
+                                      "files",
+                                      "subjects",
+                                      "customerMessages",
+                                      "chatLines",
+                                      "cc",
+                                      "held",
+                                      "ratingComments"
+                                    ]
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number"
+                                  },
+                                  "required": [
+                                    "addresses",
+                                    "files",
+                                    "subjects",
+                                    "customerMessages",
+                                    "chatLines",
+                                    "cc",
+                                    "held",
+                                    "ratingComments"
+                                  ]
+                                },
+                                "mailboxCopies": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mailbox": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "mailbox",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tickets",
+                                "agentReplies",
+                                "notesToCheck",
+                                "openTickets",
+                                "items",
+                                "mailboxCopies"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -166585,7 +167061,8 @@
                                   "reviews",
                                   "text-records",
                                   "surface-invites",
-                                  "received-mail"
+                                  "received-mail",
+                                  "desk"
                                 ]
                               },
                               "count": {
@@ -166718,6 +167195,90 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "desk": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tickets": {
+                                  "type": "number"
+                                },
+                                "agentReplies": {
+                                  "type": "number"
+                                },
+                                "notesToCheck": {
+                                  "type": "number"
+                                },
+                                "openTickets": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "items": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "enum": [
+                                      "addresses",
+                                      "files",
+                                      "subjects",
+                                      "customerMessages",
+                                      "chatLines",
+                                      "cc",
+                                      "held",
+                                      "ratingComments"
+                                    ]
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number"
+                                  },
+                                  "required": [
+                                    "addresses",
+                                    "files",
+                                    "subjects",
+                                    "customerMessages",
+                                    "chatLines",
+                                    "cc",
+                                    "held",
+                                    "ratingComments"
+                                  ]
+                                },
+                                "mailboxCopies": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mailbox": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "mailbox",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tickets",
+                                "agentReplies",
+                                "notesToCheck",
+                                "openTickets",
+                                "items",
+                                "mailboxCopies"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -167085,7 +167646,8 @@
                                   "reviews",
                                   "text-records",
                                   "surface-invites",
-                                  "received-mail"
+                                  "received-mail",
+                                  "desk"
                                 ]
                               },
                               "count": {
@@ -167218,6 +167780,90 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "desk": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "tickets": {
+                                  "type": "number"
+                                },
+                                "agentReplies": {
+                                  "type": "number"
+                                },
+                                "notesToCheck": {
+                                  "type": "number"
+                                },
+                                "openTickets": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "items": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "enum": [
+                                      "addresses",
+                                      "files",
+                                      "subjects",
+                                      "customerMessages",
+                                      "chatLines",
+                                      "cc",
+                                      "held",
+                                      "ratingComments"
+                                    ]
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number"
+                                  },
+                                  "required": [
+                                    "addresses",
+                                    "files",
+                                    "subjects",
+                                    "customerMessages",
+                                    "chatLines",
+                                    "cc",
+                                    "held",
+                                    "ratingComments"
+                                  ]
+                                },
+                                "mailboxCopies": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mailbox": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "mailbox",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tickets",
+                                "agentReplies",
+                                "notesToCheck",
+                                "openTickets",
+                                "items",
+                                "mailboxCopies"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "pseudonym": {
                           "type": "string"
