@@ -188,6 +188,7 @@ import {
   marketingSkipSentence,
   saidNoSentence,
   HARD_BOUNCED_SENTENCE,
+  STOP_LINK_UNREACHABLE_SENTENCE,
   STOPPED_FOR_PURPOSE_SENTENCE,
   type MarketingMail,
 } from '../email/marketing.js';
@@ -1849,6 +1850,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       surveyKeep = made.keep;
     }
     // A service mail sent for a purpose carries that purpose's stop link and the two list headers: never a column's value of that name.
+    // With no stop link (the mail door is not reachable) it is not sent, as a confirmation is not: every one carries a way to say no.
     delete vars[STOP_LINK_VARIABLE];
     let listHeaders: Record<string, string> | undefined;
     if (objection !== undefined) {
@@ -1858,10 +1860,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           deps.logger?.warn({ err: error, appKey: box.appKey }, 'a service mail\'s stop link could not be made');
           return null;
         });
-      if (stop !== null) {
-        vars[STOP_LINK_VARIABLE] = stop.url;
-        listHeaders = stop.headers;
-      }
+      if (stop === null) return { status: 'skipped', error: STOP_LINK_UNREACHABLE_SENTENCE };
+      vars[STOP_LINK_VARIABLE] = stop.url;
+      listHeaders = stop.headers;
     }
     // A review's link, made now and only for a kind that prints one (`review-link.ts`); never a column's value of that name.
     delete vars[REVIEW_LINK_VARIABLE];

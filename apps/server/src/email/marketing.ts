@@ -210,6 +210,13 @@ export function saidNoSentence(purpose: ConsentPurpose): string {
  */
 export const STOPPED_FOR_PURPOSE_SENTENCE = 'Not sent: on the do-not-email list';
 
+/**
+ * The sentence a service mail sent for a purpose writes when its stop link cannot be made (the mail door is not
+ * reachable: no public https address, network features off, the desktop app): it is skipped, as a confirmation
+ * is, rather than go with no way to say no.
+ */
+export const STOP_LINK_UNREACHABLE_SENTENCE = 'Not sent: not reachable, so it could carry no link to say no (it needs this server\'s public https address)';
+
 /** The sentence a service mail skipped for a proven hard bounce writes (the outbox's `error`, a desk reply's notice). */
 export const HARD_BOUNCED_SENTENCE = 'Not sent: mail to this address bounced for good';
 
