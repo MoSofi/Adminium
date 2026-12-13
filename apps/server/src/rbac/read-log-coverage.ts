@@ -184,4 +184,5 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'DELETE /api/v1/users/:id': readsNone('Counts the rows that name a person before a delete: no row is shown.'),
   'GET /api/v1/users/:id/rows': readsNone('Counts the rows that name a person: no row is shown.'),
   'POST /api/v1/users/:id/rows/hand-over': readsNone('Moves a staff column\'s value by key: no value of a logged row is answered.'),
+  'POST /api/v1/chat/:addOn/conversations/:id/ticket': readsNone('The desk makes a ticket from what the chat holds and answers its key, code and a count of lines: no value of another row.'),
 };

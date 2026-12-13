@@ -23,8 +23,10 @@
  * the e-mail into `email`. An entry with none of the question's columns is
  * the app's to fix: the question is kept as a conversation alone, and logged.
  *
- * When several apps open a table to the chat, the first by app and table
- * name takes it. No mail is ever sent to the address the visitor typed.
+ * When several apps open a table to the chat, the one the chat's settings
+ * name takes it ("Chats become tickets in"), else the first by app and table
+ * name; an app that keeps a support desk takes it as a ticket instead
+ * (`tickets.ts`). No mail is ever sent to the address the visitor typed.
  */
 import { formMarksRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -92,10 +94,10 @@ function columnFor(opened: FormsTable, names: readonly string[]): string | null 
   return names.find((name) => opened.resource.writable.has(name) && !opened.entry.decided.includes(name)) ?? null;
 }
 
-/** The table a chat's question becomes a row of: the first opened to it, by app and table. */
-export async function questionTable(scopes: FormsScopes, chat: Pick<LiveChat, 'connectionId' | 'addOn'>): Promise<FormsTable | null> {
+/** The table a chat's question becomes a row of: the first opened to it, by app and table; given `app`, that app's first. */
+export async function questionTable(scopes: FormsScopes, chat: Pick<LiveChat, 'connectionId' | 'addOn'>, app?: string | null): Promise<FormsTable | null> {
   const scope = await scopes.scopeFor(chat.connectionId, chat.addOn);
-  const first = [...scope.byRef.entries()].sort(([a], [b]) => a.localeCompare(b))[0];
+  const first = [...scope.byRef.entries()].sort(([a], [b]) => a.localeCompare(b)).find(([, opened]) => app === undefined || app === null || opened.appKey === app);
   return first?.[1] ?? null;
 }
 
@@ -112,8 +114,10 @@ export async function becomeRow(
   left: LeftQuestion,
   beside: (db: Kysely<SourceDatabase>, became: { table: string; key: string }) => Promise<void>,
   at: number,
+  /** The app the chat's settings send chats to; absent, the first. */
+  app?: string | null,
 ): Promise<BecomeOutcome> {
-  const opened = await questionTable(deps.scopes, chat);
+  const opened = await questionTable(deps.scopes, chat, app);
   if (opened === null) return { state: 'none' };
   const broken = (why: string): BecomeOutcome => {
     request.log.warn({ addOn: chat.addOn, app: opened.appKey, table: opened.ref, why }, 'chat door: the table opened to the chat cannot take a question; it is kept as a conversation alone');

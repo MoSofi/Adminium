@@ -346,6 +346,8 @@ export const DESK_WORDS = {
     ],
   },
   people: { state: ['kept', 'pending'] },
+  /** Who wrote a chat line: the visitor, a person on the staff, or the chat's automatic answers. */
+  chatLines: { side: ['visitor', 'agent', 'system'] },
   held: {
     reason: ['sender-check', 'not-verified', 'different-sender', 'from-cc', 'unconfirmed', 'closed-unverified', 'same-id-different-text', 'too-large'],
     state: ['held', 'released', 'blocked', 'allowed'],

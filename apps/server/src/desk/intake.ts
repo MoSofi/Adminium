@@ -20,6 +20,12 @@
  *               is picked holding the team's name; its first-reply and
  *               resolution clocks start
  *
+ * A chat's ticket ({@link DeskIntakeVerb.chat}) is made by a person from a
+ * website chat, or by a question left outside hours. Its name and address are
+ * only what a stranger typed: it is nobody's customer, out of every portal,
+ * and its clocks wait for the address to be confirmed. The chat's lines are
+ * never a public message: the caller copies them, staff-only, beside it.
+ *
  * A request whose address waits on a confirm press (a web form's guest) opens
  * a ticket that is no one's work yet: no clock runs and no person is
  * picked until the address is confirmed ({@link DeskIntakeVerb.confirmed}),
@@ -127,7 +133,29 @@ export interface DeskPortalReplied {
   created: boolean;
 }
 
+/** A ticket made from a website chat: by a person in it, or by a question left outside hours. */
+export interface DeskChatRequest {
+  subject: string;
+  /** The chat's first words from the visitor: the ticket's own `body`, never a public message. */
+  body: string | null;
+  /** What the visitor typed: never matched to a customer, never mailed until confirmed. */
+  name: string | null;
+  email: string | null;
+  topicId: string | null;
+  language: string | null;
+  /** Who made it: the ticket is theirs while they work at the desk. Null: a question left outside hours. */
+  byUserId: string | null;
+  /** The chat it came from, as the ticket's history names it. */
+  chat: { addOn: string; conversationId: string };
+}
+
 export interface DeskIntakeVerb extends DeskIntake {
+  /**
+   * A ticket made from a website chat (see the header). `beside` runs in the
+   * same transaction once the ticket stands (the chat's link and its copied
+   * lines): whatever it throws keeps neither. Answers the ticket as stored.
+   */
+  chat(target: DeskTarget & { key: string }, request: DeskChatRequest, beside: (place: DeskDoorPlace, ticket: Row) => Promise<void>): Promise<{ ticketId: string; code: string | null; ticket: Row }>;
   /** A web form's request: a guest's waits for its confirm press, a signed-in customer's is worked at once. Answers the ticket's key. */
   form(target: DeskTarget & { key: string }, request: DeskFormRequest): Promise<{ ticketId: string; code: string | null; created: boolean }>;
   /**
@@ -271,14 +299,17 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     route: deskCore.DeskRouted;
     followUpOf: string | null;
     at: number;
-    message: Row;
+    /** Its first public message; null for a chat's, whose lines are staff-only. */
+    message: Row | null;
     cc: deskCore.DeskCcPlan;
     unconfirmedUntil: number | null;
     files: readonly MailFile[];
+    /** Nobody's work until its address is confirmed: no person is picked and no clock runs (a chat's). */
+    waits?: boolean | undefined;
   }
 
   /** A new ticket, its first message and what the rules gave it. Answers the ticket as stored. */
-  async function open(place: DeskDoorPlace, rows: DeskDoorRows, opening: Opening): Promise<{ ticket: Row; message: Row; files: { fileId: string; row: Row }[] }> {
+  async function open(place: DeskDoorPlace, rows: DeskDoorRows, opening: Opening): Promise<{ ticket: Row; message: Row | null; files: { fileId: string; row: Row }[] }> {
     const { route, at } = opening;
     const priority = priorityOf(route.priority ?? textOf(opening.inbox?.['priority']));
     const team = route.team ?? textOf(opening.inbox?.['team_id']);
@@ -315,8 +346,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     for (const [column, value] of Object.entries(opening.columns)) if (!(column in given) && rows.has('tickets', column)) given[column] = value;
     const ticket = await rows.insert('tickets', await codeValues(place, given));
     const id = String(ticket['id']);
-    const message = await rows.insert('messages', { ...opening.message, ticket_id: id, customer_id: opening.customerId });
-    const files = await fileRows(rows, id, String(message['id']), opening.files, at);
+    const message = opening.message === null ? null : await rows.insert('messages', { ...opening.message, ticket_id: id, customer_id: opening.customerId });
+    const files = message === null ? [] : await fileRows(rows, id, String(message['id']), opening.files, at);
     await history(rows, id, 'created', { source: opening.source, ...(opening.followUpOf === null ? {} : { follow_up_of: opening.followUpOf }), rules: route.matched, ...(route.skipped.length === 0 ? {} : { skipped: route.skipped }) }, at);
     if (assigned !== null) await history(rows, id, 'assigned', { to: assigned, by: 'rule' }, at);
     for (const tag of route.tags) await rows.insert('ticketTags', { ticket_id: id, tag_id: tag });
@@ -325,7 +356,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     if (people.kept + people.pending > 0) await history(rows, id, 'cc', { ...people, dropped: opening.cc.dropped }, at);
     let stored = (await rows.byId('tickets', id)) ?? ticket;
     // Work for somebody only once its address is proven, or never needed proving: a guest's waits for the press.
-    if (opening.addressState !== 'pending') {
+    if (opening.addressState !== 'pending' && opening.waits !== true) {
       if (route.spread) stored = await pick(place, rows, stored, at);
       await startRounds(place, stored, ['first', 'resolution'], at);
     }
@@ -738,6 +769,67 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     await announce(changes);
   }
 
+  async function chat(target: DeskTarget & { key: string }, request: DeskChatRequest, beside: (place: DeskDoorPlace, ticket: Row) => Promise<void>): Promise<{ ticketId: string; code: string | null; ticket: Row }> {
+    const outside = deskDoorRows(placeOf(target));
+    const at = now();
+    const inbox = (await outside.where('inboxes', {}, 1))[0] ?? null;
+    const address = request.email === null ? null : normaliseAddress(request.email);
+    const route = await routeOf(placeOf(target), {
+      inbox: textOf(inbox?.['id']),
+      topic: request.topicId,
+      team: textOf(inbox?.['team_id']),
+      assignee: null,
+      priority: priorityOf(textOf(inbox?.['priority'])),
+      source: 'chat',
+      subject: request.subject,
+      from: address,
+      columns: {},
+    });
+    // The person who made it is answering the visitor: it is theirs, while they work at the desk.
+    const maker = request.byUserId === null ? undefined : (await outside.where('agents', { user_id: request.byUserId }, 5)).find((agent) => flagOf(agent['active'] ?? true));
+    const assignee = maker === undefined ? route.assignee : String(maker['id']);
+    // No rule named a team: the topic's own, which is why the person chose it.
+    const topic = request.topicId === null ? null : await outside.byId('topics', request.topicId);
+    const team = route.team ?? textOf(topic?.['team_id']);
+    const locks: NamedLock[] = [{ name: `desk|${target.connectionId}|chat|${request.chat.addOn}|${request.chat.conversationId}`.slice(0, 190), busy: 'WRITE_CONFLICT' }];
+    const changes: DeskTicketChange[] = [];
+    const done = await withNamedLocks(target, locks, async (db) => {
+      const place = placeOf(target, db);
+      const rows = deskDoorRows(place);
+      const opened = await open(place, rows, {
+        subject: request.subject,
+        body: request.body ?? '',
+        fullText: null,
+        name: request.name,
+        email: address,
+        // A typed address: nobody's customer until it is confirmed, and out of every portal.
+        customerId: null,
+        addressState: 'unverified',
+        source: 'chat',
+        inbox,
+        topicId: request.topicId,
+        columns: {},
+        language: request.language,
+        route: { ...route, team, assignee, spread: false },
+        followUpOf: null,
+        at,
+        message: null,
+        cc: deskCore.noCc(),
+        unconfirmedUntil: null,
+        files: [],
+        waits: true,
+      });
+      const id = String(opened.ticket['id']);
+      await history(rows, id, 'chat', { addOn: request.chat.addOn, conversation: request.chat.conversationId, made: true }, at, request.byUserId);
+      await beside(place, opened.ticket);
+      const ticket = (await rows.byId('tickets', id)) ?? opened.ticket;
+      changes.push({ target, action: 'create', before: null, after: ticket, verb: 'chat' });
+      return { ticketId: id, code: textOf(ticket['code']), ticket };
+    });
+    await announce(changes);
+    return done;
+  }
+
   async function handBack(target: DeskTarget, userId: string, at: number): Promise<number> {
     const outside = deskDoorRows(placeOf(target));
     let handed = 0;
@@ -814,5 +906,6 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     form,
     reply,
     confirmed,
+    chat,
   };
 }

@@ -63,6 +63,7 @@
   "newMessages": "{count, plural, other {来自 {business} 的 {n} 条新消息}}",
   "newTab": "（在新标签页中打开）",
   "offline": "无法连接 {business}。正在重试…",
+  "passedOn": "我们已将此转交给我们的支持团队。",
   "privacy": "隐私声明。",
   "rate": {
     "chat": "您在此对话中发送了太多消息。",

@@ -276,6 +276,7 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
     if (message.event === 'reopened') {
       return message.author === undefined ? t('xChat:reopened', 'This chat was reopened · {time}', { time }) : t('xChat:reopenedBy', '{name} reopened this chat · {time}', { name: message.author.firstName, time });
     }
+    if (message.event === 'passed-on') return t('xChat:passedOn', 'We’ve passed this to our support team.');
     // Any other line (a person taking the chat) is for the staff's side only.
     return null;
   }

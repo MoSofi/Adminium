@@ -23223,6 +23223,14 @@
     "status": "mt",
     "srcHash": "df8cece17a21"
   },
+  "email.chat.handedBody": {
+    "status": "mt",
+    "srcHash": "83721df28d17"
+  },
+  "email.chat.handedTitle": {
+    "status": "mt",
+    "srcHash": "1d59704c48cf"
+  },
   "email.chat.pausedBody": {
     "status": "mt",
     "srcHash": "12f86ba2f18c"
@@ -69162,6 +69170,10 @@
   "xChat.offline": {
     "status": "mt",
     "srcHash": "c170f6bfc2e1"
+  },
+  "xChat.passedOn": {
+    "status": "mt",
+    "srcHash": "c4dd9f391c33"
   },
   "xChat.privacy": {
     "status": "mt",

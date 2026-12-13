@@ -52,7 +52,9 @@ import { ANSWERER_MESSAGES, answererAnswers, answerText, automaticLanguage, HAND
 import { chatAiAddressKey, type ChatCapRefusal, type ChatCaps } from './caps.js';
 import type { ChatCatalog, LiveChat } from './catalog.js';
 import { hoursAt, knownZone, type HoursNow } from './hours.js';
+import { chatSubjectOf } from '../desk/chat.js';
 import { becomeRow, type ChatQuestionDeps, type QuestionField } from './question.js';
+import type { ChatTickets } from './tickets.js';
 import { chatLanguageOf, chatLanguages, visitorLanguage, wordsIn, type ChatSettings } from './settings.js';
 import { offeredLanguages, publicI18n } from '../i18n/public-words.js';
 import { STAFF_ONLY_EVENTS, SYSTEM_LINES, compareKeys, type ChatConversation, type ChatMessage, type ChatState, type ChatStore } from './store.js';
@@ -183,6 +185,8 @@ export interface ChatDoorDeps {
   caps: ChatCaps;
   /** Where a question left outside hours becomes a row. */
   questions: ChatQuestionDeps;
+  /** Which app takes the chat, and a desk's ticket made from it (`tickets.ts`); absent, the first table opened to it. */
+  tickets?: Pick<ChatTickets, 'chosen' | 'make'> | undefined;
   /** The automatic answerer; every conversation goes to a person until it is wired. */
   answerer?: () => ChatAnswerer;
   /** Whether AI is usable now, and its service's name. */
@@ -230,7 +234,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
   const zoneOf = (chat: LiveChat): Promise<string> => chatZoneOf(meta, chat);
 
   async function hoursOf(chat: LiveChat, at: number): Promise<HoursNow> {
-    return hoursAt({ hours: chat.settings.hours, closedUntil: chat.settings.closedUntil, timeZone: await zoneOf(chat) }, at);
+    return hoursAt({ hours: chat.settings.hours, closedUntil: chat.settings.closedUntil, closedDays: chat.closedDays, timeZone: await zoneOf(chat) }, at);
   }
 
   const wireHours = (hours: HoursNow): WireHours => ({ open: hours.open, closesAt: hours.closesAt, nextOpen: hours.nextOpen });
@@ -606,6 +610,19 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
       const conversation = { state: 'waiting' as const, language, cameFrom: await cameFrom(sent.cameFrom), outsideHours: true, name: name ?? null, email: email!, first: { kind: 'visitor' as const, body: question! } };
       let started: Awaited<ReturnType<ChatStore['start']>> | null = null;
+      // The app the settings send chats to (else the first): an app that keeps a desk takes the question as a ticket.
+      const choice = deps.tickets === undefined ? null : ((await deps.tickets.chosen(chat).catch(() => null))?.chosen ?? null);
+      if (choice?.kind === 'ticket') {
+        const alone = await store.start(chat, conversation, { at });
+        try {
+          await deps.tickets!.make(chat, alone.conversation, choice, { subject: chatSubjectOf(question!), body: question!, topicId: null, byUserId: null });
+        } catch (error) {
+          // The question is kept as a conversation alone, waiting for a person, who may still make it a ticket.
+          request.log.warn({ err: error, addOn: chat.addOn, app: choice.app }, 'chat door: a question left outside hours could not become a ticket; it is kept as a conversation alone');
+        }
+        await counted(chat, alone.conversation.id, at);
+        return { status: 200, body: { state: 'sent', token: await tokenFor(chat, alone.conversation, at) } };
+      }
       try {
         const became = await becomeRow(
           deps.questions,
@@ -617,6 +634,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
             await store.link(chat, started.conversation.id, row, { on: db });
           },
           at,
+          choice?.app,
         );
         if (became.state === 'refused') {
           await charged.release().catch(() => undefined);

@@ -63,6 +63,7 @@
   "newMessages": "{count, plural, zero {لا رسائل جديدة من {business}} one {رسالة جديدة واحدة من {business}} two {رسالتان جديدتان من {business}} few {{n} رسائل جديدة من {business}} many {{n} رسالة جديدة من {business}} other {{n} رسالة جديدة من {business}}}",
   "newTab": "(يفتح في علامة تبويب جديدة)",
   "offline": "تعذّر الوصول إلى {business}. نحاول مرة أخرى…",
+  "passedOn": "لقد أحلنا هذا إلى فريق الدعم لدينا.",
   "privacy": "إشعار الخصوصية.",
   "rate": {
     "chat": "أرسلت رسائل كثيرة في هذه المحادثة.",

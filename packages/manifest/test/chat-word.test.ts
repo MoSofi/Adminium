@@ -129,7 +129,8 @@ describe('an add-on\'s chat', () => {
 
   it('refuses no settings table, and one missing a settings column or holding one of the wrong kind', () => {
     expect(one((d) => delete (d['addOn'] as Doc)['settingsTable'])).toContain('addOn.settingsTable: an add-on that declares chat keeps its hours, words and answerer in a one-row settings table');
-    for (const name of Object.keys(CHAT_SETTINGS_COLUMNS)) {
+    for (const [name, want] of Object.entries(CHAT_SETTINGS_COLUMNS)) {
+      if (want.optional === true) continue;
       const doc = changed((d) => (tableOf(d, 'chat_settings').columns = tableOf(d, 'chat_settings').columns.filter((column) => column['ref'] !== name)));
       expect(issuesOf(doc).join('\n'), name).toContain(`"chat_settings" holds the chat's settings, so it has a column "${name}"`);
     }
@@ -137,6 +138,25 @@ describe('an add-on\'s chat', () => {
     expect(one((d) => (columnOf(d, 'chat_settings', 'theme')['enum'] = ['light', 'dark']))).toContain('"chat_settings.theme" takes exactly "light", "dark", "visitor"');
     expect(one((d) => (columnOf(d, 'chat_settings', 'closed_until')['type'] = 'timestamptz'))).toContain('"chat_settings.closed_until" is read and written by Adminium as date, nullable, not timestamptz');
     expect(one((d) => (columnOf(d, 'chat_settings', 'time_zone')['maxLength'] = 32))).toContain('"chat_settings.time_zone" takes up to 64 characters');
+  });
+
+  it('takes a settings table without the columns added later, and holds one that has them to their kind', () => {
+    // An older add-on has neither: it still installs, and its chats go where they went before.
+    for (const name of ['takes_app', 'holidays']) {
+      expect(CHAT_SETTINGS_COLUMNS[name]?.optional, name).toBe(true);
+      expect(issuesOf(changed((d) => (tableOf(d, 'chat_settings').columns = tableOf(d, 'chat_settings').columns.filter((column) => column['ref'] !== name)))).join('\n'), name).toBe('');
+    }
+    const withBoth = (edit: (columns: Doc[]) => void) =>
+      issuesOf(
+        changed((d) => {
+          const columns = tableOf(d, 'chat_settings').columns;
+          columns.push({ ref: 'takes_app', type: 'text', maxLength: 80, nullable: true }, { ref: 'holidays', type: 'text', maxLength: 120, nullable: true });
+          edit(columns);
+        }),
+      ).join('\n');
+    expect(withBoth(() => undefined)).toBe('');
+    expect(withBoth((columns) => (columns.find((column) => column['ref'] === 'takes_app')!['nullable'] = false))).toContain('"chat_settings.takes_app" is written empty until there is something to put in it: make it nullable');
+    expect(withBoth((columns) => (columns.find((column) => column['ref'] === 'holidays')!['type'] = 'int'))).toContain('"chat_settings.holidays" is read and written by Adminium as text');
   });
 
   it('lets Adminium alone write the conversations, the messages and the choices', () => {

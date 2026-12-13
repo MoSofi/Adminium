@@ -57,7 +57,7 @@ its own. A `text` column given here a length takes at least that many characters
 | `conversation_id` | `fk` to the conversations | The conversation. |
 | `kind` | `enum` `visitor`, `staff`, `automatic`, `system` | Who wrote it. A `system` line says what happened. |
 | `body` | `text` 2000 (so no `maxLength`) | The words. |
-| `event` | `text` 30, empty | A system line's word: `taken`, `handed-over`, `closed`, `reopened` or `left`. |
+| `event` | `text` 30, empty | A system line's word: `taken`, `asked`, `handed-over`, `closed`, `reopened` or `left`; with a support desk also `ticket`, `added`, `handed` (its `answer_ref` is the person it went to) and `passed-on`. |
 | `answer_ref` | `text` 64, empty | The answer an automatic message gave. |
 | `author_id` | `text` 64, empty | The staff member who wrote it. |
 | `drafted` | `bool` | A person sent a reply the assistant drafted. |
@@ -101,6 +101,11 @@ or `date` column takes no default, so those are empty until staff set them:
 | `tell` | `json`, empty | Who is told of a waiting conversation: `[{ "kind": "role" or "person", "id" }]`. |
 | `transcripts_months` | `int`, empty | How many months conversations are kept; empty keeps them until removed. The add-on ships 12. |
 | `theme` | `enum` `light`, `dark`, `visitor` | How the window is drawn: light, dark, or as the visitor's device is set. |
+| `takes_app` | `text` 80, empty, optional | The app chats become tickets or rows of, by its key ("Chats become tickets in"). Empty: the first by key. |
+| `holidays` | `text` 120, empty, optional | Closed on the public holidays of this Holiday Calendars set: a country, or a country and its area (`GB/england-and-wales`). Empty: no holidays. |
+
+An optional column may be left out: an add-on without it works as before, and an older Adminium
+ignores it.
 
 A package that declares chat serves it only when Adminium can vouch for its bytes, as forms are: a
 package this build bundles, one downloaded from the catalogue, or a developer's own outside

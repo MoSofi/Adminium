@@ -11,13 +11,15 @@
  * - Automatic answers off, Milo drafting off, no tokens a day, a light window.
  * - Conversations kept 12 months when there is no row; an empty column keeps
  *   them until they are removed.
+ * - No app named to take chats: the first by name. No holiday calendar named
+ *   (or an add-on with no such column): open on public holidays as on any day.
  *
  * A value that does not read (a JSON column holding something else, a zone
  * this runtime does not know) is read as not set, never as an error: a broken
  * settings row makes the chat quieter, not unavailable.
  */
 import { FORM_LANGUAGES, isFormLanguage, type FormLanguage, type Words } from '@adminium/add-on-contracts/forms';
-import { CHAT_THEMES } from '@adminium/manifest';
+import { CHAT_HOLIDAYS_MAX, CHAT_TAKES_APP_MAX, CHAT_THEMES } from '@adminium/manifest';
 import { z } from 'zod';
 
 import { readDay } from '../crud/moments.js';
@@ -50,6 +52,10 @@ export interface ChatSettings {
   /** Null: kept until removed. */
   transcriptsMonths: number | null;
   theme: ChatTheme;
+  /** The app a chat becomes a row of, by key; null: the first by name. */
+  takesApp: string | null;
+  /** The Holiday calendars set whose days close the chat (`GB`, `GB/england-and-wales`); null: none. */
+  holidays: string | null;
 }
 
 /** The settings a chat with no settings row has. */
@@ -65,7 +71,20 @@ export const CHAT_SETTINGS_DEFAULTS: ChatSettings = {
   tell: null,
   transcriptsMonths: TRANSCRIPTS_MONTHS_DEFAULT,
   theme: 'light',
+  takesApp: null,
+  holidays: null,
 };
+
+/** A short word as the settings hold it: trimmed, at most `max` characters, of the characters it may have; else null. */
+function wordOf(value: unknown, max: number, shape: RegExp): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed !== '' && trimmed.length <= max && shape.test(trimmed) ? trimmed : null;
+}
+/** An app's key, as a manifest spells one. */
+const APP_KEY = /^[a-z][a-z0-9-]*$/;
+/** A holiday set: a country's two letters, and its area after a slash. */
+const HOLIDAY_SET = /^[A-Z]{2}(?:\/[a-z0-9][a-z0-9-]*)?$/;
 
 const tellSchema = z.array(z.object({ kind: z.enum(['role', 'person']), id: z.string().min(1).max(191) })).max(50);
 
@@ -111,6 +130,8 @@ export function readChatSettings(row: Record<string, unknown> | null | undefined
     tell: tell.success ? tell.data : null,
     transcriptsMonths: months === null || months === undefined ? null : Math.max(1, whole(months, TRANSCRIPTS_MONTHS_DEFAULT)),
     theme,
+    takesApp: wordOf(row['takes_app'], CHAT_TAKES_APP_MAX, APP_KEY),
+    holidays: wordOf(row['holidays'], CHAT_HOLIDAYS_MAX, HOLIDAY_SET),
   };
 }
 

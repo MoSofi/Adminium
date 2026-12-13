@@ -13,6 +13,9 @@
  *   day (`22:00`–`02:00`); `24:00` is the end of the day.
  * - "Closed until" a day: no span that starts on an earlier day counts. On
  *   that day itself the week's hours hold again (the closure is over).
+ * - A closed day (a public holiday from Holiday calendars, as the chat's
+ *   settings name the set): no span that starts on it counts, so the next
+ *   opening is the first working span after it.
  * - No hours at all: always outside hours.
  *
  * Wall times are turned into instants in the zone, so a span keeps its clock
@@ -63,6 +66,8 @@ export interface HoursInput {
   /** `yyyy-mm-dd`: closed on every day before this one. */
   closedUntil: string | null;
   timeZone: string;
+  /** `yyyy-mm-dd` days closed all day (public holidays); absent or empty, none. */
+  closedDays?: ReadonlySet<string> | undefined;
 }
 
 /** A zone this runtime knows, else UTC. */
@@ -140,6 +145,7 @@ interface Span {
 function spansOn(input: HoursInput, date: { year: number; month: number; day: number }): Span[] {
   const text = dayText(date.year, date.month, date.day);
   if (input.closedUntil !== null && text < input.closedUntil) return [];
+  if (input.closedDays?.has(text) === true) return [];
   const weekday = WEEK_DAYS[new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()]!;
   const out: Span[] = [];
   for (const [from, to] of input.hours?.[weekday] ?? []) {
@@ -180,7 +186,8 @@ export function hoursAt(input: HoursInput, now: number): HoursNow {
   // Closed: the first span that starts after now, looked for from "closed until" (or today) a week and a day on.
   const until = input.closedUntil !== null && input.closedUntil > todayText ? input.closedUntil : todayText;
   const from = Math.round((Date.parse(`${until}T00:00:00Z`) - Date.UTC(today.year, today.month - 1, today.day)) / 86_400_000);
-  for (let ahead = from; ahead <= from + LOOK_AHEAD_DAYS; ahead += 1) {
+  // Each closed day ahead pushes the search one day further: a holiday week still finds the opening after it.
+  for (let ahead = from; ahead <= from + LOOK_AHEAD_DAYS + (input.closedDays?.size ?? 0); ahead += 1) {
     const next = spansOn(input, shiftDay(today, ahead)).find((one) => one.start > now);
     if (next === undefined) continue;
     const opens = wallAt(next.start, zone);
