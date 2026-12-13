@@ -409,6 +409,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // the app check reads the sample files and holds the floor to them.
   'sampleData.addOns.assets',
   'sampleData.productAssets',
+  // A sample that ships a PDF into a column of one download (a help article's manual).
+  'sampleData.pdfAssets',
   // A form's reference picker narrowed by another field of the same form (an order line among the chosen order's).
   'form.referenceScope',
   // A stamp that never moves its date earlier than the one the column holds.
@@ -799,6 +801,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // gives a sample's file to a picture column only.
   'sampleData.addOns.assets': '0.3.51',
   'sampleData.productAssets': '0.3.51',
+  'sampleData.pdfAssets': '0.4.0',
   // A release before drops the key at install, and the picker offers every row.
   'form.referenceScope': '0.3.53',
   // A release before refuses the key.

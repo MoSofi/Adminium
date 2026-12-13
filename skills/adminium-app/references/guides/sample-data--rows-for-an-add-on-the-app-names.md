@@ -17,9 +17,10 @@ sample by its label (`{ "@ref": "…" }`), and name one of the app's tables with
 The file may ship its own files, as the app's own sample file does: an `assets` map from a label to
 `{ "file": "seeds/…", "sha256": "<64 hex>" }`, and `{ "@asset": "<label>" }` in a row. A label is
 read within this file only. Pictures go in a picture column; an SVG piece or a 3D model (`.svg`,
-`.glb`, `.stl`, `.3mf`) goes in a column of one product asset whose `accept` names its kind. Each
-file is held to what an upload of it is held to (the column's `maxBytes`, an SVG cleaned, a model
-read whole) and to its `sha256`. The files leave with the rows. Needs Adminium 0.3.51:
+`.glb`, `.stl`, `.3mf`) goes in a column of one product asset whose `accept` names its kind; a PDF
+(`.pdf`) goes in a column of one download whose `accept` names `pdf`. Each file is held to what an
+upload of it is held to (the column's `maxBytes`, an SVG cleaned, a model read whole, a PDF what
+its first bytes say) and to its `sha256`. The files leave with the rows. Needs Adminium 0.3.51:
 `adminium app check` asks for that floor when the file ships one. See
 [the sample directives](https://docs.adminium.dev/reference/manifest/#sample-data).
 
