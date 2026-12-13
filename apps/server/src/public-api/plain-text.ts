@@ -11,6 +11,7 @@
  * way of writing the row.
  */
 import { PLAIN_TEXT_MAX } from '@adminium/manifest';
+import { NO_OWN_CONTACT, withoutOwn, type OwnContact } from '../reviews/filter.js';
 
 /** What one plain-text column may hold beyond letters, spaces and punctuation. */
 export interface PlainTextRule {
@@ -145,14 +146,16 @@ export function linkFreeText(value: unknown, rule: PlainTextRule = NAME_RULE): b
  * no handle ("evil.com", "www.", "://", "@"), however its letters are
  * dressed. No control character but a line break or a tab. Always shown as
  * text, never as HTML. `max` characters at most; the text is judged as sent,
- * line endings made one kind first. Null when it is refused.
+ * line endings made one kind first. Null when it is refused. The
+ * business's own e-mail address, domain and phone (`own`) are let through:
+ * a review may say where it was answered.
  */
-export function reviewText(value: unknown, max: number): string | null {
+export function reviewText(value: unknown, max: number, own: OwnContact = NO_OWN_CONTACT): string | null {
   if (typeof value !== 'string') return null;
   const text = value.replace(/\r\n?/g, '\n').trim();
   if ([...text].length > max) return null;
   if (/[\p{Cc}]/u.test(text.replace(/[\n\t]/g, ''))) return null;
-  const shown = asShown(text);
+  const shown = asShown(withoutOwn(text, own));
   const lower = shown.toLowerCase();
   if (lower.includes('://') || lower.includes('www.') || shown.includes('@') || shown.includes('＠')) return null;
   for (const [dotted] of shown.matchAll(DOTTED)) {
