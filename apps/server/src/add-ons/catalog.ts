@@ -467,11 +467,11 @@ export function lenientMinimum(document: unknown): string | null {
  * comparison back out of it would be a cycle, and a second copy of a
  * version comparison is how the two halves of a rule drift apart.
  *
- * `compareSemver` reads the numeric triple and ignores any prerelease tail, so
- * a `0.3.0-rc.0` server meets a `0.3.0` floor. That is deliberate: an rc is
- * built from the release it is a candidate for and carries the same host
- * support, and treating it as older would block every add-on release against
- * the very builds that exist to test them.
+ * `compareSemver` orders a candidate below its release, and candidates by
+ * their number: a `0.4.0-rc.3` server meets a `0.4.0-rc.3` floor and an older
+ * one, never `0.4.0-rc.5` or `0.4.0`. A release that needs what a candidate
+ * brings floors on that candidate, so the candidates before it answer "needs
+ * a newer Adminium" rather than finding words they cannot read.
  *
  * `current` is a parameter for tests; production always asks about the
  * running version.

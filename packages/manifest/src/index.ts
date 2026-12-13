@@ -664,7 +664,7 @@ export {
   type WallTime,
 } from './refs.js';
 
-export { parseSemverRange, satisfiesSemverRange } from './semver.js';
+export { floorOf, parseSemverRange, satisfiesSemverRange } from './semver.js';
 
 export {
   planInstall,

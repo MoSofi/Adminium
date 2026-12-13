@@ -14,6 +14,7 @@
  * check are the real ones; the shapes are Offers' own, as its manifest
  * declares them.
  */
+import { floorOf } from '@adminium/manifest';
 import { APP_VERSION } from '../src/version.js';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,8 +40,8 @@ import { fakeDeps, fakeIo } from './cli-helpers.js';
 const OFFERS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'offers-shapes.json'), 'utf8')) as Record<string, unknown>;
 /** This build's own version: what the server says it is. */
 const VERSION = APP_VERSION;
-/** What a new app's floor is written as: this build's version without a prerelease part (0.3.86-rc.0 writes 0.3.86). */
-const FLOOR = APP_VERSION.replace(/[-+].*$/, '');
+/** What a new app's floor is written as: this build's version, a candidate's tail kept (0.4.0-rc.3 writes 0.4.0-rc.3). */
+const FLOOR = floorOf(APP_VERSION);
 const BY = { id: 'u1', label: 'Owner' };
 let root: string;
 let sessions: string;

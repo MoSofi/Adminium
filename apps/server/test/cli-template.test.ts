@@ -18,6 +18,7 @@ import type { FetchTemplates, RemixTemplate, TemplateSource } from '../src/cli/c
 import type { CliDeps } from '../src/cli/runtime.js';
 import { writeBlankSite } from '../src/designer/site/blank.js';
 import { readTemplateTarball } from '../src/templates/pack.js';
+import { floorOf } from '@adminium/manifest';
 import { APP_VERSION } from '../src/version.js';
 import { fakeDeps, fakeIo } from './cli-helpers.js';
 import { png } from './picture-images.js';
@@ -98,8 +99,8 @@ describe('adminium template new', () => {
       publisher: { id: 'local', name: 'Ana' },
       license: 'MIT',
       categories: ['template'],
-      // A new app's floor is the release, without a pre-release tail; the template keeps it.
-      compatibility: { minAdminiumVersion: APP_VERSION.replace(/[-+].*$/, '') },
+      // A new app's floor is this build, a candidate's tail kept; the template keeps it.
+      compatibility: { minAdminiumVersion: floorOf(APP_VERSION) },
       addOn: { template: { app: 'app', site: 'site', pictures: 'assets/pictures' } },
     });
     expect((manifest['addOn'] as { template: Record<string, unknown> }).template['seeds']).toBeUndefined();

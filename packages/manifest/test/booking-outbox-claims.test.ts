@@ -652,6 +652,8 @@ describe('updatesFrom', () => {
     expect(satisfiesSemverRange('0.1.4', '0.1.4 || >=0.3.0')).toBe(true);
     expect(satisfiesSemverRange('0.2.0', '0.1.4 || >=0.3.0')).toBe(false);
     expect(satisfiesSemverRange('9.9.9', '*')).toBe(true);
-    expect(satisfiesSemverRange('0.2.0-rc.1', '>=0.2.0')).toBe(true);
+    // A candidate is below its release: an rc of 0.2.0 does not meet a 0.2.0 floor.
+    expect(satisfiesSemverRange('0.2.0-rc.1', '>=0.2.0')).toBe(false);
+    expect(satisfiesSemverRange('0.2.0-rc.1', '>=0.2.0-rc.1')).toBe(true);
   });
 });

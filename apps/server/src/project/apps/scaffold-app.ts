@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { LOCAL_PUBLISHER_ID, PHONE_KIND, PHONE_SIDE, RESERVED_KEYS, compareSemver } from '@adminium/manifest';
+import { LOCAL_PUBLISHER_ID, PHONE_KIND, PHONE_SIDE, RESERVED_KEYS, compareSemver, floorOf } from '@adminium/manifest';
 
 import { CliError } from '../../cli/exit.js';
 import { DESIGN_CSS_START, lookInUse, sideLookFiles, type Look } from './look.js';
@@ -77,8 +77,8 @@ export function starterParts(opts: Pick<ScaffoldAppOptions, 'key' | 'name' | 'si
       license: 'UNLICENSED',
       description: { key: `${key}.description`, fallback: `${name}, made with Adminium.` },
       categories: ['operations'],
-      // The release's own number: an app made on a release candidate runs on the release.
-      compatibility: { minAdminiumVersion: opts.version.replace(/[-+].*$/, '') },
+      // This build's own number: an app made on a release candidate runs on that candidate, later ones and the release.
+      compatibility: { minAdminiumVersion: floorOf(opts.version) },
       // One entry per side with code in this folder. With none, the app is its tables and pages alone.
       frontends: sides.length === 0 && phone.length === 0 ? [{ side: 'staff', kind: 'none' }] : [...sides.map((side) => ({ side, kind: 'spa' })), ...phone],
       navGroups: [{ key: 'main', label: { 'en-US': name }, order: 1 }],
@@ -362,10 +362,11 @@ export function addPhoneSide(opts: { root: string; key: string; name: string; ve
   const created = existsSync(join(dir, PHONE_SIDE)) ? [] : writePhoneSide({ root: opts.root, key: opts.key, name: opts.name, clientSpec: release, ...(opts.templates === undefined ? {} : { templates: opts.templates }) });
   const declared = (app.frontends ?? []).some((entry) => entry.side === PHONE_SIDE);
   const floor = app.compatibility?.minAdminiumVersion;
-  const raise = floor === undefined || compareSemver(floor, release) < 0;
+  const own = floorOf(opts.version);
+  const raise = floor === undefined || compareSemver(floor, own) < 0;
   if (!declared || raise) {
     if (!declared) app.frontends = [...(app.frontends ?? []).filter((entry) => entry.kind !== 'none'), { side: PHONE_SIDE, kind: PHONE_KIND }];
-    if (raise) app.compatibility = { ...app.compatibility, minAdminiumVersion: release };
+    if (raise) app.compatibility = { ...app.compatibility, minAdminiumVersion: own };
     writeFileSync(manifestFile, `${JSON.stringify(app, null, 2)}\n`);
     created.push(appPath(opts.key, 'manifest', 'app.json'));
   }

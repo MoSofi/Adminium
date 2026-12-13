@@ -30,6 +30,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { floorOf } from '@adminium/manifest';
+
 import { appDir, MANIFEST_PARTS_DIR } from '../../project/apps/read-app.js';
 import { packTemplate, readTemplateFolder } from '../../templates/pack.js';
 import { reviewTemplate, TEMPLATE_PICTURES, TEMPLATE_SEEDS, type TemplateFinding, type TemplateProfile } from '../../templates/review.js';
@@ -179,7 +181,7 @@ export function templateManifest(appKey: string, described: TemplateDescription,
     license: 'MIT',
     description: { key: 'description', fallback: described.description.trim() === '' ? described.name : described.description.trim() },
     categories: ['template'],
-    compatibility: { minAdminiumVersion: engineVersion.replace(/[-+].*$/, '') },
+    compatibility: { minAdminiumVersion: floorOf(engineVersion) },
     addOn: {
       attaches: [{ app: '*' }],
       connect: { kind: 'none' },
