@@ -136,7 +136,7 @@ export interface DeskIntakeDeps {
   acknowledge?: (() => DeskAcknowledge | null) | undefined;
   /** Who is told a mail is held, once the staff verbs join (the assignee, whoever may release it). Never what fails the intake. */
   held?: (() => DeskHeldNotice | null) | undefined;
-  log?: { warn(fields: Record<string, unknown>, message: string): void; info?(fields: Record<string, unknown>, message: string): void } | undefined;
+  log?: { warn(fields: Record<string, unknown>, message: string): void; info?(fields: Record<string, unknown>, message: string): void; error?(fields: Record<string, unknown>, message: string): void } | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -209,7 +209,12 @@ export interface DeskIntakeVerb extends DeskIntake {
    * reopen window, opens a follow-up that names it. Safe to send twice.
    */
   reply(target: DeskTarget & { key: string }, input: DeskPortalReply): Promise<DeskPortalReplied>;
-  /** A ticket's address was confirmed: it becomes work now (its customer, its clocks, its person). */
+  /**
+   * A ticket's address was confirmed: it becomes work now (its customer, its
+   * clocks, its person, its portal). Its own transaction, after the confirm's:
+   * a failure leaves the confirm in, says so in the log at `error`, and never
+   * throws (a press, or a mail, is already done).
+   */
   confirmed(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void>;
   /**
    * A person left (suspended, or removed): the tickets they were working go
@@ -979,6 +984,19 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
   }
 
   async function confirmed(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void> {
+    try {
+      await becomeWork(target, ticketId, at);
+    } catch (error) {
+      // The confirm is in (it is the press's, or the mail's, and a retried mail is posted once): only a person can
+      // set the request going now, so it must be seen.
+      const fields = { connectionId: target.connectionId, desk: target.key, ticketId, err: error };
+      const message = 'a confirmed request did not become work: its clocks, its person and its portal are not set';
+      if (deps.log?.error !== undefined) deps.log.error(fields, message);
+      else deps.log?.warn(fields, message);
+    }
+  }
+
+  async function becomeWork(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void> {
     const outside = deskDoorRows(placeOf(target));
     const ticket = await outside.byId('tickets', ticketId);
     if (ticket === null) return;
