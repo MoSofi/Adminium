@@ -299,6 +299,20 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Finding, exporting and erasing one person from a desk's own customer screens, for a role of their app that carries
+ * `privacy:@:people` (the caller asks). Each route asks the privacy action again and narrows it to the installs whose
+ * roles give it, never a staff account's address (`privacy/scope.ts`). The rest of the privacy page stays the dashboard's.
+ */
+const PRIVACY_ROUTES: ReadonlySet<string> = new Set([
+  'POST /privacy/erase/preview',
+  'POST /privacy/erase',
+  'POST /privacy/exports',
+  'GET /privacy/exports',
+  'GET /privacy/exports/:id',
+  'GET /privacy/exports/:id/download',
+]);
+
+/**
  * Texts from their app's own screens (a till's box, the guest's standing, a text receipt): whether texts can go
  * at all, a record's standing, a yes or no recorded on it, and a text sent to its number. Each route asks the
  * person's own rights on that record: reading it, changing it (or their app's `texts:@:reply`) to record an
@@ -336,6 +350,8 @@ export function allowedForScreensOnly(
   assistant = false,
   /** Their role holds `texts:@:read` or `texts:@:reply` of one of their apps (the caller asks). */
   textThreads = false,
+  /** A role of their apps carries `privacy:@:people` (the caller asks). */
+  privacy = false,
 ): boolean {
   if (!route.startsWith(`${API}/`)) return true;
   const rest = route.slice(API.length);
@@ -396,6 +412,7 @@ export function allowedForScreensOnly(
   const connectionId = (params as { connectionId?: unknown } | null)?.connectionId;
   if (DESK_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;
   if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
+  if (privacy && PRIVACY_ROUTES.has(`${method} ${rest}`)) return true;
   if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.
   if (rest.startsWith('/public/')) return true;

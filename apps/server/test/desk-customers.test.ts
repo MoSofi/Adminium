@@ -9,8 +9,9 @@
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { deskManifest, deskTables, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
+import { deskManifest, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { customersWithPhone } from './desk-customers.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const MIN = 60_000;
@@ -21,13 +22,6 @@ const AGENT = { ...STAFF_ROLE, permissions: [...STAFF_ROLE.permissions, ...READS
 const LEAD = { ...STAFF_ROLE, key: 'lead', name: 'Lead', permissions: [...STAFF_ROLE.permissions, ...READS, 'table:@customers:read_pii'] };
 /** Somebody on the desk who may not read the customers table. */
 const NO_CUSTOMERS = { ...STAFF_ROLE, key: 'outsider', name: 'Outsider' };
-
-/** The desk's tables, its customers keeping a phone and the moment they were erased. */
-export const customersWithPhone = () =>
-  deskTables().map((table) => {
-    if (table['ref'] === 'customers') return { ...table, columns: [...(table['columns'] as unknown[]), { ref: 'phone', type: 'text', maxLength: 40, nullable: true }, { ref: 'erased_at', type: 'timestamptz', nullable: true }] };
-    return table;
-  });
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`a desk's customer list [${dialect}]`, () => {

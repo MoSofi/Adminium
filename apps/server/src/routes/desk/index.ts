@@ -8,7 +8,8 @@
  *                 be narrowed by inbox, team, assignee, priority, topic,
  *                 product or tag
  *   GET /me       who this person is on the desk: their agent row, their
- *                 teams and the desk's rights they hold, so a screen leaves
+ *                 teams and the desk's rights they hold (and whether the
+ *                 privacy action reaches its customers), so a screen leaves
  *                 out what the door would refuse
  *   GET /reports  the desk's figures over a period, for a holder of its
  *                 reports right, over the tickets they reach; with each
@@ -39,7 +40,7 @@ import { deskFacts, deskTeams, deskTopicNames, openByPerson } from '../../desk/f
 import { readDeskQueue } from '../../desk/queue.js';
 import { DESK_RIGHTS } from '@adminium/manifest';
 import { deskSwitchOn } from '../../desk/workload.js';
-import { holdsDeskRight } from '../../desk/rights.js';
+import { holdsDeskPrivacy, holdsDeskRight } from '../../desk/rights.js';
 import { deskDoorRows } from '../../desk/door-rows.js';
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { getPrincipal } from '../../rbac/principal.js';
@@ -102,7 +103,8 @@ const meReply = z.object({
     /** This person's agent row on the desk; null for somebody who reads it without working it. */
     agent: z.object({ id: z.string(), name: z.string().nullable(), active: z.boolean() }).nullable(),
     teams: z.array(z.string()),
-    rights: z.record(z.enum(DESK_RIGHTS), z.boolean()),
+    /** The desk's rights, and `privacy`: whether the privacy action reaches this desk's customers. */
+    rights: z.record(z.enum([...DESK_RIGHTS, 'privacy']), z.boolean()),
   }),
 });
 
@@ -237,7 +239,8 @@ export function deskRoutes(deps: DeskRouteDeps): FastifyPluginAsyncZod {
           agent === null
             ? []
             : (await rows.where('teamMembers', { agent_id: String(agentRow!['id']) }, 500)).map((row) => String(row['team_id']));
-        const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number], boolean>;
+        const rights = Object.fromEntries(await Promise.all(DESK_RIGHTS.map(async (right) => [right, await holdsDeskRight(deps.meta, request, connectionId, table.id, right)] as const))) as Record<(typeof DESK_RIGHTS)[number] | 'privacy', boolean>;
+        rights.privacy = await holdsDeskPrivacy(deps.meta, userId, connectionId, table.id);
         return { data: { agent, teams, rights } };
       },
     );

@@ -216,6 +216,7 @@ import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.j
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
 import { erasePerson, type EraseScope } from './privacy/erase.js';
+import { privacyScopeOf } from './privacy/scope.js';
 import { objectDoorRoutes } from './routes/mail-door/object.js';
 import { landingPagesTable } from './landing/seal.js';
 import { createLandingEndings } from './landing/ending.js';
@@ -1182,7 +1183,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // Their app's conversations, when their role was given its `texts:@:read` or `texts:@:reply`.
     const theirApps = set.screensOnly;
     const textThreads = route.startsWith('/api/v1/texts/threads') && [...textAppGrants(set.grants).keys()].some((key) => theirApps.includes(splitInstallKey(key).key));
-    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant, textThreads)) return;
+    // Finding, exporting and erasing a desk's customer, when a role of their app carries `privacy:@:people`.
+    const privacy = route.startsWith('/api/v1/privacy/') && (await privacyScopeOf(meta, request.user.id)) !== null;
+    if (allowedForScreensOnly(request.method, route, request.params, connections, set.screensOnly, addOns, assistant, textThreads, privacy)) return;
     throw screensOnlyError(settings, set.screensOnly, request);
   });
 
