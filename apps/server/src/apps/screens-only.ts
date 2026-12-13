@@ -261,6 +261,33 @@ const LEAVE_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A help desk's staff door, from the desk's own screens: the queue, who one is on the desk, a ticket's verbs, saved
+ * replies, many tickets at once, held mail and the Reports. Each route asks the person's read of the ticket table, their
+ * row test on it, and the desk right a verb needs (`routes/desk`); a desk on a connection not of their apps is not theirs.
+ */
+const DESK_ROUTES: ReadonlySet<string> = new Set([
+  'GET /desk/:connectionId/:table/queue',
+  'GET /desk/:connectionId/:table/me',
+  'GET /desk/:connectionId/:table/reports',
+  'POST /desk/:connectionId/:table/tickets/:ticket/reply',
+  'POST /desk/:connectionId/:table/tickets/:ticket/notes',
+  'POST /desk/:connectionId/:table/tickets/:ticket/state',
+  'POST /desk/:connectionId/:table/tickets/:ticket/priority',
+  'POST /desk/:connectionId/:table/tickets/:ticket/assign',
+  'POST /desk/:connectionId/:table/tickets/:ticket/take',
+  'POST /desk/:connectionId/:table/tickets/:ticket/team',
+  'POST /desk/:connectionId/:table/tickets/:ticket/tags',
+  'POST /desk/:connectionId/:table/tickets/:ticket/messages/:message/resend',
+  'GET /desk/:connectionId/:table/macros',
+  'GET /desk/:connectionId/:table/tickets/:ticket/macros/:macro',
+  'POST /desk/:connectionId/:table/tickets/:ticket/macros/:macro',
+  'POST /desk/:connectionId/:table/bulk',
+  'GET /desk/:connectionId/:table/held',
+  'POST /desk/:connectionId/:table/held/:held/release',
+  'POST /desk/:connectionId/:table/held/:held/block',
+]);
+
+/**
  * Texts from their app's own screens (a till's box, the guest's standing, a text receipt): whether texts can go
  * at all, a record's standing, a yes or no recorded on it, and a text sent to its number. Each route asks the
  * person's own rights on that record: reading it, changing it (or their app's `texts:@:reply`) to record an
@@ -355,6 +382,8 @@ export function allowedForScreensOnly(
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
   if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
+  const connectionId = (params as { connectionId?: unknown } | null)?.connectionId;
+  if (DESK_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;
   if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
   if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;
   // The public API has its own gate, and a kiosk's staff-bound key rides it.
