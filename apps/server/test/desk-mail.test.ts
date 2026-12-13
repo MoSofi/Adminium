@@ -309,6 +309,26 @@ for (const [dialect, available] of LEGS) {
         expect((error as InboundDeferError).reason).toBe('earlier-first');
       });
 
+      it('reads a Resend account that names the desk, its replies to the plain address', async () => {
+        const viaResend = createDeskMailWiring({
+          meta: s.meta,
+          secret: 'a-test-secret-of-some-length-0123456789',
+          manager: s.manager,
+          viewFor: (connectionId) => factsViewFor(s.meta, connectionId),
+          mailboxes: { byAccount: async () => null, list: async () => [] },
+          resend: {
+            byAccount: async (account) => (account === 'rs-1' ? ({ reader, address: BOX } as never) : account === 'rs-2' ? ({ reader, address: null } as never) : null),
+            get: async () => ({ reader, address: BOX }) as never,
+          },
+          addressSecret: addressKey('x'),
+          ownAddresses: async () => [BOX],
+        });
+        expect(await viaResend.inboxOf('resend', 'rs-1')).toEqual({ reader, address: BOX, replyAddressing: 'plain' });
+        expect(await viaResend.inboxOf('resend', 'rs-2')).toBeNull();
+        expect(await viaResend.inboxOf('imap', 'rs-1')).toBeNull();
+        expect(await viaResend.inboxOf('graph', 'rs-1')).toBeNull();
+      });
+
       it('waits, unspent, until the intake joins, and while no desk reads the mailbox', async () => {
         const bare = createDeskMailWiring({
           meta: s.meta,

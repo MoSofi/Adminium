@@ -2353,6 +2353,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     manager,
     viewFor: (connectionId) => factsViewFor(meta, connectionId),
     mailboxes: mailboxes.store,
+    resend: resend.store,
     addressSecret: addressKey(env.ADMINIUM_SECRET),
     ownAddresses: () => mailIn.ownAddresses(),
     earlierWaiting: (eventId) => inboundEvents.core.earlierWaiting(eventId),

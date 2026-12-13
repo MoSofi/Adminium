@@ -12,6 +12,8 @@ import type { ConnectionManager } from '../../connections/manager.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import type { EmailLogger, EmailSendReport } from '../../email/send.js';
 import { IMAP_SOURCE } from '../../email/mailbox/poll.js';
+import { RESEND_SOURCE } from '../../email/resend/source.js';
+import type { ResendStore } from '../../email/resend/store.js';
 import type { MailboxStore } from '../../email/mailbox/store.js';
 import { mailboxReplyAddressing } from '../../email/mailbox/test-mail.js';
 import type { MailEventRef, MailReading } from '../../email/inbound/reader/index.js';
@@ -37,6 +39,8 @@ export interface DeskMailWiringDeps {
   manager: Pick<ConnectionManager, 'data'>;
   viewFor(connectionId: string): Promise<SnapshotView | null>;
   mailboxes: Pick<MailboxStore, 'byAccount' | 'list'>;
+  /** The server's Resend account, when one is connected: it names the app that reads it, as a mailbox does. */
+  resend?: Pick<ResendStore, 'byAccount' | 'get'> | undefined;
   ownAddresses(): Promise<readonly string[]>;
   hub?: NotificationPublisher | undefined;
   logger?: EmailLogger | undefined;
@@ -113,7 +117,12 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
   }
 
   async function inboxOf(source: string, account: string): Promise<DeskInbox | null> {
-    // Only a mailbox says which app reads it; mail a service hands on joins a desk once that service names one.
+    // A Resend account names its reader, as a mailbox does. Nothing tests plus addresses there, so replies go to its plain address.
+    if (source === RESEND_SOURCE) {
+      const row = await deps.resend?.byAccount(account);
+      if (row === undefined || row === null || row.address === null) return null;
+      return { reader: row.reader, address: row.address, replyAddressing: 'plain' };
+    }
     if (source !== IMAP_SOURCE) return null;
     const mailbox = await deps.mailboxes.byAccount(account);
     if (mailbox === null) return null;
@@ -180,7 +189,8 @@ export function createDeskMailWiring(deps: DeskMailWiringDeps): DeskMailWiring {
       // A Cc's copy that bounced is that Cc's: it moves no ticket.
       if (parts.ccMark !== null) return true;
       const keysOf = await keys.messageKeys(parts.message);
-      const readers = new Set((await deps.mailboxes.list()).map((mailbox) => mailbox.reader).filter((reader): reader is string => reader !== null && parseDeskReaderKey(reader) !== null));
+      const resendReader = (await deps.resend?.get())?.reader ?? null;
+      const readers = new Set([...(await deps.mailboxes.list()).map((mailbox) => mailbox.reader), resendReader].filter((reader): reader is string => reader !== null && parseDeskReaderKey(reader) !== null));
       for (const reader of readers) {
         const desk = await target(reader);
         if (desk === null) continue;
