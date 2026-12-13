@@ -54,6 +54,10 @@ const DESCRIPTIONS = {
     'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+
     'sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested '+
     'requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo)',
+  desk:
+    'A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the ' +
+    'server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. ' +
+    'A table that is not a desk, or one you may not read, is not there',
   legal:
     'The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), ' +
     'per install beside the server’s own set: every scope you may write with what each shows and whose it is, ' +
