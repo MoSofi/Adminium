@@ -55,7 +55,7 @@ for (const [dialect, available] of LEGS) {
       if (!taken.ok) throw new Error(`refused: ${taken.code}`);
       return taken.upload.id;
     };
-    const filesOf = async (ticketId: string) => s.rows(`SELECT id, message_id, file_id, name, type, size, scanned FROM ${real('ticket_files')} WHERE ticket_id = ${ticketId} ORDER BY id`);
+    const filesOf = async (ticketId: string) => s.rows(`SELECT id, message_id, file_id, name, type, size, scanned FROM ${real('ticket_files')} WHERE ticket_id = '${ticketId}' ORDER BY id`);
     const asker = () => ({ kind: 'customer' as const, customerId: customer });
 
     beforeAll(async () => {
@@ -102,7 +102,7 @@ for (const [dialect, available] of LEGS) {
         ['photo.png', 'image/png', 'not_scanned'],
         ['manual.pdf', 'application/pdf', 'not_scanned'],
       ]);
-      const [message] = await s.rows(`SELECT id FROM ${real('ticket_messages')} WHERE ticket_id = ${made.ticketId}`);
+      const [message] = await s.rows(`SELECT id FROM ${real('ticket_messages')} WHERE ticket_id = '${made.ticketId}'`);
       expect(rows.every((row) => String(row['message_id']) === String(message!['id']))).toBe(true);
       for (const row of rows) {
         const file = (await filesRepo(s.meta).findById(String(row['file_id'])))!;
@@ -120,7 +120,7 @@ for (const [dialect, available] of LEGS) {
       const first = await take('first.png', png({ width: 2, height: 2 }).bytes);
       const made = await form('web-files-form-0002', [first]);
       if (!made.ok || made.code === null) throw new Error('refused');
-      const messages = async () => Number((await s.rows(`SELECT count(*) AS n FROM ${real('ticket_messages')} WHERE ticket_id = ${made.ticketId}`))[0]!['n']);
+      const messages = async () => Number((await s.rows(`SELECT count(*) AS n FROM ${real('ticket_messages')} WHERE ticket_id = '${made.ticketId}'`))[0]!['n']);
       const before = await messages();
       // Already the first message's.
       expect(await door.reply(desk, asker(), made.code, { body: 'Again.', retryKey: 'web-files-reply-0001', files: [first] })).toEqual({ ok: false, reason: 'files' });
@@ -132,7 +132,7 @@ for (const [dialect, available] of LEGS) {
       // One sent for it: on the reply's own message.
       const second = await take('second.pdf', PDF);
       expect(await door.reply(desk, asker(), made.code, { body: 'One more.', retryKey: 'web-files-reply-0004', files: [second] })).toMatchObject({ ok: true });
-      const [reply] = await s.rows(`SELECT id FROM ${real('ticket_messages')} WHERE ticket_id = ${made.ticketId} AND body = 'One more.'`);
+      const [reply] = await s.rows(`SELECT id FROM ${real('ticket_messages')} WHERE ticket_id = '${made.ticketId}' AND body = 'One more.'`);
       const rows = await filesOf(made.ticketId);
       expect(rows.map((row) => [row['name'], String(row['message_id']) === String(reply!['id'])])).toEqual([
         ['first.png', false],
