@@ -191,6 +191,8 @@ describe('files routes', () => {
    * here rather than a second copy of that setup.
    */
   let reconciled: ReconcileResult = { attached: [], trashed: [] };
+  /** What the mail store says of a mail's file: absent = no row has made it its own. */
+  const mailServed = new Map<string, 'preview' | 'download'>();
   const reconciler: FileReconciler = {
     reconcile: async () => reconciled,
     // No `multiple` column in this suite's fixture, so the real validator
@@ -252,6 +254,8 @@ describe('files routes', () => {
             // the same three things for an upload that names no column, and
             // caps how many one record may hold.
             pageAttachments: async () => sidecarConfig,
+            // How a mail's file is served, as the mail store would say: a seam, set per test below.
+            mailFileServed: async (fileId) => mailServed.get(fileId) ?? null,
           }),
         );
       },
@@ -669,6 +673,46 @@ describe('files routes', () => {
   });
 
   describe('list and resolve', () => {
+    it("says how a mail's file is served, and only a mail's, so a screen draws no picture it would refuse", async () => {
+      const mailFile = async (name: string, mime: string) =>
+        filesRepo(t.meta).create({
+          filename: name,
+          mime,
+          sizeBytes: 3,
+          sha256: name.padEnd(64, '0'),
+          kind: 'mail',
+          entity: { connectionId: connId, table, pk: { invoice_id: '1042' }, label: '1042' },
+          attachedAt: Date.now(),
+        });
+      const photo = await mailFile('photo.png', 'image/png');
+      const heic = await mailFile('photo.heic', 'image/heic');
+      const waiting = await mailFile('waiting.pdf', 'application/pdf');
+      mailServed.set(photo.id, 'preview');
+      mailServed.set(heic.id, 'download');
+      const read = async (id: string) => t.app.inject({ method: 'GET', url: `/api/v1/files/${id}`, headers: asUser(t.users.editor) });
+      expect((await read(photo.id)).json().data.served).toBe('preview');
+      expect((await read(heic.id)).json().data.served).toBe('download');
+      // No row has taken it: not even its name.
+      expect((await read(waiting.id)).statusCode).toBe(404);
+
+      const uploaded = await upload(t.users.editor, PDF, { filename: 'own.pdf', connectionId: connId, table, recordId: '1042' });
+      const own = String(uploaded.json().data.id);
+      expect((await read(own)).json().data).not.toHaveProperty('served');
+
+      const resolved = await t.app.inject({
+        method: 'POST',
+        url: '/api/v1/files/resolve',
+        headers: asUser(t.users.editor),
+        payload: { refs: [photo.id, heic.id, waiting.id, own] },
+      });
+      expect(resolved.statusCode).toBe(200);
+      const data = resolved.json().data;
+      expect(data[photo.id].served).toBe('preview');
+      expect(data[heic.id].served).toBe('download');
+      expect(data[waiting.id]).toBeNull();
+      expect(data[own]).not.toHaveProperty('served');
+    });
+
     it('is mine-only without files.manage, and everyone’s with it', async () => {
       const mine = await t.app.inject({ method: 'GET', url: '/api/v1/files', headers: asUser(t.users.editor) });
       expect(mine.statusCode).toBe(200);

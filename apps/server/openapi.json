@@ -14996,6 +14996,22 @@
                               "minLength": 1,
                               "maxLength": 64
                             }
+                          },
+                          "then": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "open",
+                                  "waiting",
+                                  "on_hold",
+                                  "solved"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -128036,6 +128052,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -128373,6 +128396,13 @@
                           },
                           "recordLabel": {
                             "type": "string"
+                          },
+                          "served": {
+                            "type": "string",
+                            "enum": [
+                              "preview",
+                              "download"
+                            ]
                           }
                         },
                         "required": [
@@ -128565,6 +128595,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -128786,6 +128823,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -128957,6 +129001,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -129108,6 +129159,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -129281,6 +129339,13 @@
                               },
                               "recordLabel": {
                                 "type": "string"
+                              },
+                              "served": {
+                                "type": "string",
+                                "enum": [
+                                  "preview",
+                                  "download"
+                                ]
                               }
                             },
                             "required": [
@@ -129499,6 +129564,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -129652,6 +129724,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [
@@ -129805,6 +129884,13 @@
                         },
                         "recordLabel": {
                           "type": "string"
+                        },
+                        "served": {
+                          "type": "string",
+                          "enum": [
+                            "preview",
+                            "download"
+                          ]
                         }
                       },
                       "required": [

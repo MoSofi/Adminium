@@ -83,6 +83,13 @@ export const fileView = z.object({
    * Sent only on a "used in" list, where a tile says whose picture it is.
    */
   recordLabel: z.string().optional(),
+  /**
+   * How a mail's file is served, as its store decides: `preview` only for a
+   * picture the server read and wrote again (and no scanner refused), else
+   * `download`. Sent for a mail's file only, so a screen draws no thumbnail
+   * the content route would refuse to show.
+   */
+  served: z.enum(['preview', 'download']).optional(),
 });
 export type FileView = z.infer<typeof fileView>;
 

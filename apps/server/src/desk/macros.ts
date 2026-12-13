@@ -8,14 +8,16 @@
  * shared ones and their own. Used on a ticket it runs as the verbs run, one
  * after the other, each under the ticket's name: its team, its person, its
  * priority, its tag, then its reply (which takes its state once the mail has
- * gone) or, with no reply, its state. A step the person may not take, or the
+ * gone) or, with no reply, its state. The person may name the reply's state
+ * themselves (`then`, null for none): the composer's "send and set" is theirs
+ * to choose, and the saved reply's state only its first suggestion. A step the person may not take, or the
  * desk does not make, is reported and the others still run.
  *
  * A bulk action runs one ticket at a time, each in its own transaction, and
  * says of each whether it was done, refused (and why) or not run: a run stops
  * starting tickets once its time is up, and says which were left.
  */
-import { deskCore } from '@adminium/manifest';
+import { deskCore, type DeskState } from '@adminium/manifest';
 
 import type { Row } from '../crud/mask.js';
 import { AppError, NotFoundError } from '../errors.js';
@@ -94,7 +96,7 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now,
     actor: DeskActor,
     ticketId: string,
     macroId: string,
-    reply: { version: number; retryKey: string | null; body?: string | undefined; files?: readonly string[] | undefined } | null,
+    reply: { version: number; retryKey: string | null; body?: string | undefined; files?: readonly string[] | undefined; then?: DeskState | null | undefined } | null,
     at: number,
   ): Promise<DeskDone<{ steps: DeskMacroStep[]; reply: DeskReplied | null }>> {
     const row = await usable(target, actor.userId, macroId);
@@ -124,7 +126,9 @@ export function createDeskMacros(staff: DeskStaff, now: () => number = Date.now,
       // The words as the person left them after the preview, else the saved reply's own.
       const body = reply.body ?? textOf(row['body']) ?? '';
       // A reply is the one step whose refusal is the answer: its draft is kept for the person to send again.
-      const done = await staff.reply(target, actor, ticketId, { body, version: reply.version, then: actions.state, retryKey: reply.retryKey, files: reply.files ?? [] }, at);
+      // The state the person chose for this reply, when they chose one; else the saved reply's.
+      const then = reply.then !== undefined ? reply.then : actions.state;
+      const done = await staff.reply(target, actor, ticketId, { body, version: reply.version, then, retryKey: reply.retryKey, files: reply.files ?? [] }, at);
       changes.push(...done.changes);
       replied = done.result;
       steps.push({ step: 'reply', outcome: 'done' });
