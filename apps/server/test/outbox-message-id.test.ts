@@ -12,7 +12,7 @@ import { encryptSecret } from '../src/config/secrets.js';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { emailSecretKey } from '../src/email/config.js';
 import { campaignMessageId, outboxJobOfMessageId, outboxMessageId } from '../src/email/message-id.js';
-import { EMAIL_SEND_JOB_KIND, PASSWORD_RESET_TEMPLATE_KEY, enqueueEmail, resetEmailRuntime, type EmailSendReport } from '../src/email/send.js';
+import { EMAIL_SEND_JOB_KIND, PASSWORD_RESET_TEMPLATE_KEY, enqueueEmail, resetEmailRuntime, type EmailSendReport, type EmailThread } from '../src/email/send.js';
 import type { OutboundEmail } from '../src/email/types.js';
 import { registerEmailSendHandler } from '../src/jobs/email-send.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
@@ -65,8 +65,11 @@ describe('the send, for a mail with a row', () => {
   });
 
   /** One run of the job, through the handler the worker calls. */
-  async function run(opts: { withReport: boolean; send?: (message: OutboundEmail) => Promise<void>; onAccepted?: (report: EmailSendReport, at: number) => Promise<void> }): Promise<{ sent: OutboundEmail[]; jobId: string; outcome: Promise<unknown> }> {
-    const job = await enqueueEmail({ meta, secret: TEST_SECRET }, { to: 'ava@hill.dev', templateKey: PASSWORD_RESET_TEMPLATE_KEY, locale: 'en_US', vars, ...(opts.withReport ? { report } : {}) });
+  async function run(opts: { withReport: boolean; thread?: EmailThread; autoSubmitted?: true; send?: (message: OutboundEmail) => Promise<void>; onAccepted?: (report: EmailSendReport, at: number) => Promise<void> }): Promise<{ sent: OutboundEmail[]; jobId: string; outcome: Promise<unknown> }> {
+    const job = await enqueueEmail(
+      { meta, secret: TEST_SECRET },
+      { to: 'ava@hill.dev', templateKey: PASSWORD_RESET_TEMPLATE_KEY, locale: 'en_US', vars, ...(opts.withReport ? { report } : {}), ...(opts.thread === undefined ? {} : { thread: opts.thread }), ...(opts.autoSubmitted === undefined ? {} : { autoSubmitted: opts.autoSubmitted }) },
+    );
     const sent: OutboundEmail[] = [];
     const registry = createJobRegistry();
     registerEmailSendHandler(registry, {
@@ -106,6 +109,17 @@ describe('the send, for a mail with a row', () => {
     const { outcome } = await run({ withReport: true, send: async () => Promise.reject(new Error('451 try later')), onAccepted: async (r) => void stamped.push(r) });
     await expect(outcome).rejects.toThrow('451');
     expect(stamped).toEqual([]);
+  });
+
+  it('a mail that names its thread leaves with the Message-ID it was written with, on every try, and the thread beside it', async () => {
+    const thread: EmailThread = { messageId: '<edm.0k3m4n5p6q7r8s9t0vwxyz12ab@hill.dev>', inReplyTo: '<CAF1+a1@mail.gmail.com>', references: ['<CAF1+a0@mail.gmail.com>', '<CAF1+a1@mail.gmail.com>'] };
+    const first = await run({ withReport: true, thread, autoSubmitted: true, send: async () => Promise.reject(new Error('451 try later')) });
+    await expect(first.outcome).rejects.toThrow('451');
+    const again = await run({ withReport: true, thread, autoSubmitted: true });
+    await again.outcome;
+    for (const message of [...first.sent, ...again.sent]) {
+      expect(message).toMatchObject({ messageId: thread.messageId, inReplyTo: thread.inReplyTo, references: thread.references, autoSubmitted: true });
+    }
   });
 
   it('gives a mail with no row no outbox id and no stamp', async () => {

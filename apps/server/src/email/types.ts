@@ -90,6 +90,11 @@ export interface OutboundEmail {
    * makes one.
    */
   messageId?: string | undefined;
+  /** The mail it answers (`In-Reply-To`), and the thread it is in (`References`, oldest first): a reply's mail app files it under them. */
+  inReplyTo?: string | undefined;
+  references?: readonly string[] | undefined;
+  /** Sent by no person (`Auto-Submitted: auto-generated`): a receipt or a notice, which no auto-reply should answer. */
+  autoSubmitted?: true | undefined;
   attachments?: OutboundAttachment[] | undefined;
   /** The calendar entry it carries, for a mail app to show as an invitation. */
   calendar?: EmailCalendarPart | undefined;

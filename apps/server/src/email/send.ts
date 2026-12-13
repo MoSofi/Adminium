@@ -383,6 +383,10 @@ export interface EnqueueEmailInput {
   listHeaders?: Record<string, string> | undefined;
   /** The calendar entry this message carries, as the text of its `text/calendar` part. */
   calendar?: EmailCalendarPart | undefined;
+  /** Where it stands in a conversation: its own `Message-ID`, made when it was written, and the mail it answers. */
+  thread?: EmailThread | undefined;
+  /** Sent by no person: marked `Auto-Submitted: auto-generated`. */
+  autoSubmitted?: true | undefined;
   marketing?: MarketingCarry | undefined;
   /** What a marketing mail was judged on, asked again at the hand-over. */
   standing?: MarketingStanding | undefined;
@@ -482,6 +486,22 @@ interface EmailEnvelope {
   calendar?: EmailCalendarPart | undefined;
   /** Sent by one of the server's account flows ({@link EnqueueEmailInput.account}): sealed, so a row cannot claim it. */
   account?: true | undefined;
+  /** Where it stands in a conversation: its own `Message-ID`, made when it was written, and the mail it answers. */
+  thread?: EmailThread | undefined;
+  /** Sent by no person: marked `Auto-Submitted: auto-generated`. */
+  autoSubmitted?: true | undefined;
+}
+
+/**
+ * A mail's place in a conversation. `messageId` is made once, when the mail
+ * is written and stored with it, so every try sends the same mail and a reply
+ * to it, or a report about it, finds it.
+ */
+export interface EmailThread {
+  messageId: string;
+  inReplyTo?: string | undefined;
+  /** Oldest first: the thread's first mail, then its latest ten. */
+  references?: readonly string[] | undefined;
 }
 
 /** The plaintext `adminium_jobs.payload` of an `email.send` row. */
@@ -701,6 +721,10 @@ export interface EnqueueRenderedEmailInput {
   objection?: ServiceObjection | undefined;
   /** The calendar entry the mail carries. */
   calendar?: EmailCalendarPart | undefined;
+  /** Where it stands in a conversation: its own `Message-ID`, made when it was written, and the mail it answers. */
+  thread?: EmailThread | undefined;
+  /** Sent by no person: marked `Auto-Submitted: auto-generated`. */
+  autoSubmitted?: true | undefined;
 }
 
 /**
@@ -789,6 +813,8 @@ async function queueEnvelope(deps: EnqueueEmailDeps, secret: string, input: Enqu
     ...(input.mailClass !== 'service' || input.objection === undefined ? {} : { objection: input.objection }),
     ...(input.calendar === undefined ? {} : { calendar: input.calendar }),
     ...(account ? { account: true as const } : {}),
+    ...(input.thread === undefined ? {} : { thread: input.thread }),
+    ...(input.autoSubmitted === true ? { autoSubmitted: true as const } : {}),
   };
   const inline = inlineRefs(input.rendered as RenderedEmail);
   const attachments = [...(input.attachments ?? [])];
@@ -912,6 +938,8 @@ export async function enqueueEmail(
       ...(input.mailClass === undefined ? {} : { mailClass: input.mailClass }),
       ...(input.marketing !== undefined ? { headers: input.marketing.headers } : input.listHeaders === undefined ? {} : { headers: input.listHeaders }),
       ...(input.calendar === undefined ? {} : { calendar: input.calendar }),
+      ...(input.thread === undefined ? {} : { thread: input.thread }),
+      ...(input.autoSubmitted === true ? { autoSubmitted: true as const } : {}),
       ...(input.standing === undefined ? {} : { standing: input.standing }),
       ...(input.objection === undefined ? {} : { objection: input.objection }),
     },

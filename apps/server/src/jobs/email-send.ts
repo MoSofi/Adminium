@@ -108,6 +108,9 @@ export const emailSendPayloadSchema = z.object({
 });
 export type EmailSendJobPayload = z.infer<typeof emailSendPayloadSchema>;
 
+/** One `Message-ID`, in its angle brackets, on one line. */
+const MESSAGE_ID = /^<[^<>\s@]{1,200}@[^<>\s@]{1,253}>$/;
+
 const envelopeSchema = z.object({
   to: z.string().min(3),
   subject: z.string(),
@@ -157,6 +160,21 @@ const envelopeSchema = z.object({
       person: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(500) }).nullable(),
     })
     .optional(),
+  /**
+   * Where the mail stands in a conversation: the `Message-ID` it was given
+   * when it was written (so a try again sends the very same mail), the one it
+   * answers, and the thread before it. An older server drops it and sends
+   * with one of its own making.
+   */
+  thread: z
+    .object({
+      messageId: z.string().regex(MESSAGE_ID),
+      inReplyTo: z.string().regex(MESSAGE_ID).optional(),
+      references: z.array(z.string().regex(MESSAGE_ID)).max(11).optional(),
+    })
+    .optional(),
+  /** Sent by no person: a receipt or a notice, marked so no auto-reply answers it. */
+  autoSubmitted: z.literal(true).optional(),
   /** The calendar entry the mail carries. An older server drops it and sends the mail without. */
   calendar: z.object({ method: z.enum(['REQUEST', 'CANCEL']), content: z.string().min(1).max(64_000) }).optional(),
 });
@@ -171,6 +189,17 @@ export class PermanentlyRefusedError extends Error {
   override readonly name = 'PermanentlyRefusedError';
   constructor(readonly refusal: PermanentRefusal) {
     super(`Refused for good: ${refusal.response === '' ? String(refusal.code) : refusal.response}`);
+  }
+}
+
+/** Not sent, and never tried: at the hand-over the address was on the do-not-email list, no address, or said no. */
+export class StoppedAtDeliveryError extends Error {
+  override readonly name = 'StoppedAtDeliveryError';
+  constructor(
+    readonly why: 'do-not-email' | 'not-an-address' | 'not-agreed',
+    sentence: string,
+  ) {
+    super(sentence);
   }
 }
 
@@ -336,7 +365,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
       }
     } else if (payload.report !== undefined && deps.onGiveUp !== undefined) {
       const sentence = why === 'not-an-address' ? NOT_AN_ADDRESS_SENTENCE : marketingSkipSentence(why);
-      await deps.onGiveUp(payload.report, new Error(sentence)).catch(() => undefined);
+      await deps.onGiveUp(payload.report, new StoppedAtDeliveryError(why, sentence)).catch(() => undefined);
     }
     return why;
   }
@@ -412,7 +441,7 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
     const sendId = campaignSendOfReport(payload.report);
     // An app's outbox mail leaves with one naming this job, whose report says which row it is for.
     const outboxReport = sendId === null ? payload.report : undefined;
-    const messageId = sendId !== null ? campaignMessageId(sendId, from) : outboxReport !== undefined ? outboxMessageId(ctx.jobId, from) : null;
+    const messageId = envelope.thread !== undefined ? envelope.thread.messageId : sendId !== null ? campaignMessageId(sendId, from) : outboxReport !== undefined ? outboxMessageId(ctx.jobId, from) : null;
     try {
       await makeTransport(config).send({
         to: envelope.to,
@@ -426,6 +455,9 @@ export function registerEmailSendHandler(registry: JobRegistry, deps: EmailSendH
         ...(Object.keys(headers).length === 0 ? {} : { headers }),
         ...(signed?.dkim == null ? {} : { dkim: signed.dkim }),
         ...(messageId === null ? {} : { messageId }),
+        ...(envelope.thread?.inReplyTo === undefined ? {} : { inReplyTo: envelope.thread.inReplyTo }),
+        ...(envelope.thread?.references === undefined ? {} : { references: envelope.thread.references }),
+        ...(envelope.autoSubmitted === true ? { autoSubmitted: true as const } : {}),
       });
     } catch (error) {
       // A contact's address refused for good: on the do-not-email list, the row told now, and never tried again.

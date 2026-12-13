@@ -260,8 +260,10 @@ export function mailOptionsOf(msg: OutboundEmail, defaultFrom: string) {
     subject: msg.subject,
     text: msg.text,
     html: msg.html,
-    ...(msg.headers === undefined ? {} : { headers: msg.headers }),
+    ...(msg.headers === undefined && msg.autoSubmitted !== true ? {} : { headers: { ...(msg.headers ?? {}), ...(msg.autoSubmitted === true ? { 'Auto-Submitted': 'auto-generated' } : {}) } }),
     ...(msg.messageId === undefined ? {} : { messageId: msg.messageId }),
+    ...(msg.inReplyTo === undefined ? {} : { inReplyTo: msg.inReplyTo }),
+    ...(msg.references === undefined || msg.references.length === 0 ? {} : { references: [...msg.references] }),
     // Adminium's own signature on a marketing mail, for this message alone (nodemailer signs per message).
     ...(msg.dkim === undefined ? {} : { dkim: msg.dkim }),
     // The part a mail app reads as an invitation (`text/calendar; method=…`), and the same text as `invite.ics`.
