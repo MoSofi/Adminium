@@ -29,6 +29,8 @@ export interface EndAccessDeps {
   closeConnections(userId: string): void;
   /** Asked before anything changes; what comes back ends the calendar connections their rows held. */
   connectionsLeavingWith?: ((person: { id: string; email: string }) => Promise<() => Promise<void>>) | undefined;
+  /** What is handed back once they are stopped (`rbac/stop-account.ts`). */
+  afterStop?: ((userId: string, at: number) => Promise<void>) | undefined;
   /** Empties the person's row and ends their links. Throws to have the next run try again. */
   endPersonLinks(user: User, at: number): Promise<void>;
   log: { warn(fields: object, message: string): void };
@@ -55,7 +57,7 @@ async function endOne(deps: EndAccessDeps, user: User, at: number): Promise<'end
   }
   const endConnections = await deps.connectionsLeavingWith?.(user);
   // Suspended first and roles after: an account left active with no role would pass the screens-only wall.
-  await stopAccount({ meta, closeConnections: deps.closeConnections, audit: async (entry, on) => void (await audit(on, entry, at)) }, user, 'suspend', at);
+  await stopAccount({ meta, closeConnections: deps.closeConnections, audit: async (entry, on) => void (await audit(on, entry, at)), afterStop: deps.afterStop }, user, 'suspend', at);
   await endConnections?.();
   for (const role of held) await roles.removeFromUser(user.id, role.id);
   await deps.endPersonLinks(user, at);

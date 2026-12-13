@@ -173,7 +173,7 @@ for (const [dialect, available] of LEGS) {
         const after = await one('tickets', id);
         expect([after['state'], after['customer_state']]).toEqual(['open', 'open']);
         const events = await s.rows(`SELECT kind, from_state, to_state FROM ${real('ticket_events')} WHERE ticket_id = '${String(id)}' ORDER BY id`);
-        expect(events.map((row) => row['kind'])).toEqual(['state', 'reply-undelivered']);
+        expect(events.map((row) => row['kind'])).toEqual(['state', 'bounced']);
         expect(events[0]).toMatchObject({ from_state: 'waiting', to_state: 'open' });
         const told = await notificationsRepo(s.meta).listForUser(s.ids['ana']!);
         expect(told.map((row) => row.kind)).toContain('desk.reply-undelivered');

@@ -24,6 +24,11 @@ export interface StopAccountDeps {
   closeConnections(userId: string): void;
   /** Writes one entry inside the transaction it is given. */
   audit(entry: StopAuditEntry, on: MetaDb): Promise<void>;
+  /**
+   * What is handed back once they are stopped: the desk tickets they were
+   * working go back to their team. Never what fails the stop; it is done.
+   */
+  afterStop?: ((userId: string, at: number) => Promise<void>) | undefined;
 }
 
 export async function stopAccount(deps: StopAccountDeps, user: User, how: 'suspend' | 'delete', at: number): Promise<void> {
@@ -63,4 +68,11 @@ export async function stopAccount(deps: StopAccountDeps, user: User, how: 'suspe
     for (const entry of accountKeyAuditEntries(user, keys)) await deps.audit(entry, inTransaction);
   });
   deps.closeConnections(user.id);
+  await deps.afterStop?.(user.id, at).catch(() => undefined);
+}
+
+/** The server's hand-back of a stopped person's work (`deskHandBack`), when it has one. */
+export function handBackOf(app: object): StopAccountDeps['afterStop'] {
+  const decorated = app as { deskHandBack?: (userId: string, at: number) => Promise<void> };
+  return decorated.deskHandBack === undefined ? undefined : (userId, at) => decorated.deskHandBack!(userId, at);
 }

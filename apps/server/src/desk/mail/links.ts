@@ -161,7 +161,7 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
         if (!(await challenges.consume(challenge.id, at))) return 'expired' as const;
         if (ticket.addressState === 'confirmed') return 'already' as const;
         await rows.setAddressState(ticket.id, 'confirmed', at);
-        await rows.event({ ticketId: ticket.id, kind: 'address-confirmed', data: { by: 'confirm-link' }, at });
+        await rows.event({ ticketId: ticket.id, kind: 'confirmed', data: { by: 'confirm-link' }, at });
         return 'confirmed' as const;
       });
     },

@@ -132,6 +132,8 @@ import { createInboundWiring, inboundFilesOn } from './inbound/index.js';
 import { createMailErasure, createMailFiles, createMailInboundChannel, createMailReader, mailInboundRoutes, mailScrubScope, MAIL_INBOUND_CHANNEL } from './email/inbound/index.js';
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
+import { createDeskIntake } from './desk/intake.js';
+import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
 import type { LooseTableIdModel } from './installs/table-id.js';
@@ -352,7 +354,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, r
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
+import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { customerHostIn } from './public-api/guest-base.js';
@@ -466,6 +468,7 @@ import { permissionsRoutes } from './routes/permissions/index.js';
 import { rolesRoutes } from './routes/roles/index.js';
 import { rowsNaming } from './crud/rows-naming.js';
 import { handOverRows } from './rbac/hand-over.js';
+import { handBackOf } from './rbac/stop-account.js';
 import { teamsRoutes } from './routes/teams/index.js';
 import { workspacesRoutes } from './routes/workspaces/index.js';
 import { rowReachRoutes } from './routes/teams/reach.js';
@@ -2308,6 +2311,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
   });
   const mailInErasure = createMailErasure(inboundEvents.core, mailFiles);
+  // Every desk an app keeps, on every connection: what a mailbox or the Resend account may name as the reader of its mail.
+  const deskReaders = async (): Promise<{ key: string; name: string }[]> => {
+    const out: { key: string; name: string }[] = [];
+    for (const connection of await manager.connections.list()) {
+      const view = await factsViewFor(meta, connection.id).catch(() => null);
+      for (const table of view?.model.tables ?? []) {
+        if (table.desk !== undefined) out.push({ key: deskReaderKey(connection.id, table.id), name: `${connection.name} · ${table.label ?? table.name}` });
+      }
+    }
+    return out;
+  };
   // The mailboxes this server reads, joined to the mail channel as its `imap`, `graph` and `gmail` sources: read once a minute, from the moment each was connected.
   const mailboxes = createMailboxWiring({
     meta,
@@ -2322,6 +2336,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     hub: jobs.hub,
     logger: app.log,
     publicOrigin: () => storedPublicOrigin(meta),
+    readers: deskReaders,
     ...(opts.mailboxSeams ?? {}),
   });
   // Mail going out through a Microsoft or Google sign-in, when Settings → Email says so.
@@ -2340,7 +2355,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
     manageGrant: PERMISSIONS.settingsManage,
     wake: () => inboundEvents.enqueueCatchUp(MAIL_INBOUND_CHANNEL, (input) => jobs.enqueue(input)),
-    readers: opts.mailboxSeams?.readers,
+    readers: opts.mailboxSeams?.readers ?? deskReaders,
     hub: jobs.hub,
     logger: app.log,
     ...(opts.resendSeams ?? {}),
@@ -2361,6 +2376,40 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     logger: app.log,
   });
   mailReader.joinHandler(deskMail.handler);
+  // The desk's own writer of what comes in: a mail's ticket, its route and its person. Each change is announced as a
+  // row's own write is (live screens, the desk's rules, the audit), by the desk itself.
+  const deskActor = { kind: 'system' as const, id: null, label: 'Support desk' };
+  const deskIntake = createDeskIntake({
+    meta,
+    addressKey: (address) => deskMail.keys.addressKey(address),
+    files: mailFiles,
+    log: app.log,
+    announce: async ({ target, action, before, after }) => {
+      const pk = { id: after['id'] as string | number };
+      await afterRecordWrite(app, {
+        request: null,
+        actor: deskActor,
+        meta,
+        connectionId: target.connectionId,
+        table: target.tickets,
+        action,
+        entity: { connectionId: target.connectionId, table: target.tickets.id, pk, label: pkLabel(target.tickets, pk) },
+        before,
+        after,
+        // As a timed move is: a write Adminium made, which the desk's rules hear as one.
+        origin: 'automation',
+      });
+    },
+  });
+  deskMail.joinIntake(deskIntake);
+  // A person who leaves hands their open tickets back to their team, on every desk.
+  app.decorate('deskHandBack', async (userId: string, at: number) => {
+    for (const reader of await deskReaders()) {
+      const target = await deskMail.target(reader.key);
+      if (target === null) continue;
+      await deskIntake.handBack(target, userId, at).catch((error: unknown) => app.log.warn({ err: error, desk: reader.key }, 'a leaving person’s tickets could not be handed back'));
+    }
+  });
   const textMarketing = createTextMarketing({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -2796,6 +2845,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     meta,
     closeConnections: (userId) => void (app as unknown as { closeUserConnections?: (id: string) => number }).closeUserConnections?.(userId),
     connectionsLeavingWith: (person) => (app as unknown as { connectionsLeavingWith: (who: { id: string; email: string }) => Promise<() => Promise<void>> }).connectionsLeavingWith(person),
+    afterStop: handBackOf(app),
     endPersonLinks: (user, at) => endPersonLinks(personLinkDeps, user, at),
     log: app.log,
   });

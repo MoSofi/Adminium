@@ -40,7 +40,7 @@ import { PERMISSIONS } from '../../rbac/permissions.js';
 import { getPrincipal, type RbacPrincipal } from '../../rbac/principal.js';
 import { REACH_ABOVE_YOU } from '../../rbac/reach-held.js';
 import { SUPER_ADMIN_SLUG } from '../../rbac/resolver.js';
-import { stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
+import { handBackOf, stopAccount as stopAccountAs } from '../../rbac/stop-account.js';
 import { toUserView } from '../auth/handlers.js';
 import { assertNotFollowing } from '../../people-accounts/guard.js';
 import { isErasedAddress } from '../../privacy/erase-values.js';
@@ -121,7 +121,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /** Stopped as this request: its audit entries name the caller. */
   const stopAccount = (request: FastifyRequest, user: User, how: 'suspend' | 'delete', at: number): Promise<void> =>
-    stopAccountAs({ meta, closeConnections, audit: (entry, on) => app.rbac.audit(request, entry, on) }, user, how, at);
+    stopAccountAs({ meta, closeConnections, audit: (entry, on) => app.rbac.audit(request, entry, on), afterStop: handBackOf(app) }, user, how, at);
 
   /** Ends a person's open sockets and streams (`jobs/register.ts`); a server with no realtime has none. */
   const closeConnections = (userId: string): void => {

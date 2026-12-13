@@ -19,7 +19,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
 import { accessStates, invitePeople, issueSignInLink, suspendPerson } from '../../people-accounts/service.js';
 import { claimOwnRow, confirmPersonLink, type ClaimDeps } from '../../people-accounts/links.js';
-import type { StopAuditEntry } from '../../rbac/stop-account.js';
+import { handBackOf, type StopAuditEntry } from '../../rbac/stop-account.js';
 import { queueInviteMail, queueIssuedMail, queuePersonLinkMail } from '../users/invite.js';
 import { doorKey, peopleDoorFor } from './door.js';
 
@@ -185,6 +185,7 @@ export function peopleAccountsRoutes(deps: ClaimDeps): FastifyPluginAsyncZod {
         actorId: actorOf(request),
         closeConnections: (userId: string) => void decorated.closeUserConnections?.(userId),
         connectionsLeavingWith: decorated.connectionsLeavingWith === undefined ? undefined : (who: { id: string; email: string }) => decorated.connectionsLeavingWith!(who),
+        afterStop: handBackOf(app),
         audit: (entry: StopAuditEntry, on?: MetaDb) => app.rbac.audit(request, entry, on),
       };
     }
