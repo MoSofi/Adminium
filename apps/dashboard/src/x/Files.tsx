@@ -28,11 +28,11 @@ import { fetchChallenge } from './api.js';
 import { solve } from '../pay/proof.js';
 
 /** Why a file was not taken: the file door's codes, a check that did not pass, or no answer at all. */
-export type XFileRefusal = 'too-big' | 'kind' | 'quota' | 'cap' | 'proof' | 'failed';
+export type XFileRefusal = 'too-big' | 'kind' | 'quota' | 'cap' | 'found' | 'proof' | 'failed';
 
 export type XFileReply = { state: 'taken'; id: string; name: string; size: number } | { state: 'refused'; code: XFileRefusal };
 
-const FILE_CODES = new Set(['too-big', 'kind', 'quota', 'cap']);
+const FILE_CODES = new Set(['too-big', 'kind', 'quota', 'cap', 'found']);
 
 /** Sends one file for a file question with a solved check; the body is the file itself. */
 export async function postFile(slug: string, question: string, file: Blob & { name: string }, proof: string, token: string | null = null, on: string | null = null): Promise<XFileReply> {
@@ -157,6 +157,8 @@ export function FileField(props: FileFieldProps): ReactNode {
         return t('x:files.kind', 'This file type isn’t accepted. Use {kinds}.', { kinds: list });
       case 'quota':
         return t('x:files.quota', 'Files can’t be taken right now. Try again later.');
+      case 'found':
+        return t('x:files.found', 'This file was not kept: a malware check flagged it. Send a different file.');
       case 'cap':
         return t('x:files.cap', 'Too many files from here today. Try again tomorrow.');
       case 'count':

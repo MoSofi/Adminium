@@ -72,7 +72,8 @@ export default {
     "quota": "Soubory teď nelze přijmout. Zkuste to znovu později.",
     "cap": "Odsud bylo dnes odesláno příliš mnoho souborů. Zkuste to znovu zítra.",
     "count": "Můžete přidat nejvýše {max, plural, one {# soubor} few {# soubory} other {# souborů}}.",
-    "failed": "Tento soubor se nepodařilo odeslat. Zkuste to znovu."
+    "failed": "Tento soubor se nepodařilo odeslat. Zkuste to znovu.",
+    "found": "Tento soubor nebyl uložen: kontrola malwaru ho označila. Pošlete jiný soubor."
   },
   "score": {
     "low": "Nepravděpodobně",

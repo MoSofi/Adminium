@@ -3312,7 +3312,8 @@ export default {
       "state": {
         "ok": "يرد",
         "down": "لا يرد",
-        "off": "غير مُعد"
+        "off": "غير مُعد",
+        "checking": "جارٍ التحقق…"
       },
       "check": {
         "okTitle": "يعمل",

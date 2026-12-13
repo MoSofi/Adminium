@@ -1276,6 +1276,9 @@
   },
   "scanner": {
     "downTitle": "Des fichiers sont conservés sans analyse antivirus",
-    "downBody": "L’antivirus configuré dans Stockage n’a pas répondu : les fichiers que l’on vous envoie sont donc conservés comme non analysés, en téléchargement seulement, jamais affichés. Ouvrez Stockage pour voir pourquoi et le tester."
+    "downBody": "L’antivirus configuré dans Stockage n’a pas répondu : les fichiers que l’on vous envoie sont donc conservés comme non analysés, en téléchargement seulement, jamais affichés. Ouvrez Stockage pour voir pourquoi et le tester.",
+    "foundTitle": "Un fichier a été supprimé : l’analyseur antimalware y a trouvé quelque chose",
+    "foundBody": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, il contenait {finding} : il a donc été supprimé.",
+    "foundBodyUnnamed": "« {name} » avait été conservé comme non analysé pendant que l’analyseur ne répondait pas. Analysé maintenant, quelque chose y a été trouvé : il a donc été supprimé."
   }
 }

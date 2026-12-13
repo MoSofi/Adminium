@@ -3312,7 +3312,8 @@ export default {
       "state": {
         "ok": "正在回应",
         "down": "没有回应",
-        "off": "未设置"
+        "off": "未设置",
+        "checking": "正在检查…"
       },
       "check": {
         "okTitle": "运行正常",

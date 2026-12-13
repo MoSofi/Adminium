@@ -62,7 +62,8 @@
     "quota": "Filer kan ikke modtages lige nu. Prøv igen senere.",
     "cap": "For mange filer herfra i dag. Prøv igen i morgen.",
     "count": "Du kan tilføje op til {max, plural, one {# fil} other {# filer}}.",
-    "failed": "Filen kunne ikke sendes. Prøv igen."
+    "failed": "Filen kunne ikke sendes. Prøv igen.",
+    "found": "Filen blev ikke gemt: en malwarekontrol markerede den. Send en anden fil."
   },
   "score": {
     "low": "Ikke sandsynligt",

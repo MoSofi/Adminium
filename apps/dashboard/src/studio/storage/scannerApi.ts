@@ -15,12 +15,20 @@ export type ScannerSetting = { via: 'socket'; path: string } | { via: 'host'; ho
 
 export type ScannerFailure = 'refused' | 'no-socket' | 'timeout' | 'too-big' | 'closed' | 'error' | 'not-clamd' | 'network-policy';
 
+export interface ScannerHealth {
+  state: 'off' | 'ok' | 'down';
+  version: string | null;
+  reason: ScannerFailure | null;
+  checkedAt: number | null;
+}
+
 export interface ScannerView {
   setting: ScannerSetting | null;
   timeoutSeconds: number;
   allowed: boolean;
   socketAllowed: boolean;
-  health: { state: 'off' | 'ok' | 'down'; version: string | null; reason: ScannerFailure | null; checkedAt: number | null };
+  /** The last answer the server kept; null before any. Drawn at once, then asked live ({@link scannerHealthQuery}). */
+  health: ScannerHealth | null;
   toldAt: number | null;
 }
 
@@ -40,6 +48,16 @@ export function scannerQuery() {
   return queryOptions({
     queryKey: SCANNER_QUERY_KEY,
     queryFn: async () => (await api.get<{ data: ScannerView }>('/api/v1/storage/scanner')).data,
+    retry: false,
+  });
+}
+
+/** Its health asked live: up to 5 seconds on a host that does not answer, so the card is drawn before it. */
+export function scannerHealthQuery(enabled: boolean) {
+  return queryOptions({
+    queryKey: [...SCANNER_QUERY_KEY, 'health'] as const,
+    queryFn: async () => (await api.get<{ data: ScannerHealth }>('/api/v1/storage/scanner/health')).data,
+    enabled,
     retry: false,
   });
 }

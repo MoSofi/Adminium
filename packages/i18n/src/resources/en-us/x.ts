@@ -72,7 +72,8 @@ export default {
     "quota": "Files can’t be taken right now. Try again later.",
     "cap": "Too many files from here today. Try again tomorrow.",
     "count": "You can add up to {max, plural, one {# file} other {# files}}.",
-    "failed": "This file could not be sent. Try again."
+    "failed": "This file could not be sent. Try again.",
+    "found": "This file was not kept: a malware check flagged it. Send a different file."
   },
   "score": {
     "low": "Not likely",
