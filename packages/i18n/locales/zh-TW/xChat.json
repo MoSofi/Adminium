@@ -63,6 +63,7 @@
   "newMessages": "{count, plural, other {來自 {business} 的 {n} 則新訊息}}",
   "newTab": "（在新分頁中開啟）",
   "offline": "無法連線至 {business}。正在重試…",
+  "passedOn": "我們已將此轉交給我們的支援團隊。",
   "privacy": "隱私聲明。",
   "rate": {
     "chat": "您在此對話中傳送了太多訊息。",

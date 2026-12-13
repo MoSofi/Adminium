@@ -160,10 +160,14 @@ export const SYSTEM_LINES: Readonly<Record<string, string>> = {
   reopened: 'The chat was reopened.',
   left: 'The visitor left the page.',
   enquiry: 'An enquiry was made from this chat.',
+  ticket: 'A ticket was made from this chat.',
+  added: 'This chat was added to a ticket.',
+  handed: 'The chat was handed to a colleague.',
+  'passed-on': 'We’ve passed this to our support team.',
 };
 
 /** The system lines staff alone read: the visitor's window is never sent them. */
-export const STAFF_ONLY_EVENTS: ReadonlySet<string> = new Set(['left', 'enquiry']);
+export const STAFF_ONLY_EVENTS: ReadonlySet<string> = new Set(['left', 'enquiry', 'ticket', 'added', 'handed']);
 
 /** Two keys compared as the numbers they are. */
 export function compareKeys(a: string, b: string): number {
@@ -279,6 +283,11 @@ export interface ChatStoreDeps {
    * awaited: the visitor is answered whatever it does.
    */
   waiting?: ((chat: LiveChat, conversation: ChatConversation) => void) | undefined;
+  /**
+   * Told, once the write stands, of every message added (the ticket a chat is
+   * linked to copies its lines). Never awaited, never failing the write.
+   */
+  heard?: ((chat: LiveChat, conversation: ChatConversation, message: ChatMessage) => void) | undefined;
   now?: () => number;
 }
 
@@ -459,6 +468,13 @@ export function createChatStore(deps: ChatStoreDeps) {
     if (Object.keys(moves).length > 0) publish(chat, chat.conversations, 'update', { [chat.conversations.pk]: boundKey(conversationId), ...moves });
     // A visitor still waiting, or a conversation just handed to a person: staff are told (once until someone opens it).
     if (message.kind === 'visitor' || message.event === 'asked' || message.event === 'handed-over') toldWaiting(chat, written.conversation);
+    if (deps.heard !== undefined) {
+      try {
+        deps.heard(chat, written.conversation, added);
+      } catch {
+        // What hears a line never fails the line.
+      }
+    }
     return { message: added, conversation: written.conversation };
   }
 
@@ -629,6 +645,11 @@ export function createChatStore(deps: ChatStoreDeps) {
       if (conversation !== null) moved(chat, conversation, null);
       if (linked && opts.on === undefined) publish(chat, chat.conversations, 'update', { [pk]: boundKey(id), ...columns });
       return { linked, conversation };
+    },
+
+    /** Publishes what {@link link} wrote inside a caller's transaction, once it stood. */
+    announceLinked(chat: LiveChat, id: string, became: { table: string; key: string }): void {
+      publish(chat, chat.conversations, 'update', { [chat.conversations.pk]: boundKey(id), ...patchColumns({ becameTable: became.table, becameKey: became.key }) });
     },
 
     /** One choice the answerer made, in the choices table. */

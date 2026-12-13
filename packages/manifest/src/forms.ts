@@ -72,6 +72,12 @@ export interface ContractColumn<Part extends string = string> {
   mayAlso?: readonly string[];
   /** A link to another part of the block. */
   links?: Part;
+  /**
+   * A column added after add-ons shipped without it: a table may leave it
+   * out (the engine then reads it as empty), and one that has it holds it as
+   * said. So an older add-on still installs.
+   */
+  optional?: true;
 }
 
 /** What one column of a forms table must be. */
@@ -95,6 +101,8 @@ export const contractColumns = {
   choice: (values: readonly string[], nullable?: true): ContractColumn<never> => ({ types: ['enum'], values, ...emptyOr(nullable) }),
   /** A link to another part of the same block. */
   link: <Part extends string>(to: Part, nullable?: true): ContractColumn<Part> => ({ types: ['fk'], links: to, ...emptyOr(nullable) }),
+  /** A column a table may leave out: one added after add-ons shipped without it. */
+  optional: <Part extends string>(column: ContractColumn<Part>): ContractColumn<Part> => ({ ...column, optional: true }),
 } as const;
 const { text, moment, json, whole, choice, link } = contractColumns;
 
@@ -333,6 +341,7 @@ export function contractColumnIssues<Part extends string>(
     const c = table.columns.findIndex((column) => column.ref === name);
     const column = table.columns[c];
     if (column === undefined) {
+      if (want.optional === true) continue;
       out.push({ path: ['requiredSchema', 'tables', t, 'columns'], message: `"${ref}" holds ${holds}, so it has a column "${name}" (${describeContractColumn(want)})` });
       continue;
     }

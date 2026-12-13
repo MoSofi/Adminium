@@ -555,6 +555,17 @@ describe('the conversation', () => {
     expect(within(panel).getByRole('textbox', { name: 'Write a message…' })).toBeInTheDocument();
   });
 
+  it('closed and passed to the support team: the visitor reads that it was passed on', async () => {
+    const panel = await startChat();
+    door.state = 'closed';
+    door.add('system', 'x', { event: 'passed-on', author: { firstName: 'Dana', initials: 'DW' } });
+    door.add('system', 'x', { event: 'closed', author: { firstName: 'Dana', initials: 'DW' }, sentAt: at(10, 4) });
+    await pollNow();
+    expect(await line(panel, 'We’ve passed this to our support team.')).toBeInTheDocument();
+    // Its ticket, and that the chat became one, are the staff's alone.
+    expect(within(panel).queryByText(/ticket/i)).toBeNull();
+  });
+
   it('a person taking the chat leaves no line on the visitor’s side', async () => {
     const panel = await startChat();
     door.state = 'open';

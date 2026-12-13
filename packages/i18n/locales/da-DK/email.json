@@ -1014,7 +1014,9 @@
     "replyNotice": "Du får denne e-mail, fordi adressen blev skrevet i en chat på {business}s hjemmeside. Hvis det ikke var dig, kan du se bort fra den.",
     "waitingTitle": "En chat venter: {chat}",
     "waitingBody": "En besøgende venter på svar fra en person.",
-    "waitingOutside": "En besøgende har stillet et spørgsmål uden for jeres åbningstid og venter på svar fra en person."
+    "waitingOutside": "En besøgende har stillet et spørgsmål uden for jeres åbningstid og venter på svar fra en person.",
+    "handedTitle": "{name} har givet dig en chat: {chat}",
+    "handedBody": "En besøgendes chat er nu din at besvare."
   },
   "leadsTell": {
     "subject": "Derfor har vi dine oplysninger",

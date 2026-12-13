@@ -34,6 +34,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { WriteTarget } from '../crud/write-service.js';
 import { privacyNoticeReady } from '../privacy/business.js';
+import { closedDaysOf, holidaysTable } from './holidays.js';
 import { readChatSettings, type ChatSettings } from './settings.js';
 
 /** The longest a lookup is kept. */
@@ -67,6 +68,8 @@ export interface LiveChat {
   settingsTable: ChatTable;
   /** The settings row, read when the lookup was made. */
   settings: ChatSettings;
+  /** The public holidays near now of the set the settings name (`yyyy-mm-dd`), read with them: the chat is closed on each. */
+  closedDays: ReadonlySet<string>;
   view: SnapshotView;
   db: Kysely<SourceDatabase>;
   dialect: WriteTarget['dialect'];
@@ -149,6 +152,9 @@ export function createChatCatalog(deps: ChatCatalogDeps) {
         // A connection switched off, or a table that cannot be read: as a chat that is not there.
         continue;
       }
+      const settings = readChatSettings(settingsRow ?? null);
+      // The set's days near now, from Holiday calendars on the same database: none read, open as on any day.
+      const closedDays = settings.holidays === null ? new Set<string>() : await closedDaysOf(handle.db, holidaysTable(installs, view, row.connectionId), settings.holidays, now()).catch(() => new Set<string>());
       const name = typeof installed.manifest.name === 'string' ? installed.manifest.name : addOn;
       return {
         chat: {
@@ -164,7 +170,8 @@ export function createChatCatalog(deps: ChatCatalogDeps) {
           answers,
           choices,
           settingsTable,
-          settings: readChatSettings(settingsRow ?? null),
+          settings,
+          closedDays,
           view,
           db: handle.db,
           dialect: handle.dialect,

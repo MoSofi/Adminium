@@ -195,6 +195,8 @@ import { createChatDoor, type ChatDoor } from './chat/door.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
 import { createChatStaff, type ChatStaff } from './chat/staff.js';
+import { createChatTickets, type ChatTickets } from './chat/tickets.js';
+import { createDeskChat } from './desk/chat.js';
 import { createChatWaiting, type ChatWaiting } from './chat/waiting.js';
 import { sweepChatTranscripts } from './chat/transcripts.js';
 import { withLeadsGuard } from './leads/guard.js';
@@ -919,7 +921,7 @@ export interface ComposedServer {
    * conversations and messages, its caps and its door (`chat/`). The staff
    * routes write through the same store, so a visitor's poll hears them.
    */
-  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting };
+  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting; tickets: ChatTickets | null };
   /**
    * The people an add-on's sources found (`leads/people.ts`): keeping them
    * (what the lead door calls, with the staff member's request), what keeping
@@ -5325,10 +5327,30 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // "A chat is waiting": once per conversation until someone opens it (`chat/waiting.ts`).
   const chatWaiting = createChatWaiting({ meta, secret: env.ADMINIUM_SECRET, caps: chatCaps, hub: () => (app.hasDecorator('realtime') ? app.realtime : undefined), logger: app.log });
-  const chatStore = createChatStore({ writes: recordWrites, hub: () => (app.hasDecorator('realtime') ? app.realtime : null), waiting: (chat, conversation) => chatWaiting.heard(chat, conversation) });
+  // A chat made into a desk's ticket, or added to one: the desk writes the ticket, and keeps the chat's lines on it.
+  const deskChat = createDeskChat({ intake: deskIntake, announce: announceDesk, log: app.log });
+  let chatTickets: ChatTickets | null = null;
+  const chatStore = createChatStore({
+    writes: recordWrites,
+    hub: () => (app.hasDecorator('realtime') ? app.realtime : null),
+    waiting: (chat, conversation) => chatWaiting.heard(chat, conversation),
+    // A line of a chat linked to a ticket is copied onto it.
+    heard: (chat, conversation, message) => chatTickets?.heard(chat, conversation, message),
+  });
   // A chat add-on's conversations past the time its settings keep them: removed by the engine with their messages and choices.
   jobs.scheduler.registerSchedule(CHAT_TRANSCRIPTS_SWEEP_NAME, CHAT_TRANSCRIPTS_SWEEP_CRON, async () => {
-    const swept = await sweepChatTranscripts({ meta, manager, forget: (place, id) => chatStore.forget(place, id) });
+    const swept = await sweepChatTranscripts({
+      meta,
+      manager,
+      forget: (place, id) => chatStore.forget(place, id),
+      // A chat linked to a ticket hands it whatever lines it is missing before it goes.
+      keep: async (addOn, connectionId, id) => {
+        const chat = await chatCatalog.forStaff(addOn);
+        if (chat === null || chat.connectionId !== connectionId || chatTickets === null) return;
+        const conversation = await chatStore.conversation(chat, id);
+        if (conversation !== null) await chatTickets.catchUp(chat, conversation);
+      },
+    });
     if (Object.keys(swept).length > 0) app.log.info({ swept }, 'chat transcripts sweep');
   });
   // A visitor's address hash is read for three hours and kept no longer: swept every hour, the caps' marks and the answerer's notes.
@@ -5347,9 +5369,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     logger: app.log,
     // A reply is not mailed to a found person who has not been told yet.
     untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address),
+    // A chat linked to a ticket whose address nobody confirmed is never mailed.
+    mailHeld: async (chat, conversation) => (chatTickets === null ? false : chatTickets.mailHeld(chat, conversation)),
   });
   // The tables apps open to a chat: where a question left outside hours, and an enquiry made in hours, become a row.
   const chatScopes = createFormsScopes({ meta, modelOf: async (connectionId) => ((await snapshotsRepo(meta).latest(connectionId))?.schema as LooseTableIdModel | undefined) ?? null, door: 'chat' });
+  // Which app a chat goes to (a desk's ticket, or a row of a table opened to it), and the ticket's side of a chat.
+  chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), log: app.log });
   /*
    * The automatic answerer (`chat/answerer.ts`): off in a trial and on the
    * operator's AI kept to dashboards; every choice it makes goes into the
@@ -5400,6 +5426,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     ai: opts.chatSeams?.ai ?? chatAiFrom({ connections: aiConnections, offHere: chatAnswererBase.offHere }),
     answerer: () => opts.chatSeams?.answerer ?? chatAnswerer,
+    tickets: chatTickets,
     // "Came from" keeps a page's path only on one of the business's own listed websites.
     websites: formsWebsites,
   });
@@ -5453,6 +5480,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           secret: env.ADMINIUM_SECRET,
           // The status read's reach answer is the doors' own, as the forms status reads it.
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          tickets: chatTickets,
+          handed: (chat, conversationId, to, byName) => chatWaiting.handed(chat, conversationId, to, byName),
         }),
       );
       /*
@@ -6571,7 +6600,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     bridgePairingCode: bridge?.pairingCode ?? null,
     packagesSeeded: Promise.all([appSeed, addOnSeed]).then(() => undefined),
     addOnsLoaded,
-    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting },
+    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets },
     leads: { deps: leadsPeopleDeps, keep: (input) => keepFoundPeople(leadsPeopleDeps, input), sweep: sweepLeads, step: companyFillDeps },
     calendarSync,
   };

@@ -73,6 +73,7 @@ export default {
   "newMessages": "{count, plural, one {{n} neue Nachricht von {business}} other {{n} neue Nachrichten von {business}}}",
   "newTab": "(öffnet in neuem Tab)",
   "offline": "{business} ist nicht erreichbar. Neuer Versuch läuft…",
+  "passedOn": "Wir haben dein Anliegen an unser Support-Team weitergegeben.",
   "privacy": "Datenschutzhinweis.",
   "rate": {
     "chat": "Sie haben in diesem Chat sehr viele Nachrichten gesendet.",

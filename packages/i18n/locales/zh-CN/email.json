@@ -1014,7 +1014,9 @@
     "replyNotice": "您收到这封邮件，是因为有人在 {business} 网站的聊天中留下了这个地址。如果不是您本人，请忽略。",
     "waitingTitle": "有聊天在等待：{chat}",
     "waitingBody": "一位访客正在等待人工回复。",
-    "waitingOutside": "一位访客在非营业时间留下了问题，正在等待人工回复。"
+    "waitingOutside": "一位访客在非营业时间留下了问题，正在等待人工回复。",
+    "handedTitle": "{name} 将一个对话交给了你：{chat}",
+    "handedBody": "这位访客的对话现在由你来回复。"
   },
   "leadsTell": {
     "subject": "我们为何持有您的信息",

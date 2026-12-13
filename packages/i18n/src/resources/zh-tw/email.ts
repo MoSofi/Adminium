@@ -1024,7 +1024,9 @@ export default {
     "replyNotice": "您收到這封郵件，是因為有人在 {business} 網站的聊天中留下了這個地址。如果不是您本人，請忽略。",
     "waitingTitle": "有聊天在等待：{chat}",
     "waitingBody": "一位訪客正在等待真人回覆。",
-    "waitingOutside": "一位訪客在營業時間外留下了問題，正在等待真人回覆。"
+    "waitingOutside": "一位訪客在營業時間外留下了問題，正在等待真人回覆。",
+    "handedTitle": "{name} 將一個對話交給了你：{chat}",
+    "handedBody": "這位訪客的對話現在由你來回覆。"
   },
   "leadsTell": {
     "subject": "我們為何持有您的資料",

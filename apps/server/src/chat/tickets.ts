@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A WEBSITE CHAT AND THE APPS THAT TAKE IT: which app a chat becomes a row
+ * of, and a chat made into a desk's ticket or added to one.
+ *
+ * An app the chat add-on is attached to (and switched on for, on the chat's
+ * own database) takes chats in one of two ways:
+ *
+ *  - a ticket: the app keeps a support desk (a table with the `desk` word).
+ *    The ticket is made by the desk's own intake (`desk/chat.ts`), and the
+ *    chat's lines are kept on it, staff-only;
+ *  - a row: the app opens a table to the chat (a `publicAccess` entry under
+ *    the reserved key `chat`, as the CRM's enquiries): "Make an enquiry".
+ *
+ * An app with a desk takes chats as tickets. Which app a chat goes to is the
+ * one the person chose, else the one the chat's settings name ("Chats become
+ * tickets in"), else the first by app key; a question left outside hours
+ * goes the same way, with nobody choosing.
+ *
+ * Once a chat is linked to a ticket, every line the chat writes after is
+ * copied onto it (heard after it stood, never failing the chat's write), and
+ * whatever is missing is copied again when the chat closes (by the visitor or
+ * a person) and before the chat's keeping sweep removes it.
+ */
+import { manifestsRepo, type MetaDb } from '@adminium/meta';
+import type { Kysely } from 'kysely';
+
+import type { AddOnInstalls } from '../apps/table-ref.js';
+import type { SourceDatabase } from '../connections/manager.js';
+import { chatTopics, isActiveDeskAgent, type DeskChat, type DeskChatLine, type DeskChatSource } from '../desk/chat.js';
+import { deskReaderKey } from '../desk/mail/inbound.js';
+import type { DeskTarget } from '../desk/mail/rows.js';
+import type { FormsScopes, FormsTable } from '../forms/scope.js';
+import { appKeyOfTable } from '../leave/runtime.js';
+import { NO_SECRETS } from '../privacy/sources.js';
+import type { LiveChat } from './catalog.js';
+import type { ChatConversation, ChatMessage, ChatStore } from './store.js';
+
+/** One app a chat may become a row of. */
+export type ChatTarget =
+  | { kind: 'ticket'; app: string; appName: string; label: string; tableId: string; desk: DeskTarget & { key: string } }
+  | { kind: 'row'; app: string; appName: string; label: string; tableId: string; opened: FormsTable };
+
+/** The most lines one chat hands a ticket: far past a chat's own cap. */
+const LINES_MAX = 5000;
+const PAGE = 500;
+
+export interface ChatTicketsDeps {
+  meta: MetaDb;
+  store: Pick<ChatStore, 'since' | 'link' | 'announceLinked'>;
+  desk: DeskChat;
+  /** The desk a reader key names (`deskMail.target`). */
+  target: (readerKey: string) => Promise<DeskTarget | null>;
+  /** The tables apps open to a chat (the chat door's scopes). */
+  scopes: FormsScopes;
+  installs: () => Promise<AddOnInstalls>;
+  log?: { warn(fields: Record<string, unknown>, message: string): void } | undefined;
+}
+
+/** A chat's line as a desk keeps it. */
+const lineOf = (message: ChatMessage): DeskChatLine => ({ id: message.id, kind: message.kind, body: message.body, at: message.sentAt });
+
+export function createChatTickets(deps: ChatTicketsDeps) {
+  /** The apps the add-on is attached to and switched on for, on the chat's database, by key, with their names. */
+  async function attachedApps(chat: Pick<LiveChat, 'addOn' | 'connectionId'>): Promise<Map<string, string>> {
+    const entries = await manifestsRepo(deps.meta, NO_SECRETS).list();
+    const self = entries.find((one) => one.row.kind === 'add-on' && one.row.manifestKey === chat.addOn && one.row.connectionId === chat.connectionId);
+    const on = new Set((self?.attachments ?? []).filter((attachment) => attachment.disabledAt === null).map((attachment) => attachment.attachedTo));
+    const out = new Map<string, string>();
+    for (const one of entries) {
+      if (one.row.kind !== 'app' || one.row.status !== 'installed' || one.row.connectionId !== chat.connectionId || !on.has(one.row.manifestKey)) continue;
+      const name = (one.document as { name?: unknown } | null)?.name;
+      out.set(one.row.manifestKey, typeof name === 'string' && name !== '' ? name : one.row.manifestKey);
+    }
+    return out;
+  }
+
+  /** Every app this chat may become a row of (see the header), by app key. */
+  async function targets(chat: LiveChat): Promise<ChatTarget[]> {
+    const apps = await attachedApps(chat);
+    const byApp = new Map<string, ChatTarget>();
+    for (const table of chat.view.model.tables) {
+      if (table.desk === undefined) continue;
+      const app = await appKeyOfTable(deps.meta, chat.connectionId, table.id);
+      if (app === null || !apps.has(app) || byApp.has(app)) continue;
+      const key = deskReaderKey(chat.connectionId, table.id);
+      const desk = await deps.target(key).catch(() => null);
+      if (desk === null) continue;
+      byApp.set(app, { kind: 'ticket', app, appName: apps.get(app)!, label: table.label ?? table.name, tableId: table.id, desk: { ...desk, key } });
+    }
+    const scope = await deps.scopes.scopeFor(chat.connectionId, chat.addOn);
+    for (const [ref, opened] of [...scope.byRef.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      if (byApp.has(opened.appKey) || !apps.has(opened.appKey)) continue;
+      const table = chat.view.model.tables.find((one) => one.id === opened.tableId);
+      const label = table === undefined ? ref : (table.label ?? table.name);
+      byApp.set(opened.appKey, { kind: 'row', app: opened.appKey, appName: apps.get(opened.appKey)!, label, tableId: opened.tableId, opened });
+    }
+    return [...byApp.values()].sort((a, b) => a.app.localeCompare(b.app));
+  }
+
+  /** The app a chat goes to: the one asked for, else the settings' choice, else the first. Null: none takes it, or the one asked for does not. */
+  async function chosen(chat: LiveChat, asked?: string | null): Promise<{ chosen: ChatTarget | null; all: ChatTarget[] }> {
+    const all = await targets(chat);
+    if (asked !== undefined && asked !== null) return { chosen: all.find((one) => one.app === asked) ?? null, all };
+    const set = chat.settings.takesApp;
+    return { chosen: (set === null ? undefined : all.find((one) => one.app === set)) ?? all[0] ?? null, all };
+  }
+
+  /** Every line of a conversation so far, oldest first. */
+  async function linesOf(chat: LiveChat, conversationId: string): Promise<DeskChatLine[]> {
+    const out: DeskChatLine[] = [];
+    let after = '0';
+    while (out.length < LINES_MAX) {
+      const page = await deps.store.since(chat, conversationId, after, PAGE);
+      out.push(...page.map(lineOf));
+      if (page.length < PAGE) break;
+      after = page[page.length - 1]!.id;
+    }
+    return out;
+  }
+
+  /** The chat handed to the desk: its lines, and its link written in the ticket's transaction. */
+  async function sourceOf(chat: LiveChat, conversation: ChatConversation, refOf: (tableId: string) => string, tableId: string): Promise<DeskChatSource & { linked: { table: string; key: string } | null }> {
+    const source: DeskChatSource & { linked: { table: string; key: string } | null } = {
+      addOn: chat.addOn,
+      conversationId: conversation.id,
+      lines: await linesOf(chat, conversation.id),
+      linked: null,
+      link: async (place, ticketId) => {
+        const became = { table: refOf(tableId), key: ticketId };
+        const done = await deps.store.link(chat, conversation.id, became, { on: place.db as unknown as Kysely<SourceDatabase> });
+        if (done.linked) source.linked = became;
+        return done.linked;
+      },
+    };
+    return source;
+  }
+
+  /** The desk ticket a conversation is linked to; null when it is linked to none (or to a row that is not a ticket). */
+  async function linkedDesk(chat: LiveChat, conversation: Pick<ChatConversation, 'becameTable' | 'becameKey'>): Promise<{ target: DeskTarget & { key: string }; ticketId: string } | null> {
+    if (conversation.becameTable === null || conversation.becameKey === null) return null;
+    const tableId = (await deps.installs()).tableOfRef(chat.connectionId, conversation.becameTable);
+    if (tableId === null) return null;
+    const table = chat.view.model.tables.find((one) => one.id === tableId);
+    if (table?.desk === undefined) return null;
+    const key = deskReaderKey(chat.connectionId, tableId);
+    const target = await deps.target(key);
+    return target === null ? null : { target: { ...target, key }, ticketId: conversation.becameKey };
+  }
+
+  /** Copies what a linked ticket does not keep yet; 0 when the chat is linked to no ticket. */
+  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'becameTable' | 'becameKey'>): Promise<number> {
+    const linked = await linkedDesk(chat, conversation);
+    if (linked === null) return 0;
+    return deps.desk.keep(linked.target, linked.ticketId, conversation.id, await linesOf(chat, conversation.id));
+  }
+
+  return {
+    targets,
+    chosen,
+    linkedDesk,
+    catchUp,
+
+    /** Whether this person is an active agent of the desk, who alone makes a ticket from a chat or adds one to a ticket. */
+    agent: (target: Extract<ChatTarget, { kind: 'ticket' }>, userId: string) => isActiveDeskAgent(target.desk, deps.meta, userId),
+
+    /** The desk's topics, for the "Make a ticket" dialog. */
+    topics: (target: Extract<ChatTarget, { kind: 'ticket' }>) => chatTopics(target.desk),
+
+    /**
+     * A ticket made from the chat in the chosen desk, linked to it, with its
+     * lines. Throws the desk's {@link DeskChatLinkedAlready} when a colleague
+     * linked the chat first.
+     */
+    async make(
+      chat: LiveChat,
+      conversation: ChatConversation,
+      target: Extract<ChatTarget, { kind: 'ticket' }>,
+      input: { subject: string; body: string | null; topicId: string | null; byUserId: string | null },
+    ): Promise<{ ticketId: string; code: string | null; lines: number; became: { table: string; key: string } }> {
+      const installs = await deps.installs();
+      const source = await sourceOf(chat, conversation, (tableId) => installs.refOf(chat.connectionId, tableId), target.tableId);
+      const made = await deps.desk.make(target.desk, source, {
+        subject: input.subject,
+        body: input.body,
+        name: conversation.name,
+        email: conversation.email,
+        topicId: input.topicId,
+        language: conversation.language,
+        byUserId: input.byUserId,
+      });
+      const became = source.linked ?? { table: installs.refOf(chat.connectionId, target.tableId), key: made.ticketId };
+      deps.store.announceLinked(chat, conversation.id, became);
+      return { ...made, became };
+    },
+
+    /** The chat added to an open ticket of the chosen desk (see `desk/chat.ts`). */
+    async add(chat: LiveChat, conversation: ChatConversation, target: Extract<ChatTarget, { kind: 'ticket' }>, ticketId: string, byUserId: string | null): Promise<{ ticketId: string; code: string | null; lines: number; became: { table: string; key: string } }> {
+      const installs = await deps.installs();
+      const source = await sourceOf(chat, conversation, (tableId) => installs.refOf(chat.connectionId, tableId), target.tableId);
+      const added = await deps.desk.add(target.desk, source, ticketId, byUserId);
+      const became = source.linked ?? { table: installs.refOf(chat.connectionId, target.tableId), key: added.ticketId };
+      deps.store.announceLinked(chat, conversation.id, became);
+      return { ...added, became };
+    },
+
+    /** The ticket a conversation is linked to, as it stands now; null when it is linked to no ticket. */
+    async link(chat: LiveChat, conversation: ChatConversation) {
+      const linked = await linkedDesk(chat, conversation);
+      if (linked === null) return null;
+      return { desk: linked.target, ticket: await deps.desk.ticketOf(linked.target, linked.ticketId, conversation.id) };
+    },
+
+    /** Whether a chat's staff replies are held from the mail: it is linked to a ticket whose address nobody confirmed. */
+    async mailHeld(chat: LiveChat, conversation: ChatConversation): Promise<boolean> {
+      const linked = await linkedDesk(chat, conversation);
+      return linked !== null && (await deps.desk.unconfirmed(linked.target, linked.ticketId));
+    },
+
+    /**
+     * A line the chat wrote, after it stood: copied onto the ticket the chat
+     * is linked to. Never awaited by the chat's write, never failing it.
+     */
+    heard(chat: LiveChat, conversation: ChatConversation, message: ChatMessage): void {
+      if (conversation.becameKey === null) return;
+      // A close (the visitor's or a person's) copies whatever is still missing; any other system line is the chat's own.
+      const closing = message.kind === 'system' && message.event === 'closed';
+      if (message.kind === 'system' && !closing) return;
+      void (async () => {
+        if (closing) {
+          await catchUp(chat, conversation);
+          return;
+        }
+        const linked = await linkedDesk(chat, conversation);
+        if (linked !== null) await deps.desk.keep(linked.target, linked.ticketId, conversation.id, [lineOf(message)]);
+      })().catch((error: unknown) => deps.log?.warn({ err: error, addOn: chat.addOn, conversation: conversation.id }, 'a chat line could not be copied onto its ticket'));
+    },
+  };
+}
+
+export type ChatTickets = ReturnType<typeof createChatTickets>;

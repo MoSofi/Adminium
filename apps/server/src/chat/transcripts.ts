@@ -16,7 +16,10 @@
  *  - KEEPING ({@link sweepChatTranscripts}): the add-on's settings say how
  *    many months conversations are kept (`transcripts_months`; 12 when the
  *    settings row is not made yet, empty: kept until somebody removes them).
- *    Once a day every conversation whose last message is older goes.
+ *    Once a day every conversation whose last message is older goes. A
+ *    conversation linked to a row first hands it whatever it keeps of the
+ *    chat (`keep`: a ticket copies the lines it is missing); one whose copy
+ *    failed stays for a later day, so the copy always outlives the chat.
  *  - WHO WRITES ({@link chatOwnTable}): Adminium alone writes conversations,
  *    messages and choices; a person's create or change of one, through any
  *    door, is refused, as a forms add-on's answers are. Staff act through the
@@ -163,6 +166,8 @@ export interface ChatTranscriptsSweepDeps {
   now?: (() => number) | undefined;
   viewFor?: ((connectionId: string) => Promise<SnapshotView | null>) | undefined;
   forget?: ChatForget | undefined;
+  /** Before a conversation linked to a row goes: what the row keeps of it is brought up to date. Throwing keeps the conversation. */
+  keep?: ((addOn: string, connectionId: string, conversationId: string) => Promise<void>) | undefined;
 }
 
 /** Removes the conversations each chat add-on keeps no longer (see the header). Answers how many went, per add-on. */
@@ -194,15 +199,32 @@ export async function sweepChatTranscripts(deps: ChatTranscriptsSweepDeps): Prom
       if (months === null) continue;
       const before = bindWriteValue(last, new Date(monthsBefore(now, months)).toISOString(), handle.dialect);
       let gone = 0;
+      const linked = conversations.columns.has('became_key');
+      const kept = new Set<string>();
       for (;;) {
-        const due = (await handle.db
+        let query = handle.db
           .selectFrom(conversations.id as never)
           .select(sql.ref(key).as('key') as never)
-          .where(sql.ref('last_message_at'), '<', before as never)
-          .limit(BATCH * 5)
-          .execute()) as { key: unknown }[];
+          .where(sql.ref('last_message_at'), '<', before as never);
+        if (linked) query = query.select(sql.ref('became_key').as('became') as never);
+        const due = (await query.limit(BATCH * 5).execute()) as { key: unknown; became?: unknown }[];
         if (due.length === 0) break;
-        const removed = await deleteConversations({ db: handle.db, connectionId, addOn, forget: deps.forget }, due.map((row) => row.key));
+        const going: unknown[] = [];
+        for (const row of due) {
+          const id = String(row.key);
+          if (kept.has(id)) continue;
+          if (deps.keep !== undefined && row.became !== null && row.became !== undefined) {
+            try {
+              await deps.keep(addOn.key, connectionId, id);
+            } catch {
+              // Its row could not be brought up to date: the conversation stays for a later day.
+              kept.add(id);
+              continue;
+            }
+          }
+          going.push(row.key);
+        }
+        const removed = await deleteConversations({ db: handle.db, connectionId, addOn, forget: deps.forget }, going);
         gone += removed.conversations;
         if (removed.conversations === 0 || due.length < BATCH * 5) break;
       }

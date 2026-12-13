@@ -73,6 +73,7 @@ export default {
   "newMessages": "{count, plural, one {{n} nová zpráva od firmy {business}} few {{n} nové zprávy od firmy {business}} many {{n} nové zprávy od firmy {business}} other {{n} nových zpráv od firmy {business}}}",
   "newTab": "(otevře se na nové kartě)",
   "offline": "Firmu {business} nelze zastihnout. Zkoušíme to znovu…",
+  "passedOn": "Předali jsme to našemu týmu podpory.",
   "privacy": "Zásady ochrany osobních údajů.",
   "rate": {
     "chat": "V tomto chatu jste poslali hodně zpráv.",

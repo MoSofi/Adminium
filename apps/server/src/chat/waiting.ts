@@ -79,18 +79,27 @@ async function readers(meta: MetaDb, people: readonly string[], permission: stri
 export type WaitingChat = Pick<LiveChat, 'addOn' | 'name' | 'connectionId' | 'conversations' | 'settings' | 'view' | 'db'>;
 
 /** Of `people`, those whose row limits let them read this conversation (as its page would find it for them). */
-async function reaching(meta: MetaDb, chat: WaitingChat, conversationId: string, people: readonly string[]): Promise<string[]> {
+async function reaching(meta: MetaDb, chat: WaitingChat, conversationId: string, people: readonly string[], action: 'read' | 'update' = 'read'): Promise<string[]> {
   const { table, pk } = chat.conversations;
   const out: string[] = [];
   for (const userId of people) {
     try {
       const rows = await rowLimitContextForUser(meta, userId, chat.connectionId, chat.view.model);
-      if (rows === null || rowLimitFor(rows, table.id, 'read') === null || (await fetchVisible(rows, chat.db as never, table, { [pk]: boundKey(conversationId) }, 'read')) !== undefined) out.push(userId);
+      if (rows === null || rowLimitFor(rows, table.id, action) === null || (await fetchVisible(rows, chat.db as never, table, { [pk]: boundKey(conversationId) }, action)) !== undefined) out.push(userId);
     } catch {
       // A person whose limits cannot be judged is not told.
     }
   }
   return out;
+}
+
+/**
+ * The colleagues who may answer this conversation: everyone who may change
+ * the chat's conversations and whose role reaches this one, as a hand-over
+ * offers them (nobody chosen, nobody's load counted).
+ */
+export async function chatAnswerers(meta: MetaDb, chat: WaitingChat, conversationId: string): Promise<string[]> {
+  return reaching(meta, chat, conversationId, await holdersOf(meta, `table:${chat.connectionId}:${chat.conversations.table.id}:update`), 'update');
 }
 
 export interface ChatWaitingDeps {
@@ -155,6 +164,24 @@ export function createChatWaiting(deps: ChatWaitingDeps) {
       });
       running.add(work);
       void work.finally(() => running.delete(work));
+    },
+
+    /** A colleague handed this conversation to `to`: they are told it is theirs (never a word the visitor typed). */
+    async handed(chat: WaitingChat, conversationId: string, to: string, byName: string): Promise<void> {
+      const i18n = await translatorFor(meta, to);
+      const hub = deps.hub?.();
+      const mail = (await formsMailBlocked(meta, deps.secret)) === null;
+      await notify(
+        meta,
+        {
+          userId: to,
+          kind: CHAT_WAITING_NOTICE,
+          title: i18n.t('email:chat.handedTitle', { name: byName, chat: chat.name, defaultValue: '{name} handed you a chat: {chat}' }),
+          body: i18n.t('email:chat.handedBody', { defaultValue: 'A visitor’s chat is yours to answer now.' }),
+          actionUrl: chatConversationLink(chat.addOn, conversationId),
+        },
+        { at: now(), email: mail, ...(hub === undefined ? {} : { hub }), ...(deps.logger === undefined ? {} : { logger: deps.logger }) },
+      );
     },
 
     /** Someone opened the conversation: the next wait tells again. */

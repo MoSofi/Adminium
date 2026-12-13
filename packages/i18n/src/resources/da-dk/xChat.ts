@@ -73,6 +73,7 @@ export default {
   "newMessages": "{count, plural, one {{n} ny besked fra {business}} other {{n} nye beskeder fra {business}}}",
   "newTab": "(åbner i en ny fane)",
   "offline": "Kan ikke få forbindelse til {business}. Prøver igen…",
+  "passedOn": "Vi har sendt dette videre til vores supportteam.",
   "privacy": "Privatlivserklæring.",
   "rate": {
     "chat": "Du har sendt mange beskeder i denne chat.",

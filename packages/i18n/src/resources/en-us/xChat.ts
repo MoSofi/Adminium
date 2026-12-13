@@ -73,6 +73,7 @@ export default {
   "newMessages": "{count, plural, one {{n} new message from {business}} other {{n} new messages from {business}}}",
   "newTab": "(opens in a new tab)",
   "offline": "Can’t reach {business}. Trying again…",
+  "passedOn": "We’ve passed this to our support team.",
   "privacy": "Privacy notice.",
   "rate": {
     "chat": "You’ve sent a lot of messages in this chat.",

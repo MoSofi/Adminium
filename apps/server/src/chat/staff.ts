@@ -14,7 +14,14 @@
  *    hours, and they gave an address, the reply is also mailed
  *    (`reply-mail.ts`): the answer says whether, and why not;
  *  - close and reopen, each with its line; a reopen is the reopener's to
- *    answer, and the visitor's window writes again;
+ *    answer, and the visitor's window writes again. A chat made into a
+ *    ticket may be closed with "We've passed this to our support team"
+ *    first, a line the visitor reads in their own language;
+ *  - hand: the conversation is a colleague's now (one who may answer it),
+ *    with a staff-only line naming who handed it and to whom;
+ *  - a chat linked to a ticket whose address nobody confirmed is never
+ *    mailed: the reply waits in the chat (`unconfirmed`), so a stranger's
+ *    typed address is never sent the business's words;
  *  - presence: on the page or left, and the reply mail's state. A staff read
  *    is also when the `left` line is written (once, dated at the visitor's
  *    last heartbeat, never at the read), and when the conversation counts
@@ -55,6 +62,8 @@ export type ChatStaffRefusal =
   | { refused: 'closed' }
   /** It is not closed (a reopen). */
   | { refused: 'not-closed' }
+  /** The colleague it was handed to may not answer it. */
+  | { refused: 'not-a-colleague' }
   /** The automatic answers still have it: take it first. */
   | { refused: 'automatic' };
 
@@ -97,11 +106,14 @@ export type ChatPresence = 'on-page' | 'left';
 /** The reply mail's state now: whether a reply would also be mailed once the visitor is gone, and why not. */
 export interface ChatReplyMailState {
   ready: boolean;
-  reason: ChatReplyMailRefusal | null;
+  reason: ChatReplyMailHold | null;
   /** Replies mailed for this conversation in the last day, of {@link CHAT_REPLY_MAILS_PER_DAY}. */
   used: number;
   max: number;
 }
+
+/** Why a reply is not mailed: the mail's own refusals, or the ticket's address nobody confirmed. */
+export type ChatReplyMailHold = ChatReplyMailRefusal | 'unconfirmed';
 
 const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
 
@@ -132,6 +144,8 @@ export interface ChatStaffDeps {
   logger?: EmailLogger | undefined;
   /** Whether an address is a found person's not told yet (`leads/people.ts`): a reply is not mailed to them. */
   untold?: ((address: string) => Promise<boolean>) | undefined;
+  /** Whether a chat's replies are held from the mail: linked to a ticket whose address nobody confirmed (`tickets.ts`). */
+  mailHeld?: ((chat: LiveChat, conversation: ChatConversation) => Promise<boolean>) | undefined;
   now?: () => number;
 }
 
@@ -195,6 +209,7 @@ export function createChatStaff(deps: ChatStaffDeps) {
     const used = await replyMailsUsed(deps.caps, chat.addOn, conversation.id, at);
     const base = { used, max: CHAT_REPLY_MAILS_PER_DAY };
     if (conversation.email === null) return { ...base, ready: false, reason: 'no-email' };
+    if (await held(chat, conversation)) return { ...base, ready: false, reason: 'unconfirmed' };
     const blocked = await formsMailBlocked(meta, deps.secret);
     if (blocked !== null) return { ...base, ready: false, reason: blocked };
     if (await sample(chat, conversation.id)) return { ...base, ready: false, reason: 'sample' };
@@ -202,6 +217,12 @@ export function createChatStaff(deps: ChatStaffDeps) {
     // The address had its day's mails from this install's other chats already.
     if ((await replyRecipientMailsUsed(deps.caps, deps.secret, chat.installId, conversation.email, at)) >= CHAT_REPLY_MAILS_PER_RECIPIENT_DAY) return { ...base, ready: false, reason: 'cap' };
     return { ...base, ready: true, reason: null };
+  }
+
+  /** Whether the chat's replies are held from the mail (see the header). */
+  async function held(chat: LiveChat, conversation: ChatConversation): Promise<boolean> {
+    if (deps.mailHeld === undefined || conversation.becameKey === null) return false;
+    return deps.mailHeld(chat, conversation).catch(() => true);
   }
 
   /** Whether a conversation is one of the sample rows "Add sample data" made. */
@@ -232,7 +253,7 @@ export function createChatStaff(deps: ChatStaffDeps) {
       conversation: ChatConversation,
       actor: ChatActor,
       input: { body: string; drafted: boolean; force: boolean },
-    ): Promise<ChatStaffResult<{ message: ChatMessageView; conversation: ChatConversationView; presence: ChatPresence; mailed: boolean; reason: ChatReplyMailRefusal | null }>> {
+    ): Promise<ChatStaffResult<{ message: ChatMessageView; conversation: ChatConversationView; presence: ChatPresence; mailed: boolean; reason: ChatReplyMailHold | null }>> {
       const at = now();
       if (conversation.state === 'closed') return refused({ refused: 'closed' });
       if (conversation.state === 'bot') return refused({ refused: 'automatic' });
@@ -245,9 +266,11 @@ export function createChatStaff(deps: ChatStaffDeps) {
       if (added === null) return refused({ refused: 'closed' });
       const presence = presenceOf(conversation, at);
       let mailed = false;
-      let reason: ChatReplyMailRefusal | null = null;
+      let reason: ChatReplyMailHold | null = null;
       // Mailed only to a visitor who is gone, or whose question came outside hours: one on the page reads it there.
-      if (presence === 'left' || conversation.outsideHours) {
+      if ((presence === 'left' || conversation.outsideHours) && conversation.email !== null && (await held(chat, conversation))) {
+        reason = 'unconfirmed';
+      } else if (presence === 'left' || conversation.outsideHours) {
         const outcome = await mailChatReply({
           meta,
           secret: deps.secret,
@@ -271,13 +294,41 @@ export function createChatStaff(deps: ChatStaffDeps) {
       return { ok: true, value: { message: messageView(added.message), conversation: await view(added.conversation), presence, mailed, reason } };
     },
 
-    /** Closes it, with the closer's line. A closed one stays as it is. */
-    async close(chat: LiveChat, conversation: ChatConversation, actor: ChatActor): Promise<ChatStaffResult<ChatConversationView>> {
+    /**
+     * Closes it, with the closer's line. A closed one stays as it is.
+     * `passedOn`, for a chat made into a ticket: "We've passed this to our
+     * support team" first, as the visitor reads it.
+     */
+    async close(chat: LiveChat, conversation: ChatConversation, actor: ChatActor, opts: { passedOn?: boolean } = {}): Promise<ChatStaffResult<ChatConversationView>> {
       const at = now();
       if (conversation.state === 'closed') return { ok: true, value: await view(conversation) };
       await noteLeft(chat, conversation, at);
       await deps.waiting.opened(chat, conversation.id);
+      if (opts.passedOn === true && conversation.becameKey !== null) {
+        await store.add(chat, conversation.id, { kind: 'system', body: SYSTEM_LINES['passed-on']!, event: 'passed-on', authorId: actor.id }, {}, { at });
+      }
       const added = await store.add(chat, conversation.id, { kind: 'system', body: SYSTEM_LINES['closed']!, event: 'closed', authorId: actor.id }, { state: 'closed', closedAt: at }, { at });
+      return { ok: true, value: await view(added?.conversation ?? conversation) };
+    },
+
+    /**
+     * Hands it to a colleague: theirs now (open, who, when), with a staff-only
+     * line naming who handed it (its author) and to whom (`answer_ref`).
+     * `colleague` says whether they may answer this conversation.
+     */
+    async hand(chat: LiveChat, conversation: ChatConversation, actor: ChatActor, to: string, colleague: (userId: string) => Promise<boolean>): Promise<ChatStaffResult<ChatConversationView>> {
+      const at = now();
+      if (conversation.state === 'closed') return refused({ refused: 'closed' });
+      if (to === actor.id || !(await colleague(to))) return refused({ refused: 'not-a-colleague' });
+      const target = await person(to);
+      await deps.waiting.opened(chat, conversation.id);
+      const added = await store.add(
+        chat,
+        conversation.id,
+        { kind: 'system', body: target === null || target.name === '' ? SYSTEM_LINES['handed']! : `The chat was handed to ${target.name}.`.slice(0, 2000), event: 'handed', authorId: actor.id, answerRef: to },
+        { state: 'open', takenBy: to, takenAt: at },
+        { at },
+      );
       return { ok: true, value: await view(added?.conversation ?? conversation) };
     },
 

@@ -36,8 +36,8 @@ function columnFor(opened: FormsTable, names: readonly string[]): string | null 
 }
 
 /** Where an enquiry from this conversation goes, and what it holds (see the header). */
-export async function planEnquiry(scopes: FormsScopes, chat: Pick<LiveChat, 'connectionId' | 'addOn'>, conversation: Pick<ChatConversation, 'name' | 'email'>, firstMessage: string | null): Promise<EnquiryPlan> {
-  const opened = await questionTable(scopes, chat);
+export async function planEnquiry(scopes: FormsScopes, chat: Pick<LiveChat, 'connectionId' | 'addOn'>, conversation: Pick<ChatConversation, 'name' | 'email'>, firstMessage: string | null, app?: string | null): Promise<EnquiryPlan> {
+  const opened = await questionTable(scopes, chat, app);
   if (opened === null) return { ok: false, missing: 'no-table' };
   const question = columnFor(opened, QUESTION_COLUMNS);
   if (question === null) return { ok: false, missing: 'no-question-column' };

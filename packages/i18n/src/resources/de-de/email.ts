@@ -1024,7 +1024,9 @@ export default {
     "replyNotice": "Sie erhalten diese E-Mail, weil diese Adresse in einem Chat auf der Website von {business} angegeben wurde. Wenn Sie das nicht waren, können Sie sie ignorieren.",
     "waitingTitle": "Ein Chat wartet: {chat}",
     "waitingBody": "Ein Besucher wartet auf eine Antwort von einer Person.",
-    "waitingOutside": "Ein Besucher hat außerhalb Ihrer Zeiten eine Frage hinterlassen und wartet auf eine Antwort von einer Person."
+    "waitingOutside": "Ein Besucher hat außerhalb Ihrer Zeiten eine Frage hinterlassen und wartet auf eine Antwort von einer Person.",
+    "handedTitle": "{name} hat dir einen Chat übergeben: {chat}",
+    "handedBody": "Der Chat eines Besuchers gehört jetzt dir."
   },
   "leadsTell": {
     "subject": "Warum wir Ihre Daten haben",
