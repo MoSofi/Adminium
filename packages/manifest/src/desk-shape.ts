@@ -19,7 +19,7 @@
  */
 
 /** The first Adminium that reads the desk word. The release round sets the real version here, in this one edit. */
-export const DESK_MIN = '0.4.0';
+export const DESK_MIN = '0.4.0-rc.3';
 
 /**
  * The desk's own settings and lists, which staff edit and the door reads, and
