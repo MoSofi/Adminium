@@ -23423,6 +23423,22 @@
     "status": "mt",
     "srcHash": "e1d355054357"
   },
+  "email.deskMail.confirm.body": {
+    "status": "mt",
+    "srcHash": "2e1709f5a213"
+  },
+  "email.deskMail.confirm.subject": {
+    "status": "mt",
+    "srcHash": "1134203b536e"
+  },
+  "email.deskMail.link.body": {
+    "status": "mt",
+    "srcHash": "9abd229de9df"
+  },
+  "email.deskMail.link.subject": {
+    "status": "mt",
+    "srcHash": "f585b41ed5fa"
+  },
   "email.detailsDeleted.footer": {
     "status": "src",
     "srcHash": "401110dbbabf"

@@ -38,6 +38,14 @@ export async function deskMailIdentity(
   return { business, base };
 }
 
+/** The page a personal link opens on the customer side: the request, its code in the fragment as a confirm token is. */
+export const DESK_REQUEST_PATH = '/request';
+
+/** A personal link on a customer side. */
+export function requestLinkOf(base: string, code: string): string {
+  return `${base.replace(/\/+$/, '')}${DESK_REQUEST_PATH}#${code}`;
+}
+
 /** A confirm link on a customer side. */
 export function confirmLinkOf(base: string, token: string): string {
   return `${base.replace(/\/+$/, '')}${DESK_CONFIRM_PATH}#${token}`;

@@ -1272,5 +1272,15 @@ export default {
     "suppressedBody": "Det blev ikke sendt: Adressen står på listen over adresser, der ikke må mailes til. Sagen er åben igen. Tjek adressen med kunden på en anden måde.",
     "bouncedBody": "Kundens mailserver sendte det retur. Sagen er åben igen. Tjek adressen, eller kontakt kunden på en anden måde.",
     "failedBody": "Det kunne ikke sendes. Sagen er åben igen, og Prøv igen sender det samme svar."
+  },
+  "deskMail": {
+    "confirm": {
+      "subject": "Bekræft din henvendelse til {business}",
+      "body": "Hej\n\nDu har sendt en henvendelse til {business}. Den bliver behandlet, når du har bekræftet, at denne adresse er din. Åbn linket, og tryk derefter på Bekræft:\n\n{link}\n\nLinket virker én gang, i 24 timer. Hvis du ikke har sendt en henvendelse, kan du se bort fra denne e-mail: der sker intet, medmindre der trykkes på knappen.\n\n{business}"
+    },
+    "link": {
+      "subject": "Et nyt link til din henvendelse {code}",
+      "body": "Hej\n\nHer er et nyt link til din henvendelse {code} hos {business}:\n\n{link}\n\nDet virker i 30 dage. Links, du har fået tidligere, åbner den ikke længere. Hvis du ikke har bedt om et nyt link, kan du se bort fra denne e-mail.\n\n{business}"
+    }
   }
 } as const;
