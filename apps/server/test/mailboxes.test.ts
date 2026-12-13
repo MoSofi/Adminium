@@ -173,6 +173,8 @@ describe.each(META_ENGINES)('reading a mailbox — $name', (engine) => {
     expect(await row(id)).toMatchObject({ lastUid: 2, uidValidity: fake.uidValidity, baselineAt: T0 });
     // The password is sealed, never kept as it was typed.
     expect((await row(id)).sealedSecret).not.toContain(PASSWORD);
+    // The source names the mailbox's own address, so a reader can leave it out of a mail's people.
+    expect(await (poller.source() as unknown as { addresses(): Promise<string[]> }).addresses()).toEqual([ADDRESS]);
 
     await service.setReader(id, (await row(id)).revision, 'desk');
     clock += MINUTE;

@@ -336,13 +336,19 @@ export function createMailboxPoller(deps: MailboxPollDeps) {
     pollOne,
     pollAll,
 
-    /** The mail channel's `imap` source. */
+    /**
+     * The mail channel's `imap` source. `addresses` lists the connected mailboxes' own addresses, lower-cased, for a
+     * reader that leaves this server's own addresses out of a mail's people; a channel that does not ask ignores it.
+     * No trust rule: a mailbox's own server's verdict is not believed until its name is known, so its mail reads as unknown.
+     */
     source(): MailSource {
-      return {
+      const source = {
         name: IMAP_SOURCE,
         connected: async () => deps.allowed() && (await deps.store.list()).some((one) => one.paused === null),
-        poll: (accept) => pollAll(accept),
+        poll: (accept: InboundAccept) => pollAll(accept),
+        addresses: async (): Promise<string[]> => [...new Set((await deps.store.list()).map((one) => one.address.toLowerCase()))],
       };
+      return source;
     },
   };
 }
