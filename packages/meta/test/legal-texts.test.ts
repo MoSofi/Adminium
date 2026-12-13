@@ -74,16 +74,19 @@ for (const dialect of TEST_DIALECTS) {
       expect(latest).toMatchObject({ number: 2, cause: 'publish', publishedAt: T0 + 2, publishedBy: 'usr_anna', publishedByName: 'Anna' });
       // In kind order, the server's text naming the server version it came from.
       expect(latest!.texts).toEqual([
-        { kind: 'privacy', body: 'Server privacy', fromServerNumber: 1 },
-        { kind: 'terms', body: 'A terms 2', fromServerNumber: null },
+        { kind: 'privacy', body: 'Server privacy', fromServerNumber: 1, language: null },
+        { kind: 'terms', body: 'A terms 2', fromServerNumber: null, language: null },
       ]);
       expect((await repo.version(a.installId, 1))!.texts.map((text) => text.body)).toEqual(['A notice', 'A terms 1']);
-      expect((await repo.versionById(b1!.id))!.texts).toEqual([{ kind: 'terms', body: 'B terms', fromServerNumber: null }]);
+      expect((await repo.versionById(b1!.id))!.texts).toEqual([{ kind: 'terms', body: 'B terms', fromServerNumber: null, language: null }]);
+      // A version keeps the language each text was published in, on every engine.
+      const [b2] = await repo.publish([{ scope: b.installId, cause: 'publish', texts: [{ kind: 'terms', body: 'B terms', fromServerNumber: null, language: 'zh-Hant-TW' }] }], ANNA, T0 + 4);
+      expect((await repo.versionById(b2!.id))!.texts).toEqual([{ kind: 'terms', body: 'B terms', fromServerNumber: null, language: 'zh-Hant-TW' }]);
       expect((await repo.history(a.installId)).map((one) => [one.number, one.kinds.map((k) => k.kind)])).toEqual([
         [2, ['privacy', 'terms']],
         [1, ['legal_notice', 'terms']],
       ]);
-      expect(Object.fromEntries(await repo.latestNumbers([a.installId, b.installId, LEGAL_SERVER_SCOPE, 'nobody']))).toEqual({ [a.installId]: 2, [b.installId]: 1, [LEGAL_SERVER_SCOPE]: 1 });
+      expect(Object.fromEntries(await repo.latestNumbers([a.installId, b.installId, LEGAL_SERVER_SCOPE, 'nobody']))).toEqual({ [a.installId]: 2, [b.installId]: 2, [LEGAL_SERVER_SCOPE]: 1 });
     });
 
     it('keeps numbers gapless when publishes cross', async () => {
@@ -164,7 +167,11 @@ for (const dialect of TEST_DIALECTS) {
       await repo.ensureInstall({ installId: a.installId, appKey: 'shop', address: 'shop', connectionId: a.connectionId }, T0);
       await repo.ensureInstall({ installId: b.installId, appKey: 'shop', address: 'shop~b', connectionId: b.connectionId }, T0);
       const saved = await repo.saveDraft(a.installId, 'terms', { body: 'Draft terms' }, ANNA, T0);
-      expect(saved).toEqual({ scope: a.installId, kind: 'terms', body: 'Draft terms', followsServer: false, updatedAt: T0, updatedBy: 'usr_anna', updatedByName: 'Anna' });
+      expect(saved).toEqual({ scope: a.installId, kind: 'terms', body: 'Draft terms', followsServer: false, language: null, updatedAt: T0, updatedBy: 'usr_anna', updatedByName: 'Anna' });
+      // The language it is written in is kept beside it, and stays when a later save leaves it out.
+      expect(await repo.saveDraft(a.installId, 'terms', { language: 'de-DE' }, ANNA, T0)).toMatchObject({ body: 'Draft terms', language: 'de-DE' });
+      expect(await repo.saveDraft(a.installId, 'terms', { body: 'Draft terms' }, ANNA, T0)).toMatchObject({ language: 'de-DE' });
+      expect(await repo.saveDraft(a.installId, 'terms', { language: null }, ANNA, T0)).toMatchObject({ language: null });
       // The switch is kept beside the body, which stays as it was.
       expect(await repo.saveDraft(a.installId, 'terms', { followsServer: false }, ANNA, T0 + 1)).toMatchObject({ body: 'Draft terms', followsServer: false, updatedAt: T0 + 1 });
       await repo.saveDraft(a.installId, 'privacy', { followsServer: true }, ANNA, T0 + 2);
@@ -198,7 +205,7 @@ for (const dialect of TEST_DIALECTS) {
       // The link is gone; the scope, its app key, address and versions stay.
       expect(await repo.sourceOfInstall(a.installId)).toBeNull();
       expect(await repo.source(a.installId)).toMatchObject({ scope: a.installId, installId: null, appKey: 'shop', address: 'shop', connectionId: a.connectionId });
-      expect((await repo.versionById(v1!.id))!.texts).toEqual([{ kind: 'terms', body: 'Accepted terms', fromServerNumber: null }]);
+      expect((await repo.versionById(v1!.id))!.texts).toEqual([{ kind: 'terms', body: 'Accepted terms', fromServerNumber: null, language: null }]);
       expect(await repo.followers('privacy')).toEqual([]);
       // A later install of the same app starts its own scope, empty.
       const again = await installOf(meta(), 'again');

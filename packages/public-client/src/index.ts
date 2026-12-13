@@ -559,6 +559,8 @@ export interface PublicDeskRequest {
   canSolve: boolean;
   /** Whether a reply now starts a linked follow-up instead of reopening. */
   replyFollowsUp: boolean;
+  /** The app's `products` row the request is about, when its tickets name one. Absent from servers before 0.4.0-rc.4. */
+  productId?: string | null;
 }
 
 /** One message of a request's public thread, with its files. A file is read through the row it belongs to. */
@@ -582,7 +584,7 @@ export interface PublicDeskArticle {
 }
 
 /** Why the desk refused a web form, before anything was written. `mail`: this server can't send the guest's confirm mail now. */
-export type PublicDeskFormRefusal = 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address';
+export type PublicDeskFormRefusal = 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address' | 'files';
 
 /** A web form's request. A guest gives `name` and `email`; a signed-in customer's own sign-in address is used instead. */
 export interface PublicDeskForm {
@@ -594,8 +596,23 @@ export interface PublicDeskForm {
   /** The app's own ticket columns the form shows, at most eight. */
   columns?: Record<string, string | number | boolean | null>;
   language?: string;
+  /** Files sent first with {@link PublicDesk.uploadFile}, by the ids it answered: at most twenty. An id that no longer waits is refused `files`. */
+  files?: string[];
   /** A key the page made ({@link newClientKey}); sending the same form again with it is safe. */
   retryKey: string;
+}
+
+/**
+ * The request a confirm press opened: a short session (30 minutes) on the
+ * app's key of purpose `key`, the one whose own link reads a ticket. Hand
+ * `session` and `expiresAt` to that key's client with `adoptSession`, then
+ * read the request by `code`. The link's own code is never handed out.
+ */
+export interface PublicDeskOpened {
+  code: string;
+  key: string;
+  session: string;
+  expiresAt: number;
 }
 
 export type PublicDeskFormOutcome =
@@ -614,7 +631,7 @@ export interface PublicDesk {
   /** One request with its public thread; null for one that isn't the asker's or doesn't exist (the same answer). */
   request(code: string, signal?: AbortSignal): Promise<{ request: PublicDeskRequest; messages: PublicDeskMessage[] } | null>;
   /** A reply from the customer. `followsUp` names the request it followed on from when it started a new one. */
-  reply(code: string, input: { body: string; retryKey: string }): Promise<{ code: string | null; followsUp: string | null; created: boolean }>;
+  reply(code: string, input: { body: string; retryKey: string; files?: string[] }): Promise<{ code: string | null; followsUp: string | null; created: boolean }>;
   /** "This is solved". Throws `PUBLIC_WRITE_REFUSED` (`params.reason: 'state'`) when it can't be now. */
   solve(code: string): Promise<{ state: string }>;
   /** "Reopen", inside the window. */
@@ -633,6 +650,22 @@ export interface PublicDesk {
   peekConfirm(token: string): Promise<boolean>;
   /** The press that confirms the address. False for a link that has ended or was used. */
   confirm(token: string): Promise<boolean>;
+  /**
+   * The same press, answering the request it opened too: null for a link
+   * that has ended or was used; `{ request: null }` when confirmed but nothing
+   * opens (merged, closed to the portal, or a server before 0.4.0-rc.4).
+   */
+  confirmAndOpen(token: string): Promise<{ request: PublicDeskOpened | null } | null>;
+  /**
+   * One file for the next web form or reply: the body is the file. A guest
+   * proves a person sent it first; a signed-in customer or a ticket's link
+   * owes nothing. Its type is judged by its bytes, as a mail's file is.
+   */
+  uploadFile(file: Blob, options?: { name?: string; signal?: AbortSignal }): Promise<UploadedFile>;
+  /** A file of a message the request's thread shows, for whoever reads the request. A picture the server wrote again comes `inline`. */
+  file(code: string, id: string, signal?: AbortSignal): Promise<PrivateFile>;
+  /** A file of a public, published help article, by its files row. */
+  helpFile(id: string, signal?: AbortSignal): Promise<PrivateFile>;
   /** A new personal link, asked for with an ended one's code: sent only to the request's own address, always answered the same. */
   renewLink(code: string): Promise<void>;
 }
@@ -835,7 +868,12 @@ export interface PublicLegalTexts {
   version: number | null;
   /** When the version was published (ISO); null with no version. */
   publishedAt: string | null;
-  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server' }>>;
+  /**
+   * Each kind's text, whose it is, and the language it is written in (a BCP 47
+   * tag such as `de-DE`): mark the text up as that language (`lang`), and say
+   * so when it is not the reader's. Absent from servers before 0.4.0-rc.4.
+   */
+  texts: Partial<Record<PublicLegalKind, { body: string; source: 'own' | 'server'; language?: string }>>;
   identity: PublicLegalIdentity | null;
 }
 
@@ -1188,7 +1226,7 @@ const PROOF_HEADER = 'x-adminium-proof';
 /** The desk's web form and its renew, as the proof memory names them (never a ref: a ref can't hold a colon). */
 const DESK_FORM = 'desk:form';
 const DESK_RENEW = 'desk:renew';
-const DESK_FORM_REFUSALS = ['off', 'mail', 'topic', 'column', 'language', 'address'] as const;
+const DESK_FORM_REFUSALS = ['off', 'mail', 'topic', 'column', 'language', 'address', 'files'] as const;
 
 /** The staff member's token on a kiosk's writes — the dashboard's own CSRF header. */
 const CSRF_HEADER = 'x-adminium-csrf';
@@ -1964,6 +2002,50 @@ export function createPublicClient(
     }
   };
 
+  /** A file read with the key and the session, as a blob with the name and the inline-or-attachment the server sent. */
+  const download = async (path: string, signal?: AbortSignal): Promise<PrivateFile> => {
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${key}`,
+      ...(session === null ? {} : { [SESSION_HEADER]: session.token }),
+    };
+    let res: Response;
+    try {
+      res = await doFetch(`${baseUrl}${path}`, { headers, ...(signal === undefined ? {} : { signal }) });
+    } catch (cause) {
+      throw new PublicApiError('PUBLIC_NETWORK_UNAVAILABLE', 0, `could not reach ${baseUrl}: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+    if (!res.ok) throw await errorOf(res);
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const named = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+    return {
+      blob: await res.blob(),
+      filename: named === undefined ? null : decodeURIComponent(named),
+      inline: disposition.startsWith('inline'),
+    };
+  };
+
+  /**
+   * One file posted as the body, with the upload proof it may owe. The body is
+   * the file: a refusal before it is read still cost its sending, so a proof is
+   * solved first unless a session may excuse it.
+   */
+  const sendFile = async (path: string, file: Blob, signal?: AbortSignal): Promise<UploadedFile> => {
+    const attempt = async (proof: Record<string, string>) => {
+      const init: RequestInit = { method: 'POST', body: file, ...(signal === undefined ? {} : { signal }) };
+      const out = await request<{ data: UploadedFile }>(path, init, { 'content-type': file.type === '' ? 'application/octet-stream' : file.type, ...proof });
+      return out.data;
+    };
+    if (humanCheck === false) return attempt({});
+    const first = session === null || asked.has(UPLOAD) ? { [PROOF_HEADER]: await prove('upload') } : {};
+    try {
+      return await attempt(first);
+    } catch (error) {
+      if (!(error instanceof PublicApiError) || error.code !== 'PUBLIC_PROOF_REQUIRED' || PROOF_HEADER in first) throw error;
+      asked.add(UPLOAD);
+      return attempt({ [PROOF_HEADER]: await prove('upload') });
+    }
+  };
+
   const insert = <T>(ref: string, values: Row): Promise<{ data: T; rank?: number; link?: WireLink }> =>
     withProof('write', ref, (proof) =>
       request<{ data: T; rank?: number; link?: WireLink }>(
@@ -2451,44 +2533,12 @@ export function createPublicClient(
     },
 
     async file(ref, id, column, signal) {
-      const path = `/api/v1/public/files/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`;
-      const headers: Record<string, string> = {
-        authorization: `Bearer ${key}`,
-        ...(session === null ? {} : { [SESSION_HEADER]: session.token }),
-      };
-      let res: Response;
-      try {
-        res = await doFetch(`${baseUrl}${path}`, { headers, ...(signal === undefined ? {} : { signal }) });
-      } catch (cause) {
-        throw new PublicApiError('PUBLIC_NETWORK_UNAVAILABLE', 0, `could not reach ${baseUrl}: ${cause instanceof Error ? cause.message : String(cause)}`);
-      }
-      if (!res.ok) throw await errorOf(res);
-      const disposition = res.headers.get('content-disposition') ?? '';
-      const named = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
-      return {
-        blob: await res.blob(),
-        filename: named === undefined ? null : decodeURIComponent(named),
-        inline: disposition.startsWith('inline'),
-      };
+      return download(`/api/v1/public/files/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`, signal);
     },
 
     async upload(ref, column, file, name, signal) {
       const query = new URLSearchParams({ ref, column, ...(name === undefined ? {} : { name }) });
-      // The body is the file: a refusal before it is read still cost its sending, so a proof is solved first unless a session may excuse it.
-      const attempt = async (proof: Record<string, string>) => {
-        const init: RequestInit = { method: 'POST', body: file, ...(signal === undefined ? {} : { signal }) };
-        const out = await request<{ data: UploadedFile }>(`/api/v1/public/uploads?${query.toString()}`, init, { 'content-type': file.type === '' ? 'application/octet-stream' : file.type, ...proof });
-        return out.data;
-      };
-      if (humanCheck === false) return attempt({});
-      const first = session === null || asked.has(UPLOAD) ? { [PROOF_HEADER]: await prove('upload') } : {};
-      try {
-        return await attempt(first);
-      } catch (error) {
-        if (!(error instanceof PublicApiError) || error.code !== 'PUBLIC_PROOF_REQUIRED' || PROOF_HEADER in first) throw error;
-        asked.add(UPLOAD);
-        return attempt({ [PROOF_HEADER]: await prove('upload') });
-      }
+      return sendFile(`/api/v1/public/uploads?${query.toString()}`, file, signal);
     },
 
     async addOnSettings(addOnKey, signal) {
@@ -2674,13 +2724,25 @@ export function createPublicClient(
           }
         },
         async confirm(token) {
+          return (await desk.confirmAndOpen(token)) !== null;
+        },
+        async confirmAndOpen(token) {
           try {
-            await request('/api/v1/public/claim/row-confirm/take', post({ token }));
-            return true;
+            const out = await request<{ data: { confirmed: true; request?: PublicDeskOpened } }>('/api/v1/public/claim/row-confirm/take', post({ token }));
+            return { request: out.data.request ?? null };
           } catch (error) {
-            if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return false;
+            if (error instanceof PublicApiError && error.code === 'LINK_EXPIRED') return null;
             throw error;
           }
+        },
+        async uploadFile(file, options) {
+          return sendFile(`${base}/files${query({ name: options?.name })}`, file, options?.signal);
+        },
+        async file(code, id, signal) {
+          return download(`${at(code)}/files/${encodeURIComponent(id)}`, signal);
+        },
+        async helpFile(id, signal) {
+          return download(`${base}/help/files/${encodeURIComponent(id)}`, signal);
         },
         async renewLink(code) {
           await withProof('claim', DESK_RENEW, (proof) => request<{ data: Record<string, never> }>('/api/v1/public/claim/row-link/renew', post({ code }), proof));

@@ -49,6 +49,58 @@ import type { PreviewLanguage } from './previewWords.js';
 
 const locale = (): string => getI18nInstance()?.language ?? 'en-US';
 
+/** The languages "Written in" offers: the eight the server speaks; a text's own other language is added to them. */
+export const WRITTEN_LANGUAGES = ['en-US', 'de-DE', 'fr-FR', 'cs-CZ', 'da-DK', 'ar-EG', 'zh-CN', 'zh-TW'] as const;
+
+/** A tag as a language is named, without its region: `de-DE` → `de`; Chinese by its script (`zh-TW` → `zh-Hant`). */
+function spokenOf(tag: string): string {
+  try {
+    const parsed = new Intl.Locale(tag);
+    if (parsed.language === 'zh') return parsed.script !== undefined ? `zh-${parsed.script}` : ['TW', 'HK', 'MO'].includes(parsed.region ?? '') ? 'zh-Hant' : 'zh-Hans';
+    return parsed.script === undefined ? parsed.language : `${parsed.language}-${parsed.script}`;
+  } catch {
+    return tag;
+  }
+}
+
+/** A language's name in the reader's language, with its own name beside it when that differs ("German · Deutsch"). */
+export function languageName(tag: string, reader: string): string {
+  const spoken = spokenOf(tag);
+  const named = (as: string): string => {
+    try {
+      return new Intl.DisplayNames([as], { type: 'language' }).of(spoken) ?? tag;
+    } catch {
+      return tag;
+    }
+  };
+  const theirs = named(reader);
+  const own = named(spoken);
+  return own === theirs ? theirs : `${theirs} · ${own}`;
+}
+
+/** "Written in": the language a text is in, which its page says and marks it up as. Empty: the server's own language. */
+export function WrittenIn({ value, disabled, onChange }: { value: string | null; disabled: boolean; onChange: (next: string | null) => void }): ReactNode {
+  const reader = locale();
+  const tags: string[] = [...WRITTEN_LANGUAGES];
+  if (value !== null && !tags.includes(value)) tags.push(value);
+  return (
+    <label className="flex flex-wrap items-center gap-2.5 text-[12.5px] font-bold text-fg">
+      {t('studio:legal.editor.writtenIn', 'Written in')}
+      <Select value={value ?? ''} disabled={disabled} wrapperClassName="min-w-[220px] max-w-full flex-1 sm:max-w-[320px]" data-testid="legal-language" onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}>
+        <option value="">{t('studio:legal.editor.serverLanguage', 'This server’s language')}</option>
+        {tags.map((tag) => (
+          <option key={tag} value={tag}>
+            {languageName(tag, reader)}
+          </option>
+        ))}
+      </Select>
+      <span className="basis-full text-[12px] font-normal leading-[1.5] text-fg-subtle">
+        {t('studio:legal.editor.writtenInHint', 'Customers reading the page in another language are told which language this text is in.')}
+      </span>
+    </label>
+  );
+}
+
 /** The card the comp draws every part in. */
 const CARD = 'flex min-w-0 flex-col gap-2.5 rounded-[14px] border border-border bg-surface p-5 shadow-card max-sm:p-4';
 
@@ -203,6 +255,7 @@ function EditorBody({ matrix, install, scopeRef, state, kindState }: { matrix: L
   const [viewing, setViewing] = useState<number | null>(null);
   const old = useQuery({ ...versionQuery(scopeRef, viewing ?? 1), enabled: viewing !== null });
   const [text, setText] = useState(kindState.draft ?? kindState.published ?? '');
+  const [written, setWritten] = useState<string | null>(kindState.language);
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState<'save' | 'publish' | 'follow' | null>(null);
@@ -214,8 +267,11 @@ function EditorBody({ matrix, install, scopeRef, state, kindState }: { matrix: L
 
   // The scope was read again (a publish, a switch, someone else's save): an untouched draft follows it.
   useEffect(() => {
-    if (!dirty) setText(kindState.draft ?? kindState.published ?? '');
-  }, [kindState.draft, kindState.published, dirty]);
+    if (!dirty) {
+      setText(kindState.draft ?? kindState.published ?? '');
+      setWritten(kindState.language);
+    }
+  }, [kindState.draft, kindState.published, kindState.language, dirty]);
 
   // After a mark, the selection goes where the mark said.
   useEffect(() => {
@@ -264,7 +320,7 @@ function EditorBody({ matrix, install, scopeRef, state, kindState }: { matrix: L
     setBusy('save');
     setRefusal(null);
     try {
-      const made = await saveDraft(scopeRef, kind, text);
+      const made = await saveDraft(scopeRef, kind, text, written);
       setDirty(false);
       setSavedAt(made.updatedAt);
       await refresh();
@@ -361,6 +417,14 @@ function EditorBody({ matrix, install, scopeRef, state, kindState }: { matrix: L
           data-testid="legal-textarea"
         />
       </div>
+      <WrittenIn
+        value={viewing !== null ? (old.data?.texts.find((one) => one.kind === kind)?.language ?? null) : following ? kindState.language : written}
+        disabled={readOnly}
+        onChange={(next) => {
+          setWritten(next);
+          setDirty(true);
+        }}
+      />
       {readOnly ? null : (
         <>
           {refusal === null ? null : <Alert tone="warn" role="alert" title={refusal} data-testid="legal-refusal" />}
@@ -407,6 +471,7 @@ function EditorBody({ matrix, install, scopeRef, state, kindState }: { matrix: L
         siteName={siteName}
         version={previewVersion}
         draft={previewDraft}
+        textLanguage={viewing !== null ? (old.data?.texts.find((one) => one.kind === kind)?.language ?? null) : following ? kindState.language : written}
         ariaLabel={language === 'ar' ? t('studio:legal.preview.ariaArabic', 'Preview of an Arabic page, right to left') : t('studio:legal.preview.ariaEnglish', 'Preview of the page in English')}
       />
       <p className="text-[12px] leading-[1.5] text-fg-subtle">{t('studio:legal.preview.foot', 'Customers see a draft only after you publish it.')}</p>

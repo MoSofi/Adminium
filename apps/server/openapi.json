@@ -236571,6 +236571,18 @@
                                   "null"
                                 ]
                               },
+                              "publishedLanguage": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "draft": {
                                 "type": [
                                   "string",
@@ -236612,6 +236624,8 @@
                               "published",
                               "source",
                               "fromServerNumber",
+                              "publishedLanguage",
+                              "language",
                               "draft",
                               "changed",
                               "followsServer",
@@ -236654,6 +236668,17 @@
                   "body": {
                     "type": "string",
                     "maxLength": 200000
+                  },
+                  "language": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -236709,6 +236734,12 @@
                         "followsServer": {
                           "type": "boolean"
                         },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "updatedAt": {
                           "type": "number"
                         }
@@ -236717,6 +236748,7 @@
                         "kind",
                         "body",
                         "followsServer",
+                        "language",
                         "updatedAt"
                       ],
                       "additionalProperties": false
@@ -236968,12 +237000,19 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "kind",
                               "body",
-                              "fromServerNumber"
+                              "fromServerNumber",
+                              "language"
                             ],
                             "additionalProperties": false
                           }
@@ -237082,6 +237121,18 @@
                                   "null"
                                 ]
                               },
+                              "publishedLanguage": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "draft": {
                                 "type": [
                                   "string",
@@ -237123,6 +237174,8 @@
                               "published",
                               "source",
                               "fromServerNumber",
+                              "publishedLanguage",
+                              "language",
                               "draft",
                               "changed",
                               "followsServer",
@@ -237435,6 +237488,17 @@
                   "body": {
                     "type": "string",
                     "maxLength": 200000
+                  },
+                  "language": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -237499,6 +237563,12 @@
                         "followsServer": {
                           "type": "boolean"
                         },
+                        "language": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "updatedAt": {
                           "type": "number"
                         }
@@ -237507,6 +237577,7 @@
                         "kind",
                         "body",
                         "followsServer",
+                        "language",
                         "updatedAt"
                       ],
                       "additionalProperties": false
@@ -237884,12 +237955,19 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "language": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "kind",
                               "body",
-                              "fromServerNumber"
+                              "fromServerNumber",
+                              "language"
                             ],
                             "additionalProperties": false
                           }
@@ -262799,11 +262877,15 @@
                                   "own",
                                   "server"
                                 ]
+                              },
+                              "language": {
+                                "type": "string"
                               }
                             },
                             "required": [
                               "body",
-                              "source"
+                              "source",
+                              "language"
                             ],
                             "additionalProperties": false
                           }
@@ -263103,11 +263185,15 @@
                                   "own",
                                   "server"
                                 ]
+                              },
+                              "language": {
+                                "type": "string"
                               }
                             },
                             "required": [
                               "body",
-                              "source"
+                              "source",
+                              "language"
                             ],
                             "additionalProperties": false
                           }

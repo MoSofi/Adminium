@@ -8490,7 +8490,10 @@ export default {
       "subset": "Titres, paragraphes, listes et liens.",
       "fieldLabel": "{title}, Markdown",
       "save": "Enregistrer le brouillon",
-      "publish": "Publier en version {number}"
+      "publish": "Publier en version {number}",
+      "writtenIn": "Rédigé en",
+      "serverLanguage": "Langue de ce serveur",
+      "writtenInHint": "Les clients qui lisent la page dans une autre langue sont informés de la langue de ce texte."
     },
     "source": {
       "onWaiting": "Cette application utilise maintenant le texte de ce serveur. Elle l’affiche à partir de la première version du serveur.",

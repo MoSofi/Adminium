@@ -8490,7 +8490,10 @@ export default {
       "subset": "标题、段落、列表和链接。",
       "fieldLabel": "{title}，Markdown",
       "save": "保存草稿",
-      "publish": "发布为版本 {number}"
+      "publish": "发布为版本 {number}",
+      "writtenIn": "撰写语言",
+      "serverLanguage": "此服务器的语言",
+      "writtenInHint": "以其他语言阅读页面的客户会看到此文本所用的语言。"
     },
     "source": {
       "onWaiting": "此应用现在使用此服务器的文本，并从服务器的第一个版本开始显示。",

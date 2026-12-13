@@ -35,6 +35,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import type { InstallState, LegalMatrix, ScopeState, VersionSummary, VersionWhole } from './legalApi.js';
+import { languageName } from './LegalEditor.js';
 import { needLines } from './LegalNeeds.js';
 
 class FakeWebSocket {
@@ -123,10 +124,10 @@ function freshFixtures(): void {
     name: 'Online Shop',
     reads: true,
     kinds: [
-      { kind: 'legal_notice', published: '## Impressum\nFennick Print Works', source: 'server', fromServerNumber: 2, draft: null, changed: false, followsServer: true, server: { number: 2, body: '## Impressum\nFennick Print Works' } },
-      { kind: 'privacy', published: 'Privacy, own.', source: 'own', fromServerNumber: null, draft: null, changed: false, followsServer: false, server: { number: 2, body: 'Privacy, the server’s.' } },
-      { kind: 'terms', published: TERMS_V3, source: 'own', fromServerNumber: null, draft: TERMS_DRAFT, changed: true, followsServer: false, server: null },
-      { kind: 'withdrawal_info', published: 'You may withdraw within 14 days.', source: 'own', fromServerNumber: null, draft: null, changed: false, followsServer: false, server: null },
+      { kind: 'legal_notice', published: '## Impressum\nFennick Print Works', source: 'server', fromServerNumber: 2, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: true, server: { number: 2, body: '## Impressum\nFennick Print Works' } },
+      { kind: 'privacy', published: 'Privacy, own.', source: 'own', fromServerNumber: null, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: false, server: { number: 2, body: 'Privacy, the server’s.' } },
+      { kind: 'terms', published: TERMS_V3, source: 'own', fromServerNumber: null, publishedLanguage: null, language: null, draft: TERMS_DRAFT, changed: true, followsServer: false, server: null },
+      { kind: 'withdrawal_info', published: 'You may withdraw within 14 days.', source: 'own', fromServerNumber: null, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: false, server: null },
     ],
     identity: { identity: { name: 'Fennick Print Works', address: 'Kanalstraße 14\n20457 Hamburg', email: 'hello@fennick.example', representative: 'Mara Fennick' }, source: 'studio', written: { name: 'Fennick Print Works', address: 'Kanalstraße 14\n20457 Hamburg', email: 'hello@fennick.example', representative: 'Mara Fennick' } },
     needs: null,
@@ -137,8 +138,8 @@ function freshFixtures(): void {
     publishedAt: NOV_14,
     next: 3,
     kinds: [
-      { kind: 'legal_notice', published: '## Impressum\nFennick Print Works', source: 'own', fromServerNumber: null, draft: null, changed: false, followsServer: false, server: null },
-      { kind: 'privacy', published: 'Privacy, the server’s.', source: 'own', fromServerNumber: null, draft: null, changed: false, followsServer: false, server: null },
+      { kind: 'legal_notice', published: '## Impressum\nFennick Print Works', source: 'own', fromServerNumber: null, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: false, server: null },
+      { kind: 'privacy', published: 'Privacy, the server’s.', source: 'own', fromServerNumber: null, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: false, server: null },
     ],
   };
   versions = [
@@ -168,14 +169,14 @@ function stub(): Call[] {
       if (url === '/api/v1/legal/apps/shop' && method === 'GET') return ok({ data: shop });
       if (url === '/api/v1/legal/apps/shop/versions') return ok({ data: { versions } });
       if (url === '/api/v1/legal/apps/shop/versions/1') {
-        const whole: VersionWhole = { number: 1, cause: 'import', publishedAt: versions[2]!.publishedAt, publishedByName: null, texts: [{ kind: 'terms', body: '## Old terms\nAs the app kept them.', fromServerNumber: null }] };
+        const whole: VersionWhole = { number: 1, cause: 'import', publishedAt: versions[2]!.publishedAt, publishedByName: null, texts: [{ kind: 'terms', body: '## Old terms\nAs the app kept them.', fromServerNumber: null, language: null }] };
         return ok({ data: whole });
       }
       if (url.startsWith('/api/v1/legal/apps/shop/drafts/') && method === 'PUT') {
         const kind = url.split('/').pop()!;
-        const text = (body as { body: string }).body;
-        shop = { ...shop, kinds: shop.kinds.map((one) => (one.kind === kind ? { ...one, draft: text, changed: text !== one.published } : one)) };
-        return ok({ data: { kind, body: text, followsServer: false, updatedAt: Date.UTC(2026, 11, 2, 10, 12) } });
+        const { body: text, language = null } = body as { body: string; language?: string | null };
+        shop = { ...shop, kinds: shop.kinds.map((one) => (one.kind === kind ? { ...one, draft: text, language, changed: text !== one.published || language !== one.publishedLanguage } : one)) };
+        return ok({ data: { kind, body: text, followsServer: false, language, updatedAt: Date.UTC(2026, 11, 2, 10, 12) } });
       }
       if (url === '/api/v1/legal/apps/shop/publish' && method === 'POST') return ok(publishReply.body, publishReply.status);
       if (url.startsWith('/api/v1/legal/apps/shop/follow/') && method === 'PUT') {
@@ -198,7 +199,7 @@ function stub(): Call[] {
           number: null,
           publishedAt: null,
           next: 1,
-          kinds: shop.kinds.map((one) => ({ ...one, published: null, source: null, fromServerNumber: null, draft: null, changed: false, followsServer: false })),
+          kinds: shop.kinds.map((one) => ({ ...one, published: null, source: null, fromServerNumber: null, publishedLanguage: null, language: null, draft: null, changed: false, followsServer: false })),
           identity: { identity: null, source: null, written: null },
         };
         return ok({ data: empty });
@@ -353,9 +354,27 @@ describe('the editor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url === '/api/v1/legal/apps/shop/drafts/terms')).toBe(true));
     const put = calls.find((call) => call.method === 'PUT' && call.url === '/api/v1/legal/apps/shop/drafts/terms')!;
-    expect(put.body).toEqual({ body: `${TERMS_DRAFT} Thank you.` });
+    expect(put.body).toEqual({ body: `${TERMS_DRAFT} Thank you.`, language: null });
     expect(put.install).toBe('mf_shop');
     await waitFor(() => expect(screen.getByTestId('legal-saved').textContent).toMatch(/^Draft saved /));
+  });
+
+  it('saves the language a text is written in, and marks the preview up as it', async () => {
+    const { calls } = await renderAt('/studio/legal?scope=shop&kind=terms');
+    const picker = await screen.findByLabelText<HTMLSelectElement>(/Written in/);
+    expect(picker.value).toBe('');
+    expect(within(picker).getByRole('option', { name: 'This server’s language' })).toBeTruthy();
+    expect(within(picker).getByRole('option', { name: 'German · Deutsch' })).toBeTruthy();
+    await userEvent.selectOptions(picker, 'de-DE');
+    expect(screen.getByTestId('legal-saved').textContent).toBe('Not saved');
+    expect(screen.getByTestId('legal-preview-doc').getAttribute('lang')).toBe('de-DE');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PUT' && call.url === '/api/v1/legal/apps/shop/drafts/terms')).toBe(true));
+    expect(calls.find((call) => call.method === 'PUT' && call.url === '/api/v1/legal/apps/shop/drafts/terms')!.body).toEqual({ body: TERMS_DRAFT, language: 'de-DE' });
+    // A language the eight do not name is still offered when the text has it.
+    expect(languageName('sv-SE', 'en-US')).toBe('Swedish · svenska');
+    expect(languageName('en-US', 'en-US')).toBe('English');
+    expect(languageName('zh-TW', 'en-US')).toBe('Traditional Chinese · 繁體中文');
   });
 
   it('publishes as the install’s next number, and says which other drafts go along', async () => {

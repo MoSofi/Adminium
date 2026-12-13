@@ -21,9 +21,10 @@
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { LEGAL_ADDRESS_WIDTH, LEGAL_APP_KEY_WIDTH, LEGAL_IMPORT_ERROR_WIDTH, LEGAL_PERSON_NAME_WIDTH } from '../migrations/0161_legal_texts.js';
+import { LEGAL_LANGUAGE_WIDTH } from '../migrations/0184_legal_text_language.js';
 import { isDuplicateKeyError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
 
-export { LEGAL_ADDRESS_WIDTH, LEGAL_APP_KEY_WIDTH, LEGAL_PERSON_NAME_WIDTH };
+export { LEGAL_ADDRESS_WIDTH, LEGAL_APP_KEY_WIDTH, LEGAL_LANGUAGE_WIDTH, LEGAL_PERSON_NAME_WIDTH };
 
 /** The kinds of legal text, a closed list: each app names the ones it shows. */
 export const LEGAL_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info'] as const;
@@ -76,6 +77,8 @@ export interface LegalDraft {
   kind: LegalKind;
   body: string | null;
   followsServer: boolean;
+  /** The language the text is written in (a BCP 47 tag); null when none was picked. */
+  language: string | null;
   updatedAt: number;
   updatedBy: string | null;
   updatedByName: string | null;
@@ -86,6 +89,8 @@ export interface LegalText {
   body: string;
   /** The server version this text was copied from; null for the scope's own. */
   fromServerNumber: number | null;
+  /** The language it was published in (a BCP 47 tag); null on texts from before 0183 and where none was picked. */
+  language: string | null;
 }
 
 export interface LegalVersion {
@@ -117,6 +122,8 @@ export interface LegalTextInput {
   kind: LegalKind;
   body: string;
   fromServerNumber: number | null | 'this';
+  /** The language it is written in; absent or null when none was picked. */
+  language?: string | null;
 }
 
 /** One scope's new version in a publish. */
@@ -200,6 +207,7 @@ function draftOf(row: Row): LegalDraft {
     kind: row['kind'] as LegalKind,
     body: (row['body'] as string | null) ?? null,
     followsServer: readBool(row['followsServer']),
+    language: (row['language'] as string | null | undefined) ?? null,
     updatedAt: Number(row['updatedAt']),
     updatedBy: (row['updatedBy'] as string | null) ?? null,
     updatedByName: (row['updatedByName'] as string | null) ?? null,
@@ -231,7 +239,7 @@ function legalTextsOn(meta: MetaDb, db: MetaDb['db']) {
     const rows = await db.selectFrom('adminium_legal_texts').selectAll().where('versionId', 'in', [...versionIds]).execute();
     for (const row of rows) {
       const list = out.get(row.versionId) ?? [];
-      list.push({ kind: row.kind as LegalKind, body: row.body, fromServerNumber: row.fromServerNumber === null ? null : Number(row.fromServerNumber) });
+      list.push({ kind: row.kind as LegalKind, body: row.body, fromServerNumber: row.fromServerNumber === null ? null : Number(row.fromServerNumber), language: row.language ?? null });
       out.set(row.versionId, list);
     }
     for (const list of out.values()) list.sort(kindOrder);
@@ -320,23 +328,28 @@ function legalTextsOn(meta: MetaDb, db: MetaDb['db']) {
     },
 
     /**
-     * Write a kind's draft. `body` and `followsServer` are each kept as they
-     * were when left out. The scope must exist.
+     * Write a kind's draft. `body`, `followsServer` and `language` are each
+     * kept as they were when left out. The scope must exist.
      */
-    async saveDraft(scope: string, kind: LegalKind, change: { body?: string | null; followsServer?: boolean }, by: LegalActor, at: number = Date.now()): Promise<LegalDraft> {
+    async saveDraft(scope: string, kind: LegalKind, change: { body?: string | null; followsServer?: boolean; language?: string | null }, by: LegalActor, at: number = Date.now()): Promise<LegalDraft> {
       const stamp = { updatedAt: at, updatedBy: by.id, updatedByName: cut(by.name, LEGAL_PERSON_NAME_WIDTH) };
       const write = async (): Promise<void> => {
         const there = await repo.draft(scope, kind);
         if (there === null) {
           await db
             .insertInto('adminium_legal_drafts')
-            .values({ scope, kind, body: change.body ?? null, followsServer: writeBool(meta, change.followsServer ?? false), ...stamp })
+            .values({ scope, kind, body: change.body ?? null, followsServer: writeBool(meta, change.followsServer ?? false), language: cut(change.language, LEGAL_LANGUAGE_WIDTH), ...stamp })
             .execute();
           return;
         }
         await db
           .updateTable('adminium_legal_drafts')
-          .set({ ...(change.body === undefined ? {} : { body: change.body }), ...(change.followsServer === undefined ? {} : { followsServer: writeBool(meta, change.followsServer) }), ...stamp })
+          .set({
+            ...(change.body === undefined ? {} : { body: change.body }),
+            ...(change.followsServer === undefined ? {} : { followsServer: writeBool(meta, change.followsServer) }),
+            ...(change.language === undefined ? {} : { language: cut(change.language, LEGAL_LANGUAGE_WIDTH) }),
+            ...stamp,
+          })
           .where('scope', '=', scope)
           .where('kind', '=', kind)
           .execute();
@@ -479,7 +492,7 @@ function legalTextsOn(meta: MetaDb, db: MetaDb['db']) {
           const row: LegalVersion = { id: newId('lgv'), scope, number: version.number, cause: 'import', publishedAt: version.publishedAt, publishedBy: null, publishedByName: cut(version.publishedByName, LEGAL_PERSON_NAME_WIDTH) };
           await trx.insertInto('adminium_legal_versions').values(row).execute();
           const texts = [...version.texts].sort(kindOrder);
-          if (texts.length > 0) await trx.insertInto('adminium_legal_texts').values(texts.map((text) => ({ versionId: row.id, kind: text.kind, body: text.body, fromServerNumber: null }))).execute();
+          if (texts.length > 0) await trx.insertInto('adminium_legal_texts').values(texts.map((text) => ({ versionId: row.id, kind: text.kind, body: text.body, fromServerNumber: null, language: null }))).execute();
           made += 1;
         }
         const marker = { source, state: 'done', outcome: 'published', versions: held.size + made, error: null, triedAt: at, doneAt: at };
@@ -520,7 +533,15 @@ function legalTextsOn(meta: MetaDb, db: MetaDb['db']) {
               if (texts.length > 0) {
                 await trx
                   .insertInto('adminium_legal_texts')
-                  .values(texts.map((text) => ({ versionId: version.id, kind: text.kind, body: text.body, fromServerNumber: text.fromServerNumber === 'this' ? serverNumber : text.fromServerNumber })))
+                  .values(
+                    texts.map((text) => ({
+                      versionId: version.id,
+                      kind: text.kind,
+                      body: text.body,
+                      fromServerNumber: text.fromServerNumber === 'this' ? serverNumber : text.fromServerNumber,
+                      language: cut(text.language, LEGAL_LANGUAGE_WIDTH),
+                    })),
+                  )
                   .execute();
               }
               made.push(version);

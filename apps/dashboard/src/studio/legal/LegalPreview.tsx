@@ -63,6 +63,7 @@ export function LegalPreview({
   version,
   draft,
   ariaLabel,
+  textLanguage = null,
 }: {
   body: string;
   kind: LegalKind;
@@ -72,6 +73,8 @@ export function LegalPreview({
   version: number | null;
   draft: boolean;
   ariaLabel: string;
+  /** The language the text is written in: the text is marked up as it, whatever the page's language. */
+  textLanguage?: string | null;
 }): ReactNode {
   const words = PREVIEW_WORDS[language];
   const blocks = useMemo(() => parse(body), [body]);
@@ -94,7 +97,7 @@ export function LegalPreview({
             </div>
           )}
         </div>
-        <div dir="auto" className="rounded-[12px] border border-border bg-surface px-[18px] py-4 text-[13.5px] leading-[1.65]" data-testid="legal-preview-doc">
+        <div dir="auto" {...(textLanguage === null ? {} : { lang: textLanguage })} className="rounded-[12px] border border-border bg-surface px-[18px] py-4 text-[13.5px] leading-[1.65]" data-testid="legal-preview-doc">
           {blocks.length === 0 ? <p className="text-fg-subtle">{words.empty}</p> : blocks.map((block, index) => <BlockOf key={index} block={block} />)}
         </div>
       </div>

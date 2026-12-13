@@ -57,7 +57,7 @@ import { ALWAYS_OPEN_DOORS, AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig
 import { identityOf } from '../../legal/identity.js';
 import { installsOf } from '../../installs/resolve.js';
 import { legalInstallOf, legalWordOf } from '../../legal/store.js';
-import { legalForRefs, servedLegal } from '../../legal/served.js';
+import { legalForRefs, servedLegal, serverLanguageOf } from '../../legal/served.js';
 import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
@@ -7333,8 +7333,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const set = source === null ? null : number === null ? await legalTextsRepo(meta).latest(source.scope) : await legalTextsRepo(meta).version(source.scope, number);
       if (number !== null && set === null) return null;
       const identity = await identityOf({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }, install);
-      const texts: Record<string, { body: string; source: 'own' | 'server' }> = {};
-      for (const text of set?.texts ?? []) texts[text.kind] = { body: text.body, source: text.fromServerNumber === null ? 'own' : 'server' };
+      // Each text's language: the one it was published in, else the server's own (texts from before the owner could pick one).
+      const fallback = (set?.texts ?? []).some((text) => text.language === null) ? serverLanguageOf(await settingsRepo(meta).get('locale.default')) : null;
+      const texts: Record<string, { body: string; source: 'own' | 'server'; language: string }> = {};
+      for (const text of set?.texts ?? []) texts[text.kind] = { body: text.body, source: text.fromServerNumber === null ? 'own' : 'server', language: text.language ?? fallback ?? 'en-US' };
       return { version: set?.number ?? null, publishedAt: set === null ? null : new Date(set.publishedAt).toISOString(), texts, identity: identity?.identity ?? null };
     };
 

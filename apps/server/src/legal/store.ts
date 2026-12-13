@@ -36,6 +36,7 @@
 import { neededLegalKinds, legalSchema, type Legal } from '@adminium/manifest';
 import {
   LEGAL_KINDS,
+  LEGAL_LANGUAGE_WIDTH,
   LEGAL_SERVER_SCOPE,
   SERVER_LEGAL_KINDS,
   isServerLegalKind,
@@ -140,7 +141,12 @@ function sameSet(a: readonly LegalTextInput[], b: readonly LegalText[]): boolean
   if (a.length !== b.length) return false;
   return a.every((one) => {
     const other = b.find((text) => text.kind === one.kind);
-    return other !== undefined && other.body === one.body && (one.fromServerNumber === 'this' ? false : other.fromServerNumber === one.fromServerNumber);
+    return (
+      other !== undefined &&
+      other.body === one.body &&
+      (other.language ?? null) === (one.language ?? null) &&
+      (one.fromServerNumber === 'this' ? false : other.fromServerNumber === one.fromServerNumber)
+    );
   });
 }
 
@@ -148,8 +154,9 @@ function sameSet(a: readonly LegalTextInput[], b: readonly LegalText[]): boolean
 function serverSet(drafts: readonly LegalDraft[], latest: LegalVersionWithTexts | null): LegalTextInput[] {
   return SERVER_LEGAL_KINDS.flatMap((kind): LegalTextInput[] => {
     const draft = drafts.find((one) => one.kind === kind);
-    const body = draft !== undefined ? draft.body : (textOf(latest, kind)?.body ?? null);
-    return filled(body) ? [{ kind, body, fromServerNumber: null }] : [];
+    const shown = textOf(latest, kind);
+    const body = draft !== undefined ? draft.body : (shown?.body ?? null);
+    return filled(body) ? [{ kind, body, fromServerNumber: null, language: draft !== undefined ? draft.language : (shown?.language ?? null) }] : [];
   });
 }
 
@@ -159,12 +166,12 @@ function installSet(kinds: readonly LegalKind[], drafts: readonly LegalDraft[], 
     const draft = drafts.find((one) => one.kind === kind);
     if (isServerLegalKind(kind) && draft?.followsServer === true) {
       const theirs = textOf(server, kind);
-      return theirs === undefined || server === null ? [] : [{ kind, body: theirs.body, fromServerNumber: server.number }];
+      return theirs === undefined || server === null ? [] : [{ kind, body: theirs.body, fromServerNumber: server.number, language: theirs.language }];
     }
-    if (draft !== undefined) return filled(draft.body) ? [{ kind, body: draft.body, fromServerNumber: null }] : [];
+    if (draft !== undefined) return filled(draft.body) ? [{ kind, body: draft.body, fromServerNumber: null, language: draft.language }] : [];
     // No draft: what the install shows now, as it is (a text the server gave it stays the server's).
     const shown = textOf(latest, kind);
-    return shown === undefined ? [] : [{ kind, body: shown.body, fromServerNumber: shown.fromServerNumber }];
+    return shown === undefined ? [] : [{ kind, body: shown.body, fromServerNumber: shown.fromServerNumber, language: shown.language }];
   });
 }
 
@@ -192,7 +199,11 @@ export async function publishInstall(meta: MetaDb, install: LegalInstall, by: Le
  * kind whose text it changes, its newest set with the server's texts in.
  */
 async function followerEntries(reads: LegalPublishReads, before: LegalVersionWithTexts | null, after: readonly LegalTextInput[]): Promise<LegalPublishEntry[]> {
-  const changed = SERVER_LEGAL_KINDS.filter((kind) => textOf(before, kind)?.body !== after.find((text) => text.kind === kind)?.body);
+  const changed = SERVER_LEGAL_KINDS.filter((kind) => {
+    const was = textOf(before, kind);
+    const now = after.find((text) => text.kind === kind);
+    return was?.body !== now?.body || (was?.language ?? null) !== (now?.language ?? null);
+  });
   const followers = new Map<string, Set<LegalKind>>();
   for (const kind of changed) {
     for (const source of await reads.followers(kind)) followers.set(source.scope, (followers.get(source.scope) ?? new Set()).add(kind));
@@ -201,7 +212,7 @@ async function followerEntries(reads: LegalPublishReads, before: LegalVersionWit
   for (const [scope, kinds] of followers) {
     const theirs = await reads.latest(scope);
     const kept = (theirs?.texts ?? []).filter((text) => !kinds.has(text.kind)).map((text): LegalTextInput => ({ ...text }));
-    const taken = after.filter((text) => kinds.has(text.kind)).map((text): LegalTextInput => ({ kind: text.kind, body: text.body, fromServerNumber: 'this' }));
+    const taken = after.filter((text) => kinds.has(text.kind)).map((text): LegalTextInput => ({ kind: text.kind, body: text.body, fromServerNumber: 'this', language: text.language ?? null }));
     entries.push({ scope, cause: 'server', texts: [...kept, ...taken] });
   }
   return entries;
@@ -221,18 +232,48 @@ export async function publishServer(meta: MetaDb, by: LegalActor, opts: { expect
   return { server: made.find((one) => one.scope === LEGAL_SERVER_SCOPE)!, copies: made.filter((one) => one.scope !== LEGAL_SERVER_SCOPE) };
 }
 
-/** Write a kind's draft. The server's scope keeps the legal notice and the privacy notice only. */
-export async function saveDraft(meta: MetaDb, scope: { server: true } | { install: LegalInstall }, kind: LegalKind, body: string, by: LegalActor, at: number): Promise<LegalDraft> {
+/**
+ * A language a text may be written in: a well-formed BCP 47 tag, canonical
+ * (`de-de` → `de-DE`); null for none. Any language, not only the server's
+ * own: a business may write its notice in a language no screen is in.
+ */
+export function legalLanguageOf(value: string | null): string | null {
+  if (value === null || value.trim() === '') return null;
+  let tag: string | undefined;
+  try {
+    tag = Intl.getCanonicalLocales(value.trim().replaceAll('_', '-'))[0];
+  } catch {
+    tag = undefined;
+  }
+  if (tag === undefined || tag.length > LEGAL_LANGUAGE_WIDTH) throw new ValidationFailedError('Name the language as a language tag, such as de-DE.', { field: 'language' });
+  return tag;
+}
+
+/**
+ * Write a kind's draft: its text, and the language it is written in when
+ * given (left out: kept as it was). The server's scope keeps the legal notice
+ * and the privacy notice only.
+ */
+export async function saveDraft(
+  meta: MetaDb,
+  scope: { server: true } | { install: LegalInstall },
+  kind: LegalKind,
+  body: string,
+  by: LegalActor,
+  at: number,
+  language?: string | null,
+): Promise<LegalDraft> {
   if (body.length > LEGAL_TEXT_MAX) throw new ValidationFailedError(`A text holds at most ${String(LEGAL_TEXT_MAX)} characters.`, { field: 'body' });
+  const change = { body, ...(language === undefined ? {} : { language: legalLanguageOf(language) }) };
   const repo = legalTextsRepo(meta);
   if ('server' in scope) {
     if (!isServerLegalKind(kind)) throw new ValidationFailedError('The server keeps the legal notice and the privacy notice; terms and the withdrawal information are each app\'s own.', { field: 'kind' });
     await repo.ensureServer(at);
-    return repo.saveDraft(LEGAL_SERVER_SCOPE, kind, { body }, by, at);
+    return repo.saveDraft(LEGAL_SERVER_SCOPE, kind, change, by, at);
   }
   if (!kindsOf(scope.install).includes(kind)) throw new ValidationFailedError(`${scope.install.name} does not show this text.`, { field: 'kind' });
   await scopeOf(meta, scope.install, at);
-  return repo.saveDraft(scope.install.id, kind, { body }, by, at);
+  return repo.saveDraft(scope.install.id, kind, change, by, at);
 }
 
 /**
@@ -249,7 +290,13 @@ export async function setFollows(meta: MetaDb, install: LegalInstall, kind: Lega
   if (!follows) {
     const before = await repo.draft(install.id, kind);
     // The draft starts from what the install shows; a draft of its own already there is kept.
-    await repo.saveDraft(install.id, kind, { followsServer: false, ...(before === null || before.followsServer ? { body: textOf(latest, kind)?.body ?? null } : {}) }, by, at);
+    await repo.saveDraft(
+      install.id,
+      kind,
+      { followsServer: false, ...(before === null || before.followsServer ? { body: textOf(latest, kind)?.body ?? null, language: textOf(latest, kind)?.language ?? null } : {}) },
+      by,
+      at,
+    );
     return null;
   }
   await repo.saveDraft(install.id, kind, { followsServer: true }, by, at);
@@ -273,6 +320,10 @@ export interface KindState {
   source: 'own' | 'server' | null;
   /** The server version the shown text came from. */
   fromServerNumber: number | null;
+  /** The language the shown text was published in; null when none was picked (or nothing is shown). */
+  publishedLanguage: string | null;
+  /** The language the draft is written in; with no draft, the shown text's. Null: none picked, the server's default stands in. */
+  language: string | null;
   /** The text being written; null when there is no draft (the shown text is the draft). */
   draft: string | null;
   /** Whether the draft differs from what is shown. */
@@ -312,8 +363,12 @@ export async function scopeState(meta: MetaDb, scope: string, kinds: readonly Le
         published: shown?.body ?? null,
         source: shown === undefined ? null : shown.fromServerNumber === null ? 'own' : 'server',
         fromServerNumber: shown?.fromServerNumber ?? null,
+        publishedLanguage: shown?.language ?? null,
+        language: follows ? (theirs?.language ?? null) : draft !== undefined ? draft.language : (shown?.language ?? null),
         draft: draft === undefined || follows ? null : (draft.body ?? ''),
-        changed: follows ? theirs !== undefined && theirs.body !== shown?.body : draft !== undefined && (draft.body ?? '') !== (shown?.body ?? ''),
+        changed: follows
+          ? theirs !== undefined && (theirs.body !== shown?.body || (theirs.language ?? null) !== (shown?.language ?? null))
+          : draft !== undefined && ((draft.body ?? '') !== (shown?.body ?? '') || (draft.language ?? null) !== (shown?.language ?? null)),
         followsServer: follows,
         server: scope !== LEGAL_SERVER_SCOPE && isServerLegalKind(kind) && theirs !== undefined && server !== null ? { number: server.number, body: theirs.body } : null,
       };

@@ -38927,6 +38927,10 @@
     "status": "mt",
     "srcHash": "9a7a928c1e92"
   },
+  "studio.legal.editor.serverLanguage": {
+    "status": "mt",
+    "srcHash": "cd995f15a97a"
+  },
   "studio.legal.editor.serverNone": {
     "status": "mt",
     "srcHash": "846bc8c6c1d2"
@@ -38938,6 +38942,14 @@
   "studio.legal.editor.subset": {
     "status": "mt",
     "srcHash": "276ceaedbd31"
+  },
+  "studio.legal.editor.writtenIn": {
+    "status": "mt",
+    "srcHash": "1d73e93dd0a8"
+  },
+  "studio.legal.editor.writtenInHint": {
+    "status": "mt",
+    "srcHash": "ccb33cee36af"
   },
   "studio.legal.fresh.body": {
     "status": "mt",

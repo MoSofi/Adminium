@@ -401,7 +401,7 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
   it.skipIf(!available)("copies A's settings texts in once, as version 1, an empty one left out", async () => {
     expect(await versionsOf(aId)).toEqual([[1, 'import']]);
     const one = (await legalTextsRepo(h.meta).latest(aId))!;
-    expect(one.texts).toEqual([{ kind: 'terms', body: 'Kestrel settings terms', fromServerNumber: null }]);
+    expect(one.texts).toEqual([{ kind: 'terms', body: 'Kestrel settings terms', fromServerNumber: null, language: null }]);
     expect(await legalTextsRepo(h.meta).importMarker(aId)).toMatchObject({ state: 'done', outcome: 'published', source: 'settings' });
     // Run again: done is done. With the marker gone (a run that failed after writing): nothing twice.
     const install = importingInstall((await installsOf(h.meta).findById(aId))!.row, shop('1.1.0') as never, 'shop');

@@ -112,6 +112,10 @@ export interface KindState {
   /** Whose that text is. */
   source: 'own' | 'server' | null;
   fromServerNumber: number | null;
+  /** The language the shown text was published in; null when none was picked. */
+  publishedLanguage: string | null;
+  /** The language the draft is written in (with no draft, the shown text's); null: none picked, the server's own stands in. */
+  language: string | null;
   /** The text being written; null when there is no draft (the shown text is the draft). */
   draft: string | null;
   changed: boolean;
@@ -184,8 +188,14 @@ export function scopeQuery(ref: ScopeRef) {
   });
 }
 
-export async function saveDraft(ref: ScopeRef, kind: LegalKind, body: string): Promise<{ kind: LegalKind; body: string | null; followsServer: boolean; updatedAt: number }> {
-  return (await api.put<{ data: { kind: LegalKind; body: string | null; followsServer: boolean; updatedAt: number } }>(`${base(ref)}/drafts/${kind}`, { body }, opts(ref))).data;
+/** Save a kind's draft: its text and the language it is written in (null: none, the server's own stands in). */
+export async function saveDraft(
+  ref: ScopeRef,
+  kind: LegalKind,
+  body: string,
+  language: string | null,
+): Promise<{ kind: LegalKind; body: string | null; followsServer: boolean; language: string | null; updatedAt: number }> {
+  return (await api.put<{ data: { kind: LegalKind; body: string | null; followsServer: boolean; language: string | null; updatedAt: number } }>(`${base(ref)}/drafts/${kind}`, { body, language }, opts(ref))).data;
 }
 
 export async function setFollows(ref: Extract<ScopeRef, { kind: 'install' }>, kind: LegalKind, follows: boolean): Promise<{ kind: LegalKind; follows: boolean; number: number | null }> {
@@ -213,7 +223,7 @@ export interface VersionWhole {
   cause: VersionCause;
   publishedAt: number;
   publishedByName: string | null;
-  texts: { kind: LegalKind; body: string; fromServerNumber: number | null }[];
+  texts: { kind: LegalKind; body: string; fromServerNumber: number | null; language: string | null }[];
 }
 
 export function versionsQuery(ref: ScopeRef) {
