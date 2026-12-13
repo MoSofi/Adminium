@@ -1272,7 +1272,21 @@ export default {
     "suppressedBody": "Elle n’a pas été envoyée : l’adresse figure sur la liste des adresses à ne pas contacter. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
     "bouncedBody": "Le serveur de messagerie du client l’a renvoyée. Le ticket est rouvert. Vérifiez l’adresse ou joignez le client par un autre moyen.",
     "failedBody": "Elle n’a pas pu être envoyée. Le ticket est rouvert, et Réessayer envoie la même réponse.",
-    "hardBouncedBody": "Elle n’a pas été envoyée : un e-mail précédent à cette adresse est revenu définitivement. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen."
+    "hardBouncedBody": "Elle n’a pas été envoyée : un e-mail précédent à cette adresse est revenu définitivement. Le ticket est rouvert. Vérifiez l’adresse avec le client par un autre moyen.",
+    "replyName": "Réponse du service d’assistance",
+    "replySubject": "Re : {subject} [{code}]",
+    "replyPreheader": "{business} a répondu à votre demande {code}.",
+    "replyAbove": "Merci d’écrire votre réponse au-dessus de cette ligne",
+    "receivedName": "Assistance : demande reçue",
+    "receivedSubject": "Nous avons reçu votre demande [{code}]",
+    "receivedPreheader": "{business} a reçu votre demande {code}.",
+    "receivedHeading": "Nous avons reçu votre demande",
+    "receivedBody": "Merci d’avoir écrit à {business}. Votre demande porte le numéro {code}, et nous y répondrons dès que possible. Pour ajouter quelque chose, répondez à cet e-mail.",
+    "receivedStored": "Nous avons reçu votre demande et y répondrons dès que possible.",
+    "heldTitle": "Un e-mail attend une personne",
+    "heldOnTitle": "Un e-mail sur {code} attend une personne",
+    "heldBody": "Il a été retenu avant d’atteindre un ticket. Ouvrez les e-mails retenus pour le lire, puis libérez-le ou bloquez-le.",
+    "linkLabel": "Voir votre demande"
   },
   "deskMail": {
     "confirm": {

@@ -1716,7 +1716,8 @@ export default {
       "translationsFilled": "انتهى ملء بالذكاء الاصطناعي",
       "mailMailbox": "توقف صندوق بريد عن استقبال البريد",
       "mailSending": "توقف إرسال البريد عبر تسجيل دخول",
-      "deskReplyUndelivered": "لم يصل رد إلى العميل"
+      "deskReplyUndelivered": "لم يصل رد إلى العميل",
+      "deskMailHeld": "رسالة محتجزة في مكتب الدعم"
     }
   },
   "theme": {

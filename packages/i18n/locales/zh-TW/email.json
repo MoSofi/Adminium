@@ -1262,7 +1262,21 @@
     "suppressedBody": "未寄出：該地址在禁止寄送郵件名單上。工單已重新開啟。請透過其他方式與客戶核對地址。",
     "bouncedBody": "客戶的郵件伺服器退回了這封郵件。工單已重新開啟。請核對地址，或透過其他方式聯絡客戶。",
     "failedBody": "無法寄出。工單已重新開啟，按下「重試」會寄出同一則回覆。",
-    "hardBouncedBody": "未寄出：先前寄往該地址的郵件已被永久退回。工單已重新開啟。請透過其他方式與客戶核對地址。"
+    "hardBouncedBody": "未寄出：先前寄往該地址的郵件已被永久退回。工單已重新開啟。請透過其他方式與客戶核對地址。",
+    "replyName": "服務台回覆",
+    "replySubject": "回覆：{subject} [{code}]",
+    "replyPreheader": "{business} 已回覆您的請求 {code}。",
+    "replyAbove": "請在此行上方輸入您的回覆",
+    "receivedName": "服務台：已收到請求",
+    "receivedSubject": "我們已收到您的請求 [{code}]",
+    "receivedPreheader": "{business} 已收到您的請求 {code}。",
+    "receivedHeading": "我們已收到您的請求",
+    "receivedBody": "感謝您聯絡 {business}。您的請求編號為 {code}，我們會盡快回覆。如需補充內容，請直接回覆此郵件。",
+    "receivedStored": "我們已收到您的請求，會盡快回覆。",
+    "heldTitle": "有一封郵件等待處理",
+    "heldOnTitle": "{code} 的一封郵件等待處理",
+    "heldBody": "它在進入工單之前被暫扣。開啟暫扣郵件查看，然後放行或攔截。",
+    "linkLabel": "查看您的請求"
   },
   "deskMail": {
     "confirm": {

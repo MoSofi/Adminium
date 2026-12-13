@@ -13,6 +13,7 @@
  * `createServerI18n` path is asserted separately, and behaviourally, by the
  * override test below.
  */
+import { DESK_RECEIVED_TEMPLATE_KEY, DESK_REPLY_TEMPLATE_KEY } from '../src/desk/mail/send.js';
 import BetterSqlite3 from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import {
@@ -469,6 +470,8 @@ describe('built-in coverage', () => {
         PERSON_LINK_CONFIRM_TEMPLATE_KEY,
         SURFACE_INVITE_TEMPLATE_KEY,
         BOARD_EMAIL_TEMPLATE_KEY,
+        DESK_REPLY_TEMPLATE_KEY,
+        DESK_RECEIVED_TEMPLATE_KEY,
       ].sort(),
     );
     expect(builtins().map((tpl) => tpl.key).sort()).toEqual([...BUILTIN_EMAIL_TEMPLATE_KEYS].sort());

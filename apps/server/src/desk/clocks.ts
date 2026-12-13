@@ -20,7 +20,7 @@
  */
 import { deskCore } from '@adminium/manifest';
 import type { Dialect } from '@adminium/engine';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
 import type { EffectiveModel, TableDeskRule } from '../connections/effective-schema.js';
@@ -406,6 +406,13 @@ export function createDeskClockWatch(deps: {
         const { db, dialect } = await deps.data(event.connectionId);
         const place: DeskClockPlace = { view, rule: desk.rule, db, dialect };
         for (const hoursId of ids) {
+          // The calendar's version goes up with each edit, so a round knows which it was counted on. Written by the
+          // watch itself, beside the edit: it is no person's write, and no rule hears it.
+          await db
+            .updateTable(desk.rule.tables.hours as never)
+            .set({ version: sql`coalesce(${sql.ref('version')}, 0) + 1` } as never)
+            .where('id' as never, '=', hoursId as never)
+            .execute();
           const rows = await calendarRows(place, hoursId);
           const was = rowsBefore(rows, desk.key, event.before, event.after);
           await deps.enqueue({ kind: DESK_CLOCKS_REPLAN_JOB, payload: { ...base, kind: 'hours', hoursId, before: calendarInputOf(was) }, maxAttempts: 5 });

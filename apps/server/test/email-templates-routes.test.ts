@@ -170,8 +170,9 @@ describe('email document routes', () => {
     // Twenty built-ins × eight compiled locales (added `document-ready`, then `booking-confirmation`,
     // then `sign-in-code` and `email-changed`, then `sign-in-link`, `details-deleted`, then the
     // two payment emails, then `sign-up-confirm`, then `chat-reply`, then the two account mails, then `email-change-confirm`,
-    // then `text-marketing-confirm`, then `person-link-confirm`, then `surface-invite`, then `board-email`).
-    expect(body.counts).toEqual({ template: 160, campaign: 0, archived: 0 });
+    // then `text-marketing-confirm`, then `person-link-confirm`, then `surface-invite`, then `board-email`, then the
+    // help desk's reply and acknowledgement).
+    expect(body.counts).toEqual({ template: 176, campaign: 0, archived: 0 });
     const reset = body.items.filter((i) => i.key === 'password-reset');
     expect(reset).toHaveLength(8);
     expect(reset[0]?.locale).toBe('en_US');

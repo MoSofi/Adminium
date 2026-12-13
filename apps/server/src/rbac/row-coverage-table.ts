@@ -11,6 +11,9 @@
  */
 import { noRows, rows, type RowMark } from './row-coverage.js';
 
+/** A staff verb on one ticket: through the reader's row test, and onto rows (a person, a team, a tag, a file) a role may name. */
+const DESK_VERB =
+  'Works one ticket the reader\'s row test reaches; one out of reach answers exactly as one that is not there. A person, team or tag it names is checked to exist on the desk, and a file is one the person uploaded themselves.';
 const LEAVE_VERB = 'A leave move, judged under the person\'s lock against who the row belongs to and who decides it: a row the caller has no part in answers as not there, and the reply is the fixed card.';
 
 const LEAVE_DOOR = 'A fixed answer worked out for this person by decidersOf; a row they may not decide is not there.';
@@ -56,6 +59,22 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/leave/:connectionId/:table/queue': rows('safe', LEAVE_DOOR),
   'GET /api/v1/desk/:connectionId/:table/reports': rows('list', 'For a holder of the desk\'s reports right: the reader\'s row test on the ticket table holds every ticket, round and answer counted, and the per-person open counts.'),
   'GET /api/v1/desk/:connectionId/:table/queue': rows('list', 'The reader\'s row test on the ticket table is ANDed into the page and into every view\'s count.'),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/reply': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/notes': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/state': rows('visible', DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/priority': rows('visible', DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/assign': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/take': rows('visible', DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/team': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/tags': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/messages/:message/resend': rows('visible', 'Sends again an undelivered reply of a ticket the reader\'s row test reaches; a message of another ticket, or of one out of reach, answers as not there.'),
+  'GET /api/v1/desk/:connectionId/:table/macros': rows('safe', 'The saved replies a person may use: the shared ones and their own, by name and wording; no ticket is read.'),
+  'GET /api/v1/desk/:connectionId/:table/tickets/:ticket/macros/:macro': rows('visible', 'A saved reply filled from one ticket the reader\'s row test reaches; one out of reach answers as not there, and another person\'s own saved reply is not there either.'),
+  'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/macros/:macro': rows(['visible', 'link'], DESK_VERB),
+  'POST /api/v1/desk/:connectionId/:table/bulk': rows(['list', 'link'], 'Each ticket named is tested against the reader\'s row test first; one out of reach is told as not found, and the action runs on the rest one by one, each as its own verb.'),
+  'GET /api/v1/desk/:connectionId/:table/held': rows('list', 'For a holder of the desk\'s release right: a held mail on a ticket is listed only when the reader\'s row test reaches that ticket; one on no ticket is listed to every holder.'),
+  'POST /api/v1/desk/:connectionId/:table/held/:held/release': rows(['visible', 'link'], 'For a holder of the release right: a held mail on a ticket out of the reader\'s reach answers as not there, and a ticket named to release it into must be one they reach.'),
+  'POST /api/v1/desk/:connectionId/:table/held/:held/block': rows('visible', 'For a holder of the release right: a held mail on a ticket out of the reader\'s reach answers as not there.'),
   'GET /api/v1/leave/:connectionId/:table/team': rows('safe', 'A manager\'s direct reports or, for HR, anyone, found from the people table; a discreet type shows only for days since they became the manager.'),
   'GET /api/v1/leave/:connectionId/:table/away': rows('safe', 'The one colleague answer: a name, "Away" and the days, with no type, state or return date.'),
   'POST /api/v1/leave/:connectionId/:table/contested/preview': rows('safe', LEAVE_DOOR),
@@ -1059,6 +1078,8 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'calendar.sync-row': rows('system', 'Reads one booking as the system and writes its event to its person\'s own calendar.'),
   'desk.unconfirmed-close': rows('system', 'Closes, as the system, the guests\' requests on each desk whose confirm window has ended, reading only their key, state and address check; it answers a count to nobody.'),
   'desk.help-misses-sweep': rows('system', 'Removes, as the system, the help centre\'s missed searches on each desk that nobody made again in ninety days, reading only their last time; it answers a count to nobody.'),
+  'desk.solved-close': rows('system', 'Closes, as the system, the solved tickets of each desk whose days to stay solved have passed, reading only their key, state and solved time; it answers a count to nobody.'),
+  'desk.send-sweep': rows('system', 'Hands to the mail queue again, as the system, the desk\'s own replies and acknowledgements still waiting to go after some minutes; it reads each one\'s ticket to address it and answers a count to nobody.'),
   'desk.clocks-replan': rows('system', 'After an edit to a desk\'s hours, closed days or targets, reads its tickets\' running clocks as the system and writes them again under the edit; it answers counts to nobody.'),
   'calendar.poll': rows('system', 'Reads a connected calendar\'s busy times and swaps them into the table only Adminium writes, as the system.'),
   'payments.refund': rows('system', 'Asks the payment service how a refund stands and writes what stands refunded into the record\'s payments, as the system.'),

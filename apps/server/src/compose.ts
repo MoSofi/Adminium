@@ -137,6 +137,10 @@ import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
 import { createDeskEraseLinks } from './desk/erase-links.js';
 import { createDeskHelp, DESK_HELP_MISSES_JOB } from './desk/help.js';
 import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from './desk/intake.js';
+import { createDeskHeld } from './desk/held.js';
+import { createDeskMacros } from './desk/macros.js';
+import { createDeskMailSend } from './desk/mail/send.js';
+import { createDeskStaff, DESK_CLOSE_JOB, DESK_SEND_SWEEP_JOB, type DeskStaff } from './desk/staff.js';
 import { deskReaderKey } from './desk/mail/inbound.js';
 import { createDeskMailWiring, deskDeliveryOfError } from './desk/mail/wiring.js';
 import { addOnStateOn, installOfRecord, resolveInstall, splitInstallKey } from './installs/resolve.js';
@@ -517,6 +521,7 @@ import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/ind
 import { leaveRoutes } from './routes/leave/index.js';
 import { createDeskClockWatch, registerDeskClocksJob } from './desk/clocks.js';
 import { deskRoutes } from './routes/desk/index.js';
+import { deskVerbRoutes } from './routes/desk/verbs.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
@@ -2378,8 +2383,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ...(opts.resendSeams ?? {}),
   });
 
+  // The staff verbs join a reply's delivery (its clocks, its later state) once they are built just below.
+  let deskStaffJoined: DeskStaff | null = null;
   // A received mail, at the desk that reads its mailbox: its thread, what it may do there, and what a reply's fate does to its ticket.
   const deskMail = createDeskMailWiring({
+    changed: () => deskStaffJoined?.changed ?? null,
     meta,
     secret: env.ADMINIUM_SECRET,
     manager,
@@ -2412,7 +2420,26 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       origin: 'automation',
     });
   };
+  // A desk message mailed (a reply, an acknowledgement), and the verbs a person works a ticket with.
+  const deskSend = createDeskMailSend({
+    meta,
+    secret: env.ADMINIUM_SECRET,
+    keys: deskMail.keys,
+    delivery: () => deskMail.delivery,
+    mailboxOf: (key) => deskMail.mailboxOf(key),
+    // Where a ticket mail's personal link goes: the app's customer host.
+    hostFor: async (appKey) => customerHostIn((app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read()).domains, appKey),
+    logger: app.log,
+  });
+  const deskStaff = createDeskStaff({ meta, keys: deskMail.keys, mail: deskSend, ownAddress: (address) => deskMail.ownAddress(address), log: app.log });
+  deskStaffJoined = deskStaff;
+  const deskMacros = createDeskMacros(deskStaff);
+  const deskHeld = createDeskHeld({ meta, intake: () => deskIntake, files: mailFiles, hub: jobs.hub, logger: app.log });
+  // What the desk changes with nobody's request (a reply's delivery, the close sweep), announced as the desk itself.
+  deskStaff.joinAnnounce(({ target, before, after, verb }) => announceDesk({ target, action: 'update', before, after, verb }));
   const deskIntake = createDeskIntake({
+    acknowledge: () => (input) => deskStaff.acknowledge(input),
+    held: () => deskHeld.notice,
     meta,
     addressKey: (address) => deskMail.keys.addressKey(address),
     files: mailFiles,
@@ -2476,6 +2503,35 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { internal: true },
   );
   jobs.scheduler.registerSchedule(DESK_HELP_MISSES_JOB, '40 3 * * *', () => jobs.enqueue({ kind: DESK_HELP_MISSES_JOB, payload: {}, dedupeKey: DESK_HELP_MISSES_JOB, maxAttempts: 1 }), { jitterMs: 300_000 });
+  // Solved requests closed after the desk's days, and replies left queued handed over again: the desk's own sweeps.
+  jobs.registry.registerJobHandler(
+    DESK_CLOSE_JOB,
+    z.object({}).strict(),
+    async () => {
+      let closed = 0;
+      for (const reader of await deskReaders()) {
+        const target = await deskMail.target(reader.key);
+        if (target !== null) closed += await deskStaff.closeSolved({ ...target, key: reader.key }, Date.now());
+      }
+      return { closed };
+    },
+    { internal: true },
+  );
+  jobs.scheduler.registerSchedule(DESK_CLOSE_JOB, '*/15 * * * *', () => jobs.enqueue({ kind: DESK_CLOSE_JOB, payload: {}, dedupeKey: DESK_CLOSE_JOB, maxAttempts: 1 }), { jitterMs: 30_000 });
+  jobs.registry.registerJobHandler(
+    DESK_SEND_SWEEP_JOB,
+    z.object({}).strict(),
+    async () => {
+      let handed = 0;
+      for (const reader of await deskReaders()) {
+        const target = await deskMail.target(reader.key);
+        if (target !== null) handed += await deskStaff.sweepQueued({ ...target, key: reader.key }, Date.now());
+      }
+      return { handed };
+    },
+    { internal: true },
+  );
+  jobs.scheduler.registerSchedule(DESK_SEND_SWEEP_JOB, '*/5 * * * *', () => jobs.enqueue({ kind: DESK_SEND_SWEEP_JOB, payload: {}, dedupeKey: DESK_SEND_SWEEP_JOB, maxAttempts: 1 }), { jitterMs: 30_000 });
   // A person who leaves hands their open tickets back to their team, on every desk.
   app.decorate('deskHandBack', async (userId: string, at: number) => {
     for (const reader of await deskReaders()) {
@@ -3269,6 +3325,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }

@@ -1716,7 +1716,8 @@ export default {
       "translationsFilled": "En udfyldning med AI er afsluttet",
       "mailMailbox": "En postkasse modtager ikke længere mail",
       "mailSending": "Mail sendes ikke længere via et login",
-      "deskReplyUndelivered": "Et svar nåede ikke frem til kunden"
+      "deskReplyUndelivered": "Et svar nåede ikke frem til kunden",
+      "deskMailHeld": "En mail er holdt tilbage i helpdesken"
     }
   },
   "theme": {

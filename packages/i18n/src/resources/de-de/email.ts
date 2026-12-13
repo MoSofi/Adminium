@@ -1272,7 +1272,21 @@ export default {
     "suppressedBody": "Sie wurde nicht gesendet: Die Adresse steht auf der Sperrliste für E-Mails. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden.",
     "bouncedBody": "Der Mailserver des Kunden hat sie zurückgeschickt. Das Ticket ist wieder offen. Prüfen Sie die Adresse oder erreichen Sie den Kunden auf anderem Weg.",
     "failedBody": "Sie konnte nicht gesendet werden. Das Ticket ist wieder offen, und „Erneut senden“ sendet dieselbe Antwort.",
-    "hardBouncedBody": "Sie wurde nicht gesendet: Frühere Mail an diese Adresse kam endgültig zurück. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden."
+    "hardBouncedBody": "Sie wurde nicht gesendet: Frühere Mail an diese Adresse kam endgültig zurück. Das Ticket ist wieder offen. Prüfen Sie die Adresse auf anderem Weg mit dem Kunden.",
+    "replyName": "Antwort vom Helpdesk",
+    "replySubject": "Re: {subject} [{code}]",
+    "replyPreheader": "{business} hat Ihre Anfrage {code} beantwortet.",
+    "replyAbove": "Bitte schreiben Sie Ihre Antwort über dieser Zeile",
+    "receivedName": "Helpdesk: Anfrage erhalten",
+    "receivedSubject": "Wir haben Ihre Anfrage erhalten [{code}]",
+    "receivedPreheader": "{business} hat Ihre Anfrage {code} erhalten.",
+    "receivedHeading": "Wir haben Ihre Anfrage erhalten",
+    "receivedBody": "Danke, dass Sie {business} geschrieben haben. Ihre Anfrage hat die Nummer {code}, und wir beantworten sie so bald wie möglich. Wenn Sie etwas ergänzen möchten, antworten Sie auf diese E-Mail.",
+    "receivedStored": "Wir haben Ihre Anfrage erhalten und beantworten sie so bald wie möglich.",
+    "heldTitle": "Eine E-Mail wartet auf eine Person",
+    "heldOnTitle": "Eine E-Mail zu {code} wartet auf eine Person",
+    "heldBody": "Sie wurde angehalten, bevor sie ein Ticket erreichte. Öffnen Sie die angehaltenen E-Mails, um sie zu lesen, und geben Sie sie frei oder sperren Sie sie.",
+    "linkLabel": "Ihre Anfrage ansehen"
   },
   "deskMail": {
     "confirm": {

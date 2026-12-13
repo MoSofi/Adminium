@@ -58,7 +58,24 @@ export interface DeskDeliveryDeps {
    * state. The door's clock writer joins here.
    */
   replan?: ((input: { target: DeskTarget; ticket: DeskTicketRow; message: DeskMessageRow; at: number }) => Promise<void>) | undefined;
+  /**
+   * What a reply's new delivery does beyond this file: its clocks, and the
+   * state it was sent with. Run in the same transaction, under the ticket's
+   * lock, after the move to Open of an undelivered latest reply; answers what
+   * to announce once it has committed. The staff verbs join here.
+   */
+  changed?: (() => DeskDeliveryChanged | null) | undefined;
 }
+
+/** One reply's delivery moved: told to {@link DeskDeliveryDeps.changed}. */
+export type DeskDeliveryChanged = (input: {
+  target: DeskTarget;
+  message: DeskMessageRow;
+  delivery: deskCore.DeskDelivery;
+  /** Whether it is the ticket's newest agent reply. */
+  latest: boolean;
+  at: number;
+}) => Promise<(() => Promise<void>) | null>;
 
 export interface DeskDelivery {
   moved(target: DeskTarget, input: DeskDeliveryInput): Promise<DeskDeliveryOutcome>;
@@ -127,19 +144,22 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
         const next = deskCore.deliveryAfter(message.delivery ?? 'sent', input.event);
         if (next === null) return 'unchanged' as const;
         await rows.setDelivery(message.id, next);
-        if (!deskCore.isUndelivered(next)) return { message, next, ticket: null, effect: null };
+        const latest = (await rows.latestAgentReply(message.ticketId))?.id === message.id;
+        const hook = deps.changed?.() ?? null;
+        const told = async () => (hook === null ? null : hook({ target: { ...target, db }, message, delivery: next, latest, at: input.at }));
+        if (!deskCore.isUndelivered(next)) return { message, next, ticket: null, effect: null, announce: await told() };
         const ticket = await rows.ticket(message.ticketId);
-        if (ticket === null) return { message, next, ticket: null, effect: null };
-        const latest = (await rows.latestAgentReply(ticket.id))?.id === message.id;
+        if (ticket === null) return { message, next, ticket: null, effect: null, announce: null };
         const effect = deskCore.undeliveredEffect({ latest, state: ticket.state });
         // The move is the state verb's, with its history and its clocks.
         if (effect.moveTo !== null && effect.moveTo !== ticket.state && canMove(ticket.state, effect.moveTo)) {
           await moveTicketState({ ...target, db }, ticket.id, effect.moveTo, { by: null, why: 'reply-undelivered', at: input.at, data: { message: message.id } });
         }
         await rows.event({ ticketId: ticket.id, kind: 'bounced', data: { message: message.id, delivery: next, source: input.source, reason: input.reason, latest }, at: input.at });
-        return { message, next, ticket, effect };
+        return { message, next, ticket, effect, announce: await told() };
       });
       if (typeof after === 'string') return after;
+      if (after.announce !== null) await after.announce().catch((error: unknown) => deps.logger?.warn({ err: error, message: after.message.id }, 'a desk reply\'s delivery could not be announced'));
       if (after.ticket !== null && after.effect !== null) {
         if (after.effect.voidRound && deps.replan !== undefined) {
           await deps.replan({ target, ticket: after.ticket, message: after.message, at: input.at }).catch((error: unknown) => deps.logger?.warn({ err: error, ticket: after.ticket?.id }, 'the clocks could not be planned again after an undelivered reply'));

@@ -1272,7 +1272,21 @@ export default {
     "suppressedBody": "Nebyla odeslána: adresa je na seznamu adres, kterým se nepíše. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
     "bouncedBody": "Poštovní server zákazníka ji vrátil. Požadavek je znovu otevřený. Ověřte adresu, nebo zákazníka kontaktujte jinak.",
     "failedBody": "Nepodařilo se ji odeslat. Požadavek je znovu otevřený a Zkusit znovu odešle stejnou odpověď.",
-    "hardBouncedBody": "Nebyla odeslána: dřívější e-mail na tuto adresu se natrvalo vrátil. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou."
+    "hardBouncedBody": "Nebyla odeslána: dřívější e-mail na tuto adresu se natrvalo vrátil. Požadavek je znovu otevřený. Ověřte adresu se zákazníkem jinou cestou.",
+    "replyName": "Odpověď podpory",
+    "replySubject": "Re: {subject} [{code}]",
+    "replyPreheader": "{business} odpověděl(a) na váš požadavek {code}.",
+    "replyAbove": "Odpověď prosím napište nad tento řádek",
+    "receivedName": "Podpora: požadavek přijat",
+    "receivedSubject": "Váš požadavek jsme přijali [{code}]",
+    "receivedPreheader": "{business} přijal(a) váš požadavek {code}.",
+    "receivedHeading": "Váš požadavek jsme přijali",
+    "receivedBody": "Děkujeme, že jste napsali {business}. Váš požadavek má číslo {code} a odpovíme na něj co nejdříve. Chcete-li něco doplnit, odpovězte na tento e-mail.",
+    "receivedStored": "Váš požadavek jsme přijali a odpovíme na něj co nejdříve.",
+    "heldTitle": "E-mail čeká na člověka",
+    "heldOnTitle": "E-mail k {code} čeká na člověka",
+    "heldBody": "Byl zadržen dřív, než se dostal k tiketu. Otevřete zadrženou poštu, přečtěte si ho a pak ho propusťte, nebo zablokujte.",
+    "linkLabel": "Zobrazit váš požadavek"
   },
   "deskMail": {
     "confirm": {

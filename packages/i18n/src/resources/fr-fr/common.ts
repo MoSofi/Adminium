@@ -1716,7 +1716,8 @@ export default {
       "translationsFilled": "Un remplissage avec l’IA est terminé",
       "mailMailbox": "Une boîte aux lettres ne reçoit plus de courrier",
       "mailSending": "Les e-mails ne partent plus par une connexion",
-      "deskReplyUndelivered": "Une réponse n’a pas atteint le client"
+      "deskReplyUndelivered": "Une réponse n’a pas atteint le client",
+      "deskMailHeld": "Un e-mail est retenu au service d’assistance"
     }
   },
   "theme": {

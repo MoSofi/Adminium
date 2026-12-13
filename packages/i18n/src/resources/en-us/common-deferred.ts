@@ -1762,7 +1762,8 @@ export default {
       "translationsFilled": "A fill with AI ended",
       "mailMailbox": "A mailbox stopped receiving mail",
       "mailSending": "Mail stopped going out through a sign-in",
-      "deskReplyUndelivered": "A reply did not reach the customer"
+      "deskReplyUndelivered": "A reply did not reach the customer",
+      "deskMailHeld": "A mail is held at the desk"
     }
   },
   "desktop": {

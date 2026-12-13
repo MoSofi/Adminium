@@ -1272,7 +1272,21 @@ export default {
     "suppressedBody": "未发送：该地址在禁止发送邮件名单上。工单已重新打开。请通过其他方式与客户核对地址。",
     "bouncedBody": "客户的邮件服务器退回了这封邮件。工单已重新打开。请核对地址，或通过其他方式联系客户。",
     "failedBody": "无法发送。工单已重新打开，点击“重试”会发送同一回复。",
-    "hardBouncedBody": "未发送：之前发往该地址的邮件已被永久退回。工单已重新打开。请通过其他方式与客户核对地址。"
+    "hardBouncedBody": "未发送：之前发往该地址的邮件已被永久退回。工单已重新打开。请通过其他方式与客户核对地址。",
+    "replyName": "服务台回复",
+    "replySubject": "回复：{subject} [{code}]",
+    "replyPreheader": "{business} 已回复您的请求 {code}。",
+    "replyAbove": "请在此行上方输入您的回复",
+    "receivedName": "服务台：已收到请求",
+    "receivedSubject": "我们已收到您的请求 [{code}]",
+    "receivedPreheader": "{business} 已收到您的请求 {code}。",
+    "receivedHeading": "我们已收到您的请求",
+    "receivedBody": "感谢您联系 {business}。您的请求编号为 {code}，我们会尽快回复。如需补充内容，请直接回复此邮件。",
+    "receivedStored": "我们已收到您的请求，会尽快回复。",
+    "heldTitle": "有一封邮件等待处理",
+    "heldOnTitle": "{code} 的一封邮件等待处理",
+    "heldBody": "它在进入工单之前被暂扣。打开暂扣邮件查看，然后放行或拦截。",
+    "linkLabel": "查看您的请求"
   },
   "deskMail": {
     "confirm": {

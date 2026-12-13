@@ -47,7 +47,8 @@ import type { Row } from '../crud/mask.js';
 import type { HeldMailFiles, MailFile, MailFiles } from '../email/inbound/attachments/index.js';
 import type { MailEventRef, MailReading } from '../email/inbound/reader/index.js';
 import type { MailPartBytes } from '../email/inbound/reader/reader.js';
-import { ValidationFailedError } from '../errors.js';
+import { AppError, NotFoundError, ValidationFailedError } from '../errors.js';
+import { instantOf } from '../crud/states.js';
 import { mimesForKeys } from '../files/sniff.js';
 import type { InboundHandled } from '../inbound/types.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
@@ -78,6 +79,38 @@ export interface DeskTicketChange {
 /** An acknowledgement of a new request: its words and its sending are the desk's mail (joined later). */
 export type DeskAcknowledge = (input: { target: DeskTarget & { key: string }; ticketId: string; at: number }) => Promise<void>;
 
+/** A mail was held: who may release it is told, with its reason and never its words or its sender. */
+export type DeskHeldNotice = (input: { target: DeskTarget & { key: string }; heldId: string; ticketId: string | null; reason: string; at: number }) => Promise<void>;
+
+/** What a held mail becomes: the customer's message on a ticket, an internal note on one, or a new ticket. */
+export type DeskReleaseAs = 'message' | 'note' | 'new';
+
+export interface DeskReleaseInput {
+  heldId: string;
+  as: DeskReleaseAs;
+  /** The ticket it joins (a message or a note); the one it was held on, when not named. */
+  ticketId?: string | null | undefined;
+  /** Who released it: a person's id. */
+  by: string;
+  /** Their agents row, as a note's author. */
+  authorId: string | null;
+  at: number;
+}
+
+export interface DeskReleased {
+  ticketId: string;
+  messageId: string | null;
+  noteId: string | null;
+  created: boolean;
+}
+
+/** A held mail decided already: released or blocked by someone else first. */
+export class DeskHeldDecidedError extends AppError {
+  constructor(state: string) {
+    super(409, 'DESK_HELD_DECIDED', 'This mail was released or blocked already.', { state });
+  }
+}
+
 export interface DeskIntakeDeps {
   meta: MetaDb;
   /** The digest an address is stored under (`mail/keys.ts`). */
@@ -90,6 +123,8 @@ export interface DeskIntakeDeps {
   announce?: ((change: DeskTicketChange) => Promise<void>) | undefined;
   /** The acknowledgement mail, once the desk's mail joins. */
   acknowledge?: (() => DeskAcknowledge | null) | undefined;
+  /** Who is told a mail is held, once the staff verbs join (the assignee, whoever may release it). Never what fails the intake. */
+  held?: (() => DeskHeldNotice | null) | undefined;
   log?: { warn(fields: Record<string, unknown>, message: string): void; info?(fields: Record<string, unknown>, message: string): void } | undefined;
   now?: (() => number) | undefined;
 }
@@ -145,6 +180,13 @@ export interface DeskIntakeVerb extends DeskIntake {
    * with somebody who will never answer it. Answers how many.
    */
   handBack(target: DeskTarget, userId: string, at: number): Promise<number>;
+  /**
+   * A held mail released by a person, as its row keeps it: on its ticket as
+   * the customer's message (Waiting and Solved come back to Open, the reply
+   * clock runs), as an internal note, or as a new ticket. Its files go with
+   * it. Refused when it was decided already.
+   */
+  release(target: DeskTarget & { key: string }, input: DeskReleaseInput): Promise<DeskReleased>;
   /**
    * The guests' requests nobody confirmed in time closed: each one whose
    * `unconfirmed_until` has come, with a line of history. It stays findable
@@ -424,11 +466,14 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           ? [act.ticket === null ? sender : ticketLock(desk.connectionId, act.ticket)]
           : [sender, ...(act.act === 'follow-up' ? [ticketLock(desk.connectionId, act.of)] : []), ...(route?.spread === true && route.team !== null ? [teamLock(desk.connectionId, route.team)] : [])];
 
+    // A held mail's files are kept as they came, waiting with it, for the person who releases it.
+    if (act.act === 'hold' && deps.files !== undefined && input.parts !== undefined) await deps.files.take({ event, reading, parts: input.parts });
     const { held, files } = act.act === 'hold' ? { held: null, files: [] } : await holdFiles(desk, event, reading, input.parts);
     const changes: DeskTicketChange[] = [];
     let written: { fileId: string; row: Row }[] = [];
     let acknowledged: string | null = null;
     let becameWork: string | null = null;
+    let heldRow: string | null = null;
     try {
       const outcome = await withNamedLocks(desk, locks, async (db): Promise<'already' | 'held' | 'done'> => {
         const place = placeOf(desk, db);
@@ -451,6 +496,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           });
           // On its ticket: that a mail waits, and why. Never its words or its sender.
           if (act.ticket !== null) await history(rows, act.ticket, 'held', { held: String(row['id']), reason: act.reason }, at);
+          heldRow = String(row['id']);
           return 'held';
         }
 
@@ -520,6 +566,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       throw error;
     }
     await announce(changes);
+    if (heldRow !== null && act.act === 'hold') await tellHeld(desk, heldRow, act.ticket, act.reason, at);
     if (acknowledged !== null) await sendAcknowledgement(desk, acknowledged, at);
     // A guest's reply proved the address: their request is somebody's work from now, as a press of the link makes it.
     if (becameWork !== null) await confirmed(desk, becameWork, at);
@@ -529,6 +576,147 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
   /** Whether an agent has answered the ticket: a public reply of theirs follows the first message. */
   async function answered(place: DeskDoorPlace, ticketId: string): Promise<boolean> {
     return (await deskDoorRows(place).where('messages', { ticket_id: ticketId, side: 'agent' }, 1)).length > 0;
+  }
+
+  async function tellHeld(target: DeskTarget & { key: string }, heldId: string, ticketId: string | null, reason: string, at: number): Promise<void> {
+    const tell = deps.held?.() ?? null;
+    if (tell === null) return;
+    try {
+      await tell({ target, heldId, ticketId, reason, at });
+    } catch (error) {
+      deps.log?.warn({ err: error, held: heldId }, 'a held mail could not be told');
+    }
+  }
+
+  async function release(target: DeskTarget & { key: string }, input: DeskReleaseInput): Promise<DeskReleased> {
+    const outside = deskDoorRows(placeOf(target));
+    const kept = await outside.byId('held', input.heldId);
+    if (kept === null) throw new NotFoundError('That held mail is not there.');
+    if (kept['state'] !== 'held') throw new DeskHeldDecidedError(String(kept['state']));
+    const eventId = String(kept['inbound_event']);
+    const ticketId = input.as === 'new' ? null : (input.ticketId ?? textOf(kept['ticket_id']));
+    if (input.as !== 'new' && ticketId === null) throw new ValidationFailedError('Name the ticket this mail goes on, or make it a new ticket.', { reason: 'DESK_HELD_NO_TICKET' });
+    const address = textOf(kept['address']);
+    const addressKey = textOf(kept['address_key']);
+    const receivedAt = instantOf(kept['received_at']) ?? input.at;
+    const body = String(kept['body'] ?? '');
+    const subject = textOf(kept['subject']);
+    const at = input.at;
+
+    let route: deskCore.DeskRouted | null = null;
+    let inbox: Row | null = null;
+    if (input.as === 'new') {
+      inbox = (await outside.byId('inboxes', textOf(kept['inbox_id']) ?? '')) ?? (await inboxRowOf(outside, null));
+      route = await routeOf(placeOf(target), { inbox: textOf(inbox?.['id']), topic: null, team: textOf(inbox?.['team_id']), assignee: null, priority: priorityOf(textOf(inbox?.['priority'])), source: 'email', subject, from: address, columns: {} });
+    }
+    const locks: NamedLock[] =
+      ticketId !== null
+        ? [ticketLock(target.connectionId, ticketId)]
+        : [senderLock(target.connectionId, addressKey ?? eventId), ...(route?.spread === true && route.team !== null ? [teamLock(target.connectionId, route.team)] : [])];
+    const filesKey = input.as === 'note' ? 'noteFiles' : 'files';
+    const filesTable = target.view.table(target.rule.tables[filesKey]).id;
+    const held = deps.files === undefined ? null : await deps.files.hold({ eventId, owner: { connectionId: target.connectionId, table: filesTable, column: 'file_id' } });
+    const changes: DeskTicketChange[] = [];
+    let written: { fileId: string; row: Row }[] = [];
+    try {
+      const done = await withNamedLocks(target, locks, async (db): Promise<DeskReleased> => {
+        const place = placeOf(target, db);
+        const rows = deskDoorRows(place);
+        const again = await rows.byId('held', input.heldId);
+        if (again === null || again['state'] !== 'held') throw new DeskHeldDecidedError(String(again?.['state'] ?? 'gone'));
+        const files = held?.files ?? [];
+        let out: DeskReleased;
+        if (input.as === 'note') {
+          const ticket = await rows.byId('tickets', ticketId!);
+          if (ticket === null) throw new NotFoundError('Ticket not found.');
+          // Who it came from and what it was called, above its words: a note keeps them, since no one may answer it.
+          const words = [address, subject].filter((one): one is string => one !== null).join('\n');
+          const note = await rows.insert('notes', { ticket_id: ticketId, author_id: input.authorId, body: words === '' ? body : `${words}\n\n${body}`, created_at: rows.instant('notes', 'created_at', at) });
+          written = await noteFileRows(rows, ticketId!, String(note['id']), files, at);
+          out = { ticketId: ticketId!, messageId: null, noteId: String(note['id']), created: false };
+        } else if (input.as === 'message') {
+          const before = await rows.byId('tickets', ticketId!);
+          if (before === null) throw new NotFoundError('Ticket not found.');
+          const message = await rows.insert('messages', {
+            ticket_id: ticketId,
+            customer_id: textOf(before['customer_id']),
+            side: 'customer',
+            body,
+            full_text: body,
+            source: 'email',
+            inbound_event: eventId,
+            sender_trust: textOf(kept['sender_trust']),
+            received_at: rows.instant('messages', 'received_at', receivedAt),
+            created_at: rows.instant('messages', 'created_at', at),
+          });
+          written = await fileRows(rows, ticketId!, String(message['id']), files, at);
+          await rows.update('tickets', ticketId!, { thread_version: wholeOf(before['thread_version'], 0) + 1, updated_at: rows.instant('tickets', 'updated_at', at) });
+          const settings = await settingsOf(rows);
+          const move = deskCore.customerMessageMove({ state: String(before['state']), solvedAt: solvedAtOf(before), receivedAt: at, reopenDays: wholeOf(settings?.['reopen_days'], REOPEN_DAYS) });
+          if (move === 'open') await moveTicketState(place, ticketId!, 'open', { by: input.by, why: 'released', at, data: { message: String(message['id']) } });
+          const current = (await rows.byId('tickets', ticketId!)) ?? before;
+          // The customer waits for an answer from when the mail is let in: it was not ours to answer before.
+          if (String(current['state']) !== 'closed' && String(current['address_state']) !== 'pending') await startRounds(place, current, (await answered(place, ticketId!)) ? ['next', 'resolution'] : ['first', 'resolution'], at);
+          changes.push({ target, action: 'update', before, after: (await rows.byId('tickets', ticketId!)) ?? current, verb: 'release' });
+          out = { ticketId: ticketId!, messageId: String(message['id']), noteId: null, created: false };
+        } else {
+          const customerId = address === null || addressKey === null ? null : await customerFor(rows, { address, addressKey, name: null, confirmed: false, at });
+          const opened = await open(place, rows, {
+            subject,
+            body,
+            fullText: body,
+            name: null,
+            email: address,
+            customerId,
+            addressState: 'unverified',
+            source: 'email',
+            inbox,
+            topicId: null,
+            columns: {},
+            language: null,
+            route: route!,
+            followUpOf: null,
+            at,
+            message: { side: 'customer', body, full_text: body, source: 'email', inbound_event: eventId, sender_trust: textOf(kept['sender_trust']), received_at: rows.instant('messages', 'received_at', receivedAt), created_at: rows.instant('messages', 'created_at', at) },
+            cc: deskCore.noCc(),
+            unconfirmedUntil: null,
+            files,
+          });
+          written = opened.files;
+          changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'release' });
+          out = { ticketId: String(opened.ticket['id']), messageId: String(opened.message['id']), noteId: null, created: true };
+        }
+        await rows.update('held', input.heldId, { state: 'released', decided_by: input.by, decided_at: rows.instant('held', 'decided_at', at), ...(textOf(kept['ticket_id']) === null ? { ticket_id: out.ticketId } : {}) });
+        await history(rows, out.ticketId, 'released', { held: input.heldId, as: input.as, reason: textOf(kept['reason']) }, at, input.by);
+        return out;
+      });
+      if (held !== null) await held.adopt(written.map(({ fileId, row }) => ({ fileId, record: { connectionId: target.connectionId, table: filesTable, pk: { id: row['id'] as string | number }, label: String(row['id']) } })));
+      await announce(changes);
+      return done;
+    } catch (error) {
+      await held?.release();
+      throw error;
+    }
+  }
+
+  /** A row for each file of a note, naming the stored file the mail brought. */
+  async function noteFileRows(rows: DeskDoorRows, ticketId: string, noteId: string, files: readonly MailFile[], at: number): Promise<{ fileId: string; row: Row }[]> {
+    const out: { fileId: string; row: Row }[] = [];
+    for (const file of files) {
+      if (file.fileId === null) continue;
+      const row = await rows.insert('noteFiles', {
+        ticket_id: ticketId,
+        note_id: noteId,
+        file_id: file.fileId,
+        name: capped(rows, 'noteFiles', 'name', file.name),
+        type: capped(rows, 'noteFiles', 'type', mimeOf(file)),
+        size: file.size,
+        scanned: scannedOf(file),
+        created_at: rows.instant('noteFiles', 'created_at', at),
+      });
+      out.push({ fileId: file.fileId, row });
+    }
+    return out;
   }
 
   async function sendAcknowledgement(target: DeskTarget & { key: string }, ticketId: string, at: number): Promise<void> {
@@ -814,5 +1002,6 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     form,
     reply,
     confirmed,
+    release,
   };
 }
