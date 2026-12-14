@@ -1,0 +1,23 @@
+[
+  { "case": "the app's own mount", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/customer/", "expected": "/apps/pos/customer/" },
+  { "case": "a deep link under the app's own mount", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/customer/track/42", "expected": "/apps/pos/customer/" },
+  { "case": "the own mount asked without its last slash", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/customer", "expected": "/apps/pos/customer/" },
+  { "case": "a baked base without its last slash", "baked": "/apps/pos/customer", "pathname": "/apps/pos/customer/", "expected": "/apps/pos/customer/" },
+  { "case": "an instance mount", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/cafe-two/customer/", "expected": "/apps/pos/cafe-two/customer/" },
+  { "case": "a deep link under an instance", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/cafe-two/customer/track/42", "expected": "/apps/pos/cafe-two/customer/" },
+  { "case": "an instance of the staff side", "baked": "/apps/pos/staff/", "pathname": "/apps/pos/cafe-two/staff/orders", "expected": "/apps/pos/cafe-two/staff/" },
+  { "case": "the staff side's own mount", "baked": "/apps/pos/staff/", "pathname": "/apps/pos/staff/orders", "expected": "/apps/pos/staff/" },
+  { "case": "a slug named staff is never an instance", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/staff/customer/", "expected": "/apps/pos/customer/" },
+  { "case": "a slug named customer is never an instance", "baked": "/apps/pos/staff/", "pathname": "/apps/pos/customer/staff/", "expected": "/apps/pos/staff/" },
+  { "case": "another app's instance keeps the baked base", "baked": "/apps/pos/customer/", "pathname": "/apps/other/cafe-two/customer/", "expected": "/apps/pos/customer/" },
+  { "case": "an instance of the other side keeps the baked base", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/cafe-two/staff/", "expected": "/apps/pos/customer/" },
+  { "case": "a slug with no side after it keeps the baked base", "baked": "/apps/pos/customer/", "pathname": "/apps/pos/cafe-two", "expected": "/apps/pos/customer/" },
+  { "case": "the bare apps path keeps the baked base", "baked": "/apps/pos/customer/", "pathname": "/apps/", "expected": "/apps/pos/customer/" },
+  { "case": "a mapped domain's root", "baked": "/apps/pos/customer/", "pathname": "/", "expected": "/" },
+  { "case": "a deep link on a mapped domain", "baked": "/apps/pos/customer/", "pathname": "/track/42", "expected": "/" },
+  { "case": "an empty path reads as a mapped domain", "baked": "/apps/pos/customer/", "pathname": "", "expected": "/" },
+  { "case": "a root base is kept as it is", "baked": "/", "pathname": "/apps/pos/cafe-two/customer/", "expected": "/" },
+  { "case": "a base outside /apps is kept as it is", "baked": "/shop/pos/customer/", "pathname": "/", "expected": "/shop/pos/customer/" },
+  { "case": "a base of the wrong depth is kept as it is", "baked": "/apps/pos/cafe-two/customer/", "pathname": "/", "expected": "/apps/pos/cafe-two/customer/" },
+  { "case": "a base of the wrong depth gains its last slash", "baked": "/apps/pos", "pathname": "/", "expected": "/apps/pos/" }
+]
