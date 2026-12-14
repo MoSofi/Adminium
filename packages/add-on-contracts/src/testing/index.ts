@@ -958,6 +958,13 @@ export {
 export { cardTerminalConformance, type CardTerminalConformanceDriver, type CardTerminalConformanceOptions } from './card-terminal.js';
 
 export {
+  subscriptionProviderConformance,
+  type SubscriptionCapabilities,
+  type SubscriptionConformanceDriver,
+  type SubscriptionConformanceOptions,
+} from './subscription-provider.js';
+
+export {
   DEMO_LEAD_COMPANIES,
   DEMO_LEAD_PEOPLE,
   DEMO_LEAD_SOURCE_REFUSED_KEY,

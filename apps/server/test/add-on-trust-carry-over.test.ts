@@ -60,7 +60,7 @@ describe('which packages the release carries over', () => {
   });
 
   it('never one that needed a vouched package already, nor one with a stranger’s door, nor one with no imported code', () => {
-    for (const contract of ['payment-provider', 'card-terminal']) expect(carriedOverByRelease(manifestFor('one', { contract })), contract).toBe(false);
+    for (const contract of ['payment-provider', 'card-terminal', 'subscription-provider']) expect(carriedOverByRelease(manifestFor('one', { contract })), contract).toBe(false);
     for (const door of ['forms', 'chat', 'landing']) {
       const manifest = manifestFor('one', { contract: 'document-render' });
       (manifest.addOn as unknown as Record<string, unknown>)[door] = {};

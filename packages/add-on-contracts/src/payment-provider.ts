@@ -133,6 +133,14 @@ export const PROVIDER_ERROR_CODES = [
   'READER_BUSY',
   /** A card reader is off the network (`card-terminal@1`). */
   'READER_OFFLINE',
+  /** This provider has no such call (`subscription-provider@1`: PayPal has no cancel at the period's end). */
+  'NOT_SUPPORTED',
+  /** A price at the provider cannot be changed; a new amount is a new price (`subscription-provider@1`). */
+  'PRICE_IMMUTABLE',
+  /** The subscription has ended; nothing can change it now (`subscription-provider@1`). */
+  'SUBSCRIPTION_ENDED',
+  /** A delayed first charge less than 48 hours ahead (`subscription-provider@1`): charge now instead. */
+  'TOO_SOON',
 ] as const;
 export type ProviderErrorCode = (typeof PROVIDER_ERROR_CODES)[number];
 

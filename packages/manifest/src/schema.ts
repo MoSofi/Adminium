@@ -5344,6 +5344,18 @@ export function addOnIssues(
       out.push({ code: 'PAYMENT_PROVIDER_RULES', path: 'categories', message: 'a payment provider is filed under the "payments" category' });
     }
   }
+  // A service's recurring half shares its one-off half's keys and webhook, so it comes only beside it, once.
+  const recurring = (block.provides ?? []).filter((entry) => entry.contract === 'subscription-provider');
+  if (recurring.length > 1) {
+    out.push({ code: 'PAYMENT_PROVIDER_RULES', path: 'addOn.provides', message: 'an add-on provides the contract "subscription-provider" at most once' });
+  }
+  if (recurring.length > 0 && payments.length === 0) {
+    out.push({
+      code: 'PAYMENT_PROVIDER_RULES',
+      path: 'addOn.provides',
+      message: 'a subscription provider is the recurring half of a payment provider: the add-on provides "payment-provider" too',
+    });
+  }
 
   // SOURCE_RULES — a source's key is a secret setting of the add-on's own, and a source that
   // reaches hosts does so through outbound-http (the block itself holds the hosts to network.allow).

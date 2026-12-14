@@ -38,8 +38,11 @@ import { keptCopyTrust, recordDeciderTrust, trustSources } from './decider-trust
 import { VOUCHED_CONTRACTS } from './runtime.js';
 import type { AddOnStore } from './store.js';
 
-/** The contracts whose providers needed a vouched package before this release: their packages carried no new refusal. */
-const VOUCHED_BEFORE: ReadonlySet<string> = new Set(['payment-provider', 'card-terminal']);
+/**
+ * The contracts whose providers needed a vouched package before this release: their packages carried no new refusal.
+ * A contract that needed one from its first day (`subscription-provider`) is here too: no package of it ever ran unvouched.
+ */
+const VOUCHED_BEFORE: ReadonlySet<string> = new Set(['payment-provider', 'card-terminal', 'subscription-provider']);
 
 /**
  * Whether an installed add-on's code ran before this release and is refused

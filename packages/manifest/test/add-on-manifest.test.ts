@@ -188,6 +188,12 @@ describe('the cross-block rules', () => {
     expect(codes({ ...payments, capabilities: ['file-storage'] }).join()).toContain('outbound-http');
     const twice = [...payments.addOn.provides, { contract: 'payment-provider', version: 1, server: 'server/other.js' }];
     expect(codes({ ...payments, addOn: { ...payments.addOn, provides: twice } }).join()).toContain('at most once');
+    const recurring = { contract: 'subscription-provider', version: 1, server: 'server/recurring.js' };
+    expect(codes({ ...payments, addOn: { ...payments.addOn, provides: [...payments.addOn.provides, recurring] } })).toEqual([]);
+    expect(codes({ ...payments, addOn: { ...payments.addOn, provides: [...payments.addOn.provides, recurring, recurring] } }).join()).toContain(
+      '"subscription-provider" at most once',
+    );
+    expect(codes({ ...payments, addOn: { ...payments.addOn, provides: [recurring] } }).join()).toContain('the recurring half of a payment provider');
   });
 
   it('CAPABILITY_CONFLICT — an oauth2 connect without oauth-connect fails', () => {
