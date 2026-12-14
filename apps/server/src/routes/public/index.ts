@@ -400,8 +400,12 @@ export interface PublicRoutesDeps {
    * texts (`GET /public/texts/standing`). Absent, that read answers 404.
    */
   texts?: { consent: Pick<TextConsentService, 'standing' | 'stop'>; country: () => Promise<string | null>; ready: () => Promise<boolean> } | undefined;
-  /** What is installed, for a customer's review of a row (`reviews/`): the app's word and its keeping add-on. Absent: no review is taken. */
-  reviews?: { installs: () => Promise<AddOnInstalls> } | undefined;
+  /**
+   * What is installed, for a customer's review of a row (`reviews/`): the app's word and its keeping add-on. Absent: no review is taken.
+   * `installs` is asked before a review is taken or forgotten; `readInstalls` by the gate on every public read (a held answer of a second, so
+   * a read of a table that keeps no reviews costs no meta read). Absent `readInstalls`: `installs`.
+   */
+  reviews?: { installs: () => Promise<AddOnInstalls>; readInstalls?: (() => Promise<AddOnInstalls>) | undefined } | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -2173,7 +2177,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     }
     const { db, dialect } = handle;
     // A reviews add-on's reviews and totals, read through an app's key while that app's site shows no reviews: none.
-    if (action === 'read' && deps.reviews !== undefined && !(await reviewsReadable(meta, await deps.reviews.installs(), view, db, ok.key.managedBy, table.id))) {
+    if (action === 'read' && deps.reviews !== undefined && ok.key.managedBy !== null && !(await reviewsReadable(meta, await (deps.reviews.readInstalls ?? deps.reviews.installs)(), view, db, ok.key.managedBy, table.id))) {
       fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
       return null;
     }

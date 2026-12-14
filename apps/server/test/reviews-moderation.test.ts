@@ -15,7 +15,9 @@
  *  - the business's own address passes the refusal;
  *  - a review is deleted by an Admin or the Super Admin alone, with a reason:
  *    out of the totals, a word-free audit entry, its older entries scrubbed,
- *    and its row never reviewed again.
+ *    and its row never reviewed again;
+ *  - the gate asks what is installed through the held answer: reads of a
+ *    table that keeps no reviews read no install stamp.
  */
 import { auditRepo, publicKeysRepo, reviewModerationRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,6 +30,25 @@ import { LEGS } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.4' }));
+
+/** Every keeper the composed servers make: a clock a test may hold still, and its stamp reads counted. */
+const keepers = vi.hoisted(() => ({ heldAt: null as number | null, stampReads: 0 }));
+vi.mock('../src/apps/table-ref.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/apps/table-ref.js')>();
+  const { addOnInstallsStamp } = await vi.importActual<typeof import('../src/apps/add-on-tables.js')>('../src/apps/add-on-tables.js');
+  return {
+    ...real,
+    keepAddOnInstalls: (...[meta, models, opts]: Parameters<typeof real.keepAddOnInstalls>) =>
+      real.keepAddOnInstalls(meta, models, {
+        ...opts,
+        now: () => keepers.heldAt ?? Date.now(),
+        stamp: async (store) => {
+          keepers.stampReads += 1;
+          return addOnInstallsStamp(store);
+        },
+      }),
+  };
+});
 
 type Doc = Record<string, unknown>;
 
@@ -191,6 +212,26 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
     expect((await publicTotals()).statusCode).toBe(200);
     expect((await patch(superAdmin, waiting, { state: 'published' })).statusCode).toBe(200);
     expect((await patch(superAdmin, (await reviewRow(5))!['id'], { state: 'published' })).statusCode).toBe(403);
+  });
+
+  it.skipIf(!available)('reads a table that keeps no reviews without asking for the install stamp', async () => {
+    keepers.heldAt = Date.now();
+    try {
+      expect((await staff.get('/records/shop_products')).statusCode).toBe(200);
+      keepers.stampReads = 0;
+      for (let n = 0; n < 5; n += 1) {
+        const read = await staff.get('/records/shop_products');
+        expect(read.statusCode, read.body).toBe(200);
+      }
+      expect(keepers.stampReads).toBe(0);
+      // The held answer still knows the reviews table: still none while the site shows none.
+      await settings('open', false);
+      expect((await publicReviews()).statusCode).toBe(403);
+      expect(keepers.stampReads).toBe(0);
+    } finally {
+      keepers.heldAt = null;
+      await settings('open', true);
+    }
   });
 
   it.skipIf(!available)('deletes a review for an Admin alone, with a reason: out of the totals, word-free, never again', async () => {
