@@ -67,6 +67,20 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.5',
+    date: '2026-12-14',
+    title: 'Reviews go out the way your app says',
+    summary:
+      'An app now decides how new reviews go out: checked first, published at once with flagged ones held, or published at once, with a filter in eight languages.',
+    changes: [
+      { tag: 'New', text: 'An app\u2019s settings choose how new reviews go out, and whether the site shows reviews at all. While it is off, no review and no total is shown.' },
+      { tag: 'New', text: 'A filter in eight languages reads every review as it comes in and holds the flagged ones, saying why. Your own e-mail address, domain and phone number pass it.' },
+      { tag: 'New', text: 'Staff see why a review waits, and an Admin may delete one for good with a reason. It leaves the totals and the audit keeps no words of it.' },
+      { tag: 'Improved', text: 'A form field\u2019s help can be written in each language, and a field can show only while another field holds certain values.' },
+      { tag: 'Fixed', text: 'An app that needs a release candidate now refuses an older one, and a service mail whose stop link cannot be made is not sent.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.4',
     date: '2026-12-14',
     title: 'Support desks get their staff side, customers and mail',

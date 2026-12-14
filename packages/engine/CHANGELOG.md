@@ -1,5 +1,12 @@
 # @adminium/engine
 
+## 0.4.0-rc.5
+
+### Patch Changes
+
+- Updated dependencies [a96b0ce]
+  - @adminium/widgets@0.4.0-rc.5
+
 ## 0.4.0-rc.4
 
 ### Patch Changes

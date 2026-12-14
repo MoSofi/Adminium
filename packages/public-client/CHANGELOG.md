@@ -1,5 +1,9 @@
 # @adminium/public-client
 
+## 0.4.0-rc.5
+
+No changes in this release.
+
 ## 0.4.0-rc.4
 
 ### Patch Changes
