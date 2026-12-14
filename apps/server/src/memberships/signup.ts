@@ -32,7 +32,7 @@ import { membershipsRepo, type Membership, type MembershipSettings, type Members
 
 import type { SettleDeps } from './settle.js';
 import { mirrorMember, mirrorNewMember, mirrorNewPeriod } from './mirror.js';
-import type { MembershipPlan } from './plans.js';
+import { amountPlus, quantityTimes, type MembershipPlan } from './plans.js';
 
 export interface SignupDeps extends SettleDeps {
   /** The server's secret: trial addresses are hashed with a key made from it. */
@@ -169,7 +169,9 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       return { ok: true, next: 'trialing', membershipId: membership.id };
     }
     if (input.way === 'link') {
-      const amount = quantityTimes(plan.amount, input.quantity);
+      // A joining fee goes with the first charge: one payment, as a card member's first invoice carries it.
+      const periodAmount = quantityTimes(plan.amount, input.quantity);
+      const amount = plan.joiningFee === null ? periodAmount : amountPlus(periodAmount, plan.joiningFee);
       const period = await repo.addPeriod({ membershipId: membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount, currency: plan.currency, startsAt: at, endsAt: addInterval(at, plan.interval, plan.intervalCount), state: 'due' }, at);
       const periodKey = await mirrorNewPeriod(deps, entry, membership, period);
       await repo.movePeriod(period.id, ['due'], { periodKey }, at);
@@ -266,11 +268,3 @@ function membershipTermsKey(terms: { productKey: string; planKey: string; amount
   return createHmac('sha256', 'membership-price').update(JSON.stringify([terms.productKey, terms.planKey, terms.amount, terms.currency, terms.period, terms.periodCount, terms.maxCycles])).digest('base64url').slice(0, 40);
 }
 
-/** An amount times a quantity, in the amount's own decimals. */
-export function quantityTimes(amount: string, quantity: number): string {
-  if (quantity === 1) return amount;
-  const [whole = '0', fraction = ''] = amount.split('.');
-  const minor = BigInt(whole + fraction) * BigInt(quantity);
-  const text = minor.toString().padStart(fraction.length + 1, '0');
-  return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
-}

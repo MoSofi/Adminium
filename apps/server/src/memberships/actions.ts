@@ -29,13 +29,13 @@ import { membershipsRepo, paymentSettingsRepo, type Membership, type MembershipS
 import { z } from 'zod';
 
 import { mirrorMember } from './mirror.js';
-import type { MembershipPlan } from './plans.js';
 import { settleMembership, type SettleDeps } from './settle.js';
-import { quantityTimes } from './signup.js';
+import { upgradeLinkNow, voidAhead } from './link.js';
+import { quantityTimes, type MembershipPlan } from './plans.js';
 
 export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
-export type ActionAnswer = { ok: true; url?: string | null } | { ok: false; code: ActionRefusal; message: string };
+export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | { ok: false; code: ActionRefusal; message: string };
 
 const refused = (code: ActionRefusal, message: string): ActionAnswer => ({ ok: false, code, message });
 
@@ -67,8 +67,11 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   if (!['trialing', 'active', 'past_due', 'paused'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership cannot be cancelled now.');
   if (membership.way !== 'provider') {
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: membership.status === 'trialing' ? 'trialing' : 'cancelling', renewsOn: null }, now);
-    if (moved !== null) await mirrorMember(deps, entry, moved);
-    return moved === null ? refused('NOT_NOW', 'This membership changed meanwhile. Look again.') : { ok: true };
+    if (moved === null) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
+    // Nothing more is billed: a renewal written ahead and an open difference are voided.
+    if (membership.way === 'link') await voidAhead(deps, entry, moved, now);
+    await mirrorMember(deps, entry, moved);
+    return { ok: true };
   }
   const service = await serviceOf(deps, membership);
   if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
@@ -147,6 +150,14 @@ export async function changePlan(
     const same = input.current !== null && input.current.interval === input.plan.interval && input.current.intervalCount === input.plan.intervalCount;
     const dearer = Number(quantityTimes(input.plan.amount, membership.quantity)) > Number(quantityTimes(membership.priceAmount, membership.quantity));
     if (!input.settings.upgradesAtOnce || !same || !dearer) return refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.');
+  }
+  if (membership.way === 'link' && input.when === 'now') {
+    // A pay-link upgrade at once: its difference, due now; nothing owed waits for the renewal.
+    const difference = await upgradeLinkNow(deps, entry, membership, input.plan, now);
+    const moved = await repo.move(membership.id, membership.version, { nextPlanKey: input.plan.key }, now);
+    if (moved === null) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
+    await mirrorMember(deps, entry, moved);
+    return difference === null || difference.periodKey === null ? { ok: true } : { ok: true, pay: { periodsTable: entry.periods.table, periodKey: difference.periodKey } };
   }
   if (membership.way !== 'provider') {
     // A pay-link or no-card membership: the next period is billed by the engine on the plan booked.

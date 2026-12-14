@@ -106,6 +106,14 @@ const dropConditionSchema = z
     message: 'a condition says one of eq, in, isNull, lte or gte',
   });
 
+/** The largest lead anyone may choose, in hours — how far ahead Adminium looks: 60 days, so a yearly renewal is told a month ahead. */
+const leadMaxSchema = z.number().int().min(1).max(24 * 60);
+/**
+ * Sent at this wall time on the venue's day the lead reaches, not at the
+ * hour itself: 24 hours before an 20:00 show, at 09:00, is 09:00 the day before.
+ */
+const leadAtSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 09:00');
+
 const producerBase = {
   /** The kind of row it queues (a key of `outbox.kinds`). */
   kind: z.string().min(1).max(40),
@@ -291,23 +299,24 @@ export const outboxProducerSchema = z.union([
           table: refSchema,
           /** The moment the email leads: a timestamptz. */
           at: refSchema,
-          /** How many hours before: read through one link, with a settings fallback. */
-          lead: z
-            .object({
-              via: refSchema,
-              table: refSchema,
-              column: refSchema,
-              fallback: settingRefSchema.optional(),
-              /** The largest lead anyone may choose, in hours — how far ahead Adminium looks. */
-              max: z.number().int().min(1).max(24 * 14),
-              /**
-               * Sent at this wall time on the venue's day the lead reaches,
-               * not at the hour itself: 24 hours before an 20:00 show, at
-               * 09:00, is 09:00 the day before.
-               */
-              at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 09:00').optional(),
-            })
-            .strict(),
+          /**
+           * How many hours before: read through one link, with a settings
+           * fallback; or, on a member table, the days before a renewal the
+           * admin set for its memberships (`{ memberships: "renewal" }`).
+           */
+          lead: z.union([
+            z
+              .object({
+                via: refSchema,
+                table: refSchema,
+                column: refSchema,
+                fallback: settingRefSchema.optional(),
+                max: leadMaxSchema,
+                at: leadAtSchema.optional(),
+              })
+              .strict(),
+            z.object({ memberships: z.literal('renewal'), max: leadMaxSchema, at: leadAtSchema.optional() }).strict(),
+          ]),
           where: conditionSchema.optional(),
         })
         .strict(),
@@ -315,6 +324,9 @@ export const outboxProducerSchema = z.union([
     .strict(),
 ]);
 export type OutboxProducer = z.infer<typeof outboxProducerSchema>;
+
+/** The longest lead a reminder had before a yearly renewal could be told a month ahead, in hours. */
+export const BEFORE_LEAD_MAX_EARLIER = 24 * 14;
 
 const recipientSchema = z
   .object({
@@ -1211,10 +1223,17 @@ export function outboxIssues(
     if ('before' in producer) {
       const before = producer.before;
       col(before.table, before.at, ['timestamptz'], here('before', 'at'), 'a timestamptz');
-      fk(before.table, before.lead.via, before.lead.table, here('before', 'lead', 'via'));
-      col(before.lead.table, before.lead.column, ['int', 'bigint'], here('before', 'lead', 'column'), 'an int');
-      if (before.lead.fallback !== undefined) {
-        col(before.lead.fallback.table, before.lead.fallback.column, ['int', 'bigint'], here('before', 'lead', 'fallback'), 'an int');
+      if ('memberships' in before.lead) {
+        // The admin's days before a renewal are kept per member table.
+        if (!((m as { memberships?: { members: string }[] }).memberships ?? []).some((one) => one.members === before.table)) {
+          out.push({ path: here('before', 'lead', 'memberships'), message: `"${before.table}" is not a member table of this app's memberships: its renewals have no lead to read` });
+        }
+      } else {
+        fk(before.table, before.lead.via, before.lead.table, here('before', 'lead', 'via'));
+        col(before.lead.table, before.lead.column, ['int', 'bigint'], here('before', 'lead', 'column'), 'an int');
+        if (before.lead.fallback !== undefined) {
+          col(before.lead.fallback.table, before.lead.fallback.column, ['int', 'bigint'], here('before', 'lead', 'fallback'), 'an int');
+        }
       }
       if (box.columns.due === undefined) {
         out.push({ path: here('before'), message: 'a reminder records the moment it leads in the outbox\'s due column, and none is named' });

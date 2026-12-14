@@ -293,6 +293,20 @@ const APP_LEGAL_REF_PREFIX = 'legal-edit/';
 
 const APP_LEGAL_GRANT = /^legal:([^:]+):edit$/;
 
+/**
+ * `memberships:<grantKey>:manage`: the front desk's daily work on one
+ * install's members — pause, resume, cancel at the period's end, change at
+ * renewal, a desk payment for a period due. The money decisions (switching
+ * on, the admin's settings, cancel now, price moves, ending trials, ending
+ * every membership) stay `payments.manage`; refunds stay the refund right.
+ * Stored like the refund right, as an `app` row whose ref holds a `/` no app
+ * key can. Concrete only, so no wildcard ever reaches it.
+ */
+export function appMembershipsPermission(grantKey: string): string {
+  return `memberships:${grantKey}:manage`;
+}
+const APP_MEMBERSHIPS_REF_PREFIX = 'memberships-manage/';
+
 /** The installs (by grant key) whose legal texts a set of grants lets this person write. */
 export function legalAppGrants(grants: Iterable<string>): string[] {
   const apps = new Set<string>();
@@ -320,6 +334,7 @@ export type ParsedGrant =
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
+  | { kind: 'memberships'; appKey: string; action: 'manage' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -336,6 +351,7 @@ export type ParsedPermission =
   | { kind: 'people'; appKey: string; action: 'manage' }
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
+  | { kind: 'memberships'; appKey: string; action: 'manage' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -447,6 +463,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'legal', appKey, action: 'edit' };
   }
 
+  if (kind === 'memberships' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's members, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'manage') return null;
+    return { kind: 'memberships', appKey, action: 'manage' };
+  }
+
   return null;
 }
 
@@ -527,6 +550,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'legal': {
       const gg = g as Extract<ParsedGrant, { kind: 'legal' }>;
       return gg.appKey === r.appKey && gg.action === r.action;
+    }
+    case 'memberships': {
+      const gm = g as Extract<ParsedGrant, { kind: 'memberships' }>;
+      return gm.appKey === r.appKey && gm.action === r.action;
     }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
@@ -622,6 +649,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appLeaveReportPermission(row.resourceRef.slice(APP_LEAVE_REPORT_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_LEGAL_REF_PREFIX)) {
         grants.push(appLegalPermission(row.resourceRef.slice(APP_LEGAL_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_MEMBERSHIPS_REF_PREFIX)) {
+        grants.push(appMembershipsPermission(row.resourceRef.slice(APP_MEMBERSHIPS_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (desk !== null) {
@@ -713,6 +742,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'legal') {
       appRefs.add(`${APP_LEGAL_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'memberships') {
+      appRefs.add(`${APP_MEMBERSHIPS_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {

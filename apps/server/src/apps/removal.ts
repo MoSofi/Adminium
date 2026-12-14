@@ -33,6 +33,7 @@ import {
   appLeaveReportPermission,
   appLegalPermission,
   appPeoplePermission,
+  appMembershipsPermission,
   appRefundPermission,
   appShippingPermission,
   appTextsPermission,
@@ -73,7 +74,7 @@ import { builtOnTables } from './app-shapes.js';
 import { removeOutbox } from './manifest-outbox.js';
 import { removeAutomations } from './manifest-automations.js';
 import { removeSavedParts } from './saved-parts.js';
-import { liveMembershipsRefusal } from '../memberships/install.js';
+import { liveMembershipsRefusal, liveProviderRefusal } from '../memberships/install.js';
 import { instanceValuesNow, undoInstance } from './manifest-instance.js';
 import { announceRulesChanged } from '../documents/trigger-sync.js';
 import { grantKeyOf } from '../installs/resolve.js';
@@ -412,6 +413,9 @@ export function createRemovals(deps: RemovalDeps) {
     // A member is never left with an app that is gone: its memberships end first.
     const members = await liveMembershipsRefusal(deps.meta, list.connectionId, list.key);
     if (members !== null) throw members;
+    // Nor is a payment service taken away while memberships are paid through it.
+    const paying = await liveProviderRefusal(deps.meta, list.key);
+    if (paying !== null) throw paying;
     /*
      * What its deployment-wide part wrote over the server is put back by the
      * uninstall, as one step with the rest: someone who may not change the
@@ -496,6 +500,7 @@ export function createRemovals(deps: RemovalDeps) {
       appPeoplePermission(list.address),
       appLeaveReportPermission(list.address),
       appLegalPermission(list.address),
+      appMembershipsPermission(list.address),
     ];
     /*
      * The rights keyed by the app, not the install (`payments:<key>:refund`,

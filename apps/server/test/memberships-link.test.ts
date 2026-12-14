@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * PAY-LINK MEMBERS, against every meta store. The app's tables are an
+ * in-memory stand-in, as in the settle's tests.
+ *
+ * A renewal is written due a week before the end (or as the admin set it), at
+ * the member's kept price, once; a booked plan is billed at its price, and a
+ * plan of a fixed number of periods writes none past the last. A recorded
+ * payment of the period moves paid-through one period on from the old end
+ * and makes the member active; a payment of another table moves nothing. An
+ * upgrade at once makes its difference due: the time left of the new price
+ * less the old, rounded down; a second replaces the first; a cancel voids it.
+ * No-card trials end early only with three days' notice, and can be taken
+ * back until then.
+ */
+import { addInterval } from '@adminium/add-on-contracts';
+import { membershipEntrySchema } from '@adminium/manifest';
+import { connectionsRepo, membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
+import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
+import type { Row } from '../src/crud/mask.js';
+import { cancelAtEnd, changePlan } from '../src/memberships/actions.js';
+import { runMembershipsDaily } from '../src/memberships/daily.js';
+import { differenceOf, linkPeriodPaid, renewLink } from '../src/memberships/link.js';
+import type { MembershipPlan } from '../src/memberships/plans.js';
+import { DAY_MS } from '../src/memberships/states.js';
+import { endEveryState, runEndEvery } from '../src/memberships/end-every.js';
+import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from '../src/memberships/privacy.js';
+import { rehearse, rehearseStepsOf } from '../src/memberships/rehearse.js';
+import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, priceMovesAt, resumeMembership, runningPeriod, unusedPart } from '../src/memberships/staff.js';
+import { endTrialsEarly, undoEndTrialsEarly } from '../src/memberships/trials.js';
+import { staffActionsOf } from '../src/routes/payments/memberships.js';
+import { TEST_SECRET } from './helpers.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+
+const mapping = membershipEntrySchema.parse(entry());
+const T0 = Date.UTC(2026, 11, 1, 9);
+
+function planRow(id: string, price: string, maxPeriods: number | null = null): Row {
+  const plans = mapping.plans;
+  return {
+    id: Number(id),
+    [plans.name]: `Plan ${id}`,
+    [plans.amount]: price,
+    [plans.period]: 'month',
+    [plans.periodCount]: 1,
+    [plans.active]: true,
+    ...(plans.maxPeriods == null ? {} : { [plans.maxPeriods]: maxPeriods }),
+  };
+}
+
+const plan = (key: string, amount: string): MembershipPlan => ({ key, name: `Plan ${key}`, amount, currency: 'EUR', interval: 'month', intervalCount: 1, trialDays: 0, active: true, maxQuantity: 1, joiningFee: null, maxPeriods: null, minimumPeriods: null });
+
+describe('an upgrade difference', () => {
+  it('is the time left of the new price less the old, rounded down, within nothing and the new price', () => {
+    expect(differenceOf({ oldAmount: '30.00', newAmount: '45.00', quantity: 1, left: 15 * DAY_MS, span: 30 * DAY_MS })).toBe('7.50');
+    expect(differenceOf({ oldAmount: '30.00', newAmount: '40.00', quantity: 1, left: 10 * DAY_MS, span: 30 * DAY_MS })).toBe('3.33');
+    expect(differenceOf({ oldAmount: '30.00', newAmount: '45.00', quantity: 2, left: 30 * DAY_MS, span: 30 * DAY_MS })).toBe('30.00');
+    expect(differenceOf({ oldAmount: '45.00', newAmount: '30.00', quantity: 1, left: 15 * DAY_MS, span: 30 * DAY_MS })).toBe('0.00');
+    expect(differenceOf({ oldAmount: '0.00', newAmount: '45.00', quantity: 1, left: 60 * DAY_MS, span: 30 * DAY_MS })).toBe('45.00');
+    expect(differenceOf({ oldAmount: '1000', newAmount: '1500', quantity: 1, left: 1, span: 30 * DAY_MS })).toBe('0');
+  });
+});
+
+/** The app's tables, in memory: rows by table, made and changed as the write service would. */
+function appTables() {
+  const rows = new Map<string, Row[]>([
+    ['memberships', []],
+    ['membership_periods', []],
+    ['membership_plans', [planRow('7', '30.00'), planRow('8', '45.00'), planRow('9', '20.00', 2)]],
+  ]);
+  let next = 100;
+  const columns = [...new Set(['id', 'staff_note', ...Object.values(mapping.member).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.member.status.column, 'legal_version', 'terms_accepted_at', 'early_start', ...Object.values(mapping.periods).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.periods.state.column])];
+  const tableOf = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map(columns.map((column) => [column, { name: column, logicalType: column === 'id' ? 'integer' : 'text' }])) });
+  const sources = {
+    table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
+    readRow: async (_connectionId: string, name: string, key: string) => rows.get(name)?.find((row) => String(row['id']) === key) ?? null,
+  };
+  const writes = {
+    create: async (input: { target: { table: { name: string } }; values: Row; context: { origin: string } }) => {
+      expect(input.context.origin).toBe('membership');
+      const row = { id: next++, ...input.values };
+      rows.get(input.target.table.name)!.push(row);
+      return row;
+    },
+    update: async (input: { target: { table: { name: string } }; pk: Row; values: Row; context: { origin: string } }) => {
+      expect(input.context.origin).toBe('membership');
+      const row = rows.get(input.target.table.name)!.find((one) => one['id'] === input.pk['id'])!;
+      Object.assign(row, input.values);
+      return { row } as never;
+    },
+  };
+  return { rows, sources, writes };
+}
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`pay-link members [${engine.name}]`, () => {
+    let handle: MetaHandle;
+    let meta: MetaDb;
+    let clock = T0;
+    let app: ReturnType<typeof appTables>;
+    let connectionId: string;
+    let settings: MembershipSettings;
+    const deps = () => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor: async () => ({ ok: false as const, code: 'NOT_INSTALLED' as const, message: 'no' }), enqueue: async () => undefined, now: () => clock });
+    const repo = () => membershipsRepo(meta);
+    const name = () => ({ connectionId, appKey: 'studio', membersTable: 'memberships' });
+    const periodRows = () => app.rows.get('membership_periods')!;
+
+    /** A pay-link member paid through a month from T0, on plan 7 at a kept 25.00. */
+    const member = async (over: Partial<Membership> = {}): Promise<Membership> => {
+      const started = await repo().start({ ...name(), customerKey: '1', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'EUR', quantity: 1, status: 'active' });
+      if (!started.ok) throw new Error('slot');
+      app.rows.get('memberships')!.push({ id: 1, status: 'active' });
+      const first = await repo().addPeriod({ membershipId: started.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '25.00', currency: 'EUR', startsAt: T0, endsAt: addInterval(T0, 'month', 1), state: 'paid' }, clock);
+      expect(first.state).toBe('paid');
+      return (await repo().move(started.membership.id, started.membership.version, { memberKey: '1', paidThrough: addInterval(T0, 'month', 1), ...over }, clock))!;
+    };
+    let paid = 0;
+    let last = '';
+    /** An upgrade at once, its difference due. */
+    const upgradeLater = async (one: Membership) => changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+    const pay = async (periodKey: string, tableName = 'membership_periods') => {
+      const made = await paymentAttemptsRepo(meta).create({ provider: 'demo', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId, tableName, rowKey: periodKey }, payableLabel: 'Period', amount: '25.00', currency: 'EUR', linkId: null, nonce: `n${String((paid += 1))}`.padEnd(22, 'x'), createdBy: null });
+      last = made!.id;
+      return linkPeriodPaid(deps(), made!.id);
+    };
+
+    beforeEach(async () => {
+      handle = await engine.make();
+      meta = handle.meta;
+      clock = T0;
+      app = appTables();
+      connectionId = (await connectionsRepo(meta, dsnCryptoFromSecret(TEST_SECRET)).create({ name: 'Studio', engine: 'sqlite', introspectDsn: 'sqlite::memory:' })).id;
+      settings = await repo().installSettings(name(), mapping, ['link'], clock);
+      settings = (await repo().changeSettings(settings.id, settings.version, { enabled: true, failedRule: 'grace', graceDays: 3, ways: ['link', 'trial'], upgradesAtOnce: true, trialsOn: true }, null, clock))!;
+    }, 60_000);
+    afterEach(async () => {
+      await handle.destroy();
+    });
+
+    it('writes the renewal due a week ahead at the kept price, once, and moves paid-through on its payment', async () => {
+      const one = await member();
+      const through = one.paidThrough!;
+      clock = through - 8 * DAY_MS;
+      expect(await renewLink(deps(), mapping, one, null, clock)).toBe('waiting');
+      clock = through - 7 * DAY_MS + 60_000;
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ renewed: 1, failed: 0 });
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ renewed: 0 });
+      const renewal = (await repo().periodsOf(one.id)).find((period) => period.startsAt === through)!;
+      expect(renewal).toMatchObject({ kind: 'period', state: 'due', amount: '25.00', endsAt: addInterval(through, 'month', 1) });
+      expect(periodRows().find((row) => String(row['id']) === renewal.periodKey)).toMatchObject({ state: 'due', amount: '25.00' });
+      // Paid late, after the end: paid-through moves one period from the old end, and the member is active again.
+      clock = through + 2 * DAY_MS;
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ pastDue: 1 });
+      expect(await pay(renewal.periodKey!, 'other_table')).toBe('not-ours');
+      expect(await pay(renewal.periodKey!)).toBe('moved');
+      expect(await repo().get(one.id)).toMatchObject({ status: 'active', paidThrough: addInterval(through, 'month', 1), rule: null, graceEndsAt: null });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'active' });
+      // The same payment told again moves nothing.
+      expect(await linkPeriodPaid(deps(), last)).toBe('not-due');
+    });
+
+    it('bills a booked plan at its price, and writes nothing past a fixed number of periods', async () => {
+      const one = await member({ nextPlanKey: '8' });
+      clock = one.paidThrough! - 3 * DAY_MS;
+      expect(await renewLink(deps(), mapping, one, null, clock)).toBe('written');
+      const renewal = (await repo().periodsOf(one.id)).find((period) => period.state === 'due')!;
+      expect(renewal.amount).toBe('45.00');
+      expect(await pay(renewal.periodKey!)).toBe('moved');
+      expect(await repo().get(one.id)).toMatchObject({ planKey: '8', priceAmount: '45.00', nextPlanKey: null });
+
+      const fixed = await repo().start({ ...name(), customerKey: '2', way: 'link', provider: null, mode: 'live', planKey: '9', priceAmount: '20.00', currency: 'EUR', quantity: 1, status: 'active' });
+      if (!fixed.ok) throw new Error('slot');
+      for (const month of [0, 1]) await repo().addPeriod({ membershipId: fixed.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '20.00', currency: 'EUR', startsAt: addInterval(T0, 'month', month), endsAt: addInterval(T0, 'month', month + 1), state: 'paid' }, clock);
+      const twice = (await repo().move(fixed.membership.id, fixed.membership.version, { paidThrough: addInterval(T0, 'month', 2) }, clock))!;
+      expect(await renewLink(deps(), mapping, twice, null, twice.paidThrough! - DAY_MS)).toBe('last');
+      expect(await repo().get(twice.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true });
+    });
+
+    it('makes an upgrade at once its difference due, one at a time, voided by a cancel', async () => {
+      const one = await member();
+      clock = T0 + 15 * DAY_MS;
+      const span = addInterval(T0, 'month', 1) - T0;
+      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      expect(up).toMatchObject({ ok: true, pay: { periodsTable: 'membership_periods' } });
+      const [difference] = (await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference');
+      expect(difference).toMatchObject({ state: 'due', amount: differenceOf({ oldAmount: '25.00', newAmount: '45.00', quantity: 1, left: span - 15 * DAY_MS, span }) });
+      // A second upgrade replaces the first.
+      const again = await changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      expect(again.ok).toBe(true);
+      const differences = (await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference');
+      expect(differences.map((period) => period.state)).toEqual(['void', 'due']);
+      expect(await cancelAtEnd(deps(), mapping, (await repo().get(one.id))!, null)).toEqual({ ok: true });
+      expect((await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference').map((period) => period.state)).toEqual(['void', 'void']);
+    });
+
+    it('puts the new plan in force when its difference is paid', async () => {
+      const one = await member();
+      clock = T0 + 10 * DAY_MS;
+      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      if (!up.ok || up.pay === undefined) throw new Error(JSON.stringify(up));
+      expect(await pay(up.pay.periodKey)).toBe('moved');
+      expect(await repo().get(one.id)).toMatchObject({ planKey: '8', priceAmount: '45.00', nextPlanKey: null, paidThrough: one.paidThrough });
+    });
+
+    it('pauses from paid-through, writes no renewal, and resumes with a fresh period due', async () => {
+      const one = await member();
+      const through = one.paidThrough!;
+      expect(await pauseMembership(deps(), mapping, one)).toEqual({ ok: true });
+      const booked = (await repo().get(one.id))!;
+      expect(booked).toMatchObject({ status: 'active', pauseFrom: through, renewsOn: null });
+      expect(staffActionsOf(booked, { manage: false, desk: true })).toEqual(expect.arrayContaining(['resume', 'cancel', 'desk-payment']));
+      expect(staffActionsOf(booked, { manage: false, desk: true })).not.toContain('cancel-now');
+      clock = through - 3 * DAY_MS;
+      expect(await renewLink(deps(), mapping, booked, null, clock)).toBe('waiting');
+      clock = through + 60_000;
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ paused: 1, pastDue: 0 });
+      const paused = (await repo().get(one.id))!;
+      expect(paused.status).toBe('paused');
+      clock = through + 20 * DAY_MS;
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ ended: 0, pastDue: 0 });
+      const back = await resumeMembership(deps(), mapping, paused, plan('7', '30.00'));
+      if (!back.ok || back.pay === undefined) throw new Error(JSON.stringify(back));
+      expect(await repo().get(one.id)).toMatchObject({ status: 'past_due', pauseFrom: null, paidThrough: clock });
+      expect(await pay(back.pay.periodKey)).toBe('moved');
+      expect(await repo().get(one.id)).toMatchObject({ status: 'active', paidThrough: addInterval(clock, 'month', 1) });
+    });
+
+    it('takes a booked pause back before it starts', async () => {
+      const one = await member();
+      await pauseMembership(deps(), mapping, one);
+      expect(await resumeMembership(deps(), mapping, (await repo().get(one.id))!, null)).toEqual({ ok: true });
+      expect(await repo().get(one.id)).toMatchObject({ status: 'active', pauseFrom: null, renewsOn: one.paidThrough });
+    });
+
+    it('moves a dearer price to the first renewal at least 30 days away, and bills it there', async () => {
+      const one = await member({ renewsOn: addInterval(T0, 'month', 1) });
+      clock = T0 + 10 * DAY_MS;
+      expect(await movePrice(deps(), mapping, one, plan('7', '30.00'))).toEqual({ ok: true });
+      const moved = (await repo().get(one.id))!;
+      // The renewal 21 days away is too soon: the one after it.
+      expect(moved.priceMoveFrom).toBe(addInterval(T0, 'month', 2));
+      expect(priceMovesAt(one, plan('7', '30.00'), clock)).toBe(addInterval(T0, 'month', 2));
+      clock = moved.paidThrough! - DAY_MS;
+      expect(await renewLink(deps(), mapping, moved, null, clock)).toBe('written');
+      const first = (await repo().periodsOf(one.id)).find((period) => period.state === 'due')!;
+      expect(first.amount).toBe('25.00');
+      expect(await pay(first.periodKey!)).toBe('moved');
+      const later = (await repo().get(one.id))!;
+      clock = later.paidThrough! - DAY_MS;
+      expect(await renewLink(deps(), mapping, later, null, clock)).toBe('written');
+      expect((await repo().periodsOf(one.id)).find((period) => period.state === 'due')!.amount).toBe('30.00');
+      expect(await repo().get(one.id)).toMatchObject({ priceAmount: '30.00', priceMoveFrom: null });
+      expect(await movePrice(deps(), mapping, (await repo().get(one.id))!, plan('7', '30.00'))).toMatchObject({ ok: false, code: 'SAME_PLAN' });
+    });
+
+    it('ends it now, voids what is due, and refunds the unused part it was asked to', async () => {
+      const one = await member();
+      const running = (await repo().periodsOf(one.id))[0]!;
+      const attempt = (await paymentAttemptsRepo(meta).create({ provider: 'demo', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId, tableName: 'membership_periods', rowKey: 'p1' }, payableLabel: 'Period', amount: '25.00', currency: 'EUR', linkId: null, nonce: 'c'.repeat(22), createdBy: null }))!;
+      await repo().movePeriod(running.id, ['paid'], { attemptId: attempt.id }, clock);
+      clock = T0 + 10 * DAY_MS;
+      await upgradeLater(one);
+      const asked: [string, string][] = [];
+      const refund = async (attemptId: string, amount: string) => {
+        asked.push([attemptId, amount]);
+        return true;
+      };
+      const period = (await runningPeriod({ meta }, (await repo().get(one.id))!, clock))!;
+      const unused = unusedPart(period, clock);
+      expect(Number(unused)).toBeGreaterThan(16);
+      expect(Number(unused)).toBeLessThan(17);
+      expect(await cancelNow({ ...deps(), refund }, mapping, (await repo().get(one.id))!, '30.00')).toMatchObject({ ok: false });
+      expect(await cancelNow({ ...deps(), refund }, mapping, (await repo().get(one.id))!, unused)).toEqual({ ok: true, refunded: true });
+      expect(asked).toEqual([[attempt.id, unused]]);
+      expect(await repo().get(one.id)).toMatchObject({ status: 'ended', paidThrough: clock });
+      expect((await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference').map((period) => period.state)).toEqual(['void']);
+    });
+
+    it('marks a period paid at the desk with no online payment', async () => {
+      const one = await member();
+      clock = one.paidThrough! - DAY_MS;
+      await renewLink(deps(), mapping, one, null, clock);
+      const due = (await repo().periodsOf(one.id)).find((period) => period.state === 'due')!;
+      expect(await deskPaid(deps(), mapping, (await repo().get(one.id))!, due.id)).toEqual({ ok: true });
+      expect((await repo().periodsOf(one.id)).find((period) => period.id === due.id)).toMatchObject({ state: 'paid', attemptId: null });
+      expect(periodRows().find((row) => String(row['id']) === due.periodKey)).toMatchObject({ state: 'paid' });
+      expect(await deskPaid(deps(), mapping, (await repo().get(one.id))!, due.id)).toMatchObject({ ok: false });
+    });
+
+    it('ends every membership at its period end, and takes it back', async () => {
+      const one = await member();
+      expect(await runEndEvery(deps(), name(), false, 'usr_1')).toEqual({ done: 1, away: 0 });
+      expect(await repo().get(one.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true });
+      expect(await endEveryState({ meta }, name())).toMatchObject({ ended: [one.id], undone: false });
+      expect(await runEndEvery(deps(), name(), true, 'usr_1')).toEqual({ done: 1, away: 0 });
+      expect(await repo().get(one.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+    });
+
+    it('ends one no-card trial early only with three days of notice', async () => {
+      const trial = await repo().start({ ...name(), customerKey: '4', way: 'trial', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: T0 + 14 * DAY_MS });
+      if (!trial.ok) throw new Error('slot');
+      expect(await endTrialEarly(deps(), mapping, trial.membership, T0 + DAY_MS)).toMatchObject({ ok: false });
+      expect(await endTrialEarly(deps(), mapping, trial.membership, T0 + 5 * DAY_MS)).toEqual({ ok: true });
+      expect((await repo().get(trial.membership.id))!.trialEndsAt).toBe(T0 + 5 * DAY_MS);
+    });
+
+    it('cancels a forgotten member at the end, keeps it until then, and empties the address once ended', async () => {
+      const one = await member();
+      const email = mapping.member.email;
+      app.rows.get('memberships')![0]![email] = 'Ana@Example.test';
+      const privacy = () => ({ ...deps(), manager: { data: async () => { throw new Error('no database'); } } as never, membersOf: async (_c: string, table: string, column: string, address: string) => app.rows.get(table)!.filter((row) => String(row[column] ?? '').toLowerCase() === address).map((row) => String(row['id'])) });
+      expect(await liveMembershipsOf(privacy(), 'ana@example.test')).toEqual([{ connectionId, table: 'memberships', count: 1 }]);
+      expect(await liveMemberRowsOf(privacy(), 'ana@example.test')).toEqual([{ connectionId, table: 'memberships', key: '1' }]);
+      expect(await forgetMemberships(privacy(), 'ANA@example.test')).toEqual({ kept: 1, emptied: 0 });
+      expect(await repo().get(one.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, forgottenAt: clock });
+      expect(app.rows.get('memberships')![0]![email]).toBe('Ana@Example.test');
+      const exported = await exportMemberships(privacy(), 'ana@example.test');
+      expect(exported).toHaveLength(1);
+      expect(JSON.stringify(exported)).not.toMatch(/sub_|cus_|https?:/);
+      expect(exported[0]).toMatchObject({ plan: '7', status: 'cancelling', periods: [expect.objectContaining({ kind: 'period', state: 'paid' })] });
+      expect(await sweepForgottenMemberships(privacy())).toBe(0);
+      clock = one.paidThrough! + 60_000;
+      await runMembershipsDaily(deps(), connectionId);
+      expect((await repo().get(one.id))!.status).toBe('ended');
+      expect(await sweepForgottenMemberships(privacy())).toBe(1);
+      expect(await sweepForgottenMemberships(privacy())).toBe(0);
+      expect(await repo().get(one.id)).toMatchObject({ forgottenAt: expect.any(Number) });
+      expect(app.rows.get('memberships')![0]![email]).toBeNull();
+    });
+
+    it('walks only a test membership through the test panel', async () => {
+      const live = await member();
+      expect(rehearseStepsOf(live)).toEqual([]);
+      expect(await rehearse({ ...deps(), demo: null }, settings, mapping, live, 'next-renewal')).toMatchObject({ ok: false, code: 'NOT_NOW' });
+      const trial = await repo().start({ ...name(), customerKey: '5', way: 'trial', provider: null, mode: 'test', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: T0 + 14 * DAY_MS });
+      if (!trial.ok) throw new Error('slot');
+      expect(rehearseStepsOf(trial.membership)).toEqual(['next-renewal']);
+      expect(await rehearse({ ...deps(), demo: null }, settings, mapping, trial.membership, 'next-renewal')).toEqual({ ok: true });
+      expect(await repo().get(trial.membership.id)).toMatchObject({ status: 'ended' });
+    });
+
+    it('ends no-card trials early only with three days of notice, and takes it back until then', async () => {
+      const trial = await repo().start({ ...name(), customerKey: '3', way: 'trial', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: T0 + 14 * DAY_MS, memberKey: '1' });
+      if (!trial.ok) throw new Error('slot');
+      app.rows.get('memberships')!.push({ id: 1, status: 'trial' });
+      expect(await endTrialsEarly(deps(), mapping, name(), T0 + 2 * DAY_MS, null)).toEqual({ ok: false, code: 'TOO_SOON' });
+      expect(await endTrialsEarly(deps(), mapping, name(), T0 + 4 * DAY_MS, 'usr_1')).toEqual({ ok: true, moved: 1 });
+      expect((await repo().get(trial.membership.id))!.trialEndsAt).toBe(T0 + 4 * DAY_MS);
+      clock = T0 + DAY_MS;
+      expect(await undoEndTrialsEarly(deps(), mapping, name())).toEqual({ ok: true, moved: 1 });
+      expect((await repo().get(trial.membership.id))!.trialEndsAt).toBe(T0 + 14 * DAY_MS);
+      expect(await undoEndTrialsEarly(deps(), mapping, name())).toEqual({ ok: false, code: 'NOTHING_TO_UNDO' });
+    });
+  });
+}

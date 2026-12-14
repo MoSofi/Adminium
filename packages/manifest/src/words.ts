@@ -17,7 +17,7 @@ import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN } from './memberships.js';
-import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
+import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
 export interface ManifestWord {
@@ -508,6 +508,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'memberships',
   // A public entry open only to a person who holds a membership, or a row of the app's that names them.
   'publicAccess.holds',
+  // An app role that does the front desk's work on the app's members.
+  'roles.membershipsManage',
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
@@ -517,6 +519,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.legalVersion',
   // The most messages of a kind one install sends in a day; past it they wait to be released.
   'outbox.dailyCap',
+  // A reminder before a member's renewal, led by the days the admin set; a reminder led by more than 14 days.
+  'outbox.beforeMemberships',
+  'outbox.beforeLong',
   // Blocks every copy of a mail carries, an operator's edited copy too.
   'emailTemplates.mustCarry',
   // A table an app opens to its site, through an entry under the reserved key `site`.
@@ -935,6 +940,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   textReplies: SMS_WORDS_FLOOR,
   memberships: MEMBERSHIPS_MIN,
   'publicAccess.holds': MEMBERSHIPS_MIN,
+  'roles.membershipsManage': MEMBERSHIPS_MIN,
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
@@ -943,6 +949,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // The order's legal texts, a producer's daily cap and a mail's must-carry blocks: the same release as the legal texts.
   'column.legalVersion': LEGAL_FLOOR,
   'outbox.dailyCap': LEGAL_FLOOR,
+  'outbox.beforeMemberships': MEMBERSHIPS_MIN,
+  'outbox.beforeLong': MEMBERSHIPS_MIN,
   'emailTemplates.mustCarry': LEGAL_FLOOR,
   // A landing pages add-on's pages in the site format: the release that reads and serves it.
   'addOn.landing.format': '0.3.96',
@@ -1084,6 +1092,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'leave:@:report') out.push({ word: 'roles.leaveReport', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^desk:@:(assign|merge|release|macros|reports|settings)$/.test(grant)) out.push({ word: 'roles.desk', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'memberships:@:manage') out.push({ word: 'roles.membershipsManage', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === LEGAL_EDIT_GRANT) out.push({ word: 'roles.legalEdit', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^texts:@:(read|reply)$/.test(grant)) out.push({ word: 'roles.texts', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
@@ -1446,6 +1455,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });
     if (isDoc(producer) && producer['dailyCap'] !== undefined) out.push({ word: 'outbox.dailyCap', path: `outbox.producers.${String(p)}.dailyCap` });
+    const before = isDoc(producer) && isDoc(producer['before']) && isDoc(producer['before']['lead']) ? producer['before']['lead'] : null;
+    if (before !== null && before['memberships'] !== undefined) out.push({ word: 'outbox.beforeMemberships', path: `outbox.producers.${String(p)}.before.lead.memberships` });
+    if (before !== null && typeof before['max'] === 'number' && before['max'] > BEFORE_LEAD_MAX_EARLIER) out.push({ word: 'outbox.beforeLong', path: `outbox.producers.${String(p)}.before.lead.max` });
     if (isDoc(producer) && producer['replyTo'] !== undefined) out.push({ word: 'outbox.replyTo', path: `outbox.producers.${String(p)}.replyTo` });
     // A message about a row that was removed.
     if (isDoc(producer) && producer['onDelete'] !== undefined) out.push({ word: 'outbox.onDelete', path: `outbox.producers.${String(p)}.onDelete` });

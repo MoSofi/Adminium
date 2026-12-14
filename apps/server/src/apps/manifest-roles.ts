@@ -72,7 +72,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appMembershipsPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -114,6 +114,8 @@ const PEOPLE_MANAGE = /^people:@:manage$/;
 const LEAVE_REPORT = /^leave:@:report$/;
 /** Writing and publishing the install's own legal texts and the business its customers read. */
 const LEGAL_EDIT = /^legal:@:edit$/;
+/** The front desk's daily work on the install's members (pause, resume, cancel at the end, change at renewal, a desk payment). */
+const MEMBERSHIPS_MANAGE = /^memberships:@:manage$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
 /** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings. */
@@ -326,6 +328,10 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         // Whose legal texts a customer reads is the business's to say, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
         else if ((manifest as { legal?: unknown }).legal === undefined) refuse(`"${grant}" writes the app's legal texts, and this app has no "legal" block`);
+      } else if (MEMBERSHIPS_MANAGE.test(grant)) {
+        // Who may act on the business's members is the business's to say, through its own app's roles.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+        else if (((manifest as { memberships?: unknown[] }).memberships ?? []).length === 0) refuse(`"${grant}" acts on the app's members, and this app has no "memberships" block`);
       } else if (TEXTS.test(grant)) {
         // What the business's customers write to it is the business's, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -345,7 +351,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, desk:@:assign|merge|release|macros|reports|settings, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, memberships:@:manage, desk:@:assign|merge|release|macros|reports|settings, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -679,6 +685,9 @@ export async function writeManifestRoles(input: {
     } else if (LEGAL_EDIT.test(grant)) {
       const row = matrixRowsFromGrants([appLegalPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (MEMBERSHIPS_MANAGE.test(grant)) {
+      const row = matrixRowsFromGrants([appMembershipsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (TEXTS.test(grant)) {
       const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -842,6 +851,11 @@ export async function writeManifestRoles(input: {
       } else if (LEGAL_EDIT.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appLegalPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (MEMBERSHIPS_MANAGE.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appMembershipsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (TEXTS.test(grant)) {

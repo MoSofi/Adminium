@@ -525,6 +525,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.requirePayments',
   // A public entry open only to a person who holds a membership, or a row of the app's that names them.
   'publicAccess.holds',
+  // The front desk's right on an app's members (rbac/permissions.ts appMembershipsPermission), read by the staff routes.
+  'roles.membershipsManage',
+  // A reminder before a renewal led by the member table's days (outbox/producers.ts), and leads beyond 14 days.
+  'outbox.beforeMemberships',
+  'outbox.beforeLong',
   'outbox.producerPayments',
   'outbox.manyProducers',
   'payments.statusSet',

@@ -27,6 +27,9 @@ import type { Membership, MembershipRule, MembershipSettings, MembershipStatus }
 
 export const DAY_MS = 86_400_000;
 
+/** How many days before the end a pay-link renewal is written due, and a renewal reminder sent, until the admin says. */
+export const RENEW_DAYS_DEFAULT = 7;
+
 /** Why a person must look, stored by its key (`needs_look_reason`); the first three mean the membership is not current until they do. */
 export const LOOKS = {
   binding: 'The subscription at the payment service is not the one this membership signed up for.',

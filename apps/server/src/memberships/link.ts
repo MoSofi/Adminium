@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * PAY-LINK MEMBERS: the periods the engine bills itself. Nobody charges a
+ * pay link, so the engine writes each period and reads each payment:
+ *
+ *   - RENEWAL. `renew days before` the end (a week when the admin set
+ *     none), the daily job writes the next period `due`: at the member's
+ *     kept price, or the booked plan's price when a change waits for the
+ *     renewal. It is the app's period payable like the first: its pay link,
+ *     pay page and reminders are the payment half's. A plan with a fixed
+ *     number of periods writes none past the last; the member ends at the end
+ *     of what they paid for. A renewal voids an open difference.
+ *   - PAID. A period's payment, once recorded, moves `paid_through` one period
+ *     from the old end (a late payment starts nothing anew), turns the member
+ *     `active` and clears the rule in force. A paid period of the booked plan,
+ *     or a paid difference, puts the booked plan in force.
+ *   - AN UPGRADE AT ONCE. A `difference` period, due now: the new price less
+ *     the old over the time left of the period paid for, in whole minor units,
+ *     rounded down, never below nothing or above the new price. One at a time:
+ *     a second upgrade voids the first.
+ *
+ * A payment that lands on a period no longer due (voided, ended) moves
+ * nothing here: the payment half keeps it for a person.
+ */
+import { addInterval, sameAmount } from '@adminium/add-on-contracts';
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { z } from 'zod';
+
+import type { JobRegistry } from '../jobs/registry.js';
+import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
+import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
+import { entryOf, paidThroughOf } from './settle.js';
+import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
+
+export const MEMBERSHIPS_PERIOD_PAID_JOB = 'memberships.period-paid';
+/** How long before the end a renewal is written, when the admin set nothing. */
+export { RENEW_DAYS_DEFAULT } from './states.js';
+
+export type LinkDeps = MirrorDeps & { now?: () => number };
+
+/** A plan as the app's plans table holds it now, or null when its row does not read whole. */
+export async function readPlan(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'connectionId' | 'currency'>, key: string): Promise<MembershipPlan | null> {
+  const row = await deps.sources.readRow(membership.connectionId, entry.plans.table, key);
+  return row === null ? null : planOf(entry, key, row, membership.currency);
+}
+
+/**
+ * An upgrade's difference, now: (new − old) × time left ÷ the period, in
+ * whole minor units, rounded down, within nothing and the new price. All
+ * amounts in one currency's decimals.
+ */
+export function differenceOf(input: { oldAmount: string; newAmount: string; quantity: number; left: number; span: number }): string {
+  const scale = Math.max(decimals(input.oldAmount), decimals(input.newAmount));
+  const minor = (amount: string): bigint => {
+    const [whole = '0', fraction = ''] = quantityTimes(amount, input.quantity).split('.');
+    return BigInt(whole + fraction.padEnd(scale, '0'));
+  };
+  const fresh = minor(input.newAmount);
+  const span = BigInt(Math.max(1, Math.floor(input.span / 1000)));
+  const left = BigInt(Math.max(0, Math.min(Math.floor(input.left / 1000), Number(span))));
+  let owed = ((fresh - minor(input.oldAmount)) * left) / span;
+  if (owed < 0n) owed = 0n;
+  if (owed > fresh) owed = fresh;
+  const text = owed.toString().padStart(scale + 1, '0');
+  return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
+}
+
+function decimals(amount: string): number {
+  return amount.split('.')[1]?.length ?? 0;
+}
+
+const isZero = (amount: string): boolean => /^0+(\.0+)?$/.test(amount);
+
+/** Voids a pay-link member's open differences, here and in the app (which ends their pay pages). */
+export async function voidDifferences(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'id' | 'connectionId'>, at: number): Promise<number> {
+  const repo = membershipsRepo(deps.meta);
+  let voided = 0;
+  for (const period of await repo.periodsOf(membership.id)) {
+    if (period.kind !== 'difference' || period.state !== 'due') continue;
+    if (!(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;
+    voided += 1;
+    if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
+  }
+  return voided;
+}
+
+/** A pay-link member who cancels: their open difference and a renewal written ahead are voided (and so their pay pages). */
+export async function voidAhead(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'id' | 'connectionId' | 'paidThrough'>, at: number): Promise<number> {
+  const repo = membershipsRepo(deps.meta);
+  let voided = 0;
+  for (const period of await repo.periodsOf(membership.id)) {
+    if (period.state !== 'due') continue;
+    const ahead = period.kind === 'difference' || (period.kind === 'period' && membership.paidThrough !== null && period.startsAt >= membership.paidThrough);
+    if (!ahead || !(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;
+    voided += 1;
+    if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
+  }
+  return voided;
+}
+
+/** Writes a period due, here and in the app. */
+export async function writeDue(deps: LinkDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, at: number): Promise<MembershipPeriod> {
+  const repo = membershipsRepo(deps.meta);
+  const made = await repo.addPeriod({ membershipId: membership.id, attemptId: null, providerRef: null, periodKey: null, currency: membership.currency, state: 'due', ...period }, at);
+  const periodKey = await mirrorNewPeriod(deps, entry, membership, made);
+  await repo.movePeriod(made.id, ['due'], { periodKey }, at);
+  return { ...made, periodKey };
+}
+
+export type RenewOutcome = 'written' | 'waiting' | 'last' | 'unreadable';
+
+/** The next period of a pay-link member, due, once its time has come. */
+export async function renewLink(deps: LinkDeps, entry: MembershipEntry, membership: Membership, renewDaysBefore: number | null, at: number): Promise<RenewOutcome> {
+  if (membership.way !== 'link' || membership.status !== 'active' || membership.cancelAtPeriodEnd || membership.paidThrough === null) return 'waiting';
+  const through = membership.paidThrough;
+  // A pause booked from the end: nothing is billed.
+  if (membership.pauseFrom !== null && membership.pauseFrom <= through) return 'waiting';
+  if (at < through - (renewDaysBefore ?? RENEW_DAYS_DEFAULT) * DAY_MS) return 'waiting';
+  const repo = membershipsRepo(deps.meta);
+  const periods = await repo.periodsOf(membership.id);
+  // Written once: a period from the end on, due or paid, is the renewal.
+  if (periods.some((period) => period.kind === 'period' && period.startsAt >= through && ['due', 'paid', 'disputed'].includes(period.state))) return 'waiting';
+  const current = await readPlan(deps, entry, membership, membership.planKey);
+  if (current === null) return 'unreadable';
+  // A plan of a fixed number of periods: past the last, the member ends at what they paid for.
+  const paid = periods.filter((period) => period.kind === 'period' && (period.state === 'paid' || period.state === 'disputed')).length;
+  if (current.maxPeriods !== null && paid >= current.maxPeriods) {
+    const ending = await repo.move(membership.id, membership.version, { status: 'cancelling', cancelAtPeriodEnd: true, renewsOn: null }, at);
+    if (ending !== null) await mirrorMember(deps, entry, ending);
+    return 'last';
+  }
+  const booked = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey);
+  if (membership.nextPlanKey !== null && booked === null) return 'unreadable';
+  const plan = booked ?? current;
+  // The member keeps their price on their own plan, until a price moved by staff is due; a booked plan is billed at its price now.
+  const moving = booked === null && membership.priceMoveFrom !== null && through >= membership.priceMoveFrom;
+  const unit = booked !== null ? booked.amount : moving ? current.amount : membership.priceAmount;
+  await voidDifferences(deps, entry, membership, at);
+  await writeDue(deps, entry, membership, { kind: 'period', amount: quantityTimes(unit, membership.quantity), startsAt: through, endsAt: addInterval(through, plan.interval, plan.intervalCount) }, at);
+  const renews = await repo.move(membership.id, membership.version, { renewsOn: through, ...(moving ? { priceAmount: current.amount, priceMoveFrom: null } : {}) }, at);
+  if (renews !== null) await mirrorMember(deps, entry, renews);
+  return 'written';
+}
+
+/** An upgrade at once for a pay-link member: its difference, due now. Null when nothing is owed (the change waits for the renewal). */
+export async function upgradeLinkNow(deps: LinkDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan, at: number): Promise<MembershipPeriod | null> {
+  const repo = membershipsRepo(deps.meta);
+  const periods = await repo.periodsOf(membership.id);
+  const paying = periods.find((period) => period.kind === 'period' && (period.state === 'paid' || period.state === 'disputed') && period.startsAt <= at && at < period.endsAt);
+  if (paying === undefined) return null;
+  const owed = differenceOf({ oldAmount: membership.priceAmount, newAmount: plan.amount, quantity: membership.quantity, left: paying.endsAt - at, span: paying.endsAt - paying.startsAt });
+  if (isZero(owed)) return null;
+  // One difference at a time: a second upgrade replaces the first.
+  await voidDifferences(deps, entry, membership, at);
+  return await writeDue(deps, entry, membership, { kind: 'difference', amount: owed, startsAt: at, endsAt: paying.endsAt }, at);
+}
+
+/**
+ * A recorded payment of a membership's period: the period paid, and the
+ * member moved by what they have now paid for. Not a membership's: nothing.
+ */
+export async function linkPeriodPaid(deps: LinkDeps, attemptId: string): Promise<'moved' | 'not-ours' | 'not-due'> {
+  const at = (deps.now ?? Date.now)();
+  const attempt = await paymentAttemptsRepo(deps.meta).byId(attemptId);
+  if (attempt === null || attempt.subscription === true || attempt.payable.kind !== 'profile') return 'not-ours';
+  const found = await periodOfPayable(deps, attempt);
+  if (found === null) return 'not-ours';
+  return periodPaid(deps, found.entry, found.membership, found.period, attempt.id, at);
+}
+
+/**
+ * A due period, paid: online (its attempt) or at the desk (no attempt, D28).
+ * Paid-through moves on, the member is active again, and a booked plan whose
+ * price the period carries comes into force.
+ */
+export async function periodPaid(deps: LinkDeps, entry: MembershipEntry, membership: Membership, period: MembershipPeriod, attemptId: string | null, at: number): Promise<'moved' | 'not-due'> {
+  const repo = membershipsRepo(deps.meta);
+  if (period.state !== 'due' || membership.status === 'ended') return 'not-due';
+  if (!(await repo.movePeriod(period.id, ['due'], { state: 'paid', attemptId }, at))) return 'not-due';
+  if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'paid');
+  const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
+  // A paid period of the booked plan, or a paid difference, puts it in force at its price now.
+  let change: Partial<Pick<Membership, 'planKey' | 'priceAmount' | 'nextPlanKey'>> = {};
+  if (membership.nextPlanKey !== null && (period.kind === 'difference' || period.kind === 'period')) {
+    const booked = await readPlan(deps, entry, membership, membership.nextPlanKey);
+    // A renewal billed before the change was booked is still the old plan's.
+    const ofBooked = booked !== null && (period.kind === 'difference' || sameAmount(period.amount, quantityTimes(booked.amount, membership.quantity)));
+    if (booked !== null && ofBooked) change = { planKey: booked.key, priceAmount: booked.amount, nextPlanKey: null };
+  }
+  let current: Membership | null = membership;
+  for (let tries = 0; tries < 5 && current !== null; tries++) {
+    const status = current.status === 'cancelling' ? 'cancelling' : 'active';
+    const moved = await repo.move(current.id, current.version, { status, paidThrough, rule: null, graceEndsAt: null, ...change }, at);
+    if (moved !== null) {
+      await mirrorMember(deps, entry, moved);
+      return 'moved';
+    }
+    current = await repo.get(current.id);
+  }
+  return 'moved';
+}
+
+/** The membership period an attempt paid, through the member table whose periods table it is. */
+async function periodOfPayable(deps: LinkDeps, attempt: PaymentAttempt): Promise<{ period: MembershipPeriod; membership: Membership; entry: MembershipEntry } | null> {
+  const repo = membershipsRepo(deps.meta);
+  if (attempt.payable.connectionId === null) return null;
+  for (const settings of await repo.settingsOfConnection(attempt.payable.connectionId)) {
+    const entry = await entryOf(settings);
+    if (entry === null || entry.periods.table !== attempt.payable.tableName) continue;
+    for (const period of await repo.periodsByKey(attempt.payable.rowKey)) {
+      const membership = await repo.get(period.membershipId);
+      if (membership === null || membership.connectionId !== settings.connectionId || membership.appKey !== settings.appKey || membership.membersTable !== settings.membersTable) continue;
+      return { period, membership, entry };
+    }
+  }
+  return null;
+}
+
+const payloadSchema = z.object({ attemptId: z.string().min(1).max(64) }).strict();
+
+/** Queued when a payment is recorded; a payment that is not a membership period's finds nothing. */
+export function periodPaidJob(attempt: Pick<PaymentAttempt, 'id'>): EnqueueJobInput {
+  return { kind: MEMBERSHIPS_PERIOD_PAID_JOB, payload: { attemptId: attempt.id }, dedupeKey: `memberships-period-paid:${attempt.id}`, maxAttempts: 8 };
+}
+
+export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps): void {
+  registry.registerJobHandler(MEMBERSHIPS_PERIOD_PAID_JOB, payloadSchema, async (payload) => ({ outcome: await linkPeriodPaid(deps, payload.attemptId) }), { internal: true });
+}

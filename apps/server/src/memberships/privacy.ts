@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A MEMBER WHO ASKS TO BE FORGOTTEN, OR FOR THEIR DATA (D37, Q21, SP27).
+ *
+ * Erase goes ahead while a membership runs: the running contract keeps what
+ * it needs. A live membership is cancelled at its period's end (the member is
+ * told by the app's own mail, as any cancel), keeps its member row and its
+ * service refs until then, and is marked forgotten; its address is never
+ * written anywhere new. Once it ends, the daily sweep empties the member
+ * row's address and the service refs. A membership already ended is emptied
+ * at once. Periods and payments stay: they are payment records.
+ *
+ * The export lists a person's memberships and periods without the service's
+ * refs (`sub_`, `cus_`, `I-…`), any page address, or a look's text, which can
+ * echo a service's message and the address in it.
+ *
+ * The erasure and the export reach this by the person's address; a member
+ * table's rows whose address column holds it are theirs.
+ */
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
+import { sql } from 'kysely';
+
+import type { ConnectionManager } from '../connections/manager.js';
+import { cancelAtEnd, type ActionDeps } from './actions.js';
+import { mirrorForget } from './mirror.js';
+import { entryOf } from './settle.js';
+
+export interface MembershipPrivacyDeps extends ActionDeps {
+  manager: Pick<ConnectionManager, 'data'>;
+  /** The keys of a member table's rows whose address is this one (lower case); read from the database when not given. */
+  membersOf?: (connectionId: string, table: string, emailColumn: string, address: string) => Promise<string[]>;
+}
+
+/** The member rows holding an address, read from the app's database. */
+async function membersInDatabase(deps: MembershipPrivacyDeps, connectionId: string, table: string, emailColumn: string, address: string): Promise<string[]> {
+  const found = await deps.sources.table(connectionId, table);
+  if (found === null || found.table.primaryKey.length !== 1) return [];
+  const { db } = await deps.manager.data(connectionId);
+  const rows = (await db
+    .selectFrom(found.table.id as never)
+    .select(sql.ref(found.table.primaryKey[0]!).as('k'))
+    .where(sql`lower(${sql.ref(emailColumn)})`, '=', address)
+    .limit(200)
+    .execute()) as { k: unknown }[];
+  return rows.map((row) => String(row.k));
+}
+
+/** How long after its end a forgotten membership's row is still looked at: the daily sweep may miss a few days. */
+const SWEEP_WINDOW_MS = 7 * 86_400_000;
+
+interface Held {
+  membership: Membership;
+  settings: MembershipSettings;
+  entry: MembershipEntry;
+}
+
+/** Every membership whose member row holds this address, on every member table. */
+async function heldBy(deps: MembershipPrivacyDeps, address: string): Promise<Held[]> {
+  const repo = membershipsRepo(deps.meta);
+  const wanted = address.trim().toLowerCase();
+  if (wanted === '') return [];
+  const out: Held[] = [];
+  for (const connectionId of await repo.connectionsWithSettings()) {
+    for (const settings of await repo.settingsOfConnection(connectionId)) {
+      const entry = await entryOf(settings);
+      if (entry === null) continue;
+      const keys = await (deps.membersOf ?? ((...args) => membersInDatabase(deps, ...args)))(connectionId, settings.membersTable, entry.member.email, wanted);
+      for (const key of keys) for (const membership of await repo.forMember(settings, key)) out.push({ membership, settings, entry });
+    }
+  }
+  return out;
+}
+
+/** What the erase preview says stays: live memberships, per member table. */
+export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string): Promise<{ connectionId: string; table: string; count: number }[]> {
+  const counts = new Map<string, { connectionId: string; table: string; count: number }>();
+  for (const { membership } of await heldBy(deps, address)) {
+    if (membership.status === 'ended') continue;
+    const key = `${membership.connectionId}\u0000${membership.membersTable}`;
+    const one = counts.get(key) ?? { connectionId: membership.connectionId, table: membership.membersTable, count: 0 };
+    one.count += 1;
+    counts.set(key, one);
+  }
+  return [...counts.values()];
+}
+
+/** The member rows the erasure keeps whole until their membership ends: each live membership's row. */
+export async function liveMemberRowsOf(deps: MembershipPrivacyDeps, address: string): Promise<{ connectionId: string; table: string; key: string }[]> {
+  return (await heldBy(deps, address)).filter(({ membership }) => membership.status !== 'ended' && membership.memberKey !== null).map(({ membership }) => ({ connectionId: membership.connectionId, table: membership.membersTable, key: membership.memberKey! }));
+}
+
+/** The erasure's half: live memberships cancelled at their end and marked; ended ones emptied now. */
+export async function forgetMemberships(deps: MembershipPrivacyDeps, address: string): Promise<{ kept: number; emptied: number }> {
+  const at = (deps.now ?? Date.now)();
+  const repo = membershipsRepo(deps.meta);
+  let kept = 0;
+  let emptied = 0;
+  for (const held of await heldBy(deps, address)) {
+    let { membership } = held;
+    if (membership.status === 'ended') {
+      if (await emptyEnded(deps, held, at)) emptied += 1;
+      continue;
+    }
+    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling') {
+      await cancelAtEnd(deps, held.entry, membership, null);
+      membership = (await repo.get(membership.id)) ?? membership;
+    }
+    for (let tries = 0; tries < 5 && membership.forgottenAt === null; tries++) {
+      const marked = await repo.move(membership.id, membership.version, { forgottenAt: at }, at);
+      if (marked !== null) break;
+      membership = (await repo.get(membership.id)) ?? membership;
+    }
+    kept += 1;
+  }
+  return { kept, emptied };
+}
+
+/** An ended membership: the member row's address emptied, and the service refs. */
+async function emptyEnded(deps: MembershipPrivacyDeps, held: Held, at: number): Promise<boolean> {
+  const { membership, entry } = held;
+  const repo = membershipsRepo(deps.meta);
+  const emptied = await mirrorForget(deps, entry, membership);
+  return (await repo.forgetEnded(membership.id, at)) || emptied;
+}
+
+/** Once a day: a forgotten membership that has ended loses its address and refs. Answers how many. */
+export async function sweepForgottenMemberships(deps: MembershipPrivacyDeps): Promise<number> {
+  const at = (deps.now ?? Date.now)();
+  const repo = membershipsRepo(deps.meta);
+  let emptied = 0;
+  for (const connectionId of await repo.connectionsWithSettings()) {
+    for (const settings of await repo.settingsOfConnection(connectionId)) {
+      const entry = await entryOf(settings);
+      if (entry === null) continue;
+      let before: string | null = null;
+      for (;;) {
+        const page = await repo.ofTable(settings, { statuses: ['ended'], before, limit: 200 });
+        if (page.length === 0) break;
+        before = page[page.length - 1]!.id;
+        for (const membership of page) {
+          // A forgotten one with refs left, or one that ended this week (its row's address): emptied once, then left alone.
+          const refsGone = membership.customerRef === null && membership.subscriptionRef === null && membership.signupRef === null;
+          if (membership.forgottenAt === null || (refsGone && (membership.endedAt ?? 0) < at - SWEEP_WINDOW_MS)) continue;
+          if (await emptyEnded(deps, { membership, settings, entry }, at)) emptied += 1;
+        }
+        if (page.length < 200) break;
+      }
+    }
+  }
+  return emptied;
+}
+
+/** A person's memberships as their export lists them: no service refs, page addresses or look texts (SP27). */
+export async function exportMemberships(deps: MembershipPrivacyDeps, address: string): Promise<Record<string, unknown>[]> {
+  const repo = membershipsRepo(deps.meta);
+  const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString());
+  const out: Record<string, unknown>[] = [];
+  for (const { membership } of await heldBy(deps, address)) {
+    const periods = await repo.periodsOf(membership.id);
+    out.push({
+      app: membership.appKey,
+      table: membership.membersTable,
+      plan: membership.planKey,
+      status: membership.status,
+      way: membership.way,
+      service: membership.provider,
+      price: membership.priceAmount,
+      currency: membership.currency,
+      quantity: membership.quantity,
+      paidThrough: iso(membership.paidThrough),
+      trialEndsAt: iso(membership.trialEndsAt),
+      legalVersion: membership.legalVersion,
+      legalAcceptedAt: iso(membership.legalAcceptedAt),
+      startedAt: iso(membership.createdAt),
+      endedAt: iso(membership.endedAt),
+      periods: periods.map((period) => ({ kind: period.kind, state: period.state, amount: period.amount, currency: period.currency, startsAt: iso(period.startsAt), endsAt: iso(period.endsAt) })),
+    });
+  }
+  return out;
+}
+

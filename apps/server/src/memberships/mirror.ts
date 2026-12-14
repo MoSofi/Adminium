@@ -40,7 +40,7 @@ export const MEMBERSHIPS_ACTOR = { kind: 'system', id: null, label: 'Memberships
 const context = (): WriteContext => ({ origin: 'membership', hops: 0, actor: MEMBERSHIPS_ACTOR, request: null });
 
 /** What the member row holds of the membership, by the word's columns. */
-export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'>, timeZone: string): Row {
+export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom'>>, timeZone: string): Row {
   const member = entry.member;
   const out: Row = {
     [member.status.column]: member.status.values[toWordStatus(membership.status)],
@@ -50,6 +50,9 @@ export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership:
   if (member.nextPlan !== undefined && member.nextPlan !== null) out[member.nextPlan] = membership.nextPlanKey;
   out[member.renewsAt] = membership.renewsOn === null ? null : new Date(membership.renewsOn).toISOString();
   if (member.trialEndsAt !== undefined && member.trialEndsAt !== null) out[member.trialEndsAt] = membership.trialEndsAt === null ? null : new Date(membership.trialEndsAt).toISOString();
+  const moment = (at: number | null | undefined) => (at == null ? null : new Date(at).toISOString());
+  if (member.pausesAt != null) out[member.pausesAt] = moment(membership.pauseFrom);
+  if (member.priceMovesAt != null) out[member.priceMovesAt] = moment(membership.priceMoveFrom);
   out[member.way] = membership.way;
   return out;
 }
@@ -130,6 +133,20 @@ export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, mem
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
   return 'written';
+}
+
+/** Empties a forgotten member's address on their row, once the membership has ended. False when there was none. */
+export async function mirrorForget(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<boolean> {
+  if (membership.memberKey === null) return false;
+  const at = await found(deps, membership.connectionId, entry.members);
+  const { table, target } = at;
+  const pk = pkOfRowKey(table, membership.memberKey);
+  if (pk === null) return false;
+  const before = await deps.sources.readRow(membership.connectionId, entry.members, membership.memberKey);
+  if (before === null || before[entry.member.email] === null || before[entry.member.email] === '') return false;
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  await writes.update({ target, pk, values: prepared(table, { [entry.member.email]: null }), before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
+  return true;
 }
 
 /**

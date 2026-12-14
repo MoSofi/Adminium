@@ -100,6 +100,12 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     // `lock`, `grace` or `provider`; null until it first turns past due.
     .addColumn('rule', c.str(16))
     .addColumn('grace_ends_at', c.ts)
+    // A pause booked from paid-through, or when it began.
+    .addColumn('pause_from', c.ts)
+    // The first renewal at the plan's new price.
+    .addColumn('price_move_from', c.ts)
+    // When the person asked to be forgotten: emptied once it ends.
+    .addColumn('forgotten_at', c.ts)
     .addColumn('legal_version', c.str(64))
     .addColumn('legal_accepted_at', c.ts)
     .addColumn('early_start', c.bool, (col) => col.notNull())
@@ -179,6 +185,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_membership_periods_membership', periods, ['membership_id', 'starts_at']);
   // A refund or a dispute names the attempt: its period is found by it.
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_membership_periods_attempt', periods, ['attempt_id']);
+  // A pay-link payment finds its period by the app row it paid.
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_membership_periods_key', periods, ['period_key']);
 
   const events = metaTable('membership_events');
   await db.schema

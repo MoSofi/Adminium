@@ -2507,6 +2507,9 @@ export interface AdminiumMembershipsTable {
   /** The failed-renewal rule in force since it turned past due. */
   rule: string | null;
   graceEndsAt: Ts | null;
+  pauseFrom: Ts | null;
+  priceMoveFrom: Ts | null;
+  forgottenAt: Ts | null;
   legalVersion: string | null;
   legalAcceptedAt: Ts | null;
   earlyStart: BoolColumn;

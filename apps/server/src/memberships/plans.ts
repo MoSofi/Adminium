@@ -91,3 +91,23 @@ export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: 
     minimumPeriods,
   };
 }
+
+/** An amount times a quantity, in the amount's own decimals. */
+export function quantityTimes(amount: string, quantity: number): string {
+  if (quantity === 1) return amount;
+  const [whole = '0', fraction = ''] = amount.split('.');
+  const minor = BigInt(whole + fraction) * BigInt(quantity);
+  const text = minor.toString().padStart(fraction.length + 1, '0');
+  return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
+}
+
+/** Two amounts added, in the larger of their decimals. */
+export function amountPlus(a: string, b: string): string {
+  const scale = Math.max(a.split('.')[1]?.length ?? 0, b.split('.')[1]?.length ?? 0);
+  const minor = (amount: string): bigint => {
+    const [whole = '0', fraction = ''] = amount.split('.');
+    return BigInt(whole + fraction.padEnd(scale, '0'));
+  };
+  const text = (minor(a) + minor(b)).toString().padStart(scale + 1, '0');
+  return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
+}

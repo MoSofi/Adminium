@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * WHAT STAFF DO TO ONE MEMBERSHIP, beyond what a member does themself
+ * (`actions.ts`, which staff use as well: cancel at the end, undo it, change
+ * at renewal). The route has found the membership and checked the right:
+ *
+ *   - the front desk (`memberships:@:manage`): pause, resume, a desk payment
+ *     for a period due;
+ *   - the payment managers (`payments.manage`): cancel now, with the refund
+ *     of the unused part pre-filled; move to the plan's new price; end a
+ *     no-card trial early;
+ *   - the refund right: refund a period, through the refund flow by its payment.
+ *
+ * A pause starts at paid-through, so the member keeps the days they paid
+ * for, and nothing is charged meanwhile; resume starts a fresh period that
+ * day, paid at once (a provider's resume charges; a pay-link member gets the
+ * period due). A price move takes effect at the first renewal at least 30
+ * days away, so the member is told a month ahead and may leave first.
+ */
+import { addInterval, isProviderError } from '@adminium/add-on-contracts';
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, type Membership, type MembershipPeriod } from '@adminium/meta';
+
+import type { ConnectionManager } from '../connections/manager.js';
+import type { PayableSources } from '../payments/payables.js';
+import type { ActionAnswer, ActionDeps } from './actions.js';
+import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
+import { mirrorMember, mirrorPeriodState } from './mirror.js';
+import type { MembershipPlan } from './plans.js';
+import { settleMembership } from './settle.js';
+import { DAY_MS } from './states.js';
+import { TRIAL_END_NOTICE_MS } from './trials.js';
+
+/** The least notice of a dearer price. */
+export const PRICE_NOTICE_MS = 30 * DAY_MS;
+
+const refused = (code: Extract<ActionAnswer, { ok: false }>['code'], message: string): ActionAnswer => ({ ok: false, code, message });
+const CHANGED = 'This membership changed meanwhile. Look again.';
+const AWAY = 'The payment service cannot be reached now. Try again later.';
+
+async function serviceOf(deps: ActionDeps, membership: Membership) {
+  if (membership.way !== 'provider' || membership.provider === null || membership.subscriptionRef === null) return null;
+  const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
+  return lookup.ok ? lookup.provider : null;
+}
+
+async function moved(deps: ActionDeps, entry: MembershipEntry, membership: Membership, change: Parameters<ReturnType<typeof membershipsRepo>['move']>[2], at: number): Promise<Membership | null> {
+  const after = await membershipsRepo(deps.meta).move(membership.id, membership.version, change, at);
+  if (after !== null) await mirrorMember(deps, entry, after);
+  return after;
+}
+
+/** Pause from paid-through: no charge at the renewal, the paid days kept. */
+export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
+  const at = (deps.now ?? Date.now)();
+  if (membership.status !== 'active' || membership.cancelAtPeriodEnd || membership.pauseFrom !== null || membership.paidThrough === null) return refused('NOT_NOW', 'Only a running membership can be paused.');
+  if (membership.way === 'trial') return refused('NOT_SUPPORTED', 'A trial cannot be paused.');
+  if (membership.way === 'provider') {
+    const service = await serviceOf(deps, membership);
+    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    const answer = await service.pause(membership.subscriptionRef!);
+    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service cannot pause a membership.') : refused('SERVICE_AWAY', AWAY);
+  } else {
+    // A renewal written ahead is not charged.
+    await voidAhead(deps, entry, membership, at);
+  }
+  const after = await moved(deps, entry, membership, { pauseFrom: membership.paidThrough, renewsOn: null }, at);
+  if (after === null) return refused('NOT_NOW', CHANGED);
+  if (membership.way === 'provider') await settleMembership(deps, membership.id).catch(() => undefined);
+  return { ok: true };
+}
+
+/**
+ * Resume a pause, booked or begun. One booked and not begun is simply taken
+ * back; one begun starts a fresh period now: the provider charges it, a
+ * pay-link member gets it due, with no paid time until it is paid.
+ */
+export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null): Promise<ActionAnswer> {
+  const at = (deps.now ?? Date.now)();
+  const begun = membership.status === 'paused';
+  if (!begun && membership.pauseFrom === null) return refused('NOT_NOW', 'This membership is not paused.');
+  if (membership.way === 'provider') {
+    const service = await serviceOf(deps, membership);
+    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbr:${membership.id}:${String(membership.version)}` });
+    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service resumes by a new sign-up: the member joins again.') : refused('SERVICE_AWAY', AWAY);
+    const after = await moved(deps, entry, membership, { pauseFrom: null }, at);
+    if (after === null) return refused('NOT_NOW', CHANGED);
+    await settleMembership(deps, membership.id).catch(() => undefined);
+    return { ok: true };
+  }
+  if (!begun) {
+    const after = await moved(deps, entry, membership, { pauseFrom: null, renewsOn: membership.paidThrough }, at);
+    return after === null ? refused('NOT_NOW', CHANGED) : { ok: true };
+  }
+  if (plan === null) return refused('NOT_NOW', "The member's plan cannot be read now.");
+  // A pay-link member: a fresh period from now, due now, under the rule in force.
+  const after = await moved(deps, entry, membership, { status: 'past_due', pauseFrom: null, paidThrough: at, renewsOn: at, rule: null, graceEndsAt: null }, at);
+  if (after === null) return refused('NOT_NOW', CHANGED);
+  const period = await writeDue(deps, entry, after, { kind: 'period', amount: amountOf(after), startsAt: at, endsAt: addInterval(at, plan.interval, plan.intervalCount) }, at);
+  return period?.periodKey == null ? { ok: true } : { ok: true, pay: { periodsTable: entry.periods.table, periodKey: period.periodKey } };
+}
+
+const amountOf = (membership: Pick<Membership, 'priceAmount' | 'quantity'>): string => {
+  const [whole = '0', fraction = ''] = membership.priceAmount.split('.');
+  const minor = BigInt(whole + fraction) * BigInt(membership.quantity);
+  const text = minor.toString().padStart(fraction.length + 1, '0');
+  return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
+};
+
+/** The unused part of the paid period running now: what cancel now offers back, rounded down. */
+export function unusedPart(period: Pick<MembershipPeriod, 'amount' | 'startsAt' | 'endsAt'>, at: number): string {
+  return differenceOf({ oldAmount: '0', newAmount: period.amount, quantity: 1, left: Math.max(0, period.endsAt - at), span: Math.max(1, period.endsAt - period.startsAt) });
+}
+
+/** The paid period running now, whose unused part cancel now gives back. */
+export async function runningPeriod(deps: Pick<ActionDeps, 'meta'>, membership: Membership, at: number): Promise<MembershipPeriod | null> {
+  const periods = await membershipsRepo(deps.meta).periodsOf(membership.id);
+  return periods.find((period) => period.kind === 'period' && period.state === 'paid' && period.startsAt <= at && period.endsAt > at) ?? null;
+}
+
+export type RefundFn = (attemptId: string, amount: string, key: string) => Promise<boolean>;
+
+/** Ends it now: the service's subscription, the periods due, access; the unused part refunded when staff leave it ticked. */
+export async function cancelNow(deps: ActionDeps & { refund: RefundFn }, entry: MembershipEntry, membership: Membership, refund: string | null): Promise<ActionAnswer & { refunded?: boolean }> {
+  const at = (deps.now ?? Date.now)();
+  if (membership.status === 'ended') return refused('NOT_NOW', 'This membership has ended.');
+  const running = refund === null ? null : await runningPeriod(deps, membership, at);
+  if (refund !== null && (running === null || running.attemptId === null || Number(refund) > Number(running.amount) || Number(refund) < 0)) return refused('NOT_NOW', 'That refund is more than was paid for this period.');
+  if (membership.way === 'provider') {
+    const service = await serviceOf(deps, membership);
+    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
+    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', AWAY);
+  }
+  const repo = membershipsRepo(deps.meta);
+  for (const period of await repo.periodsOf(membership.id)) {
+    if (period.state !== 'due' || !(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;
+    if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
+  }
+  let current: Membership | null = membership;
+  for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
+    const after = await moved(deps, entry, current, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, at), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null }, at);
+    if (after !== null) break;
+    current = await repo.get(membership.id);
+  }
+  let refunded: boolean | undefined;
+  if (refund !== null && running !== null && running.attemptId !== null && Number(refund) > 0) refunded = await deps.refund(running.attemptId, refund, `mbn:${running.id}`.padEnd(20, 'x'));
+  return { ok: true, ...(refunded === undefined ? {} : { refunded }) };
+}
+
+/** The first renewal at least 30 days away: when a price moved now is first charged. */
+export function priceMovesAt(membership: Pick<Membership, 'paidThrough' | 'renewsOn'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount'>, at: number): number | null {
+  let renewal = membership.renewsOn ?? membership.paidThrough;
+  if (renewal === null) return null;
+  for (let steps = 0; renewal < at + PRICE_NOTICE_MS && steps < 400; steps++) renewal = addInterval(renewal, plan.interval, plan.intervalCount);
+  return renewal;
+}
+
+/** Moves a member to the plan's price now: charged from the first renewal 30 or more days away; a cheaper price at the next one. */
+export async function movePrice(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan): Promise<ActionAnswer> {
+  const at = (deps.now ?? Date.now)();
+  if (!['active', 'past_due', 'paused', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership is ending.');
+  if (plan.key !== membership.planKey || plan.currency !== membership.currency) return refused('NOT_NOW', "This is not the member's plan.");
+  if (Number(plan.amount) === Number(membership.priceAmount)) return refused('SAME_PLAN', 'The member pays this price already.');
+  const dearer = Number(plan.amount) > Number(membership.priceAmount);
+  const from = dearer ? priceMovesAt(membership, plan, at) : (membership.renewsOn ?? membership.paidThrough);
+  if (from === null) return refused('NOT_NOW', 'This membership has no renewal to move.');
+  const after = await moved(deps, entry, membership, { priceMoveFrom: from }, at);
+  return after === null ? refused('NOT_NOW', CHANGED) : { ok: true };
+}
+
+/** One no-card trial ended earlier, with three days of notice at least. */
+export async function endTrialEarly(deps: ActionDeps, entry: MembershipEntry, membership: Membership, endsAt: number): Promise<ActionAnswer> {
+  const at = (deps.now ?? Date.now)();
+  if (membership.way !== 'trial' || membership.status !== 'trialing' || membership.trialEndsAt === null) return refused('NOT_NOW', 'Only a trial without a card can be ended early.');
+  if (endsAt < at + TRIAL_END_NOTICE_MS) return refused('NOT_NOW', 'The trial ends three days from now at the earliest.');
+  if (endsAt >= membership.trialEndsAt) return refused('NOT_NOW', 'The trial ends sooner already.');
+  const after = await moved(deps, entry, membership, { trialEndsAt: endsAt }, at);
+  return after === null ? refused('NOT_NOW', CHANGED) : { ok: true };
+}
+
+/**
+ * A period due, paid at the desk: the app's own payment row, written
+ * by the route through the manual payment's write, then the period paid here
+ * with no online attempt.
+ */
+export async function deskPaid(deps: ActionDeps, entry: MembershipEntry, membership: Membership, periodId: string): Promise<ActionAnswer> {
+  const at = (deps.now ?? Date.now)();
+  const period = (await membershipsRepo(deps.meta).periodsOf(membership.id)).find((one) => one.id === periodId);
+  if (period === undefined || period.state !== 'due') return refused('NOT_NOW', 'This period is not due.');
+  return (await periodPaid(deps, entry, membership, period, null, at)) === 'moved' ? { ok: true } : refused('NOT_NOW', 'This period is not due.');
+}
+
+/** How long before the renewal a moved price is swapped at the service. */
+export const PRICE_SWAP_LEAD_MS = 3 * DAY_MS;
+
+/**
+ * The provider's half of a price move: the plan's price now, made at the
+ * service if new, swapped in for the next renewal without proration. The kept
+ * price then follows. A service away leaves it for the next day's run.
+ */
+export async function swapPrice(deps: ActionDeps, entry: MembershipEntry, membership: Membership, at: number): Promise<'swapped' | 'waiting'> {
+  if (membership.way !== 'provider' || membership.priceMoveFrom === null || membership.subscriptionRef === null || membership.provider === null) return 'waiting';
+  const plan = await readPlan(deps, entry, membership, membership.planKey);
+  const service = await serviceOf(deps, membership);
+  if (plan === null || service === null) return 'waiting';
+  const repo = membershipsRepo(deps.meta);
+  const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: plan.key, amount: plan.amount, currency: plan.currency, period: plan.interval, periodCount: plan.intervalCount, maxCycles: plan.maxPeriods };
+  let price = await repo.priceFor(terms);
+  if (price === null) {
+    const made = await service.ensurePrice({ productKey: terms.productKey, planKey: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount, maxCycles: plan.maxPeriods, idempotencyKey: `mbp:${membership.id}:${plan.key}:${plan.amount}` });
+    if (isProviderError(made)) return 'waiting';
+    price = await repo.keepPrice(terms, made, at);
+  }
+  const swapped = await service.changePrice(membership.subscriptionRef, { priceRef: price.priceRef, quantity: membership.quantity, when: 'renewal', returnUrl: '', idempotencyKey: `mbm:${membership.id}:${price.priceRef}` });
+  if (isProviderError(swapped)) return 'waiting';
+  const after = await moved(deps, entry, membership, { priceAmount: plan.amount, priceRef: price.priceRef, priceId: price.id, priceMoveFrom: null }, at);
+  return after === null ? 'waiting' : 'swapped';
+}
+
+/** The rows of an app's plans table, by their key, at most a page: what a change of plan picks from. */
+export async function plansInDatabase(deps: { manager: Pick<ConnectionManager, 'data'>; sources: Pick<PayableSources, 'table'> }, connectionId: string, table: string): Promise<{ key: string; row: Record<string, unknown> }[]> {
+  const found = await deps.sources.table(connectionId, table);
+  const pk = found?.table.primaryKey;
+  if (found === null || pk === undefined || pk.length !== 1) return [];
+  const { db } = await deps.manager.data(connectionId);
+  const rows = (await db.selectFrom(found.table.id as never).selectAll().limit(100).execute()) as Record<string, unknown>[];
+  return rows.map((row) => ({ key: String(row[pk[0]!]), row }));
+}

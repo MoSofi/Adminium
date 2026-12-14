@@ -22,7 +22,7 @@ import { membershipRuleFor } from '../src/apps/manifest-rules.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { ruleDecidedColumns } from '../src/crud/decided-columns.js';
 import type { WriteContext, WriteOrigin } from '../src/crud/write-context.js';
-import { installMemberships, liveMembershipsRefusal, removeMemberships } from '../src/memberships/install.js';
+import { installMemberships, liveMembershipsRefusal, liveProviderRefusal, removeMemberships } from '../src/memberships/install.js';
 import { refuseMembershipWrite, type MembershipGateTarget } from '../src/memberships/gate.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -193,12 +193,16 @@ for (const meta_ of META_ENGINES) {
       if (!started.ok) throw new Error('refused');
       const refusal = await liveMembershipsRefusal(meta, connectionId, 'studio');
       expect(refusal).toMatchObject({ statusCode: 409, code: 'MEMBERSHIPS_LIVE', details: { live: 1 } });
+      // Nor is the service it is paid through removed; another one is.
+      expect(await liveProviderRefusal(meta, 'demo')).toMatchObject({ statusCode: 409, code: 'MEMBERSHIPS_LIVE', details: { live: 1 } });
+      expect(await liveProviderRefusal(meta, 'payments-paypal')).toBeNull();
       // A version that no longer names the table keeps it, off, while the membership lives.
       const without = parsed({ ...app(), memberships: undefined });
       expect((await install(without)).skipped).toEqual([{ entry: 'memberships:main.zz_memberships', reason: '1 memberships live in it: it stays, switched off, until they end' }]);
       expect(await repo.settingsFor(name())).not.toBeNull();
       await repo.move(started.membership.id, started.membership.version, { status: 'ended' });
       expect(await liveMembershipsRefusal(meta, connectionId, 'studio')).toBeNull();
+      expect(await liveProviderRefusal(meta, 'demo')).toBeNull();
       expect(await removeMemberships(meta, connectionId, 'studio')).toEqual(['memberships:main.zz_memberships']);
       expect(await repo.settingsOfApp(connectionId, 'studio')).toEqual([]);
       // The ended membership keeps its row.

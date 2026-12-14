@@ -588,6 +588,11 @@ import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHan
 import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WATCH_NAME, runMembershipIntegrity, runMembershipWatch } from './memberships/watch.js';
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
+import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { membershipStaffRoutes } from './routes/payments/memberships.js';
+import { plansInDatabase } from './memberships/staff.js';
+import { registerEndEveryJob } from './memberships/end-every.js';
+import { sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
@@ -2803,6 +2808,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // In the same daily run: a pack or card kept for someone who asked to be forgotten, once its value has ended.
     const emptied = await sweepKeptHolders({ meta, manager, log: app.log });
     if (Object.keys(emptied).length > 0) app.log.info({ emptied }, 'kept holders sweep');
+    // And a membership kept for someone who asked to be forgotten, once it has ended (`memberships/privacy.ts`).
+    const forgotten = await sweepForgottenMemberships({ ...membershipDeps, manager });
+    if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
   const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
@@ -2815,7 +2823,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
     onMoneyMoved: periodMoneyHeard,
     // The receipt names the install's business as its pay page does: its own settings read live.
-    onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
+    // A pay-link membership's period, paid: the member moves (`memberships/link.ts`); then the receipt.
+    onRecorded: async (attempt) => {
+      if (attempt.subscription !== true && attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
+      return queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt);
+    },
   });
   // ── The demo payment service ─────────────────────────────────────────────
   // Pretend money in test mode, with no account: the staff preview and a test
@@ -2913,6 +2925,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, membershipDeps);
+  registerPeriodPaidJob(jobs.registry, membershipDeps);
+  registerEndEveryJob(jobs.registry, membershipDeps);
   jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
     await enqueueMembershipsDaily(membershipDeps, (input) => jobs.enqueue(input), Date.now());
   });
@@ -3888,6 +3902,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(inboundEvents.doorRoutes());
       // Refunding a payment: what the dialog shows, and the confirm step.
       await api.register(paymentRefundRoutes(paymentRefundDeps));
+      // Studio → Payments → Memberships, and the member panel; a refund goes through the refund flow as the person who asked.
+      await api.register(
+        membershipStaffRoutes({
+          meta,
+          sources: paymentSources,
+          actions: membershipDeps,
+          refund: async (request, attemptId, amount, key) =>
+            (await requestRefund(paymentRefundDeps, { attemptId, amount, key, reason: 'requested_by_customer', note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null })).ok,
+          policy: policyOf(app),
+          app,
+          demo: subscriptionDemo,
+          plansOf: (connectionId, table) => plansInDatabase({ manager, sources: paymentSources }, connectionId, table),
+        }),
+      );
       await api.register(paymentActivityRoutes({ meta }));
       // Download the app template a shop uploads to its own provider account to make its key.
       await api.register(keyAppRoutes({ meta, runtime: () => addOnRuntime }));
@@ -5742,7 +5770,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
         memberships: {
           signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
-          service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true },
+          service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           refund: async (attemptId, amount, key) =>
             (await requestRefund(paymentRefundDeps, { attemptId, amount, key, reason: 'requested_by_customer', note: 'Withdrawn within the legal period.', requestedBy: null })).ok,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),

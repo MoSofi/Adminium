@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { app, entry, periodPayable, type Doc } from './memberships-fixture.js';
 
 const issues = (doc: Doc): string[] => {
@@ -161,5 +161,19 @@ describe('the memberships word', () => {
     expect(found(gated({ membership: { table: 'memberships', cover: { ...cover, plan: 'nope' } } }))).toContain('"membership_plans" has no column "nope"');
     expect(found(gated({ row: { table: 'memberships', by: 'who', where: [{ column: 'status', in: ['active'] }] } }))).toContain('"memberships" has no column "who"');
     expect(found(gated({}))).toContain('names a membership, a row, or both');
+  });
+
+  it('leads a renewal reminder by the admin\'s days, up to 60 days ahead, and gives the front desk its right', () => {
+    const lead = { memberships: 'renewal', max: 24 * 31, at: '09:00' };
+    const producer = { kind: 'renewal', link: 'membership_id', before: { table: 'memberships', at: 'renews_at', lead } };
+    expect(outboxProducerSchema.safeParse(producer).success).toBe(true);
+    expect(outboxProducerSchema.safeParse({ ...producer, before: { ...producer.before, lead: { ...lead, max: 24 * 61 } } }).success).toBe(false);
+    const words = installFloorWords({ outbox: { producers: [producer] } }).map((one) => one.word);
+    expect(words).toEqual(expect.arrayContaining(['outbox.beforeMemberships', 'outbox.beforeLong']));
+    expect(installFloorWords({ outbox: { producers: [{ ...producer, before: { ...producer.before, lead: { ...lead, max: 48 } } }] } }).map((one) => one.word)).not.toContain('outbox.beforeLong');
+    expect(WORD_FLOORS['outbox.beforeMemberships']).toBe(MEMBERSHIPS_MIN);
+    const desk = app([entry()], { roles: [{ key: 'desk', name: 'Front desk', permissions: ['memberships:@:manage'] }] });
+    expect(installFloorWords(desk).map((one) => one.word)).toContain('roles.membershipsManage');
+    expect(WORD_FLOORS['roles.membershipsManage']).toBe(MEMBERSHIPS_MIN);
   });
 });

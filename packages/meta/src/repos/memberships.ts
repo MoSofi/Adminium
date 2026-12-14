@@ -64,6 +64,12 @@ export interface Membership extends MemberTableName {
   trialWithCard: boolean;
   rule: MembershipRule | null;
   graceEndsAt: number | null;
+  /** A pause booked to start then (at paid-through), or the moment it began; null when none. */
+  pauseFrom: number | null;
+  /** The first renewal charged at the plan's new price, or null. */
+  priceMoveFrom: number | null;
+  /** When the person asked to be forgotten: the address and refs are emptied once it ends. */
+  forgottenAt: number | null;
   legalVersion: string | null;
   legalAcceptedAt: number | null;
   earlyStart: boolean;
@@ -125,6 +131,9 @@ export type MembershipMove = Partial<
     | 'trialWithCard'
     | 'rule'
     | 'graceEndsAt'
+    | 'pauseFrom'
+    | 'priceMoveFrom'
+    | 'forgottenAt'
     | 'legalVersion'
     | 'legalAcceptedAt'
     | 'earlyStart'
@@ -270,6 +279,9 @@ function membershipOf(row: Record<string, unknown>): Membership {
     trialWithCard: readBool(row['trialWithCard']),
     rule: row['rule'] === null || row['rule'] === undefined ? null : oneOf(MEMBERSHIP_RULES, row['rule'], 'lock'),
     graceEndsAt: numOrNull(row['graceEndsAt']),
+    pauseFrom: numOrNull(row['pauseFrom']),
+    priceMoveFrom: numOrNull(row['priceMoveFrom']),
+    forgottenAt: numOrNull(row['forgottenAt']),
     legalVersion: (row['legalVersion'] as string | null) ?? null,
     legalAcceptedAt: numOrNull(row['legalAcceptedAt']),
     earlyStart: readBool(row['earlyStart']),
@@ -419,6 +431,9 @@ export function membershipsRepo(meta: MetaDb) {
             trialWithCard: writeBool(meta, input.trialWithCard === true),
             rule: null,
             graceEndsAt: null,
+            pauseFrom: null,
+            priceMoveFrom: null,
+            forgottenAt: null,
             legalVersion: input.legalVersion ?? null,
             legalAcceptedAt: input.legalAcceptedAt ?? null,
             earlyStart: writeBool(meta, input.earlyStart === true),
@@ -493,6 +508,32 @@ export function membershipsRepo(meta: MetaDb) {
         .executeTakeFirst();
       if (affected(result.numUpdatedRows) === 0) return null;
       return repo.get(id);
+    },
+
+    /** An ended membership of a person who asked to be forgotten: its service refs emptied. False when there were none. */
+    async forgetEnded(id: string, at: number = Date.now()): Promise<boolean> {
+      const row = await repo.get(id);
+      if (row === null || row.endedAt === null || (row.customerRef === null && row.subscriptionRef === null && row.signupRef === null)) return false;
+      const result = await db
+        .updateTable('adminium_memberships')
+        .set({ customerRef: null, subscriptionRef: null, signupRef: null, forgottenAt: row.forgottenAt ?? at, version: row.version + 1, updatedAt: at } as never)
+        .where('id', '=', id)
+        .where('version', '=', row.version)
+        .where('endedAt', 'is not', null)
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** How many live memberships are paid through one service, on every database: what removing its add-on asks. */
+    async countLiveByProvider(provider: string): Promise<number> {
+      const row = await db
+        .selectFrom('adminium_memberships')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('way', '=', 'provider')
+        .where('provider', '=', provider)
+        .where('liveSlot', 'is not', null)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     /** How many live memberships a member table has — or every table of an app, or only those paid through a service. */
@@ -576,6 +617,32 @@ export function membershipsRepo(meta: MetaDb) {
       if (connectionId !== null) query = query.where('connectionId', '=', connectionId);
       if (after !== null) query = query.where('id', '>', after);
       const rows = await query.orderBy('id', 'asc').limit(limit).execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** How many of a member table's memberships stand in each status, and how many need a look: Studio's card. */
+    async countsOf(name: MemberTableName): Promise<{ byStatus: Partial<Record<MembershipStatus, number>>; needsLook: number; pausing: number; ending: number; signupsOpen: number }> {
+      const scoped = () => db.selectFrom('adminium_memberships').where('connectionId', '=', name.connectionId).where('appKey', '=', name.appKey).where('membersTable', '=', name.membersTable);
+      const rows = await scoped().select(['status']).select((eb) => eb.fn.countAll<number>().as('n')).groupBy('status').execute();
+      const byStatus: Partial<Record<MembershipStatus, number>> = {};
+      for (const row of rows) byStatus[row.status as MembershipStatus] = Number(row.n);
+      const one = async (narrow: (q: ReturnType<typeof scoped>) => ReturnType<typeof scoped>) => Number((await narrow(scoped()).select((eb) => eb.fn.countAll<number>().as('n')).executeTakeFirst())?.n ?? 0);
+      return {
+        byStatus,
+        needsLook: await one((q) => q.where('needsLook', '=', writeBool(meta, true) as never)),
+        pausing: await one((q) => q.where('pauseFrom', 'is not', null).where('status', '!=', 'paused')),
+        ending: await one((q) => q.where('cancelAtPeriodEnd', '=', writeBool(meta, true) as never).where('status', '!=', 'ended')),
+        signupsOpen: await one((q) => q.where('signupRef', 'is not', null).where('subscriptionRef', 'is', null).where('status', '!=', 'ended')),
+      };
+    },
+
+    /** A member table's memberships, newest first, a page at a time; narrowed to some statuses or to those needing a look. */
+    async ofTable(name: MemberTableName, query: { statuses?: readonly MembershipStatus[]; needsLook?: boolean; before?: string | null; limit?: number } = {}): Promise<Membership[]> {
+      let q = db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', name.connectionId).where('appKey', '=', name.appKey).where('membersTable', '=', name.membersTable);
+      if (query.statuses !== undefined && query.statuses.length > 0) q = q.where('status', 'in', [...query.statuses]);
+      if (query.needsLook === true) q = q.where('needsLook', '=', writeBool(meta, true) as never);
+      if (query.before != null) q = q.where('id', '<', query.before);
+      const rows = await q.orderBy('id', 'desc').limit(Math.min(200, query.limit ?? 50)).execute();
       return rows.map((row) => membershipOf(row as never));
     },
 
@@ -671,6 +738,12 @@ export function membershipsRepo(meta: MetaDb) {
     },
 
     /** A membership's periods, oldest first. */
+    /** The periods mirrored to an app row of this key (in any periods table: the caller picks its own). */
+    async periodsByKey(periodKey: string): Promise<MembershipPeriod[]> {
+      const rows = await db.selectFrom('adminium_membership_periods').selectAll().where('periodKey', '=', periodKey).orderBy('createdAt', 'asc').limit(50).execute();
+      return rows.map((row) => periodOf(row as never));
+    },
+
     async periodsOf(membershipId: string): Promise<MembershipPeriod[]> {
       const rows = await db.selectFrom('adminium_membership_periods').selectAll().where('membershipId', '=', membershipId).orderBy('startsAt', 'asc').orderBy('id', 'asc').execute();
       return rows.map((row) => periodOf(row as never));

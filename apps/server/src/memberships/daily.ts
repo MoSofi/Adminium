@@ -7,7 +7,8 @@
  *   - a trial with no card ends at its end (a join still open at the service
  *     keeps it, until that sign-up ends);
  *   - `cancelling` ends once it is paid through;
- *   - a pay-link member still unpaid at `paid_through` turns `past_due` under
+ *   - a pay-link member's next period is written due ahead of the end
+ *     (`link.ts`), and a member still unpaid at `paid_through` turns `past_due` under
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
@@ -27,6 +28,8 @@ import { membershipsRepo, type EnqueueJobInput, type Membership, type Membership
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { renewLink, RENEW_DAYS_DEFAULT } from './link.js';
+import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
@@ -43,6 +46,12 @@ export type MembershipsDailyDeps = SettleDeps;
 
 export interface MembershipsDailyTally {
   ended: number;
+  /** Pay-link renewals written due. */
+  renewed: number;
+  /** Booked pauses begun. */
+  paused: number;
+  /** Prices moved by staff, swapped at the service. */
+  priced: number;
   pastDue: number;
   settled: number;
   /** Held at a service that could not be asked: left as they were. */
@@ -50,10 +59,10 @@ export interface MembershipsDailyTally {
   failed: number;
 }
 
-type Due = 'end' | 'past-due' | 'settle' | null;
+type Due = 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | null;
 
 /** What time asks of one membership now. */
-export function dueOf(membership: Membership, now: number): Due {
+export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
   const { status, way } = membership;
   const stale = membership.signupExpiresAt === null ? membership.createdAt + STALE_PENDING_MS <= now : membership.signupExpiresAt <= now;
   const paidOut = membership.paidThrough !== null && membership.paidThrough <= now;
@@ -62,6 +71,9 @@ export function dueOf(membership: Membership, now: number): Due {
     if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
     if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'settle' : null;
     if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
+    // A price moved by staff: swapped at the service a few days before the renewal it starts at.
+    const renewal = membership.renewsOn ?? membership.paidThrough;
+    if (status === 'active' && membership.priceMoveFrom !== null && renewal !== null && renewal >= membership.priceMoveFrom - DAY_MS && renewal - PRICE_SWAP_LEAD_MS <= now) return 'price';
     return null;
   }
   if (way === 'trial') {
@@ -71,7 +83,13 @@ export function dueOf(membership: Membership, now: number): Due {
   }
   // A pay link: nobody charges it, so time alone moves it.
   if (status === 'pending') return membership.createdAt + STALE_PENDING_MS <= now ? 'end' : null;
-  if (status === 'active') return paidOut ? 'past-due' : null;
+  if (status === 'active') {
+    // A pause booked from paid-through begins there.
+    if (membership.pauseFrom !== null && membership.pauseFrom <= now) return 'pause';
+    if (paidOut) return 'past-due';
+    // Its next period, written due ahead of the end (once: the renewal finds it written).
+    return !membership.cancelAtPeriodEnd && membership.paidThrough !== null && membership.paidThrough - (renewDaysBefore ?? RENEW_DAYS_DEFAULT) * DAY_MS <= now ? 'renew' : null;
+  }
   if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'end' : null;
   if (status === 'past_due') {
     // Under lock nothing is current, but a late payment may still bring the member back for the 30 days a rule may run.
@@ -97,7 +115,7 @@ async function endHeld(deps: MembershipsDailyDeps, entry: MembershipEntry, membe
 
 /** One connection's run. */
 export async function runMembershipsDaily(deps: MembershipsDailyDeps, connectionId: string): Promise<MembershipsDailyTally> {
-  const tally: MembershipsDailyTally = { ended: 0, pastDue: 0, settled: 0, away: 0, failed: 0 };
+  const tally = noTally();
   const repo = membershipsRepo(deps.meta);
   const now = () => (deps.now ?? Date.now)();
   const tables = await repo.settingsOfConnection(connectionId);
@@ -111,28 +129,10 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     after = page[page.length - 1]!.id;
     for (const membership of page) {
       const at = now();
-      const due = dueOf(membership, at);
-      if (due === null) continue;
       const kept = entries.get(`${membership.appKey}\u0000${membership.membersTable}`);
       if (kept === undefined || kept.entry === null) continue;
       try {
-        if (due === 'settle') {
-          const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
-            if (error instanceof ServiceAway) return null;
-            throw error;
-          });
-          if (outcome === null) tally.away += 1;
-          else tally.settled += 1;
-        } else if (due === 'end') {
-          if (await endHeld(deps, kept.entry, membership, at)) tally.ended += 1;
-        } else {
-          const rule = ruleOnPastDue(kept.settings, membership, at);
-          const moved = await repo.move(membership.id, membership.version, { status: 'past_due', rule: rule.rule, graceEndsAt: rule.graceEndsAt }, at);
-          if (moved !== null) {
-            tally.pastDue += 1;
-            if (moved.memberKey !== null) await mirrorMember(deps, kept.entry, moved);
-          }
-        }
+        await stepOne(deps, kept.settings, kept.entry, membership, at, tally);
       } catch {
         tally.failed += 1;
       }
@@ -141,6 +141,42 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   }
   return tally;
 }
+
+/** What time asks of one membership, done now; counted in the tally. */
+export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {
+  const repo = membershipsRepo(deps.meta);
+  const due = dueOf(membership, at, settings.renewDaysBefore);
+  if (due === 'settle') {
+    const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
+      if (error instanceof ServiceAway) return null;
+      throw error;
+    });
+    if (outcome === null) tally.away += 1;
+    else tally.settled += 1;
+  } else if (due === 'pause') {
+    const paused = await repo.move(membership.id, membership.version, { status: 'paused', renewsOn: null }, at);
+    if (paused !== null) {
+      tally.paused += 1;
+      await mirrorMember(deps, entry, paused);
+    }
+  } else if (due === 'price') {
+    if ((await swapPrice(deps, entry, membership, at)) === 'swapped') tally.priced += 1;
+  } else if (due === 'renew') {
+    if ((await renewLink(deps, entry, membership, settings.renewDaysBefore, at)) === 'written') tally.renewed += 1;
+  } else if (due === 'end') {
+    if (await endHeld(deps, entry, membership, at)) tally.ended += 1;
+  } else if (due === 'past-due') {
+    const rule = ruleOnPastDue(settings, membership, at);
+    const moved = await repo.move(membership.id, membership.version, { status: 'past_due', rule: rule.rule, graceEndsAt: rule.graceEndsAt }, at);
+    if (moved !== null) {
+      tally.pastDue += 1;
+      if (moved.memberKey !== null) await mirrorMember(deps, entry, moved);
+    }
+  }
+}
+
+/** An empty tally. */
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

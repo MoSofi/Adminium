@@ -86,7 +86,7 @@
 import { appPartIsOn } from '../rbac/app-parts.js';
 import type { Dialect } from '@adminium/engine';
 import { isTextKind, removalTableOf, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
-import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
@@ -108,6 +108,7 @@ import { readDay, readInstant, wallOn } from '../crud/moments.js';
 import { venueClock } from '../crud/venue-time.js';
 import { outboxContext } from './context.js';
 import { notDropped } from './dropped.js';
+import { RENEW_DAYS_DEFAULT } from '../memberships/states.js';
 import { producedLanguage } from './language.js';
 import { expiringLinksOf, releasedLinksOf, withLinks, type ReleasedLink } from './release.js';
 import { repeatKeyOf } from './repeat-key.js';
@@ -780,15 +781,21 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         .where(before.at as never, '>', spelled(now) as never)
         .where(before.at as never, '<=', spelled(now + reach) as never)
         .execute()) as Row[];
+      const lead = before.lead;
+      // A member table's renewals: led by the days before a renewal its admin set (a week until set).
+      const renewalHours =
+        'memberships' in lead ? ((await membershipsRepo(deps.meta).settingsFor({ connectionId: box.connectionId, appKey: box.appKey, membersTable: source.id }))?.renewDaysBefore ?? RENEW_DAYS_DEFAULT) * 24 : null;
       const fallback =
-        before.lead.fallback === undefined
-          ? null
-          : ((await settingsRow(db, before.lead.fallback.table, [before.lead.fallback.column]))?.[before.lead.fallback.column] ?? null);
+        'memberships' in lead || lead.fallback === undefined ? null : ((await settingsRow(db, lead.fallback.table, [lead.fallback.column]))?.[lead.fallback.column] ?? null);
       for (const row of rows) {
         if (!holds(before.where, row)) continue;
-        const person = await rowOf(db, view, before.lead.table, row[before.lead.via]);
-        const chosen = person?.[before.lead.column];
-        const hours = Number(chosen === null || chosen === undefined ? fallback : chosen);
+        let hours: number;
+        if ('memberships' in lead) hours = renewalHours!;
+        else {
+          const person = await rowOf(db, view, lead.table, row[lead.via]);
+          const chosen = person?.[lead.column];
+          hours = Number(chosen === null || chosen === undefined ? fallback : chosen);
+        }
         if (!Number.isFinite(hours) || hours <= 0) continue;
         const instant = asInstant(row[before.at]);
         if (instant === null) continue;

@@ -122,7 +122,7 @@ export const membershipStartReply = z.object({
     url: z.string().nullable(),
   }),
 });
-const ACTIONS = ['cancel', 'undo-cancel', 'manage', 'change', 'upgrade', 'join', 'withdraw'] as const;
+const ACTIONS = ['pay', 'cancel', 'undo-cancel', 'manage', 'change', 'upgrade', 'join', 'withdraw'] as const;
 const mineLine = z.object({
   id: z.string(),
   status: z.enum(['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended']),
@@ -200,8 +200,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
 
   /** What a person may do with one membership, now. */
-  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number): (typeof ACTIONS)[number][] {
+  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean): (typeof ACTIONS)[number][] {
     const out: (typeof ACTIONS)[number][] = [];
+    // A pay-link member's period due (the first, a renewal, a difference): its pay page.
+    if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
     const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
     if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
     if ((membership.cancelAtPeriodEnd || membership.status === 'cancelling') && membership.status !== 'ended') out.push('undo-cancel');
@@ -315,6 +317,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const at = now();
       const service = (await membershipServiceIn(deps.service, mode)) !== null;
       const shown = held.filter((one) => LIVE_STATUSES.includes(one.status) || (one.endedAt !== null && at - one.endedAt < 90 * 86_400_000));
+      const dues = new Set<string>();
+      for (const one of shown) if (one.way === 'link' && (await duePeriodOf(one.id)) !== null) dues.add(one.id);
       return reply.send({
         data: {
           member: shown.some((one) => isCurrent(one, at)),
@@ -330,7 +334,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
             trialEndsAt: iso(one.trialEndsAt),
             endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? one.paidThrough : one.endedAt),
-            actions: actionsOf(one, settings, service, at),
+            actions: actionsOf(one, settings, service, at, dues.has(one.id)),
           })),
         },
       });
@@ -350,8 +354,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (found === null) return reply;
       const answer = await run({ request, ok, person, ...found, body: parsed });
       if (!answer.ok) return refuse(reply, answer);
+      // A period now due (an upgrade's difference): its pay page.
+      let url = answer.url ?? null;
+      if (answer.pay !== undefined) url = await deps.payPeriod(ok.key.connectionId, ok.key.managedBy!, answer.pay.periodsTable, answer.pay.periodKey, request.headers['x-adminium-framed'] === '1');
+      if (answer.pay !== undefined && url === null && path.endsWith('/pay')) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
       await deps.auditWrite(request, ok, `membership.${path.split('/').pop()!}`, { membership: found.membership.id });
-      return reply.send({ data: { done: true, url: answer.url ?? null } });
+      return reply.send({ data: { done: true, url } });
     });
   }
 
@@ -359,6 +367,18 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return (await plansOf(request, ok, entry))?.find((one) => one.key === key) ?? null;
   }
 
+  /** The oldest period of a membership still due, to be paid by its pay link. */
+  async function duePeriodOf(membershipId: string): Promise<{ periodKey: string } | null> {
+    const due = (await repo.periodsOf(membershipId)).find((period) => period.state === 'due' && period.kind !== 'fee' && period.periodKey !== null);
+    return due === undefined ? null : { periodKey: due.periodKey! };
+  }
+
+  action('/public/memberships/pay', membershipActionBody, async ({ membership, entry }) => {
+    if (membership.way !== 'link' || membership.status === 'ended') return { ok: false, code: 'NOT_NOW', message: 'Nothing is due on this membership.' };
+    const due = await duePeriodOf(membership.id);
+    if (due === null) return { ok: false, code: 'NOT_NOW', message: 'Nothing is due on this membership.' };
+    return { ok: true, pay: { periodsTable: entry.periods.table, periodKey: due.periodKey } };
+  });
   action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
     return cancelAtEnd(deps.signup, entry, membership, cancelTakesAt(membership, plan, addInterval));

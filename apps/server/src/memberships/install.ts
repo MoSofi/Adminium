@@ -195,3 +195,10 @@ export async function liveMembershipsRefusal(meta: MetaDb, connectionId: string 
   if (live === 0) return null;
   return new ConflictError(`${String(live)} memberships of this app are live. End them first: an app is not removed from under its members.`, 'MEMBERSHIPS_LIVE', { live });
 }
+
+/** A payment add-on's removal refused while memberships are paid through it: their subscriptions would run on unseen. */
+export async function liveProviderRefusal(meta: MetaDb, addOnKey: string): Promise<ConflictError | null> {
+  const live = await membershipsRepo(meta).countLiveByProvider(addOnKey);
+  if (live === 0) return null;
+  return new ConflictError(`${String(live)} memberships are paid through this service. End every membership at the end of its period first, in Payments › Memberships.`, 'MEMBERSHIPS_LIVE', { live });
+}

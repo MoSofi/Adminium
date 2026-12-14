@@ -10,6 +10,7 @@ import type { PaymentMode } from '@adminium/add-on-contracts';
 import { paymentSettingsRepo } from '@adminium/meta';
 
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
+import type { TrialPolicy } from '../trial/policy.js';
 import { paymentAddOnKeys, readyInMode, type ReadyDeps } from '../payments/ready.js';
 import { emptyServiceState, serviceDocName, serviceStateSchema } from '../payments/services.js';
 
@@ -17,10 +18,13 @@ export interface MembershipServiceDeps extends ReadyDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   /** Whether this install offers the demo payment service. */
   demo: boolean;
+  /** The operator's switches: with payment services off (a hosted trial), no membership is paid online. */
+  policy?: Pick<TrialPolicy, 'allows'>;
 }
 
 /** The service a membership of this mode is paid through, or null. */
 export async function membershipServiceIn(deps: MembershipServiceDeps, mode: PaymentMode): Promise<string | null> {
+  if (deps.policy !== undefined && !deps.policy.allows('paymentProviders').allowed) return null;
   const docs = paymentSettingsRepo(deps.meta);
   const keys =
     mode === 'live'

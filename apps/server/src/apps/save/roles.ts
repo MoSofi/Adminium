@@ -236,6 +236,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give('legal:@:edit');
         continue;
       }
+      // And who may act on the install's members.
+      if (row.resourceRef.startsWith('memberships-manage/')) {
+        give('memberships:@:manage');
+        continue;
+      }
       // And what they may do with the app's own text conversations.
       const texts = /^texts-(read|reply)\//.exec(row.resourceRef);
       if (texts !== null) {

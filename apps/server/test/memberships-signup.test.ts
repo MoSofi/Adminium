@@ -184,6 +184,10 @@ for (const engine of META_ENGINES) {
       const [period] = await repo().periodsOf(started.membershipId);
       expect(period).toMatchObject({ kind: 'period', state: 'due', amount: '30.00', periodKey: started.periodKey });
       expect(app.rows.get('membership_periods')).toEqual([expect.objectContaining({ id: Number(started.periodKey), state: 'due', amount: '30.00', due: '30.00' })]);
+      // A joining fee goes with the first charge.
+      const fee = await startMembership(deps(), request({ way: 'link', customerKey: '2', plan: plan({ joiningFee: '10.00' }) }));
+      if (!fee.ok || fee.next !== 'pay') throw new Error(JSON.stringify(fee));
+      expect((await repo().periodsOf(fee.membershipId))[0]).toMatchObject({ kind: 'period', amount: '40.00' });
     });
 
     it('refuses while the service cannot be reached, and lets the slot go', async () => {

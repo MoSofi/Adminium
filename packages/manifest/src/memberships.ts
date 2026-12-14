@@ -78,6 +78,10 @@ export const membershipMemberSchema = z
     paidThrough: refSchema,
     renewsAt: refSchema,
     trialEndsAt: refSchema.nullable().optional(),
+    /** When a pause booked by staff starts (the paid-through date), for the app's mail to tell it. */
+    pausesAt: refSchema.nullable().optional(),
+    /** When the plan's new price is charged (at least 30 days after it was moved), for the app's mail to tell it. */
+    priceMovesAt: refSchema.nullable().optional(),
     way: refSchema,
     legal: z.object({ version: refSchema, acceptedAt: refSchema, earlyStart: refSchema }).strict().optional(),
   })
@@ -132,6 +136,8 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
     member.paidThrough,
     member.renewsAt,
     member.trialEndsAt,
+    member.pausesAt,
+    member.priceMovesAt,
     member.way,
     member.legal?.version,
     member.legal?.acceptedAt,
@@ -266,6 +272,8 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     column(members, member.paidThrough, 'day', 'member', 'paidThrough');
     column(members, member.renewsAt, 'moment', 'member', 'renewsAt');
     column(members, member.trialEndsAt, 'moment', 'member', 'trialEndsAt');
+    column(members, member.pausesAt, 'moment', 'member', 'pausesAt');
+    column(members, member.priceMovesAt, 'moment', 'member', 'priceMovesAt');
     column(members, member.way, 'choice', 'member', 'way');
     values(members, member.way, [['provider', 'provider'], ['link', 'link'], ['trial', 'trial']], 'member', 'way');
     if (member.legal !== undefined) {

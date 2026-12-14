@@ -41,6 +41,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from './events.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
+import { quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
@@ -128,13 +129,13 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
     if (period.chargeRef === null) {
       // Paid outside the service, or from a credit balance: paid time, no payment to record.
       await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount }, at);
-      return { look: 'noMoney', paidNow: period.kind === 'period' };
+      return { look: 'noMoney', paidNow: period.kind !== 'fee' };
     }
-    if (period.kind === 'period' && !sameAmount(period.amount, multiplied(membership.priceAmount, membership.quantity))) look = 'amount';
+    if (period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity))) look = 'amount';
     const attemptId = await paidAttempt(deps, entry.periods.table, membership, kept, period, at);
     await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId }, at);
     await enqueueRecord(deps.enqueue, attemptId);
-    return { look, paidNow: period.kind === 'period' };
+    return { look, paidNow: period.kind !== 'fee' };
   }
   if (want === 'void' && (kept.state === 'due' || kept.state === 'failed')) {
     await repo.movePeriod(kept.id, [kept.state], { state: 'void' }, at);
@@ -149,14 +150,6 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
   return { look };
 }
 
-function multiplied(amount: string, quantity: number): string {
-  if (quantity === 1) return amount;
-  const [whole = '0', fraction = ''] = amount.split('.');
-  const scale = fraction.length;
-  const minor = BigInt(whole + fraction) * BigInt(quantity);
-  const text = minor.toString().padStart(scale + 1, '0');
-  return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
-}
 
 /** The payment attempt a charged period is, made once (by the period's slot) and moved to succeeded. */
 async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: Membership, kept: MembershipPeriod, period: SubscriptionPeriod, at: number): Promise<string> {
@@ -262,9 +255,11 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
         continue;
       }
       // A period of the next plan's amount, paid now: the change has taken.
-      const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, multiplied(next.amount, membership.quantity));
+      const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, quantityTimes(next.amount, membership.quantity));
       const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now());
       if (asNext && written.paidNow === true) nextPaid = true;
+      // An upgrade at once: its difference paid, the new plan is in force now.
+      if (next !== null && period.kind === 'difference' && written.paidNow === true) nextPaid = true;
       look ??= written.look;
       count++;
     }
