@@ -1,5 +1,16 @@
 # @adminium/app-kit
 
+## 0.4.0-rc.7
+
+### Patch Changes
+
+- 50bbbc1: `@adminiumjs/app-kit/testing` gives a contract harness its ports through `fetchablePorts(base, count)`, which refuses a
+  range that holds a port Node's `fetch` will not reach (the Fetch standard's bad ports, such as 5060 and 5061), naming
+  it, so a contract fails at once instead of waiting out its deadline. `FETCH_BAD_PORTS` and `isFetchBadPort` are
+  exported too.
+- cc48fe1: The shared tests that load the engine or run the validator many times ask vitest for 30 seconds (`SLOW_TEST_MS`), so a
+  loaded machine no longer fails a sound app on vitest's five-second default. `TestApi` takes vitest's timeout argument.
+
 ## 0.4.0-rc.6
 
 ### Patch Changes

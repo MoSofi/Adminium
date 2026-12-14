@@ -67,6 +67,17 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.7',
+    date: '2026-12-14',
+    title: 'Connecting an add-on asks about public access',
+    summary:
+      'An add-on connected from an app\u2019s page now offers to open its public entries for that app, so an updated app\u2019s public pages get what they read.',
+    changes: [
+      { tag: 'Fixed', text: 'Connecting an add-on from an app\u2019s page asks \u201cAllow public access?\u201d for what it left off the app\u2019s public key, as Studio does when an add-on is switched back on. An updated shop or order page now shows its published reviews once Forms & surveys is connected.' },
+      { tag: 'Improved', text: 'The app kit\u2019s test helpers never hand a test server a port that Node refuses to fetch, and its slow shared tests get 30 seconds on a busy machine.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.6',
     date: '2026-12-14',
     title: 'A shared kit for building apps',

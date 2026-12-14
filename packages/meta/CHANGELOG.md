@@ -1,5 +1,9 @@
 # @adminium/meta
 
+## 0.4.0-rc.7
+
+No changes in this release.
+
 ## 0.4.0-rc.6
 
 No changes in this release.

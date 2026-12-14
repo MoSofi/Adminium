@@ -1,5 +1,20 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.7
+
+### Patch Changes
+
+- b58c638: Connecting an add-on from an app's page now asks "Allow public access?" for the add-on's public entries the connect left off the app's key, as switching it back on in Studio does. An add-on another app brought, connected after this app's update, no longer leaves the app's public pages without what they read, such as published reviews.
+- @adminium/add-on-contracts@0.4.0-rc.7
+  - @adminium/charts@0.4.0-rc.7
+  - @adminium/engine@0.4.0-rc.7
+  - @adminium/i18n@0.4.0-rc.7
+  - @adminium/legal-kit@0.4.0-rc.7
+  - @adminium/site@0.4.0-rc.7
+  - @adminium/tokens@0.4.0-rc.7
+  - @adminium/ui@0.4.0-rc.7
+  - @adminium/widgets@0.4.0-rc.7
+
 ## 0.4.0-rc.6
 
 ### Patch Changes
