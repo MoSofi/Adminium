@@ -52,18 +52,6 @@
     "lint": "eslint src",
     "test": "vitest run --coverage"
   },
-  "peerDependencies": {
-    "vite": ">=5.0.0 <8",
-    "vitest": ">=2.1.9 <4"
-  },
-  "peerDependenciesMeta": {
-    "vite": {
-      "optional": true
-    },
-    "vitest": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@adminium/config": "workspace:*",
     "@types/node": "22.20.7",
@@ -78,5 +66,7 @@
     "LICENSE",
     "README.md"
   ],
-  "sideEffects": false
+  "sideEffects": [
+    "./dist/testing/engine-release.js"
+  ]
 }
