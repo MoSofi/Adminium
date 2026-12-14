@@ -324,7 +324,7 @@ export async function installAddOn(input: {
   planChecksum?: string;
   /** The person ticked "Allow public access". */
   publicAccess?: boolean;
-}): Promise<{ addOn: AddOnDto; plan: InstallPlan }> {
+}): Promise<{ addOn: AddOnDto; plan: InstallPlan; publicAccessByApp?: Record<string, SettledAccess> }> {
   return api.post('/api/v1/add-ons', input);
 }
 

@@ -30,6 +30,7 @@ import {
   getAddOnJob,
   installAddOn,
   type InstallPlan,
+  type SettledAccess,
 } from '../add-ons/addOnsApi.js';
 import { PlanSummary } from '../add-ons/PlanSummary.js';
 import { appSettingsKey, type AppAddOnRow } from './appsApi.js';
@@ -39,6 +40,11 @@ import { NeedPill, featureWords, needsVersion, sourceWords, unavailableSourceWor
 const CARD = 'rounded-[14px] border border-border bg-surface px-[19px] py-[18px] shadow-sm';
 const ROW_BUTTON = 'h-auto gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold leading-[normal] whitespace-nowrap';
 
+/** The add-on's public entries a connect left off the app's key, to ask about rather than leave silently closed. */
+function leftOff(settled: SettledAccess | undefined): string[] {
+  return settled?.skipped.map((entry) => entry.ref).filter((ref) => ref !== '*') ?? [];
+}
+
 export function AppAddOnsCard({ appKey, appName, rows }: { appKey: string; appName: string; rows: readonly AppAddOnRow[] }) {
   const queryClient = useQueryClient();
   const installId = useInstallId();
@@ -46,6 +52,7 @@ export function AppAddOnsCard({ appKey, appName, rows }: { appKey: string; appNa
   const [consent, setConsent] = useState<{ row: AppAddOnRow; plan: InstallPlan } | null>(null);
   const [progress, setProgress] = useState<{ key: string; pct: number } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [askPublic, setAskPublic] = useState<{ row: AppAddOnRow; refs: string[] } | null>(null);
 
   const refresh = async (): Promise<void> => {
     await Promise.all([
@@ -82,22 +89,40 @@ export function AppAddOnsCard({ appKey, appName, rows }: { appKey: string; appNa
 
   const install = useMutation({
     mutationFn: (row: AppAddOnRow) => installAddOn({ key: row.key, version: row.offeredVersion ?? '', attachTo: [appKey] }),
-    onSuccess: async (_, row) => {
+    onSuccess: async (result, row) => {
       setConsent(null);
       setDone(t('studio:appAddOns.card.installed', '{addOn} installed and connected to {app}', { addOn: row.name, app: appName }));
+      const refs = leftOff(result.publicAccessByApp?.[appKey]);
+      if (refs.length > 0) setAskPublic({ row, refs });
       await refresh();
     },
   });
 
+  /*
+   * CONNECTING ASKS ABOUT PUBLIC ACCESS, as switching it back on in Studio
+   * does. An add-on another app brought is connected here after this app's
+   * update, so the public entries the update listed were never put on this
+   * app's key; leaving them off silently hides what the app shows the public.
+   */
   const connect = useMutation({
     mutationFn: (row: AppAddOnRow) => attachAddOn(row.key, appKey),
-    onSuccess: async (_, row) => {
+    onSuccess: async (result, row) => {
       setDone(t('studio:appAddOns.card.connected', '{addOn} connected to {app}', { addOn: row.name, app: appName }));
+      const refs = leftOff(result.publicAccess);
+      if (refs.length > 0) setAskPublic({ row, refs });
       await refresh();
     },
   });
 
-  const busy = prepare.isPending || install.isPending || connect.isPending;
+  const allowPublic = useMutation({
+    mutationFn: (row: AppAddOnRow) => attachAddOn(row.key, appKey, true),
+    onSuccess: async () => {
+      setAskPublic(null);
+      await refresh();
+    },
+  });
+
+  const busy = prepare.isPending || install.isPending || connect.isPending || allowPublic.isPending;
   const failure = prepare.error ?? connect.error;
 
   return (
@@ -165,6 +190,36 @@ export function AppAddOnsCard({ appKey, appName, rows }: { appKey: string; appNa
             >
               {install.isPending ? <Spinner size="sm" /> : <Download aria-hidden className="size-3.5" />}
               {t('studio:addOns.consent.confirm', 'Install')}
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+      {askPublic === null ? null : (
+        <Modal open onOpenChange={(next) => !next && !allowPublic.isPending && setAskPublic(null)}>
+          <ModalHeader icon={<ShieldCheck />} closeLabel={t('studio:addOns.confirm.close', 'Close')} title={t('studio:addOns.public.askTitle', 'Allow public access?')} />
+          <ModalBody>
+            <div className="flex flex-col gap-3">
+              <p data-part="add-on-public-ask">
+                {t('studio:addOns.public.askBody', '{name} is on for {app}, and nothing of it is open to the public yet. Allowing it puts these on the public key of {app}: {refs}.', {
+                  name: askPublic.row.name,
+                  app: appName,
+                  refs: askPublic.refs.join(', '),
+                })}
+              </p>
+              {allowPublic.error === null ? null : (
+                <p role="alert" className="text-[12.5px] text-danger">
+                  {allowPublic.error.message}
+                </p>
+              )}
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="ghost" disabled={allowPublic.isPending} onClick={() => setAskPublic(null)}>
+              {t('studio:addOns.public.askLater', 'Not now')}
+            </Button>
+            <Button variant="primary" disabled={allowPublic.isPending} onClick={() => allowPublic.mutate(askPublic.row)}>
+              {allowPublic.isPending ? <Spinner size="sm" /> : null}
+              {t('studio:addOns.public.askConfirm', 'Allow')}
             </Button>
           </ModalFooter>
         </Modal>

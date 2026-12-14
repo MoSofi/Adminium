@@ -59,10 +59,13 @@ let calls: { method: string; url: string; body?: unknown }[];
 let addOns: Record<string, unknown>[];
 let jobPolls: number;
 let managesApps: boolean;
+/** The public entries a connect without `publicAccess` leaves off the app's key. */
+let attachSkipped: string[];
 
 beforeEach(async () => {
   await installTestI18n();
   calls = [];
+  attachSkipped = [];
   jobPolls = 0;
   managesApps = true;
   addOns = [
@@ -159,7 +162,16 @@ beforeEach(async () => {
         addOns = addOns.map((one) => (one['key'] === 'holiday-calendars' ? { ...one, state: 'attached', installedVersion: '1.1.0', enabled: true } : one));
         return Promise.resolve(jsonResponse(200, { addOn: {}, plan: {} }));
       }
-      if (url === '/api/v1/add-ons/invoices/attachments') return Promise.resolve(jsonResponse(200, { addOn: {}, change: 'attached' }));
+      if (url === '/api/v1/add-ons/invoices/attachments') {
+        const allowed = (body as { publicAccess?: boolean } | undefined)?.publicAccess === true;
+        const publicAccess =
+          attachSkipped.length === 0
+            ? undefined
+            : allowed
+              ? { granted: attachSkipped, withdrawn: [], skipped: [] }
+              : { granted: [], withdrawn: [], skipped: attachSkipped.map((ref) => ({ ref, reason: 'Not given: publicAccess was not set.' })) };
+        return Promise.resolve(jsonResponse(200, { addOn: {}, change: allowed ? null : 'attached', ...(publicAccess === undefined ? {} : { publicAccess }) }));
+      }
       if (url.startsWith('/api/v1/connections')) return Promise.resolve(jsonResponse(200, { connections: [] }));
       if (url === '/api/v1/apps/pos/uninstall-plan') {
         return Promise.resolve(
@@ -248,6 +260,40 @@ describe('an app’s Add-ons card', () => {
     await userEvent.setup().click(within(invoices).getByRole('button', { name: 'Connect' }));
     await screen.findByText('Invoices & Receipts connected to Point of Sale');
     expect(calls.find((call) => call.url === '/api/v1/add-ons/invoices/attachments')?.body).toEqual({ app: 'pos' });
+  });
+
+  it('asks to allow the public entries a connect left off the app’s key, and puts them on when allowed', async () => {
+    attachSkipped = ['forms_reviews', 'forms_review_totals'];
+    addOns = [row({ key: 'invoices', name: 'Invoices & Receipts', need: 'feature', features: [RECEIPTS], state: 'installed', enabled: false, action: 'attach' })];
+    await renderAt('/studio/apps/pos');
+    await screen.findByTestId('app-add-ons');
+    const user = userEvent.setup();
+    await user.click(within(rowOf('invoices')).getByRole('button', { name: 'Connect' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Allow public access?')).toBeTruthy();
+    expect(dialog.querySelector('[data-part="add-on-public-ask"]')?.textContent).toContain('forms_reviews, forms_review_totals');
+    await user.click(within(dialog).getByRole('button', { name: 'Allow' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const posts = calls.filter((call) => call.url === '/api/v1/add-ons/invoices/attachments').map((call) => call.body);
+    expect(posts).toEqual([{ app: 'pos' }, { app: 'pos', publicAccess: true }]);
+  });
+
+  it('asks nothing when a connect left nothing off, and Not now keeps the key as it is', async () => {
+    addOns = [row({ key: 'invoices', name: 'Invoices & Receipts', need: 'feature', features: [RECEIPTS], state: 'installed', enabled: false, action: 'attach' })];
+    await renderAt('/studio/apps/pos');
+    await screen.findByTestId('app-add-ons');
+    const user = userEvent.setup();
+    await user.click(within(rowOf('invoices')).getByRole('button', { name: 'Connect' }));
+    await screen.findByText('Invoices & Receipts connected to Point of Sale');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    attachSkipped = ['forms_reviews'];
+    addOns = [row({ key: 'invoices', name: 'Invoices & Receipts', need: 'feature', features: [RECEIPTS], state: 'installed', enabled: false, action: 'attach' })];
+    await user.click(within(rowOf('invoices')).getByRole('button', { name: 'Connect' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.filter((call) => call.url === '/api/v1/add-ons/invoices/attachments' && (call.body as { publicAccess?: boolean }).publicAccess === true)).toHaveLength(0);
   });
 
   it('says how to add one this Adminium cannot have, and that one installed is too old', async () => {
