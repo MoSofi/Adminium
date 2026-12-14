@@ -205,9 +205,20 @@ interface SchemaReply {
   };
 }
 
-/** A path on this origin: one `/`, never `//` or `/\` (which a browser reads as another host). */
+/**
+ * A path on this origin. It starts with one `/`, holds no control character
+ * (a browser drops tabs and line breaks before it reads a URL, so `/\t/x.example`
+ * would become `//x.example`), and resolves to the page's own host: never `//`
+ * or `/\`, which a browser reads as another host.
+ */
 export function isSameOriginPath(path: string): boolean {
-  return path.startsWith('/') && path[1] !== '/' && path[1] !== '\\';
+  // eslint-disable-next-line no-control-regex
+  if (!path.startsWith('/') || /[\u0000-\u001f\u007f]/.test(path)) return false;
+  try {
+    return new URL(path, 'http://same-origin.invalid').host === 'same-origin.invalid';
+  } catch {
+    return false;
+  }
 }
 
 export class SessionPortError extends Error {

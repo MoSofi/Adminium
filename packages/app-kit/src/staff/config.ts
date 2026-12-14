@@ -377,8 +377,12 @@ export interface LoadStaffConfigOptions<Extra extends object> extends Omit<Parse
    * base itself. Asked as it is unless `pathname` is given.
    */
   base: string;
-  /** The page's path: when given, the config is asked at `configBase(base, pathname)`. */
-  pathname?: string;
+  /**
+   * The page's path (`location.pathname`): the config is asked at
+   * `configBase(base, pathname)`, so a later install reads its own config, not
+   * the first one's. `null` asks at `base` exactly (a test that names the base).
+   */
+  pathname: string | null;
   /** The sender; the global `fetch` when not given. */
   fetch?: typeof fetch;
 }
@@ -388,7 +392,7 @@ export async function loadStaffConfig<Extra extends object = Record<never, never
   options: LoadStaffConfigOptions<Extra>,
 ): Promise<(StaffConfig & Extra) | null> {
   if (!options.hosted) return null;
-  const base = options.pathname === undefined ? options.base : configBase(options.base, options.pathname);
+  const base = options.pathname === null ? options.base : configBase(options.base, options.pathname);
   const doc = await fetchSurfaceDocument(base, options.fetch);
   if (doc === null) return null;
   try {

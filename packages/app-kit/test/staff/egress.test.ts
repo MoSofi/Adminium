@@ -31,7 +31,8 @@ describe('the staff module, read as text', () => {
   it('names no remote address, reads no build-time value and takes no date from the clock', () => {
     for (const { file, text } of sources) {
       const body = code(text);
-      expect(body, file).not.toMatch(/https?:\/\//);
+      // `same-origin.invalid` is the base the path check resolves against; `.invalid` never resolves (RFC 2606).
+      expect(body.replaceAll('http://same-origin.invalid', ''), file).not.toMatch(/https?:\/\//);
       expect(body, file).not.toMatch(/import\.meta/);
       expect(body, file).not.toMatch(/new Date\(|Date\.now\(/);
       expect(body, file).not.toMatch(/\bwindow\.|\blocation\.|\bdocument\./);

@@ -501,6 +501,11 @@ describe("only this origin", () => {
     expect(calls).toEqual([]);
     expect(isSameOriginPath("/api/v1/data")).toBe(true);
     expect(isSameOriginPath("/")).toBe(true);
+    expect(isSameOriginPath("/files/a%2F%2Fb")).toBe(true);
+    // A browser drops tabs and line breaks before it reads a URL: each of these is another host.
+    for (const path of ["//evil.example/x", "/\\evil.example/x", "/\t/evil.example/x", "/\n/evil.example/x", "/\r/evil.example/x", "/a\u0000b", "https://evil.example/", "api/v1"]) {
+      expect(isSameOriginPath(path), JSON.stringify(path)).toBe(false);
+    }
   });
 });
 

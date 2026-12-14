@@ -48,6 +48,9 @@ const BROWSER = BROWSER_ROOTS.filter((root) => existsSync(join(SRC, root)))
 /** URL namespaces, which are identifiers an SVG or XML document carries and nothing fetches. */
 const NAMESPACE_ORIGINS = ['http://www.w3.org', 'https://www.w3.org'];
 
+/** The base the same-origin check resolves a path against: `.invalid` never resolves (RFC 2606). */
+const NEVER_FETCHED = ['http://same-origin.invalid'];
+
 /** Every absolute or protocol-relative address in a text whose origin is not a namespace. */
 function addressesIn(text: string): string[] {
   const out: string[] = [];
@@ -56,7 +59,7 @@ function addressesIn(text: string): string[] {
     const host = match.slice(scheme.length + 2).split(/[/?#]/)[0] ?? '';
     // `a // b` is not an address: one has a dot or an interpolation in its host.
     if (host === '' || !/[.]|\$\{/.test(host)) continue;
-    if (NAMESPACE_ORIGINS.includes(`${scheme}//${host}`)) continue;
+    if (NAMESPACE_ORIGINS.includes(`${scheme}//${host}`) || NEVER_FETCHED.includes(`${scheme}//${host}`)) continue;
     out.push(match);
   }
   return out;

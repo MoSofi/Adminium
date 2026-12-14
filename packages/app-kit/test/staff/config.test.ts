@@ -34,7 +34,7 @@ const byPath = (docs: Record<string, unknown>) =>
       : new Response(JSON.stringify(doc), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as unknown as typeof fetch;
 
-const POS = { hosted: true, base: '/apps/pos/staff/' } as const;
+const POS = { hosted: true, base: '/apps/pos/staff/', pathname: '/apps/pos/staff/' } as const;
 
 describe('configBase', () => {
   const BAKED = '/apps/clients/staff/';
@@ -180,7 +180,7 @@ describe('loadStaffConfig', () => {
 
   it('is null outside a hosted staff build, without asking', async () => {
     const fetch = ok({});
-    expect(await loadStaffConfig({ hosted: false, base: '/apps/pos/staff/', fetch })).toBeNull();
+    expect(await loadStaffConfig({ hosted: false, base: '/apps/pos/staff/', pathname: null, fetch })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe('loadStaffConfig', () => {
     const fetch = byPath({ '/apps/pos/kiln/staff/surface-config.json': { installId: 'inst-2' }, '/surface-config.json': { installId: 'mapped' } });
     expect((await loadStaffConfig({ ...POS, pathname: '/apps/pos/kiln/staff/orders', fetch }))?.installId).toBe('inst-2');
     expect((await loadStaffConfig({ ...POS, pathname: '/orders', fetch }))?.installId).toBe('mapped');
-    expect((await loadStaffConfig({ hosted: true, base: '/apps/pos/kiln/staff/', fetch }))?.installId).toBe('inst-2');
+    expect((await loadStaffConfig({ hosted: true, base: '/apps/pos/kiln/staff/', pathname: null, fetch }))?.installId).toBe('inst-2');
   });
 
   it('asks the global fetch when given none', async () => {
@@ -302,7 +302,7 @@ describe('fetchSurfaceDocument', () => {
     const fetch = ok({ connectionId: 'stolen' });
     for (const base of ['https://elsewhere.example/', '//elsewhere.example/', '/\\elsewhere.example/', 'apps/x/staff/']) {
       expect(await fetchSurfaceDocument(base, fetch), base).toBeNull();
-      expect(await loadStaffConfig({ hosted: true, base, fetch }), base).toBeNull();
+      expect(await loadStaffConfig({ hosted: true, base, pathname: null, fetch }), base).toBeNull();
     }
     expect(fetch).not.toHaveBeenCalled();
   });
