@@ -49,6 +49,14 @@ const TLS_CODES = new Set([
   'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
   'HOSTNAME_MISMATCH',
 ]);
+/**
+ * The server asked for a `caching_sha2_password` (or `sha256_password`) full
+ * exchange, and the driver will not fetch the server's RSA key over a plain
+ * connection to send the password with (mysql2 ≥ 3.26). The server has judged
+ * nothing yet: a right password with the server's cache cold fails the same
+ * way as a stranger, so this is never told as a refused login. TLS is the cure.
+ */
+const KEY_OVER_PLAIN = 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED';
 
 const HINTS: Partial<Record<AdapterErrorCode, string>> = {
   AUTH: 'check the username, password, and database name in the connection string',
@@ -81,6 +89,7 @@ export function toAdapterError(error: unknown, context: string): AdapterError {
   else if (DRIFT_CODES.has(code)) mapped = 'SCHEMA_DRIFT';
   else if (NETWORK_ERRNOS.has(code)) mapped = 'HOST_UNREACHABLE';
   else if (
+    code === KEY_OVER_PLAIN ||
     TLS_CODES.has(code) ||
     code.startsWith('ERR_TLS') ||
     /\b(ssl|tls|certificate)\b/i.test(message)
@@ -92,7 +101,7 @@ export function toAdapterError(error: unknown, context: string): AdapterError {
     detail: code.length > 0 ? `${code}: ${message}` : message,
     cause: error,
   };
-  const hint = HINTS[mapped];
+  const hint = code === KEY_OVER_PLAIN ? 'the server signs this user in only over TLS: add ssl to the connection string' : HINTS[mapped];
   if (hint !== undefined) options.hint = hint;
   return new AdapterError(mapped, `${context}: ${message}`, options);
 }

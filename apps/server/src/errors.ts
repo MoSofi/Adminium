@@ -14,6 +14,8 @@ export type ErrorCode =
   | 'DESK_DOOR_ONLY'
   /** Making a ticket from a chat, or adding a chat to one, by someone who is not an active agent of the desk. */
   | 'DESK_NOT_AGENT'
+  /** A customer's rating of a request not done, or one already rated: the public door tells the reason. */
+  | 'DESK_RATING_REFUSED'
   | 'VALIDATION_FAILED'
   | 'UNAUTHENTICATED'
   | 'SESSION_EXPIRED'
