@@ -68,7 +68,7 @@ the passport", "de-DE": "Wie im Pass" }` (1 to 16 language tags, 200 characters 
 sees their own language, else the same language of another country, else `en-US`. A field may be
 shown only while another field of the form holds one of some values: `"showWhen": { "field":
 "delivery", "in": ["courier"] }` (1 to 20 values). The other field is one of the same form, and a
-field shown only sometimes is never `required`. Both need Adminium 0.4.0-rc.4; a plain-text `help`
+field shown only sometimes is never `required`. Both need Adminium 0.4.0-rc.5; a plain-text `help`
 is read by every release.
 
 A form's chips field (`"control": "reference-chips"`) may name the table it picks from or the

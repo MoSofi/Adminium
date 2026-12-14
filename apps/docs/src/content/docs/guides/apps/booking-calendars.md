@@ -103,7 +103,7 @@ headers, and its template may print `{{stopLink}}`. The link leads to the same p
 mail's does, and records the person's "no" for that purpose.
 
 When the stop link cannot be made (it needs this server's public `https` address), such a mail is
-not sent, from Adminium 0.4.0-rc.4: the outbox shows it as not sent, "not reachable". A mail with no
+not sent, from Adminium 0.4.0-rc.5: the outbox shows it as not sent, "not reachable". A mail with no
 way to say no is not sent at all.
 
 A public box can record the same "no":

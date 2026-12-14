@@ -19,7 +19,7 @@ import { LEGS, installInvoicing, invoicingManifest, writerFor, type InvoicingHar
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.4' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.5' }));
 
 const PROVED: ColumnStamp = { column: 'customer_proved', set: { proved: 'customer_id' }, on: 'create', logicalType: 'boolean' };
 
@@ -85,7 +85,7 @@ function shop(): Record<string, unknown> {
   ]);
   return {
     ...m,
-    compatibility: { minAdminiumVersion: '0.4.0-rc.4' },
+    compatibility: { minAdminiumVersion: '0.4.0-rc.5' },
     publicAccess: [
       { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
       { table: 'orders', methods: ['GET', 'POST'], level: 'verified', select: ['id', 'note', 'customer_proved'], writable: ['note'], claimedBy: { table: 'customers', column: 'customer_id' }, humanCheck: true },

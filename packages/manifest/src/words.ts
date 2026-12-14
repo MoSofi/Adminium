@@ -51,7 +51,7 @@ export const CONSENT_CONFIRM_FLOOR = '0.3.83';
  * a row's person was signed in when it was made (`stamp.set.proved`), and a form field's help in each language
  * and its condition. The release round sets the real version here, in this one edit.
  */
-export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.4';
+export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.5';
 
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [

@@ -29,7 +29,7 @@ import { REVIEWS_KIT, REVIEWS_TABLE, reviewedShopManifest, reviewsKitManifest, T
 import { LEGS } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.4' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.5' }));
 
 /** Every keeper the composed servers make: a clock a test may hold still, and its stamp reads counted. */
 const keepers = vi.hoisted(() => ({ heldAt: null as number | null, stampReads: 0 }));
@@ -55,7 +55,7 @@ type Doc = Record<string, unknown>;
 /** The shop with its two review settings, and each order's "you may show my review" and name choice. */
 function moderatedShop(): Doc {
   const m = structuredClone(reviewedShopManifest('shop')) as Doc & { requiredSchema: { tables: Doc[] }; compatibility: Doc };
-  m.compatibility['minAdminiumVersion'] = '0.4.0-rc.4';
+  m.compatibility['minAdminiumVersion'] = '0.4.0-rc.5';
   m.requiredSchema.tables.push({ ref: 'settings', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'reviews_publish', type: 'enum', enum: ['check', 'hold', 'open'], default: 'check' }, { ref: 'reviews_public', type: 'bool', default: true }] });
   const orders = m.requiredSchema.tables.find((table) => table['ref'] === 'orders')!;
   (orders['columns'] as Doc[]).push({ ref: 'may_show', type: 'bool', nullable: true }, { ref: 'show_as', type: 'enum', enum: ['name', 'anonymous'], default: 'name' });

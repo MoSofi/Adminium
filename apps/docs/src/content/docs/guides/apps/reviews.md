@@ -38,7 +38,7 @@ The app puts a `review` word on the table of the rows reviewed:
 | `proved` | Optional: the yes/no along links that says the person proved who they are when the row was made (a guest's typed address proves nothing). With it, the row's own link may review only a proved row, and is never told the name of an unproved one's person; a person signed in on their own row always may. Needs Adminium 0.3.70. |
 | `shownName` | How the name is shown: `first` and `last`, or `full`. |
 | `stamp` | A nullable moment Adminium sets when the review is taken. No entry writes it. |
-| `publish` | Optional: how reviews go out, from the app's settings. Needs Adminium 0.4.0-rc.4. See below. |
+| `publish` | Optional: how reviews go out, from the app's settings. Needs Adminium 0.4.0-rc.5. See below. |
 
 Only an app's own table takes the word, and the table has one key column.
 

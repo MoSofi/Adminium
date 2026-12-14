@@ -133,8 +133,8 @@ message telling the operator to uninstall the old version first. That is better 
 that fails half-way.
 
 Versions are compared as semver orders them: a release candidate comes before its release, and
-`rc.4` before `rc.5`. So `"minAdminiumVersion": "0.4.0-rc.4"` is met by `0.4.0-rc.4`, `0.4.0-rc.5`
-and `0.4.0`, and refused by `0.4.0-rc.3` (from Adminium 0.4.0-rc.4; an older server ignores the
+`rc.5` before `rc.6`. So `"minAdminiumVersion": "0.4.0-rc.5"` is met by `0.4.0-rc.5`, `0.4.0-rc.6`
+and `0.4.0`, and refused by `0.4.0-rc.4` (from Adminium 0.4.0-rc.5; an older server ignores the
 tail and reads it as `0.4.0`). A range's upper bound that is a release (`<0.4.0`, `^0.3.0`) keeps
 out that release's candidates too.
 
@@ -1308,7 +1308,7 @@ What a stamp writes:
 | `{ "hashOf": { "columns", "children"?, "linked"? } }` | A fingerprint: SHA-256 over the named columns, child rows and linked rows, in a canonical form anyone can recompute. | `text` of at least 64 characters |
 | `{ "addMinutes": { "minutes" or "hours", "notAfter"? } }` | The moment so many minutes or hours from now: a hold for ten minutes, an offer open for a day. The amount is a number or a whole-number setting. `notAfter` is a [moment](#moments) it never passes (an offer ends at the doors at the latest); a missing moment caps nothing. | `timestamptz` |
 | `{ "deadline": { "days", "time", "notAfter"? } }` | `days` after today on the venue's calendar, at `time` (`"HH:MM"` or a text setting), but never later than `notAfter`: a transfer due in five days at 18:00, or three days before the show. | `timestamptz` |
-| `{ "proved": column }` | Whether the person the row names was proved: yes when a signed-in customer's own write names themselves through `column` (their own row, by the entry's claim), and when staff make the write; no for a guest's typed address, an automation or an empty `column`. A brought file stamps nothing. `column` is a link of the table to the people's table. Needs Adminium 0.4.0-rc.4. | `bool` |
+| `{ "proved": column }` | Whether the person the row names was proved: yes when a signed-in customer's own write names themselves through `column` (their own row, by the entry's claim), and when staff make the write; no for a guest's typed address, an automation or an empty `column`. A brought file stamps nothing. `column` is a link of the table to the people's table. Needs Adminium 0.4.0-rc.5. | `bool` |
 | `{ "moment": <moment> }` | A [moment](#moments) of the row or a linked row, worked out whenever the stamp fires: a stay's cancel-by, from its arrival. Read from other columns, never its own. A moment that cannot be found writes nothing. | `timestamptz` |
 | `{ "addWorkingDays": { "from", "days", "map"?, "weekdays", "cutoff"?, "closures"? } }` | A date so many working days after a moment, on the venue's calendar: a print job's ready-by. See [Working days](#working-days). | `date` |
 
@@ -2975,7 +2975,7 @@ the passport", "de-DE": "Wie im Pass" }` (1 to 16 language tags, 200 characters 
 sees their own language, else the same language of another country, else `en-US`. A field may be
 shown only while another field of the form holds one of some values: `"showWhen": { "field":
 "delivery", "in": ["courier"] }` (1 to 20 values). The other field is one of the same form, and a
-field shown only sometimes is never `required`. Both need Adminium 0.4.0-rc.4; a plain-text `help`
+field shown only sometimes is never `required`. Both need Adminium 0.4.0-rc.5; a plain-text `help`
 is read by every release.
 
 A form's chips field (`"control": "reference-chips"`) may name the table it picks from or the

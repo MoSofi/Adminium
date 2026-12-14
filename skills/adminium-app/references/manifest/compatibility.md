@@ -24,8 +24,8 @@ message telling the operator to uninstall the old version first. That is better 
 that fails half-way.
 
 Versions are compared as semver orders them: a release candidate comes before its release, and
-`rc.4` before `rc.5`. So `"minAdminiumVersion": "0.4.0-rc.4"` is met by `0.4.0-rc.4`, `0.4.0-rc.5`
-and `0.4.0`, and refused by `0.4.0-rc.3` (from Adminium 0.4.0-rc.4; an older server ignores the
+`rc.5` before `rc.6`. So `"minAdminiumVersion": "0.4.0-rc.5"` is met by `0.4.0-rc.5`, `0.4.0-rc.6`
+and `0.4.0`, and refused by `0.4.0-rc.4` (from Adminium 0.4.0-rc.5; an older server ignores the
 tail and reads it as `0.4.0`). A range's upper bound that is a release (`<0.4.0`, `^0.3.0`) keeps
 out that release's candidates too.
 
