@@ -235,16 +235,59 @@ describe('the demo bills over its own clock', () => {
     expect((await status(subscriptionRef)).currentPeriodStart).toBe(at());
   });
 
-  it('re-dates the period to end now when moving to the next renewal, so the reader keeps the real clock', async () => {
-    const { backend, member, status, at, move } = setup();
+  it('moves to the next renewal a period at a time, end to end, while the clock stays', async () => {
+    const { backend, member, status, periods, at, move } = setup();
     const { subscriptionRef } = await member();
     move(10 * DAY);
-    const before = await status(subscriptionRef);
-    await backend.renewNow(subscriptionRef);
+    const first = await status(subscriptionRef);
+    for (let renewal = 0; renewal < 3; renewal += 1) await backend.renewNow(subscriptionRef);
+    const every = await periods(subscriptionRef);
+    expect(every.map((one) => one.state)).toEqual(['paid', 'paid', 'paid', 'paid']);
+    // Each period starts where the last ended: paid-through moves a period on per renewal.
+    for (let i = 1; i < every.length; i += 1) expect(every[i]!.start).toBe(every[i - 1]!.end);
+    expect(every.map((one) => new Date(one.end).toISOString().slice(0, 10))).toEqual(['2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28']);
     const after = await status(subscriptionRef);
-    expect(after.currentPeriodStart).toBe(at());
-    expect(after.currentPeriodEnd).toBeGreaterThan(at());
-    expect(after.currentPeriodEnd).not.toBe(before.currentPeriodEnd);
+    expect(after.currentPeriodStart).toBe(every[3]!.start);
+    expect(after.currentPeriodEnd).toBe(every[3]!.end);
+    expect(after.currentPeriodStart).toBeGreaterThan(first.currentPeriodEnd! - 1);
+    // Paid now, by the real clock.
+    expect(every.slice(1).every((one) => one.paidAt === at())).toBe(true);
+    // Real time then bills from the last end, and not before.
+    move(every[3]!.end - at() - 1);
+    expect(await periods(subscriptionRef)).toHaveLength(4);
+    move(1);
+    const later = await periods(subscriptionRef);
+    expect(later).toHaveLength(5);
+    expect(later[4]!.start).toBe(every[3]!.end);
+  });
+
+  it('ends a subscription set to end at the period end when moved to the renewal, and bills nothing', async () => {
+    const { backend, provider, member, status, periods, ok, at, move } = setup();
+    const one = await member();
+    ok(await provider.cancel(one.subscriptionRef, { at: 'period_end' }));
+    expect(await backend.renewNow(one.subscriptionRef)).toBeNull();
+    expect(await status(one.subscriptionRef)).toMatchObject({ status: 'ended', endedAt: at() });
+    expect(await periods(one.subscriptionRef)).toHaveLength(1);
+    // An end date on or before the period's end is the same.
+    const two = await member();
+    move(DAY);
+    const running = await status(two.subscriptionRef);
+    ok(await provider.cancel(two.subscriptionRef, { at: running.currentPeriodEnd! }));
+    expect(await backend.renewNow(two.subscriptionRef)).toBeNull();
+    expect((await status(two.subscriptionRef)).status).toBe('ended');
+  });
+
+  it('bills the next period end to end after a failed renewal is moved on', async () => {
+    const { backend, member, periods } = setup();
+    const { subscriptionRef } = await member();
+    backend.setCard(subscriptionRef, 'fails');
+    await backend.renewNow(subscriptionRef);
+    backend.setCard(subscriptionRef, 'succeeds');
+    await backend.renewNow(subscriptionRef);
+    const every = await periods(subscriptionRef);
+    expect(every.map((one) => one.state)).toEqual(['paid', 'failed', 'paid']);
+    expect(every[1]!.start).toBe(every[0]!.end);
+    expect(every[2]!.start).toBe(every[1]!.end);
   });
 
   it('ends a cancelled subscription when its paid period ends, not before', async () => {
@@ -443,6 +486,14 @@ describe('the demo’s events', () => {
     const [dispute, refund] = backend.events().slice(-2);
     expect(dispute!.kind).toBe('dispute');
     expect(refund!.kind).toBe('refund');
+    // The period's own ref names its charge too.
+    await backend.dispute(paid!.periodRef);
+    await backend.refundAtProvider(paid!.periodRef, '1.00');
+    const [byPeriod, refundByPeriod] = backend.events().slice(-2);
+    const read = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+    expect(await read.readEvent(await backend.deliveryFor(byPeriod!.id, credentials.webhookSecret))).toMatchObject({ kind: 'dispute', chargeRef: paid!.chargeRef, periodRef: paid!.periodRef });
+    expect(await read.readEvent(await backend.deliveryFor(refundByPeriod!.id, credentials.webhookSecret))).toMatchObject({ kind: 'refund', chargeRef: paid!.chargeRef });
+    await expect(backend.dispute('in_none')).rejects.toThrow(/No demo charge/);
     const payment = createDemoPaymentProvider({ http: backend.http, credentials, mode: 'test' });
     const subscription = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
     const delivery = await backend.deliveryFor(dispute!.id, credentials.webhookSecret);
@@ -564,8 +615,59 @@ describe('the demo’s back office and refusals', () => {
   it('finds the sign-up a membership made, for the hosted page', async () => {
     const { backend, join } = setup();
     const { membershipId, signupRef } = await join({ quantity: 2 });
-    expect(backend.signupForMembership(membershipId)).toEqual({ id: signupRef, status: 'open', amount: '60.00', currency: 'EUR', stepPending: false, back: expect.stringMatching(/^https:\/\//) });
+    expect(backend.signupForMembership(membershipId)).toEqual({
+      id: signupRef,
+      status: 'open',
+      name: 'Monthly',
+      amount: '60.00',
+      currency: 'EUR',
+      interval: 'month',
+      intervalCount: 1,
+      firstChargeAt: null,
+      joiningFee: null,
+      dueToday: '60.00',
+      stepPending: false,
+      back: expect.stringMatching(/^https:\/\//),
+    });
     expect(backend.signupForMembership('mem_none')).toBeNull();
+  });
+
+  it('tells the hosted page what is charged when: a trial, a joining fee, the plan’s name', async () => {
+    const { backend, join, at } = setup();
+    const firstChargeAt = at() + 14 * DAY;
+    const trial = await join({ firstChargeAt, joiningFee: '10.00' });
+    expect(backend.signupForMembership(trial.membershipId)).toMatchObject({ name: 'Monthly', amount: '30.00', firstChargeAt, joiningFee: '10.00', dueToday: '10.00' });
+    const plain = await join({ firstChargeAt });
+    expect(backend.signupForMembership(plain.membershipId)).toMatchObject({ firstChargeAt, joiningFee: null, dueToday: '0.00' });
+    const now = await join({ joiningFee: '10.00' });
+    expect(backend.signupForMembership(now.membershipId)).toMatchObject({ firstChargeAt: null, joiningFee: '10.00', dueToday: '40.00' });
+  });
+
+  it('names no plan on the hosted page when the price was sent with no name', async () => {
+    const { backend, provider, ok } = setup();
+    const price = ok(await provider.ensurePrice({ ...plan, planKey: 'unnamed', name: '', idempotencyKey: 'unnamed' }));
+    const customer = ok(await provider.ensureCustomer({ membershipId: 'mem_unnamed', email: 'm@example.test', locale: null, knownRef: null, idempotencyKey: 'cus-unnamed' }));
+    ok(
+      await provider.startSignup({ priceRef: price.priceRef, quantity: 1, customerRef: customer.customerRef, customerEmail: 'm@example.test', locale: null, firstChargeAt: null, joiningFee: null, successUrl: 'https://shop.example.test/m', cancelUrl: 'https://shop.example.test/m', membershipId: 'mem_unnamed', idempotencyKey: 'signup-unnamed' }),
+    );
+    expect(backend.signupForMembership('mem_unnamed')!.name).toBeNull();
+  });
+
+  it('opens its card page on the server the member comes back to, with the test card on it', async () => {
+    const { backend, provider, member, ok } = setup();
+    const one = await member();
+    const portal = ok(await provider.ensurePortal({ knownRef: null, idempotencyKey: 'portal-manage' }));
+    const link = ok(await provider.manageLink(one.customerRef!, { returnUrl: 'https://shop.example.test/membership', locale: null, configurationRef: portal.configurationRef }));
+    const match = /^https:\/\/shop\.example\.test\/pay\/demo\/manage\/([^/]+)$/.exec(link.url!);
+    expect(match).not.toBeNull();
+    const session = decodeURIComponent(match![1]!);
+    expect(backend.manageSession(session)).toEqual({ membershipId: one.membershipId, subscriptionRef: one.subscriptionRef, card: 'succeeds', back: 'https://shop.example.test/membership' });
+    backend.setCard(one.subscriptionRef, 'fails');
+    expect(backend.manageSession(session)!.card).toBe('fails');
+    expect(backend.manageSession('bps_none')).toBeNull();
+    // No address to come back to: the demo's own origin.
+    const away = ok(await provider.manageLink(one.customerRef!, { returnUrl: 'not a url', locale: null, configurationRef: portal.configurationRef }));
+    expect(away.url).toMatch(/^https:\/\/demo-payments\.invalid\/portal\//);
   });
 
   it('refuses a change on a paused subscription, and an at-once change while past due', async () => {

@@ -35,10 +35,13 @@
  *
  * The backend's own methods play the member and the provider's back office:
  * pay on the hosted page, change the card that future charges use, bill the
- * next period now (the test panel's "Move to the next renewal": the current
- * period is re-dated to end now, so every reader keeps the real clock),
+ * next period now (the test panel's "Move to the next renewal": the next
+ * period is billed early, from where the running one ends, so paid-through
+ * moves a period on each time and every reader keeps the real clock),
  * retry, pay what is owed, cancel or pause from the provider's own account,
- * approve a change, dispute, refund in the dashboard.
+ * approve a change, dispute, refund in the dashboard. The card page is this
+ * server's own demo page too (`/pay/demo/manage/<session>`), where staff see
+ * and switch the test card.
  */
 
 import { decimalToMinor, isoExponent, minorToDecimal, subtractAmounts, compareAmounts, addAmounts } from './payment-money.js';
@@ -118,6 +121,8 @@ export interface DemoSubscriptionBackendOptions {
   style?: DemoSubscriptionStyle;
   /** Where the hosted sign-up page lives. Defaults to the demo origin. */
   pageUrl?: (signup: { id: string; membershipId: string; successUrl: string }) => string;
+  /** Where the card page lives. Defaults to the demo page of the server the member comes back to. */
+  manageUrl?: (session: { id: string; returnUrl: string }) => string;
   /** How long an unfinished sign-up lives. Default 24 hours, as a Stripe Checkout session. */
   signupLifetimeMs?: number;
   /** How long after a failed charge the provider retries. Default one day. */
@@ -137,6 +142,8 @@ interface DemoPrice {
   id: string;
   productRef: string;
   terms: string;
+  /** The plan's name, as the member sees it; empty when none was sent. */
+  name: string;
   amount: string;
   currency: string;
   interval: SubscriptionInterval;
@@ -209,6 +216,12 @@ interface DemoRefund {
   settleAt: number;
 }
 
+interface DemoPortalSession {
+  id: string;
+  customerRef: string;
+  returnUrl: string;
+}
+
 interface DemoEvent {
   id: string;
   type: string;
@@ -236,9 +249,11 @@ export interface DemoSubscriptionBackend {
   /** How the card answers the subscription's next charges. */
   setCard(subscriptionRef: string, card: DemoRenewalCard): void;
   /**
-   * Bills the next period now: the period being served (or the wait for a
-   * delayed first charge) is re-dated to end now. Answers the new period's
-   * ref, or null when nothing was billed (it ended, or is paused).
+   * Bills the next period now. A delayed first charge is taken now; otherwise
+   * the next period is billed early, from where the running one ends, so
+   * renewals in a row stay end to end. A subscription set to end at the
+   * period's end ends now instead. Answers the new period's ref, or null when
+   * nothing was billed (it ended, or is paused).
    */
   renewNow(subscriptionRef: string): Promise<string | null>;
   /** The provider's next retry happens now. */
@@ -253,18 +268,41 @@ export interface DemoSubscriptionBackend {
   pauseAtProvider(subscriptionRef: string): Promise<void>;
   /** The member approves a change on the provider's page (`wallet`). */
   approveChange(subscriptionRef: string): Promise<void>;
-  /** The member's bank opens a dispute on a charge; `status` closes it (`won`, `lost`). */
-  dispute(chargeRef: string, status?: 'open' | 'won' | 'lost'): Promise<void>;
-  /** A refund made in the provider's own dashboard. Answers its id. */
-  refundAtProvider(chargeRef: string, amount: string): Promise<string>;
+  /** The member's bank opens a dispute on a charge, named by its ref or by the period it paid; `status` closes it (`won`, `lost`). */
+  dispute(ref: string, status?: 'open' | 'won' | 'lost'): Promise<void>;
+  /** A refund made in the provider's own dashboard, of a charge named by its ref or by the period it paid. Answers its id. */
+  refundAtProvider(ref: string, amount: string): Promise<string>;
   /** A refund that had succeeded fails afterwards. */
   failRefund(refundId: string): Promise<void>;
   /** The signed webhook for an event, signed at `at` (default: the real clock, so it verifies). */
   deliveryFor(eventId: string, webhookSecret: string, at?: number): Promise<WebhookDelivery>;
   /** The events so far, oldest first. */
   events(): readonly { id: string; type: string; kind: SubscriptionEventKind; subscriptionRef: string | null; signupRef: string | null; periodRef: string | null }[];
-  /** The sign-up made for a membership, for the hosted page: `back` is where the page sends the member after. */
-  signupForMembership(membershipId: string): { id: string; status: SignupStatus; amount: string; currency: string; stepPending: boolean; back: string } | null;
+  /**
+   * The sign-up made for a membership, for the hosted page: `back` is where
+   * the page sends the member after. `amount` is one period's price; `name`
+   * the plan's name, or null when none was sent; `firstChargeAt` the end of
+   * a free trial, or null; `dueToday` what the page takes now (the joining
+   * fee alone while a trial runs, else the first period and the fee).
+   */
+  signupForMembership(membershipId: string): DemoSignupView | null;
+  /** A card page session, for the demo card page: the member's running subscription and its test card. */
+  manageSession(sessionId: string): { membershipId: string; subscriptionRef: string | null; card: DemoRenewalCard | null; back: string } | null;
+}
+
+export interface DemoSignupView {
+  id: string;
+  status: SignupStatus;
+  name: string | null;
+  amount: string;
+  currency: string;
+  interval: SubscriptionInterval;
+  intervalCount: number;
+  firstChargeAt: number | null;
+  joiningFee: string | null;
+  dueToday: string;
+  stepPending: boolean;
+  back: string;
 }
 
 function json(status: number, body: unknown): PaymentHttpResponse {
@@ -336,6 +374,17 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
   const accountId = options.accountId ?? 'demo_account';
   const pageUrl = options.pageUrl ?? ((signup) => `${DEMO_PAYMENT_ORIGIN}/join/${encodeURIComponent(signup.id)}`);
   const portalConfiguration = style === 'card' ? demoId('bpc') : null;
+  const manageUrl =
+    options.manageUrl ??
+    ((session) => {
+      try {
+        const back = new URL(session.returnUrl);
+        if (back.protocol === 'https:' || back.protocol === 'http:') return `${back.origin}/pay/demo/manage/${encodeURIComponent(session.id)}`;
+      } catch {
+        // No address to come back to: the demo origin, which nobody opens.
+      }
+      return `${DEMO_PAYMENT_ORIGIN}/portal/${encodeURIComponent(session.id)}`;
+    });
 
   const customers = new Map<string, { id: string; membershipId: string }>();
   const products = new Map<string, string>();
@@ -345,6 +394,7 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
   const subscriptions = new Map<string, DemoSubscription>();
   const invoices = new Map<string, DemoInvoice>();
   const refunds = new Map<string, DemoRefund>();
+  const portalSessions = new Map<string, DemoPortalSession>();
   /** Every idempotency key, with the body it was first used with and what it answered. */
   const keys = new Map<string, { body: string; answer: string }>();
   let events: DemoEvent[] = [];
@@ -475,6 +525,24 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
     return made;
   }
 
+  /**
+   * The running period is over: the subscription ends at `endedAt` when it
+   * was set to (cancelled, its end date reached, its fixed periods paid),
+   * else the next period is billed from where this one ends.
+   */
+  function periodOver(sub: DemoSubscription, endedAt: number): 'ended' | 'billed' {
+    const end = sub.periodEnd!;
+    // A wallet ends a fixed number of periods by itself; a card price has no count, and ends on the date Adminium set.
+    const cycles = style === 'wallet' ? priceOf(sub).maxCycles : null;
+    if (sub.cancelAtPeriodEnd || (sub.cancelAt !== null && sub.cancelAt <= end) || (cycles !== null && sub.paidCycles >= cycles)) {
+      ended(sub, endedAt);
+      return 'ended';
+    }
+    // An unapproved revise never applies: the member stays on their plan.
+    billPeriod(sub, end);
+    return 'billed';
+  }
+
   function latestFailed(sub: DemoSubscription): DemoInvoice | null {
     const mine = [...invoices.values()].filter((one) => one.subscriptionRef === sub.id && one.state === 'failed' && one.kind === 'period');
     return mine.at(-1) ?? null;
@@ -531,14 +599,7 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
         continue;
       }
       if ((sub.status === 'active' || sub.status === 'past_due') && sub.periodEnd !== null && at >= sub.periodEnd) {
-        // A wallet ends a fixed number of periods by itself; a card price has no count, and ends on the date Adminium set.
-        const cycles = style === 'wallet' ? priceOf(sub).maxCycles : null;
-        if (sub.cancelAtPeriodEnd || (cycles !== null && sub.paidCycles >= cycles)) {
-          ended(sub, sub.periodEnd);
-          return;
-        }
-        // An unapproved revise never applies: the member stays on their plan.
-        billPeriod(sub, sub.periodEnd);
+        if (periodOver(sub, sub.periodEnd) === 'ended') return;
         continue;
       }
       if (sub.status === 'past_due' && sub.nextRetryAt !== null && at >= sub.nextRetryAt) {
@@ -807,11 +868,17 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       }
       const existing = priceByTerms.get(terms);
       const cyclesEnforced = maxCycles === null || style === 'wallet';
-      if (existing !== undefined) return remember(key!, body, { productRef, priceRef: existing, cyclesEnforced });
+      if (existing !== undefined) {
+        // The same terms are the same price: a plan renamed keeps it, under its new name.
+        if (typeof body['name'] === 'string' && body['name'] !== '') prices.get(existing)!.name = body['name'];
+        return remember(key!, body, { productRef, priceRef: existing, cyclesEnforced });
+      }
+      const name = typeof body['name'] === 'string' ? body['name'] : '';
       const price: DemoPrice = {
         id: demoId('price'),
         productRef,
         terms,
+        name,
         amount: String(body['amount']),
         currency: String(body['currency']),
         interval,
@@ -1007,7 +1074,11 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       const customerRef = String(body['customerRef']);
       if (!customers.has(customerRef)) return refusal(404, 'NOT_FOUND', 'No such customer.');
       if (body['configurationRef'] !== portalConfiguration) return refusal(400, 'INVALID_REQUEST', 'No such portal configuration.');
-      return json(200, { url: `${DEMO_PAYMENT_ORIGIN}/portal/${encodeURIComponent(demoId('bps'))}` });
+      const session: DemoPortalSession = { id: demoId('bps'), customerRef, returnUrl: typeof body['returnUrl'] === 'string' ? body['returnUrl'] : '' };
+      portalSessions.set(session.id, session);
+      // A long-running demo keeps the last thousand card pages.
+      if (portalSessions.size > 1000) portalSessions.delete(portalSessions.keys().next().value!);
+      return json(200, { url: manageUrl(session) });
     }
 
     if (method === 'GET' && path[0] === 'events') {
@@ -1033,6 +1104,13 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
     if (sub === undefined) throw new Error(`No demo subscription ${id}.`);
     age(sub);
     return sub;
+  }
+
+  /** A charge, named by its own ref or by the period it paid. */
+  function chargeOf(ref: string): DemoInvoice | undefined {
+    const period = invoices.get(ref);
+    if (period !== undefined && period.chargeRef !== null) return period;
+    return [...invoices.values()].find((one) => one.chargeRef === ref);
   }
 
   function complete(signup: DemoSignup, card: DemoRenewalCard): void {
@@ -1084,18 +1162,17 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
     },
     async renewNow(subscriptionRef) {
       const sub = mustSubscription(subscriptionRef);
-      const at = now();
+      const before = new Set(invoices.keys());
       if (sub.status === 'delayed' && sub.firstChargeAt !== null) {
-        sub.firstChargeAt = at;
+        // The wait for the first charge ends now.
+        sub.firstChargeAt = now();
+        age(sub);
       } else if ((sub.status === 'active' || sub.status === 'past_due') && sub.periodStart !== null && sub.periodEnd !== null) {
-        const shift = sub.periodEnd - at;
-        sub.periodStart -= shift;
-        sub.periodEnd = at;
+        // The next period, billed early from where the running one ends: the clock itself never moves.
+        periodOver(sub, now());
       } else {
         return null;
       }
-      const before = new Set(invoices.keys());
-      age(sub);
       return [...invoices.keys()].find((id) => !before.has(id)) ?? null;
     },
     async retryNow(subscriptionRef) {
@@ -1149,9 +1226,10 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       if (sub.pending?.waitsFor !== 'approval') throw new Error(`Demo subscription ${subscriptionRef} has no change to approve.`);
       applyPending(sub);
     },
-    async dispute(chargeRef, status = 'open') {
-      const paid = [...invoices.values()].find((one) => one.chargeRef === chargeRef);
-      if (paid === undefined) throw new Error(`No demo charge ${chargeRef}.`);
+    async dispute(ref, status = 'open') {
+      const paid = chargeOf(ref);
+      if (paid === undefined) throw new Error(`No demo charge ${ref}.`);
+      const chargeRef = paid.chargeRef!;
       const sub = subscriptions.get(paid.subscriptionRef)!;
       emit(status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', 'dispute', {
         ...subEvent(sub),
@@ -1160,9 +1238,10 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
         dispute: { status, amount: paid.amount, currency: paid.currency, openedAt: paid.paidAt },
       });
     },
-    async refundAtProvider(chargeRef, amount) {
-      const paid = [...invoices.values()].find((one) => one.chargeRef === chargeRef);
-      if (paid === undefined) throw new Error(`No demo charge ${chargeRef}.`);
+    async refundAtProvider(ref, amount) {
+      const paid = chargeOf(ref);
+      if (paid === undefined) throw new Error(`No demo charge ${ref}.`);
+      const chargeRef = paid.chargeRef!;
       const refund: DemoRefund = { id: demoId('re'), chargeRef, amount, currency: paid.currency, status: 'succeeded', failureMessage: null, settleAt: now() };
       refunds.set(refund.id, refund);
       emit('refund.succeeded', 'refund', { chargeRef, refundRef: refund.id });
@@ -1197,7 +1276,34 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       if (signup === undefined) return null;
       ageSignup(signup);
       const price = prices.get(signup.priceRef)!;
-      return { id: signup.id, status: signup.status, amount: unitTotal(price, signup.quantity), currency: price.currency, stepPending: signup.stepPending, back: signup.successUrl };
+      const amount = unitTotal(price, signup.quantity);
+      const exponent = isoExponent(price.currency) ?? 2;
+      const fee = signup.joiningFee;
+      // A trial takes the joining fee alone today; otherwise the first period is taken now, with the fee added.
+      const dueToday = signup.firstChargeAt !== null ? (fee ?? majorOf(0n, price.currency)) : fee === null ? amount : (addAmounts(amount, fee, exponent) ?? amount);
+      return {
+        id: signup.id,
+        status: signup.status,
+        name: price.name === '' ? null : price.name,
+        amount,
+        currency: price.currency,
+        interval: price.interval,
+        intervalCount: price.intervalCount,
+        firstChargeAt: signup.firstChargeAt,
+        joiningFee: fee,
+        dueToday,
+        stepPending: signup.stepPending,
+        back: signup.successUrl,
+      };
+    },
+    manageSession(sessionId) {
+      const session = portalSessions.get(sessionId);
+      const customer = session === undefined ? undefined : customers.get(session.customerRef);
+      if (session === undefined || customer === undefined) return null;
+      const mine = [...subscriptions.values()].filter((one) => one.customerRef === session.customerRef);
+      for (const one of mine) age(one);
+      const running = mine.filter((one) => one.status !== 'ended').at(-1) ?? mine.at(-1) ?? null;
+      return { membershipId: customer.membershipId, subscriptionRef: running?.id ?? null, card: running?.card ?? null, back: session.returnUrl };
     },
   };
 }
