@@ -67,6 +67,16 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.8',
+    date: '2026-12-14',
+    title: 'Holding and deleting reviews from an app',
+    summary:
+      'An app\u2019s staff pages can now read why a review waits and delete one for good, naming the reviews table as the app knows it.',
+    changes: [
+      { tag: 'Fixed', text: 'The review holds and delete routes take a table\u2019s real name as well as its id, so an app\u2019s Reviews screen shows why each review waits, and Delete works, instead of \u201cNo such table\u201d.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.7',
     date: '2026-12-14',
     title: 'Connecting an add-on asks about public access',

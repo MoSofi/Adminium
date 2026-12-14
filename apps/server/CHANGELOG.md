@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.0-rc.8
+
+### Patch Changes
+
+- 094902c: A review's holds (`GET /reviews/:connectionId/:table/holds`) and Delete (`POST /reviews/:connectionId/:table/:id/delete`) now take the reviews table by the real name a page's config gives (`forms_reviews`), bare or with its schema, as well as by its model id, so an app's Reviews screen shows why a review waits and can delete one instead of answering 404 "No such table.".
+- @adminium/adapter-mysql@0.4.0-rc.8
+  - @adminium/adapter-postgres@0.4.0-rc.8
+  - @adminium/adapter-sqlite@0.4.0-rc.8
+  - @adminium/add-on-contracts@0.4.0-rc.8
+  - @adminium/engine@0.4.0-rc.8
+  - @adminium/i18n@0.4.0-rc.8
+  - @adminium/legal-kit@0.4.0-rc.8
+  - @adminium/llm@0.4.0-rc.8
+  - @adminium/manifest@0.4.0-rc.8
+  - @adminium/meta@0.4.0-rc.8
+  - @adminium/schema-import@0.4.0-rc.8
+  - @adminium/site@0.4.0-rc.8
+  - @adminium/skin-kit@0.4.0-rc.8
+
 ## 0.4.0-rc.7
 
 ### Patch Changes
