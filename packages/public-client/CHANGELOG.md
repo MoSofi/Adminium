@@ -1,5 +1,11 @@
 # @adminium/public-client
 
+## 0.4.0-rc.6
+
+### Patch Changes
+
+- 0debd10: A new entry, `@adminium/public-client/config`, resolves a customer page's server and browser key: the baked pair, else the document a hosted build is served at its own mount, instance or mapped domain included. It reads the tables, keys, add-ons, rehearsal token, skin, surface and the closed answer, and takes the app's own checks for its look and pages.
+
 ## 0.4.0-rc.5
 
 No changes in this release.

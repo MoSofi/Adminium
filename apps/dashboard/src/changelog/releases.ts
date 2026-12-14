@@ -67,6 +67,17 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.6',
+    date: '2026-12-14',
+    title: 'A shared kit for building apps',
+    summary:
+      'App builders get one package for the plumbing every Adminium app used to copy: the staff session, URL sync, the dashboard embed, the build plugin, test helpers and the release commands.',
+    changes: [
+      { tag: 'New', text: 'A new npm package, @adminiumjs/app-kit, holds what every app used to copy: the staff session and connection, URL sync, the dashboard embed, a Vite plugin, the words helpers, shared tests and the adminium-app release command.' },
+      { tag: 'New', text: 'The public client can now read a customer side\u2019s config in one place, and the skin kit can measure colour tokens for an app\u2019s tests.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.5',
     date: '2026-12-14',
     title: 'Reviews go out the way your app says',

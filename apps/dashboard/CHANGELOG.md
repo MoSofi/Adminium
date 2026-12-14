@@ -1,5 +1,19 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.6
+
+### Patch Changes
+
+- @adminium/add-on-contracts@0.4.0-rc.6
+  - @adminium/charts@0.4.0-rc.6
+  - @adminium/engine@0.4.0-rc.6
+  - @adminium/i18n@0.4.0-rc.6
+  - @adminium/legal-kit@0.4.0-rc.6
+  - @adminium/site@0.4.0-rc.6
+  - @adminium/tokens@0.4.0-rc.6
+  - @adminium/ui@0.4.0-rc.6
+  - @adminium/widgets@0.4.0-rc.6
+
 ## 0.4.0-rc.5
 
 ### Patch Changes

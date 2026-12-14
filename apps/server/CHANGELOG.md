@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.0-rc.6
+
+### Patch Changes
+
+- Updated dependencies [41a5df6]
+  - @adminium/skin-kit@0.4.0-rc.6
+  - @adminium/adapter-mysql@0.4.0-rc.6
+  - @adminium/adapter-postgres@0.4.0-rc.6
+  - @adminium/adapter-sqlite@0.4.0-rc.6
+  - @adminium/add-on-contracts@0.4.0-rc.6
+  - @adminium/engine@0.4.0-rc.6
+  - @adminium/i18n@0.4.0-rc.6
+  - @adminium/legal-kit@0.4.0-rc.6
+  - @adminium/llm@0.4.0-rc.6
+  - @adminium/manifest@0.4.0-rc.6
+  - @adminium/meta@0.4.0-rc.6
+  - @adminium/schema-import@0.4.0-rc.6
+  - @adminium/site@0.4.0-rc.6
+
 ## 0.4.0-rc.5
 
 ### Patch Changes
