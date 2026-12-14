@@ -265,7 +265,7 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
           title={
             <>
               {stepWord(step === 1 ? t('studio:payments.memberships.step1', 'Step 1 of 2') : t('studio:payments.memberships.step2', 'Step 2 of 2'))}
-              {step === 1 ? title : t('studio:payments.memberships.endEvery.question', 'End all {count, plural, one {# membership} other {# memberships}} at the end of their paid periods, and e-mail each member today?', { count })}
+              {step === 1 ? title : t('studio:payments.memberships.endEvery.question', '{count, plural, one {End the one membership at the end of its paid period, and e-mail the member today?} other {End all # memberships at the end of their paid periods, and e-mail each member today?}}', { count })}
             </>
           }
           closeLabel={t('studio:payments.close', 'Close')}

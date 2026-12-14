@@ -5542,7 +5542,7 @@
         "done": "Every membership ends at the end of its period. Members are being e-mailed.",
         "how": "Their access ends at the end of the period each one has paid for. Each member gets an e-mail.",
         "open": "End every membership at the end of its period…",
-        "question": "End all {count, plural, one {# membership} other {# memberships}} at the end of their paid periods, and e-mail each member today?",
+        "question": "{count, plural, one {End the one membership at the end of its paid period, and e-mail the member today?} other {End all # memberships at the end of their paid periods, and e-mail each member today?}}",
         "state": "Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far.",
         "title": "End every membership",
         "undone": "Taken back: the memberships it ended renew as before.",

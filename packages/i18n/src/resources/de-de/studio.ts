@@ -5552,7 +5552,7 @@ export default {
         "done": "Jede Mitgliedschaft endet am Ende ihres Zeitraums. Die Mitglieder werden per E-Mail benachrichtigt.",
         "how": "Ihr Zugang endet am Ende des Zeitraums, den jedes Mitglied bezahlt hat. Jedes Mitglied bekommt eine E-Mail.",
         "open": "Jede Mitgliedschaft zum Ende ihres Zeitraums beenden…",
-        "question": "Alle {count, plural, one {# Mitgliedschaft} other {# Mitgliedschaften}} zum Ende der bezahlten Zeiträume beenden und heute jedes Mitglied per E-Mail benachrichtigen?",
+        "question": "{count, plural, one {Die eine Mitgliedschaft zum Ende ihres bezahlten Zeitraums beenden und das Mitglied heute per E-Mail benachrichtigen?} other {Alle # Mitgliedschaften zum Ende der bezahlten Zeiträume beenden und heute jedes Mitglied per E-Mail benachrichtigen?}}",
         "state": "Jede Mitgliedschaft endet am Ende ihres Zeitraums, beauftragt am {date}: bisher {count, plural, one {# Mitgliedschaft} other {# Mitgliedschaften}}.",
         "title": "Jede Mitgliedschaft beenden",
         "undone": "Zurückgenommen: Die beendeten Mitgliedschaften verlängern sich wie bisher.",
