@@ -159,7 +159,8 @@ describe('manifestTests', () => {
     const r = recorder();
     manifestTests({ vitest: r.vitest, validator, root: app() });
     expect(await r.failed()).toEqual([]);
-  });
+    // The real validator over every planted mistake: about 1.5 s alone, far more on a loaded machine.
+  }, 30_000);
 });
 
 describe('manifestFloorTests', () => {
