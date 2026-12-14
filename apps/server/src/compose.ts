@@ -142,6 +142,7 @@ import { createDeskIntake, DESK_UNCONFIRMED_JOB, type DeskTicketChange } from '.
 import { createDeskHeld } from './desk/held.js';
 import { createDeskMacros } from './desk/macros.js';
 import { withDeskMacrosGuard } from './desk/macros-guard.js';
+import { withDeskRatingGuard } from './desk/rating-guard.js';
 import { createDeskConfirmAsk } from './desk/confirm-ask.js';
 import { createDeskMerge, type DeskMergeChats } from './desk/merge.js';
 import { createDeskCc } from './desk/cc.js';
@@ -1719,20 +1720,23 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // …and a save that switches found people on before they could be told, or ticks "may be e-mailed" on one, is refused (`leads/guard.ts`).
     // …and an order's legal texts are a version of its own install's, kept once (`legal/order-version.ts`).
     // …and a desk's shared saved replies, and another person's own, are the desk's macros right's (`desk/macros-guard.ts`).
+    // …and a customer rates a request once, when it is done (`desk/rating-guard.ts`).
     hooks: () =>
-      withDeskMacrosGuard(
-        withLegalVersions(
-          withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
-            meta,
-            manager,
-            secret: env.ADMINIUM_SECRET,
-            reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
-            // Asked on every create and update (each line of an import): the stamp is read at most once a second.
-            installs: () => addOnInstalls.recent(),
-          }),
-          { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+      withDeskRatingGuard(
+        withDeskMacrosGuard(
+          withLegalVersions(
+            withLeadsGuard(withOutboxMoves(hookRunner ?? NO_RECORD_HOOKS, { meta, outboxes: () => outboxProducers.all() }), {
+              meta,
+              manager,
+              secret: env.ADMINIUM_SECRET,
+              reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+              // Asked on every create and update (each line of an import): the stamp is read at most once a second.
+              installs: () => addOnInstalls.recent(),
+            }),
+            { meta, onAssumed: (fields) => app.log.info(fields, 'an order sent no legal texts version: the newest was taken and marked as assumed') },
+          ),
+          { meta },
         ),
-        { meta },
       ),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),

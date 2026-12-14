@@ -22,6 +22,7 @@ code:
 | The same, shut by a linked row or a moment with no value | `400` `PUBLIC_WRITE_REFUSED` |
 | `STATE_UNCHANGED` | `400` `PUBLIC_WRITE_REFUSED`, `{ column, reason: "unchanged" }` |
 | `BOOKING_CLOSED` | `400` `PUBLIC_WRITE_REFUSED`, `{ column, reason: "closed" }` |
+| `DESK_RATING_REFUSED`: a rating of a desk request that is not Solved or Closed, or that has its answer | `400` `PUBLIC_WRITE_REFUSED`, `{ reason: "DESK_RATING_NOT_SOLVED" }` or `{ reason: "DESK_RATING_ANSWERED" }` |
 | `VALIDATION_FAILED` with `details.reason` `BOOKING_OUT_OF_HOURS`, `BOOKING_OUT_OF_RANGE`, `BOOKING_NOT_OFFERED`, or a `CAPACITY_*` reason | `400` `PUBLIC_WRITE_REFUSED`, `{ column, reason }` |
 | `VALIDATION_FAILED` on a column the entry writes, for a reason a guest is told | `400` `PUBLIC_WRITE_REFUSED`, `{ column, reason }` |
 | A project hook's refusal | `400` `PUBLIC_WRITE_REJECTED` |

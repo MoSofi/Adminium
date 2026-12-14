@@ -75,6 +75,7 @@ import { opensByLongOwnCode, SELF_UNLOCK_PERSONAL_LENGTH } from '../../crud/code
 import { registerPictures } from './pictures.js';
 import { registerUploads } from './uploads.js';
 import { registerDeskPublic } from './desk.js';
+import { DeskRatingRefused } from '../../desk/rating-guard.js';
 import type { DeskCustomerDoor } from '../../desk/customer.js';
 import type { DeskHelp } from '../../desk/help.js';
 import type { DeskTarget } from '../../desk/mail/rows.js';
@@ -850,6 +851,8 @@ const refuseWrite = (error?: unknown, told?: Told): never => {
   asCard(usedUp, told?.cards);
   if (usedUp !== null) throw new PublicWriteRefused(usedUp);
   if (error instanceof AppError && error.code === 'CAPACITY_FULL') limitRefusal(error.details);
+  // A rating of a request not done, or one already rated: told by its reason.
+  if (error instanceof DeskRatingRefused) throw new PublicWriteRefused({ reason: error.reason });
   // A design the add-on refused, or whose features are not the ones its line pays for: the guest's own design, told by name.
   if (error instanceof DesignRefused) throw new PublicWriteRefused({ ...error.refused });
   // A ledger's own no: out of stock, or a refused card — and nothing else of it. Any other refusal of a posting has no name here.
@@ -2364,6 +2367,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (status === 429) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
       // U+0000 in the path or the query: the parameter the caller sent, named back to them.
       if (error instanceof NulInRequest) return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', 'That request is not permitted here.', { parameter: error.parameter });
+      // A rating of a request not done, or one already rated, refused inside whichever write path it took: told by its reason.
+      if (error instanceof DeskRatingRefused) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', { reason: error.reason });
       // Logged in full server-side; the caller gets a code and nothing else.
       request.log.warn({ err: error, url: scrubUrlForLog(request.url) }, 'public API request failed');
       const code: PublicErrorCode =
