@@ -6,8 +6,12 @@
  * bulk endings in two steps each: every membership at the end of its period,
  * and the trials without a card on a date at least three days away. Each done
  * toast carries Undo.
+ *
+ * With no payment service connected, memberships may still be switched on, as
+ * the server allows: nobody can join for real until one is, and the person
+ * can try them as a customer in test mode, paid through the demo service.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Info, Mail } from 'lucide-react';
 import { Alert, Button, DateInput, FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader, FormField, Input } from '@adminium/ui';
@@ -16,7 +20,7 @@ import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { dayInput, dayOf, endOfDay, NOTICE_DAYS } from '../../payments-panel/memberText.js';
-import { MEMBERSHIPS_QUERY_KEY, endEvery, endTrialsEarly, undoEndEvery, membersQuery, saveMembershipSettings, undoTrialsEarly, type FailedRule, type MemberTable } from './membershipsApi.js';
+import { MEMBERSHIPS_QUERY_KEY, endEvery, endTrialsEarly, undoEndEvery, membersQuery, membershipsQuery, saveMembershipSettings, undoTrialsEarly, type FailedRule, type MemberTable } from './membershipsApi.js';
 import { FixedLines, GRACE_MAX, RuleRadios, ruleWord, waysWord } from './MembershipSettings.js';
 import { locale } from './paymentsWords.js';
 
@@ -34,6 +38,32 @@ export function endEveryErrorText(error: unknown): string {
 }
 
 const stepWord = (text: string): ReactNode => <span className="mb-1 block text-[10.5px] font-bold uppercase tracking-[.05em] text-fg-subtle">{text}</span>;
+
+/** The pauses between reads while a job is still at work: about twenty seconds in all. */
+export const SETTLE_WAITS: readonly number[] = [1_000, 2_000, 3_000, 5_000, 8_000];
+
+/**
+ * Ending every membership, and taking it back, run as a job: the table reads
+ * as before until the job is done. Read the tables again until this one shows
+ * the change, or the waits run out, or nobody shows the tables any more;
+ * then the member lists once.
+ */
+export async function refreshUntil(client: QueryClient, settingsId: string, done: (table: MemberTable) => boolean, waits: readonly number[] = SETTLE_WAITS): Promise<void> {
+  const watched = (): boolean => (client.getQueryCache().find({ queryKey: MEMBERSHIPS_QUERY_KEY, exact: true })?.getObserversCount() ?? 0) > 0;
+  for (const wait of [0, ...waits]) {
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (wait > 0 && !watched()) break;
+    const view = await client.fetchQuery({ ...membershipsQuery(), staleTime: 0 }).catch(() => null);
+    const table = view?.tables.find((one) => one.settings.id === settingsId);
+    if (table !== undefined && done(table)) break;
+  }
+  await client.invalidateQueries({ queryKey: [...MEMBERSHIPS_QUERY_KEY, 'members'] });
+}
+
+/** Ending every membership has run: the table shows it asked and not taken back. */
+export const endEveryRan = (table: MemberTable): boolean => table.endEvery !== null && !table.endEvery.undone;
+/** Taking it back has run. */
+export const endEveryUndone = (table: MemberTable): boolean => table.endEvery === null || table.endEvery.undone;
 
 /** How many memberships are running now: what "end every membership" would end. */
 export function runningCount(table: MemberTable): number {
@@ -75,7 +105,7 @@ export function SwitchOnSheet({ table, appName, connected, onClose }: { table: M
         data-testid="memberships-switch-on"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!connected || !ready) return;
+          if (!ready) return;
           if (step === 1) setStep(2);
           else switchOn.mutate();
         }}
@@ -90,9 +120,8 @@ export function SwitchOnSheet({ table, appName, connected, onClose }: { table: M
           closeLabel={t('studio:payments.close', 'Close')}
         />
         <FormDialogBody className="flex flex-col gap-3.5">
-          {!connected ? (
-            <Alert tone="danger" role="alert" title={t('studio:payments.memberships.switchOn.noService', 'Connect a payment service first.')} />
-          ) : step === 1 ? (
+          {connected ? null : <Alert tone="info" data-testid="memberships-switch-on-test-only" title={t('studio:payments.memberships.testOnly', 'No payment service is connected yet. You can switch memberships on and try them as a customer in test mode. Members can join for real once Stripe or PayPal is connected.')} />}
+          {step === 1 ? (
             <>
               <p className="text-[13px] text-fg">{t('studio:payments.memberships.switchOn.rule', "First choose what happens when a member's renewal fails. There is no preset.")}</p>
               <RuleRadios
@@ -149,11 +178,9 @@ export function SwitchOnSheet({ table, appName, connected, onClose }: { table: M
               {t('studio:payments.apps.cancel', 'Cancel')}
             </Button>
           )}
-          {connected ? (
-            <Button type="submit" aria-disabled={!ready} loading={switchOn.isPending} data-testid="memberships-switch-on-next">
-              {step === 1 ? t('studio:payments.memberships.continue', 'Continue') : t('studio:payments.memberships.switchOn.submit', 'Switch on')}
-            </Button>
-          ) : null}
+          <Button type="submit" aria-disabled={!ready} loading={switchOn.isPending} data-testid="memberships-switch-on-next">
+            {step === 1 ? t('studio:payments.memberships.continue', 'Continue') : t('studio:payments.memberships.switchOn.submit', 'Switch on')}
+          </Button>
         </FormDialogFooter>
       </form>
     </FormDialog>
@@ -203,7 +230,7 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
     undoEndEvery(table.settings.id)
       .then(async () => {
         toasts.push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.') });
-        await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+        await refreshUntil(client, table.settings.id, endEveryUndone);
       })
       .catch((error: unknown) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }));
   };
@@ -215,8 +242,9 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
         title: t('studio:payments.memberships.endEvery.done', 'Every membership ends at the end of its period. Members are being e-mailed.'),
         action: { label: t('studio:payments.memberships.undo', 'Undo'), onAction: undo },
       });
-      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
       onClose();
+      // The job ends them a page at a time: the card and its counts follow once it is done.
+      await refreshUntil(client, table.settings.id, endEveryRan);
     },
   });
   const title = t('studio:payments.memberships.endEvery.title', 'End every membership');

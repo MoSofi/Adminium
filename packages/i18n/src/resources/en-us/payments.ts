@@ -373,7 +373,7 @@ export default {
       "title": "Pause this membership"
     },
     "pausedSince": "Paused since {date}",
-    "pausing": "Pause from {date}. Nothing is charged until someone resumes.",
+    "pausesFrom": "Pauses from {date}. Nothing is charged until someone resumes.",
     "periods": "Periods",
     "periodsLabel": "Periods of this membership",
     "priceMove": "Moves to the plan's new price from {date}",
@@ -429,6 +429,7 @@ export default {
       "current": "Current",
       "ended": "Ended",
       "ending": "Ending",
+      "firstPayment": "Waiting for the first payment",
       "lapsed": "Lapsed",
       "pastDue": "Past due",
       "paused": "Paused",

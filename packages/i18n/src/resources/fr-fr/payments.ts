@@ -373,7 +373,7 @@ export default {
       "title": "Mettre cette adhésion en pause"
     },
     "pausedSince": "En pause depuis le {date}",
-    "pausing": "Pause à partir du {date}. Rien n’est facturé jusqu’à ce que quelqu’un reprenne.",
+    "pausesFrom": "En pause à partir du {date}. Rien n’est facturé jusqu’à ce que quelqu’un reprenne.",
     "periods": "Périodes",
     "periodsLabel": "Périodes de cette adhésion",
     "priceMove": "Passe au nouveau prix de la formule à partir du {date}",
@@ -429,6 +429,7 @@ export default {
       "current": "Active",
       "ended": "Terminée",
       "ending": "Se termine",
+      "firstPayment": "En attente du premier paiement",
       "lapsed": "Expirée",
       "pastDue": "En retard",
       "paused": "En pause",

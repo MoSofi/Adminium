@@ -373,7 +373,7 @@ export default {
       "title": "Pozastavit toto členství"
     },
     "pausedSince": "Pozastaveno od {date}",
-    "pausing": "Pozastavení od {date}. Nic se neúčtuje, dokud ho někdo neobnoví.",
+    "pausesFrom": "Pozastaví se od {date}. Nic se neúčtuje, dokud ho někdo neobnoví.",
     "periods": "Období",
     "periodsLabel": "Období tohoto členství",
     "priceMove": "Přechází na novou cenu tarifu od {date}",
@@ -429,6 +429,7 @@ export default {
       "current": "Aktivní",
       "ended": "Skončilo",
       "ending": "Končí",
+      "firstPayment": "Čeká na první platbu",
       "lapsed": "Propadlé",
       "pastDue": "Po splatnosti",
       "paused": "Pozastaveno",

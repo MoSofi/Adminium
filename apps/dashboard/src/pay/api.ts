@@ -139,6 +139,10 @@ export interface DemoCheckout {
   amount: string;
   currency: string;
   status: string;
+  /** A membership's sign-up only: when the first period is charged (after a free trial), its joining fee, and what is charged today. */
+  firstChargeAt?: number | null;
+  joiningFee?: string | null;
+  dueToday?: string;
 }
 
 /** The demo's own address for a payment, or (`membership`) for a membership's sign-up. */

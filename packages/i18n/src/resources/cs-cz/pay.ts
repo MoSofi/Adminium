@@ -161,7 +161,10 @@ export default {
     "settlesLate": "Zaplatit: peníze dorazí později",
     "finishStep": "Dokončit krok banky",
     "leave": "Odejít bez zaplacení",
-    "gone": "V této ukázkové platbě nelze pokračovat. Vraťte se na platební stránku."
+    "gone": "V této ukázkové platbě nelze pokračovat. Vraťte se na platební stránku.",
+    "trialThen": "Zkušební období zdarma do {date}, poté {amount} za období.",
+    "joiningFee": "Zahrnuje vstupní poplatek {amount}.",
+    "dueToday": "Dnes účtováno: {amount}"
   },
   "lines": {
     "title": "Za co platíte"

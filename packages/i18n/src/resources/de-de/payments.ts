@@ -373,7 +373,7 @@ export default {
       "title": "Diese Mitgliedschaft pausieren"
     },
     "pausedSince": "Pausiert seit {date}",
-    "pausing": "Pause ab {date}. Es wird nichts berechnet, bis jemand fortsetzt.",
+    "pausesFrom": "Pausiert ab {date}. Es wird nichts berechnet, bis jemand fortsetzt.",
     "periods": "Zeiträume",
     "periodsLabel": "Zeiträume dieser Mitgliedschaft",
     "priceMove": "Wechselt ab {date} auf den neuen Tarifpreis",
@@ -429,6 +429,7 @@ export default {
       "current": "Aktiv",
       "ended": "Beendet",
       "ending": "Endet",
+      "firstPayment": "Wartet auf die erste Zahlung",
       "lapsed": "Verfallen",
       "pastDue": "Überfällig",
       "paused": "Pausiert",

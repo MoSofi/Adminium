@@ -161,7 +161,10 @@ export default {
     "settlesLate": "Bezahlen: Das Geld kommt später an",
     "finishStep": "Schritt der Bank abschließen",
     "leave": "Ohne Bezahlen verlassen",
-    "gone": "Diese Demo-Zahlung kann nicht fortgesetzt werden. Gehen Sie zurück zur Zahlungsseite."
+    "gone": "Diese Demo-Zahlung kann nicht fortgesetzt werden. Gehen Sie zurück zur Zahlungsseite.",
+    "trialThen": "Kostenlos testen bis {date}, danach {amount} pro Zeitraum.",
+    "joiningFee": "Enthält eine Aufnahmegebühr von {amount}.",
+    "dueToday": "Heute belastet: {amount}"
   },
   "lines": {
     "title": "Wofür Sie bezahlen"

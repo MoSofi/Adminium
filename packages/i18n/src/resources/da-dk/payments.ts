@@ -373,7 +373,7 @@ export default {
       "title": "Sæt dette medlemskab på pause"
     },
     "pausedSince": "På pause siden {date}",
-    "pausing": "Pause fra {date}. Der opkræves intet, før nogen genoptager.",
+    "pausesFrom": "Sættes på pause fra {date}. Der opkræves intet, før nogen genoptager.",
     "periods": "Perioder",
     "periodsLabel": "Dette medlemskabs perioder",
     "priceMove": "Flyttes til planens nye pris fra {date}",
@@ -429,6 +429,7 @@ export default {
       "current": "Aktiv",
       "ended": "Afsluttet",
       "ending": "Slutter",
+      "firstPayment": "Venter på første betaling",
       "lapsed": "Bortfaldet",
       "pastDue": "Forfalden",
       "paused": "På pause",

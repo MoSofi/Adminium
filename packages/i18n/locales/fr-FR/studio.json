@@ -5520,7 +5520,6 @@
     "memberships": {
       "atLeast": "Au moins 3 jours à partir d’aujourd’hui, pour que les membres puissent décider.",
       "back": "Retour",
-      "connectFirst": "Connectez Stripe ou PayPal avant d’activer les adhésions.",
       "continue": "Continuer",
       "count": {
         "current": "Active",
@@ -5580,10 +5579,12 @@
       "needCardHelp": "Désactivé : les membres choisissent un essai avec ou sans carte.",
       "needsLook": "À examiner : {count}",
       "nextFailure": "Un changement s’applique au prochain échec, pas aux membres déjà en retard.",
+      "noCurrency": "Définissez d’abord une devise pour cette base de données : sans elle, les formules n’ont pas de prix.",
       "notChosen": "Pas encore choisi",
       "off": "Désactivé",
       "offLine": "Adhésions : désactivées. Les membres ne peuvent pas s’inscrire tant que vous ne les activez pas.",
       "on": "Activé",
+      "openConnections": "Ouvrir Connexions de données",
       "openMember": "Ouvrir le membre",
       "paysBoth": "Les membres paient sur la page Stripe ou PayPal, ou renouvellent par lien de paiement",
       "paysLink": "Les membres renouvellent par lien de paiement",
@@ -5607,6 +5608,7 @@
         "current": "Active",
         "ended": "Terminée",
         "ending": "Se termine",
+        "firstPayment": "En attente du premier paiement",
         "lapsed": "Expirée",
         "pastDue": "En retard",
         "paused": "En pause",
@@ -5625,7 +5627,6 @@
       },
       "switchOn": {
         "done": "Les adhésions sont activées pour {app}.",
-        "noService": "Connectez d’abord un service de paiement.",
         "ready": "Prêt",
         "readyBody": "{app} proposera ses formules. Vous pouvez désactiver cela à tout moment ; les membres qui paient déjà continuent d’être prélevés jusqu’à la fin de leur adhésion.",
         "rule": "Choisissez d’abord ce qui se passe quand le renouvellement d’un membre échoue. Il n’y a pas de choix par défaut.",
@@ -5633,6 +5634,7 @@
         "summary": "Quand un renouvellement échoue : {rule}. Moyens de renouveler : {ways}.",
         "title": "Activer les adhésions pour {app}"
       },
+      "testOnly": "Aucun service de paiement n’est encore connecté. Vous pouvez activer les adhésions et les essayer en tant que client en mode test. Les membres pourront adhérer pour de vrai une fois Stripe ou PayPal connecté.",
       "title": "Applications qui vendent des adhésions",
       "tooSoon": "Choisissez un jour au moins 3 jours à partir d’aujourd’hui.",
       "trialCredits": "Cours gratuits pendant un essai sans carte",

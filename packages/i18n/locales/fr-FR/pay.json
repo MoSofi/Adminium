@@ -151,7 +151,10 @@
     "settlesLate": "Payer : l’argent arrive plus tard",
     "finishStep": "Terminer l’étape de la banque",
     "leave": "Partir sans payer",
-    "gone": "Ce paiement de démonstration ne peut pas être poursuivi. Revenez à la page de paiement."
+    "gone": "Ce paiement de démonstration ne peut pas être poursuivi. Revenez à la page de paiement.",
+    "trialThen": "Essai gratuit jusqu’au {date}, puis {amount} par période.",
+    "joiningFee": "Comprend des frais d’inscription de {amount}.",
+    "dueToday": "Débité aujourd’hui : {amount}"
   },
   "lines": {
     "title": "Objet du paiement"

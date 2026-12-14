@@ -5520,7 +5520,6 @@
     "memberships": {
       "atLeast": "Frühestens 3 Tage ab heute, damit Mitglieder sich entscheiden können.",
       "back": "Zurück",
-      "connectFirst": "Verbinden Sie Stripe oder PayPal, bevor Sie Mitgliedschaften einschalten.",
       "continue": "Weiter",
       "count": {
         "current": "Aktiv",
@@ -5580,10 +5579,12 @@
       "needCardHelp": "Aus: Mitglieder wählen eine Testphase mit oder ohne Karte.",
       "needsLook": "Muss geprüft werden: {count}",
       "nextFailure": "Eine Änderung gilt für den nächsten Fehlschlag, nicht für Mitglieder, die schon überfällig sind.",
+      "noCurrency": "Legen Sie zuerst eine Währung für diese Datenbank fest: Ohne sie haben die Tarife keinen Preis.",
       "notChosen": "Noch nicht gewählt",
       "off": "Aus",
       "offLine": "Mitgliedschaften: aus. Mitglieder können erst beitreten, wenn Sie sie einschalten.",
       "on": "An",
+      "openConnections": "Datenverbindungen öffnen",
       "openMember": "Mitglied öffnen",
       "paysBoth": "Mitglieder zahlen auf der Seite von Stripe oder PayPal oder verlängern per Zahlungslink",
       "paysLink": "Mitglieder verlängern per Zahlungslink",
@@ -5607,6 +5608,7 @@
         "current": "Aktiv",
         "ended": "Beendet",
         "ending": "Endet",
+        "firstPayment": "Wartet auf die erste Zahlung",
         "lapsed": "Verfallen",
         "pastDue": "Überfällig",
         "paused": "Pausiert",
@@ -5625,7 +5627,6 @@
       },
       "switchOn": {
         "done": "Mitgliedschaften sind für {app} an.",
-        "noService": "Verbinden Sie zuerst einen Zahlungsdienst.",
         "ready": "Bereit",
         "readyBody": "{app} bietet seine Tarife an. Sie können das jederzeit ausschalten; Mitglieder, die schon zahlen, werden weiter belastet, bis ihre Mitgliedschaft endet.",
         "rule": "Wählen Sie zuerst, was passiert, wenn die Verlängerung eines Mitglieds fehlschlägt. Es gibt keine Voreinstellung.",
@@ -5633,6 +5634,7 @@
         "summary": "Wenn eine Verlängerung fehlschlägt: {rule}. Wege zu verlängern: {ways}.",
         "title": "Mitgliedschaften für {app} einschalten"
       },
+      "testOnly": "Noch ist kein Zahlungsdienst verbunden. Sie können Mitgliedschaften einschalten und sie im Testmodus als Kunde ausprobieren. Mitglieder können sich wirklich anmelden, sobald Stripe oder PayPal verbunden ist.",
       "title": "Apps, die Mitgliedschaften verkaufen",
       "tooSoon": "Wählen Sie einen Tag frühestens 3 Tage ab heute.",
       "trialCredits": "Kostenlose Kurse während einer Testphase ohne Karte",

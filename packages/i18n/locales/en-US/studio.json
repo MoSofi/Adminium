@@ -5520,7 +5520,6 @@
     "memberships": {
       "atLeast": "At least 3 days from today, so members can decide.",
       "back": "Back",
-      "connectFirst": "Connect Stripe or PayPal before you switch memberships on.",
       "continue": "Continue",
       "count": {
         "current": "Current",
@@ -5580,10 +5579,12 @@
       "needCardHelp": "Off: members choose a trial with or without a card.",
       "needsLook": "Needs a look: {count}",
       "nextFailure": "A change applies to the next failure, not to members already past due.",
+      "noCurrency": "Set a currency for this database first: plans have no price without one.",
       "notChosen": "Not chosen yet",
       "off": "Off",
       "offLine": "Memberships: off. Members cannot join until you switch them on.",
       "on": "On",
+      "openConnections": "Open Data connections",
       "openMember": "Open member",
       "paysBoth": "Members pay on the Stripe or PayPal page, or renew by pay link",
       "paysLink": "Members renew by pay link",
@@ -5607,6 +5608,7 @@
         "current": "Current",
         "ended": "Ended",
         "ending": "Ending",
+        "firstPayment": "Waiting for the first payment",
         "lapsed": "Lapsed",
         "pastDue": "Past due",
         "paused": "Paused",
@@ -5625,7 +5627,6 @@
       },
       "switchOn": {
         "done": "Memberships are on for {app}.",
-        "noService": "Connect a payment service first.",
         "ready": "Ready",
         "readyBody": "{app} will offer its plans. You can switch this off at any time; members already paying keep being charged until their membership ends.",
         "rule": "First choose what happens when a member's renewal fails. There is no preset.",
@@ -5633,6 +5634,7 @@
         "summary": "When a renewal fails: {rule}. Ways to renew: {ways}.",
         "title": "Switch on memberships for {app}"
       },
+      "testOnly": "No payment service is connected yet. You can switch memberships on and try them as a customer in test mode. Members can join for real once Stripe or PayPal is connected.",
       "title": "Apps that sell memberships",
       "tooSoon": "Choose a day at least 3 days from today.",
       "trialCredits": "Free classes during a trial without a card",

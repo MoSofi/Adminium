@@ -5530,7 +5530,6 @@ export default {
     "memberships": {
       "atLeast": "Nejméně 3 dny ode dneška, aby se členové mohli rozhodnout.",
       "back": "Zpět",
-      "connectFirst": "Než členství zapnete, připojte Stripe nebo PayPal.",
       "continue": "Pokračovat",
       "count": {
         "current": "Aktivní",
@@ -5590,10 +5589,12 @@ export default {
       "needCardHelp": "Vypnuto: členové si zvolí zkušební dobu s kartou nebo bez ní.",
       "needsLook": "K prohlédnutí: {count}",
       "nextFailure": "Změna platí pro příští nezdar, ne pro členy, kteří už jsou po splatnosti.",
+      "noCurrency": "Nejprve této databázi nastavte měnu: bez ní nemají plány cenu.",
       "notChosen": "Zatím nezvoleno",
       "off": "Vypnuto",
       "offLine": "Členství: vypnuto. Členové se nemohou přidat, dokud je nezapnete.",
       "on": "Zapnuto",
+      "openConnections": "Otevřít Datová připojení",
       "openMember": "Otevřít člena",
       "paysBoth": "Členové platí na stránce Stripe nebo PayPal, nebo obnovují platebním odkazem",
       "paysLink": "Členové obnovují platebním odkazem",
@@ -5617,6 +5618,7 @@ export default {
         "current": "Aktivní",
         "ended": "Skončilo",
         "ending": "Končí",
+        "firstPayment": "Čeká na první platbu",
         "lapsed": "Propadlé",
         "pastDue": "Po splatnosti",
         "paused": "Pozastaveno",
@@ -5635,7 +5637,6 @@ export default {
       },
       "switchOn": {
         "done": "Členství jsou pro {app} zapnutá.",
-        "noService": "Nejdřív připojte platební službu.",
         "ready": "Připraveno",
         "readyBody": "{app} bude nabízet své tarify. Můžete to kdykoli vypnout; členům, kteří už platí, se bude účtovat, dokud jejich členství neskončí.",
         "rule": "Nejdřív zvolte, co se stane, když se obnovení člena nepovede. Nic není předvoleno.",
@@ -5643,6 +5644,7 @@ export default {
         "summary": "Když se obnovení nepovede: {rule}. Způsoby obnovení: {ways}.",
         "title": "Zapnout členství pro {app}"
       },
+      "testOnly": "Zatím není připojena žádná platební služba. Členství můžete zapnout a vyzkoušet si je jako zákazník v testovacím režimu. Členové se mohou doopravdy přihlásit, jakmile bude připojen Stripe nebo PayPal.",
       "title": "Aplikace, které prodávají členství",
       "tooSoon": "Zvolte den nejméně 3 dny ode dneška.",
       "trialCredits": "Lekce zdarma během zkušební doby bez karty",

@@ -161,7 +161,10 @@ export default {
     "settlesLate": "付款：款項稍後入帳",
     "finishStep": "完成銀行要求的步驟",
     "leave": "不付款並離開",
-    "gone": "此示範付款無法繼續。請返回付款頁面。"
+    "gone": "此示範付款無法繼續。請返回付款頁面。",
+    "trialThen": "免費試用至 {date}，之後每期 {amount}。",
+    "joiningFee": "包含 {amount} 的入會費。",
+    "dueToday": "今日扣款：{amount}"
   },
   "lines": {
     "title": "付款用途"

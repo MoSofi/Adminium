@@ -28419,6 +28419,10 @@
     "status": "mt",
     "srcHash": "8d5ec01a820b"
   },
+  "pay.demo.dueToday": {
+    "status": "mt",
+    "srcHash": "1de4a8f1db2f"
+  },
   "pay.demo.fails": {
     "status": "mt",
     "srcHash": "2e67fc58f8ac"
@@ -28430,6 +28434,10 @@
   "pay.demo.gone": {
     "status": "mt",
     "srcHash": "bd2e322b0d18"
+  },
+  "pay.demo.joiningFee": {
+    "status": "mt",
+    "srcHash": "ad4423eb526f"
   },
   "pay.demo.leave": {
     "status": "mt",
@@ -28454,6 +28462,10 @@
   "pay.demo.title": {
     "status": "mt",
     "srcHash": "a58ef0ef93e6"
+  },
+  "pay.demo.trialThen": {
+    "status": "mt",
+    "srcHash": "48cbc6e4db9a"
   },
   "pay.documentTitle": {
     "status": "mt",
@@ -29207,9 +29219,9 @@
     "status": "mt",
     "srcHash": "4f3cbd92fb1a"
   },
-  "payments.member.pausing": {
+  "payments.member.pausesFrom": {
     "status": "mt",
-    "srcHash": "eab287ba5b14"
+    "srcHash": "fa0224632e53"
   },
   "payments.member.periods": {
     "status": "mt",
@@ -29386,6 +29398,10 @@
   "payments.member.status.ending": {
     "status": "mt",
     "srcHash": "89a8a63d7a95"
+  },
+  "payments.member.status.firstPayment": {
+    "status": "mt",
+    "srcHash": "4903d60d3db6"
   },
   "payments.member.status.lapsed": {
     "status": "mt",
@@ -46463,10 +46479,6 @@
     "status": "mt",
     "srcHash": "b52b36b7269f"
   },
-  "studio.payments.memberships.connectFirst": {
-    "status": "mt",
-    "srcHash": "42902d0df618"
-  },
   "studio.payments.memberships.continue": {
     "status": "mt",
     "srcHash": "2e02623966f9"
@@ -46679,6 +46691,10 @@
     "status": "mt",
     "srcHash": "1ec4d4afedef"
   },
+  "studio.payments.memberships.noCurrency": {
+    "status": "mt",
+    "srcHash": "5efca73ad8be"
+  },
   "studio.payments.memberships.notChosen": {
     "status": "mt",
     "srcHash": "12b76aea8567"
@@ -46694,6 +46710,10 @@
   "studio.payments.memberships.on": {
     "status": "mt",
     "srcHash": "e0049a66519c"
+  },
+  "studio.payments.memberships.openConnections": {
+    "status": "mt",
+    "srcHash": "8af4110e01ae"
   },
   "studio.payments.memberships.openMember": {
     "status": "mt",
@@ -46775,6 +46795,10 @@
     "status": "mt",
     "srcHash": "89a8a63d7a95"
   },
+  "studio.payments.memberships.status.firstPayment": {
+    "status": "mt",
+    "srcHash": "4903d60d3db6"
+  },
   "studio.payments.memberships.status.lapsed": {
     "status": "mt",
     "srcHash": "47d928311b20"
@@ -46831,10 +46855,6 @@
     "status": "mt",
     "srcHash": "4350ac11dc6e"
   },
-  "studio.payments.memberships.switchOn.noService": {
-    "status": "mt",
-    "srcHash": "1d54907e3af1"
-  },
   "studio.payments.memberships.switchOn.ready": {
     "status": "mt",
     "srcHash": "20c7c5522fc2"
@@ -46858,6 +46878,10 @@
   "studio.payments.memberships.switchOn.title": {
     "status": "mt",
     "srcHash": "a37d3cf6540b"
+  },
+  "studio.payments.memberships.testOnly": {
+    "status": "mt",
+    "srcHash": "c2b1827a2e26"
   },
   "studio.payments.memberships.title": {
     "status": "mt",

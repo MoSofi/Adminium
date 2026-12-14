@@ -72,6 +72,7 @@ export function DemoPage({ attempt, locale, membership = false }: { attempt: str
               <bdi dir="ltr" className="pp-amount">
                 {money(checkout.amount, checkout.currency, locale)}
               </bdi>
+              {membership ? <SignupTerms checkout={checkout} locale={locale} /> : null}
             </div>
           )}
           {checkout === null ? null : (
@@ -99,5 +100,19 @@ export function DemoPage({ attempt, locale, membership = false }: { attempt: str
         </div>
       </main>
     </div>
+  );
+}
+
+/** What a membership's sign-up charges, and when: a free trial first, a joining fee, what is taken today. */
+function SignupTerms({ checkout, locale }: { checkout: DemoCheckout; locale: string }): ReactNode {
+  const t = useT();
+  const trialEnds = checkout.firstChargeAt != null && checkout.firstChargeAt > Date.now() ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(checkout.firstChargeAt) : null;
+  const amount = money(checkout.amount, checkout.currency, locale);
+  return (
+    <>
+      {trialEnds === null ? null : <p className="pp-small">{t('pay:demo.trialThen', 'Free trial until {date}, then {amount} each period.', { date: trialEnds, amount })}</p>}
+      {checkout.joiningFee == null ? null : <p className="pp-small">{t('pay:demo.joiningFee', 'Includes a joining fee of {amount}.', { amount: money(checkout.joiningFee, checkout.currency, locale) })}</p>}
+      {checkout.dueToday === undefined ? null : <p className="pp-small">{t('pay:demo.dueToday', 'Charged today: {amount}', { amount: money(checkout.dueToday, checkout.currency, locale) })}</p>}
+    </>
   );
 }

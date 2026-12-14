@@ -5520,7 +5520,6 @@
     "memberships": {
       "atLeast": "Mindst 3 dage fra i dag, så medlemmerne kan nå at beslutte sig.",
       "back": "Tilbage",
-      "connectFirst": "Forbind Stripe eller PayPal, før du slår medlemskaber til.",
       "continue": "Fortsæt",
       "count": {
         "current": "Aktiv",
@@ -5580,10 +5579,12 @@
       "needCardHelp": "Fra: medlemmer vælger en prøveperiode med eller uden kort.",
       "needsLook": "Skal ses efter: {count}",
       "nextFailure": "En ændring gælder for næste fejl, ikke for medlemmer, der allerede er forfaldne.",
+      "noCurrency": "Angiv først en valuta for denne database: uden en har planerne ingen pris.",
       "notChosen": "Ikke valgt endnu",
       "off": "Fra",
       "offLine": "Medlemskaber: fra. Medlemmer kan ikke melde sig ind, før du slår dem til.",
       "on": "Til",
+      "openConnections": "Åbn Dataforbindelser",
       "openMember": "Åbn medlem",
       "paysBoth": "Medlemmer betaler på siden hos Stripe eller PayPal eller fornyer via betalingslink",
       "paysLink": "Medlemmer fornyer via betalingslink",
@@ -5607,6 +5608,7 @@
         "current": "Aktiv",
         "ended": "Afsluttet",
         "ending": "Slutter",
+        "firstPayment": "Venter på første betaling",
         "lapsed": "Bortfaldet",
         "pastDue": "Forfalden",
         "paused": "På pause",
@@ -5625,7 +5627,6 @@
       },
       "switchOn": {
         "done": "Medlemskaber er slået til for {app}.",
-        "noService": "Forbind først en betalingstjeneste.",
         "ready": "Klar",
         "readyBody": "{app} tilbyder sine planer. Du kan slå det fra når som helst; medlemmer, der allerede betaler, opkræves fortsat, indtil deres medlemskab slutter.",
         "rule": "Vælg først, hvad der sker, når et medlems fornyelse mislykkes. Der er ingen forvalg.",
@@ -5633,6 +5634,7 @@
         "summary": "Når en fornyelse mislykkes: {rule}. Måder at forny på: {ways}.",
         "title": "Slå medlemskaber til for {app}"
       },
+      "testOnly": "Der er endnu ingen betalingstjeneste forbundet. Du kan slå medlemskaber til og prøve dem som kunde i testtilstand. Medlemmer kan melde sig ind for alvor, når Stripe eller PayPal er forbundet.",
       "title": "Apps, der sælger medlemskaber",
       "tooSoon": "Vælg en dag mindst 3 dage fra i dag.",
       "trialCredits": "Gratis hold i en prøveperiode uden kort",

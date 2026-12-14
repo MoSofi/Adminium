@@ -5530,7 +5530,6 @@ export default {
     "memberships": {
       "atLeast": "至少从今天起 3 天后，让会员有时间决定。",
       "back": "返回",
-      "connectFirst": "开启会员资格前，请先连接 Stripe 或 PayPal。",
       "continue": "继续",
       "count": {
         "current": "有效",
@@ -5590,10 +5589,12 @@ export default {
       "needCardHelp": "关闭：会员可选择绑卡或不绑卡试用。",
       "needsLook": "需要查看：{count}",
       "nextFailure": "更改适用于下一次失败，不影响已经逾期的会员。",
+      "noCurrency": "请先为此数据库设置货币：没有货币，套餐就没有价格。",
       "notChosen": "尚未选择",
       "off": "关闭",
       "offLine": "会员资格：关闭。在您开启之前，会员无法加入。",
       "on": "开启",
+      "openConnections": "打开数据连接",
       "openMember": "打开会员",
       "paysBoth": "会员在 Stripe 或 PayPal 页面付款，或通过付款链接续订",
       "paysLink": "会员通过付款链接续订",
@@ -5617,6 +5618,7 @@ export default {
         "current": "有效",
         "ended": "已结束",
         "ending": "即将结束",
+        "firstPayment": "等待首次付款",
         "lapsed": "已失效",
         "pastDue": "逾期",
         "paused": "已暂停",
@@ -5635,7 +5637,6 @@ export default {
       },
       "switchOn": {
         "done": "{app} 的会员资格已开启。",
-        "noService": "请先连接一个支付服务。",
         "ready": "准备就绪",
         "readyBody": "{app} 将提供其方案。您可以随时关闭；已在付款的会员会继续被扣款，直到其会员资格结束。",
         "rule": "请先选择会员续订失败时如何处理。没有默认选项。",
@@ -5643,6 +5644,7 @@ export default {
         "summary": "续订失败时：{rule}。续订方式：{ways}。",
         "title": "开启 {app} 的会员资格"
       },
+      "testOnly": "尚未连接任何支付服务。你可以开启会员资格，并在测试模式下以客户身份试用。连接 Stripe 或 PayPal 后，会员才能真正加入。",
       "title": "销售会员资格的应用",
       "tooSoon": "请选择从今天起至少 3 天后的日期。",
       "trialCredits": "无卡试用期间的免费课程",

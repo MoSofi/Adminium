@@ -161,7 +161,10 @@ export default {
     "settlesLate": "Pay: the money arrives later",
     "finishStep": "Finish the bank's step",
     "leave": "Leave without paying",
-    "gone": "This demo payment cannot be continued. Go back to the pay page."
+    "gone": "This demo payment cannot be continued. Go back to the pay page.",
+    "trialThen": "Free trial until {date}, then {amount} each period.",
+    "joiningFee": "Includes a joining fee of {amount}.",
+    "dueToday": "Charged today: {amount}"
   },
   "lines": {
     "title": "What this is for"

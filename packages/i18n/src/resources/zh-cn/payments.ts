@@ -373,7 +373,7 @@ export default {
       "title": "暂停此会员资格"
     },
     "pausedSince": "自 {date} 起暂停",
-    "pausing": "自 {date} 起暂停。在有人恢复之前不会扣款。",
+    "pausesFrom": "将自 {date} 起暂停。在有人恢复之前不会扣款。",
     "periods": "周期",
     "periodsLabel": "此会员资格的周期",
     "priceMove": "自 {date} 起改为方案的新价格",
@@ -429,6 +429,7 @@ export default {
       "current": "有效",
       "ended": "已结束",
       "ending": "即将结束",
+      "firstPayment": "等待首次付款",
       "lapsed": "已失效",
       "pastDue": "逾期",
       "paused": "已暂停",

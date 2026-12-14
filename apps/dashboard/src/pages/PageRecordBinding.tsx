@@ -227,6 +227,11 @@ export function PageRecordBinding({
   }, [recordId]);
 
   /** The related-tab host adapter — resolution is per activation. */
+  /*
+   * Bumped after an action (a project action, a state button, a member-panel
+   * action): the record and its related tabs are read again.
+   */
+  const [actionRuns, setActionRuns] = useState(0);
   const related = useMemo<PageRecordRelated>(() => {
     const listApiFor = (table: string) =>
       connectionId === null ? null : createCrudApi(connectionId, table);
@@ -322,7 +327,8 @@ export function PageRecordBinding({
       const tie = child.stateParents.find((parent) => parent.table === self.id);
       return tie === undefined || childWritable(tie, stateOf(self, row), 'create');
     }
-  }, [bootstrap, connectionId, queryClient, sourceTable]);
+    // `actionRuns` makes a new adapter after an action, so the related tabs read again.
+  }, [bootstrap, connectionId, queryClient, sourceTable, actionRuns]);
 
   /**
    * Per-record activity over the WS-A entity filter. Same UX gate as the
@@ -603,6 +609,7 @@ export function PageRecordBinding({
               record={memberRecord}
               view={memberView}
               onChanged={() => {
+                setActionRuns((n) => n + 1);
                 if (crud !== null) void queryClient.invalidateQueries({ queryKey: ['data', crud.connectionId, crud.table] });
               }}
             />
@@ -638,7 +645,6 @@ export function PageRecordBinding({
    * makes PageRecord fetch, and a derived object keeps every method the
    * bound adapter has.
    */
-  const [actionRuns, setActionRuns] = useState(0);
   const projectActions = useProjectActions(
     connectionId,
     sourceTable ?? crud?.table,

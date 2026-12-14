@@ -101,8 +101,7 @@ afterEach(() => {
 
 const posts = (): unknown[] => calls.filter((call) => call.method === 'POST').map((call) => call.body);
 
-async function show(view: MemberPanelView, onChanged?: () => void): Promise<void> {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function show(view: MemberPanelView, onChanged?: () => void, client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })): Promise<void> {
   const wrap = (node: ReactNode) => (
     <QueryClientProvider client={client}>
       <AppToastProvider>{node}</AppToastProvider>
@@ -309,6 +308,56 @@ describe('the member panel', () => {
     expect(screen.getByTestId('member-test-panel')).toBeTruthy();
     expect(screen.queryByTestId('member-rehearse-live')).toBeNull();
     expect(screen.getAllByText('Test').length).toBeGreaterThan(0);
+  });
+
+  it('reads the record, its periods and their lists again after an action, not the panel alone', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // What the record page and its tabs hold: the member's row, its periods' rows, and another database's.
+    client.setQueryData(['data', 'conn_1', 'main.members', { id: 'mem_7' }], { id: 'mem_7' });
+    client.setQueryData(['data', 'conn_1', 'main.member_periods', 'linked', 'member', 'mem_7'], []);
+    client.setQueryData(['widget-data', 'conn_1', 'main.member_periods'], []);
+    client.setQueryData(['data', 'conn_2', 'main.orders', {}], []);
+    await show(viewOf(), undefined, client);
+    await user.click(screen.getByTestId('member-action-pause'));
+    await user.click(screen.getByTestId('member-sheet-pause-submit'));
+    await waitFor(() => expect(client.getQueryState(['data', 'conn_1', 'main.member_periods', 'linked', 'member', 'mem_7'])?.isInvalidated).toBe(true));
+    expect(client.getQueryState(['data', 'conn_1', 'main.members', { id: 'mem_7' }])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['widget-data', 'conn_1', 'main.member_periods'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['data', 'conn_2', 'main.orders', {}])?.isInvalidated).toBe(false);
+  });
+
+  it('says a pause booked ahead pauses from its day, and paused since only once it has begun', async () => {
+    await show(viewOf({ actions: ['resume', 'cancel'] }, { status: 'active', pauseFrom: '2027-01-14T10:00:00.000Z' }));
+    expect(screen.getByTestId('member-chip').textContent).toBe('Pausing');
+    const head = screen.getByTestId('member-head').textContent ?? '';
+    expect(head).toMatch(/Pauses from .+\. Nothing is charged until someone resumes\./);
+    expect(head).not.toContain('Paused since');
+    cleanup();
+    await show(viewOf({ actions: ['resume'] }, { status: 'paused', pauseFrom: '2026-12-01T10:00:00.000Z' }));
+    expect(screen.getByTestId('member-chip').textContent).toBe('Paused');
+    expect(screen.getByTestId('member-head').textContent).toMatch(/^Paused since /);
+  });
+
+  it('labels a pay-link membership not yet paid as waiting for its first payment', async () => {
+    await show(viewOf({ actions: ['desk-payment'], periods: [periodOf({ state: 'due', attemptId: null })] }, { way: 'link', provider: null, status: 'pending', paidThrough: null, renewsOn: null }));
+    expect(screen.getByTestId('member-chip').textContent).toBe('Waiting for the first payment');
+    cleanup();
+    // A sign-up at the service that was left: closed, as before.
+    await show(viewOf({ actions: [] }, { status: 'pending', paidThrough: null, renewsOn: null }));
+    expect(screen.getByTestId('member-chip').textContent).toBe('Sign-up closed');
+  });
+
+  it('sets each More entry’s icon beside its label, as the other menus do', async () => {
+    const user = userEvent.setup();
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-more'));
+    const item = await screen.findByRole('menuitem', { name: 'Cancel now' });
+    // The icon has a slot of its own, outside the label's.
+    expect(item.querySelector('svg')).toBeTruthy();
+    expect([...item.querySelectorAll('span')].some((span) => span.textContent === 'Cancel now' && span.querySelector('svg') === null)).toBe(true);
+    expect(item.hasAttribute('data-destructive')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: "Move to the plan's new price" }).hasAttribute('data-destructive')).toBe(false);
   });
 });
 

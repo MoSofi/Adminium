@@ -373,7 +373,7 @@ export default {
       "title": "暫停此會員資格"
     },
     "pausedSince": "自 {date} 起暫停",
-    "pausing": "自 {date} 起暫停。在有人恢復之前不會扣款。",
+    "pausesFrom": "將自 {date} 起暫停。在有人恢復之前不會扣款。",
     "periods": "週期",
     "periodsLabel": "此會員資格的週期",
     "priceMove": "自 {date} 起改為方案的新價格",
@@ -429,6 +429,7 @@ export default {
       "current": "有效",
       "ended": "已結束",
       "ending": "即將結束",
+      "firstPayment": "等待首次付款",
       "lapsed": "已失效",
       "pastDue": "逾期",
       "paused": "已暫停",

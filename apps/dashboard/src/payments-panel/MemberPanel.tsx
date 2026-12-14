@@ -246,7 +246,8 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     else put('failed', CircleAlert, 'payments:member.pastDue', 'The {date} renewal failed. The failure rule decides how long the member keeps access.', { date: oneDayOf(failed.startsAt, locale) });
   }
   if (chip === 'lapsed') put('lapsed', CircleX, 'payments:member.lapsed', 'The renewal failed and the payment service gave up. The member can come back by paying.', {});
-  if (chip === 'pausing' && m.pauseFrom !== null) put('pausing', CirclePause, 'payments:member.pausing', 'Pause from {date}. Nothing is charged until someone resumes.', { date: dayOf(m.pauseFrom, locale) });
+  // Still running until the pause begins: "Paused since" is only for a membership the pause has reached.
+  if (chip === 'pausing' && m.pauseFrom !== null) put('pausing', CirclePause, 'payments:member.pausesFrom', 'Pauses from {date}. Nothing is charged until someone resumes.', { date: dayOf(m.pauseFrom, locale) });
   if (chip === 'ended' && m.endedAt !== null) put('ended', CalendarX, 'payments:member.endedOn', 'Ended {date}', { date: dayOf(m.endedAt, locale) });
   if (m.quantity > 1) put('quantity', Info, 'payments:member.quantity', '{count} places', { count: String(m.quantity) });
   return out;
@@ -664,7 +665,7 @@ interface ActionEntry {
   danger?: boolean;
 }
 
-export default function MemberPanel({ view, onChanged }: MemberPanelProps): ReactNode {
+export default function MemberPanel({ record, view, onChanged }: MemberPanelProps): ReactNode {
   usePaymentsMessages();
   const locale = readerLocale();
   const toasts = useAppToasts();
@@ -682,8 +683,13 @@ export default function MemberPanel({ view, onChanged }: MemberPanelProps): Reac
   // A payment manager: someone the server gives an action only they may take, or a refund. They read the rehearsal line.
   const manager = view.actions.some((action) => !DESK_ACTIONS.includes(action)) || view.mayRefund;
 
+  // An action moves more than the panel: the member's row, its periods' rows and the lists of both are read again.
   const refresh = async (): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: memberPanelKey });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: memberPanelKey }),
+      queryClient.invalidateQueries({ queryKey: ['data', record.connectionId] }),
+      queryClient.invalidateQueries({ queryKey: ['widget-data'] }),
+    ]);
     onChanged?.();
   };
 
@@ -812,8 +818,7 @@ export default function MemberPanel({ view, onChanged }: MemberPanelProps): Reac
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[240px]">
                   {entries.more.map((entry) => (
-                    <DropdownMenuItem key={entry.id} onSelect={() => open(entry.sheet)} className={entry.danger === true ? 'text-danger' : undefined} data-testid={`member-action-${entry.id}`}>
-                      <entry.icon className="size-[15px]" aria-hidden="true" />
+                    <DropdownMenuItem key={entry.id} icon={<entry.icon className="size-[15px]" />} destructive={entry.danger === true} onSelect={() => open(entry.sheet)} data-testid={`member-action-${entry.id}`}>
                       {entry.label}
                     </DropdownMenuItem>
                   ))}

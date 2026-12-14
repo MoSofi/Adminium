@@ -161,7 +161,10 @@ export default {
     "settlesLate": "Betal: pengene kommer senere",
     "finishStep": "Gennemfør bankens trin",
     "leave": "Gå uden at betale",
-    "gone": "Denne demobetaling kan ikke fortsættes. Gå tilbage til betalingssiden."
+    "gone": "Denne demobetaling kan ikke fortsættes. Gå tilbage til betalingssiden.",
+    "trialThen": "Gratis prøveperiode til {date}, derefter {amount} pr. periode.",
+    "joiningFee": "Inkluderer et indmeldelsesgebyr på {amount}.",
+    "dueToday": "Trækkes i dag: {amount}"
   },
   "lines": {
     "title": "Hvad du betaler for"

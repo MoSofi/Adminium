@@ -7,14 +7,17 @@
  *  1. a card per member table, its counts in mono with zeros showing, its
  *     ways and the Stripe Billing fee; an off table says so and shows no counts;
  *  2. someone who may only view reads the settings and gets no control;
- *  3. no member table, and no payment service, each say their own sentence;
+ *  3. no member table, no payment service and no currency each say their own
+ *     sentence; with no service, switching on and trying as a customer still
+ *     work (test mode, the demo service);
  *  4. Save waits for a change, sends only what changed with the version, and
  *     a provider rule with pay links waits for the pay-link grace;
  *  5. switching on asks the failed-renewal rule first (none ticked), then
  *     shows Ready; switching off while members pay is refused and offers
  *     ending every membership at its period's end, in two steps;
  *  6. a running end-every shows until when it can be taken back, with Undo
- *     until that day; trials ended early show their day, with Undo;
+ *     until that day, and the card follows its job once done; trials ended
+ *     early show their day, with Undo;
  *  7. Needs a look lists each member's reason and opens their record;
  *  8. ending trials without a card early counts them and asks a day ≥3 days out.
  */
@@ -23,6 +26,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import type { BootstrapData } from '../../app/bootstrap.js';
 import { createQueryClient } from '../../app/query.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { AppToastProvider } from '../../pages/toasts.js';
@@ -92,7 +96,7 @@ function memberOf(over: Partial<MemberView> = {}): MemberView {
   };
 }
 
-const BOOTSTRAP = makeBootstrap({
+const BOOTSTRAP: BootstrapData = makeBootstrap({
   appSections: [
     {
       appKey: 'pilates-studio',
@@ -112,8 +116,19 @@ interface Call {
 
 type Answer = { status: number; body: unknown };
 
-function stub(view: MemberTablesView | Answer, more: Record<string, Answer> = {}): Call[] {
+/** The bootstrap the stub answers; a test may swap it. */
+let bootstrap: BootstrapData = BOOTSTRAP;
+
+/** A list of answers is given one per call, the last one again from then on. */
+function stub(view: MemberTablesView | Answer, more: Record<string, Answer | Answer[]> = {}): Call[] {
   const calls: Call[] = [];
+  const seen = new Map<string, number>();
+  const next = (key: string, answers: Answer | Answer[]): Answer => {
+    if (!Array.isArray(answers)) return answers;
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    return answers[Math.min(index, answers.length - 1)]!;
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init?: RequestInit) => {
@@ -121,9 +136,10 @@ function stub(view: MemberTablesView | Answer, more: Record<string, Answer> = {}
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       const path = url.split('?')[0]!;
-      const own = more[`${method} ${url}`] ?? more[`${method} ${path}`];
+      const ownKey = more[`${method} ${url}`] === undefined ? `${method} ${path}` : `${method} ${url}`;
+      const own = more[ownKey] === undefined ? undefined : next(ownKey, more[ownKey]);
       if (own !== undefined) return Promise.resolve(jsonResponse(own.status, own.body));
-      if (path === '/api/v1/bootstrap') return Promise.resolve(jsonResponse(200, { data: BOOTSTRAP }));
+      if (path === '/api/v1/bootstrap') return Promise.resolve(jsonResponse(200, { data: bootstrap }));
       if (path === '/api/v1/payments/memberships' && method === 'GET') return Promise.resolve('status' in view ? jsonResponse(view.status, view.body) : jsonResponse(200, { data: view }));
       return Promise.resolve(jsonResponse(200, { data: {} }));
     }),
@@ -131,7 +147,7 @@ function stub(view: MemberTablesView | Answer, more: Record<string, Answer> = {}
   return calls;
 }
 
-function renderTab(view: MemberTablesView | Answer, more: Record<string, Answer> = {}, props: { connected?: boolean; stripe?: boolean } = {}) {
+function renderTab(view: MemberTablesView | Answer, more: Record<string, Answer | Answer[]> = {}, props: { connected?: boolean; stripe?: boolean } = {}) {
   const calls = stub(view, more);
   const onOpenSetup = vi.fn();
   render(
@@ -152,6 +168,7 @@ describe('MembershipsTab', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    bootstrap = BOOTSTRAP;
   });
 
   it('draws a card per member table with its counts, zeros included, its ways and the Stripe Billing fee', async () => {
@@ -190,7 +207,7 @@ describe('MembershipsTab', () => {
     cleanup();
     const { user, onOpenSetup } = renderTab({ canManage: true, tables: [tableOf({ enabled: false })] }, {}, { connected: false });
     const alert = await screen.findByTestId('memberships-no-service');
-    expect(alert.textContent).toContain('Connect Stripe or PayPal before you switch memberships on.');
+    expect(alert.textContent).toContain('No payment service is connected yet. You can switch memberships on and try them as a customer in test mode.');
     await user.click(within(alert).getByRole('button', { name: 'Open setup' }));
     expect(onOpenSetup).toHaveBeenCalled();
   });
@@ -355,5 +372,92 @@ describe('MembershipsTab', () => {
     expect(body.settingsId).toBe('mset_1');
     expect(new Date(body.endsAt).getTime()).toBeGreaterThan(Date.now() + 2 * 86_400_000);
     expect(await screen.findByText(/^2 trials end .+\. Members are being e-mailed\.$/)).toBeTruthy();
+  });
+
+  it('switches on with no payment service connected, saying only a test can join until one is', async () => {
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ enabled: false })] }, { 'PATCH /api/v1/payments/memberships/settings': { status: 200, body: { data: settingsOf() } } }, { connected: false });
+    await user.click(await screen.findByTestId('memberships-switch-mset_1'));
+    expect(screen.getByTestId('memberships-switch-on-test-only').textContent).toContain('Members can join for real once Stripe or PayPal is connected.');
+    await user.click(within(screen.getByTestId('memberships-switch-on')).getByRole('radio', { name: /Lock at once/ }));
+    await user.click(screen.getByTestId('memberships-switch-on-next'));
+    expect(screen.getByTestId('memberships-switch-on-ready')).toBeTruthy();
+    await user.click(screen.getByTestId('memberships-switch-on-next'));
+    await waitFor(() => expect(sent(calls, 'PATCH', '/api/v1/payments/memberships/settings')).toEqual([{ id: 'mset_1', version: 4, change: { enabled: true, failedRule: 'lock' } }]));
+  });
+
+  it('tries the app as a customer in test mode, with no payment service connected', async () => {
+    const opened = vi.fn();
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' })] }, { 'PUT /api/v1/payments/rehearsal': { status: 200, body: { data: { until: Date.now() + 3 * 3_600_000 } } } }, { connected: false });
+    vi.stubGlobal('open', opened);
+    await user.click(await screen.findByTestId('memberships-try-mset_1'));
+    await waitFor(() => expect(sent(calls, 'PUT', '/api/v1/payments/rehearsal')).toEqual([{ on: true }]));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith('/apps/pilates-studio/customer/', '_blank', 'noopener'));
+    expect(await screen.findByText(/^TEST · Rehearsal on until /)).toBeTruthy();
+  });
+
+  it('offers no try to someone who may only view', async () => {
+    renderTab({ canManage: false, tables: [tableOf({ failedRule: 'lock' })] });
+    expect(await screen.findByTestId('memberships-card-mset_1')).toBeTruthy();
+    expect(screen.queryByTestId('memberships-try-mset_1')).toBeNull();
+  });
+
+  it('says on the card when the database has no currency, with a way to where it is set', async () => {
+    const pages = (currency: string | null) => [{ key: 'main', label: null, items: [{ slug: 'members', label: 'Members', sourceTable: 'main.members', connectionId: 'conn_1', currency }] }];
+    const withCurrency = (currency: string | null, systemActions: string[]): BootstrapData => makeBootstrap({ systemActions, appSections: [{ appKey: 'pilates-studio', connectionId: 'conn_1', label: 'Pilates Studio', version: '1.0.0', groups: pages(currency) }] as never });
+    bootstrap = withCurrency(null, ['connections.manage']);
+    renderTab({ canManage: true, tables: [tableOf({ enabled: false })] });
+    const warning = await screen.findByTestId('memberships-no-currency-mset_1');
+    expect(warning.textContent).toContain('Set a currency for this database first: plans have no price without one.');
+    expect(within(warning).getByTestId('memberships-no-currency-open-mset_1').getAttribute('href')).toBe('/studio');
+    cleanup();
+    // Someone who cannot open Data connections reads the sentence without the door.
+    bootstrap = withCurrency(null, []);
+    renderTab({ canManage: true, tables: [tableOf({ enabled: false })] });
+    expect(await screen.findByTestId('memberships-no-currency-mset_1')).toBeTruthy();
+    expect(screen.queryByTestId('memberships-no-currency-open-mset_1')).toBeNull();
+    cleanup();
+    bootstrap = withCurrency('EUR', ['connections.manage']);
+    renderTab({ canManage: true, tables: [tableOf({ enabled: false })] });
+    expect(await screen.findByTestId('memberships-card-mset_1')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Pilates Studio' })).toBeTruthy());
+    expect(screen.queryByTestId('memberships-no-currency-mset_1')).toBeNull();
+  });
+
+  it('drops the end-every card once the job has taken it back, without a reload', async () => {
+    const asked = { at: '2026-12-10T09:00:00.000Z', count: 3, undoUntil: inDays(4) };
+    const before = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 0, ending: 3 }, { ...asked, undone: false })] };
+    const after = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 3, ending: 0 }, { ...asked, undone: true })] };
+    const { user } = renderTab(before, {
+      'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } },
+      // The first read, the page's own; the next while the job has not run; then the job is done.
+      'GET /api/v1/payments/memberships': [{ status: 200, body: { data: before } }, { status: 200, body: { data: before } }, { status: 200, body: { data: after } }],
+    });
+    await user.click(await screen.findByTestId('memberships-ending-undo-mset_1'));
+    await waitFor(() => expect(screen.queryByTestId('memberships-ending-mset_1')).toBeNull(), { timeout: 4_000 });
+    expect(screen.getByTestId('memberships-count-current').textContent).toBe('3Current');
+    expect(screen.getByTestId('memberships-end-every-mset_1')).toBeTruthy();
+  }, 10_000);
+
+  it('shows the end-every card once the job has ended them, without a reload', async () => {
+    const before = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 3 })] };
+    const after = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: new Date().toISOString(), count: 3, undone: false, undoUntil: inDays(3) })] };
+    const { user } = renderTab(before, {
+      'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } },
+      'GET /api/v1/payments/memberships': [{ status: 200, body: { data: before } }, { status: 200, body: { data: before } }, { status: 200, body: { data: after } }],
+    });
+    await user.click(await screen.findByTestId('memberships-end-every-mset_1'));
+    await user.click(screen.getByTestId('memberships-end-every-next'));
+    await user.click(screen.getByTestId('memberships-end-every-submit'));
+    expect(await screen.findByTestId('memberships-ending-mset_1', {}, { timeout: 4_000 })).toBeTruthy();
+    expect(screen.getByTestId('memberships-count-ending').textContent).toBe('3Ending');
+  }, 10_000);
+
+  it('labels a pay-link membership not yet paid as waiting for its first payment', async () => {
+    const { user } = renderTab(
+      { canManage: true, tables: [tableOf({ failedRule: 'lock', ways: ['link'] }, { needsLook: 1 })] },
+      { 'GET /api/v1/payments/memberships/members': { status: 200, body: { data: { more: false, memberships: [memberOf({ way: 'link', provider: null, status: 'pending', needsLook: true, needsLookReason: 'amount' })] } } } },
+    );
+    await user.click(await screen.findByTestId('memberships-needs-look-mset_1'));
+    expect((await screen.findByTestId('memberships-look-row-ms_7')).textContent).toContain('Waiting for the first payment');
   });
 });

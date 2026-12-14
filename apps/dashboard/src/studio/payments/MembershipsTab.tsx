@@ -11,25 +11,31 @@
  * the server, and the sheet offers ending every membership at its period's
  * end instead.
  *
- * The card footer's webhook check, the Stripe warnings, the plans line with
- * its price move and the "Try it yourself" box need data the server does not
- * send yet; they are left out rather than drawn from nothing.
+ * With no payment service connected memberships may still be switched on:
+ * nobody joins for real until one is, and "Try as a customer" walks the app's
+ * own sign-up in test mode, paid through the demo service. A database with no
+ * currency is said on its card: its plans have no price, so none is offered.
+ *
+ * The card footer's webhook check, the Stripe warnings and the plans line with
+ * its price move need data the server does not send yet; they are left out
+ * rather than drawn from nothing.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarX, Flag, Hourglass, Repeat, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarX, Flag, FlaskConical, Hourglass, Repeat, TriangleAlert, Undo2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, IconTile, Skeleton, Switch } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
-import { appSectionsOf, bootstrapQuery, slugForTable, type BootstrapData } from '../../app/bootstrap.js';
+import { appPagesOf, appSectionsOf, bootstrapQuery, flattenNav, hiddenPagesOf, holdsSystemAction, slugForTable, type BootstrapData } from '../../app/bootstrap.js';
 import { hrefForRecord } from '../../app/links.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
-import { EndEveryDialog, endEveryErrorText, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
+import { EndEveryDialog, endEveryErrorText, endEveryUndone, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
 import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
+import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
 import { locale } from './paymentsWords.js';
 
 function errorText(error: unknown): string {
@@ -60,6 +66,8 @@ function chipWord(chip: MemberChip): string {
       return t('studio:payments.memberships.status.signupOpen', 'Sign-up open');
     case 'signupClosed':
       return t('studio:payments.memberships.status.signupClosed', 'Sign-up closed');
+    case 'firstPayment':
+      return t('studio:payments.memberships.status.firstPayment', 'Waiting for the first payment');
   }
 }
 
@@ -102,6 +110,16 @@ function appNameOf(bootstrap: BootstrapData | undefined, table: MemberTable): st
   return (sections.find((one) => (one.connectionId ?? null) === table.settings.connectionId) ?? sections[0])?.label ?? table.settings.appKey;
 }
 
+/**
+ * The database's currency, as its pages carry it: null when none is set,
+ * undefined while no page of it says (an older server, or no page yet).
+ */
+function currencyOf(bootstrap: BootstrapData | undefined, connectionId: string): string | null | undefined {
+  if (bootstrap === undefined) return undefined;
+  const pages = [...flattenNav(bootstrap.nav), ...appPagesOf(bootstrap), ...hiddenPagesOf(bootstrap)];
+  return pages.find((page) => page.connectionId === connectionId && page.currency !== undefined)?.currency;
+}
+
 // ─── Parts ──────────────────────────────────────────────────────────────────
 
 function Counts({ table }: { table: MemberTable }): ReactNode {
@@ -129,7 +147,20 @@ function Counts({ table }: { table: MemberTable }): ReactNode {
   );
 }
 
-function TableCard({ table, appName, canManage, connected, stripe, onLook }: { table: MemberTable; appName: string; canManage: boolean; connected: boolean; stripe: boolean; onLook: () => void }): ReactNode {
+interface TableCardProps {
+  table: MemberTable;
+  appName: string;
+  canManage: boolean;
+  connected: boolean;
+  stripe: boolean;
+  /** The database has no currency set: its plans have no price. */
+  noCurrency: boolean;
+  /** This person may open Data connections, where a database's currency is set. */
+  mayOpenConnections: boolean;
+  onLook: () => void;
+}
+
+function TableCard({ table, appName, canManage, connected, stripe, noCurrency, mayOpenConnections, onLook }: TableCardProps): ReactNode {
   const client = useQueryClient();
   const toasts = useAppToasts();
   const s = table.settings;
@@ -153,7 +184,8 @@ function TableCard({ table, appName, canManage, connected, stripe, onLook }: { t
     mutationFn: () => undoEndEvery(s.id),
     onSuccess: async () => {
       toasts.push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.') });
-      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      // A job takes it back: Undo stays busy until the card shows it.
+      await refreshUntil(client, s.id, endEveryUndone);
     },
     onError: (error) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }),
   });
@@ -162,6 +194,22 @@ function TableCard({ table, appName, canManage, connected, stripe, onLook }: { t
     onSuccess: async (moved) => {
       toasts.push({ variant: 'info', title: t('studio:payments.memberships.trials.undone', '{count, plural, one {# trial has} other {# trials have}} their own end again.', { count: moved }) });
       await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+    },
+    onError: (error) => toasts.push({ variant: 'error', title: errorText(error) }),
+  });
+  // Rehearsal on for this person, then the app's customer side on this address, where their session reaches it.
+  const rehearse = useMutation({
+    mutationFn: () => setRehearsal(true),
+    onSuccess: (data) => {
+      client.setQueryData(REHEARSAL_QUERY_KEY, data);
+      if (data.until !== null) {
+        toasts.push({
+          variant: 'info',
+          title: t('studio:payments.rehearsal.title', 'TEST · Rehearsal on until {time}', { time: new Date(data.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }),
+          description: t('studio:payments.rehearsal.body', 'Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them all away.'),
+        });
+      }
+      window.open(`/apps/${encodeURIComponent(s.appKey)}/customer/`, '_blank', 'noopener');
     },
     onError: (error) => toasts.push({ variant: 'error', title: errorText(error) }),
   });
@@ -215,6 +263,25 @@ function TableCard({ table, appName, canManage, connected, stripe, onLook }: { t
           <Badge tone={s.enabled ? 'pos' : 'neutral'}>{s.enabled ? t('studio:payments.memberships.on', 'On') : t('studio:payments.memberships.off', 'Off')}</Badge>
         </div>
       </div>
+      {noCurrency ? (
+        <div className="px-[var(--card-pad,20px)] pb-3.5">
+          <Alert
+            tone="warn"
+            role="status"
+            data-testid={`memberships-no-currency-${s.id}`}
+            title={t('studio:payments.memberships.noCurrency', 'Set a currency for this database first: plans have no price without one.')}
+            action={
+              mayOpenConnections ? (
+                <Button asChild size="sm" variant="secondary">
+                  <a href="/studio" data-testid={`memberships-no-currency-open-${s.id}`}>
+                    {t('studio:payments.memberships.openConnections', 'Open Data connections')}
+                  </a>
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
+      ) : null}
       {s.enabled ? (
         <>
           <Counts table={table} />
@@ -237,6 +304,11 @@ function TableCard({ table, appName, canManage, connected, stripe, onLook }: { t
             {canManage && table.counts.trial > 0 ? (
               <Button size="sm" variant="ghost" iconLeft={<Hourglass aria-hidden="true" />} onClick={() => setSheet('trials')} data-testid={`memberships-trials-${s.id}`}>
                 {t('studio:payments.memberships.trials.open', 'End trials without a card early…')}
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button size="sm" variant="ghost" iconLeft={<FlaskConical aria-hidden="true" />} loading={rehearse.isPending} onClick={() => rehearse.mutate()} data-testid={`memberships-try-${s.id}`}>
+                {t('studio:payments.apps.tryAsCustomer', 'Try {app} as a customer', { app: appName })}
               </Button>
             ) : null}
           </div>
@@ -424,7 +496,7 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
           tone="warn"
           role="status"
           data-testid="memberships-no-service"
-          title={t('studio:payments.memberships.connectFirst', 'Connect Stripe or PayPal before you switch memberships on.')}
+          title={t('studio:payments.memberships.testOnly', 'No payment service is connected yet. You can switch memberships on and try them as a customer in test mode. Members can join for real once Stripe or PayPal is connected.')}
           action={
             <Button size="sm" variant="secondary" onClick={onOpenSetup}>
               {t('studio:payments.activity.openSetup', 'Open setup')}
@@ -442,7 +514,17 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
         </Card>
       ) : (
         tables.map((table) => (
-          <TableCard key={table.settings.id} table={table} appName={appNameOf(bootstrap, table)} canManage={canManage} connected={connected} stripe={stripe} onLook={() => setLooking(table.settings.id)} />
+          <TableCard
+            key={table.settings.id}
+            table={table}
+            appName={appNameOf(bootstrap, table)}
+            canManage={canManage}
+            connected={connected}
+            stripe={stripe}
+            noCurrency={currencyOf(bootstrap, table.settings.connectionId) === null}
+            mayOpenConnections={bootstrap !== undefined && holdsSystemAction(bootstrap, 'connections.manage')}
+            onLook={() => setLooking(table.settings.id)}
+          />
         ))
       )}
     </div>
