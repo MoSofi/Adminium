@@ -26,6 +26,7 @@ import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
+import { sameStored } from './gate.js';
 
 export interface MirrorDeps {
   meta: MetaDb;
@@ -114,21 +115,49 @@ function prepared(table: Awaited<ReturnType<typeof found>>['table'], values: Row
   return out;
 }
 
-/** Brings the member row in step with the engine's record. Answers false when the row is gone. */
-export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<boolean> {
-  if (membership.memberKey === null) return false;
+/** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */
+export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<'same' | 'written' | 'missing'> {
+  if (membership.memberKey === null) return 'missing';
   const at = await found(deps, membership.connectionId, entry.members);
   const { table, target } = at;
   const pk = pkOfRowKey(table, membership.memberKey);
-  if (pk === null) return false;
+  if (pk === null) return 'missing';
   const before = await deps.sources.readRow(membership.connectionId, entry.members, membership.memberKey);
-  if (before === null) return false;
+  if (before === null) return 'missing';
   const values = prepared(table, memberValues(entry, membership, target.timezone ?? 'UTC'));
   // Nothing changed: no write, no announcement.
-  if (Object.entries(values).every(([column, value]) => String(before[column] ?? '') === String(value ?? ''))) return true;
+  if (Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) return 'same';
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
-  return true;
+  return 'written';
+}
+
+/**
+ * Makes the member row of a membership being started and answers its key:
+ * the customer, the address they proved, the plan, the status, the way and
+ * the legal consent they gave. Not announced to the app (no audit row of a
+ * stranger's start, no mail, no rule): an app hears of a member when a
+ * later move writes the row, so a sign-up abandoned at the payment page
+ * mails nobody.
+ */
+export async function mirrorNewMember(
+  deps: MirrorDeps,
+  entry: MembershipEntry,
+  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart'>,
+  email: string,
+): Promise<string> {
+  const at = await found(deps, membership.connectionId, entry.members);
+  const { table, target } = at;
+  const member = entry.member;
+  const values: Row = { ...memberValues(entry, membership, target.timezone ?? 'UTC'), [member.customer]: membership.customerKey, [member.email]: email };
+  if (member.legal !== undefined) {
+    values[member.legal.version] = membership.legalVersion;
+    values[member.legal.acceptedAt] = membership.legalAcceptedAt === null ? null : new Date(membership.legalAcceptedAt).toISOString();
+    values[member.legal.earlyStart] = membership.earlyStart;
+  }
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  const row = await writes.create({ target, values: prepared(table, values), context: context(), announce: async () => {} });
+  return rowKeyOf(table, row);
 }
 
 /** Makes a period's row in the app's periods table and answers its key. */
@@ -149,8 +178,14 @@ export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, 
   return rowKeyOf(table, row);
 }
 
-/** Moves a period row's state (void, disputed), as the engine moved its period. A paid or refunded move is the payment's own. */
-export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due'): Promise<boolean> {
+/**
+ * Moves a period row's state (void, disputed, and back to paid from
+ * disputed), as the engine moved its period. A move to paid or refunded is
+ * otherwise the payment's own. `from`: only while the row reads that state
+ * (a test payment never writes a paid row outside the sample data, so its
+ * row is never marked disputed either).
+ */
+export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due' | 'paid', from?: 'paid' | 'disputed'): Promise<boolean> {
   const at = await found(deps, connectionId, entry.periods.table);
   const { table, target } = at;
   const pk = pkOfRowKey(table, periodKey);
@@ -158,7 +193,9 @@ export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry
   const before = await deps.sources.readRow(connectionId, entry.periods.table, periodKey);
   if (before === null) return false;
   const value = entry.periods.state[state];
-  if (String(before[entry.periods.state.column] ?? '') === value) return true;
+  const now = String(before[entry.periods.state.column] ?? '');
+  if (now === value) return true;
+  if (from !== undefined && now !== entry.periods.state[from]) return false;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values: prepared(table, { [entry.periods.state.column]: value }), before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
   return true;

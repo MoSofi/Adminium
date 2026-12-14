@@ -73,24 +73,35 @@ export async function claimMembershipEvent(deps: MembershipEventDeps, input: { p
     return 'retry';
   }
   if (membership === null) return 'not-ours';
-  const at = (deps.now ?? Date.now)();
   try {
-    await membershipsRepo(deps.meta).keepEvent(
-      {
-        provider: input.provider,
-        mode: input.mode,
-        eventId: event.eventId,
-        type: event.type,
-        membershipId: membership.id,
-        // Its identity only: the status is read from the service.
-        body: { kind: event.kind, signupRef: event.signupRef, subscriptionRef: event.subscriptionRef, periodRef: event.periodRef, chargeRef: event.chargeRef, refundRef: event.refundRef, occurredAt: event.occurredAt, ...(event.dispute === undefined ? {} : { dispute: event.dispute }) },
-      },
-      at,
-    );
-    // A duplicate is the same event again: its settle is queued (or done) already, and queuing it once more costs nothing.
-    await enqueueMembershipSettle(deps, membership.id);
+    await keepFor(deps, input.provider, input.mode, event, membership);
   } catch {
     return 'retry';
   }
   return 'claimed';
+}
+
+/** Keeps an event of a membership (once) and queues its settle. A duplicate is the same event again: queued once more, which costs nothing. */
+async function keepFor(deps: Pick<MembershipEventDeps, 'meta' | 'enqueue' | 'now'>, provider: string, mode: PaymentMode, event: SubscriptionEvent, membership: Membership): Promise<boolean> {
+  const kept = await membershipsRepo(deps.meta).keepEvent(
+    {
+      provider,
+      mode,
+      eventId: event.eventId,
+      type: event.type,
+      membershipId: membership.id,
+      // Its identity only: the status is read from the service.
+      body: { kind: event.kind, signupRef: event.signupRef, subscriptionRef: event.subscriptionRef, periodRef: event.periodRef, chargeRef: event.chargeRef, refundRef: event.refundRef, occurredAt: event.occurredAt, ...(event.dispute === undefined ? {} : { dispute: event.dispute }) },
+    },
+    (deps.now ?? Date.now)(),
+  );
+  await enqueueMembershipSettle(deps, membership.id);
+  return kept !== null;
+}
+
+/** An event the sweep read from the service's list: kept and its settle queued when it is a membership's. */
+export async function keepMembershipEvent(deps: Pick<MembershipEventDeps, 'meta' | 'enqueue' | 'now'>, provider: string, mode: PaymentMode, event: SubscriptionEvent): Promise<'kept' | 'again' | 'not-ours'> {
+  const membership = await membershipOfEvent(deps.meta, provider, mode, event);
+  if (membership === null) return 'not-ours';
+  return (await keepFor(deps, provider, mode, event, membership)) ? 'kept' : 'again';
 }

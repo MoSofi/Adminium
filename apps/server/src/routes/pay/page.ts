@@ -28,8 +28,8 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
-import type { DemoCard, DemoPaymentBackend } from '@adminium/add-on-contracts';
-import { filesRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb } from '@adminium/meta';
+import { DEMO_SIGNUP_CARDS, type DemoCard, type DemoPaymentBackend, type DemoSignupCard, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
+import { filesRepo, membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -47,6 +47,8 @@ export interface PayPageDeps {
   storage: Pick<FileStore, 'read'>;
   /** The in-process demo payment service, when this install offers it. */
   demo: DemoPaymentBackend | null;
+  /** Its recurring half: the hosted sign-up page of a demo membership. */
+  demoSubscriptions?: DemoSubscriptionBackend | null;
   networkFeatures: boolean;
   desktop: boolean;
   trustProxy: boolean;
@@ -95,6 +97,8 @@ const attemptParams = z.object({ attempt: z.string().min(1).max(64) });
 const demoBody = z.object({ action: z.enum(DEMO_ACTIONS) });
 const demoReply = z.object({ label: z.string(), amount: z.string(), currency: z.string(), status: z.string() });
 const demoDoneReply = z.object({ back: z.string() });
+const signupParams = z.object({ signup: z.string().min(1).max(64) });
+const signupBody = z.object({ action: z.enum([...DEMO_SIGNUP_CARDS, 'finish-step', 'leave']) });
 
 function originOf(request: FastifyRequest): string {
   return `${request.protocol}://${request.host}`;
@@ -167,6 +171,7 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
       return page(reply, noscript);
     });
     app.get('/pay/back/:nonce', { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: nonceParams } }, async (_request, reply) => page(reply));
+    app.get('/pay/demo/membership/:signup', { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: signupParams } }, async (_request, reply) => page(reply));
     app.get('/pay/demo/:attempt', { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: attemptParams } }, async (_request, reply) => page(reply));
     // Studio's preview of the pay page settings: staff only, read by the page itself.
     app.get('/pay/preview', { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true } }, async (_request, reply) => page(reply));
@@ -248,6 +253,43 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
           // The checkout was no longer open: the back page reads how it stands.
         }
         return { back: `/pay/back/${attempt.nonce}${action === 'leave' ? '?left=1' : ''}` };
+      },
+    );
+
+    /** A demo membership's sign-up, for its hosted page: staff only, test mode only, by the sign-up the demo made. */
+    async function demoSignup(request: FastifyRequest, ref: string) {
+      const demo = deps.demoSubscriptions ?? null;
+      const membership = demo === null ? null : await membershipsRepo(meta).bySignup('demo', 'test', ref);
+      const signup = demo === null || membership === null ? null : demo.signupForMembership(membership.id);
+      if (demo === null || membership === null || signup === null || signup.id !== ref || !(await mayDriveDemo(request))) throw new NotFoundError();
+      return { demo, membership, signup };
+    }
+
+    app.get(
+      '/pay/api/demo/membership/:signup',
+      { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: signupParams, response: { 200: demoReply } } },
+      async (request) => {
+        const { membership, signup } = await demoSignup(request, request.params.signup);
+        return { label: membership.planKey, amount: signup.amount, currency: signup.currency, status: signup.stepPending ? 'requires_action' : signup.status };
+      },
+    );
+
+    app.post(
+      '/pay/api/demo/membership/:signup',
+      {
+        config: { rateLimitBucket: 'pay-checkout', csrf: 'origin', audit: auditExempt('the demo payment service is pretend money in test mode; the membership records what happened') },
+        schema: { hide: true, params: signupParams, body: signupBody, response: { 200: demoDoneReply } },
+      },
+      async (request) => {
+        const { demo, signup } = await demoSignup(request, request.params.signup);
+        const { action } = request.body;
+        try {
+          if (action === 'finish-step') await demo.finishStep(signup.id);
+          else if (action !== 'leave') await demo.completeSignup(signup.id, action as DemoSignupCard);
+        } catch {
+          // The sign-up was no longer open: the app's page reads how it stands.
+        }
+        return { back: action === 'leave' ? `${signup.back}${signup.back.includes('?') ? '&' : '?'}left=1` : signup.back };
       },
     );
   };

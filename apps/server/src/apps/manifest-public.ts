@@ -154,7 +154,7 @@ export interface PublicAccessPlan {
 export function nestedRefs(
   entry: PublicAccessEntry,
   idOf: (ref: string) => string | undefined,
-): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children'>; missing: string[] } {
+): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children' | 'holds'>; missing: string[] } {
   return mapTableRefs(
     {
       ...(entry.requireSetting === undefined ? {} : { requireSetting: entry.requireSetting }),
@@ -167,6 +167,8 @@ export function nestedRefs(
       // The person found by address, and each child table of a create (keyed by table, at both levels).
       ...(entry.identity === undefined ? {} : { identity: entry.identity }),
       ...(entry.children === undefined ? {} : { children: entry.children }),
+      // The member table, the link table a plan covers through, the row that holds.
+      ...(entry.holds === undefined ? {} : { holds: entry.holds }),
     },
     idOf,
   );
@@ -289,7 +291,7 @@ function definitionOf(
     // Signed in to reach it — except a create a session is optional on. A read for a session alone needs one too.
     auth: {
       role:
-        entry.claim !== undefined || entry.visibleWith !== undefined || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || sessionOnly(entry)
+        entry.claim !== undefined || entry.visibleWith !== undefined || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || entry.holds !== undefined || sessionOnly(entry)
           ? 'authenticated'
           : 'anon',
     },
@@ -352,6 +354,7 @@ function definitionOf(
     ...(entry.pay === true ? { pay: true } : {}),
     // Open only while the app takes payments online for this table (or only while it does not).
     ...(entry.requirePayments === undefined ? {} : { require_payments: entry.requirePayments }),
+    ...(nested.holds === undefined ? {} : { holds: structuredClone(nested.holds) }),
     ...(entry.sensitive === undefined ? {} : { sensitive: entry.sensitive }),
     ...(entry.onClaim === undefined ? {} : { on_claim: { clear: [...entry.onClaim.clear] } }),
     ...(entry.maxOpen === undefined ? {} : { max_open: { ...entry.maxOpen } }),
@@ -517,7 +520,8 @@ function boolsOf(manifest: Manifest, ref: string, columns: readonly string[]): s
 }
 
 function sessionOnly(entry: PublicAccessEntry): boolean {
-  return entry.level !== undefined && entry.claim === undefined && entry.claimedBy === undefined && entry.visibleWith === undefined;
+  // An entry open only to holders is read by whoever signed in: the gate finds their customer row by the session.
+  return (entry.level !== undefined || entry.holds !== undefined) && entry.claim === undefined && entry.claimedBy === undefined && entry.visibleWith === undefined;
 }
 
 /**

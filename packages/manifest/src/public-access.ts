@@ -245,6 +245,30 @@ const relativeFilterSchema = z.union([
 ]);
 
 const valuesSchema = z.array(scalarSchema).min(1).max(32);
+
+/** What an entry open only to holders reads a person's holding from (see the entry's `holds`). */
+export const holdsSchema = z
+  .object({
+    membership: z
+      .object({
+        table: refSchema,
+        plans: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
+        cover: z.object({ table: refSchema, plan: refSchema, column: refSchema, row: refSchema }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+    row: z
+      .object({
+        table: refSchema,
+        by: refSchema,
+        where: z.array(z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
+        match: z.object({ column: refSchema, row: refSchema }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((holds) => holds.membership !== undefined || holds.row !== undefined, { message: 'names a membership, a row, or both' });
 /** The states a row may be changed from: values, and `null` for "still empty". */
 const whenValuesSchema = z.array(z.union([scalarSchema, z.null()])).min(1).max(32);
 
@@ -855,6 +879,17 @@ export const publicAccessSchema = z
      * pay while it is not. Only on a create of one of the app's payable tables.
      */
     requirePayments: z.enum(['on', 'off']).optional(),
+    /**
+     * Open only to a person who holds something, for reads and creates
+     * (`PUBLIC_NOT_HOLDING` otherwise): a current membership of the member
+     * table (`membership`, of `plans` or any; with `cover`, only rows whose
+     * `row` column a plan of theirs covers through the link table), or a row
+     * of the app's own naming them in `by` and meeting `where` (`row`: an
+     * active enrolment, a valid ticket; with `match`, only rows whose `row`
+     * column that row's `column` names). Either source is enough. Needs a
+     * signed-in person: a row's own link never counts.
+     */
+    holds: holdsSchema.optional(),
     /** The rows a create carries with it, by child table (see `childEntrySchema`). */
     children: childTablesSchema(childEntrySchema).optional(),
     /** Checks the created row's own values must pass (guests no more than a room sleeps). */
@@ -1072,6 +1107,8 @@ export type PublicKey = z.infer<typeof publicKeySchema>;
 
 interface PublicAccessContext {
   index: TableIndex;
+  /** The member tables of the app's memberships: what a `holds.membership` may name. Absent: not checked. */
+  memberTables?: ReadonlySet<string> | undefined;
   /** The app's own key: a forms entry's table is stored on each answer by it (`<app>:<table>`). Absent: not checked. */
   appKey?: string | undefined;
   /** Columns Adminium decides on a table: a browser may never write them. */
@@ -2188,6 +2225,31 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       }
       if (max.upcoming !== undefined && column(max.upcoming)?.type !== 'timestamptz') {
         out.push({ path: at('maxOpen', 'upcoming'), message: `"${entry.table}.${max.upcoming}" is not a timestamptz` });
+      }
+    }
+    if (entry.holds !== undefined) {
+      const holds = entry.holds;
+      const missing = (table: string, column: string, path: readonly (string | number)[]) => {
+        if (!has(table, column)) out.push({ path: at('holds', ...path), message: `"${table}" has no column "${column}"` });
+      };
+      if (entry.claim !== undefined) out.push({ path: at('holds'), message: 'the entry a person signs in through holds nothing of its own: gate the entries they read once signed in' });
+      if (holds.membership !== undefined) {
+        const { table, cover } = holds.membership;
+        if (ctx.memberTables !== undefined && !ctx.memberTables.has(table)) out.push({ path: at('holds', 'membership', 'table'), message: `"${table}" is not a member table of the app's memberships` });
+        if (cover !== undefined) {
+          missing(cover.table, cover.plan, ['membership', 'cover', 'plan']);
+          missing(cover.table, cover.column, ['membership', 'cover', 'column']);
+          missing(entry.table, cover.row, ['membership', 'cover', 'row']);
+        }
+      }
+      if (holds.row !== undefined) {
+        const { table, by, where, match } = holds.row;
+        missing(table, by, ['row', 'by']);
+        where.forEach((condition, w) => missing(table, condition.column, ['row', 'where', w, 'column']));
+        if (match !== undefined) {
+          missing(table, match.column, ['row', 'match', 'column']);
+          missing(entry.table, match.row, ['row', 'match', 'row']);
+        }
       }
     }
     if (entry.anonymous !== undefined) {

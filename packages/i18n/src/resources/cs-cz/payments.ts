@@ -193,6 +193,16 @@ export default {
     "autoRefund": {
       "title": "Automaticky vráceno",
       "body": "{amount} za {label} po bezplatném zrušení v aplikaci {app}"
+    },
+    "memberships": {
+      "title": "Členství potřebují kontrolu",
+      "looks": "Počet členství aplikace {app}, která potřebují kontrolu: {n}.",
+      "prices": "Počet členství aplikace {app} s cenou nastavenou u {provider}, ne podle jejích plánů: {n}.",
+      "pastDue": "Počet členství aplikace {app} po splatnosti: {n}.",
+      "stuck": "Počet událostí o členstvích, které se nepodařilo vypořádat: {n}.",
+      "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
+      "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
+      "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}."
     }
   },
   "refund": {

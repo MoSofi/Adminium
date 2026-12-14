@@ -130,7 +130,9 @@ import { publicLedgerRefusal, publicPostings, cardMiss } from './ledger-refusals
 import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
-import { customerHostIn, guestBaseOfKey } from '../../public-api/guest-base.js';
+import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
+import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
+import { holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { fileIdOf, privateFileHeaders, privateFileParams } from '../../public-api/private-file.js';
@@ -412,6 +414,8 @@ export interface PublicRoutesDeps {
   pay?: PublicPay | undefined;
   /** The card-testing breakers: what a public start may still start (`payments/card-testing.ts`). */
   cardTesting?: Pick<CardTesting, 'countStart'> | undefined;
+  /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
+  memberships?: Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf'> | undefined;
   /** A rehearsal's rows, entered in their app's list of sample rows (`payments/rehearsal.ts`). */
   rehearsal?: { ledgerFor(appKey: string, connectionId: string): Promise<string | null> } | undefined;
   /**
@@ -2184,17 +2188,39 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // Rows read only with the code that unlocks them: none without one, and a code that misses is a guess spent.
     const unlocked = resource.unlockBy === null || resource.unlockBy === undefined ? null : await unlockedOnly(request, reply, ok, resource, view, table, db);
     if (unlocked === false) return null;
+    /*
+     * Open only to a person who holds something: a current membership, or a
+     * row of the app's own naming them (`public-api/holds.ts`). Read from meta
+     * and the app's rows, so it answers while payments are off; a row's own
+     * link is no person. A read sees only the rows their plans cover.
+     */
+    let holding: HoldsAnswer | null = null;
+    if (resource.holds !== undefined && (action === 'read' || action === 'create' || action === 'batch') && opts.bypassClaimGate !== true) {
+      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
+      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
+      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
+      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+      holding = await holdingOf(resource.holds, { meta, db: db as never, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now: Date.now() });
+      if (holding.kind === 'none') {
+        fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
+        return null;
+      }
+      // What a person holds is theirs alone: never kept by a browser or a cache.
+      personal.add(request);
+    }
     return {
       resource,
       view,
       table,
       db,
       dialect,
+      /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
+      holding,
       visibility: visibility as Visibility & { reachable: true },
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
       // A calendar filter (`today`) is worked out now, on the venue's clock.
-      predicate: combinePredicates(combinePredicates(combinePredicates(mandatoryAt(resource.where, table, ok.key.scope.timezone), claim.reachable ? claim.predicate : null), unlocked), held),
+      predicate: combinePredicates(combinePredicates(combinePredicates(combinePredicates(mandatoryAt(resource.where, table, ok.key.scope.timezone), claim.reachable ? claim.predicate : null), unlocked), held), holding?.kind === 'only' && action === 'read' ? holding.filter : null),
     };
   };
 
@@ -3189,6 +3215,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // The root: the columns the guest may write, the entry's defaults, the claim.
       const values = prepareValues(resource, body.values, ok.session, 'create', dialect, table.columns);
       if (values === null) return refused();
+      // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
+      if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
       sent.set('', new Set(Object.keys(body.values)));
       /*
        * A person found by the address typed: that address first, the same for
@@ -3801,6 +3829,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (guessing && !admitGuess(request, reply, ok, typedCodes, writeRung(found.table, values, found.view))) return reply;
         const missing = unfilled(found.resource, values);
         if (missing !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A value this write needs is missing.', { column: missing });
+        // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
+        if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         // A signed-in person may hold only so many open rows: a found session
         // cannot fill someone's diary in their name.
         if ((await openRowsFull(found, ok.session)) === true) {
@@ -4708,6 +4738,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             const values = prepareValues(resource, raw, ok.session, 'create', found.dialect, table.columns);
             if (values === null) return refuseRow(index, 'That column is not writable here.');
             if (unfilled(resource, values) !== null) return refuseRow(index, 'A value this write needs is missing.');
+            if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.', { index });
             // A name that is only a name, signed in or not, as for one create (a batch's creates pay no caps).
             const unplain = resource.anonymous === null ? null : notPlain(resource.anonymous, values);
             if (unplain !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { index, column: unplain });
@@ -6410,6 +6441,67 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         subject: subjectOf(ok.key.connectionId, found.table.id, session.grant.column, session.grant.value),
       };
     };
+
+    /* ------------------------------------------------------------ memberships */
+
+    if (deps.memberships !== undefined) {
+      const wired = deps.memberships;
+      // A reply nobody reads: a read of a table the key may not reach is "none", never a second answer.
+      const unread = { code: () => unread, send: () => unread, header: () => unread, status: () => unread } as unknown as FastifyReply;
+      registerMembershipsPublic(app as unknown as FastifyInstance, {
+        meta,
+        ...wired,
+        gate: (request, reply, limit, opts) => gate(request, reply, limit, opts),
+        fail,
+        auditWrite: (request, ok, action, changes) => auditWrite(request, ok, action, changes),
+        preflight,
+        person: async (request, reply, ok) => {
+          const account = await accountOf(request, reply, ok);
+          if (account === null) return null;
+          const email = account.row?.[account.claim.email];
+          if (account.row === null || typeof email !== 'string' || !email.includes('@')) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+            return null;
+          }
+          return { customerKey: rowKeyOf(account.found.table, account.row), email };
+        },
+        readTable: async (request, ok, table) => {
+          const resource = [...ok.key.scope.byRef.values()].find((one) => one.table === table && one.actions.has('read') && one.kind === 'records');
+          const found = resource === undefined ? null : await resolveResource(request, unread, ok, resource.ref, 'read');
+          if (found === null) return null;
+          const result = await runList({
+            db: readerFor(found, found.table, found.visibility),
+            view: found.view,
+            table: found.table,
+            params: { limit: 200, count: 'none' },
+            canReadPii: false,
+            dialect: found.dialect,
+            mandatory: found.predicate ?? undefined,
+            ...heldAs(found.resource),
+            exposeColumns: [...found.table.columns.keys()],
+            searchColumns: found.resource.searchable,
+          });
+          return (result.data as Row[]).map((row) => ({ key: rowKeyOf(found.table, row), row }));
+        },
+        rehearsing,
+        guestBase: (connectionId, appKey) => guestBaseOn({ meta }, appKey, connectionId).catch(() => null),
+        payPeriod: async (connectionId, appKey, periodsTable, periodKey, framed) => {
+          const view = await viewFor(connectionId);
+          if (view === null || deps.pay === undefined) return null;
+          let table;
+          try {
+            table = view.table(periodsTable);
+          } catch {
+            return null;
+          }
+          const pk = pkOfRowKey(table, periodKey);
+          if (pk === null) return null;
+          const started = await deps.pay.start({ connectionId, table: table.id, pk, label: periodKey }, appKey, framed);
+          return started.ok ? started.payUrl : null;
+        },
+        ...(deps.cardTesting === undefined ? {} : { countStart: (request: FastifyRequest) => deps.cardTesting!.countStart(startAddressOf(deps.env.ADMINIUM_SECRET, request.ip)) }),
+      });
+    }
 
     /**
      * SIGN OUT EVERYWHERE. Every session of this person ends — this one too —

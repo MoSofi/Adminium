@@ -631,6 +631,19 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_PAY_REFUSED',
   /**
+   * A membership could not be started or changed (409; 503 for
+   * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
+   * `already-a-member`, `service-away`, `not-now`, `not-supported`,
+   * `same-plan` or `not-an-upgrade`. Never more.
+   */
+  'PUBLIC_MEMBERSHIP_REFUSED',
+  /**
+   * An entry open only to members (or to holders of a row the app keeps, an
+   * enrolment or a ticket), asked by a person who holds none, or for a row
+   * their plan does not cover (403). Never more.
+   */
+  'PUBLIC_NOT_HOLDING',
+  /**
    * A staff-bound key (a kiosk's) used without its staff member signed in on
    * this screen, from this page, holding the key's role (403). One code for
    * every reason.

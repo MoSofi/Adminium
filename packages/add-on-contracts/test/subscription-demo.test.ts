@@ -564,7 +564,7 @@ describe('the demo’s back office and refusals', () => {
   it('finds the sign-up a membership made, for the hosted page', async () => {
     const { backend, join } = setup();
     const { membershipId, signupRef } = await join({ quantity: 2 });
-    expect(backend.signupForMembership(membershipId)).toEqual({ id: signupRef, status: 'open', amount: '60.00', currency: 'EUR' });
+    expect(backend.signupForMembership(membershipId)).toEqual({ id: signupRef, status: 'open', amount: '60.00', currency: 'EUR', stepPending: false, back: expect.stringMatching(/^https:\/\//) });
     expect(backend.signupForMembership('mem_none')).toBeNull();
   });
 

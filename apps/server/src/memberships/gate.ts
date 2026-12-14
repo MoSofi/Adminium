@@ -31,13 +31,19 @@ type Values = Readonly<Record<string, unknown>>;
 export type MembershipGateWrite = { action: 'create' | 'delete' } | { action: 'update'; values: readonly Values[]; stored?: readonly (Values | null | undefined)[] | undefined };
 
 /** Whether a value sent is the one the row holds: a form that sends a column back as it stands changes nothing. */
-function same(sent: unknown, held: unknown): boolean {
+export function sameStored(sent: unknown, held: unknown): boolean {
   if (sent === held) return true;
   if (sent === null || sent === undefined || held === null || held === undefined) return (sent ?? null) === (held ?? null);
   // A yes-or-no column MySQL hands back as 0 or 1; a decimal one handed back as text.
   if (typeof sent === 'boolean' && (held === 0 || held === 1 || typeof held === 'boolean')) return sent === (held === 1 || held === true);
   const number = (value: unknown) => (typeof value === 'number' ? value : typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : Number.NaN);
   if (!Number.isNaN(number(sent)) && number(sent) === number(held)) return true;
+  // A calendar date a driver handed back as a Date at local midnight (or UTC midnight), against the date sent.
+  if (held instanceof Date && typeof sent === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sent)) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const local = `${held.getFullYear()}-${pad(held.getMonth() + 1)}-${pad(held.getDate())}`;
+    return sent === local || sent === held.toISOString().slice(0, 10);
+  }
   const time = (value: unknown) => (value instanceof Date ? value.getTime() : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? Date.parse(value) : Number.NaN);
   if (!Number.isNaN(time(sent)) && time(sent) === time(held)) return true;
   return typeof held !== 'object' && typeof sent !== 'object' && String(sent) === String(held);
@@ -55,7 +61,7 @@ export function refuseMembershipWrite(target: MembershipGateTarget, context: Pic
       ...new Set(
         write.values.flatMap((values, index) => {
           const held = write.stored?.[index];
-          return Object.keys(values).filter((column) => engine.has(column) && (held === null || held === undefined || !same(values[column], held[column])));
+          return Object.keys(values).filter((column) => engine.has(column) && (held === null || held === undefined || !sameStored(values[column], held[column])));
         }),
       ),
     ];

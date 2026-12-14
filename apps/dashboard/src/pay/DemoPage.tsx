@@ -19,23 +19,33 @@ const ACTIONS = [
   { action: 'settles-late', key: 'pay:demo.settlesLate', fallback: 'Pay: the money arrives later' },
 ] as const;
 
-export function DemoPage({ attempt, locale }: { attempt: string; locale: string }): ReactNode {
+/** Where a membership's sign-up goes back to: the app's own page, on this host or an https one. */
+function mayGoBack(url: string, here: string): boolean {
+  try {
+    const target = new URL(url, here);
+    return target.origin === new URL(here).origin || target.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function DemoPage({ attempt, locale, membership = false }: { attempt: string; locale: string; membership?: boolean }): ReactNode {
   const t = useT();
   const [checkout, setCheckout] = useState<DemoCheckout | null>(null);
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void fetchDemo(attempt)
+    void fetchDemo(attempt, membership)
       .then(setCheckout)
       .catch(() => setGone(true));
-  }, [attempt]);
+  }, [attempt, membership]);
 
   async function press(action: string): Promise<void> {
     setBusy(true);
     try {
-      const { back } = await driveDemo(attempt, action);
-      if (mayGoTo(back, window.location.href)) window.location.assign(back);
+      const { back } = await driveDemo(attempt, action, membership);
+      if (membership ? mayGoBack(back, window.location.href) : mayGoTo(back, window.location.href)) window.location.assign(back);
     } catch {
       setGone(true);
       setBusy(false);

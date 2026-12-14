@@ -150,4 +150,16 @@ describe('the memberships word', () => {
     const moves = found(app([entry()], { payments: { payables: [periodPayable({ status: { column: 'state', paid: 'refunded', from: ['due'] } })] } }));
     expect(moves).toContain('a period\'s payment moves "state" to "paid" (and a refund to "refunded"), as memberships map it');
   });
+
+  it('opens an entry only to holders: a member table of the memberships, and columns that are there', () => {
+    const gated = (holds: Doc): Doc => app([entry()], { publicAccess: [{ table: 'membership_periods', methods: ['GET'], select: ['id', 'amount'], holds }] });
+    const cover = { table: 'membership_plans', plan: 'id', column: 'name', row: 'kind' };
+    expect(issues(gated({ membership: { table: 'memberships', plans: ['7'], cover } }))).toEqual([]);
+    expect(issues(gated({ row: { table: 'memberships', by: 'customer_id', where: [{ column: 'status', in: ['active'] }], match: { column: 'id', row: 'membership_id' } } }))).toEqual([]);
+    expect(installFloorWords(gated({ membership: { table: 'memberships' } })).map((one) => one.word)).toContain('publicAccess.holds');
+    expect(found(gated({ membership: { table: 'customers' } }))).toContain('"customers" is not a member table of the app\'s memberships');
+    expect(found(gated({ membership: { table: 'memberships', cover: { ...cover, plan: 'nope' } } }))).toContain('"membership_plans" has no column "nope"');
+    expect(found(gated({ row: { table: 'memberships', by: 'who', where: [{ column: 'status', in: ['active'] }] } }))).toContain('"memberships" has no column "who"');
+    expect(found(gated({}))).toContain('names a membership, a row, or both');
+  });
 });

@@ -3478,6 +3478,7 @@ export function appReferenceIssues(
     ...publicAccessIssues(m.publicAccess ?? [], {
       index,
       appKey: m.key,
+      memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
       decided: (table) => decided.get(table) ?? new Set(),
       filled: filledOf,
       answersAvailability: (table) => tables.get(table)?.capacity !== undefined || tables.get(table)?.booking !== undefined,

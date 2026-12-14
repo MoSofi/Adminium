@@ -141,6 +141,7 @@ import { enqueueAppRefund, refundsKeptInApp } from './app-refund-queue.js';
 import { noticeMoney, providerName, tellPaymentManagers, type NoticeDeps } from './notices.js';
 import { exactAmount, pkOfRowKey, resolvePayable, type PayableSources } from './payables.js';
 import type { ProviderLookup } from './providers.js';
+import type { SubscriptionLookup } from './subscription-providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { followDocumentStatus } from './document-status.js';
 import type { RecordDeps } from './record-deps.js';
@@ -152,9 +153,9 @@ export const PAYMENTS_REFUND_MAX_ATTEMPTS = 20;
 export const REFUND_ASK_AFTER_MS = 10 * 60_000;
 
 /** What makes the record follow its refunds: the record job has it too. */
-export type FollowDeps = Pick<RecordDeps, 'meta' | 'sources' | 'writes' | 'app' | 'log' | 'now'>;
+export type FollowDeps = Pick<RecordDeps, 'meta' | 'sources' | 'writes' | 'app' | 'log' | 'now' | 'onMoneyMoved'>;
 
-export interface RefundDeps extends Pick<RecordDeps, 'writes' | 'app' | 'log'> {
+export interface RefundDeps extends Pick<RecordDeps, 'writes' | 'app' | 'log' | 'onMoneyMoved'> {
   meta: MetaDb;
   sources: PayableSources;
   providerFor: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
@@ -162,19 +163,26 @@ export interface RefundDeps extends Pick<RecordDeps, 'writes' | 'app' | 'log'> {
   notices?: NoticeDeps;
   /** The card reader service a reader payment was taken by: its refunds go back through it (`card-terminal@1`). */
   terminalFor?: (key: string, mode: PaymentMode) => Promise<TerminalLookup>;
+  /** The recurring half a membership's period was charged by: its refunds go back through it. */
+  subscriptionFor?: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   now?: () => number;
 }
 
 /**
  * The service that gives a refund back: a reader payment's card reader
- * service when there is one (a reader-only add-on has no pay page), else the
- * payment service. Both answer `refund` and `refundStatus` the same way.
+ * service when there is one (a reader-only add-on has no pay page), a
+ * membership period's recurring half, else the payment service. Each answers
+ * `refund` and `refundStatus` the same way.
  */
-async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'terminalFor'>, refund: Pick<RefundRow, 'provider' | 'mode' | 'attemptId'>): Promise<{ ok: true; refunder: Pick<PaymentProvider, 'refund' | 'refundStatus'> } | { ok: false }> {
+async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'terminalFor' | 'subscriptionFor'>, refund: Pick<RefundRow, 'provider' | 'mode' | 'attemptId'>): Promise<{ ok: true; refunder: Pick<PaymentProvider, 'refund' | 'refundStatus'> } | { ok: false }> {
   const attempt = refund.attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
   if (attempt?.reader != null && deps.terminalFor !== undefined) {
     const terminal = await deps.terminalFor(refund.provider, refund.mode as PaymentMode);
     return terminal.ok ? { ok: true, refunder: terminal.terminal } : { ok: false };
+  }
+  if (attempt?.subscription === true && deps.subscriptionFor !== undefined) {
+    const recurring = await deps.subscriptionFor(refund.provider, refund.mode as PaymentMode);
+    return recurring.ok ? { ok: true, refunder: recurring.provider } : { ok: false };
   }
   const lookup = await deps.providerFor(refund.provider, refund.mode as PaymentMode);
   return lookup.ok ? { ok: true, refunder: lookup.provider } : { ok: false };
@@ -552,6 +560,7 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   }
   // The payment row it refunds is no longer there: a person looks; it is not tried again.
   if (outcome === 'gone') for (const row of rows) if (recordBehind(row)) await refunds.setProblem(row.id, 'RECORD_GONE', at);
+  await moneyMoved(deps, attempt);
   return outcome;
 }
 
@@ -755,7 +764,13 @@ export function disputeMoveOf(event: { type: string; dispute?: PaymentDispute | 
 }
 
 /** What `disputeEvent` needs: the record follows a lost dispute through the refund job, or here when its sources are at hand. */
-export type DisputeDeps = Pick<RefundDeps, 'meta' | 'notices' | 'now' | 'enqueue'> & Partial<Pick<RefundDeps, 'sources' | 'writes' | 'app' | 'log'>>;
+export type DisputeDeps = Pick<RefundDeps, 'meta' | 'notices' | 'now' | 'enqueue'> & Partial<Pick<RefundDeps, 'sources' | 'writes' | 'app' | 'log' | 'onMoneyMoved'>>;
+
+/** Tells who listens that a taken payment's money moved; a throw is logged, never raised. */
+async function moneyMoved(deps: Pick<FollowDeps, 'onMoneyMoved' | 'log'>, attempt: PaymentAttempt): Promise<void> {
+  if (deps.onMoneyMoved === undefined) return;
+  await deps.onMoneyMoved(attempt).catch((error: unknown) => deps.log?.warn({ attempt: attempt.id, err: error }, 'payment money moved; telling its listener failed'));
+}
 
 /**
  * A verified dispute event about a payment: marks it disputed (or closed,
@@ -772,6 +787,7 @@ export async function disputeEvent(deps: DisputeDeps, attempt: PaymentAttempt, e
   // As it stands now, whichever event moved it.
   const now = await attempts.byId(attempt.id);
   if (moved && state === 'open' && now?.dispute?.state === 'open') await tellDisputeOpened(deps, attempt, now.dispute.at).catch(() => undefined);
+  if (moved && now !== null) await moneyMoved(deps, now);
   if (now?.dispute?.state !== 'closed') return;
   // A lost dispute is money gone back, once; one since won gives it back.
   if (now.dispute.outcome === 'lost') await disputeLost(deps, now, event.dispute ?? null);

@@ -58,6 +58,8 @@ export interface WebhookDeps {
   providerFor: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
   /** The memberships' claim on an event no attempt holds (`memberships/events.ts`); absent, none is theirs. */
+  /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
+  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
   claimMembership?: (input: { provider: string; mode: PaymentMode; delivery: { rawBody: string; headers: Readonly<Record<string, string | undefined>> } }) => Promise<MembershipClaim>;
   now?: () => number;
 }
@@ -167,7 +169,7 @@ export async function receiveWebhook(
   } catch {
     return { status: 503 };
   }
-  const follow = { meta: deps.meta, enqueue: deps.enqueue, ...(deps.notices === undefined ? {} : { notices: deps.notices }), now };
+  const follow = { meta: deps.meta, enqueue: deps.enqueue, ...(deps.notices === undefined ? {} : { notices: deps.notices }), ...(deps.onMoneyMoved === undefined ? {} : { onMoneyMoved: deps.onMoneyMoved }), now };
   if (unattached) {
     // Stored for a payment not known yet: followed when an attempt takes its money. The settle may have
     // written it between the look-up above and this row: looked up once more, so neither side misses the other.

@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE MEMBERSHIPS DAILY JOB: the moves time makes. Once an hour the schedule
+ * queues one job per connection with memberships, as the leave morning does;
+ * each run moves the memberships whose moment has passed:
+ *
+ *   - a trial with no card ends at its end (a join still open at the service
+ *     keeps it, until that sign-up ends);
+ *   - `cancelling` ends once it is paid through;
+ *   - a pay-link member still unpaid at `paid_through` turns `past_due` under
+ *     the rule in force, and ends once its grace (or, under lock, the 30 days a
+ *     late payment may still come in) has passed;
+ *   - a pay-link sign-up nobody paid ends after two days;
+ *   - every membership held at a payment service whose moment passed (a trial
+ *     or a cancelling end, a grace end, a sign-up gone stale) is settled now:
+ *     a fresh read of the service in this run, never a move down without one.
+ *     With the service unreachable, or network features off, nothing moves.
+ *
+ * Ending a pay-link membership voids its periods still due, which ends their
+ * pay pages (the payments row-left watch); money that lands after that goes
+ * to a person. Every move is compare-and-set on the version, so a run again,
+ * or one racing a webhook, writes nothing twice. One membership that fails is
+ * counted and stops nobody.
+ */
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, type EnqueueJobInput, type Membership, type MembershipSettings } from '@adminium/meta';
+import { z } from 'zod';
+
+import type { JobRegistry } from '../jobs/registry.js';
+import { mirrorMember, mirrorPeriodState } from './mirror.js';
+import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
+import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
+
+export const MEMBERSHIPS_DAILY_JOB = 'memberships.daily';
+export const MEMBERSHIPS_DAILY_SCHEDULE = 'memberships-daily';
+export const MEMBERSHIPS_DAILY_CRON = '0 * * * *';
+/** A sign-up nobody finished (a pay link unpaid, a service's page with no end of its own). */
+export const STALE_PENDING_MS = 2 * DAY_MS;
+/** Memberships read per page. */
+const PAGE = 200;
+
+export type MembershipsDailyDeps = SettleDeps;
+
+export interface MembershipsDailyTally {
+  ended: number;
+  pastDue: number;
+  settled: number;
+  /** Held at a service that could not be asked: left as they were. */
+  away: number;
+  failed: number;
+}
+
+type Due = 'end' | 'past-due' | 'settle' | null;
+
+/** What time asks of one membership now. */
+export function dueOf(membership: Membership, now: number): Due {
+  const { status, way } = membership;
+  const stale = membership.signupExpiresAt === null ? membership.createdAt + STALE_PENDING_MS <= now : membership.signupExpiresAt <= now;
+  const paidOut = membership.paidThrough !== null && membership.paidThrough <= now;
+  if (way === 'provider') {
+    if (status === 'pending') return stale ? (membership.signupRef === null ? 'end' : 'settle') : null;
+    if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
+    if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'settle' : null;
+    if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
+    return null;
+  }
+  if (way === 'trial') {
+    if (status === 'trialing') return membership.trialEndsAt === null || membership.trialEndsAt <= now ? 'end' : null;
+    if (status === 'cancelling') return (membership.trialEndsAt ?? membership.paidThrough ?? 0) <= now ? 'end' : null;
+    return null;
+  }
+  // A pay link: nobody charges it, so time alone moves it.
+  if (status === 'pending') return membership.createdAt + STALE_PENDING_MS <= now ? 'end' : null;
+  if (status === 'active') return paidOut ? 'past-due' : null;
+  if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'end' : null;
+  if (status === 'past_due') {
+    // Under lock nothing is current, but a late payment may still bring the member back for the 30 days a rule may run.
+    const until = membership.graceEndsAt ?? (membership.paidThrough ?? membership.createdAt) + PROVIDER_RULE_CAP_MS;
+    return until <= now ? 'end' : null;
+  }
+  return null;
+}
+
+/** Ends a membership the engine holds, with its periods still due voided (and so their pay pages). */
+async function endHeld(deps: MembershipsDailyDeps, entry: MembershipEntry, membership: Membership, now: number): Promise<boolean> {
+  const repo = membershipsRepo(deps.meta);
+  const ended = await repo.move(membership.id, membership.version, { status: 'ended' }, now);
+  if (ended === null) return false;
+  for (const period of await repo.periodsOf(membership.id)) {
+    if (period.state !== 'due') continue;
+    if (!(await repo.movePeriod(period.id, ['due'], { state: 'void' }, now))) continue;
+    if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
+  }
+  if (ended.memberKey !== null) await mirrorMember(deps, entry, ended);
+  return true;
+}
+
+/** One connection's run. */
+export async function runMembershipsDaily(deps: MembershipsDailyDeps, connectionId: string): Promise<MembershipsDailyTally> {
+  const tally: MembershipsDailyTally = { ended: 0, pastDue: 0, settled: 0, away: 0, failed: 0 };
+  const repo = membershipsRepo(deps.meta);
+  const now = () => (deps.now ?? Date.now)();
+  const tables = await repo.settingsOfConnection(connectionId);
+  if (tables.length === 0) return tally;
+  const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
+  for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  let after: string | null = null;
+  for (;;) {
+    const page = await repo.livePage(after, PAGE, connectionId);
+    if (page.length === 0) break;
+    after = page[page.length - 1]!.id;
+    for (const membership of page) {
+      const at = now();
+      const due = dueOf(membership, at);
+      if (due === null) continue;
+      const kept = entries.get(`${membership.appKey}\u0000${membership.membersTable}`);
+      if (kept === undefined || kept.entry === null) continue;
+      try {
+        if (due === 'settle') {
+          const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
+            if (error instanceof ServiceAway) return null;
+            throw error;
+          });
+          if (outcome === null) tally.away += 1;
+          else tally.settled += 1;
+        } else if (due === 'end') {
+          if (await endHeld(deps, kept.entry, membership, at)) tally.ended += 1;
+        } else {
+          const rule = ruleOnPastDue(kept.settings, membership, at);
+          const moved = await repo.move(membership.id, membership.version, { status: 'past_due', rule: rule.rule, graceEndsAt: rule.graceEndsAt }, at);
+          if (moved !== null) {
+            tally.pastDue += 1;
+            if (moved.memberKey !== null) await mirrorMember(deps, kept.entry, moved);
+          }
+        }
+      } catch {
+        tally.failed += 1;
+      }
+    }
+    if (page.length < PAGE) break;
+  }
+  return tally;
+}
+
+const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
+
+/** One job per connection with memberships, once an hour. */
+export async function enqueueMembershipsDaily(deps: Pick<MembershipsDailyDeps, 'meta'>, enqueue: (input: EnqueueJobInput) => Promise<unknown>, at: number): Promise<number> {
+  const hour = new Date(at).toISOString().slice(0, 13);
+  let made = 0;
+  for (const connectionId of await membershipsRepo(deps.meta).connectionsWithSettings()) {
+    await enqueue({ kind: MEMBERSHIPS_DAILY_JOB, payload: { connectionId }, dedupeKey: `memberships-daily:${connectionId}:${hour}`, maxAttempts: 3 });
+    made += 1;
+  }
+  return made;
+}
+
+export function registerMembershipsDailyJob(registry: JobRegistry, deps: MembershipsDailyDeps): void {
+  registry.registerJobHandler(MEMBERSHIPS_DAILY_JOB, payloadSchema, async (payload) => ({ ...(await runMembershipsDaily(deps, payload.connectionId)) }), { internal: true });
+}

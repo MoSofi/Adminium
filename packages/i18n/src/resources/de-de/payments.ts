@@ -193,6 +193,16 @@ export default {
     "autoRefund": {
       "title": "Automatisch erstattet",
       "body": "{amount} für {label}, nach der kostenlosen Stornierung in {app}"
+    },
+    "memberships": {
+      "title": "Mitgliedschaften brauchen einen Blick",
+      "looks": "Mitgliedschaften von {app}, die einen Blick brauchen: {n}.",
+      "prices": "Mitgliedschaften von {app} zu einem bei {provider} festgelegten Preis statt zu einem ihrer Tarife: {n}.",
+      "pastDue": "Überfällige Mitgliedschaften von {app}: {n}.",
+      "stuck": "Ereignisse zu Mitgliedschaften, die nicht verbucht werden konnten: {n}.",
+      "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
+      "silent": "Bei {provider} wurden Mitgliedschaften verlängert, aber es kam keine Nachricht. Verlängerungen werden nun langsamer durch Nachfragen gefunden.",
+      "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}."
     }
   },
   "refund": {

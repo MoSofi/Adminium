@@ -118,13 +118,19 @@ export function ruleOnPastDue(settings: Pick<MembershipSettings, 'failedRule' | 
 }
 
 /** Whether the member has what the membership gives, now. Reads the engine's record only. */
-export function isCurrent(membership: Pick<Membership, 'status' | 'paidThrough' | 'trialEndsAt' | 'rule' | 'graceEndsAt' | 'needsLook' | 'needsLookReason' | 'way'>, now: number, opts: { bankDebitProcessing?: boolean } = {}): boolean {
+export function isCurrent(
+  membership: Pick<Membership, 'status' | 'paidThrough' | 'trialEndsAt' | 'rule' | 'graceEndsAt' | 'needsLook' | 'needsLookReason' | 'way'> & Partial<Pick<Membership, 'signupRef' | 'signupExpiresAt' | 'subscriptionRef'>>,
+  now: number,
+  opts: { bankDebitProcessing?: boolean } = {},
+): boolean {
   // A subscription whose binding is in doubt, discounted or reshaped at the service gives nothing until a person looks.
   if (membership.needsLook && membership.needsLookReason !== null && HELD_REASONS.includes(membership.needsLookReason)) return false;
   const through = membership.paidThrough;
   switch (membership.status) {
     case 'trialing':
-      return membership.trialEndsAt !== null && now < membership.trialEndsAt;
+      if (membership.trialEndsAt !== null && now < membership.trialEndsAt) return true;
+      // A trial with a join still open at the service stays current until that sign-up ends.
+      return membership.way === 'provider' && membership.subscriptionRef === null && membership.signupRef != null && membership.signupExpiresAt != null && now < membership.signupExpiresAt;
     case 'active': {
       if (through === null) return false;
       // A pay-link member's renewal is a link nobody is charging: paid time is the whole of it.

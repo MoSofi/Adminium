@@ -183,6 +183,16 @@
     "autoRefund": {
       "title": "已自动退款",
       "body": "{label} 的 {amount}，在 {app} 中免费取消之后"
+    },
+    "memberships": {
+      "title": "会员资格需要查看",
+      "looks": "{app} 有 {n} 个会员资格需要查看。",
+      "prices": "{app} 有 {n} 个会员资格使用在 {provider} 设置的价格，而不是它的套餐。",
+      "pastDue": "{app} 有 {n} 个会员资格已逾期。",
+      "stuck": "有 {n} 个会员资格事件无法结算。",
+      "endedTalking": "一个会员资格已在此结束，但它在 {provider} 的订阅仍在发送消息。请确认 {provider} 已停止扣款。",
+      "silent": "{provider} 上的会员资格已续订，但没有收到任何消息。续订现在通过查询来发现，速度更慢。",
+      "putRight": "{app} 有 {n} 行会员数据与其会员资格不再一致，已被更正。"
     }
   },
   "refund": {

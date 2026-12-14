@@ -41,6 +41,8 @@ export interface FollowDeps {
   /** Who is told of a dispute. */
   notices?: NoticeDeps;
   now?: () => number;
+  /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
+  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
 }
 
 /** Queues a settle for an attempt. A second queue for the same attempt while one waits is "already queued". */

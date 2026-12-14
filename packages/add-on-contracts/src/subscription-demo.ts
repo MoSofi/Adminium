@@ -263,8 +263,8 @@ export interface DemoSubscriptionBackend {
   deliveryFor(eventId: string, webhookSecret: string, at?: number): Promise<WebhookDelivery>;
   /** The events so far, oldest first. */
   events(): readonly { id: string; type: string; kind: SubscriptionEventKind; subscriptionRef: string | null; signupRef: string | null; periodRef: string | null }[];
-  /** The sign-up made for a membership, for the hosted page. */
-  signupForMembership(membershipId: string): { id: string; status: SignupStatus; amount: string; currency: string } | null;
+  /** The sign-up made for a membership, for the hosted page: `back` is where the page sends the member after. */
+  signupForMembership(membershipId: string): { id: string; status: SignupStatus; amount: string; currency: string; stepPending: boolean; back: string } | null;
 }
 
 function json(status: number, body: unknown): PaymentHttpResponse {
@@ -1197,7 +1197,7 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       if (signup === undefined) return null;
       ageSignup(signup);
       const price = prices.get(signup.priceRef)!;
-      return { id: signup.id, status: signup.status, amount: unitTotal(price, signup.quantity), currency: price.currency };
+      return { id: signup.id, status: signup.status, amount: unitTotal(price, signup.quantity), currency: price.currency, stepPending: signup.stepPending, back: signup.successUrl };
     },
   };
 }

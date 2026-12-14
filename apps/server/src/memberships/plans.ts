@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * AN APP'S PLAN, read from its plans table through the memberships mapping:
+ * what a member signs up to, read again at every start (a price changed
+ * after the page loaded is the price that is charged, and said so).
+ *
+ * A plan that does not read whole (no name, an amount that is no amount in
+ * its currency, a period the engine does not bill by) is no plan: it is
+ * never offered, and a start naming it is refused.
+ */
+import { SUBSCRIPTION_INTERVALS, type SubscriptionInterval } from '@adminium/add-on-contracts';
+import { currencyScale, type MembershipEntry } from '@adminium/manifest';
+
+import type { Row } from '../crud/mask.js';
+
+/** The most places one membership may take, whatever a plan says. */
+export const MEMBERSHIP_QUANTITY_MAX = 50;
+
+export interface MembershipPlan {
+  key: string;
+  name: string;
+  amount: string;
+  currency: string;
+  interval: SubscriptionInterval;
+  intervalCount: number;
+  trialDays: number;
+  active: boolean;
+  /** The most places a membership of it takes: 1 when the plan maps no quantity. */
+  maxQuantity: number;
+  joiningFee: string | null;
+  /** A fixed number of periods, or null for one that renews until cancelled. */
+  maxPeriods: number | null;
+  /** Periods a member stays before a cancel takes effect, or null. */
+  minimumPeriods: number | null;
+}
+
+function text(value: unknown): string | null {
+  if (typeof value === 'string') return value.trim() === '' ? null : value.trim();
+  if (typeof value === 'number' || typeof value === 'bigint') return String(value);
+  return null;
+}
+
+function whole(value: unknown, min: number, max: number): number | null {
+  const read = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : typeof value === 'bigint' ? Number(value) : Number.NaN;
+  return Number.isInteger(read) && read >= min && read <= max ? read : null;
+}
+
+/** An amount as the currency writes it, or null: no more decimals than the currency has, never negative. */
+export function amountIn(value: unknown, currency: string, { zero = false }: { zero?: boolean } = {}): string | null {
+  const raw = text(value);
+  if (raw === null || !/^\d+(\.\d+)?$/.test(raw)) return null;
+  const scale = currencyScale(currency);
+  const [units = '0', cents = ''] = raw.split('.');
+  if (cents.replace(/0+$/, '').length > scale) return null;
+  const fixed = scale === 0 ? String(BigInt(units)) : `${String(BigInt(units))}.${cents.padEnd(scale, '0').slice(0, scale)}`;
+  if (!zero && /^0+(\.0+)?$/.test(fixed)) return null;
+  return fixed;
+}
+
+function yes(value: unknown): boolean {
+  return value === true || value === 1 || value === 1n || (typeof value === 'string' && ['true', 't', '1', 'yes', 'y', 'on'].includes(value.trim().toLowerCase()));
+}
+
+/** The plan a row of the plans table is, or null when it does not read whole. `currency` is the one the mapping names, read already. */
+export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null): MembershipPlan | null {
+  const plans = entry.plans;
+  const name = text(row[plans.name]);
+  const resolved = currency ?? ('column' in plans.currency ? text(row[plans.currency.column])?.toUpperCase() ?? null : null);
+  if (name === null || resolved === null || !/^[A-Z]{3}$/.test(resolved)) return null;
+  const amount = amountIn(row[plans.amount], resolved);
+  const interval = text(row[plans.period])?.toLowerCase() ?? '';
+  const intervalCount = whole(row[plans.periodCount], 1, 36);
+  if (amount === null || !(SUBSCRIPTION_INTERVALS as readonly string[]).includes(interval) || intervalCount === null) return null;
+  const trialDays = plans.trialDays == null ? 0 : (whole(row[plans.trialDays] ?? 0, 0, 365) ?? 0);
+  const maxQuantity = plans.quantity == null ? 1 : (whole(row[plans.quantity], 1, MEMBERSHIP_QUANTITY_MAX) ?? 1);
+  const fee = plans.joiningFee == null || row[plans.joiningFee] == null ? null : amountIn(row[plans.joiningFee], resolved);
+  const maxPeriods = plans.maxPeriods == null || row[plans.maxPeriods] == null ? null : whole(row[plans.maxPeriods], 1, 999);
+  const minimumPeriods = plans.minimumPeriods == null || row[plans.minimumPeriods] == null ? null : whole(row[plans.minimumPeriods], 1, 999);
+  return {
+    key,
+    name: name.slice(0, 200),
+    amount,
+    currency: resolved,
+    interval: interval as SubscriptionInterval,
+    intervalCount,
+    trialDays,
+    active: yes(row[plans.active]),
+    maxQuantity,
+    joiningFee: fee,
+    maxPeriods,
+    minimumPeriods,
+  };
+}

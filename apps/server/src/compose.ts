@@ -74,6 +74,7 @@ import {
   snapshotsRepo,
   assistantSessionsRepo,
   type PayableRef,
+  type PaymentAttempt,
   holdsRepo,
   isRowHeld,
   readLogRepo,
@@ -577,12 +578,16 @@ import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
+import { pickUpRefunds, registerPaymentsRefundHandler, requestRefund } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { claimMembershipEvent } from './memberships/events.js';
+import { periodMoneyMoved } from './memberships/money.js';
+import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
+import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WATCH_NAME, runMembershipIntegrity, runMembershipWatch } from './memberships/watch.js';
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
+import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
@@ -2799,6 +2804,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const emptied = await sweepKeptHolders({ meta, manager, log: app.log });
     if (Object.keys(emptied).length > 0) app.log.info({ emptied }, 'kept holders sweep');
   });
+  // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
+  const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
   // A recorded live payment emails its receipt once, to the record's customer.
   registerPaymentsRecordHandler(jobs.registry, {
     meta,
@@ -2806,6 +2813,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     writes: recordWrites,
     app,
     log: app.log,
+    onMoneyMoved: periodMoneyHeard,
     // The receipt names the install's business as its pay page does: its own settings read live.
     onRecorded: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
   });
@@ -2901,7 +2909,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // What a webhook queues (settle), and the sweep that stands in for a webhook that never came.
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
   // A membership's settle: what its service says, written into meta and the app's mirror.
-  registerMembershipsSettleHandler(jobs.registry, { meta, sources: paymentSources, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input) });
+  const membershipDeps = { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) };
+  registerMembershipsSettleHandler(jobs.registry, membershipDeps);
+  // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
+  registerMembershipsDailyJob(jobs.registry, membershipDeps);
+  jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
+    await enqueueMembershipsDaily(membershipDeps, (input) => jobs.enqueue(input), Date.now());
+  });
   registerPaymentsSweepHandler(jobs.registry, {
     meta,
     checkout: paymentCheckout,
@@ -2911,7 +2925,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     notices: paymentNotices,
     // An open page of a record that may no longer be paid is ended, before the service is asked about it.
     endLeft: (ref) => endLeftPagesNow(ref),
+    onMoneyMoved: periodMoneyHeard,
+    otherReads: (key, mode, at) => membershipSweepReads(meta, key, mode, at),
   });
+  // What a subscription's webhook that never came would have said: its own events list, and the memberships waiting on it.
+  registerMembershipsSweepHandler(jobs.registry, { meta, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input) });
   // A record that stopped being payable (its app's `payableWhen`): its open pages end, by a job tried again while a service is away.
   const rowLeftDeps = { meta, sources: paymentSources, providerFor: paymentProviderLookup };
   registerRowLeftHandler(jobs.registry, rowLeftDeps);
@@ -2941,6 +2959,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         [...keys.flatMap((key) => PAYMENT_MODES.map((mode) => ({ key, mode }))), ...readers.flatMap((key) => PAYMENT_MODES.map((mode) => ({ key, mode, readersOnly: true })))],
       );
       if (queued > 0) app.log.info({ queued }, 'payments: safety sweeps queued');
+      const memberships = await planMembershipSweeps({ meta, enqueue: (input) => jobs.enqueue(input) });
+      if (memberships > 0) app.log.info({ queued: memberships }, 'memberships: safety sweeps queued');
     },
     { jitterMs: 30_000 },
   );
@@ -2954,8 +2974,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     app,
     log: app.log,
     notices: paymentNotices,
-    // A reader payment's refund goes back through its card reader service.
+    // A reader payment's refund goes back through its card reader service; a membership period's through its recurring half.
     terminalFor: terminalLookup,
+    subscriptionFor: subscriptionLookup,
+    onMoneyMoved: periodMoneyHeard,
   };
   registerPaymentsRefundHandler(jobs.registry, paymentRefundDeps);
   // An app's own refund rows: each one that sends money back is asked for, and stamped.
@@ -3159,6 +3181,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   }, { jitterMs: 30_000 });
   jobs.scheduler.registerSchedule(PAYMENTS_INTEGRITY_NAME, PAYMENTS_INTEGRITY_CRON, async () => {
     await runPaymentIntegrity(paymentWatchDeps);
+  }, { jitterMs: 60_000 });
+  // Memberships are told in counts and app names only, by the name staff know the app by.
+  const membershipWatchDeps = {
+    meta,
+    hub: paymentWatchDeps.hub,
+    appName: async (_connectionId: string, appKey: string) => {
+      const installed = (await appManifests.list('app')).find((one) => one.row.manifestKey === appKey);
+      const name = (installed?.document as { name?: unknown } | null | undefined)?.name;
+      return typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, 80) : appKey;
+    },
+  };
+  jobs.scheduler.registerSchedule(MEMBERSHIPS_WATCH_NAME, PAYMENTS_WATCH_CRON, async () => {
+    await runMembershipWatch(membershipWatchDeps);
+  }, { jitterMs: 30_000 });
+  jobs.scheduler.registerSchedule(MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_INTEGRITY_CRON, async () => {
+    await runMembershipIntegrity({ ...membershipWatchDeps, sources: paymentSources, writes: recordWrites, app });
   }, { jitterMs: 60_000 });
   // What follows a bought label: the copy and the order's tracking number. Calls no carrier.
   registerShippingApplyHandler(jobs.registry, { meta, manifests: appManifests, sources: paymentSources, writes: recordWrites, app });
@@ -3827,6 +3865,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           providerFor: paymentProviderLookup,
           enqueue: (input) => jobs.enqueue(input),
           notices: paymentNotices,
+          onMoneyMoved: periodMoneyHeard,
           claimMembership: (input) => claimMembershipEvent({ meta, subscriptionFor: subscriptionLookup, enqueue: (job) => jobs.enqueue(job) }, input),
         }),
       );
@@ -5171,6 +5210,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       meta,
       storage,
       demo: paymentDemo,
+      demoSubscriptions: subscriptionDemo,
       noscript: createPayPageReader(payDeps).noscript,
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
@@ -5699,6 +5739,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,
+        // Memberships from an app's page: joining, what a member holds, and what they do themselves.
+        memberships: {
+          signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
+          service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true },
+          refund: async (attemptId, amount, key) =>
+            (await requestRefund(paymentRefundDeps, { attemptId, amount, key, reason: 'requested_by_customer', note: 'Withdrawn within the legal period.', requestedBy: null })).ok,
+          currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
+        },
         // A rehearsal's rows go in their app's list of sample rows (made first when there is none).
         rehearsal: { ledgerFor: ledgerMaker(meta, (app, connectionId) => createSampleDataService(sampleDataDeps).ledgerFor(app, connectionId)) },
         // "Delete my details" withdraws a yes before it empties the column that held it.

@@ -244,6 +244,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...(def.human_check === true ? { humanCheck: true as const } : {}),
     ...(def.pay === true ? { pay: true as const } : {}),
     ...opt('requirePayments', def.require_payments),
+    ...opt('holds', def.holds === undefined ? undefined : (nestedTables(inv, structuredClone(def.holds)) as PublicAccess['holds'])),
     ...opt('sensitive', def.sensitive),
     ...opt('onClaim', def.on_claim === undefined ? undefined : { clear: [...def.on_claim.clear] }),
     ...opt('maxOpen', def.max_open as PublicAccess['maxOpen']),

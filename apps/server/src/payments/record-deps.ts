@@ -22,6 +22,12 @@ export interface RecordDeps {
    * `recorded` (the receipt email). A throw is logged, never raised.
    */
   onRecorded?: (attempt: PaymentAttempt) => Promise<unknown>;
+  /**
+   * Called when a taken payment's money moved after it was taken: a refund
+   * done or undone, a dispute opened or closed. A membership period's charge
+   * reads it (`memberships/money.ts`). A throw is logged, never raised.
+   */
+  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
   /** Crash injection for tests: called between the steps named. */
   faults?: { afterClaim?: () => Promise<void> | void; afterWrite?: () => Promise<void> | void };
 }

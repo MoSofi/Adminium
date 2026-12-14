@@ -29,6 +29,7 @@ import { z } from 'zod';
 import type { CodeUnlock } from '../crud/code-lookup.js';
 import { FILTER_OPS, type RecordFilter } from '../crud/filters.js';
 import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
+import type { HoldsSpec } from './holds.js';
 import {
   RELATIVE_FILTER_OPS,
   TIME_WINDOW_MAX_MINUTES,
@@ -452,6 +453,29 @@ const resourceSchema = z
     pay: z.literal(true).optional(),
     /** Writes open only while the app takes payments online for this table (`on`), or only while it does not (`off`). */
     requirePayments: z.enum(['on', 'off']).optional(),
+    /** Reads and creates open only to a person who holds a current membership, or a row naming them (`holds.ts`). */
+    holds: z
+      .object({
+        membership: z
+          .object({
+            table: z.string().min(1).max(200),
+            plans: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
+            cover: z.object({ table: z.string().min(1).max(200), plan: columnSchema, column: columnSchema, row: columnSchema }).strict().optional(),
+          })
+          .strict()
+          .optional(),
+        row: z
+          .object({
+            table: z.string().min(1).max(200),
+            by: columnSchema,
+            where: z.array(z.object({ column: columnSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
+            match: z.object({ column: columnSchema, row: columnSchema }).strict().optional(),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
     requireSetting: z
       .array(z.object({ table: z.string().min(1).max(200), column: columnSchema, when: z.literal('anonymous').optional(), in: z.array(z.string().min(1).max(64)).min(1).max(8).optional() }).strict())
@@ -756,6 +780,8 @@ export interface CompiledResource {
   pay?: boolean | undefined;
   /** Writes open only while the app takes payments online for this table (`on`), or only while it does not (`off`). */
   requirePayments?: 'on' | 'off' | undefined;
+  /** Open only to a person who holds something (`holds.ts`); absent: to anyone the entry opens to. */
+  holds?: HoldsSpec | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
   anonymous: AnonymousCaps | null;
   /** The limits on a change: per value a day, plain text (absent in a resource built by hand: none). */
@@ -1615,6 +1641,7 @@ export function compileScope(
       humanCheck: r.humanCheck === true,
       ...(r.pay === true ? { pay: true } : {}),
       ...(r.requirePayments === undefined ? {} : { requirePayments: r.requirePayments }),
+      ...(r.holds === undefined ? {} : { holds: structuredClone(r.holds) }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
       requireSetting: (r.requireSetting ?? []).map((setting) => ({ ...setting })),

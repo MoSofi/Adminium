@@ -18,8 +18,12 @@
  *      paid, as for any payment. One that took another figure than the kept
  *      price is recorded as taken and flagged. One marked paid with no money
  *      is paid time, recorded nowhere, and flagged.
- *   4. MOVE. The status, read by date (`states.ts`), compare-and-set on the
+ *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
+ *      for nothing; one with an open dispute is flagged and still counts
+ *      (`money.ts`).
+ *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
+ *      Never into past due while a period's bank debit is still processing.
  *
  * A service that cannot be asked throws, so the job is tried again; the
  * events stay open until a run reads the service after them.
@@ -35,6 +39,7 @@ import { enqueueRecord } from '../payments/record.js';
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
 import { MEMBERSHIPS_SETTLE_JOB } from './events.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
+import { moneyStateOfAttempt } from './money.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
 
 export interface SettleDeps extends MirrorDeps {
@@ -47,7 +52,10 @@ export type SettleOutcome = { state: 'gone' | 'not-provider' | 'pending' | 'held
 
 const PERIOD_PAGES_MAX = 20;
 
-class ServiceAway extends Error {}
+/** The payment service could not be asked: nothing moved, and the job tries again. */
+export class ServiceAway extends Error {
+  override name = 'ServiceAway';
+}
 
 function refOrThrow<T>(answer: T): Exclude<T, { ok: false }> {
   if (isProviderError(answer)) throw new ServiceAway(answer.providerMessage);
@@ -90,14 +98,20 @@ export function lookAt(membership: Pick<Membership, 'id' | 'mode' | 'currency' |
   return null;
 }
 
-async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
+/** The mapping its settings keep, or null when there is none it can read. */
+export async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
   if (settings === null) return null;
-  const parsed = membershipEntrySchema.safeParse(settings.mapping);
-  return parsed.success ? parsed.data : null;
+  // The settings keep the word with its tables made real (`main.memberships`): checked as the app wrote it, then given its real tables back.
+  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown }; periods?: { table?: unknown } } | null;
+  const real = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255;
+  if (kept === null || typeof kept !== 'object' || !real(kept.members) || !real(kept.plans?.table) || !real(kept.periods?.table)) return null;
+  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans' }, periods: { ...kept.periods, table: 'periods' } });
+  if (!parsed.success) return null;
+  return { ...parsed.data, members: kept.members, plans: { ...parsed.data.plans, table: kept.plans!.table as string }, periods: { ...parsed.data.periods, table: kept.periods!.table as string } };
 }
 
 /** One period of the service, written down: meta first (by its ref, once), then the app's row, then its payment. */
-async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership: Membership, period: SubscriptionPeriod, at: number): Promise<{ look: LookReason | null }> {
+async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership: Membership, period: SubscriptionPeriod, at: number): Promise<{ look: LookReason | null; paidNow?: boolean }> {
   const repo = membershipsRepo(deps.meta);
   const want = periodStateOf(period);
   let kept =
@@ -114,13 +128,13 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
     if (period.chargeRef === null) {
       // Paid outside the service, or from a credit balance: paid time, no payment to record.
       await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount }, at);
-      return { look: 'noMoney' };
+      return { look: 'noMoney', paidNow: period.kind === 'period' };
     }
     if (period.kind === 'period' && !sameAmount(period.amount, multiplied(membership.priceAmount, membership.quantity))) look = 'amount';
     const attemptId = await paidAttempt(deps, entry.periods.table, membership, kept, period, at);
     await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId }, at);
     await enqueueRecord(deps.enqueue, attemptId);
-    return { look };
+    return { look, paidNow: period.kind === 'period' };
   }
   if (want === 'void' && (kept.state === 'due' || kept.state === 'failed')) {
     await repo.movePeriod(kept.id, [kept.state], { state: 'void' }, at);
@@ -201,6 +215,12 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     }
     if (signup.status === 'open') return await done({ state: 'pending' as const });
     if (signup.status === 'expired') {
+      // A join from a no-card trial that was never finished: the trial goes on as it was, to its own end.
+      if (membership.status === 'trialing' && membership.trialEndsAt !== null && membership.trialEndsAt > now()) {
+        const back = await moveWith(deps, membership, () => ({ way: 'trial', provider: null, signupRef: null, signupExpiresAt: null, trialWithCard: false }), now());
+        if (back !== null) await mirrorMember(deps, entry, back);
+        return await done({ state: 'settled' as const, status: 'trialing' as const, periods: 0 });
+      }
       const ended = await moveWith(deps, membership, () => ({ status: 'ended' }), now());
       if (ended !== null) await mirrorMember(deps, entry, ended);
       return await done({ state: 'settled' as const, status: 'ended' as const, periods: 0 });
@@ -223,18 +243,28 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     await flag(deps, membership, look, now());
     return await done({ state: 'held' as const });
   }
+  // A plan change booked for the renewal: the service holds the next plan's price already, and the old plan is in force until a period of the new one is paid.
+  const booked = look === 'price' && membership.nextPlanKey !== null ? await repo.priceByRef(membership.provider!, membership.mode, state.priceRef) : null;
+  const next = booked !== null && booked.connectionId === membership.connectionId && booked.appKey === membership.appKey && booked.planKey === membership.nextPlanKey ? booked : null;
+  if (next !== null) look = null;
+  let nextPaid = false;
 
   // 3. Its periods, oldest first.
   let cursor: string | null = null;
   let count = 0;
+  let processing = false;
   for (let page = 0; page < PERIOD_PAGES_MAX; page++) {
     const answer: SubscriptionPeriods = refOrThrow(await service.periods(membership.subscriptionRef!, { since: null, cursor }));
     for (const period of answer.periods) {
+      if (period.state === 'processing') processing = true;
       if (period.currency !== membership.currency) {
         look ??= 'binding';
         continue;
       }
-      const written = await writePeriod(deps, entry, membership, period, now());
+      // A period of the next plan's amount, paid now: the change has taken.
+      const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, multiplied(next.amount, membership.quantity));
+      const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now());
+      if (asNext && written.paidNow === true) nextPaid = true;
       look ??= written.look;
       count++;
     }
@@ -242,15 +272,29 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     cursor = answer.cursor;
   }
 
-  // 4. The status, read by date, then the mirror.
+  // 4. What each charged period's money became since: given back in full, disputed, or paid again.
+  for (const kept of await repo.periodsOf(membership.id)) {
+    if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
+    const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
+    if (money === null || money === kept.state) continue;
+    if (!(await repo.movePeriod(kept.id, [kept.state], { state: money }, now()))) continue;
+    if (kept.periodKey === null) continue;
+    if (money === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'disputed', 'paid');
+    else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
+  }
+
+  // 5. The status, read by date, then the mirror.
   const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
   const moved = await moveWith(
     deps,
     membership,
     (current) => {
-      const reading = readProviderState(state, paidThrough, now());
+      let reading = readProviderState(state, paidThrough, now());
+      // A bank debit still on its way may yet be paid: no past-due move while one is.
+      if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
+        ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
         ...(look !== null && (!current.needsLook || current.needsLookReason !== look) ? { needsLook: true, needsLookReason: look } : {}),
       };
     },

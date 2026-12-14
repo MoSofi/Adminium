@@ -193,6 +193,16 @@ export default {
     "autoRefund": {
       "title": "Refunderet automatisk",
       "body": "{amount} for {label} efter den gratis annullering i {app}"
+    },
+    "memberships": {
+      "title": "Medlemskaber skal ses efter",
+      "looks": "Medlemskaber i {app}, der skal ses efter: {n}.",
+      "prices": "Medlemskaber i {app} med en pris sat hos {provider}, ikke en af appens planer: {n}.",
+      "pastDue": "Forfaldne medlemskaber i {app}: {n}.",
+      "stuck": "Hændelser om medlemskaber, der ikke kunne afregnes: {n}.",
+      "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
+      "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
+      "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}."
     }
   },
   "refund": {

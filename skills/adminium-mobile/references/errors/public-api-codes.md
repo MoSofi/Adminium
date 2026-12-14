@@ -26,6 +26,8 @@
 | `PUBLIC_UPSTREAM_UNAVAILABLE` | 503 | The database cannot be reached, is paused, or a document could not be drawn. | none |
 | `PUBLIC_SWITCHED_OFF` | 403 | The app switched this off in its settings. See [below](https://docs.adminium.dev/reference/errors/#switched-off). | none |
 | `PUBLIC_PAY_REFUSED` | 409 | A payment could not be started for this record: `params.reason` is `off` (the app takes no payments online right now), `nothing-due`, `not-now` (not in a state it is paid in) or `not-payable`. Never more. | `reason` |
+| `PUBLIC_MEMBERSHIP_REFUSED` | 409 | A membership could not be started or changed: `params.reason` is `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (503: no payment service can take it now), `not-now`, `not-supported`, `same-plan` or `not-an-upgrade` (the change waits for the renewal). Never more. | `reason` |
+| `PUBLIC_NOT_HOLDING` | 403 | The entry is open only to members (or to people holding a row the app keeps: an enrolment, a ticket), and the signed-in person holds none, or the row asked for is one their plan does not cover. Never more. | — |
 | `PUBLIC_WRITE_REFUSED` | 400, or 409 | A write refused. See [below](https://docs.adminium.dev/reference/errors/#a-refused-write). | several shapes |
 | `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |
 | `PUBLIC_SLOT_FULL` | 409 | The time asked for has no room left. | `column` |
@@ -46,9 +48,3 @@
 | `PUBLIC_CODE_TOO_SOON` | 429 | A code went a moment ago. | `retryAfter` |
 | `PUBLIC_CODE_LIMIT` | 429 | This session has asked for as many codes as it may. | none |
 | `PUBLIC_CODE_LOCKED` | 429 | The last code died of wrong tries; the session waits. | `retryAfter` |
-| `PUBLIC_CODE_WRONG` | 403 | Not the code. | `triesLeft` |
-| `PUBLIC_CODE_EXPIRED` | 410 | No code is open: expired, used or replaced. | none |
-| `PUBLIC_CODE_STEP_UP` | 403 | Changing the address or deleting one's details needs a code confirmed, or a link pressed, in the last few minutes. | none |
-| `PUBLIC_CODE_UNAVAILABLE` | 503 | No email can go from this server right now. See [below](https://docs.adminium.dev/reference/errors/#no-email-can-go). | none |
-| `PUBLIC_EMAIL_CHANGE_LIMIT` | 429 | The address was changed today already. | none |
-| `LINK_EXPIRED` | 410 | A sign-in link or a shared link that opens nothing any more: used, expired, stopped or given a new code. | none |

@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE PUBLIC MEMBERSHIP ROUTES, through the public door, on SQLite, Postgres
+ * and MySQL, with a studio app installed whose memberships are switched on
+ * and no payment service live.
+ *
+ * `available` answers the active plans the key reads, read from the app's
+ * own table in the connection's currency, and every way `false` while no
+ * live service is on. `start` owes a proof and a session that proved the
+ * mailbox; a plan the key does not read is the 404 a missing one is; with
+ * no service it is refused `service-away`, and nothing is left. `mine`
+ * answers only to a proved session, and says plainly when the person holds
+ * nothing. An action on a membership that is not theirs is the one 404.
+ * Nothing of a payment service is ever in an answer.
+ */
+import { validateManifest, type AppManifest } from '@adminium/manifest';
+import { membershipsRepo, snapshotsRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
+import { installMemberships } from '../src/memberships/install.js';
+import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { guest, mailReady } from './person-fixture.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.6' }));
+
+const REFS = ['customers', 'membership_plans', 'memberships', 'membership_periods', 'payments'] as const;
+
+type Doc = Record<string, unknown>;
+
+function manifest(): Doc {
+  const doc = studio();
+  doc['frontends'] = [
+    { side: 'staff', kind: 'spa', entry: 'index.html' },
+    { side: 'customer', kind: 'spa', entry: 'index.html' },
+  ];
+  doc['publicAccess'] = [
+    { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
+    { table: 'membership_plans', methods: ['GET'], select: ['id', 'name', 'price', 'period', 'period_count', 'trial_days', 'active', 'joining_fee', 'max_periods', 'minimum_periods'] },
+  ];
+  return doc;
+}
+
+describe.each(LEGS)('the public membership routes — %s', (dialect, available) => {
+  let h: InvoicingHarness & { reply: Record<string, unknown> };
+  let shop: Served;
+  let g: ReturnType<typeof guest>;
+  let mia: string;
+  let tableId: (ref: string) => string;
+
+  beforeAll(async () => {
+    if (!available) return;
+    // The app goes in without the word, which this server does not install yet; its memberships are set up as the install will.
+    const { memberships: _word, ...plain } = manifest();
+    h = await installInvoicing(dialect, plain);
+    const parsed = validateManifest(manifest());
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+    tableId = (ref) => tables.find((one) => one.name === ref)?.id ?? ref;
+    await installMemberships({ meta: h.meta, manifest: parsed.manifest as AppManifest, connectionId: h.connectionId, realId: (ref) => ((REFS as readonly string[]).includes(ref) ? tableId(ref) : null), payables: { written: ['payable:membership_periods'], skipped: [] }, at: Date.now() });
+    await mailReady(h.meta);
+    await h.meta.db.updateTable('adminium_connections').set({ currency: 'EUR' }).where('id', '=', h.connectionId).execute();
+    await h.rows(`insert into customers (id, name, email) values (1, 'Mia', 'mia@example.com'), (2, 'Noor', 'noor@example.com')`);
+    await h.rows(
+      `insert into membership_plans (id, name, price, period, period_count, trial_days, active, joining_fee, max_periods, minimum_periods) values (7, 'Monthly', 30.00, 'month', 1, 14, ${dialect === 'postgres' ? 'true' : '1'}, null, null, null), (8, 'Old', 20.00, 'month', 1, null, ${dialect === 'postgres' ? 'false' : '0'}, null, null, null)`,
+    );
+    const [settings] = await membershipsRepo(h.meta).settingsOfApp(h.connectionId, 'studio');
+    await membershipsRepo(h.meta).changeSettings(settings!.id, settings!.version, { enabled: true, trialsOn: true, ways: ['provider', 'link'] }, null);
+    const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
+    shop = await servePublic(h, keys['customer']!);
+    g = guest(shop, h);
+    mia = await g.signIn('mia@example.com');
+  }, 240_000);
+  afterAll(async () => {
+    if (!available) return;
+    await shop.close();
+    await h.close();
+  });
+
+  it.skipIf(!available)('answers the active plans the key reads, and no way open while no service is live', async () => {
+    const res = await g.request('GET', '/memberships/available');
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      data: {
+        plans: [{ key: '7', name: 'Monthly', amount: '30.00', currency: 'EUR', period: 'month', periodCount: 1, trialDays: 14, joiningFee: null, minimumPeriods: null, maxPeriods: null, maxQuantity: 1 }],
+        ways: { provider: false, trial: false, trialWithCard: false, link: false },
+      },
+    });
+    const other = await g.request('GET', '/memberships/available?members=nobody');
+    expect(other.statusCode, other.body).toBe(404);
+  });
+
+  it.skipIf(!available)('owes a proof and a proved session to start, and starts nothing without a service', async () => {
+    const payload = { plan: '7', way: 'provider', legal: { version: '2026-11', earlyStart: false } };
+    const unproved = await g.request('POST', '/memberships/start', { payload, session: mia });
+    expect(unproved.statusCode, unproved.body).toBe(403);
+    expect(unproved.json()).toMatchObject({ error: { code: 'PUBLIC_PROOF_REQUIRED' } });
+    const stranger = await g.request('POST', '/memberships/start', { payload, proof: 'pay-start' });
+    expect(stranger.statusCode, stranger.body).toBe(404);
+    // A plan that is not there, and one the person did not accept the terms for.
+    const missing = await g.request('POST', '/memberships/start', { payload: { ...payload, plan: '99' }, session: mia, proof: 'pay-start' });
+    expect(missing.statusCode, missing.body).toBe(404);
+    const noTerms = await g.request('POST', '/memberships/start', { payload: { plan: '7', way: 'provider' }, session: mia, proof: 'pay-start' });
+    expect(noTerms.statusCode, noTerms.body).toBe(400);
+    const away = await g.request('POST', '/memberships/start', { payload, session: mia, proof: 'pay-start' });
+    expect(away.statusCode, away.body).toBe(503);
+    expect(away.json()).toMatchObject({ error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'service-away' } } });
+    const trial = await g.request('POST', '/memberships/start', { payload: { ...payload, way: 'link' }, session: mia, proof: 'pay-start' });
+    expect(trial.statusCode, trial.body).toBe(503);
+    // Nothing is left behind holding the slot.
+    const live = (await membershipsRepo(h.meta).forCustomer({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships') }, '1')).filter((one) => one.live);
+    expect(live).toEqual([]);
+  });
+
+  it.skipIf(!available)('answers what a proved person holds, and only to them', async () => {
+    const stranger = await g.request('GET', '/memberships/mine');
+    expect(stranger.statusCode, stranger.body).toBe(404);
+    const mine = await g.request('GET', '/memberships/mine', { session: mia });
+    expect(mine.statusCode, mine.body).toBe(200);
+    expect(mine.json()).toEqual({ data: { member: false, memberships: [] } });
+  });
+
+  it.skipIf(!available)("answers one 404 for a membership that is not the person's", async () => {
+    const repo = membershipsRepo(h.meta);
+    const started = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey: '2', way: 'trial', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: Date.now() + 86_400_000 });
+    if (!started.ok) throw new Error('slot taken');
+    for (const path of ['cancel', 'undo-cancel', 'manage', 'join', 'withdraw']) {
+      const res = await g.request('POST', `/memberships/${path}`, { payload: { id: started.membership.id }, session: mia });
+      expect(res.statusCode, `${path}: ${res.body}`).toBe(404);
+    }
+    const change = await g.request('POST', '/memberships/change', { payload: { id: started.membership.id, plan: '7', when: 'renewal' }, session: mia });
+    expect(change.statusCode, change.body).toBe(404);
+    expect((await repo.get(started.membership.id))!.status).toBe('trialing');
+  });
+});

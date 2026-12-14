@@ -183,6 +183,16 @@
     "autoRefund": {
       "title": "Remboursé automatiquement",
       "body": "{amount} pour {label}, après son annulation gratuite dans {app}"
+    },
+    "memberships": {
+      "title": "Des adhésions demandent votre attention",
+      "looks": "Adhésions de {app} qui demandent votre attention : {n}.",
+      "prices": "Adhésions de {app} à un prix fixé chez {provider}, et non à l’une de ses formules : {n}.",
+      "pastDue": "Adhésions de {app} en retard de paiement : {n}.",
+      "stuck": "Événements liés aux adhésions qui n’ont pas pu être réglés : {n}.",
+      "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
+      "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
+      "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}."
     }
   },
   "refund": {

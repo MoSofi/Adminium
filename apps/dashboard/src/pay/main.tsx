@@ -34,7 +34,7 @@ async function start(): Promise<void> {
   createRoot(container).render(
     <StrictMode>
       <I18nProvider i18n={i18n}>
-        {route.kind === 'demo' ? <DemoPage attempt={route.attempt} locale={language.tag} /> : route.kind === 'none' ? <PayApp route={{ kind: 'link', token: '' }} /> : <PayApp route={route} />}
+        {route.kind === 'demo' ? <DemoPage attempt={route.attempt} locale={language.tag} {...(route.membership === true ? { membership: true } : {})} /> : route.kind === 'none' ? <PayApp route={{ kind: 'link', token: '' }} /> : <PayApp route={route} />}
       </I18nProvider>
     </StrictMode>,
   );

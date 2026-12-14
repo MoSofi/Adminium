@@ -141,13 +141,16 @@ export interface DemoCheckout {
   status: string;
 }
 
-export async function fetchDemo(attempt: string): Promise<DemoCheckout> {
-  return json(await fetch(`/pay/api/demo/${encodeURIComponent(attempt)}`, { credentials: 'same-origin', headers }));
+/** The demo's own address for a payment, or (`membership`) for a membership's sign-up. */
+const demoApi = (id: string, membership: boolean) => `/pay/api/demo/${membership ? 'membership/' : ''}${encodeURIComponent(id)}`;
+
+export async function fetchDemo(attempt: string, membership = false): Promise<DemoCheckout> {
+  return json(await fetch(demoApi(attempt, membership), { credentials: 'same-origin', headers }));
 }
 
-export async function driveDemo(attempt: string, action: string): Promise<{ back: string }> {
+export async function driveDemo(attempt: string, action: string, membership = false): Promise<{ back: string }> {
   return json(
-    await fetch(`/pay/api/demo/${encodeURIComponent(attempt)}`, {
+    await fetch(demoApi(attempt, membership), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { ...headers, 'content-type': 'application/json' },

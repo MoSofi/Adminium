@@ -40,7 +40,7 @@
  * the slow cadence only, and the setup page warns.
  */
 import { DEMO_PAYMENT_KEY, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
-import { paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef } from '@adminium/meta';
+import { paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
@@ -111,6 +111,10 @@ export interface SweepDeps {
   now?: () => number;
   /** Ends the open pages of a record that may no longer be paid (`row-left.ts`), and says how many; nothing when the record may still be paid. */
   endLeft?: (ref: PayableRef) => Promise<number>;
+  /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
+  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
+  /** Reads of the same service this month by another sweep (the memberships'): one budget. */
+  otherReads?: (key: string, mode: PaymentMode, at: number) => Promise<number>;
 }
 
 export interface SweepResult {
@@ -146,7 +150,7 @@ export async function runSweep(deps: SweepDeps, key: string, mode: PaymentMode):
   if (state.month !== monthOf(at)) state = { ...state, month: monthOf(at), reads: 0, slowed: false };
   const result: SweepResult = { events: 0, lookedUp: 0, redriven: 0, reads: 0 };
   const lookup = await deps.providerFor(key, mode);
-  const follow = { meta: deps.meta, enqueue: deps.enqueue, ...(deps.notices === undefined ? {} : { notices: deps.notices }), ...(deps.now === undefined ? {} : { now: deps.now }) };
+  const follow = { meta: deps.meta, enqueue: deps.enqueue, ...(deps.notices === undefined ? {} : { notices: deps.notices }), ...(deps.now === undefined ? {} : { now: deps.now }), ...(deps.onMoneyMoved === undefined ? {} : { onMoneyMoved: deps.onMoneyMoved }) };
 
   // 1. Missed events, from the cursor: the payment service's, else a card reader service's own list.
   const terminal = !lookup.ok && deps.terminalFor !== undefined ? await deps.terminalFor(key, mode) : null;
@@ -185,7 +189,8 @@ export async function runSweep(deps: SweepDeps, key: string, mode: PaymentMode):
   //    at the slow cadence once the reads are past the slow share.
   const payments = await recordedThisMonth(deps.meta, key, mode, at);
   const allowance = Math.max(READS_FLOOR, READS_PER_TRANSACTION * payments);
-  const slowed = state.reads + result.reads > allowance * READS_SLOW_SHARE;
+  const others = deps.otherReads === undefined ? 0 : await deps.otherReads(key, mode, at).catch(() => 0);
+  const slowed = state.reads + result.reads + others > allowance * READS_SLOW_SHARE;
   const lastLookup = state.lastLookupAt ?? 0;
   let lookedUp = false;
   if (lookup.ok && (!slowed || at - lastLookup >= SWEEP_PROCESSING_EVERY_MS)) {

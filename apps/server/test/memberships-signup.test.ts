@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * JOINING, AND WHAT A MEMBER DOES THEMSELF, against the demo service on
+ * every meta store. The app's tables are an in-memory stand-in, as in the
+ * settle's tests.
+ *
+ * A start takes the slot, makes the member row pending with its legal
+ * columns, and answers the service's page; a start again while that sign-up
+ * is open answers the same page, and once paid, refuses. A no-card trial
+ * starts at once, once per person by their address however it is written. A
+ * pay-link start makes its first period due. A service that cannot be
+ * reached refuses, and lets the slot go.
+ *
+ * A member cancels at the period's end and takes it back; a change at the
+ * renewal is booked, and takes once a period of the new plan is paid; the
+ * card page is the service's own; a trial joins through a sign-up; a
+ * withdrawal ends the membership and asks the whole charge back.
+ */
+import { addInterval, createDemoSubscriptionBackend, createDemoSubscriptionProvider, type DemoSubscriptionBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { membershipEntrySchema } from '@adminium/manifest';
+import { connectionsRepo, membershipsRepo, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
+import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
+import type { Row } from '../src/crud/mask.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, undoCancel, withdraw, withdrawalRefund } from '../src/memberships/actions.js';
+import type { MembershipPlan } from '../src/memberships/plans.js';
+import { settleMembership } from '../src/memberships/settle.js';
+import { joinFromTrial, normalisedAddress, startMembership, type SignupDeps, type StartRequest } from '../src/memberships/signup.js';
+import { DAY_MS } from '../src/memberships/states.js';
+import type { SubscriptionLookup } from '../src/payments/subscription-providers.js';
+import { TEST_SECRET } from './helpers.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+
+const credentials = { secretKey: 'demo_test_signup01', webhookSecret: 'demo_whsec_signup01' };
+const mapping = membershipEntrySchema.parse(entry());
+const T0 = Date.UTC(2026, 11, 1, 9);
+
+const plan = (over: Partial<MembershipPlan> = {}): MembershipPlan => ({
+  key: '7',
+  name: 'Monthly',
+  amount: '30.00',
+  currency: 'EUR',
+  interval: 'month',
+  intervalCount: 1,
+  trialDays: 0,
+  active: true,
+  maxQuantity: 1,
+  joiningFee: null,
+  maxPeriods: null,
+  minimumPeriods: null,
+  ...over,
+});
+
+/** The app's tables, in memory: rows by table, made and changed as the write service would. */
+function appTables() {
+  const rows = new Map<string, Row[]>([
+    ['memberships', []],
+    ['membership_periods', []],
+  ]);
+  let next = 100;
+  const columns = [...new Set(['id', 'staff_note', ...Object.values(mapping.member).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.member.status.column, 'legal_version', 'terms_accepted_at', 'early_start', ...Object.values(mapping.periods).flatMap((one) => (typeof one === 'string' ? [one] : [])), mapping.periods.state.column])];
+  const tableOf = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map(columns.map((column) => [column, { name: column, logicalType: column === 'id' ? 'integer' : 'text' }])) });
+  const sources = {
+    table: async (connectionId: string, name: string) => (rows.has(name) ? ({ table: tableOf(name), target: { connectionId, timezone: 'UTC', table: tableOf(name) } } as never) : null),
+    readRow: async (_connectionId: string, name: string, key: string) => rows.get(name)?.find((row) => String(row['id']) === key) ?? null,
+  };
+  const writes = {
+    create: async (input: { target: { table: { name: string } }; values: Row; context: { origin: string } }) => {
+      expect(input.context.origin).toBe('membership');
+      const row = { id: next++, ...input.values };
+      rows.get(input.target.table.name)!.push(row);
+      return row;
+    },
+    update: async (input: { target: { table: { name: string } }; pk: Row; values: Row; context: { origin: string } }) => {
+      expect(input.context.origin).toBe('membership');
+      const row = rows.get(input.target.table.name)!.find((one) => one['id'] === input.pk['id'])!;
+      Object.assign(row, input.values);
+      return { row } as never;
+    },
+  };
+  return { rows, sources, writes };
+}
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`joining a membership [${engine.name}]`, () => {
+    let handle: MetaHandle;
+    let meta: MetaDb;
+    let clock = T0;
+    let backend: DemoSubscriptionBackend;
+    let app: ReturnType<typeof appTables>;
+    let connectionId: string;
+    let settings: MembershipSettings;
+    let away = false;
+    const subscriptionFor = async (key: string, mode: PaymentMode): Promise<SubscriptionLookup> =>
+      !away && key === 'demo' && mode === 'test' ? { ok: true, key, mode, provider: createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] } : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
+    const deps = (): SignupDeps => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor, enqueue: async () => undefined, now: () => clock, secret: TEST_SECRET });
+    const repo = () => membershipsRepo(meta);
+    const request = (over: Partial<StartRequest> = {}): StartRequest => ({
+      connectionId,
+      appKey: 'studio',
+      entry: mapping,
+      settings,
+      customerKey: '1',
+      email: 'Mia.Berg+studio@gmail.com',
+      locale: 'en-US',
+      plan: plan(),
+      way: 'provider',
+      quantity: 1,
+      legal: { version: '2026-11', acceptedAt: clock, earlyStart: false },
+      mode: 'test',
+      service: 'demo',
+      successUrl: 'https://studio.example.test/membership',
+      cancelUrl: 'https://studio.example.test/membership?left=1',
+      ...over,
+    });
+    const set = async (change: Parameters<ReturnType<typeof membershipsRepo>['changeSettings']>[2]) => {
+      settings = (await repo().changeSettings(settings.id, settings.version, change, null, clock))!;
+    };
+    /** A paid membership: started, its sign-up paid at the demo, settled. */
+    const paid = async () => {
+      const started = await startMembership(deps(), request());
+      if (!started.ok || started.next !== 'page') throw new Error(JSON.stringify(started));
+      const held = (await repo().get(started.membershipId))!;
+      await backend.completeSignup(held.signupRef!, 'succeeds');
+      await settleMembership(deps(), held.id);
+      return (await repo().get(held.id))!;
+    };
+
+    beforeEach(async () => {
+      handle = await engine.make();
+      meta = handle.meta;
+      clock = T0;
+      away = false;
+      backend = createDemoSubscriptionBackend({ now: () => clock });
+      app = appTables();
+      connectionId = (await connectionsRepo(meta, dsnCryptoFromSecret(TEST_SECRET)).create({ name: 'Studio', engine: 'sqlite', introspectDsn: 'sqlite::memory:' })).id;
+      settings = await repo().installSettings({ connectionId, appKey: 'studio', membersTable: 'memberships' }, mapping, ['provider'], clock);
+      await set({ enabled: true, failedRule: 'grace', graceDays: 3, ways: ['provider', 'link'] });
+    }, 60_000);
+    afterEach(async () => {
+      await handle.destroy();
+    });
+
+    it('starts at the service, answers its page again while it is open, and refuses once paid', async () => {
+      const started = await startMembership(deps(), request());
+      expect(started).toMatchObject({ ok: true, next: 'page', url: expect.stringMatching(/^https:\/\//) });
+      if (!started.ok || started.next !== 'page') return;
+      const held = (await repo().get(started.membershipId))!;
+      expect(held).toMatchObject({ status: 'pending', way: 'provider', provider: 'demo', mode: 'test', planKey: '7', legalVersion: '2026-11', earlyStart: false });
+      expect(held.signupRef).not.toBeNull();
+      expect(held.customerRef).not.toBeNull();
+      expect(held.priceRef).not.toBeNull();
+      // The member row: pending, the proved address, the legal columns, written by memberships alone.
+      expect(app.rows.get('memberships')).toEqual([expect.objectContaining({ id: Number(held.memberKey), status: 'pending', email: 'Mia.Berg+studio@gmail.com', customer_id: '1', legal_version: '2026-11', early_start: false })]);
+      const again = await startMembership(deps(), request());
+      expect(again).toEqual({ ok: true, next: 'page', membershipId: held.id, url: started.url });
+      expect(app.rows.get('memberships')!.length).toBe(1);
+      await backend.completeSignup(held.signupRef!, 'succeeds');
+      await settleMembership(deps(), held.id);
+      expect(await repo().get(held.id)).toMatchObject({ status: 'active' });
+      expect(await startMembership(deps(), request())).toMatchObject({ ok: false, code: 'ALREADY_A_MEMBER' });
+    });
+
+    it('starts a no-card trial at once, once per person however the address is written', async () => {
+      await set({ trialsOn: true, trialsNeedCard: false });
+      const trial = plan({ trialDays: 14 });
+      expect(await startMembership(deps(), request({ way: 'trial', plan: plan() }))).toMatchObject({ ok: false, code: 'WAY_OFF' });
+      const started = await startMembership(deps(), request({ way: 'trial', plan: trial, service: null }));
+      expect(started).toMatchObject({ ok: true, next: 'trialing' });
+      if (!started.ok) return;
+      expect(await repo().get(started.membershipId)).toMatchObject({ status: 'trialing', way: 'trial', provider: null, trialEndsAt: clock + 14 * DAY_MS });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'trial', way: 'trial' });
+      // The same mailbox, written otherwise, on another customer row: no second trial.
+      expect(normalisedAddress('miaberg@googlemail.com')).toBe(normalisedAddress('Mia.Berg+studio@gmail.com'));
+      expect(await startMembership(deps(), request({ way: 'trial', plan: trial, customerKey: '2', email: 'miaberg@googlemail.com' }))).toMatchObject({ ok: false, code: 'TRIAL_USED' });
+    });
+
+    it('makes a pay-link membership its first period, due', async () => {
+      const started = await startMembership(deps(), request({ way: 'link' }));
+      expect(started).toMatchObject({ ok: true, next: 'pay', periodsTable: 'membership_periods' });
+      if (!started.ok || started.next !== 'pay') return;
+      const [period] = await repo().periodsOf(started.membershipId);
+      expect(period).toMatchObject({ kind: 'period', state: 'due', amount: '30.00', periodKey: started.periodKey });
+      expect(app.rows.get('membership_periods')).toEqual([expect.objectContaining({ id: Number(started.periodKey), state: 'due', amount: '30.00', due: '30.00' })]);
+    });
+
+    it('refuses while the service cannot be reached, and lets the slot go', async () => {
+      away = true;
+      expect(await startMembership(deps(), request())).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+      expect((await repo().forCustomer({ connectionId, appKey: 'studio', membersTable: 'memberships' }, '1')).map((one) => one.status)).toEqual(['ended']);
+      away = false;
+      expect(await startMembership(deps(), request())).toMatchObject({ ok: true, next: 'page' });
+      expect(await startMembership(deps(), request({ quantity: 2 }))).toMatchObject({ ok: false, code: 'QUANTITY' });
+    });
+
+    it('cancels at the period end, takes the cancel back, and holds the minimum term', async () => {
+      const member = await paid();
+      expect(cancelTakesAt(member, plan({ minimumPeriods: 3 }), addInterval)).toBe(addInterval(member.createdAt, 'month', 3));
+      expect(cancelTakesAt(member, plan(), addInterval)).toBe(member.paidThrough);
+      expect(await cancelAtEnd(deps(), mapping, member, member.paidThrough)).toEqual({ ok: true });
+      const ending = (await repo().get(member.id))!;
+      expect(ending).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, renewsOn: null });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'ending' });
+      expect(await cancelAtEnd(deps(), mapping, ending, ending.paidThrough)).toMatchObject({ ok: false, code: 'NOT_NOW' });
+      expect(await undoCancel(deps(), mapping, ending)).toEqual({ ok: true });
+      expect(await repo().get(member.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'active' });
+    });
+
+    it('books a change for the renewal, and takes it once a period of the new plan is paid', async () => {
+      const member = await paid();
+      const yearly = plan({ key: '8', name: 'Gold', amount: '45.00' });
+      const provider = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+      const priceRefOf = async (next: MembershipPlan) => {
+        const terms = { connectionId, appKey: 'studio', provider: 'demo', mode: 'test' as const, productKey: 'studio:memberships', planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: null };
+        const made = await provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: null, idempotencyKey: `p-${next.key}` });
+        if (!made.ok) return null;
+        return (await repo().keepPrice(terms, made, clock)).priceRef;
+      };
+      const change = (when: 'renewal' | 'now', at: typeof member) => changePlan(deps(), mapping, at, { plan: yearly, current: plan(), settings, when, returnUrl: 'https://studio.example.test/membership', priceRefOf });
+      // At once is an upgrade only while upgrades at once are on.
+      expect(await change('now', member)).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
+      expect(await change('renewal', member)).toMatchObject({ ok: true });
+      const booked = (await repo().get(member.id))!;
+      expect(booked).toMatchObject({ planKey: '7', nextPlanKey: '8', status: 'active' });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ plan_id: '7', next_plan_id: '8' });
+      await backend.renewNow(booked.subscriptionRef!);
+      await settleMembership(deps(), member.id);
+      const moved = (await repo().get(member.id))!;
+      expect(moved).toMatchObject({ planKey: '8', nextPlanKey: null, priceAmount: '45.00', needsLook: false, status: 'active' });
+      expect((await repo().periodsOf(member.id)).map((one) => [one.amount, one.state])).toEqual([
+        ['30.00', 'paid'],
+        ['45.00', 'paid'],
+      ]);
+      expect(app.rows.get('memberships')![0]).toMatchObject({ plan_id: '8', next_plan_id: null });
+    });
+
+    it("opens the service's own card page for this member", async () => {
+      const member = await paid();
+      expect(await manageCard(deps(), member, { returnUrl: 'https://studio.example.test/membership', locale: 'en-US' })).toMatchObject({ ok: true, url: expect.stringMatching(/^https:\/\//) });
+      away = true;
+      expect(await manageCard(deps(), member, { returnUrl: 'https://studio.example.test/membership', locale: null })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+    });
+
+    it('joins a no-card trial through a sign-up whose first charge is the trial end', async () => {
+      await set({ trialsOn: true, trialsNeedCard: false });
+      const trial = plan({ trialDays: 14 });
+      const started = await startMembership(deps(), request({ way: 'trial', plan: trial, service: null }));
+      if (!started.ok) throw new Error('no trial');
+      const trialing = (await repo().get(started.membershipId))!;
+      const { way: _way, quantity: _quantity, legal: _legal, ...rest } = request({ plan: trial });
+      const joined = await joinFromTrial(deps(), rest, trialing);
+      expect(joined).toMatchObject({ ok: true, next: 'page', membershipId: trialing.id });
+      const after = (await repo().get(trialing.id))!;
+      expect(after).toMatchObject({ way: 'provider', provider: 'demo', status: 'trialing', trialWithCard: true, trialEndsAt: trialing.trialEndsAt });
+      await backend.completeSignup(after.signupRef!, 'succeeds');
+      await settleMembership(deps(), after.id);
+      expect(await repo().get(after.id)).toMatchObject({ status: 'trialing' });
+      expect((await repo().get(after.id))!.subscriptionRef).not.toBeNull();
+    });
+
+    it('withdraws within the legal period: ended, the whole charge asked back', async () => {
+      const member = await paid();
+      const asked: [string, string][] = [];
+      const refund = async (attemptId: string, amount: string) => {
+        asked.push([attemptId, amount]);
+        return true;
+      };
+      clock += 3 * DAY_MS;
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
+      const [period] = await repo().periodsOf(member.id);
+      expect(asked).toEqual([[period!.attemptId!, '30.00']]);
+      expect(await repo().get(member.id)).toMatchObject({ status: 'ended', live: false });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'ended' });
+      // An early start gives back the unused part, by the day.
+      expect(withdrawalRefund({ amount: '30.00', startsAt: 0, endsAt: 30 * DAY_MS }, true, 3 * DAY_MS)).toBe('27.00');
+      expect(withdrawalRefund({ amount: '30.00', startsAt: 0, endsAt: 30 * DAY_MS }, false, 3 * DAY_MS)).toBe('30.00');
+      clock += 20 * DAY_MS;
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: false, code: 'NOT_NOW' });
+    });
+  });
+}

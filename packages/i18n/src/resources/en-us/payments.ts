@@ -193,6 +193,16 @@ export default {
     "autoRefund": {
       "title": "Refunded automatically",
       "body": "{amount} for {label}, after its free cancellation in {app}"
+    },
+    "memberships": {
+      "title": "Memberships need a look",
+      "looks": "Memberships of {app} that need a look: {n}.",
+      "prices": "Memberships of {app} on a price set at {provider}, not one of its plans: {n}.",
+      "pastDue": "Memberships of {app} past due: {n}.",
+      "stuck": "Events about memberships that could not be settled: {n}.",
+      "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
+      "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
+      "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}."
     }
   },
   "refund": {

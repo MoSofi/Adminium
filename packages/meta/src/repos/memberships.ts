@@ -105,6 +105,8 @@ export type MembershipMove = Partial<
   Pick<
     Membership,
     | 'memberKey'
+    | 'way'
+    | 'provider'
     | 'signupRef'
     | 'signupExpiresAt'
     | 'subscriptionRef'
@@ -520,6 +522,118 @@ export function membershipsRepo(meta: MetaDb) {
       return Number(row?.n ?? 0);
     },
 
+    /**
+     * Live memberships in one mode counted by app: those needing a look (for
+     * one reason, when given), or in one status. Counts only, never a member.
+     */
+    async countLiveByApp(mode: 'test' | 'live', which: { needsLookReason?: string | null; status?: MembershipStatus }): Promise<{ connectionId: string; appKey: string; provider: string | null; n: number }[]> {
+      let query = db
+        .selectFrom('adminium_memberships')
+        .select(['connectionId', 'appKey', 'provider', (eb) => eb.fn.countAll<number | string | bigint>().as('n')])
+        .where('mode', '=', mode)
+        .where('liveSlot', 'is not', null);
+      if (which.needsLookReason !== undefined) {
+        query = query.where('needsLook', '=', writeBool(meta, true) as never);
+        if (which.needsLookReason !== null) query = query.where('needsLookReason', '=', which.needsLookReason);
+      }
+      if (which.status !== undefined) query = query.where('status', '=', which.status);
+      const rows = await query.groupBy(['connectionId', 'appKey', 'provider']).orderBy('connectionId').orderBy('appKey').execute();
+      return rows.map((row) => ({ connectionId: String(row.connectionId), appKey: String(row.appKey), provider: row.provider === null ? null : String(row.provider), n: Number(row.n) }));
+    },
+
+    /** Events received since `since` about memberships that have ended: the service may still be charging for one. */
+    async eventsOfEndedSince(since: number, limit = 50): Promise<{ provider: string; mode: 'test' | 'live'; membershipId: string }[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_events as e')
+        .innerJoin('adminium_memberships as m', 'm.id', 'e.membershipId')
+        .select(['e.provider', 'e.mode', 'e.membershipId'])
+        .distinct()
+        .where('m.status', '=', 'ended')
+        .where('e.receivedAt', '>=', since)
+        .where('e.receivedAt', '>', (eb) => eb.ref('m.updatedAt'))
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({ provider: String(row.provider), mode: row.mode === 'live' ? 'live' : 'test', membershipId: String(row.membershipId) }));
+    },
+
+    /** Live memberships of a service and mode whose renewal fell between two times: renewals that were due then. */
+    async countRenewedBetween(provider: string, mode: 'test' | 'live', from: number, to: number): Promise<number> {
+      const row = await db
+        .selectFrom('adminium_memberships')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('provider', '=', provider)
+        .where('mode', '=', mode)
+        .where('liveSlot', 'is not', null)
+        .where('renewsOn', '>=', from)
+        .where('renewsOn', '<', to)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** Live memberships, a page at a time by id: what the integrity check walks. */
+    async livePage(after: string | null, limit = 200, connectionId: string | null = null): Promise<Membership[]> {
+      let query = db.selectFrom('adminium_memberships').selectAll().where('liveSlot', 'is not', null);
+      if (connectionId !== null) query = query.where('connectionId', '=', connectionId);
+      if (after !== null) query = query.where('id', '>', after);
+      const rows = await query.orderBy('id', 'asc').limit(limit).execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** Each service and mode some live membership is paid through: what the sweep visits. */
+    async servicesInUse(): Promise<{ provider: string; mode: 'test' | 'live' }[]> {
+      const rows = await db
+        .selectFrom('adminium_memberships')
+        .select(['provider', 'mode'])
+        .distinct()
+        .where('way', '=', 'provider')
+        .where('provider', 'is not', null)
+        .where('liveSlot', 'is not', null)
+        .execute();
+      return rows.map((row) => ({ provider: String(row.provider), mode: row.mode === 'live' ? 'live' : 'test' }));
+    },
+
+    /** Live memberships paid through a service and mode, counted: all of them, or only those in `statuses`. */
+    async countLiveOf(provider: string, mode: 'test' | 'live', statuses?: readonly MembershipStatus[]): Promise<number> {
+      if (statuses !== undefined && statuses.length === 0) return 0;
+      let query = db
+        .selectFrom('adminium_memberships')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('provider', '=', provider)
+        .where('mode', '=', mode)
+        .where('way', '=', 'provider')
+        .where('liveSlot', 'is not', null);
+      if (statuses !== undefined) query = query.where('status', 'in', [...statuses]);
+      const row = await query.executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /**
+     * Live memberships of a service and mode to ask about again: those in
+     * `statuses`, and (when `renewedBefore` is given) those whose renewal
+     * passed before it with nothing read since. Oldest move first.
+     */
+    async toAskAgain(provider: string, mode: 'test' | 'live', ask: { statuses: readonly MembershipStatus[]; renewedBefore: number | null }, limit = 500): Promise<Membership[]> {
+      if (ask.statuses.length === 0 && ask.renewedBefore === null) return [];
+      const rows = await db
+        .selectFrom('adminium_memberships')
+        .selectAll()
+        .where('provider', '=', provider)
+        .where('mode', '=', mode)
+        .where('way', '=', 'provider')
+        .where('liveSlot', 'is not', null)
+        .where((eb) => {
+          const either = [];
+          if (ask.statuses.length > 0) either.push(eb('status', 'in', [...ask.statuses]));
+          if (ask.renewedBefore !== null) either.push(eb.and([eb('renewsOn', 'is not', null), eb('renewsOn', '<', ask.renewedBefore)]));
+          return eb.or(either);
+        })
+        .orderBy('updatedAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
     // ─── Periods ─────────────────────────────────────────────────────────
 
     /** A period added to a membership. A service's invoice is kept once: the same ref answers the period already kept. */
@@ -547,6 +661,12 @@ export function membershipsRepo(meta: MetaDb) {
 
     async periodByRef(membershipId: string, providerRef: string): Promise<MembershipPeriod | null> {
       const row = await db.selectFrom('adminium_membership_periods').selectAll().where('membershipId', '=', membershipId).where('providerRef', '=', providerRef).executeTakeFirst();
+      return row === undefined ? null : periodOf(row as never);
+    },
+
+    /** The period a payment attempt pays, or null. */
+    async periodByAttempt(attemptId: string): Promise<MembershipPeriod | null> {
+      const row = await db.selectFrom('adminium_membership_periods').selectAll().where('attemptId', '=', attemptId).executeTakeFirst();
       return row === undefined ? null : periodOf(row as never);
     },
 
@@ -578,6 +698,12 @@ export function membershipsRepo(meta: MetaDb) {
 
     async price(id: string): Promise<MembershipPrice | null> {
       const row = await db.selectFrom('adminium_membership_prices').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : priceOf(row as never);
+    },
+
+    /** The price kept for a service's own ref, or null: one the engine never made. */
+    async priceByRef(provider: string, mode: 'test' | 'live', priceRef: string): Promise<MembershipPrice | null> {
+      const row = await db.selectFrom('adminium_membership_prices').selectAll().where('provider', '=', provider).where('mode', '=', mode).where('priceRef', '=', priceRef).executeTakeFirst();
       return row === undefined ? null : priceOf(row as never);
     },
 
@@ -702,6 +828,12 @@ export function membershipsRepo(meta: MetaDb) {
     async settingsOfApp(connectionId: string, appKey: string): Promise<MembershipSettings[]> {
       const rows = await db.selectFrom('adminium_membership_settings').selectAll().where('connectionId', '=', connectionId).where('appKey', '=', appKey).orderBy('membersTable', 'asc').execute();
       return rows.map((row) => settingsOf(row as never));
+    },
+
+    /** The connections some member table is on: what the daily job visits. */
+    async connectionsWithSettings(): Promise<string[]> {
+      const rows = await db.selectFrom('adminium_membership_settings').select('connectionId').distinct().orderBy('connectionId', 'asc').execute();
+      return rows.map((row) => row.connectionId);
     },
 
     /** Every member table on a connection. */

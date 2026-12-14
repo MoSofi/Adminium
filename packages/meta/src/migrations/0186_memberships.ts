@@ -177,6 +177,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .execute();
   await createIndexUnlessMade(db, c.dialect, 'uq_adminium_membership_periods_ref', periods, ['membership_id', 'provider_ref'], { unique: true });
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_membership_periods_membership', periods, ['membership_id', 'starts_at']);
+  // A refund or a dispute names the attempt: its period is found by it.
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_membership_periods_attempt', periods, ['attempt_id']);
 
   const events = metaTable('membership_events');
   await db.schema

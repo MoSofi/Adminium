@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * MEMBERSHIPS ON AN APP'S PAGE: the plans a person may join, joining, what
+ * they hold, and what they may do with it themselves.
+ *
+ *   GET  /public/memberships/available   the plans the key reads, and the ways open
+ *   POST /public/memberships/start       join (a session that proved the mailbox; a proof is owed)
+ *   GET  /public/memberships/mine        what the signed-in person holds, and what they may do
+ *   POST /public/memberships/cancel      at the end of the paid period (or of the minimum term)
+ *   POST /public/memberships/undo-cancel while the paid time runs
+ *   POST /public/memberships/manage      the service's own card page, for this person only
+ *   POST /public/memberships/change      another plan, at the renewal or (an upgrade) at once
+ *   POST /public/memberships/join        a no-card trial into a paid membership
+ *   POST /public/memberships/withdraw    within the legal withdrawal period
+ *
+ * Every one but `available` needs a session that proved the person's mailbox
+ * (sign-in by link or by emailed code): a session that only found them by
+ * their details reads "confirm the code first", never whether they are a
+ * member. Nothing of the payment service is ever answered: no ref, no
+ * customer, no price id. The member row is the engine's: written with
+ * origin `membership`, the app's own writes to its columns refused.
+ */
+import { LOCALES } from '@adminium/i18n';
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, type Membership, type MembershipSettings, type MembershipWay, type MetaDb } from '@adminium/meta';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+
+import { audited, auditExempt } from '../../audit/coverage.js';
+import type { Row } from '../../crud/mask.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { planOf, type MembershipPlan } from '../../memberships/plans.js';
+import { membershipServiceIn, type MembershipServiceDeps } from '../../memberships/service.js';
+import { entryOf, settleMembership } from '../../memberships/settle.js';
+import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
+import { isCurrent, LIVE_STATUSES } from '../../memberships/states.js';
+import type { PublicSessionContext } from '../../public-api/claim.js';
+import type { PublicLimit } from '../../public-api/limiter.js';
+import type { ResolvedKey } from '../../public-api/resolve.js';
+import { addInterval } from '@adminium/add-on-contracts';
+import { publicErrorReply, type PublicErrorCode } from './schema.js';
+
+type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
+
+/** The person a proved session is, as the members table names them. */
+export interface MembershipPerson {
+  /** The claimed customer row's key, as the member row's customer column holds it. */
+  customerKey: string;
+  /** The address the session proved. */
+  email: string;
+}
+
+export interface MembershipsPublicDeps {
+  meta: MetaDb;
+  gate(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit, opts?: { proof?: 'pay-start' }): Promise<Ok | null>;
+  fail(reply: FastifyReply, status: number, code: PublicErrorCode, message: string, params?: Record<string, unknown>): FastifyReply;
+  auditWrite(request: FastifyRequest, ok: Ok, action: string, changes: Record<string, unknown>): Promise<void>;
+  preflight(request: FastifyRequest, reply: FastifyReply): Promise<null>;
+  /** The person of a session that proved the mailbox; null once it has replied (not signed in, not proved). */
+  person(request: FastifyRequest, reply: FastifyReply, ok: Ok): Promise<MembershipPerson | null>;
+  /** The rows of a table the key reads (its plans), each by its key, at most a page; null when the key reads no entry of it. */
+  readTable(request: FastifyRequest, ok: Ok, table: string): Promise<{ key: string; row: Row }[] | null>;
+  /** The connection's currency, for a plans table that keeps none. */
+  currencyOf(connectionId: string): Promise<string | null>;
+  /** The person rehearsing their app's checkout on this request: a membership they start is a test one. */
+  rehearsing(request: FastifyRequest): Promise<string | null>;
+  /** The app's customer address, for the way back from the service's page; null when it has none. */
+  guestBase(connectionId: string, appKey: string): Promise<string | null>;
+  /** A pay-link membership's first period: its pay page, or null when it cannot be paid online now. */
+  payPeriod(connectionId: string, appKey: string, periodsTable: string, periodKey: string, framed: boolean): Promise<string | null>;
+  /** A real start is counted by its address and for the install; false: one too many. */
+  countStart?(request: FastifyRequest): Promise<boolean>;
+  /** A period's charge given back, through the refund flow. */
+  refund(attemptId: string, amount: string, key: string): Promise<boolean>;
+  signup: SignupDeps & ActionDeps;
+  service: MembershipServiceDeps;
+  now?: () => number;
+}
+
+const ref = z.string().min(1).max(63);
+const locale = z.enum(LOCALES.map((one) => one.tag) as [string, ...string[]]);
+export const membershipsTableQuery = z.object({ members: ref.optional() }).strict();
+export const membershipStartBody = z
+  .object({
+    members: ref.optional(),
+    plan: z.string().min(1).max(200),
+    way: z.enum(['provider', 'trial', 'link']),
+    quantity: z.number().int().min(1).max(50).optional(),
+    /** The legal texts the person accepted, and whether they asked to start before the withdrawal period ends. */
+    legal: z.object({ version: z.string().min(1).max(64), earlyStart: z.boolean() }).strict().optional(),
+    locale: locale.optional(),
+  })
+  .strict();
+export const membershipActionBody = z.object({ id: z.string().min(1).max(64), locale: locale.optional() }).strict();
+export const membershipChangeBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200), when: z.enum(['renewal', 'now']) }).strict();
+
+const planLine = z.object({
+  key: z.string(),
+  name: z.string(),
+  amount: z.string(),
+  currency: z.string(),
+  period: z.enum(['day', 'week', 'month', 'year']),
+  periodCount: z.number(),
+  trialDays: z.number(),
+  joiningFee: z.string().nullable(),
+  minimumPeriods: z.number().nullable(),
+  maxPeriods: z.number().nullable(),
+  maxQuantity: z.number(),
+});
+export const membershipsAvailableReply = z.object({
+  data: z.object({
+    plans: z.array(planLine),
+    /** Which ways are open now: `false` for all of them while no live service is on. */
+    ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean() }),
+  }),
+});
+export const membershipStartReply = z.object({
+  data: z.object({
+    id: z.string(),
+    /** `page`: go to `url` (the service's page, or the pay page); `trialing`: the trial has started. */
+    next: z.enum(['page', 'trialing']),
+    url: z.string().nullable(),
+  }),
+});
+const ACTIONS = ['cancel', 'undo-cancel', 'manage', 'change', 'upgrade', 'join', 'withdraw'] as const;
+const mineLine = z.object({
+  id: z.string(),
+  status: z.enum(['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended']),
+  current: z.boolean(),
+  plan: z.string(),
+  nextPlan: z.string().nullable(),
+  quantity: z.number(),
+  way: z.enum(['provider', 'trial', 'link']),
+  paidThrough: z.string().nullable(),
+  renewsAt: z.string().nullable(),
+  trialEndsAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  /** What the person may do now. */
+  actions: z.array(z.enum(ACTIONS)),
+});
+export const membershipsMineReply = z.object({ data: z.object({ member: z.boolean(), memberships: z.array(mineLine) }) });
+export const membershipActionReply = z.object({ data: z.object({ done: z.literal(true), url: z.string().nullable() }) });
+
+const errors = { 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
+
+const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
+
+export function registerMembershipsPublic(app: FastifyInstance, deps: MembershipsPublicDeps): void {
+  const { meta, fail } = deps;
+  const now = () => (deps.now ?? Date.now)();
+  const repo = membershipsRepo(meta);
+
+  /** The app's member table this request is about: the one named, or its only one. */
+  async function tableOf(reply: FastifyReply, ok: Ok, members: string | undefined): Promise<{ settings: MembershipSettings; entry: MembershipEntry } | null> {
+    const appKey = ok.key.managedBy;
+    const all = appKey === null ? [] : await repo.settingsOfApp(ok.key.connectionId, appKey);
+    const settings = members === undefined ? (all.length === 1 ? all[0] : undefined) : all.find((one) => one.membersTable === members);
+    const entry = settings === undefined ? null : await entryOf(settings);
+    if (settings === undefined || entry === null) {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
+    }
+    return { settings, entry };
+  }
+
+  /** The plans of the entry the key reads, by their key. */
+  async function plansOf(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<MembershipPlan[] | null> {
+    const rows = await deps.readTable(request, ok, entry.plans.table);
+    if (rows === null) return null;
+    const named = entry.plans.currency;
+    // A column of the plan's row is read by the plan itself; a setting's column is not read here, and its plans do not read whole.
+    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : null;
+    if ('setting' in named) return [];
+    const plans: MembershipPlan[] = [];
+    for (const { key, row } of rows) {
+      const plan = planOf(entry, key, row, currency);
+      if (plan !== null) plans.push(plan);
+    }
+    return plans;
+  }
+
+  async function modeOf(request: FastifyRequest): Promise<'live' | 'test'> {
+    return (await deps.rehearsing(request)) !== null ? 'test' : 'live';
+  }
+
+  /** The membership a person names by its id: theirs, of this app's table, or a 404 like any row not theirs. */
+  async function theirs(reply: FastifyReply, ok: Ok, person: MembershipPerson, id: string): Promise<{ membership: Membership; settings: MembershipSettings; entry: MembershipEntry } | null> {
+    const membership = await repo.get(id);
+    const settings = membership === null ? null : await repo.settingsFor(membership);
+    const entry = settings === null ? null : await entryOf(settings);
+    if (membership === null || settings === null || entry === null || membership.connectionId !== ok.key.connectionId || membership.appKey !== ok.key.managedBy || membership.customerKey !== person.customerKey) {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
+    }
+    return { membership, settings, entry };
+  }
+
+  const refusedStatus = (code: string): number => (code === 'SERVICE_AWAY' ? 503 : 409);
+  const refuse = (reply: FastifyReply, answer: Extract<StartAnswer | ActionAnswer, { ok: false }>) =>
+    fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
+
+  /** What a person may do with one membership, now. */
+  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number): (typeof ACTIONS)[number][] {
+    const out: (typeof ACTIONS)[number][] = [];
+    const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
+    if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
+    if ((membership.cancelAtPeriodEnd || membership.status === 'cancelling') && membership.status !== 'ended') out.push('undo-cancel');
+    if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
+    if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
+      out.push('change');
+      if (settings.upgradesAtOnce) out.push('upgrade');
+    }
+    if (membership.way === 'trial' && membership.status === 'trialing' && service && settings.ways.includes('provider')) out.push('join');
+    if (membership.status !== 'ended' && at <= membership.createdAt + WITHDRAWAL_DAYS * 86_400_000) out.push('withdraw');
+    return out;
+  }
+
+  for (const path of ['/public/memberships/available', '/public/memberships/start', '/public/memberships/mine']) app.options(path, { schema: { hide: true } }, deps.preflight);
+
+  app.get<{ Querystring: z.infer<typeof membershipsTableQuery> }>(
+    '/public/memberships/available',
+    { config: { rateLimitBucket: 'public', audit: auditExempt('Reads plans the key already reads, and which ways are open; writes nothing.') }, schema: { querystring: membershipsTableQuery, response: { 200: membershipsAvailableReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-read');
+      if (ok === null) return reply;
+      const found = await tableOf(reply, ok, request.query.members);
+      if (found === null) return reply;
+      const plans = await plansOf(request, ok, found.entry);
+      if (plans === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      const { settings } = found;
+      const service = settings.enabled && (await membershipServiceIn(deps.service, await modeOf(request))) !== null;
+      const open = settings.enabled && service;
+      return reply.send({
+        data: {
+          plans: plans.filter((plan) => plan.active).map((plan) => ({ key: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, period: plan.interval, periodCount: plan.intervalCount, trialDays: settings.trialsOn ? plan.trialDays : 0, joiningFee: plan.joiningFee, minimumPeriods: plan.minimumPeriods, maxPeriods: plan.maxPeriods, maxQuantity: plan.maxQuantity })),
+          ways: {
+            provider: open && settings.ways.includes('provider'),
+            trial: open && settings.trialsOn && !settings.trialsNeedCard,
+            trialWithCard: open && settings.trialsOn && settings.trialsNeedCard && settings.ways.includes('provider'),
+            link: open && settings.ways.includes('link'),
+          },
+        },
+      });
+    },
+  );
+
+  app.post<{ Body: z.infer<typeof membershipStartBody> }>(
+    '/public/memberships/start',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: membershipStartBody, response: { 200: membershipStartReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write', { proof: 'pay-start' });
+      if (ok === null) return reply;
+      const person = await deps.person(request, reply, ok);
+      if (person === null) return reply;
+      const found = await tableOf(reply, ok, request.body.members);
+      if (found === null) return reply;
+      const { settings, entry } = found;
+      // The plan read again, as the key reads it: never a price the browser sent.
+      const plan = (await plansOf(request, ok, entry))?.find((one) => one.key === request.body.plan) ?? null;
+      if (plan === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      if (entry.member.legal !== undefined && request.body.legal === undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Accept the terms first.', { column: 'legal' });
+      const mode = await modeOf(request);
+      // A real start is counted by its address and for the install, a trial too: one too many waits.
+      if (mode === 'live' && deps.countStart !== undefined && !(await deps.countStart(request))) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
+      const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
+      const service = await membershipServiceIn(deps.service, mode);
+      const back = base === null ? null : `${base.replace(/\/+$/, '')}${entry.returnTo}`;
+      if (back === null && request.body.way === 'provider') return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
+      const started = await startMembership(deps.signup, {
+        connectionId: ok.key.connectionId,
+        appKey: ok.key.managedBy!,
+        entry,
+        settings,
+        customerKey: person.customerKey,
+        email: person.email,
+        locale: request.body.locale ?? null,
+        plan,
+        way: request.body.way as MembershipWay,
+        quantity: request.body.quantity ?? 1,
+        legal: request.body.legal === undefined ? null : { version: request.body.legal.version, acceptedAt: now(), earlyStart: request.body.legal.earlyStart },
+        mode,
+        service,
+        successUrl: back ?? '',
+        cancelUrl: back === null ? '' : `${back}${back.includes('?') ? '&' : '?'}left=1`,
+      });
+      if (!started.ok) return refuse(reply, started);
+      await deps.auditWrite(request, ok, 'membership.start', { plan: plan.key, way: request.body.way, mode });
+      if (started.next === 'trialing') return reply.send({ data: { id: started.membershipId, next: 'trialing', url: null } });
+      if (started.next === 'page') return reply.send({ data: { id: started.membershipId, next: 'page', url: started.url } });
+      const url = await deps.payPeriod(ok.key.connectionId, ok.key.managedBy!, started.periodsTable, started.periodKey, request.headers['x-adminium-framed'] === '1');
+      if (url === null) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
+      return reply.send({ data: { id: started.membershipId, next: 'page', url } });
+    },
+  );
+
+  app.get<{ Querystring: z.infer<typeof membershipsTableQuery> }>(
+    '/public/memberships/mine',
+    { config: { rateLimitBucket: 'public', audit: auditExempt('Reads what the signed-in person holds; a pending sign-up is settled by the settle job, audited there.') }, schema: { querystring: membershipsTableQuery, response: { 200: membershipsMineReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-read');
+      if (ok === null) return reply;
+      const person = await deps.person(request, reply, ok);
+      if (person === null) return reply;
+      const found = await tableOf(reply, ok, request.query.members);
+      if (found === null) return reply;
+      const { settings, entry } = found;
+      const mode = await modeOf(request);
+      const name = { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, membersTable: entry.members };
+      let held = (await repo.forCustomer(name, person.customerKey)).filter((one) => one.mode === mode);
+      // Coming back from the service's page: a pending sign-up is asked how it stands, as a return settles a payment.
+      if (held.some((one) => one.status === 'pending' && one.way === 'provider')) {
+        for (const one of held) if (one.status === 'pending' && one.way === 'provider') await settleMembership(deps.signup, one.id).catch(() => null);
+        held = (await repo.forCustomer(name, person.customerKey)).filter((one) => one.mode === mode);
+      }
+      const at = now();
+      const service = (await membershipServiceIn(deps.service, mode)) !== null;
+      const shown = held.filter((one) => LIVE_STATUSES.includes(one.status) || (one.endedAt !== null && at - one.endedAt < 90 * 86_400_000));
+      return reply.send({
+        data: {
+          member: shown.some((one) => isCurrent(one, at)),
+          memberships: shown.map((one) => ({
+            id: one.id,
+            status: one.status,
+            current: isCurrent(one, at),
+            plan: one.planKey,
+            nextPlan: one.nextPlanKey,
+            quantity: one.quantity,
+            way: one.way,
+            paidThrough: iso(one.paidThrough),
+            renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
+            trialEndsAt: iso(one.trialEndsAt),
+            endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? one.paidThrough : one.endedAt),
+            actions: actionsOf(one, settings, service, at),
+          })),
+        },
+      });
+    },
+  );
+
+  /** One action of a person on their own membership: the session, the row, the action, the audit. */
+  function action<B extends { id: string }>(path: string, body: z.ZodType<B>, run: (input: { request: FastifyRequest; ok: Ok; person: MembershipPerson; membership: Membership; settings: MembershipSettings; entry: MembershipEntry; body: B }) => Promise<ActionAnswer>) {
+    app.options(path, { schema: { hide: true } }, deps.preflight);
+    app.post(path, { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body, response: { 200: membershipActionReply, ...errors } } }, async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write');
+      if (ok === null) return reply;
+      const person = await deps.person(request, reply, ok);
+      if (person === null) return reply;
+      const parsed = request.body as B;
+      const found = await theirs(reply, ok, person, parsed.id);
+      if (found === null) return reply;
+      const answer = await run({ request, ok, person, ...found, body: parsed });
+      if (!answer.ok) return refuse(reply, answer);
+      await deps.auditWrite(request, ok, `membership.${path.split('/').pop()!}`, { membership: found.membership.id });
+      return reply.send({ data: { done: true, url: answer.url ?? null } });
+    });
+  }
+
+  async function planFor(request: FastifyRequest, ok: Ok, entry: MembershipEntry, key: string): Promise<MembershipPlan | null> {
+    return (await plansOf(request, ok, entry))?.find((one) => one.key === key) ?? null;
+  }
+
+  action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
+    const plan = await planFor(request, ok, entry, membership.planKey);
+    return cancelAtEnd(deps.signup, entry, membership, cancelTakesAt(membership, plan, addInterval));
+  });
+  action('/public/memberships/undo-cancel', membershipActionBody, async ({ membership, entry }) => undoCancel(deps.signup, entry, membership));
+  action('/public/memberships/manage', membershipActionBody, async ({ ok, membership, entry, body }) => {
+    const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
+    if (base === null) return { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
+    return manageCard(deps.signup, membership, { returnUrl: `${base.replace(/\/+$/, '')}${entry.returnTo}`, locale: body.locale ?? null });
+  });
+  action('/public/memberships/change', membershipChangeBody, async ({ request, ok, membership, settings, entry, body }) => {
+    const plan = await planFor(request, ok, entry, body.plan);
+    if (plan === null || !plan.active) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
+    const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
+    const service = membership.provider === null ? null : (await deps.service.subscriptionFor(membership.provider, membership.mode));
+    return changePlan(deps.signup, entry, membership, {
+      plan,
+      current: await planFor(request, ok, entry, membership.planKey),
+      settings,
+      when: body.when,
+      returnUrl: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`,
+      priceRefOf: async (next) => {
+        if (service === null || !service.ok) return null;
+        const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider!, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
+        const kept = await repo.priceFor(terms);
+        if (kept !== null) return kept.priceRef;
+        const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
+        if (!made.ok) return null;
+        return (await repo.keepPrice(terms, made, now())).priceRef;
+      },
+    });
+  });
+  action('/public/memberships/join', membershipActionBody, async ({ request, ok, person, membership, settings, entry, body }) => {
+    const plan = await planFor(request, ok, entry, membership.planKey);
+    const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
+    const service = await membershipServiceIn(deps.service, membership.mode);
+    if (plan === null || base === null) return { ok: false, code: 'NOT_NOW', message: 'This trial cannot be joined online now.' };
+    const back = `${base.replace(/\/+$/, '')}${entry.returnTo}`;
+    const joined = await joinFromTrial(
+      deps.signup,
+      { connectionId: membership.connectionId, appKey: membership.appKey, entry, settings, customerKey: person.customerKey, email: person.email, locale: body.locale ?? null, plan, mode: membership.mode, service, successUrl: back, cancelUrl: `${back}${back.includes('?') ? '&' : '?'}left=1` },
+      membership,
+    );
+    if (!joined.ok) return { ok: false, code: joined.code === 'SERVICE_AWAY' ? 'SERVICE_AWAY' : 'NOT_NOW', message: joined.message };
+    return { ok: true, url: joined.next === 'page' ? joined.url : null };
+  });
+  action('/public/memberships/withdraw', membershipActionBody, async ({ membership, entry }) => withdraw({ ...deps.signup, refund: deps.refund }, entry, membership));
+}

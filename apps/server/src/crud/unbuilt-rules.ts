@@ -523,6 +523,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // producers (outbox/producers.ts); further columns the paid move writes (payments/record.ts).
   'states.noPaymentInFlight',
   'publicAccess.requirePayments',
+  // A public entry open only to a person who holds a membership, or a row of the app's that names them.
+  'publicAccess.holds',
   'outbox.producerPayments',
   'outbox.manyProducers',
   'payments.statusSet',

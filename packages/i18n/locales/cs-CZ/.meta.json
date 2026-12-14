@@ -28879,6 +28879,38 @@
     "status": "mt",
     "srcHash": "74b98ddcb890"
   },
+  "payments.notice.memberships.endedTalking": {
+    "status": "mt",
+    "srcHash": "122aa03a971f"
+  },
+  "payments.notice.memberships.looks": {
+    "status": "mt",
+    "srcHash": "3a0b1723db55"
+  },
+  "payments.notice.memberships.pastDue": {
+    "status": "mt",
+    "srcHash": "94671b98775d"
+  },
+  "payments.notice.memberships.prices": {
+    "status": "mt",
+    "srcHash": "d2caa28de90b"
+  },
+  "payments.notice.memberships.putRight": {
+    "status": "mt",
+    "srcHash": "9dea5dd203ac"
+  },
+  "payments.notice.memberships.silent": {
+    "status": "mt",
+    "srcHash": "d744c5a878cd"
+  },
+  "payments.notice.memberships.stuck": {
+    "status": "mt",
+    "srcHash": "b7ff96234f63"
+  },
+  "payments.notice.memberships.title": {
+    "status": "mt",
+    "srcHash": "317e591fd2fb"
+  },
   "payments.notice.reads.body": {
     "status": "mt",
     "srcHash": "7d7d58c51258"

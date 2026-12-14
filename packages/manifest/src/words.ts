@@ -506,6 +506,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.texts',
   // The memberships an app sells: plans paid every period, its members and periods mapped, written by the engine alone.
   'memberships',
+  // A public entry open only to a person who holds a membership, or a row of the app's that names them.
+  'publicAccess.holds',
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
@@ -932,6 +934,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'instance.textMarketingConfirm': SMS_WORDS_FLOOR,
   textReplies: SMS_WORDS_FLOOR,
   memberships: MEMBERSHIPS_MIN,
+  'publicAccess.holds': MEMBERSHIPS_MIN,
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
@@ -1148,6 +1151,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && isDoc(entry['identity']) && entry['identity']['staff'] === true) out.push({ word: 'publicAccess.identity.staff', path: `publicAccess.${String(e)}.identity.staff` });
     if (isDoc(entry) && entry['textConsent'] !== undefined) out.push({ word: 'publicAccess.textConsent', path: `publicAccess.${String(e)}.textConsent` });
     if (isDoc(entry) && entry['requirePayments'] !== undefined) out.push({ word: 'publicAccess.requirePayments', path: `publicAccess.${String(e)}.requirePayments` });
+    if (isDoc(entry) && entry['holds'] !== undefined) out.push({ word: 'publicAccess.holds', path: `publicAccess.${String(e)}.holds` });
     // A choice in the settings row that must hold one of some values.
     list(isDoc(entry) ? entry['requireSetting'] : undefined).forEach((setting, r) => {
       if (isDoc(setting) && setting['in'] !== undefined) out.push({ word: 'publicAccess.requireSettingIn', path: `publicAccess.${String(e)}.requireSetting.${String(r)}.in` });

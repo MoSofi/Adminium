@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * STARTING A MEMBERSHIP, for a person who proved their mailbox on an app's
+ * page. The route has checked the session, the proof and the plan's entry;
+ * this is the engine's part, in this order:
+ *
+ *   1. the way is open (the settings' ways, trials on or off, a card needed
+ *      or not), the quantity fits the plan;
+ *   2. a trial only once per person and app, by a keyed hash of the address
+ *      they proved (lower case, `+tag` and Gmail's dots dropped), kept past
+ *      an erase;
+ *   3. the live slot, taken before any call to a service: one live
+ *      membership per customer and plan. A start while the same sign-up is
+ *      still open is that sign-up again (its page answered once more, by its
+ *      idempotency key); any other live one refuses;
+ *   4. the member row, `pending`, written through the door and told to
+ *      nobody;
+ *   5. by way: `provider` → the service's customer, the price (kept, never
+ *      edited) and the sign-up, whose page the member goes to; `trial`
+ *      without a card → `trialing` at once, no service; `link` → the first
+ *      period, due, which the route sends to the app's pay page.
+ *
+ * A start that fails after the slot was taken ends its membership, so the
+ * slot is free for the next try. A trial with a card whose first charge would
+ * be under two days away charges now: the service refuses one closer.
+ */
+import { createHmac, hkdfSync } from 'node:crypto';
+
+import { addInterval, FIRST_CHARGE_MIN_LEAD_MS, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, type Membership, type MembershipSettings, type MembershipWay } from '@adminium/meta';
+
+import type { SettleDeps } from './settle.js';
+import { mirrorMember, mirrorNewMember, mirrorNewPeriod } from './mirror.js';
+import type { MembershipPlan } from './plans.js';
+
+export interface SignupDeps extends SettleDeps {
+  /** The server's secret: trial addresses are hashed with a key made from it. */
+  secret: string;
+}
+
+export interface StartRequest {
+  connectionId: string;
+  appKey: string;
+  entry: MembershipEntry;
+  settings: MembershipSettings;
+  /** The claimed customer's row key. */
+  customerKey: string;
+  /** The address the session proved. */
+  email: string;
+  locale: string | null;
+  plan: MembershipPlan;
+  way: MembershipWay;
+  quantity: number;
+  legal: { version: string | null; acceptedAt: number | null; earlyStart: boolean } | null;
+  /** Live, or test inside a rehearsal: a test membership counts at the gate only in that session. */
+  mode: PaymentMode;
+  /** The service memberships are paid through here, in that mode; null when none is on. */
+  service: string | null;
+  /** Where the service's page sends the member back: Adminium's own addresses, never the member's. */
+  successUrl: string;
+  cancelUrl: string;
+}
+
+export const START_REFUSALS = ['WAY_OFF', 'QUANTITY', 'TRIAL_USED', 'ALREADY_A_MEMBER', 'SERVICE_AWAY'] as const;
+export type StartRefusal = (typeof START_REFUSALS)[number];
+
+export type StartAnswer =
+  | { ok: true; next: 'page'; membershipId: string; url: string }
+  | { ok: true; next: 'trialing'; membershipId: string }
+  | { ok: true; next: 'pay'; membershipId: string; periodsTable: string; periodKey: string }
+  | { ok: false; code: StartRefusal; message: string };
+
+const refused = (code: StartRefusal, message: string): StartAnswer => ({ ok: false, code, message });
+
+/** An address as one person: lower case, its `+tag` dropped, and Gmail's dots, which Gmail ignores. */
+export function normalisedAddress(email: string): string {
+  const [local = '', domain = ''] = email.trim().toLowerCase().split('@');
+  const bare = local.split('+')[0] ?? '';
+  const gmail = domain === 'gmail.com' || domain === 'googlemail.com';
+  return `${gmail ? bare.replaceAll('.', '') : bare}@${gmail ? 'gmail.com' : domain}`;
+}
+
+/** The keyed hash a trial is remembered by: it cannot be read back, and survives the person's erase. */
+export function trialHashOf(secret: string, membersTable: string, email: string): string {
+  const key = Buffer.from(hkdfSync('sha256', secret, 'adminium', 'memberships:trial-address', 32));
+  return createHmac('sha256', key).update(`${membersTable}\n${normalisedAddress(email)}`, 'utf8').digest('base64url');
+}
+
+/** Whether the way is open for the plan, by the settings: a refusal's words, or null. */
+export function wayRefusal(settings: Pick<MembershipSettings, 'enabled' | 'ways' | 'trialsOn' | 'trialsNeedCard'>, plan: Pick<MembershipPlan, 'trialDays' | 'active'>, way: MembershipWay): string | null {
+  if (!settings.enabled || !plan.active) return 'This plan cannot be joined now.';
+  if (way === 'trial') {
+    if (!settings.trialsOn || plan.trialDays === 0) return 'This plan has no free trial.';
+    if (settings.trialsNeedCard) return 'A trial of this plan starts with a card.';
+    return null;
+  }
+  if (!settings.ways.includes(way)) return 'This plan cannot be joined that way.';
+  return null;
+}
+
+/** Starts a membership, or answers why not. A service that cannot be reached is a refusal: nothing is left half made. */
+export async function startMembership(deps: SignupDeps, input: StartRequest): Promise<StartAnswer> {
+  const now = deps.now ?? (() => Date.now());
+  const repo = membershipsRepo(deps.meta);
+  const { plan, entry, settings } = input;
+
+  // 1. The way and the quantity.
+  const shut = wayRefusal(settings, plan, input.way);
+  if (shut !== null) return refused('WAY_OFF', shut);
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > plan.maxQuantity) return refused('QUANTITY', `From 1 to ${String(plan.maxQuantity)} places.`);
+  if ((input.way === 'provider' || input.way === 'link') && input.service === null) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
+
+  // 2. One trial per person and app.
+  const hash = trialHashOf(deps.secret, entry.members, input.email);
+  const trialWanted = settings.trialsOn && plan.trialDays > 0 && input.way !== 'link';
+  const trialOwed = trialWanted && !(await repo.hadTrial(input.connectionId, input.appKey, hash));
+  if (input.way === 'trial' && !trialOwed) return refused('TRIAL_USED', 'A free trial of this plan was had already.');
+
+  // 3. The slot, before any service is asked.
+  const at = now();
+  const trialEndsAt = trialOwed ? at + plan.trialDays * 86_400_000 : null;
+  const service = input.way === 'trial' ? null : input.service;
+  const mode = input.mode;
+  const started = await repo.start(
+    {
+      connectionId: input.connectionId,
+      appKey: input.appKey,
+      membersTable: entry.members,
+      customerKey: input.customerKey,
+      way: input.way,
+      provider: service,
+      mode,
+      planKey: plan.key,
+      priceAmount: plan.amount,
+      currency: plan.currency,
+      quantity: input.quantity,
+      status: 'pending',
+      slotPerPlan: true,
+      trialEndsAt: input.way === 'trial' ? trialEndsAt : null,
+      trialWithCard: input.way === 'provider' && trialEndsAt !== null,
+      legalVersion: input.legal?.version ?? null,
+      legalAcceptedAt: input.legal?.acceptedAt ?? null,
+      earlyStart: input.legal?.earlyStart ?? false,
+    },
+    at,
+  );
+  if (!started.ok) {
+    const holder = started.holder;
+    // The same sign-up, still open: its page once more.
+    if (holder !== null && holder.status === 'pending' && holder.way === 'provider' && input.way === 'provider' && holder.provider === service && holder.mode === mode && holder.signupRef !== null && (holder.signupExpiresAt === null || holder.signupExpiresAt > at)) {
+      const again = await signupPage(deps, input, holder, trialEndsAt);
+      if (again !== null) return { ok: true, next: 'page', membershipId: holder.id, url: again };
+    }
+    return refused('ALREADY_A_MEMBER', 'You hold this membership already.');
+  }
+  let membership = started.membership;
+
+  try {
+    // 4. The member row.
+    const memberKey = await mirrorNewMember(deps, entry, membership, input.email);
+    membership = (await repo.move(membership.id, membership.version, { memberKey }, at)) ?? membership;
+
+    // 5. By way.
+    if (input.way === 'trial') {
+      await repo.noteTrial(input.connectionId, input.appKey, hash, at);
+      const trialing = await repo.move(membership.id, membership.version, { status: 'trialing', trialEndsAt }, at);
+      if (trialing !== null) await mirrorMember(deps, entry, trialing);
+      return { ok: true, next: 'trialing', membershipId: membership.id };
+    }
+    if (input.way === 'link') {
+      const amount = quantityTimes(plan.amount, input.quantity);
+      const period = await repo.addPeriod({ membershipId: membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount, currency: plan.currency, startsAt: at, endsAt: addInterval(at, plan.interval, plan.intervalCount), state: 'due' }, at);
+      const periodKey = await mirrorNewPeriod(deps, entry, membership, period);
+      await repo.movePeriod(period.id, ['due'], { periodKey }, at);
+      return { ok: true, next: 'pay', membershipId: membership.id, periodsTable: entry.periods.table, periodKey };
+    }
+    const url = await signupPage(deps, input, membership, trialEndsAt);
+    if (url === null) throw new SignupAway();
+    if (trialEndsAt !== null) await repo.noteTrial(input.connectionId, input.appKey, hash, at);
+    return { ok: true, next: 'page', membershipId: membership.id, url };
+  } catch (error) {
+    // Nothing half made stays live: the slot is let go for the next try.
+    const current = await repo.get(membership.id);
+    if (current !== null && current.status !== 'ended') {
+      const ended = await repo.move(current.id, current.version, { status: 'ended' }, now());
+      if (ended?.memberKey != null) await mirrorMember(deps, entry, ended).catch(() => 'missing');
+    }
+    if (error instanceof SignupAway) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
+    throw error;
+  }
+}
+
+class SignupAway extends Error {}
+
+/**
+ * Joining from a no-card trial: a sign-up at the service whose first charge
+ * is the trial's end (now, under two days away). The membership stays a
+ * trial, current until it ends or the sign-up is paid; its settle binds it.
+ */
+export async function joinFromTrial(deps: SignupDeps, input: Omit<StartRequest, 'way' | 'quantity' | 'legal'>, membership: Membership): Promise<StartAnswer> {
+  if (membership.way !== 'trial' || membership.status !== 'trialing' || input.service === null) return refused('WAY_OFF', 'This trial cannot be joined online now.');
+  const request: StartRequest = { ...input, way: 'provider', quantity: membership.quantity, legal: null };
+  const url = await signupPage(deps, request, membership, membership.trialEndsAt);
+  if (url === null) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
+  const current = (await membershipsRepo(deps.meta).get(membership.id)) ?? membership;
+  if (current.way !== 'provider') await membershipsRepo(deps.meta).move(current.id, current.version, { way: 'provider', provider: input.service, trialWithCard: true }, (deps.now ?? Date.now)());
+  return { ok: true, next: 'page', membershipId: membership.id, url };
+}
+
+/** The service's sign-up page for a membership: its customer, its price and its sign-up, each made once. Null when the service refuses. */
+async function signupPage(deps: SignupDeps, input: StartRequest, membership: Membership, trialEndsAt: number | null): Promise<string | null> {
+  if (input.service === null) return null;
+  const at = (deps.now ?? Date.now)();
+  const repo = membershipsRepo(deps.meta);
+  const lookup = await deps.subscriptionFor(input.service, input.mode);
+  if (!lookup.ok) return null;
+  const service = lookup.provider;
+  // The customer made once: a start again (or a join) reuses the one kept.
+  const customer = membership.customerRef !== null ? { customerRef: membership.customerRef } : await service.ensureCustomer({ membershipId: membership.id, email: input.email, locale: input.locale, knownRef: null, idempotencyKey: `mbc:${membership.id}` });
+  if (isProviderError(customer)) return null;
+  const terms = {
+    connectionId: input.connectionId,
+    appKey: input.appKey,
+    provider: input.service,
+    mode: input.mode,
+    productKey: `${input.appKey}:${input.entry.members}`,
+    planKey: input.plan.key,
+    amount: input.plan.amount,
+    currency: input.plan.currency,
+    period: input.plan.interval,
+    periodCount: input.plan.intervalCount,
+    maxCycles: input.plan.maxPeriods,
+  };
+  let price = await repo.priceFor(terms);
+  if (price === null) {
+    const made = await service.ensurePrice({ productKey: terms.productKey, planKey: terms.planKey, name: input.plan.name, amount: terms.amount, currency: terms.currency, interval: terms.period, intervalCount: terms.periodCount, maxCycles: terms.maxCycles, idempotencyKey: `mbp:${membershipTermsKey(terms)}` });
+    if (isProviderError(made)) return null;
+    price = await repo.keepPrice(terms, made, at);
+  }
+  // A trial whose end is under two days away charges now: the service refuses a first charge closer than that.
+  const firstChargeAt = trialEndsAt !== null && trialEndsAt - at >= FIRST_CHARGE_MIN_LEAD_MS ? trialEndsAt : null;
+  const signup = await service.startSignup({
+    priceRef: price.priceRef,
+    quantity: input.quantity,
+    customerRef: customer.customerRef,
+    customerEmail: input.email,
+    locale: input.locale,
+    firstChargeAt,
+    joiningFee: input.plan.joiningFee,
+    successUrl: input.successUrl,
+    cancelUrl: input.cancelUrl,
+    membershipId: membership.id,
+    idempotencyKey: `mbs:${membership.id}`,
+  });
+  if (isProviderError(signup)) return null;
+  const current = (await repo.get(membership.id)) ?? membership;
+  if (current.signupRef !== signup.signupRef || current.customerRef !== customer.customerRef || current.priceRef !== price.priceRef) {
+    await repo.move(current.id, current.version, { signupRef: signup.signupRef, signupExpiresAt: signup.expiresAt, customerRef: customer.customerRef, priceRef: price.priceRef, priceId: price.id, trialEndsAt: firstChargeAt }, at);
+  }
+  return signup.url;
+}
+
+/** A price's idempotency key: the same terms are the same price, at the service as here. */
+function membershipTermsKey(terms: { productKey: string; planKey: string; amount: string; currency: string; period: string; periodCount: number; maxCycles: number | null }): string {
+  return createHmac('sha256', 'membership-price').update(JSON.stringify([terms.productKey, terms.planKey, terms.amount, terms.currency, terms.period, terms.periodCount, terms.maxCycles])).digest('base64url').slice(0, 40);
+}
+
+/** An amount times a quantity, in the amount's own decimals. */
+export function quantityTimes(amount: string, quantity: number): string {
+  if (quantity === 1) return amount;
+  const [whole = '0', fraction = ''] = amount.split('.');
+  const minor = BigInt(whole + fraction) * BigInt(quantity);
+  const text = minor.toString().padStart(fraction.length + 1, '0');
+  return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
+}

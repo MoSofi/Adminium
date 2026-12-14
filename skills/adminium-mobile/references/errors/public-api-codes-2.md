@@ -2,6 +2,15 @@
 
 # Error codes: Public API codes
 
+| Code | Status | When | params |
+|---|---|---|---|
+| `PUBLIC_CODE_WRONG` | 403 | Not the code. | `triesLeft` |
+| `PUBLIC_CODE_EXPIRED` | 410 | No code is open: expired, used or replaced. | none |
+| `PUBLIC_CODE_STEP_UP` | 403 | Changing the address or deleting one's details needs a code confirmed, or a link pressed, in the last few minutes. | none |
+| `PUBLIC_CODE_UNAVAILABLE` | 503 | No email can go from this server right now. See [below](https://docs.adminium.dev/reference/errors/#no-email-can-go). | none |
+| `PUBLIC_EMAIL_CHANGE_LIMIT` | 429 | The address was changed today already. | none |
+| `LINK_EXPIRED` | 410 | A sign-in link or a shared link that opens nothing any more: used, expired, stopped or given a new code. | none |
+
 The sign-in codes are covered step by step in [An app's public
 access](https://docs.adminium.dev/guides/apps/public-access/#the-emailed-code). The rest of this section takes the write
 codes one at a time.

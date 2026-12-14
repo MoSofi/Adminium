@@ -10,21 +10,36 @@
  * twice. A sign-up still open stays pending; an expired one ends. A failed
  * renewal turns the membership past due under the rule in force, and a
  * paid retry brings it back. A sign-up naming another membership is never
- * bound. The webhook's claim keeps an event of a membership once and queues
+ * bound. A period's charge refunded in full, or its dispute lost, paid for
+ * nothing; an open dispute only flags it; each queues the membership's
+ * settle through the payment half's own refund and dispute paths. The
+ * webhook's claim keeps an event of a membership once and queues
  * its settle; one about a subscription the engine never made is not claimed.
+ *
+ * The sweep reads what no webhook brought from the service's own list, asks
+ * again about the waiting memberships, and is planned hourly or daily by
+ * what waits; an event nobody finished is queued again, backing off. The
+ * watch tells payment managers in counts and app names, live memberships
+ * only, once a day; the integrity check puts right a member row changed
+ * behind the engine's back. A bank debit still on its way turns nothing
+ * past due.
  */
 import { createDemoSubscriptionBackend, createDemoSubscriptionProvider, isProviderError, type DemoSubscriptionBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, paymentAttemptsRepo, type Membership, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type Membership, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import { claimMembershipEvent, MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/events.js';
+import { periodMoneyMoved } from '../src/memberships/money.js';
 import { settleMembership, type SettleDeps } from '../src/memberships/settle.js';
 import { DAY_MS, isCurrent } from '../src/memberships/states.js';
+import { MEMBERSHIPS_SWEEP_JOB, planMembershipSweeps, runMembershipSweep } from '../src/memberships/sweep.js';
+import { runMembershipIntegrity, runMembershipWatch } from '../src/memberships/watch.js';
 import { PAYMENTS_RECORD_JOB } from '../src/payments/record.js';
+import { disputeEvent, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import type { SubscriptionLookup } from '../src/payments/subscription-providers.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -165,6 +180,147 @@ for (const engine of META_ENGINES) {
       await settleMembership(deps(), membership.id);
       expect(await repo().get(membership.id)).toMatchObject({ status: 'active', rule: null, graceEndsAt: null });
       expect((await repo().periodsOf(membership.id)).map((one) => one.state)).toEqual(['paid', 'paid']);
+    });
+
+    it('ends a period refunded in full or lost to a dispute, and only flags an open dispute', async () => {
+      const membership = await signedUp();
+      await backend.completeSignup(membership.signupRef!, 'succeeds');
+      await settleMembership(deps(), membership.id);
+      const bound = (await repo().get(membership.id))!;
+      await backend.renewNow(bound.subscriptionRef!);
+      await settleMembership(deps(), membership.id);
+      const [first, second] = await repo().periodsOf(membership.id);
+      expect([first!.state, second!.state]).toEqual(['paid', 'paid']);
+      expect((await repo().get(membership.id))!.paidThrough).toBe(second!.endsAt);
+      const settles = () => queued.filter((job) => job.kind === MEMBERSHIPS_SETTLE_JOB).length;
+      const refundDeps: RefundDeps = {
+        meta,
+        sources: app.sources as never,
+        writes: app.writes as never,
+        providerFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'the one-off half is not asked' }) as never,
+        subscriptionFor,
+        enqueue: async (input) => void queued.push(input),
+        onMoneyMoved: (attempt) => periodMoneyMoved({ meta, enqueue: async (input) => void queued.push(input) }, attempt),
+        now: () => clock,
+      };
+      // Asked here, it goes back through the recurring half; asked again once the service says it is done.
+      const refund = async (attemptId: string, amount: string, key: string) => {
+        const answer = await requestRefund(refundDeps, { attemptId, amount, reason: 'requested_by_customer', note: null, key: `${key}-${engine.name}`.padEnd(20, 'x'), requestedBy: 'usr_mara' });
+        if (!answer.ok) throw new Error(answer.refusal.message);
+        expect(answer.refund).toMatchObject({ state: 'pending', providerRefundId: expect.any(String) });
+        clock += 61_000;
+        return await settleRefund(refundDeps, answer.refund.id, { strict: true });
+      };
+
+      // A goodwill refund of part of it changes nothing; the membership settles again and keeps its time.
+      const before = settles();
+      expect(await refund(second!.attemptId!, '10.00', 'rk-part')).toMatchObject({ state: 'succeeded' });
+      expect(settles()).toBeGreaterThan(before);
+      await settleMembership(deps(), membership.id);
+      expect((await repo().period(second!.id))!.state).toBe('paid');
+
+      // A dispute opened: flagged, and the time still counts. The app's row, paid as a live payment records it, reads disputed.
+      app.rows.get('membership_periods')!.find((row) => String(row['id']) === second!.periodKey)!['state'] = 'paid';
+      const attempts = paymentAttemptsRepo(meta);
+      await disputeEvent(refundDeps, (await attempts.byId(second!.attemptId!))!, { type: 'charge.dispute.created', occurredAt: clock, dispute: { status: 'open', amount: '30.00', currency: 'EUR' } });
+      await settleMembership(deps(), membership.id);
+      expect((await repo().period(second!.id))!.state).toBe('disputed');
+      expect(app.rows.get('membership_periods')!.find((row) => String(row['id']) === second!.periodKey)).toMatchObject({ state: 'disputed' });
+      const disputed = (await repo().get(membership.id))!;
+      expect(disputed.paidThrough).toBe(second!.endsAt);
+      expect(isCurrent(disputed, clock)).toBe(true);
+
+      // Lost: that period paid for nothing; paid-through falls back to the first period's end.
+      clock += 1_000;
+      await disputeEvent(refundDeps, (await attempts.byId(second!.attemptId!))!, { type: 'charge.dispute.closed', occurredAt: clock, dispute: { status: 'lost', amount: '30.00', currency: 'EUR' } });
+      await settleMembership(deps(), membership.id);
+      expect((await repo().period(second!.id))!.state).toBe('refunded');
+      expect((await repo().get(membership.id))!.paidThrough).toBe(first!.endsAt);
+
+      // The first refunded in full, through the recurring half: nothing paid for remains.
+      expect(await refund(first!.attemptId!, '30.00', 'rk-full')).toMatchObject({ state: 'succeeded' });
+      await settleMembership(deps(), membership.id);
+      expect((await repo().period(first!.id))!.state).toBe('refunded');
+      const none = (await repo().get(membership.id))!;
+      expect(none.paidThrough).toBeNull();
+      expect(isCurrent(none, clock)).toBe(false);
+    });
+
+    it('reads what no webhook brought, asks again about the waiting, and is planned by what waits', async () => {
+      const membership = await signedUp();
+      await backend.completeSignup(membership.signupRef!, 'succeeds');
+      const swept = await runMembershipSweep(deps(), 'demo', 'test');
+      expect(swept.events).toBeGreaterThan(0);
+      expect(swept.asked).toBe(1);
+      expect(queued.filter((job) => job.kind === MEMBERSHIPS_SETTLE_JOB).every((job) => job.payload['membershipId'] === membership.id)).toBe(true);
+      const kept = await meta.db.selectFrom('adminium_membership_events').select(['membershipId']).execute();
+      expect(kept.length).toBe(swept.events);
+      // From the cursor: nothing new is read twice.
+      expect((await runMembershipSweep(deps(), 'demo', 'test')).events).toBe(0);
+      // Pending: hourly.
+      const sweeps = () => queued.filter((job) => job.kind === MEMBERSHIPS_SWEEP_JOB).length;
+      expect(await planMembershipSweeps(deps())).toBe(0);
+      clock += 60 * 60_000;
+      expect(await planMembershipSweeps(deps())).toBe(1);
+      expect(sweeps()).toBe(1);
+      // Bound and active: daily.
+      await settleMembership(deps(), membership.id);
+      await runMembershipSweep(deps(), 'demo', 'test');
+      clock += 60 * 60_000;
+      expect(await planMembershipSweeps(deps())).toBe(0);
+      clock += DAY_MS;
+      expect(await planMembershipSweeps(deps())).toBe(1);
+      // An event nobody finished: its settle queued again after a while, backing off.
+      const left = await repo().keepEvent({ provider: 'demo', mode: 'test', eventId: 'evt_left_alone', type: 'subscription.updated', membershipId: membership.id, body: {} }, clock);
+      const before = queued.filter((job) => job.kind === MEMBERSHIPS_SETTLE_JOB).length;
+      clock += 11 * 60_000;
+      await planMembershipSweeps(deps());
+      expect(queued.filter((job) => job.kind === MEMBERSHIPS_SETTLE_JOB).length).toBe(before + 1);
+      expect(await repo().event(left!.id)).toMatchObject({ tries: 1, processedAt: null });
+      await planMembershipSweeps(deps());
+      expect(queued.filter((job) => job.kind === MEMBERSHIPS_SETTLE_JOB).length).toBe(before + 1);
+    });
+
+    it('turns nothing past due while a bank debit is on its way, and pays the period when it lands', async () => {
+      const membership = await signedUp();
+      await backend.completeSignup(membership.signupRef!, 'succeeds');
+      await settleMembership(deps(), membership.id);
+      const bound = (await repo().get(membership.id))!;
+      backend.setCard(bound.subscriptionRef!, 'settles-late');
+      const periodRef = (await backend.renewNow(bound.subscriptionRef!))!;
+      await settleMembership(deps(), membership.id);
+      expect(await repo().get(membership.id)).toMatchObject({ status: 'active' });
+      expect((await repo().periodByRef(membership.id, periodRef))!.state).toBe('due');
+      await backend.settleNow(periodRef);
+      await settleMembership(deps(), membership.id);
+      expect((await repo().periodByRef(membership.id, periodRef))!.state).toBe('paid');
+    });
+
+    it('tells payment managers in counts and app names, live memberships only, once a day', async () => {
+      const users = usersRepo(meta);
+      const owner = await users.create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+      await rolesRepo(meta).assignToUser(owner.id, (await rolesRepo(meta).findBySlug('super-admin'))!.id);
+      const membership = await signedUp();
+      const watch = { meta, now: () => clock, appName: async () => 'Studio' };
+      // A test membership tells nobody.
+      expect(await runMembershipWatch(watch)).toMatchObject({ looks: 0, prices: 0, pastDue: 0 });
+      await meta.db.updateTable('adminium_memberships').set({ mode: 'live', status: 'past_due', needsLook: meta.dialect === 'postgres' ? true : 1, needsLookReason: 'price' } as never).where('id', '=', membership.id).execute();
+      expect(await runMembershipWatch(watch)).toMatchObject({ looks: 1, prices: 1, pastDue: 1 });
+      const told = await notificationsRepo(meta).listForUser(owner.id, { limit: 20 });
+      expect(told.map((one) => one.body).sort()).toEqual(['Memberships of Studio on a price set at Demo, not one of its plans: 1.', 'Memberships of Studio past due: 1.', 'Memberships of Studio that need a look: 1.'].sort());
+      expect(JSON.stringify(told)).not.toContain('m@example.test');
+      expect(await runMembershipWatch(watch)).toMatchObject({ looks: 0, prices: 0, pastDue: 0 });
+    });
+
+    it('puts right a member row changed behind the engine, and leaves one in step alone', async () => {
+      const membership = await signedUp();
+      await backend.completeSignup(membership.signupRef!, 'succeeds');
+      await settleMembership(deps(), membership.id);
+      const check = { meta, sources: app.sources as never, writes: app.writes as never, now: () => clock };
+      expect(await runMembershipIntegrity(check)).toMatchObject({ checked: 1, put: 0 });
+      app.rows.get('memberships')![0]!['status'] = 'lapsed';
+      expect(await runMembershipIntegrity(check)).toMatchObject({ checked: 1, put: 1 });
+      expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'active', staff_note: 'kept' });
     });
 
     it('never binds a sign-up made for another membership', async () => {
