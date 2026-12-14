@@ -19,6 +19,9 @@
  *      attempt holds yet: it may have outrun the settle job writing that
  *      reference down, so it is stored with no attempt and followed when one
  *      takes it (`events.ts`);
+ *      Before that, an event about money no attempt holds is offered to the
+ *      memberships (`memberships/events.ts`): one about a subscription the
+ *      engine made is theirs, kept and settled there;
  *   4. stores the event once (a provider's retry and the sweep finding it
  *      too are the same row) and queues the settle job, which asks the
  *      provider for the status;
@@ -39,6 +42,7 @@ import { paymentAttemptsRepo, paymentCountersRepo, paymentEventsRepo, paymentSet
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import type { MembershipClaim } from '../memberships/events.js';
 import type { CheckoutService } from './checkout.js';
 import { eventBodyOf, followEvent, followUnattached, keptUnattached, PAYMENTS_SETTLE_JOB } from './events.js';
 import type { NoticeDeps } from './notices.js';
@@ -53,6 +57,8 @@ export interface WebhookDeps {
   notices?: NoticeDeps;
   providerFor: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
+  /** The memberships' claim on an event no attempt holds (`memberships/events.ts`); absent, none is theirs. */
+  claimMembership?: (input: { provider: string; mode: PaymentMode; delivery: { rawBody: string; headers: Readonly<Record<string, string | undefined>> } }) => Promise<MembershipClaim>;
   now?: () => number;
 }
 
@@ -131,6 +137,12 @@ export async function receiveWebhook(
   if (attempt === null && refund?.attemptId != null) attempt = await attempts.byId(refund.attemptId);
   // About nothing Adminium holds — or about money whose payment it has not written down yet: kept for that.
   const unattached = attempt === null && refund === null;
+  // A membership's event (a sign-up, a renewal, a charge the settle has not written down yet) is the memberships' to keep.
+  if (unattached && deps.claimMembership !== undefined) {
+    const claim = await deps.claimMembership({ provider: input.provider, mode, delivery: { rawBody: input.rawBody, headers: input.headers } });
+    if (claim === 'claimed') return { status: 200, matched: true };
+    if (claim === 'retry') return { status: 503 };
+  }
   if (unattached && !keptUnattached(event)) return { status: 200, matched: false };
 
   let stored;

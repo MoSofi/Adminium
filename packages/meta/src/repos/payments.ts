@@ -230,6 +230,8 @@ export interface PaymentAttempt {
   startAddress: string | null;
   /** A payment on a card reader at the counter (0092), or null for a pay page's. */
   reader: AttemptReader | null;
+  /** A membership's period the payment service charged by itself (no pay page): its refunds go through the recurring half. */
+  subscription: boolean;
 }
 
 /** What a reader payment carries: its reader, what was asked and tipped, and the card as the reader said it. */
@@ -273,6 +275,8 @@ export interface CreateAttemptInput {
   startAddress?: string | null;
   /** A charge on a card reader: the reader, held for this charge alone while it is on its way. */
   readerId?: string;
+  /** A membership's period the service charged by itself. */
+  subscription?: boolean;
 }
 
 /** What a move may write besides the state. */
@@ -347,6 +351,8 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
           }
         : null,
     startAddress: row.startAddress ?? null,
+    // `recur`: the column holds eight characters.
+    subscription: row.channel === 'recur',
     reader:
       row.channel === 'reader' && row.readerId != null
         ? { readerId: row.readerId, asked: row.askedAmount ?? null, tip: row.tipAmount ?? null, approvalCode: row.approvalCode ?? null, last4: row.cardLast4 ?? null, interac: readBool(row.interac ?? false) }
@@ -449,7 +455,7 @@ export function paymentAttemptsRepo(meta: MetaDb) {
         disputeClosedAt: null,
         failCounted: 0,
         startAddress: input.startAddress ?? null,
-        channel: input.readerId === undefined ? null : 'reader',
+        channel: input.readerId !== undefined ? 'reader' : input.subscription === true ? 'recur' : null,
         readerId: input.readerId ?? null,
         // The reader is this charge's alone while it is on its way: a second charge on it fails the unique index.
         readerBusyKey: input.readerId ?? null,

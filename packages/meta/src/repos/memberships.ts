@@ -633,6 +633,21 @@ export function membershipsRepo(meta: MetaDb) {
       await db.updateTable('adminium_membership_events').set({ processedAt: at, nextTryAt: null, lastError: null, membershipId }).where('id', '=', id).execute();
     },
 
+    /**
+     * Every event of a membership received by `upTo`, done with: its settle read
+     * the service after they came. One received later waits for the next settle.
+     */
+    async eventsDoneFor(membershipId: string, upTo: number, at: number = Date.now()): Promise<number> {
+      const result = await db
+        .updateTable('adminium_membership_events')
+        .set({ processedAt: at, nextTryAt: null, lastError: null })
+        .where('membershipId', '=', membershipId)
+        .where('processedAt', 'is', null)
+        .where('receivedAt', '<=', upTo)
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows);
+    },
+
     /** An event that could not be done yet: tried again at `nextTryAt` (null: never again, a person must look). */
     async eventFailed(id: string, error: string, nextTryAt: number | null): Promise<void> {
       const row = await db.selectFrom('adminium_membership_events').select('tries').where('id', '=', id).executeTakeFirst();

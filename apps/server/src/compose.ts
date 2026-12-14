@@ -580,7 +580,10 @@ import { endPaymentsForRows } from './payments/going-live.js';
 import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
-import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { claimMembershipEvent } from './memberships/events.js';
+import { registerMembershipsSettleHandler } from './memberships/settle.js';
+import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
 import { createRowLeftWatch, endLeftPages, registerRowLeftHandler } from './payments/row-left.js';
@@ -2813,6 +2816,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const paymentDemo = createDemoPaymentBackend({
     pageUrl: (checkout) => `${checkout.successUrl === null ? DEMO_PAYMENT_ORIGIN : new URL(checkout.successUrl).origin}/pay/demo/${encodeURIComponent(checkout.attemptId)}`,
   });
+  // Its recurring half, for memberships: a sign-up page on this server too.
+  const subscriptionDemo = createDemoSubscriptionBackend({
+    pageUrl: (signup) => `${new URL(signup.successUrl).origin}/pay/demo/membership/${encodeURIComponent(signup.id)}`,
+  });
+  const subscriptionLookup = async (key: string, mode: PaymentMode) =>
+    subscriptionProviderFor(
+      { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demoSubscriptions: subscriptionDemo, log: (message, fields) => app.log.warn(fields, message) },
+      key,
+      mode,
+    );
   const paymentProviderLookup = async (key: string, mode: PaymentMode) => {
     return paymentProviderFor(
       { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demo: paymentDemo, log: (message, fields) => app.log.warn(fields, message) },
@@ -2887,6 +2900,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // What a webhook queues (settle), and the sweep that stands in for a webhook that never came.
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
+  // A membership's settle: what its service says, written into meta and the app's mirror.
+  registerMembershipsSettleHandler(jobs.registry, { meta, sources: paymentSources, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input) });
   registerPaymentsSweepHandler(jobs.registry, {
     meta,
     checkout: paymentCheckout,
@@ -3806,7 +3821,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       // Where a payment service calls back: no session, the signature is the gate.
-      await api.register(paymentWebhookRoutes({ meta, providerFor: paymentProviderLookup, enqueue: (input) => jobs.enqueue(input), notices: paymentNotices }));
+      await api.register(
+        paymentWebhookRoutes({
+          meta,
+          providerFor: paymentProviderLookup,
+          enqueue: (input) => jobs.enqueue(input),
+          notices: paymentNotices,
+          claimMembership: (input) => claimMembershipEvent({ meta, subscriptionFor: subscriptionLookup, enqueue: (job) => jobs.enqueue(job) }, input),
+        }),
+      );
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));
       // Where a mail service tells of bounces, spam reports and its own unsubscribes: no session, its own proof is the gate.
