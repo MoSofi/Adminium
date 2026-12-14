@@ -17,12 +17,16 @@
  *    out of the totals, a word-free audit entry, its older entries scrubbed,
  *    and its row never reviewed again;
  *  - the gate asks what is installed through the held answer: reads of a
- *    table that keeps no reviews read no install stamp.
+ *    table that keeps no reviews read no install stamp;
+ *  - the holds and delete routes take the reviews table as a page names it:
+ *    its bare real name, qualified, or its model id; any other table, and a
+ *    reviews table the reader may not read, answer 404.
  */
-import { auditRepo, publicKeysRepo, reviewModerationRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { auditRepo, permissionsRepo, publicKeysRepo, reviewModerationRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import { matrixRowsFromGrants, PERMISSIONS } from '../src/rbac/permissions.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { REVIEWS_KIT, REVIEWS_TABLE, reviewedShopManifest, reviewsKitManifest, TOTALS_TABLE } from './fixtures/reviews-kit/index.js';
@@ -72,6 +76,8 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
   let admin: string;
   let shopOwner: string;
   let reviewsTable: string;
+  let qualifiedReviews: string;
+  let deleter: string;
   let ip = 0;
   const fresh = () => {
     ip += 1;
@@ -90,8 +96,8 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
   const count = async () => Number((await h.rows(`SELECT count FROM ${TOTALS_TABLE} WHERE app = 'shop' AND about_key = ''`))[0]?.['count'] ?? 0);
   const settings = (mode: string, site: boolean) => h.rows(`UPDATE shop_settings SET reviews_publish = '${mode}', reviews_public = ${site ? yes : no} WHERE id = 1`);
   const patch = (cookie: string, id: unknown, values: Record<string, unknown>) => staff.composed.app.inject({ method: 'PATCH', url: `/api/v1/data/${h.connectionId}/${reviewsTable}/${String(id)}`, remoteAddress: fresh(), headers: { cookie }, payload: { values } });
-  const holds = (cookie: string, ids: unknown[]) => staff.composed.app.inject({ method: 'GET', url: `/api/v1/reviews/${h.connectionId}/${encodeURIComponent(reviewsTable)}/holds?ids=${ids.map(String).join(',')}`, remoteAddress: fresh(), headers: { cookie } });
-  const remove = (cookie: string, id: unknown, reason: string) => staff.composed.app.inject({ method: 'POST', url: `/api/v1/reviews/${h.connectionId}/${encodeURIComponent(reviewsTable)}/${String(id)}/delete`, remoteAddress: fresh(), headers: { cookie }, payload: { reason } });
+  const holds = (cookie: string, ids: unknown[], table = reviewsTable) => staff.composed.app.inject({ method: 'GET', url: `/api/v1/reviews/${h.connectionId}/${encodeURIComponent(table)}/holds?ids=${ids.map(String).join(',')}`, remoteAddress: fresh(), headers: { cookie } });
+  const remove = (cookie: string, id: unknown, reason: string, table = reviewsTable) => staff.composed.app.inject({ method: 'POST', url: `/api/v1/reviews/${h.connectionId}/${encodeURIComponent(table)}/${String(id)}/delete`, remoteAddress: fresh(), headers: { cookie }, payload: { reason } });
   const publicReviews = () => staff.get(`/records/${REVIEWS_TABLE}`);
   const publicTotals = () => staff.get(`/records/${TOTALS_TABLE}`);
   const name = (line: number) => ({ connectionId: h.connectionId, app: 'shop', subjectTable: 'order_lines', subjectKey: String(line) });
@@ -131,12 +137,19 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
     await made('pia@shop.dev', 'super-admin');
     await made('ada@shop.dev', 'admin');
     await made('sam@shop.dev', 'shop-owner');
+    // May delete reviews, but may not read the reviews table.
+    const deletes = await roles.create({ slug: 'review-deleter', name: 'Review deleter' });
+    for (const row of matrixRowsFromGrants([PERMISSIONS.reviewsDelete]).rows) await permissionsRepo(h.meta).grant(deletes.id, row.resourceKind, row.resourceRef, row.actions as never);
+    await made('del@shop.dev', 'review-deleter');
     const login = async (email: string) => sessionCookie((await staff.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: fresh(), payload: { email, password: ADMIN_PASSWORD } })).headers['set-cookie']);
     superAdmin = await login('pia@shop.dev');
     admin = await login('ada@shop.dev');
     shopOwner = await login('sam@shop.dev');
+    deleter = await login('del@shop.dev');
     const view = await loadSnapshotView(h.meta, h.connectionId);
-    reviewsTable = view.model.tables.find((table) => table.name === REVIEWS_TABLE)!.id;
+    const reviews = view.model.tables.find((table) => table.name === REVIEWS_TABLE)!;
+    reviewsTable = reviews.id;
+    qualifiedReviews = `${reviews.schema}.${reviews.name}`;
   }, 240_000);
   afterAll(async () => {
     if (!available) return;
@@ -257,5 +270,44 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
     expect(again.statusCode, again.body).toBe(409);
     expect(codeOf(again)).toBe('PUBLIC_REVIEW_DONE');
     expect((await remove(superAdmin, id, 'abusive')).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('takes the reviews table by its bare real name, qualified, or its model id', async () => {
+    const waiting = String((await reviewRow(2))!['id']);
+    const expected = { data: [{ id: waiting, reasons: ['phone'], private: null, mode: 'hold', held: true }] };
+    // The bare name is what a page's config gives (`addOns.<key>.tables`).
+    for (const table of [REVIEWS_TABLE, qualifiedReviews, reviewsTable]) {
+      const read = await holds(shopOwner, [waiting], table);
+      expect(read.statusCode, `${table}: ${read.body}`).toBe(200);
+      expect(read.json()).toEqual(expected);
+    }
+    for (const [line, table] of [[9, REVIEWS_TABLE], [7, qualifiedReviews], [3, reviewsTable]] as const) {
+      const id = (await reviewRow(line))!['id'];
+      const before = await count();
+      const gone = await remove(admin, id, 'looks-fake', table);
+      expect(gone.statusCode, `${table}: ${gone.body}`).toBe(200);
+      expect(await reviewRow(line)).toBeUndefined();
+      expect(await reviewModerationRepo(h.meta).wasDeleted(name(line))).toBe(true);
+      // Each was published, so each leaves the totals.
+      expect(await count()).toBe(before - 1);
+    }
+  });
+
+  it.skipIf(!available)('answers 404 for a table that keeps no reviews, and for a reviews table the reader may not read', async () => {
+    const waiting = (await reviewRow(2))!['id'];
+    for (const table of ['shop_products', TOTALS_TABLE, 'nothing_here']) {
+      const read = await holds(shopOwner, [waiting], table);
+      expect(read.statusCode, `${table}: ${read.body}`).toBe(404);
+      const gone = await remove(admin, waiting, 'looks-fake', table);
+      expect(gone.statusCode, `${table}: ${gone.body}`).toBe(404);
+    }
+    // Another schema's table of that name is not the default schema's.
+    expect((await holds(shopOwner, [waiting], `elsewhere.${REVIEWS_TABLE}`)).statusCode).toBe(404);
+    for (const table of [REVIEWS_TABLE, reviewsTable]) {
+      expect((await holds(deleter, [waiting], table)).statusCode).toBe(404);
+      const refused = await remove(deleter, waiting, 'looks-fake', table);
+      expect(refused.statusCode, refused.body).toBe(404);
+    }
+    expect(await reviewRow(2)).toBeDefined();
   });
 });

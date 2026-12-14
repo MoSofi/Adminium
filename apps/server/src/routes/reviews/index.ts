@@ -5,8 +5,11 @@
  *   GET  /reviews/:connectionId/:table/holds?ids=…   why each review waits (codes only), for the Reviews screen
  *   POST /reviews/:connectionId/:table/:id/delete    a review deleted for good, with a reason
  *
- * `:table` is the add-on's reviews table. Publishing, hiding and replying
- * stay writes of that table (`reviews/tables.ts`, `reviews/publish.ts`).
+ * `:table` is the add-on's reviews table, named as `/data` takes it: its
+ * model id (`public.forms_reviews`), its real name qualified, or its bare real
+ * name in the database's default schema (`forms_reviews`, what an app's page
+ * config gives). Publishing, hiding and replying stay writes of that table
+ * (`reviews/tables.ts`, `reviews/publish.ts`).
  *
  * The holds answer a review the reader reaches through the table's read and
  * its row limits; any other id answers nothing. Delete takes
@@ -33,6 +36,7 @@ import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { fetchVisible } from '../../crud/row-limit.js';
 import { NotFoundError, ValidationFailedError } from '../../errors.js';
+import { tableOfReal } from '../../installs/table-id.js';
 import { scrubAuditImages } from '../../privacy/erase-meta.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { getPrincipal } from '../../rbac/principal.js';
@@ -71,13 +75,24 @@ const holdReply = z.object({
 const deleteBody = z.object({ reason: z.enum(REVIEW_HIDE_REASONS) }).strict();
 const deleteReply = z.object({ data: z.object({ deleted: z.literal(true) }) });
 
+/**
+ * The model id a route's `:table` means: the id itself, else the table a real
+ * name means (bare, the default schema's; or qualified). Null when the model
+ * has no such table.
+ */
+function modelIdOf(view: SnapshotView, table: string): string | null {
+  if (view.model.tables.some((one) => one.id === table)) return table;
+  return tableOfReal(view.model, table)?.id ?? null;
+}
+
 /** The add-on's reviews table the route names, or a 404. */
-async function reviewsTableOf(deps: ReviewRoutesDeps, connectionId: string, tableId: string): Promise<{ view: SnapshotView; reviews: ResolvedTable; totals: ResolvedTable | null }> {
+async function reviewsTableOf(deps: ReviewRoutesDeps, connectionId: string, table: string): Promise<{ view: SnapshotView; reviews: ResolvedTable; totals: ResolvedTable | null }> {
   const view = await factsViewFor(deps.meta, connectionId);
   if (view === null) throw new NotFoundError('No such table.', { connectionId });
-  const kind = reviewTableKind(await deps.installs(), connectionId, tableId);
+  const tableId = modelIdOf(view, table);
+  const kind = tableId === null ? null : reviewTableKind(await deps.installs(), connectionId, tableId);
   const reviews = kind?.kind === 'reviews' ? view.linkTable(kind.tables.reviews) : null;
-  if (kind === null || reviews === null || reviews.primaryKey.length !== 1) throw new NotFoundError('No such table.', { connectionId, table: tableId });
+  if (kind === null || reviews === null || reviews.primaryKey.length !== 1) throw new NotFoundError('No such table.', { connectionId, table });
   return { view, reviews, totals: view.linkTable(kind.tables.totals) };
 }
 

@@ -262,7 +262,8 @@ const DESCRIPTIONS = {
     'A reviews add-on’s staff verbs beyond its table: why each review waits (the filter’s reasons as codes, whether it ' +
     'was taken private, the mode it came in under), for reviews you reach on the table, and deleting a review for good ' +
     'with a reason from the hide list. Delete needs reviews.delete (the Super Admin and the Admin hold it), has no undo, ' +
-    'takes the review off the totals and keeps who, when, the reason and the stars, never the words.',
+    'takes the review off the totals and keeps who, when, the reason and the stars, never the words. The table is named ' +
+    'as /data names it: its real name (the one a page’s config gives), bare or with its schema, or its model id.',
   views:
     'How many times strangers saw a landing page or a form, per day (views, known bots left out; opened and sent ' +
     'for a form on a page), with when counting started. For whoever may read the table the counted rows are in.',

@@ -155,6 +155,10 @@ review at a time. A review is hidden only with one of the reasons; the reasons a
 stars. A reply is stamped by Adminium. A published review can be hidden later. Publishing is
 refused while the site shows no reviews, and for a review taken private.
 
+`<reviews table>` is the reviews table as `/data` names it: its real name, the one a page's config
+gives in `addOns.<key>.tables` (`forms_reviews`), or that name with its schema (`public.forms_reviews`).
+Any other table answers 404 `No such table.`, and so does a reviews table you may not read.
+
 Why a review waits, for the reviews you reach on the table (codes only):
 
 ```text
