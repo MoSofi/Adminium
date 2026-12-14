@@ -41,14 +41,16 @@ its keys) and the kit does the rest.
 ## The command
 
 ```bash
-npx adminium-app publish [--dry-run]       # the app's release: pack, upload, record
-npx adminium-app r2 newest|floor|object    # the engine releases an app is checked against
-npx adminium-app untranslated [--check]    # the ledger of English left on screens
-npx adminium-app words [--check]           # write or check the translations folder
-npx adminium-app serve-demo --base <path> --port <n>
+npm exec --no -- adminium-app publish [--dry-run]       # the app's release: pack, upload, record
+npm exec --no -- adminium-app r2 newest|floor|object    # the engine releases an app is checked against
+npm exec --no -- adminium-app untranslated [--check]    # the ledger of English left on screens
+npm exec --no -- adminium-app words [--check]           # write or check the translations folder
+npm exec --no -- adminium-app serve-demo --base <path> --port <n>
 ```
 
-The environment variables are the ones the apps' scripts read before.
+Run it through the app's npm scripts or `npm exec --no -- adminium-app`, never a bare `npx`: where the kit is not
+installed, `npx` would fetch whatever someone else publishes under that name. The environment variables are the ones
+the apps' scripts read before.
 
 ## Words that mean something else
 

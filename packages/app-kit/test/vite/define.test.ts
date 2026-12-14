@@ -116,6 +116,12 @@ describe('adminiumApp', () => {
     );
   });
 
+  it("refuses an app config that proxies a path the plugin proxies, since Vite would let the plugin's rule win", () => {
+    expect(() => configOf(adminiumApp({ env: {} })).config({ server: { proxy: { '/api': 'http://127.0.0.1:9999' } } })).toThrow(/proxies \/api itself/);
+    expect(() => configOf(adminiumApp({ env: {}, proxy: false })).config({ server: { proxy: { '/api': 'http://127.0.0.1:9999' } } })).not.toThrow();
+    expect(() => configOf(adminiumApp({ env: {} })).config({ server: { proxy: { '/pdf-worker': 'http://x.test' } } })).not.toThrow();
+  });
+
   it('reads the shell when no env is passed', () => {
     const before = process.env['VITE_ADMINIUM_SURFACE_SIDE'];
     process.env['VITE_ADMINIUM_SURFACE_SIDE'] = 'staff';

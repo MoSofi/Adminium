@@ -9,7 +9,8 @@
  * no API: the demo lives in the page. The port may also come as the first
  * argument or `VISUAL_PORT`, as the visual tests start it.
  */
-import { createReadStream, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { realpathSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
@@ -28,16 +29,25 @@ const TYPES: Readonly<Record<string, string>> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function file(path: string): string | null {
+/** The file at `path` when it is one and, links followed, still inside `root`. */
+function file(path: string, root: string): string | null {
   try {
-    return statSync(path).isFile() ? path : null;
+    const real = realpathSync(path);
+    if (real !== root && !real.startsWith(`${root}${sep}`)) return null;
+    return statSync(real).isFile() ? real : null;
   } catch {
     return null;
   }
 }
 
 /** The demo server, not yet listening. */
-export function demoServer({ root, base }: { root: string; base: string }): Server {
+export function demoServer({ root: asked, base }: { root: string; base: string }): Server {
+  let root: string;
+  try {
+    root = realpathSync(asked);
+  } catch {
+    root = resolve(asked);
+  }
   return createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith(base)) {
@@ -57,15 +67,18 @@ export function demoServer({ root, base }: { root: string; base: string }): Serv
       res.writeHead(404).end();
       return;
     }
-    const asked = target === null ? null : file(target);
+    const found = target === null ? null : file(target, root);
     // A path with an extension that is not there is a missing file, not a screen.
-    if (asked === null && extname(rel) !== '') {
+    if (found === null && extname(rel) !== '') {
       res.writeHead(404).end();
       return;
     }
-    const path = asked ?? join(root, 'index.html');
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-    createReadStream(path).pipe(res);
+    const path = found ?? join(root, 'index.html');
+    // Read whole before the status goes out, so a missing build is a 404, never a crash.
+    readFile(path).then(
+      (body) => res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body),
+      () => res.writeHead(404).end(),
+    );
   });
 }
 

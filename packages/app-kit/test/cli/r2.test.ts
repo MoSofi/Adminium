@@ -118,10 +118,14 @@ describe('versions', () => {
     await expect(newestAdminium({ registry: REGISTRY, fetchImpl: () => Promise.resolve(new Response('not json')) })).rejects.toThrow('names no latest');
   });
 
-  it('takes an rc floor once that rc is published, compared on the release triple as the server does', () => {
+  it('takes an rc floor once that rc is published, compared as the server does (an rc below its release)', () => {
     const manifest = (min: unknown): unknown => ({ key: 'hotel', version: '0.1.4', compatibility: { minAdminiumVersion: min } });
     expect(assertMinimumReleased(manifest('0.4.0-rc.5'), '0.4.0-rc.5')).toBe('0.4.0-rc.5');
-    expect(assertMinimumReleased(manifest('0.4.0'), '0.4.0-rc.5')).toBe('0.4.0');
+    expect(assertMinimumReleased(manifest('0.4.0-rc.5'), '0.4.0')).toBe('0.4.0-rc.5');
+    expect(assertMinimumReleased(manifest('0.4.0-rc.9'), '0.4.0-rc.10')).toBe('0.4.0-rc.9');
+    expect(() => assertMinimumReleased(manifest('0.4.0'), '0.4.0-rc.5')).toThrow('claims it needs Adminium 0.4.0,');
+    expect(() => assertMinimumReleased(manifest('0.4.0-rc.6'), '0.4.0-rc.5')).toThrow('claims it needs Adminium 0.4.0-rc.6');
+    expect(() => assertMinimumReleased(manifest('0.4.0-rc.10'), '0.4.0-rc.9')).toThrow('claims it needs Adminium 0.4.0-rc.10');
     expect(assertMinimumReleased(manifest('0.3.99'), '0.4.0-rc.5')).toBe('0.3.99');
     expect(() => assertMinimumReleased(manifest('0.4.1'), '0.4.0-rc.5')).toThrow('hotel@0.1.4 claims it needs Adminium 0.4.1');
     expect(() => assertMinimumReleased(manifest(undefined), '0.4.0')).toThrow('no compatibility.minAdminiumVersion');

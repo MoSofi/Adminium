@@ -4,7 +4,7 @@
  * config, the demo server, the release checks that need no bucket, and the
  * usage, version and refusals.
  */
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -117,6 +117,21 @@ describe('adminium-app serve-demo', () => {
     expect((await get('/elsewhere'))[0]).toBe(404);
     expect((await get('/demo/shop/app/%2e%2e/secret.txt'))[0]).toBe(404);
     expect((await get('/demo/shop/app/%E0%A4%A'))[0]).toBe(400);
+  });
+
+  it('follows no link out of the build, and answers 404 when there is no build at all', async () => {
+    symlinkSync(join(dir, 'secret.txt'), join(dir, 'dist', 'linked.txt'));
+    const { origin } = await started(['--base', '/l/', '--port', '0']);
+    expect((await fetch(`${origin}/l/linked.txt`)).status).toBe(404);
+    const empty = mkdtempSync(join(tmpdir(), 'app-kit-nobuild-'));
+    const bare = demoServer({ root: join(empty, 'dist'), base: '/n/' });
+    await new Promise<void>((done) => bare.listen(0, '127.0.0.1', done));
+    servers.push(bare);
+    const address = bare.address();
+    const at = `http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}/n/`;
+    expect((await fetch(at)).status).toBe(404);
+    expect((await fetch(`${at}orders/1`)).status).toBe(404);
+    rmSync(empty, { recursive: true, force: true });
   });
 
   it('takes the port as the first argument, and a root and host of its own', async () => {

@@ -332,6 +332,7 @@ export interface EmitPlugin {
 /** The part of the app's own config the flags plugin checks. */
 export interface UserConfigLike {
   define?: Record<string, unknown>;
+  server?: { proxy?: Record<string, unknown> };
 }
 
 export interface ConfigPart {
@@ -453,6 +454,14 @@ export function adminiumApp<View extends string = string>(opts: AdminiumAppOptio
           throw new Error(
             `adminiumApp: vite.config.ts defines ${clash.join(', ')} itself. Drop it: adminiumApp() defines every ` +
               'flag, and blanks the address and keys in a hosted build.',
+          );
+        }
+        const own = user.server?.proxy ?? {};
+        const taken = proxy === null ? [] : Object.keys(proxy).filter((path) => path in own);
+        if (taken.length > 0) {
+          throw new Error(
+            `adminiumApp: vite.config.ts proxies ${taken.join(', ')} itself, and Vite would let the plugin's rule win. ` +
+              'Drop it and pass adminiumApp({ proxy: { ... } }), or adminiumApp({ proxy: false }) to keep your own.',
           );
         }
         return { define, ...(proxy === null ? {} : { server: { proxy } }) };

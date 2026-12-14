@@ -540,11 +540,10 @@ export function assertMinimumReleased(manifest: unknown, newest: string): string
   if (typeof minimum !== 'string' || !SEMVER_RE.test(minimum)) {
     throw new R2Error(`${label}: manifest.json has no compatibility.minAdminiumVersion that is a version`, 'compat');
   }
-  // Compared on the release triple, the way the server does it: the server reads
-  // an 0.3.0-rc.0 instance as 0.3.0 and installs a package whose floor is 0.3.0.
-  // Strict semver here would refuse to publish what every running server accepts.
-  const triple = (v: string): string => (v.split('+')[0] as string).split('-')[0] as string;
-  if (compareVersions(triple(minimum), triple(newest)) > 0) {
+  // Compared as the server compares it: a candidate orders below its release and
+  // candidates by number, so a 0.4.0 floor is out of reach while only 0.4.0-rc.N
+  // is published, and an rc.6 floor while rc.5 is the newest.
+  if (compareVersions(minimum, newest) > 0) {
     throw new R2Error(
       `${label} claims it needs Adminium ${minimum}, but the newest published release is ${newest}. ` +
         'No server can meet that claim, and a released file keeps it forever. Set ' +
