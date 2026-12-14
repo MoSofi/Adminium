@@ -25,13 +25,8 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n
 const READS = ['table:@customers:read', 'table:@customers:read_pii', 'table:@customer_emails:read', 'table:@ticket_notes:read'];
 const DESK_ADMIN = { ...STAFF_ROLE, key: 'desk-admin', name: 'Desk admin', screensOnly: true, permissions: ['app:@:staff', ...STAFF_ROLE.permissions, ...READS, 'privacy:@:people'] };
 
-/** The desk's tables, its messages and notes keeping the sender of a mail let in. */
-const withSenders = () =>
-  customersWithPhone().map((table) =>
-    table['ref'] === 'ticket_messages' || table['ref'] === 'ticket_notes'
-      ? { ...table, columns: [...(table['columns'] as unknown[]), { ref: 'address', type: 'text', nullable: true }, { ref: 'address_key', type: 'text', nullable: true }] }
-      : table,
-  );
+/** The desk's tables: their messages and notes already keep the sender of a mail let in (the shared fixture carries the columns). */
+const withSenders = () => customersWithPhone();
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`whose words a desk keeps, exported and erased [${dialect}]`, () => {
