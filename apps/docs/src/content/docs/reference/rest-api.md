@@ -171,6 +171,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/public-scopes/*` | 4 | Define what a public key may read — resources, columns, filters and time zone |
 | `/api/v1/readyz` | 1 | Readiness — per-dependency verdicts, 503 when a dependency is down |
 | `/api/v1/report-documents/*` | 9 | Report templates and reports — the block documents behind the report builder, the starters, duplicates, and building a report from a template |
+| `/api/v1/reviews/*` | 2 | A reviews add-on’s staff verbs beyond its table: why each review waits (the filter’s reasons as codes, whether it was taken private, the mode it came in under), for reviews you reach on the table, and deleting a review for good with a reason from the hide list. Delete needs reviews.delete (the Super Admin and the Admin hold it), has no undo, takes the review off the totals and keeps who, when, the reason and the stars, never the words. |
 | `/api/v1/roles/*` | 9 | RBAC roles, their permission sets, and which rows each reaches |
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
@@ -1400,6 +1401,13 @@ PATCH /api/v1/report-documents/{id}
 DELETE /api/v1/report-documents/{id}
 POST /api/v1/report-documents/{id}/duplicate
 POST /api/v1/report-documents/{id}/from-template
+```
+
+### `/reviews`
+
+```http
+GET /api/v1/reviews/{connectionId}/{table}/holds
+POST /api/v1/reviews/{connectionId}/{table}/{id}/delete
 ```
 
 ### `/roles`

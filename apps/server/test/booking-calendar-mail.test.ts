@@ -16,6 +16,7 @@ import type { ResolvedTable, SnapshotView } from '../src/crud/identifiers.js';
 import type { Row } from '../src/crud/mask.js';
 import { createWriteService, type WriteContext } from '../src/crud/write-service.js';
 import { emailSecretKey } from '../src/email/config.js';
+import { STOP_LINK_UNREACHABLE_SENTENCE } from '../src/email/marketing.js';
 import { emailEnvelopeKey, EMAIL_SEND_JOB_KIND } from '../src/email/send.js';
 import type { EmailTransport, OutboundEmail } from '../src/email/types.js';
 import { registerEmailSendHandler } from '../src/jobs/email-send.js';
@@ -396,6 +397,22 @@ describe.each(LEGS)('a booking as a calendar entry — %s', (dialect, available)
       expect(mail!.headers?.['List-Unsubscribe']).toBe(`<${url}>`);
       expect(mail!.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
       expect(mail!.calendar).toBeUndefined();
+    });
+
+    it.skipIf(!available)('is never left out: with the mail door shut the mail is not sent, and the outbox says why', async () => {
+      await send();
+      const visit = await book();
+      await send();
+      // An address that is not https: nobody could open the stop link, so the mail would carry no way to say no.
+      await settingsRepo(meta).set('system.publicOrigin', 'http://admin.lumen.example' as never);
+      try {
+        await update('visits', visit['id'], { state: 'done' });
+        expect(await send()).toEqual([]);
+        const [message] = await h.rows(`SELECT status, error FROM ${h.real('messages')} WHERE visit_id = ${String(visit['id'])} AND kind = 'review-ask'`);
+        expect(message).toMatchObject({ status: 'skipped', error: STOP_LINK_UNREACHABLE_SENTENCE });
+      } finally {
+        await settingsRepo(meta).set('system.publicOrigin', 'https://admin.lumen.example' as never);
+      }
     });
 
     it.skipIf(!available)('a mail with no purpose has neither', async () => {

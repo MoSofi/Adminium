@@ -276,22 +276,20 @@ describe('add-on-download', () => {
     });
   });
 
-  it('accepts a server exactly at the minimum, and an rc of it', async () => {
-    // `compareSemver` reads the numeric triple and ignores the prerelease
-    // tail. An rc is built from the release it is a candidate for and carries
-    // the same host support; treating it as older would block every add-on
-    // release against the very builds that exist to test them.
+  it('accepts a server exactly at the minimum, a later one, and a later rc', async () => {
+    // A candidate orders below its release and candidates by number: an rc
+    // floor holds between rcs, and a later release's rc meets an earlier one.
     await store.writeCatalogCache(
-      { ...CATALOG, addOns: [{ ...ENTRY, minAdminiumVersion: '0.3.0' }] },
+      { ...CATALOG, addOns: [{ ...ENTRY, minAdminiumVersion: '0.3.0-rc.2' }] },
       1_700_000_000_000,
     );
-    for (const serverVersion of ['0.3.0', '0.3.0-rc.0', '0.4.1']) {
+    for (const serverVersion of ['0.3.0-rc.2', '0.3.0-rc.10', '0.3.0', '0.4.1', '0.4.0-rc.0']) {
       await store.removeVersion('design-studio', '1.0.0').catch(() => {});
       await expect(
         registryWith(stubCatalog(), serverVersion)
           .get(ADD_ON_DOWNLOAD_KIND)!
           .run({ key: 'design-studio', version: '1.0.0' }, context()),
-        `expected ${serverVersion} to meet a 0.3.0 minimum`,
+        `expected ${serverVersion} to meet a 0.3.0-rc.2 minimum`,
       ).resolves.toMatchObject({ key: 'design-studio' });
     }
   });

@@ -69,6 +69,30 @@ export async function reviewWordOf(meta: MetaDb, view: SnapshotView, appKey: str
   return { app: appKey, word, tableRef: own.ref, table, refOf };
 }
 
+/** Every review word an app's tables carry here, with its tables as this database has them: one read of the app. */
+export async function reviewWordsOf(meta: MetaDb, view: SnapshotView, appKey: string): Promise<Omit<HostReview, 'keeper'>[]> {
+  const connectionId = view.connectionId;
+  const records = (await appTablesRepo(meta).forConnection(connectionId)).filter((record) => record.appKey === appKey);
+  if (records.length === 0) return [];
+  const resolve = (real: string): ResolvedTable | null => {
+    try {
+      return view.table(real);
+    } catch {
+      return view.linkTable(real);
+    }
+  };
+  const entry = (await manifestsRepo(meta, NO_SECRETS).list('app')).find((one) => one.row.manifestKey === appKey && (one.row.connectionId === connectionId || one.row.connectionId === null) && (one.row.status === 'installed' || one.row.status === 'disabled'));
+  if (entry === undefined) return [];
+  const read = validateManifest(entry.document);
+  if (!read.ok || isAddOnManifest(read.manifest)) return [];
+  const table = (ref: string): ResolvedTable | null => {
+    const record = records.find((one) => one.ref === ref);
+    return record === undefined ? null : resolve(realTableOf(record));
+  };
+  const refOf = (of: ResolvedTable): string => records.find((record) => resolve(realTableOf(record))?.id === of.id)?.ref ?? of.name;
+  return (read.manifest.requiredSchema?.tables ?? []).flatMap((one) => (one.review === undefined || !records.some((record) => record.ref === one.ref) ? [] : [{ app: appKey, word: one.review, tableRef: one.ref, table, refOf }]));
+}
+
 /** The review word of one table of an app, or null when the table carries none. */
 export async function hostReviewOf(meta: MetaDb, installs: AddOnInstalls, view: SnapshotView, appKey: string, tableId: string): Promise<HostReview | null> {
   const host = await reviewWordOf(meta, view, appKey, tableId);

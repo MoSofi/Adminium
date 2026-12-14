@@ -126,6 +126,8 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       // Filling missing words with AI, beside `llm.run` for the reason `assistant.use` is: an Admin already administers
       // the connection that pays for it.
       'translations.ai',
+      // Deleting a customer's review, which has no undo: for the people who run the install, never a moderator.
+      'reviews.delete',
     ],
   },
   {

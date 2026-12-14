@@ -42,7 +42,7 @@ describe('publish as template', () => {
       key: 'template-rosa-flowers',
       categories: ['template'],
       description: { key: 'description', fallback: 'Flowers.' },
-      compatibility: { minAdminiumVersion: '0.3.95' },
+      compatibility: { minAdminiumVersion: '0.3.95-rc.1' },
       addOn: { template: { app: 'app', site: 'site', pictures: 'assets/pictures' } },
     });
   });

@@ -46,6 +46,13 @@ export const SMS_WORDS_FLOOR = '0.3.76';
  */
 export const CONSENT_CONFIRM_FLOOR = '0.3.83';
 
+/**
+ * The first Adminium that reads the words of moderated reviews: how a review goes out (`review.publish`), whether
+ * a row's person was signed in when it was made (`stamp.set.proved`), and a form field's help in each language
+ * and its condition. The release round sets the real version here, in this one edit.
+ */
+export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.5';
+
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
   'pages',
@@ -382,6 +389,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.review',
   // Whether a reviewed row's person proved who they are: a row's own link reviews only a proved one.
   'table.review.proved',
+  // How a review goes out (checked first, at once with the filter, at once), the site's switch, and a person's own yes.
+  'table.review.publish',
+  // Whether a row's person was the one signed in when it was made: what `proved` reads.
+  'stamp.proved',
   // A booking's clean-up time, the times a person is away, how "anyone" is given a person, whose hours cap whose, and who the window holds.
   'table.booking.buffer',
   'table.booking.busy',
@@ -413,6 +424,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'sampleData.pdfAssets',
   // A form's reference picker narrowed by another field of the same form (an order line among the chosen order's).
   'form.referenceScope',
+  // A form field's help in each language, and a field shown only while another holds a value.
+  'form.helpByLocale',
+  'form.showWhen',
   // A stamp that never moves its date earlier than the one the column holds.
   'stamp.notEarlier',
   // Other states a new row may be made in (an order made already waiting for its payment).
@@ -804,6 +818,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'sampleData.pdfAssets': '0.4.0',
   // A release before drops the key at install, and the picker offers every row.
   'form.referenceScope': '0.3.53',
+  'form.helpByLocale': REVIEW_MODERATION_FLOOR,
+  'form.showWhen': REVIEW_MODERATION_FLOOR,
   // A release before refuses the key.
   'stamp.notEarlier': '0.3.53',
   // A release before refuses the key (and a new row made outside `initial`), or the value list.
@@ -846,6 +862,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'automations.words': '0.3.68',
   'table.review': '0.3.68',
   'table.review.proved': '0.3.70',
+  'table.review.publish': REVIEW_MODERATION_FLOOR,
+  'stamp.proved': REVIEW_MODERATION_FLOOR,
   'table.booking.buffer': '0.3.71',
   'recordTab.presence': '0.3.71',
   'table.booking.busy': '0.3.71',
@@ -1139,6 +1157,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
     if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });
     if (isDoc(table['review']) && table['review']['proved'] !== undefined) out.push({ word: 'table.review.proved', path: `${at}.review.proved` });
+    if (isDoc(table['review']) && table['review']['publish'] !== undefined) out.push({ word: 'table.review.publish', path: `${at}.review.publish` });
     if (isDoc(table['booking'])) {
       const booking = table['booking'];
       for (const [name, word] of [['buffer', 'table.booking.buffer'], ['busy', 'table.booking.busy'], ['anyone', 'table.booking.anyone'], ['windowFor', 'table.booking.windowFor'], ['sync', 'table.booking.sync'], ['placedFrom', 'table.booking.placedFrom']] as const) {
@@ -1252,6 +1271,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(rules['stamp']) && isDoc(rules['stamp']['set']) && rules['stamp']['set']['addWorkingDays'] !== undefined) {
         out.push({ word: 'stamp.addWorkingDays', path: `${here}.stamp.set.addWorkingDays` });
       }
+      if (isDoc(rules['stamp']) && isDoc(rules['stamp']['set']) && rules['stamp']['set']['proved'] !== undefined) out.push({ word: 'stamp.proved', path: `${here}.stamp.set.proved` });
       if (rules['formula'] !== undefined && roundsUpOrDown(rules['formula'])) out.push({ word: 'formula.ceilFloor', path: `${here}.formula` });
       if (rules['stamp'] !== undefined && rules['requiredWhen'] !== undefined) out.push({ word: 'requiredWhen.stamp', path: `${here}.requiredWhen` });
     });
@@ -1360,6 +1380,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(field) && isDoc(field['reference']) && field['reference']['scope'] !== undefined) {
           out.push({ word: 'form.referenceScope', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.reference.scope` });
         }
+        if (isDoc(field) && isDoc(field['help'])) out.push({ word: 'form.helpByLocale', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.help` });
+        if (isDoc(field) && field['showWhen'] !== undefined) out.push({ word: 'form.showWhen', path: `${here}.form.sections.${String(si)}.fields.${String(fi)}.showWhen` });
       });
     });
     const board = isDoc(config['board']) ? config['board'] : {};

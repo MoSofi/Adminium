@@ -2489,6 +2489,7 @@
         "rollupLatestRow": "并把该行的键存入 {row}",
         "stampToday": "当天日期",
         "stampClaim": "已登录者的 {column}",
+        "stampProved": "{column} 是否为已登录并已验证的本人",
         "stampAddDays": "{date} 加 {days} 天",
         "stampAddDaysColumn": "{date} 加上 {column} 给出的天数",
         "stampAddWorkingDays": "{from} 加上 {days} 个工作日",

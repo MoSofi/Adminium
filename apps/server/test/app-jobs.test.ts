@@ -242,6 +242,19 @@ describe('app-download', () => {
     expect(asked).toEqual([{ key: 'clinic', version: '0.1.2', signal: ctx.signal }]);
   });
 
+  it('holds an rc floor between candidates: an older rc needs a newer Adminium, a later one or the release meets it', async () => {
+    await store.writeCatalogCache({ ...CATALOG, apps: [{ ...ENTRY, minAdminiumVersion: '0.4.0-rc.5' }] }, 1_700_000_000_000);
+    for (const older of ['0.4.0-rc.0', '0.4.0-rc.4', '0.3.99']) {
+      const failure = download(registryWith(stubCatalog(), older));
+      await expect(failure, older).rejects.toMatchObject({ reason: 'REQUIRES_NEWER_ADMINIUM' });
+      await expect(failure, older).rejects.toThrow(new RegExp(`needs Adminium 0\\.4\\.0-rc\\.5 or later; this server is ${older.replace(/\./g, '\\.')}`));
+    }
+    for (const newer of ['0.4.0-rc.5', '0.4.0-rc.12', '0.4.0']) {
+      await store.removeVersion('clinic', '0.1.2').catch(() => {});
+      await expect(download(registryWith(stubCatalog(), newer)), newer).resolves.toMatchObject({ key: 'clinic', version: '0.1.2' });
+    }
+  });
+
   it('refuses a release above this server, before fetching a byte', async () => {
     const fetchTarball = vi.fn();
     const registry = registryWith(stubCatalog({ fetchTarball: fetchTarball as never }), '0.2.7');

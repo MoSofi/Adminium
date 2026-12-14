@@ -49,6 +49,7 @@ What a stamp writes:
 | `{ "hashOf": { "columns", "children"?, "linked"? } }` | A fingerprint: SHA-256 over the named columns, child rows and linked rows, in a canonical form anyone can recompute. | `text` of at least 64 characters |
 | `{ "addMinutes": { "minutes" or "hours", "notAfter"? } }` | The moment so many minutes or hours from now: a hold for ten minutes, an offer open for a day. The amount is a number or a whole-number setting. `notAfter` is a [moment](https://docs.adminium.dev/reference/manifest/#moments) it never passes (an offer ends at the doors at the latest); a missing moment caps nothing. | `timestamptz` |
 | `{ "deadline": { "days", "time", "notAfter"? } }` | `days` after today on the venue's calendar, at `time` (`"HH:MM"` or a text setting), but never later than `notAfter`: a transfer due in five days at 18:00, or three days before the show. | `timestamptz` |
+| `{ "proved": column }` | Whether the person the row names was proved: yes when a signed-in customer's own write names themselves through `column` (their own row, by the entry's claim), and when staff make the write; no for a guest's typed address, an automation or an empty `column`. A brought file stamps nothing. `column` is a link of the table to the people's table. Needs Adminium 0.4.0-rc.5. | `bool` |
 | `{ "moment": <moment> }` | A [moment](https://docs.adminium.dev/reference/manifest/#moments) of the row or a linked row, worked out whenever the stamp fires: a stay's cancel-by, from its arrival. Read from other columns, never its own. A moment that cannot be found writes nothing. | `timestamptz` |
 | `{ "addWorkingDays": { "from", "days", "map"?, "weekdays", "cutoff"?, "closures"? } }` | A date so many working days after a moment, on the venue's calendar: a print job's ready-by. See [Working days](https://docs.adminium.dev/reference/manifest/#working-days). | `date` |
 
@@ -65,11 +66,3 @@ its own children.
                           "map": { "net7": 7, "net14": 14, "net30": 30, "on-receipt": 0 } } },
     "on": { "column": "status", "values": ["sent"] } } } }
 ```
-
-A change is judged against the stored row, so sending a status the row already holds stamps
-nothing again. A create that already holds one of the values (a walk-in written as checked in)
-is stamped too. A stamp wins over a value the writer sent. Between its moments a stamped column
-is Adminium's, and a value a writer sends there is dropped, with two exceptions for staff: an
-`addDays` date (the desk may still move a due date) and a `byOrigin` column with no `staff`
-value. A `byOrigin` value that is itself `now`, `today`, `user-name` or `user-id` writes what that
-stamp would.

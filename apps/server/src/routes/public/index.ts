@@ -88,6 +88,7 @@ import { cardInputs, CODE_HEADER, GuessesSpent, guessRung, treeRung, writeRung, 
 import { collectFilterColumns, compileFilter, parseWhereParam, type RecordFilter } from '../../crud/filters.js';
 import { shopperAsks, throughCondition } from '../../public-api/shopper.js';
 import { hostReviewOf } from '../../reviews/host.js';
+import { reviewsReadable, takeModeration } from '../../reviews/publish.js';
 import { forgetReviews } from '../../reviews/erase.js';
 import { followPath, lostToAnother, reviewOpen, reviewProved, shownNameFor, takeReview } from '../../reviews/take.js';
 import { personOfLink, readReviewToken } from '../../reviews/link.js';
@@ -399,8 +400,12 @@ export interface PublicRoutesDeps {
    * texts (`GET /public/texts/standing`). Absent, that read answers 404.
    */
   texts?: { consent: Pick<TextConsentService, 'standing' | 'stop'>; country: () => Promise<string | null>; ready: () => Promise<boolean> } | undefined;
-  /** What is installed, for a customer's review of a row (`reviews/`): the app's word and its keeping add-on. Absent: no review is taken. */
-  reviews?: { installs: () => Promise<AddOnInstalls> } | undefined;
+  /**
+   * What is installed, for a customer's review of a row (`reviews/`): the app's word and its keeping add-on. Absent: no review is taken.
+   * `installs` is asked before a review is taken or forgotten; `readInstalls` by the gate on every public read (a held answer of a second, so
+   * a read of a table that keeps no reviews costs no meta read). Absent `readInstalls`: `installs`.
+   */
+  reviews?: { installs: () => Promise<AddOnInstalls>; readInstalls?: (() => Promise<AddOnInstalls>) | undefined } | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -2171,6 +2176,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
     }
     const { db, dialect } = handle;
+    // A reviews add-on's reviews and totals, read through an app's key while that app's site shows no reviews: none.
+    if (action === 'read' && deps.reviews !== undefined && ok.key.managedBy !== null && !(await reviewsReadable(meta, await (deps.reviews.readInstalls ?? deps.reviews.installs)(), view, db, ok.key.managedBy, table.id))) {
+      fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+      return null;
+    }
     // Rows read only with the code that unlocks them: none without one, and a code that misses is a guess spent.
     const unlocked = resource.unlockBy === null || resource.unlockBy === undefined ? null : await unlockedOnly(request, reply, ok, resource, view, table, db);
     if (unlocked === false) return null;
@@ -7055,10 +7065,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         const reviews = found.view.linkTable(host.keeper.reviews);
         if (reviews === null) return fail(reply, 409, 'PUBLIC_SWITCHED_OFF', 'Reviews are not taken right now.');
+        // What the filter and the app's publish settings read; the business's own address and phone are let through.
+        const moderation = await takeModeration({ meta, db: found.db, connectionId: ok.key.connectionId, host, view: found.view, reviewed: found.table, pk, acceptLanguage: request.headers['accept-language'] });
         // The words: plain text, never an address; empty is none.
         const words = (value: string | null | undefined, max: number): string | null | false => {
           if (value === null || value === undefined || value.trim() === '') return null;
-          const judged = reviewText(value, max);
+          const judged = reviewText(value, max, moderation.own);
           return judged === null ? false : judged === '' ? null : judged;
         };
         const title = words(request.body.title, REVIEW_TITLE_MAX);
@@ -7087,6 +7099,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             forgottenStamp,
             sent: { stars: request.body.stars, title, body },
             now: new Date(now),
+            moderation,
           });
         } catch (error) {
           if (lostToAnother(error) || lostRace(error) || heldBusy(error)) return busy(reply);
@@ -7100,7 +7113,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await auditWrite(request, ok, 'public.review.created', { ref: request.params.ref }, entity);
         invalidateWidgetData(app, ok.key.connectionId, found.table.id);
         await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: taken.before, after: taken.after, origin: 'public' });
-        return reply.code(201).send({ data: { reviewedAt: taken.reviewedAt } });
+        return reply.code(201).send({ data: { reviewedAt: taken.reviewedAt, state: taken.state } });
       },
     );
 
@@ -7193,9 +7206,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const subject = `review-link:${createHash('sha256').update(request.body.token).digest('base64url')}`;
         if ((await challenges.sentSince(subject, now - REVIEW_TRIES_WINDOW_MS, REVIEW_PURPOSE)) >= REVIEW_TRIES) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
         await challenges.mark({ keyId: ok.key.keyId, ref: 'review-link', sessionId: null, subject, purpose: REVIEW_PURPOSE }, now);
+        const moderation = await takeModeration({ meta, db, connectionId: ok.key.connectionId, host, view, reviewed: table, pk, acceptLanguage: request.headers['accept-language'] });
         const words = (value: string | null | undefined, max: number): string | null | false => {
           if (value === null || value === undefined || value.trim() === '') return null;
-          const judged = reviewText(value, max);
+          const judged = reviewText(value, max, moderation.own);
           return judged === null ? false : judged === '' ? null : judged;
         };
         const title = words(request.body.title, REVIEW_TITLE_MAX);
@@ -7204,7 +7218,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (body === false) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', 'A review is plain words, with no web or e-mail address.', { column: 'body' });
         let taken: Awaited<ReturnType<typeof takeReview>>;
         try {
-          taken = await takeReview({ db, dialect, view, table, pk, app: host.app, word: host.word, tableRef: host.tableRef, refOf: host.refOf, reviews, sessionPerson: null, forgottenStamp, sent: { stars: request.body.stars, title, body }, now: new Date(now) });
+          taken = await takeReview({ db, dialect, view, table, pk, app: host.app, word: host.word, tableRef: host.tableRef, refOf: host.refOf, reviews, sessionPerson: null, forgottenStamp, sent: { stars: request.body.stars, title, body }, now: new Date(now), moderation });
         } catch (error) {
           if (lostToAnother(error) || lostRace(error) || heldBusy(error)) return busy(reply);
           throw error;
@@ -7216,7 +7230,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await auditWrite(request, ok, 'public.review.created', { ref: 'review-link' }, entity);
         invalidateWidgetData(app, ok.key.connectionId, table.id);
         await emitRecordEvent(app, { connectionId: ok.key.connectionId, table, action: 'update', entity, before: taken.before, after: taken.after, origin: 'public' });
-        return reply.code(201).send({ data: { reviewedAt: taken.reviewedAt } });
+        return reply.code(201).send({ data: { reviewedAt: taken.reviewedAt, state: taken.state } });
       },
     );
 

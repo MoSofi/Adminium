@@ -90,7 +90,8 @@
     "privacyRecords": "Voir ce qui est conservé et qui a ouvert quoi, et placer des gels de suppression",
     "analyticsView": "Voir les visiteurs et ce qui est compté",
     "translationsManage": "Modifier, importer et exporter les traductions",
-    "translationsAi": "Remplir les traductions avec l’IA"
+    "translationsAi": "Remplir les traductions avec l’IA",
+    "reviewsDelete": "Supprimer définitivement des avis"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",

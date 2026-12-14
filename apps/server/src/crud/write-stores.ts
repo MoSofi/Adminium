@@ -20,6 +20,7 @@ import { assertListedCanOpen } from './row-writes.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { paymentRowsOf } from './payment-rows.js';
 import { paymentInFlight } from '../payments/in-flight.js';
+import { assertPublishable } from '../reviews/publish.js';
 
 /**
  * One of an add-on's settings (or an app's own, under the app's key): the
@@ -52,8 +53,10 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'paymentInFlight'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'paymentInFlight' | 'reviewPublish'> {
   return {
+    // A review published by anyone: refused while its app's site shows no reviews, and for one taken private.
+    reviewPublish: (view, db, review) => assertPublishable(meta, view, db, review),
     // A move that waits for no payment on its way is refused while one is, whoever writes (`payments/in-flight.ts`).
     paymentInFlight: async (target, row) => {
       const key = target.table.primaryKey.length === 1 ? row[target.table.primaryKey[0]!] : undefined;

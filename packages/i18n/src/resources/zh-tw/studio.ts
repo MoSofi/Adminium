@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "並將該列的鍵存入 {row}",
         "stampToday": "當天日期",
         "stampClaim": "已登入者的 {column}",
+        "stampProved": "{column} 是否為已登入並已驗證的本人",
         "stampAddDays": "{date} 加 {days} 天",
         "stampAddDaysColumn": "{date} 加上 {column} 給出的天數",
         "stampAddWorkingDays": "{from} 加上 {days} 個工作日",

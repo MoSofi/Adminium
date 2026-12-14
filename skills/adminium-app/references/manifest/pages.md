@@ -63,6 +63,14 @@ a column of the page's table, `column` one of the target table. It narrows the c
 rule: a row saved another way keeps its value. Needs Adminium 0.3.53: a manifest that uses it
 must name 0.3.53 or later as its `minAdminiumVersion`, or its check refuses it.
 
+A form field's `help`, the line under it, may be given in each language: `"help": { "en-US": "As on
+the passport", "de-DE": "Wie im Pass" }` (1 to 16 language tags, 200 characters each). Each reader
+sees their own language, else the same language of another country, else `en-US`. A field may be
+shown only while another field of the form holds one of some values: `"showWhen": { "field":
+"delivery", "in": ["courier"] }` (1 to 20 values). The other field is one of the same form, and a
+field shown only sometimes is never `required`. Both need Adminium 0.4.0-rc.5; a plain-text `help`
+is read by every release.
+
 A form's chips field (`"control": "reference-chips"`) may name the table it picks from or the
 link table between the two (`"relation": "clinician_visit_types"`). A link table is one that
 holds the two foreign keys and nothing else to fill, with or without its own `id`. A field the
@@ -81,11 +89,3 @@ designed field the form cannot show says so in its place.
 | `end` | no | A `date` or `timestamptz` column: where a row that spans time ends. |
 | `title` | no | A column of the page's table, or `<fk column>.<column>`: a column of the table that foreign key points at (the patient's name). |
 | `category` | no | A column of the page's table: what the rows are coloured and filtered by. |
-
-The manifest is refused when a name is not a column of the right table and type. Without
-`calendar`, a table with a booking rule is plotted by the booking's `start`; any other table by
-the first date Adminium finds. On a page with a `form`, **Add event** and a click on an empty day
-open that form, with the day filled in.
-
-`config.board` says what the columns of a `page-board` are. It needs
-`"minAdminiumVersion": "0.3.28"`.

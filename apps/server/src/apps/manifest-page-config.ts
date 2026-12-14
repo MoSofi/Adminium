@@ -107,10 +107,16 @@ function ownFormIssues(manifest: Manifest, page: ManifestPage): string[] {
   if (table === undefined) return ['it has a form but no table of the app to write to'];
   const columns = new Set(table.columns.map((c) => c.ref));
   const out: string[] = [];
+  const onForm = new Set(form.sections.flatMap((section) => section.fields.flatMap((field) => ('column' in field ? [field.column] : []))));
   for (const section of form.sections) {
     if (section.aside !== undefined && !columns.has(section.aside)) out.push(`"${table.ref}" has no column "${section.aside}"`);
     for (const field of section.fields) {
       if ('column' in field && !columns.has(field.column)) out.push(`"${table.ref}" has no column "${field.column}"`);
+      // Shown only while another field of the form holds a value: that field is on the form, and this one is never required.
+      if ('column' in field && field.showWhen !== undefined) {
+        if (field.showWhen.field === field.column || !onForm.has(field.showWhen.field)) out.push(`"${field.column}" is shown by "${field.showWhen.field}", which is no other field of this form`);
+        if (field.required === true) out.push(`"${field.column}" is shown only sometimes, so it is never required`);
+      }
       // A picker narrowed by another field of the form names a column of this table.
       if ('column' in field && field.reference?.scope !== undefined && !columns.has(field.reference.scope.field)) {
         out.push(`"${table.ref}" has no column "${field.reference.scope.field}" to narrow "${field.column}" by`);

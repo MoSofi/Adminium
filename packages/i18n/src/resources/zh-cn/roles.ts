@@ -100,7 +100,8 @@ export default {
     "privacyRecords": "查看保留内容和打开记录,并设置删除保留",
     "analyticsView": "查看访客及统计内容",
     "translationsManage": "编辑、导入和导出翻译",
-    "translationsAi": "用 AI 填写翻译"
+    "translationsAi": "用 AI 填写翻译",
+    "reviewsDelete": "永久删除评价"
   },
   "rename": {
     "failed": "无法重命名该角色",

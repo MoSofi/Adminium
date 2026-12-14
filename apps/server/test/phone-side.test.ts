@@ -536,7 +536,8 @@ describe('giving an app a phone side later', () => {
   it('raises the oldest Adminium the app runs on to this one when it was lower', () => {
     plain('plain', '0.1.0');
     addPhoneSide({ root, key: 'plain', name: 'Plain', version: `${RELEASE}-rc.1` });
-    expect(readJson(manifest('plain'))['compatibility']).toEqual({ minAdminiumVersion: RELEASE });
+    // The candidate it was made on: an earlier candidate cannot read what this one wrote.
+    expect(readJson(manifest('plain'))['compatibility']).toEqual({ minAdminiumVersion: `${RELEASE}-rc.1` });
   });
 
   it('never lowers it', () => {

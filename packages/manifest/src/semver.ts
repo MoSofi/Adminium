@@ -3,26 +3,64 @@
  * Version ordering and the one range form a manifest writes.
  *
  * Deliberately small: no dependency, and pure so a browser can validate a
- * manifest. Everything compares the RELEASE TRIPLE only — a pre-release or
- * build tail is ignored — which is what the compatibility window and the
- * upgrade ordering have always done.
+ * manifest. A pre-release orders below its release, as semver orders one
+ * (`0.4.0-rc.2` < `0.4.0-rc.10` < `0.4.0`), so a floor of `0.4.0-rc.5` holds
+ * between candidates: rc.0 to rc.4 do not meet it. A build tail (`+…`) is
+ * ignored.
  */
 
+/** A version's release triple and its pre-release identifiers (none for a release). */
+function partsOf(v: string): { triple: [number, number, number]; pre: string[] } {
+  const [core = '', ...tail] = v.split('+')[0]!.split('-');
+  const [a = 0, b = 0, c = 0] = core.split('.').map((n) => Number.parseInt(n, 10));
+  const pre = tail.length === 0 ? [] : tail.join('-').split('.');
+  return { triple: [Number.isNaN(a) ? 0 : a, Number.isNaN(b) ? 0 : b, Number.isNaN(c) ? 0 : c], pre };
+}
+
+/** Two pre-release identifier lists, as semver orders them: numbers by value and below words, words by their characters, a shorter list first. */
+function comparePre(a: readonly string[], b: readonly string[]): number {
+  if (a.length === 0 || b.length === 0) return (a.length === 0 ? 1 : 0) - (b.length === 0 ? 1 : 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const xn = /^\d+$/.test(x);
+    const yn = /^\d+$/.test(y);
+    if (xn && yn) {
+      const d = Number(x) - Number(y);
+      if (d !== 0) return d;
+    } else if (xn !== yn) return xn ? -1 : 1;
+    else if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+/** The release triples alone, numerically: <0, 0, >0. */
+function compareTriples(a: string, b: string): number {
+  const [a1, a2, a3] = partsOf(a).triple;
+  const [b1, b2, b3] = partsOf(b).triple;
+  return a1 - b1 || a2 - b2 || a3 - b3;
+}
+
 /**
- * Numeric semver compare on the release triple (pre-release/build ignored —
- * enough for the compatibility-window and upgrade ordering checks). Returns
- * <0, 0, >0. Exported for the installer's upgrade rule.
+ * Semver precedence: the release triple numerically, then a pre-release
+ * below its release and candidates by their identifiers (`rc.2` < `rc.10`).
+ * A build tail is ignored. Returns <0, 0, >0. Exported for the installer's
+ * upgrade rule and every floor.
  */
 export function compareSemver(a: string, b: string): number {
-  const triple = (v: string): number[] =>
-    v
-      .split('+')[0]!
-      .split('-')[0]!
-      .split('.')
-      .map((n) => Number.parseInt(n, 10));
-  const [a1 = 0, a2 = 0, a3 = 0] = triple(a);
-  const [b1 = 0, b2 = 0, b3 = 0] = triple(b);
-  return a1 - b1 || a2 - b2 || a3 - b3;
+  return compareTriples(a, b) || Math.sign(comparePre(partsOf(a).pre, partsOf(b).pre));
+}
+
+/**
+ * The floor a thing made on a build writes: the build's own version, a
+ * candidate's tail kept and a build tail dropped. An app made on `0.4.0-rc.3`
+ * floors on `0.4.0-rc.3`, so the server that made it takes it, and so does
+ * the release; an earlier candidate does not.
+ */
+export function floorOf(version: string): string {
+  return version.replace(/\+.*$/, '');
 }
 
 const VERSION = String.raw`(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?`;
@@ -72,7 +110,8 @@ export function satisfiesSemverRange(version: string, range: string): boolean {
   if (sets === null) return false;
   return sets.some((set) =>
     set.every(({ op, version: bound }) => {
-      const order = compareSemver(version, bound);
+      // An upper bound that is a release keeps out its own candidates: `^0.3.0` (below 0.4.0) never takes 0.4.0-rc.1.
+      const order = op === '<' && partsOf(bound).pre.length === 0 ? compareTriples(version, bound) : compareSemver(version, bound);
       switch (op) {
         case '>=':
           return order >= 0;

@@ -465,6 +465,11 @@ const addWorkingDaysSchema = z
  *    client's first answer, kept when they edit it later);
  *  - `claim`: a column of the signed-in person's own row (their email, their
  *    name) on a public write; on a staff write, `staff` says what instead;
+ *  - `proved`: yes when the link it names (an order's `customer_id`) is the
+ *    person this write proved — on a public write, the verified session
+ *    whose grant is the entry's own claim; on a staff write, a signed-in
+ *    user naming them — and no otherwise (a guest's typed address, a rule,
+ *    an import); a bool column, which a review's `proved` then reads;
  *  - `addDays`: a date so many days after another (`due_on` = `issued_on` +
  *    the terms' days, `map` giving each term its days);
  *  - `addWorkingDays`: a date so many WORKING days after a moment on the
@@ -490,6 +495,7 @@ export const stampSetSchema = z.union([
   z.object({ byOrigin: z.object({ public: z.string().min(1), staff: z.string().min(1).optional() }).strict() }).strict(),
   z.object({ claim: refSchema, staff: z.enum(['user-name', 'user-id']).optional() }).strict(),
   z.object({ copy: refSchema }).strict(),
+  z.object({ proved: refSchema }).strict(),
   z
     .object({
       addDays: z
@@ -2988,6 +2994,11 @@ export function appReferenceIssues(
           if (source === undefined) out.push({ path: here('stamp', 'set', 'copy'), message: `"${table.ref}" has no column "${set.copy}"` });
           else if (source.ref === column.ref) out.push({ path: here('stamp', 'set', 'copy'), message: 'a stamp copies another column' });
           else if (source.type !== column.type) out.push({ path: here('stamp', 'set', 'copy'), message: `"${table.ref}.${set.copy}" is a ${source.type}, and "${column.ref}" a ${column.type}` });
+        } else if (typeof set === 'object' && 'proved' in set) {
+          if (column.type !== 'bool') out.push({ path: here('stamp', 'set'), message: 'whether the person was proved is a yes or no: a bool column' });
+          const link = index.column(table.ref, set.proved);
+          if (link === undefined) out.push({ path: here('stamp', 'set', 'proved'), message: `"${table.ref}" has no column "${set.proved}"` });
+          else if (link.type !== 'fk') out.push({ path: here('stamp', 'set', 'proved'), message: `"${table.ref}.${set.proved}" names the person: a link` });
         } else if (typeof set === 'object' && 'claim' in set) {
           if (column.type !== 'text') out.push({ path: here('stamp', 'set'), message: 'a stamp from the signed-in person needs a text column' });
           if (![...identityTables].some((identity) => has(identity, set.claim))) {

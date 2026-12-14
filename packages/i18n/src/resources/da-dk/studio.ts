@@ -2499,6 +2499,7 @@ export default {
         "rollupLatestRow": "og gemmer den rækkes nøgle i {row}",
         "stampToday": "datoen",
         "stampClaim": "den indloggede persons {column}",
+        "stampProved": "om {column} er en indlogget, bekræftet person",
         "stampAddDays": "{date} plus {days} dage",
         "stampAddDaysColumn": "{date} plus de dage, {column} angiver",
         "stampAddWorkingDays": "{from} plus {days} arbejdsdage",

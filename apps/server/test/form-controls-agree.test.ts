@@ -70,4 +70,18 @@ describe("a page form's controls", () => {
     expect(formIssues(manifest, page('order_id'))).toEqual([]);
     expect(formIssues(manifest, page('orderid'))).toEqual(['"lines" has no column "orderid" to narrow "line_id" by']);
   });
+
+  it('shows a field only by another field of its form, and never requires one shown only sometimes', () => {
+    const manifest = {
+      kind: 'app',
+      requiredSchema: { tables: [{ ref: 'orders', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'channel', type: 'text', nullable: true }, { ref: 'told', type: 'bool', nullable: true }] }] },
+    } as unknown as Manifest;
+    const page = (told: Record<string, unknown>, channel = true) =>
+      ({ ref: 'shop-orders', template: 'page-crud', bindings: { rows: 'orders' }, config: { form: { v: 2, sections: [{ id: 'main', fields: [...(channel ? [{ column: 'channel' }] : []), { column: 'told', ...told }] }] } } }) as unknown as ManifestPage;
+    const desk = { field: 'channel', in: ['desk'] };
+    expect(formIssues(manifest, page({ showWhen: desk, help: { 'en-US': 'Read out', 'de-DE': 'Vorlesen' } }))).toEqual([]);
+    expect(formIssues(manifest, page({ showWhen: desk }, false))).toEqual(['"told" is shown by "channel", which is no other field of this form']);
+    expect(formIssues(manifest, page({ showWhen: { field: 'told', in: [true] } }))).toEqual(['"told" is shown by "told", which is no other field of this form']);
+    expect(formIssues(manifest, page({ showWhen: desk, required: true }))).toEqual(['"told" is shown only sometimes, so it is never required']);
+  });
 });

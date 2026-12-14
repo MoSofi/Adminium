@@ -19,11 +19,22 @@
  */
 import { FormField, Input, Select, Switch } from '@adminium/ui';
 
-import { t } from '../../../i18n/t.js';
+import { getI18nInstance, t } from '../../../i18n/t.js';
 import type { FormColumnFactReply } from '../../../api/pages.js';
-import type { CrudFormColumnField } from '@adminium/engine/config';
+import { helpFor, type CrudFormColumnField, type CrudFormHelp } from '@adminium/engine/config';
 
 import type { DesignerField } from './model.js';
+
+/**
+ * A help text as edited here: one text stays one text; help kept per language
+ * (an app's form) changes only the language the editor reads, the others kept.
+ */
+function helpEdited(help: CrudFormHelp | undefined, typed: string): CrudFormHelp {
+  if (help === undefined || typeof help === 'string') return typed;
+  const tag = getI18nInstance()?.language ?? 'en-US';
+  const own = tag in help ? tag : (Object.keys(help).find((key) => key.split('-')[0] === tag.split('-')[0]) ?? (help['en-US'] === undefined ? tag : 'en-US'));
+  return { ...help, [own]: typed };
+}
 
 /** The controls this column may legally be given, from the shared leaf. */
 export interface FieldSettingsProps {
@@ -89,8 +100,8 @@ export function FieldSettings({ field, fact, columns, legal, onOpenRules, onPatc
         </FormField>
         <FormField label={t('studio:pages.form.field.help', 'Help text')}>
           <Input
-            value={field.help ?? ''}
-            onChange={(event) => onPatch({ help: event.target.value } as Partial<DesignerField>)}
+            value={helpFor(field.help, getI18nInstance()?.language) ?? ''}
+            onChange={(event) => onPatch({ help: helpEdited(field.help, event.target.value) } as Partial<DesignerField>)}
           />
         </FormField>
         <FormField

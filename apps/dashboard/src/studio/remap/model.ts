@@ -80,6 +80,7 @@ export interface StampRule {
     | { byOrigin: { public: string; staff?: string } }
     | { copy: string }
     | { claim: string; staff?: 'user-name' | 'user-id' }
+    | { proved: string }
     | { addDays: { date: string; days: string | number; map?: Record<string, number> } }
     | { addWorkingDays: { from: string; days: string | number; map?: Record<string, number> } & Record<string, unknown> }
     | { hashOf: Record<string, unknown> };

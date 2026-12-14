@@ -18,8 +18,11 @@
  *  4. what it is about, and the person, are read along their links; with no
  *     thing, no person, a person who is not the session's, or one who asked
  *     to be forgotten, it is REFUSED;
- *  5. the review is inserted, waiting; the unique set (app, row) refuses a
- *     second one as DONE;
+ *  5. a row whose review was deleted is DONE for good; the filter reads the
+ *     words, and the app's settings say whether the review goes out now
+ *     (`reviews/publish.ts`); the review is inserted, published or waiting;
+ *     the unique set (app, row) refuses a second one as DONE; a published one
+ *     is added to the totals; why it waits is kept beside it (codes only);
  *  6. the row is stamped while its stamp is empty; none stamped is DONE.
  * Two sends at once: one inserts and stamps, the other meets the unique set
  * or the stamp, and is DONE. Nothing a refusal read is kept.
@@ -37,7 +40,9 @@ import { bindWriteValue } from '../crud/write-values.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { relatedTarget } from '../automations/related.js';
 import { yesNo } from '../automations/yes-no.js';
-import { keyOf, shownNameOf, shownNameOfFull } from './tables.js';
+import { copyKey, filterReview } from './filter.js';
+import { decidePublish, NO_PUBLISH, publishSettingsOf, type TakeModeration } from './publish.js';
+import { applyTotals, keyOf, shownNameOf, shownNameOfFull } from './tables.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -49,7 +54,7 @@ export interface ReviewSent {
 }
 
 export type TakeOutcome =
-  | { kind: 'taken'; reviewedAt: string; before: Row; after: Row }
+  | { kind: 'taken'; reviewedAt: string; before: Row; after: Row; state: 'published' | 'waiting' }
   | { kind: 'done' }
   | { kind: 'not-yet' }
   | { kind: 'refused' }
@@ -109,7 +114,14 @@ export interface TakeInput {
   forgottenStamp: string | null;
   sent: ReviewSent;
   now: Date;
+  /** How it goes out and what is kept beside it; absent, it waits and nothing is kept (as before the word had a `publish`). */
+  moderation?: TakeModeration | undefined;
 }
+
+/** The days a body is compared with others' for copying. */
+const COPY_DAYS = 30;
+/** The most other reviews a body is compared with. */
+const COPY_READ = 500;
 
 /** The review taken, or why not: see the header. */
 export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
@@ -144,7 +156,9 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
         const forgotten = person.row[input.forgottenStamp];
         if (forgotten !== null && forgotten !== undefined && forgotten !== '') throw new Stop({ kind: 'refused' });
       }
-      const shown = 'full' in word.shownName ? shownNameOfFull(person.row[word.shownName.full]) : shownNameOf(person.row[word.shownName.first], word.shownName.last === undefined ? '' : person.row[word.shownName.last]);
+      const named = 'full' in word.shownName ? shownNameOfFull(person.row[word.shownName.full]) : shownNameOf(person.row[word.shownName.first], word.shownName.last === undefined ? '' : person.row[word.shownName.last]);
+      // Shown by name only when the person chose it (a patient is "A patient" otherwise): empty is the page's fallback word.
+      const shown = (await showsName(trx, view, table, row, word)) ? named : '';
 
       const at = now.toISOString();
       const column = (name: string) => reviews.columns.get(name);
@@ -171,18 +185,47 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
         person_table: input.refOf(person.table),
         person_key: personKey,
       };
+      // How it goes out: a row whose review was deleted takes none; the filter's reasons and the settings, read now.
+      const moderation = input.moderation;
+      let state: 'published' | 'waiting' = 'waiting';
+      if (moderation !== undefined) {
+        if (await moderation.wasDeleted()) throw new Stop({ kind: 'done' });
+        // A review already there (its row's stamp emptied since) keeps what is kept beside it.
+        const there = await trx.selectFrom(reviews.id).select('app' as never).where('app' as never, '=', input.app as never).where('subject_table' as never, '=', input.tableRef as never).where('subject_key' as never, '=', subjectKey as never).executeTakeFirst();
+        if (there !== undefined) throw new Stop({ kind: 'done' });
+        const since = new Date(now.getTime() - COPY_DAYS * 86_400_000).toISOString();
+        const submitted = column('submitted_at');
+        const others = (await trx
+          .selectFrom(reviews.id)
+          .select(['body', 'person_table', 'person_key'] as never)
+          .where('app' as never, '=', input.app as never)
+          .where('submitted_at' as never, '>=', (submitted === undefined ? since : bindWriteValue(submitted, since, dialect)) as never)
+          .orderBy('submitted_at' as never, 'desc')
+          .limit(COPY_READ)
+          .execute()) as Row[];
+        const copyKeys = new Set(others.filter((other) => !(textOf(other['person_table']) === values['person_table'] && textOf(other['person_key']) === personKey)).flatMap((other) => copyKey(typeof other['body'] === 'string' ? other['body'] : null) ?? []));
+        const reasons = filterReview({ title: sent.title, body: sent.body, shownName: shown, locale: moderation.locale, own: moderation.own, spared: [...moderation.spared, textOf(name?.value), named], othersCopyKeys: copyKeys });
+        const settings = word.publish === undefined ? NO_PUBLISH : await publishSettingsOf(trx, moderation.table, word.publish);
+        const may = word.publish?.mayPublish === undefined ? true : yesNo((await followPath(trx, view, table, row, word.publish.mayPublish, 'column'))?.value) === true;
+        const decision = decidePublish(settings, reasons, may);
+        state = decision.state;
+        values['state'] = state;
+        await moderation.keepHold({ reasons, private: decision.private, mode: settings.mode, held: decision.held });
+      }
       try {
         await trx.insertInto(reviews.id).values(values as never).execute();
       } catch (error) {
         if (isUniqueViolation(error)) throw new Stop({ kind: 'done' });
         throw error;
       }
+      // Published at once: in the totals in the same transaction.
+      if (state === 'published' && moderation?.totals !== null && moderation?.totals !== undefined) await applyTotals(trx, dialect, moderation.totals, null, values);
       let stampIt = trx.updateTable(table.id).set({ [word.stamp]: bindWriteValue(stamp, at, dialect) } as never);
       for (const [key, value] of Object.entries(pk)) stampIt = stampIt.where(trx.dynamic.ref(key), '=', value as never);
       const result = await stampIt.where(trx.dynamic.ref(word.stamp), 'is', null).executeTakeFirst();
       if (Number(result.numUpdatedRows ?? 0) === 0) throw new Stop({ kind: 'done' });
       const after = ((await fetchByPk(trx, table, pk)) ?? { ...row, [word.stamp]: at }) as Row;
-      return { kind: 'taken' as const, reviewedAt: at, before: row, after };
+      return { kind: 'taken' as const, reviewedAt: at, before: row, after, state };
     });
   } catch (error) {
     if (error instanceof Stop) return error.outcome;
@@ -190,10 +233,19 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
   }
 }
 
-/** The name a review would show for this row's person, as `takeReview` would cut it; null when the row reaches nobody. */
+/** Whether the review shows its person's name: always, unless the word's `showAs` says the person chose otherwise. */
+async function showsName(db: Db, view: SnapshotView, table: ResolvedTable, row: Row, word: Review): Promise<boolean> {
+  const showAs = word.publish?.showAs;
+  if (showAs === undefined) return true;
+  const found = await followPath(db, view, table, row, showAs.path, 'column');
+  return found !== null && oneOf(found.value, showAs.name);
+}
+
+/** The name a review would show for this row's person, as `takeReview` would cut it (empty: the fallback word); null when the row reaches nobody. */
 export async function shownNameFor(db: Db, view: SnapshotView, table: ResolvedTable, row: Row, word: Review): Promise<string | null> {
   const person = await followPath(db, view, table, row, word.person, 'row');
   if (person === null) return null;
+  if (!(await showsName(db, view, table, row, word))) return '';
   return 'full' in word.shownName ? shownNameOfFull(person.row[word.shownName.full]) : shownNameOf(person.row[word.shownName.first], word.shownName.last === undefined ? '' : person.row[word.shownName.last]);
 }
 

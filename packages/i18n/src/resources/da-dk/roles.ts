@@ -100,7 +100,8 @@ export default {
     "privacyRecords": "Se hvad der opbevares, og hvem der har åbnet hvad, og sæt sletteblokeringer",
     "analyticsView": "Se besøgende, og hvad der tælles",
     "translationsManage": "Redigere, importere og eksportere oversættelser",
-    "translationsAi": "Udfylde oversættelser med AI"
+    "translationsAi": "Udfylde oversættelser med AI",
+    "reviewsDelete": "Slette anmeldelser for altid"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",

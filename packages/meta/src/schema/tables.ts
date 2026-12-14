@@ -2475,6 +2475,37 @@ export interface AdminiumPrivacyExportsTable {
 }
 
 /** What a stranger's answer to a form is counted by (0073). */
+/** Wave 0185 — why the filter held a review or flagged it, as codes, and whether it was taken private. */
+export interface AdminiumReviewHoldsTable {
+  id: Id;
+  connectionId: Id;
+  app: string;
+  subjectTable: string;
+  subjectKey: string;
+  /** A comma list of codes; empty: nothing found. Never the words that matched. */
+  reasons: string;
+  /** `site-off` or `not-allowed`: never published. Null: it may be. */
+  private: string | null;
+  /** How reviews went out when it came: `check`, `hold` or `open`. */
+  mode: string;
+  /** Whether it was kept waiting for the filter's reasons. */
+  held: BoolColumn;
+  createdAt: Ts;
+}
+
+/** Wave 0185 — a review deleted: its reason, its stars, who and when; never its words or its name. */
+export interface AdminiumReviewDeletionsTable {
+  id: Id;
+  connectionId: Id;
+  app: string;
+  subjectTable: string;
+  subjectKey: string;
+  reason: string;
+  stars: number;
+  deletedBy: Id | null;
+  deletedAt: Ts;
+}
+
 export interface AdminiumFormMarksTable {
   id: Id;
   /** A keyed hash or an id: never an address in clear. */
@@ -3677,6 +3708,8 @@ export interface MetaDB {
   adminium_email_send_counters: AdminiumEmailSendCountersTable;
   adminium_privacy_exports: AdminiumPrivacyExportsTable;
   adminium_form_marks: AdminiumFormMarksTable;
+  adminium_review_holds: AdminiumReviewHoldsTable;
+  adminium_review_deletions: AdminiumReviewDeletionsTable;
   adminium_public_uploads: AdminiumPublicUploadsTable;
   adminium_app_saves: AdminiumAppSavesTable;
   adminium_app_after_install: AdminiumAppAfterInstallTable;
@@ -3913,4 +3946,6 @@ export const META_TABLE_NAMES = [
   'adminium_legal_imports',
   'adminium_outbox_day_counts',
   'adminium_landing_v1',
+  'adminium_review_holds',
+  'adminium_review_deletions',
 ] as const satisfies readonly (keyof MetaDB)[];

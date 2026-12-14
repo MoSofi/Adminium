@@ -2489,6 +2489,7 @@
         "rollupLatestRow": "ويحتفظ بمفتاح ذلك الصف في {row}",
         "stampToday": "التاريخ",
         "stampClaim": "{column} الخاص بالشخص المسجِّل دخوله",
+        "stampProved": "ما إذا كان {column} شخصًا مسجِّلًا دخوله ومُثبَت الهوية",
         "stampAddDays": "{date} مضافًا إليه {days} يومًا",
         "stampAddDaysColumn": "{date} مضافًا إليه الأيام التي يحددها {column}",
         "stampAddWorkingDays": "{from} مضافًا إليه {days} أيام عمل",

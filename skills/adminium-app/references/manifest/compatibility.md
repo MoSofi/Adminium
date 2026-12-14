@@ -23,8 +23,11 @@ outside the range is not offered the update, and an update or upload of it is re
 message telling the operator to uninstall the old version first. That is better than an update
 that fails half-way.
 
-Versions are compared on `major.minor.patch` only: a pre-release tag is ignored, so
-`"minAdminiumVersion": "0.3.0-rc.4"` is met by any `0.3.0` build.
+Versions are compared as semver orders them: a release candidate comes before its release, and
+`rc.5` before `rc.6`. So `"minAdminiumVersion": "0.4.0-rc.5"` is met by `0.4.0-rc.5`, `0.4.0-rc.6`
+and `0.4.0`, and refused by `0.4.0-rc.4` (from Adminium 0.4.0-rc.5; an older server ignores the
+tail and reads it as `0.4.0`). A range's upper bound that is a release (`<0.4.0`, `^0.3.0`) keeps
+out that release's candidates too.
 
 When a package starts using a field that an older Adminium does not know, raise
 `minAdminiumVersion` to the release that reads it. An older server then tells the operator to

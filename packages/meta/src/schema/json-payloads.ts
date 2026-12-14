@@ -344,6 +344,7 @@ export const SYSTEM_ACTION_KEYS = [
   // Filling missing words with AI, through the instance's default AI connection and up to the cap the admin sets.
   // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
   'translations.ai',
+  'reviews.delete',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
@@ -1457,6 +1458,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         z.object({ copy: ruleColumn }),
         /** A column of the signed-in person's own row; `staff` says what a staff write stamps instead. */
         z.object({ claim: ruleColumn, staff: z.enum(['user-name', 'user-id']).optional() }),
+        /** Yes when the link it names is the person this write proved (a verified session's own claim, a user naming them); no otherwise. */
+        z.object({ proved: ruleColumn }),
         /** A date so many days after another; `map` gives each value of a choice column its days. */
         z.object({
           addDays: z.object({

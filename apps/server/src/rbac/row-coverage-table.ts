@@ -862,6 +862,9 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/privacy/exports/:id': noRows('One of the person\'s own downloads: a meta row.'),
   'GET /api/v1/privacy/exports/:id/download': rows('own', 'The file is its requester\'s alone, and only while they hold the privacy action.'),
   'POST /api/v1/privacy/erase/preview': rows('system', 'A person\'s rows by their address, read whole under the privacy action, past every role\'s table and row limits, to count what an erasure takes; answers counts only.'),
+  // --- /reviews
+  'GET /api/v1/reviews/:connectionId/:table/holds': rows('visible', 'Why each review waits, by codes, for a review the reader reaches through the table\'s read and its row limits; any other id answers nothing.'),
+  'POST /api/v1/reviews/:connectionId/:table/:id/delete': rows('visible', 'Deletes a review the reader reaches for update through its row limits; one out of reach answers as not there.'),
   'GET /api/v1/privacy/records/classes': rows('system', 'What is kept and for how long, with how many rows each class holds and its oldest date: counts, never a row.'),
   'PUT /api/v1/privacy/records/server/:key': noRows('How long the server keeps its own two logs: a setting.'),
   'PUT /api/v1/privacy/records/classes/:app/:key': noRows('A record class\'s period, kept in the meta store.'),

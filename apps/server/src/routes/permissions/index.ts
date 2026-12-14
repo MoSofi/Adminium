@@ -132,6 +132,8 @@ const SYSTEM_PERMISSION_META: Record<
   // `operations` beside `llm.run` and `assistant.use`: a model doing work on request, through the default connection
   // and up to the per-run limit an admin sets for the role.
   'translations.ai': { label: 'Fill translations with AI', category: 'operations' },
+  // `data`: a customer's review taken off for good.
+  'reviews.delete': { label: 'Delete reviews for good', category: 'data' },
 };
 
 /** `users.manage` → `system:users:manage` (spells the dot as a colon). */

@@ -132,15 +132,61 @@ const referenceSchema = z.object({
   scope: z.object({ field: z.string().min(1), column: z.string().min(1) }).optional(),
 });
 
+/** One help text: a short line under the field. */
+const helpWords = z.string().trim().min(1).max(200);
+/**
+ * A field's help: one text, or one per language (`{ "en-US": …, "de-DE": … }`)
+ * so the line a reader sees is in their own. A reader whose language has none
+ * reads the same language's other country, then `en-US`, then the first given.
+ */
+const helpSchema = z.union([
+  helpWords,
+  z
+    .record(z.string().regex(/^[a-z]{2}-[A-Z]{2}$/), helpWords)
+    .refine((texts) => Object.keys(texts).length > 0 && Object.keys(texts).length <= 16, 'one to sixteen languages'),
+]);
+export type CrudFormHelp = z.infer<typeof helpSchema>;
+
+/** The help a reader in `locale` sees: their language's, else its other country's, else `en-US`'s, else the first. */
+export function helpFor(help: CrudFormHelp | undefined, locale: string | undefined): string | undefined {
+  if (help === undefined || typeof help === 'string') return help;
+  const tag = locale ?? 'en-US';
+  const language = tag.split('-')[0];
+  return help[tag] ?? Object.entries(help).find(([key]) => key.split('-')[0] === language)?.[1] ?? help['en-US'] ?? Object.values(help)[0];
+}
+
+/**
+ * When a field is shown: only while another column field of the same form
+ * holds one of `in` on screen (the tick "told about the review e-mail" only
+ * on an order made at the desk). Hidden, it keeps its value and is sent as
+ * it stands; a field shown only sometimes is never `required`.
+ */
+const showWhenSchema = z
+  .object({
+    field: z.string().min(1),
+    in: z.array(z.union([z.string(), z.number(), z.boolean()])).min(1).max(20),
+  })
+  .strict();
+export type CrudFormShowWhen = z.infer<typeof showWhenSchema>;
+
+/** Whether a value on screen is one of the condition's: a yes or no as the form holds it (`true`, `1`, `"true"`), a choice by its text. */
+export function shownWhen(condition: CrudFormShowWhen | undefined, values: Readonly<Record<string, unknown>>): boolean {
+  if (condition === undefined) return true;
+  const value = values[condition.field];
+  const yesNo = (raw: unknown): boolean | null => (raw === true || raw === 1 || raw === '1' || raw === 'true' ? true : raw === false || raw === 0 || raw === '0' || raw === 'false' ? false : null);
+  return condition.in.some((wanted) => (typeof wanted === 'boolean' ? yesNo(value ?? false) === wanted : value !== undefined && value !== null && String(value) === String(wanted)));
+}
+
 const columnFieldSchema = z.object({
   column: z.string().min(1),
   control: z.enum(FORM_CONTROLS).optional(),
   label: shortText.optional(),
   placeholder: shortText.optional(),
-  help: z.string().trim().min(1).max(200).optional(),
+  help: helpSchema.optional(),
   span: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   required: z.literal(true).optional(),
   hidden: z.literal(true).optional(),
+  showWhen: showWhenSchema.optional(),
   initial: initialSchema.optional(),
   reference: referenceSchema.optional(),
   prefix: z.string().max(8).optional(),
@@ -180,6 +226,15 @@ const columnFieldSchema = z.object({
     .optional(),
 });
 export type CrudFormColumnField = z.infer<typeof columnFieldSchema>;
+/** A column field as one reader sees it: its help in their language. */
+export type ReaderColumnField = Omit<CrudFormColumnField, 'help'> & { help?: string };
+
+/** The field with its help in the reader's language (see {@link helpFor}). */
+export function fieldForReader(field: CrudFormColumnField, locale: string | undefined): ReaderColumnField {
+  const { help, ...rest } = field;
+  const text = helpFor(help, locale);
+  return text === undefined ? rest : { ...rest, help: text };
+}
 
 /** One column of the line-items table, as the repeater draws it. */
 const childColumnSchema = z.object({
@@ -224,7 +279,7 @@ const relationFieldSchema = z.object({
   relation: z.string().min(1),
   control: z.enum(['reference-chips', 'check-rows', 'child-rows']).optional(),
   label: shortText.optional(),
-  help: z.string().trim().min(1).max(200).optional(),
+  help: helpSchema.optional(),
   span: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   reference: referenceSchema.optional(),
   /** `child-rows` only: which of the child table's columns the repeater edits. */

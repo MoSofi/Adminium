@@ -246,6 +246,9 @@ export const ID_PREFIXES = {
   lv1: 'adminium_landing_v1',
   // wave 0167 — one change Milo made on a board, so it can be undone.
   bch: 'adminium_board_changes',
+  // wave 0185 — why a review was held or taken private, and a review deleted.
+  rvh: 'adminium_review_holds',
+  rvd: 'adminium_review_deletions',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

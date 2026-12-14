@@ -136,6 +136,9 @@ export const PERMISSIONS = {
   // Filling a language's missing words with AI, through the default connection and up to the per-run limit an admin
   // sets for the role. Choosing the connection or the model is `llmRun` besides.
   translationsAi: 'system:translations:ai',
+  // Deleting a customer's review for good, with a reason: no undo, so the Super Admin and Admin alone unless granted.
+  // Publishing, hiding and replying stay the reviews table's own update.
+  reviewsDelete: 'system:reviews:delete',
 } as const;
 
 /**

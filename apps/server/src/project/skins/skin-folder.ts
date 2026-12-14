@@ -12,6 +12,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { floorOf } from '@adminium/manifest';
 import { siteFromV1 } from '@adminium/site';
 import { contractProblems, fitProblem, KIT_1_3, validatePage, type SkinContract } from '@adminium/skin-kit';
 import type { SkinFiles as ReviewPackage } from '@adminium/skin-kit/testing';
@@ -91,7 +92,7 @@ export function localSkinManifest(folder: SkinFolder): Record<string, unknown> {
     license: 'MIT',
     description: { key: 'description', fallback: `A look for ${folder.of.app}.` },
     categories: ['skin'],
-    compatibility: { minAdminiumVersion: APP_VERSION.replace(/-.*$/, '') },
+    compatibility: { minAdminiumVersion: floorOf(APP_VERSION) },
     addOn: { attaches: [{ app: folder.of.app }], connect: { kind: 'none' }, skin: { of: folder.of, data: 'skin.json', assets: [...folder.files.keys()].sort() } },
   };
 }

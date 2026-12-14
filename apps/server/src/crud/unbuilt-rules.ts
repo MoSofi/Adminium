@@ -447,6 +447,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'config.columns',
   // A form's reference picker narrowed by another field: kept in the form at install, read by the picker (widgets reference.tsx).
   'form.referenceScope',
+  // A form field's help in the reader's language, and a field shown only while another holds a value (page-config/crud-form.ts).
+  'form.helpByLocale',
+  'form.showWhen',
   // A stamp that keeps the later of the date it gives and the one held (crud/decide.ts `notEarlier`).
   'stamp.notEarlier',
   // Where a self-made app was saved: stored with its manifest, read by nothing that runs.
@@ -575,6 +578,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.review',
   // Who proved who they are on a reviewed row: a row's own link reviews only a proved one (routes/public review, reviews/take.ts).
   'table.review.proved',
+  // How a review goes out, the site's switch over the public read and Publish, a person's own yes and the name shown
+  // (reviews/publish.ts, reviews/take.ts, public-api/derive.ts); whether a row's person was signed in (crud/decide.ts).
+  'table.review.publish',
+  'stamp.proved',
   // A booking's buffer, busy sources, "anyone" pick, capped hours and guests-only window (crud/booking-guard.ts).
   'table.booking.buffer',
   'table.booking.busy',

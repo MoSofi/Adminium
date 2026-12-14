@@ -167,7 +167,7 @@ import {
   type CopyMemo,
   type SequenceStore,
 } from './decided-columns.js';
-import type { ResolvedColumn, ResolvedTable } from './identifiers.js';
+import type { ResolvedColumn, ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
 import { defaultPlaces, type Places } from '../geo/places.js';
 import { areaValueOf, placeValueOf } from '../geo/values.js';
@@ -2085,6 +2085,12 @@ export interface WriteServiceOptions {
    */
   reviewTables?: ((connectionId: string, tableId: string, askedJustNow?: boolean) => Promise<{ kind: 'reviews' | 'totals'; tables: ReviewTables } | null>) | undefined;
   /**
+   * A review about to be published, by anyone, read on the write's own
+   * handle: throws while its app's site shows no reviews, and for a review
+   * taken private (`reviews/publish.ts`).
+   */
+  reviewPublish?: ((view: SnapshotView, db: Db, review: Row) => Promise<void>) | undefined;
+  /**
    * Whether a table is a payable's payments table, and which of its columns
    * name a payment taken online (`payments/payment-rows.ts`). A row that
    * carries the reference is the provider's record: no person, key, rule or
@@ -2300,6 +2306,7 @@ function decideContext(target: WriteTarget, context: WriteContext, now: Date, zo
     now,
     zone,
     claimed: context.claimed ?? null,
+    proved: context.adjust?.proved,
     relations: target.view?.model?.relations,
     rights: target.rights,
     stamps: context.stamps,
@@ -2472,6 +2479,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const result = await write(trx);
           const after = (await fetchByPk(trx, target.table, pk)) ?? null;
           hiddenHasReason(target.table.id, after);
+          if (opts.reviewPublish !== undefined && after?.['state'] === 'published' && before?.['state'] !== 'published') await opts.reviewPublish(target.view, trx, after);
           if (totals !== null) await applyTotals(trx, target.dialect, totals, before, after);
           return result;
         },

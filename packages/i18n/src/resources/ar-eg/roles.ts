@@ -100,7 +100,8 @@ export default {
     "privacyRecords": "عرض ما يُحتفظ به ومن فتح ماذا، ووضع حظر على الحذف",
     "analyticsView": "عرض الزوار وما يتم عدّه",
     "translationsManage": "تعديل الترجمات واستيرادها وتصديرها",
-    "translationsAi": "ملء الترجمات بالذكاء الاصطناعي"
+    "translationsAi": "ملء الترجمات بالذكاء الاصطناعي",
+    "reviewsDelete": "حذف التقييمات نهائيًا"
   },
   "rename": {
     "failed": "تعذّرت إعادة تسمية الدور",
