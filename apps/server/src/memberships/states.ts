@@ -144,11 +144,21 @@ export function isCurrent(
       if (membership.rule === null || membership.rule === 'lock' || membership.graceEndsAt === null) return false;
       return now < membership.graceEndsAt;
     case 'paused':
-    case 'cancelling':
       return through !== null && now < through;
+    case 'cancelling': {
+      // A trial with a card, cancelled: nothing paid, and the member keeps the trial to its end.
+      const end = through ?? membership.trialEndsAt;
+      return end !== null && now < end;
+    }
     default:
       return false;
   }
+}
+
+/** When an ending membership ends: the end of what was paid, or of the trial when nothing was; when it ended, once it has. */
+export function endsAtOf(membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd' | 'paidThrough' | 'trialEndsAt' | 'endedAt'>): number | null {
+  if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') return membership.paidThrough ?? membership.trialEndsAt;
+  return membership.endedAt;
 }
 
 /** The move a reading makes of the membership: only what changed, and the rule stored on entering or leaving past due. */

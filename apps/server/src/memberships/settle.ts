@@ -23,7 +23,8 @@
  *      (`money.ts`).
  *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
- *      Never into past due while a period's bank debit is still processing.
+ *      Never into past due while a period's bank debit is still processing,
+ *      and never into a pause booked for a later day before that day.
  *
  * A service that cannot be asked throws, so the job is tried again; the
  * events stay open until a run reads the service after them.
@@ -287,6 +288,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       let reading = readProviderState(state, paidThrough, now());
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
+      // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.
+      if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
         ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),

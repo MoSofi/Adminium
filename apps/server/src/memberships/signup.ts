@@ -55,6 +55,8 @@ export interface StartRequest {
   legal: { version: string | null; acceptedAt: number | null; earlyStart: boolean } | null;
   /** Live, or test inside a rehearsal: a test membership counts at the gate only in that session. */
   mode: PaymentMode;
+  /** The person rehearsing, for a test membership: its rows in the app are their sample rows. */
+  rehearsedBy?: string | null;
   /** The service memberships are paid through here, in that mode; null when none is on. */
   service: string | null;
   /** Where the service's page sends the member back: Adminium's own addresses, never the member's. */
@@ -115,7 +117,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
   const hash = trialHashOf(deps.secret, entry.members, input.email);
   const trialWanted = settings.trialsOn && plan.trialDays > 0 && input.way !== 'link';
   const trialOwed = trialWanted && !(await repo.hadTrial(input.connectionId, input.appKey, hash));
-  if (input.way === 'trial' && !trialOwed) return refused('TRIAL_USED', 'A free trial of this plan was had already.');
+  if (input.way === 'trial' && !trialOwed) return refused('TRIAL_USED', 'You have had a free trial here already.');
 
   // 3. The slot, before any service is asked.
   const at = now();
@@ -147,9 +149,9 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
   );
   if (!started.ok) {
     const holder = started.holder;
-    // The same sign-up, still open: its page once more.
+    // The same sign-up, still open: its page once more, asked for as it was the first time (its first charge and places as kept), so the service knows it.
     if (holder !== null && holder.status === 'pending' && holder.way === 'provider' && input.way === 'provider' && holder.provider === service && holder.mode === mode && holder.signupRef !== null && (holder.signupExpiresAt === null || holder.signupExpiresAt > at)) {
-      const again = await signupPage(deps, input, holder, trialEndsAt);
+      const again = await signupPage(deps, { ...input, quantity: holder.quantity }, holder, { kept: holder.trialEndsAt });
       if (again !== null) return { ok: true, next: 'page', membershipId: holder.id, url: again };
     }
     return refused('ALREADY_A_MEMBER', 'You hold this membership already.');
@@ -158,7 +160,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
 
   try {
     // 4. The member row.
-    const memberKey = await mirrorNewMember(deps, entry, membership, input.email);
+    const memberKey = await mirrorNewMember(deps, entry, membership, input.email, mode === 'test' ? (input.rehearsedBy ?? null) : null);
     membership = (await repo.move(membership.id, membership.version, { memberKey }, at)) ?? membership;
 
     // 5. By way.
@@ -177,7 +179,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       await repo.movePeriod(period.id, ['due'], { periodKey }, at);
       return { ok: true, next: 'pay', membershipId: membership.id, periodsTable: entry.periods.table, periodKey };
     }
-    const url = await signupPage(deps, input, membership, trialEndsAt);
+    const url = await signupPage(deps, input, membership, { trialEndsAt });
     if (url === null) throw new SignupAway();
     if (trialEndsAt !== null) await repo.noteTrial(input.connectionId, input.appKey, hash, at);
     return { ok: true, next: 'page', membershipId: membership.id, url };
@@ -199,19 +201,27 @@ class SignupAway extends Error {}
  * Joining from a no-card trial: a sign-up at the service whose first charge
  * is the trial's end (now, under two days away). The membership stays a
  * trial, current until it ends or the sign-up is paid; its settle binds it.
+ * Joining is a fresh choice: a cancel at the trial's end asked before is
+ * taken back.
  */
 export async function joinFromTrial(deps: SignupDeps, input: Omit<StartRequest, 'way' | 'quantity' | 'legal'>, membership: Membership): Promise<StartAnswer> {
   if (membership.way !== 'trial' || membership.status !== 'trialing' || input.service === null) return refused('WAY_OFF', 'This trial cannot be joined online now.');
   const request: StartRequest = { ...input, way: 'provider', quantity: membership.quantity, legal: null };
-  const url = await signupPage(deps, request, membership, membership.trialEndsAt);
+  const url = await signupPage(deps, request, membership, { trialEndsAt: membership.trialEndsAt });
   if (url === null) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
   const current = (await membershipsRepo(deps.meta).get(membership.id)) ?? membership;
-  if (current.way !== 'provider') await membershipsRepo(deps.meta).move(current.id, current.version, { way: 'provider', provider: input.service, trialWithCard: true }, (deps.now ?? Date.now)());
+  if (current.way !== 'provider') await membershipsRepo(deps.meta).move(current.id, current.version, { way: 'provider', provider: input.service, trialWithCard: true, cancelAtPeriodEnd: false }, (deps.now ?? Date.now)());
   return { ok: true, next: 'page', membershipId: membership.id, url };
 }
 
-/** The service's sign-up page for a membership: its customer, its price and its sign-up, each made once. Null when the service refuses. */
-async function signupPage(deps: SignupDeps, input: StartRequest, membership: Membership, trialEndsAt: number | null): Promise<string | null> {
+/**
+ * The service's sign-up page for a membership: its customer, its price and
+ * its sign-up, each made once. Null when the service refuses. The first
+ * charge is worked out from the trial's end (`trialEndsAt`), or is the one
+ * the open sign-up was made with (`kept`): the same sign-up asked for again
+ * must be asked for in the same words, or the service refuses it.
+ */
+async function signupPage(deps: SignupDeps, input: StartRequest, membership: Membership, charge: { trialEndsAt: number | null } | { kept: number | null }): Promise<string | null> {
   if (input.service === null) return null;
   const at = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
@@ -241,7 +251,7 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
     price = await repo.keepPrice(terms, made, at);
   }
   // A trial whose end is under two days away charges now: the service refuses a first charge closer than that.
-  const firstChargeAt = trialEndsAt !== null && trialEndsAt - at >= FIRST_CHARGE_MIN_LEAD_MS ? trialEndsAt : null;
+  const firstChargeAt = 'kept' in charge ? charge.kept : charge.trialEndsAt !== null && charge.trialEndsAt - at >= FIRST_CHARGE_MIN_LEAD_MS ? charge.trialEndsAt : null;
   const signup = await service.startSignup({
     priceRef: price.priceRef,
     quantity: input.quantity,

@@ -22,18 +22,22 @@
  * refund flow's own (`/payments/refunds`), by the period's payment. Every
  * change is a signed-in person's, never an API key's, and audited.
  *
- * Switching memberships on is refused while the operator has payments off;
- * switching off while live provider members pay is refused: the
- * screen offers ending every membership at its period's end first.
+ * Switching memberships on is refused while the operator has payments off,
+ * and before the rule for a failed renewal is chosen; switching on switches
+ * on the app's periods table for payments, so a period can be paid online.
+ * Switching off while live provider members pay is refused: the screen
+ * offers ending every membership at its period's end first.
  */
 import type { DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { keptPaymentsRepo, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, type Membership, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
+import { keptPaymentsRepo, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type Membership, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
+import { tableRulesFor } from '../../crud/column-rules.js';
+import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
@@ -202,6 +206,18 @@ const settingsBody = z
 
 const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
 
+/** A desk payment's way, as a refusal names it. */
+const WAY_WORDS: Record<'card' | 'cash' | 'bank-transfer', string> = { card: 'card', cash: 'cash', 'bank-transfer': 'bank transfer' };
+
+/** Whether a column takes a value: the values its database or its admin fixed, when it has any. */
+function columnTakes(found: { table: ResolvedTable; target: { view: SnapshotView } }, column: string, value: string): boolean {
+  if (!found.table.columns.has(column)) return true;
+  const check = tableRulesFor({ view: found.target.view, table: found.table })?.checks.find((one) => one.column === column);
+  if (check?.enumValues !== undefined && !check.enumValues.includes(value)) return false;
+  if (check?.options !== undefined && !check.options.includes(value)) return false;
+  return true;
+}
+
 export function viewOfMembership(one: Membership, at: number): z.infer<typeof memberView> {
   return {
     id: one.id,
@@ -333,10 +349,16 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const settings = (await repo.connectionsWithSettings()).length === 0 ? null : await settingsById(request.body.id);
       if (settings === null) throw new NotFoundError('No such member table.');
       const { change } = request.body;
-      if (change.enabled === true && !settings.enabled) refuseUnlessAllowed(deps.policy, 'paymentProviders', 'The operator has switched payments off for this installation, so memberships cannot be switched on.');
+      const switchingOn = change.enabled === true && !settings.enabled;
+      if (switchingOn) refuseUnlessAllowed(deps.policy, 'paymentProviders', 'The operator has switched payments off for this installation, so memberships cannot be switched on.');
+      // On means a renewal may fail: what happens then is chosen first.
+      if ((change.enabled ?? settings.enabled) && (change.failedRule ?? settings.failedRule) === null) {
+        throw new ValidationFailedError('Choose what happens when a renewal fails first.', { field: 'failedRule', reason: 'rule-empty' });
+      }
       if (change.enabled === false && settings.enabled) {
         const live = (await repo.ofTable(settings, { statuses: ['active', 'trialing', 'past_due', 'paused'], limit: 200 })).filter((one) => one.way === 'provider' && !one.cancelAtPeriodEnd);
-        if (live.length > 0) throw new ValidationFailedError(`${String(live.length)} members pay through a payment service. End every membership at the end of its period first.`, { reason: 'live-members', count: live.length });
+        const count = live.length;
+        if (count > 0) throw new ValidationFailedError(`${count === 1 ? '1 member pays' : `${String(count)} members pay`} through a payment service. End every membership at the end of its period first.`, { reason: 'live-members', count });
       }
       if (change.failedRule === 'provider' && settings.ways.includes('link') && (change.linkGraceDays ?? settings.linkGraceDays) === null) {
         throw new ValidationFailedError('Pay-link members have no payment service to give up: set their days of grace.', { field: 'linkGraceDays', reason: 'link-grace' });
@@ -344,8 +366,21 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const changed = await repo.changeSettings(settings.id, request.body.version, change as MembershipSettingsChange, person.id, now());
       if (changed === null) throw new ValidationFailedError('These settings changed meanwhile. Look again.', { reason: 'stale' });
       await deps.app.rbac.audit(request, { category: 'payments', action: 'payments.memberships.settings', changes: { before: settingsViewOf(settings), after: settingsViewOf(changed) } });
+      if (switchingOn) await periodsPayable(request, changed);
       return { data: settingsViewOf(changed) };
     });
+
+    /** Memberships switched on: the app's periods table switched on for payments too, as Payments → Apps does it, and audited the same. */
+    async function periodsPayable(request: FastifyRequest, settings: MembershipSettings): Promise<void> {
+      const entry = await entryOf(settings);
+      if (entry === null) return;
+      const profiles = payableProfilesRepo(meta);
+      const profile = await profiles.byTable(settings.connectionId, entry.periods.table);
+      // Only the app's own, and only one whose mapping still reads: the payables screen says why another is off.
+      if (profile === null || profile.enabled || profile.ownerApp !== settings.appKey || (profile.mapping === null && profile.shape === null)) return;
+      await profiles.update(profile.id, { enabled: true }, now());
+      await deps.app.rbac.audit(request, { category: 'payments', action: 'payments.payable.resumed', changes: { after: { id: profile.id, connectionId: profile.connectionId, tableId: profile.tableName, enabled: true } } });
+    }
 
     async function settingsById(settingsId: string): Promise<MembershipSettings | null> {
       for (const connectionId of await repo.connectionsWithSettings()) {
@@ -493,13 +528,31 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const at = now();
       let fresh = true;
       if (payable.recordInto.kind === 'table') {
-        try {
-          const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method: body.way, manual: true, note: body.reference, reference: `${HAND_REFERENCE_PREFIX}${body.key}`, paidAt: at, provider: null, approvalCode: null, cardLast4: null, actor, request });
-          if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
-        } catch (error) {
-          // The same key wrote it already: a retry after a lost answer.
-          if (!isUniqueViolation(error)) throw error;
-          fresh = false;
+        const into = payable.recordInto;
+        const found = ref.connectionId === null ? null : await deps.sources.table(ref.connectionId, into.tableName);
+        if (found === null) return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
+        // The way in the app's own words: as its payments mapping names it, else as it is where the column takes it, else as the mapping names any other way (`*`).
+        // One the column still cannot hold is refused before anything is written.
+        const words = into.method?.values ?? {};
+        const method = into.method === null ? body.way : (words[body.way] ?? (columnTakes(found, into.method.column, body.way) ? body.way : (words['*'] ?? body.way)));
+        if (into.method !== null && !columnTakes(found, into.method.column, method)) {
+          return { ok: false, code: 'NOT_NOW', message: `This app's payments cannot be marked as paid by ${WAY_WORDS[body.way]}. Choose another way.` };
+        }
+        // The reference staff typed goes in the reference column; with none, the request's own key does.
+        const typed = body.reference === null || body.reference.trim() === '' ? null : body.reference.trim();
+        const reference = typed ?? `${HAND_REFERENCE_PREFIX}${body.key}`;
+        // Written already (a retry after a lost answer): the period's payment with this reference.
+        if (await referenceOn(found, into, reference)) fresh = false;
+        else {
+          try {
+            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, actor, request });
+            if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
+          } catch (error) {
+            if (!isUniqueViolation(error)) throw error;
+            // Another request wrote this one meanwhile, or the reference is another payment's.
+            if (!(await referenceOn(found, into, reference))) return { ok: false, code: 'NOT_NOW', message: 'This reference is on another payment already. Type another one.' };
+            fresh = false;
+          }
         }
       } else {
         const kept = await keptPaymentsRepo(meta).insert(
@@ -510,6 +563,14 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       }
       if (fresh) await setPaidStatus(recordDeps, ref, payable, actor, request);
       return deskPaid(deps.actions, entry, membership, period.id);
+    }
+
+    /** Whether the period's payments table holds a payment of this period with this reference. */
+    async function referenceOn(found: NonNullable<Awaited<ReturnType<PayableSources['table']>>>, into: { reference: string; link: string; linkValue: unknown }, reference: string): Promise<boolean> {
+      if (!found.table.columns.has(into.reference) || !found.table.columns.has(into.link)) return false;
+      const db = found.target.db;
+      const row = await db.selectFrom(found.table.id as never).select(db.dynamic.ref(into.reference) as never).where(db.dynamic.ref(into.reference), '=', reference).where(db.dynamic.ref(into.link), '=', into.linkValue as never).limit(1).executeTakeFirst();
+      return row !== undefined;
     }
 
     app.post(

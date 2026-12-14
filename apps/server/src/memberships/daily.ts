@@ -13,7 +13,8 @@
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
  *   - every membership held at a payment service whose moment passed (a trial
- *     or a cancelling end, a grace end, a sign-up gone stale) is settled now:
+ *     or a cancelling end, a grace end, a booked pause's start, a sign-up gone
+ *     stale) is settled now:
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
@@ -71,6 +72,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
     if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'settle' : null;
     if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
+    // A pause booked from paid-through begins there, read from the service then.
+    if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
     // A price moved by staff: swapped at the service a few days before the renewal it starts at.
     const renewal = membership.renewsOn ?? membership.paidThrough;
     if (status === 'active' && membership.priceMoveFrom !== null && renewal !== null && renewal >= membership.priceMoveFrom - DAY_MS && renewal - PRICE_SWAP_LEAD_MS <= now) return 'price';

@@ -9,8 +9,10 @@
  *   - cancel: at the end of the paid period, or of the minimum term when that
  *     is later. A service that cannot end a subscription later (a wallet
  *     service) is ended by the daily job when the paid time runs out; the
- *     membership reads `cancelling` until then. A no-card trial or a pay-link
- *     membership simply ends when its time does.
+ *     membership reads `cancelling` until then. A paused subscription, or
+ *     one with a pause booked, is ended at the service at once (it bills
+ *     nothing more); its paid days, if any, still run. A no-card trial or a
+ *     pay-link membership simply ends when its time does.
  *   - undo the cancel, while the paid time runs, where the service can.
  *   - manage the card: the service's own page for the engine's own customer
  *     only, coming back to the app's member page on its own hosts.
@@ -76,7 +78,9 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   const service = await serviceOf(deps, membership);
   if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const later = takesAt !== null && membership.paidThrough !== null && takesAt > membership.paidThrough;
-  let answer = await service.cancel(membership.subscriptionRef!, { at: later ? takesAt : 'period_end' });
+  // A subscription paused (or paused ahead of a booked pause) bills nothing more, and a service ends it only at once: the days paid, if any, are kept here as cancelling.
+  const atOnce = (membership.status === 'paused' || membership.pauseFrom !== null) && !later;
+  let answer = await service.cancel(membership.subscriptionRef!, { at: atOnce ? 'now' : later ? takesAt : 'period_end' });
   if (isProviderError(answer) && answer.code === 'NOT_SUPPORTED') {
     // A service that ends subscriptions only at once: the daily job ends it when the paid time runs out.
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true }, now);
@@ -84,6 +88,8 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
     answer = { ok: true } as never;
   }
   if (isProviderError(answer)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  // The pause is moot now.
+  if (atOnce && membership.pauseFrom !== null) await repo.move(membership.id, membership.version, { pauseFrom: null }, now);
   await settleMembership(deps, membership.id);
   return { ok: true };
 }
@@ -103,6 +109,8 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
   if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const answer = await service.undoCancel(membership.subscriptionRef!);
   if (isProviderError(answer)) {
+    // Ended at the service already (a paused one ends at once): only its paid days still run.
+    if (answer.code === 'SUBSCRIPTION_ENDED') return refused('NOT_SUPPORTED', 'Join again once this membership has ended.');
     if (answer.code !== 'NOT_SUPPORTED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
     // Ended here only, not at the service yet: nothing to undo there.
     const state = await service.status(membership.subscriptionRef!);
@@ -223,7 +231,8 @@ export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, 
   }
   let current = await repo.get(membership.id);
   for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
-    const moved = await repo.move(current.id, current.version, { status: 'ended', renewsOn: null, cancelAtPeriodEnd: false }, now);
+    // Ended now: no paid time runs past today, whatever was refunded.
+    const moved = await repo.move(current.id, current.version, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null }, now);
     if (moved !== null) {
       await mirrorMember(deps, entry, moved);
       break;

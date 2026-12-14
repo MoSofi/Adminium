@@ -582,6 +582,7 @@ import { pickUpRefunds, registerPaymentsRefundHandler, requestRefund } from './p
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { endRemovedTestMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
@@ -2900,6 +2901,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   endPaymentsOnRows = async (connectionId, rows) => {
     await endPaymentsForRows({ meta, providerFor: paymentProviderLookup }, connectionId, rows);
+    // A test membership whose member row was a removed sample row ends with it.
+    await endRemovedTestMembers(membershipDeps, connectionId, rows);
   };
   // Telling payment managers what needs them (every 5 minutes), and the daily check that recorded payments are still there.
   const paymentWatchDeps = {

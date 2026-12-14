@@ -620,7 +620,12 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => membershipOf(row as never));
     },
 
-    /** How many of a member table's memberships stand in each status, and how many need a look: Studio's card. */
+    /**
+     * How many of a member table's memberships stand in each status, and how
+     * many need a look: Studio's card. `ending`: those marked to end at their
+     * period's end whose status does not say so already (not `cancelling`,
+     * not `ended`), so each is counted once beside the `cancelling` ones.
+     */
     async countsOf(name: MemberTableName): Promise<{ byStatus: Partial<Record<MembershipStatus, number>>; needsLook: number; pausing: number; ending: number; signupsOpen: number }> {
       const scoped = () => db.selectFrom('adminium_memberships').where('connectionId', '=', name.connectionId).where('appKey', '=', name.appKey).where('membersTable', '=', name.membersTable);
       const rows = await scoped().select(['status']).select((eb) => eb.fn.countAll<number>().as('n')).groupBy('status').execute();
@@ -631,7 +636,7 @@ export function membershipsRepo(meta: MetaDb) {
         byStatus,
         needsLook: await one((q) => q.where('needsLook', '=', writeBool(meta, true) as never)),
         pausing: await one((q) => q.where('pauseFrom', 'is not', null).where('status', '!=', 'paused')),
-        ending: await one((q) => q.where('cancelAtPeriodEnd', '=', writeBool(meta, true) as never).where('status', '!=', 'ended')),
+        ending: await one((q) => q.where('cancelAtPeriodEnd', '=', writeBool(meta, true) as never).where('status', 'not in', ['ended', 'cancelling'])),
         signupsOpen: await one((q) => q.where('signupRef', 'is not', null).where('subscriptionRef', 'is', null).where('status', '!=', 'ended')),
       };
     },

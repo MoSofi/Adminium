@@ -11,6 +11,12 @@
  * the word's values, a day (`paid through`, a period's start and end) on the
  * business's own calendar, a moment as an instant. A column the app's word
  * does not map is never written.
+ *
+ * A TEST membership (a rehearsal's) is the rehearsing person's sample data:
+ * its member row goes in the app's list of sample rows as it is made, each
+ * period row after it in the same lists, so a test payment on a period is
+ * written into the app like any sample row's, and "Remove sample data" takes
+ * them all. A live membership's rows are never listed.
  */
 import type { MembershipEntry } from '@adminium/manifest';
 import type { Membership, MembershipPeriod, MetaDb } from '@adminium/meta';
@@ -24,8 +30,10 @@ import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
+import { listRuleMadeRow, rehashSampleRow, sampleListsNaming } from '../apps/sample-data.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
+import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import { sameStored } from './gate.js';
 
 export interface MirrorDeps {
@@ -118,6 +126,38 @@ function prepared(table: Awaited<ReturnType<typeof found>>['table'], values: Row
   return out;
 }
 
+const pkOf = (table: Found['table'], row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+
+/** Warned of, never thrown: the membership's own move stands whether or not its row could be listed. */
+const warned = (deps: MirrorDeps, message: string) => (error: unknown) => {
+  deps.app?.log.warn({ err: error }, message);
+};
+
+/**
+ * A test membership's new member row, entered in its app's list of sample
+ * rows (the list made first when the app never had sample data) for the
+ * person rehearsing: as every row of a rehearsal is (`payments/rehearsal.ts`).
+ */
+async function listTestMember(deps: MirrorDeps, at: Found, pk: Row, rehearsedBy: string): Promise<void> {
+  if (deps.app === undefined || !deps.app.hasDecorator('rehearsalRows')) return;
+  await deps.app.rehearsalRows.onCreate({ connectionId: at.target.connectionId, table: at.table, pk, userId: rehearsedBy });
+}
+
+/** A test membership's new period row, in the lists its member row is in, and the rehearsing person's as that row is. */
+async function listTestPeriod(deps: MirrorDeps, members: Found, memberPk: Row, at: Found, pk: Row): Promise<void> {
+  const connectionId = at.target.connectionId;
+  const lists = await sampleListsNaming(deps.meta, members.target.db, connectionId, members.table, memberPk);
+  if (lists.length === 0) return;
+  await listRuleMadeRow(deps.meta, at.target, pk, lists, Date.now());
+  const owner = await rehearsalRowOwner(deps.meta, connectionId, members.table.id, memberPk);
+  if (owner !== null) await noteRehearsalRow(deps.meta, connectionId, at.table.id, pk, owner);
+}
+
+/** A sample row the engine changed, recorded again as it now stands: "Remove sample data" does not take it for a person's edit. */
+async function rehashed(deps: MirrorDeps, at: Found, pk: Row): Promise<void> {
+  await rehashSampleRow(deps.meta, at.target, pk).catch(warned(deps, 'memberships: a sample row could not be recorded again'));
+}
+
 /** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */
 export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<'same' | 'written' | 'missing'> {
   if (membership.memberKey === null) return 'missing';
@@ -132,6 +172,7 @@ export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, mem
   if (Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) return 'same';
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
+  if (membership.mode === 'test') await rehashed(deps, at, pk);
   return 'written';
 }
 
@@ -155,13 +196,14 @@ export async function mirrorForget(deps: MirrorDeps, entry: MembershipEntry, mem
  * the legal consent they gave. Not announced to the app (no audit row of a
  * stranger's start, no mail, no rule): an app hears of a member when a
  * later move writes the row, so a sign-up abandoned at the payment page
- * mails nobody.
+ * mails nobody. A test membership's row is a sample row of `rehearsedBy`.
  */
 export async function mirrorNewMember(
   deps: MirrorDeps,
   entry: MembershipEntry,
-  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart'>,
+  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart' | 'mode'>,
   email: string,
+  rehearsedBy: string | null = null,
 ): Promise<string> {
   const at = await found(deps, membership.connectionId, entry.members);
   const { table, target } = at;
@@ -174,10 +216,11 @@ export async function mirrorNewMember(
   }
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const row = await writes.create({ target, values: prepared(table, values), context: context(), announce: async () => {} });
+  if (membership.mode === 'test' && rehearsedBy !== null) await listTestMember(deps, at, pkOf(table, row), rehearsedBy);
   return rowKeyOf(table, row);
 }
 
-/** Makes a period's row in the app's periods table and answers its key. */
+/** Makes a period's row in the app's periods table and answers its key. A test membership's is listed with its member row before anything hears of it. */
 export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>): Promise<string> {
   if (membership.memberKey === null) throw new Error('The membership has no member row yet.');
   const members = await found(deps, membership.connectionId, entry.members);
@@ -190,7 +233,11 @@ export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, 
     target,
     values: prepared(table, periodValues(entry, period, memberKey, target.timezone ?? 'UTC')),
     context: context(),
-    announce: async (created) => announced(deps, at, 'create', Object.fromEntries(table.primaryKey.map((column) => [column, created[column]])), null, created),
+    announce: async (created) => {
+      const pk = pkOf(table, created);
+      if (membership.mode === 'test' && memberPk !== null) await listTestPeriod(deps, members, memberPk, at, pk).catch(warned(deps, 'memberships: a test period could not be entered as sample data'));
+      await announced(deps, at, 'create', pk, null, created);
+    },
   });
   return rowKeyOf(table, row);
 }
@@ -215,5 +262,6 @@ export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry
   if (from !== undefined && now !== entry.periods.state[from]) return false;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values: prepared(table, { [entry.periods.state.column]: value }), before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
+  await rehashed(deps, at, pk);
   return true;
 }

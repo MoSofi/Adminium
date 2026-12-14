@@ -6485,7 +6485,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         },
         rehearsing,
         guestBase: (connectionId, appKey) => guestBaseOn({ meta }, appKey, connectionId).catch(() => null),
-        payPeriod: async (connectionId, appKey, periodsTable, periodKey, framed) => {
+        payPeriod: async (request, { connectionId, appKey, periodsTable, periodKey, mode }) => {
           const view = await viewFor(connectionId);
           if (view === null || deps.pay === undefined) return null;
           let table;
@@ -6496,7 +6496,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           const pk = pkOfRowKey(table, periodKey);
           if (pk === null) return null;
-          const started = await deps.pay.start({ connectionId, table: table.id, pk, label: periodKey }, appKey, framed);
+          const entity = { connectionId, table: table.id, pk, label: periodKey };
+          // A test membership's period: a test link on this address, for the person rehearsing alone. Never a live one.
+          if (mode === 'test') {
+            const by = await rehearsing(request);
+            if (by === null) return null;
+            const started = await deps.pay.startTest(entity, appKey, originOf(request), by, framedStart(request));
+            return started.ok ? started.payUrl : null;
+          }
+          const started = await deps.pay.start(entity, appKey, framedStart(request));
           return started.ok ? started.payUrl : null;
         },
         ...(deps.cardTesting === undefined ? {} : { countStart: (request: FastifyRequest) => deps.cardTesting!.countStart(startAddressOf(deps.env.ADMINIUM_SECRET, request.ip)) }),

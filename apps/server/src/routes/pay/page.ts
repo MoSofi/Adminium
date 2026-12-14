@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * The pay page itself: its HTML, its own files, the shop's logo, and the demo
- * payment service's pretend hosted page.
+ * payment service's pretend hosted pages: a payment's, a membership's
+ * sign-up, and a membership's card page.
  *
  * ─── ITS OWN CONTENT POLICY ────────────────────────────────────────────────
  *
@@ -22,13 +23,16 @@
  * Its files are served here rather than by the dashboard's static wildcard,
  * so a file that is not there is a 404 and never the dashboard's page.
  *
+ * The demo card page alone is rendered here, with no script, and posts a
+ * plain form to itself: its policy allows `form-action 'self'`.
+ *
  * Nothing here is cached except the hashed files, and no referrer leaves.
  */
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
-import { DEMO_SIGNUP_CARDS, type DemoCard, type DemoPaymentBackend, type DemoSignupCard, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
+import { DEMO_SIGNUP_CARDS, type DemoCard, type DemoPaymentBackend, type DemoRenewalCard, type DemoSignupCard, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import { filesRepo, membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -39,6 +43,8 @@ import { NotFoundError } from '../../errors.js';
 import type { FileStore } from '../../files/store.js';
 import { linkForToken, payReachable } from '../../payments/links.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
+import { CSRF_FORM_FIELD } from '../../security/csrf.js';
+import { escapeHtml } from '../../surfaces/page-head.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../payments/ways.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -70,9 +76,10 @@ const ASSET_TYPES: Readonly<Record<string, string>> = {
 
 /**
  * The policy every pay answer carries, for the origin it was asked on. The
- * staff preview alone may be framed, by this server's own Studio.
+ * staff preview alone may be framed, by this server's own Studio; the demo
+ * card page alone posts a form, to this server.
  */
-export function payContentPolicy(origin: string, framedBySelf = false): string {
+export function payContentPolicy(origin: string, framedBySelf = false, formsToSelf = false): string {
   const assets = `${origin}/pay/assets/`;
   return [
     "default-src 'none'",
@@ -83,7 +90,7 @@ export function payContentPolicy(origin: string, framedBySelf = false): string {
     "connect-src 'self'",
     framedBySelf ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
     "base-uri 'none'",
-    "form-action 'none'",
+    formsToSelf ? "form-action 'self'" : "form-action 'none'",
   ].join('; ');
 }
 
@@ -99,6 +106,59 @@ const demoReply = z.object({ label: z.string(), amount: z.string(), currency: z.
 const demoDoneReply = z.object({ back: z.string() });
 const signupParams = z.object({ signup: z.string().min(1).max(64) });
 const signupBody = z.object({ action: z.enum([...DEMO_SIGNUP_CARDS, 'finish-step', 'leave']) });
+const demoSignupReply = demoReply.extend({
+  name: z.string().nullable(),
+  interval: z.string(),
+  intervalCount: z.number().int(),
+  firstChargeAt: z.number().nullable(),
+  joiningFee: z.string().nullable(),
+  dueToday: z.string(),
+});
+const manageParams = z.object({ session: z.string().min(1).max(64) });
+/** The test cards staff switch between on the demo card page. */
+const MANAGE_CARDS = ['succeeds', 'fails'] as const;
+const manageCardParams = manageParams.extend({ card: z.enum(MANAGE_CARDS) });
+
+const MANAGE_PREFIX = '/pay/demo/manage/';
+
+const CARD_SAYS: Readonly<Record<DemoRenewalCard, string>> = {
+  succeeds: 'The test card succeeds: every charge is paid.',
+  fails: 'The test card is declined: every charge fails.',
+  'settles-late': 'The test card pays by bank debit: the money arrives later.',
+};
+const CARD_BUTTON: Readonly<Record<(typeof MANAGE_CARDS)[number], string>> = {
+  succeeds: 'Use a card that succeeds',
+  fails: 'Use a card that is declined',
+};
+
+/** The demo card page: no script, a plain form per card, staff only. */
+function managePage(input: { session: string; card: DemoRenewalCard | null; back: string | null; token: string | null }): string {
+  const action = (card: string) => `${MANAGE_PREFIX}${encodeURIComponent(input.session)}/${card}`;
+  const forms =
+    input.card === null || input.token === null
+      ? ''
+      : MANAGE_CARDS.filter((card) => card !== input.card)
+          .map(
+            (card) =>
+              `<form method="post" action="${escapeHtml(action(card))}" enctype="text/plain"><input type="hidden" name="${CSRF_FORM_FIELD}" value="${escapeHtml(input.token!)}"><button type="submit">${CARD_BUTTON[card]}</button></form>`,
+          )
+          .join('');
+  const card = input.card === null ? '<p>No subscription runs on this card any more.</p>' : `<p><strong>${escapeHtml(CARD_SAYS[input.card])}</strong></p>`;
+  const back = input.back === null ? '' : `<p><a href="${escapeHtml(input.back)}">Back to the membership</a></p>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo payment service</title></head><body><p role="note">Test page — no money moves.</p><h1>Demo payment service: the card</h1><p>Staff only. A pretend payment service: there is no real card here, only a test card that answers every charge the same way.</p>${card}${forms}${back}</body></html>`;
+}
+
+const MANAGE_GONE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo payment service</title></head><body><p>This demo card page cannot be opened. Open it again from the membership.</p></body></html>`;
+
+/** Where the card page may link back to: a web address only. */
+function backOf(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 function originOf(request: FastifyRequest): string {
   return `${request.protocol}://${request.host}`;
@@ -146,7 +206,7 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
     tagRoutes(app, 'public');
     // Last word on the headers of everything this plugin answers.
     app.addHook('onSend', async (request, reply, payload) => {
-      void reply.header('content-security-policy', payContentPolicy(originOf(request), request.url === '/pay/preview' || request.url.startsWith('/pay/preview?')));
+      void reply.header('content-security-policy', payContentPolicy(originOf(request), request.url === '/pay/preview' || request.url.startsWith('/pay/preview?'), request.url.startsWith(MANAGE_PREFIX)));
       void reply.header('referrer-policy', 'no-referrer');
       void reply.header('x-content-type-options', 'nosniff');
       if (!request.url.startsWith('/pay/assets/')) void reply.header('cache-control', 'no-store');
@@ -267,10 +327,22 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
 
     app.get(
       '/pay/api/demo/membership/:signup',
-      { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: signupParams, response: { 200: demoReply } } },
+      { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: signupParams, response: { 200: demoSignupReply } } },
       async (request) => {
-        const { membership, signup } = await demoSignup(request, request.params.signup);
-        return { label: membership.planKey, amount: signup.amount, currency: signup.currency, status: signup.stepPending ? 'requires_action' : signup.status };
+        const { signup } = await demoSignup(request, request.params.signup);
+        // The plan's name as the member sees it; never its key.
+        return {
+          label: signup.name ?? '',
+          amount: signup.amount,
+          currency: signup.currency,
+          status: signup.stepPending ? 'requires_action' : signup.status,
+          name: signup.name,
+          interval: signup.interval,
+          intervalCount: signup.intervalCount,
+          firstChargeAt: signup.firstChargeAt,
+          joiningFee: signup.joiningFee,
+          dueToday: signup.dueToday,
+        };
       },
     );
 
@@ -290,6 +362,41 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
           // The sign-up was no longer open: the app's page reads how it stands.
         }
         return { back: action === 'leave' ? `${signup.back}${signup.back.includes('?') ? '&' : '?'}left=1` : signup.back };
+      },
+    );
+
+    /** A demo membership's card page: staff only, test mode only, by the session the demo made. */
+    async function demoManage(request: FastifyRequest, ref: string) {
+      const demo = deps.demoSubscriptions ?? null;
+      const session = demo === null ? null : demo.manageSession(ref);
+      const membership = session === null ? null : await membershipsRepo(meta).get(session.membershipId);
+      if (demo === null || session === null || membership === null || membership.provider !== 'demo' || membership.mode !== 'test' || !(await mayDriveDemo(request))) return null;
+      return { demo, session };
+    }
+
+    app.get(`${MANAGE_PREFIX}:session`, { config: { rateLimitBucket: 'pay-page' }, schema: { hide: true, params: manageParams } }, async (request, reply) => {
+      const found = await demoManage(request, request.params.session);
+      if (found === null) return reply.status(404).type('text/html; charset=utf-8').send(MANAGE_GONE);
+      const sessionId = request.session?.id;
+      // Without the core plugin there is no token to mint, and a form that would be refused is worse than none.
+      const token = sessionId === undefined || !request.server.hasDecorator('csrfTokenFor') ? null : request.server.csrfTokenFor(sessionId);
+      return reply
+        .type('text/html; charset=utf-8')
+        .send(managePage({ session: request.params.session, card: found.session.card, back: backOf(found.session.back), token }));
+    });
+
+    app.post(
+      `${MANAGE_PREFIX}:session/:card`,
+      {
+        // A script-free page's form: its token rides in the body, and both CSRF legs apply.
+        config: { rateLimitBucket: 'pay-checkout', csrf: 'form', audit: auditExempt('the demo payment service is pretend money in test mode; only its test card changes') },
+        schema: { hide: true, params: manageCardParams },
+      },
+      async (request, reply) => {
+        const found = await demoManage(request, request.params.session);
+        if (found === null) return reply.status(404).type('text/html; charset=utf-8').send(MANAGE_GONE);
+        if (found.session.subscriptionRef !== null) found.demo.setCard(found.session.subscriptionRef, request.params.card);
+        return reply.redirect(`${MANAGE_PREFIX}${encodeURIComponent(request.params.session)}`, 303);
       },
     );
   };

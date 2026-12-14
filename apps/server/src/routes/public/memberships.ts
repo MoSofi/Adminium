@@ -66,8 +66,8 @@ export interface MembershipsPublicDeps {
   rehearsing(request: FastifyRequest): Promise<string | null>;
   /** The app's customer address, for the way back from the service's page; null when it has none. */
   guestBase(connectionId: string, appKey: string): Promise<string | null>;
-  /** A pay-link membership's first period: its pay page, or null when it cannot be paid online now. */
-  payPeriod(connectionId: string, appKey: string, periodsTable: string, periodKey: string, framed: boolean): Promise<string | null>;
+  /** A pay-link membership's period: its pay page (a test one for a test membership, for the person rehearsing), or null when it cannot be paid online now. */
+  payPeriod(request: FastifyRequest, period: { connectionId: string; appKey: string; periodsTable: string; periodKey: string; mode: 'test' | 'live' }): Promise<string | null>;
   /** A real start is counted by its address and for the install; false: one too many. */
   countStart?(request: FastifyRequest): Promise<boolean>;
   /** A period's charge given back, through the refund flow. */
@@ -183,6 +183,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return (await deps.rehearsing(request)) !== null ? 'test' : 'live';
   }
 
+  /** A membership's period, by its pay page: what the person goes to. */
+  const payPage = (request: FastifyRequest, ok: Ok, periodsTable: string, periodKey: string, mode: 'test' | 'live') =>
+    deps.payPeriod(request, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, periodsTable, periodKey, mode });
+
   /** The membership a person names by its id: theirs, of this app's table, or a 404 like any row not theirs. */
   async function theirs(reply: FastifyReply, ok: Ok, person: MembershipPerson, id: string): Promise<{ membership: Membership; settings: MembershipSettings; entry: MembershipEntry } | null> {
     const membership = await repo.get(id);
@@ -261,7 +265,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const plan = (await plansOf(request, ok, entry))?.find((one) => one.key === request.body.plan) ?? null;
       if (plan === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       if (entry.member.legal !== undefined && request.body.legal === undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Accept the terms first.', { column: 'legal' });
-      const mode = await modeOf(request);
+      // A person rehearsing starts a test membership: its rows in the app are their sample rows.
+      const rehearsedBy = await deps.rehearsing(request);
+      const mode = rehearsedBy !== null ? 'test' : 'live';
       // A real start is counted by its address and for the install, a trial too: one too many waits.
       if (mode === 'live' && deps.countStart !== undefined && !(await deps.countStart(request))) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
       const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
@@ -281,6 +287,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         quantity: request.body.quantity ?? 1,
         legal: request.body.legal === undefined ? null : { version: request.body.legal.version, acceptedAt: now(), earlyStart: request.body.legal.earlyStart },
         mode,
+        rehearsedBy,
         service,
         successUrl: back ?? '',
         cancelUrl: back === null ? '' : `${back}${back.includes('?') ? '&' : '?'}left=1`,
@@ -289,7 +296,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       await deps.auditWrite(request, ok, 'membership.start', { plan: plan.key, way: request.body.way, mode });
       if (started.next === 'trialing') return reply.send({ data: { id: started.membershipId, next: 'trialing', url: null } });
       if (started.next === 'page') return reply.send({ data: { id: started.membershipId, next: 'page', url: started.url } });
-      const url = await deps.payPeriod(ok.key.connectionId, ok.key.managedBy!, started.periodsTable, started.periodKey, request.headers['x-adminium-framed'] === '1');
+      const url = await payPage(request, ok, started.periodsTable, started.periodKey, mode);
       if (url === null) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
       return reply.send({ data: { id: started.membershipId, next: 'page', url } });
     },
@@ -309,9 +316,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const mode = await modeOf(request);
       const name = { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, membersTable: entry.members };
       let held = (await repo.forCustomer(name, person.customerKey)).filter((one) => one.mode === mode);
-      // Coming back from the service's page: a pending sign-up is asked how it stands, as a return settles a payment.
-      if (held.some((one) => one.status === 'pending' && one.way === 'provider')) {
-        for (const one of held) if (one.status === 'pending' && one.way === 'provider') await settleMembership(deps.signup, one.id).catch(() => null);
+      // Coming back from the service's page: a sign-up still open (a start, or a trial's join) is asked how it stands, as a return settles a payment.
+      const signingUp = (one: Membership) => one.way === 'provider' && one.status !== 'ended' && one.signupRef !== null && one.subscriptionRef === null;
+      if (held.some((one) => (one.status === 'pending' && one.way === 'provider') || signingUp(one))) {
+        for (const one of held) if ((one.status === 'pending' && one.way === 'provider') || signingUp(one)) await settleMembership(deps.signup, one.id).catch(() => null);
         held = (await repo.forCustomer(name, person.customerKey)).filter((one) => one.mode === mode);
       }
       const at = now();
@@ -333,7 +341,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             paidThrough: iso(one.paidThrough),
             renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
             trialEndsAt: iso(one.trialEndsAt),
-            endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? one.paidThrough : one.endedAt),
+            // A trial with a card that was cancelled paid nothing: it ends with the trial.
+            endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt) : one.endedAt),
             actions: actionsOf(one, settings, service, at, dues.has(one.id)),
           })),
         },
@@ -356,7 +365,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (!answer.ok) return refuse(reply, answer);
       // A period now due (an upgrade's difference): its pay page.
       let url = answer.url ?? null;
-      if (answer.pay !== undefined) url = await deps.payPeriod(ok.key.connectionId, ok.key.managedBy!, answer.pay.periodsTable, answer.pay.periodKey, request.headers['x-adminium-framed'] === '1');
+      if (answer.pay !== undefined) url = await payPage(request, ok, answer.pay.periodsTable, answer.pay.periodKey, found.membership.mode);
       if (answer.pay !== undefined && url === null && path.endsWith('/pay')) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
       await deps.auditWrite(request, ok, `membership.${path.split('/').pop()!}`, { membership: found.membership.id });
       return reply.send({ data: { done: true, url } });

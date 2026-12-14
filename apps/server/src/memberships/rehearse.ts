@@ -7,6 +7,9 @@
  *     member's renewal is written due now; a no-card trial ends now;
  *   - the renewal fails, the member pays what failed, the member cancels at
  *     the service, a dispute on the last charge: the demo service does it.
+ *     Paying what failed puts a working test card on, so later charges pass.
+ *     The demo runs in this process and sends no webhook: a dispute is
+ *     handed to the payment half here, as its webhook would hand it.
  *
  * Only a test membership, and only through the demo service: a live
  * membership, or a test one at a real service (whose own test clock is its
@@ -14,8 +17,9 @@
  */
 import { DEMO_PAYMENT_KEY, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
 
+import { disputeEvent } from '../payments/refunds.js';
 import type { ActionAnswer, ActionDeps } from './actions.js';
 import { noTally, stepOne } from './daily.js';
 import { renewLink } from './link.js';
@@ -47,12 +51,17 @@ export async function rehearse(deps: ActionDeps & { demo: DemoSubscriptionBacken
     if (step === 'next-renewal' || step === 'renewal-fails') {
       demo.setCard(ref, step === 'next-renewal' ? 'succeeds' : 'fails');
       await demo.renewNow(ref);
-    } else if (step === 'pay-outstanding') await demo.payOutstanding(ref);
-    else if (step === 'member-cancels') await demo.cancelAtProvider(ref);
+    } else if (step === 'pay-outstanding') {
+      // A working test card: the failed renewal is paid with it, and so is every charge after.
+      demo.setCard(ref, 'succeeds');
+      await demo.payOutstanding(ref);
+    } else if (step === 'member-cancels') await demo.cancelAtProvider(ref);
     else {
-      const charged = (await membershipsRepo(deps.meta).periodsOf(membership.id)).filter((period) => period.state === 'paid' && period.providerRef !== null).sort((a, b) => b.startsAt - a.startsAt)[0];
-      if (charged === undefined) return refused('NOT_NOW', 'Nothing has been charged yet.');
+      const charged = (await membershipsRepo(deps.meta).periodsOf(membership.id)).filter((period) => period.state === 'paid' && period.providerRef !== null && period.attemptId !== null).sort((a, b) => b.startsAt - a.startsAt)[0];
+      const attempt = charged === undefined ? null : await paymentAttemptsRepo(deps.meta).byId(charged.attemptId!);
+      if (charged === undefined || attempt === null) return refused('NOT_NOW', 'Nothing has been charged yet.');
       await demo.dispute(charged.providerRef!);
+      await disputeEvent({ meta: deps.meta, enqueue: deps.enqueue, now: () => at }, attempt, { type: 'charge.dispute.created', occurredAt: at, dispute: { status: 'open', amount: charged.amount, currency: charged.currency, openedAt: at } });
     }
     await settleMembership(deps, membership.id);
     return { ok: true };

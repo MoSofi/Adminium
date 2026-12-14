@@ -73,7 +73,9 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
 /**
  * Resume a pause, booked or begun. One booked and not begun is simply taken
  * back; one begun starts a fresh period now: the provider charges it, a
- * pay-link member gets it due, with no paid time until it is paid.
+ * pay-link member gets it due, with no paid time until it is paid. A
+ * provider whose charge for it fails keeps the subscription paused, and
+ * staff are told so.
  */
 export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null): Promise<ActionAnswer> {
   const at = (deps.now ?? Date.now)();
@@ -82,8 +84,15 @@ export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry,
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', AWAY);
-    const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbr:${membership.id}:${String(membership.version)}` });
+    // A declined try writes its failed period, so a try again with another card is a new ask, not the old answer replayed.
+    const tried = (await membershipsRepo(deps.meta).periodsOf(membership.id)).length;
+    const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbr:${membership.id}:${String(membership.version)}:${String(tried)}` });
     if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service resumes by a new sign-up: the member joins again.') : refused('SERVICE_AWAY', AWAY);
+    if (answer.status === 'paused') {
+      // The fresh period's charge failed, and the service keeps the subscription paused: the failed period is written down.
+      await settleMembership(deps, membership.id).catch(() => undefined);
+      return refused('NOT_NOW', begun ? 'The card was declined: the membership stays paused.' : 'The card was declined: the pause stays booked.');
+    }
     const after = await moved(deps, entry, membership, { pauseFrom: null }, at);
     if (after === null) return refused('NOT_NOW', CHANGED);
     await settleMembership(deps, membership.id).catch(() => undefined);
