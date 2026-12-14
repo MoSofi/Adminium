@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { MEMBERSHIPS_MIN } from '@adminium/manifest';
 import type { EffectiveTable } from '../src/connections/effective-schema.js';
 import {
   RuleNotBuiltError,
@@ -119,8 +120,8 @@ describe('a manifest that uses a word this server does not run yet', () => {
 
   it('an app\'s own pages, roles, prefix, its link into an add-on and the last four of a code are no such word', () => {
     expect(unbuiltInManifest(APP)).toEqual([]);
-    // Every word there is today is run.
-    expect(UNBUILT_MANIFEST_WORDS).toEqual({});
+    // Every word there is today is run, but memberships: their sign-up, renewals and gate are not built yet.
+    expect(UNBUILT_MANIFEST_WORDS).toEqual({ memberships: MEMBERSHIPS_MIN });
     // A word the list holds is found where it is written, with the release that runs it.
     expect(unbuiltInManifest(APP, LATER)).toEqual([{ word: 'column.codeLast4', path: 'requiredSchema.tables.0.columns.1.rules.codeLast4', release: '0.3.21' }]);
     expect(unbuiltInManifest({ ...APP, requiredSchema: { tables: [] }, publicAccess: [] }, LATER)).toEqual([]);
@@ -153,7 +154,9 @@ describe('a release', () => {
     const [coreA, preA] = a.split('-');
     const [coreB, preB] = b.split('-');
     const order = (coreA as string).localeCompare(coreB as string, undefined, { numeric: true });
-    return order !== 0 ? order < 0 : preA !== undefined && preB === undefined;
+    if (order !== 0) return order < 0;
+    if (preA !== undefined && preB !== undefined) return preA.localeCompare(preB, undefined, { numeric: true }) < 0;
+    return preA !== undefined && preB === undefined;
   };
 
   it('ships with every word it says it runs: none of the words not run yet names this version or an earlier one', () => {

@@ -75,6 +75,7 @@ import { stepsIssues, type StepTableShape } from './steps.js';
 import { outboxTextIssues, publicTextConsentIssues, textTemplateIssues, textTemplateSchema, TEXT_REPLIES, TEXT_TEMPLATES_MAX } from './text-messages.js';
 import { WORD_FLOORS, installFloorWords } from './words.js';
 import { savedPartsIssues, savedPartsShape } from './saved-parts.js';
+import { membershipsIssues, membershipsSchema } from './memberships.js';
 import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
@@ -4263,6 +4264,8 @@ export const appManifestSchema = z
     textReplies: z.enum(TEXT_REPLIES).optional(),
     /** Report documents, invoice layouts, scheduled reports and payments: a file made on an Adminium only (see `saved-parts.ts`). */
     ...savedPartsShape,
+    /** The memberships the app sells: its plans, members and periods, mapped (see `memberships.ts`). */
+    memberships: membershipsSchema.optional(),
     widgets: z.array(manifestWidgetSchema).optional(),
     capabilities: z.array(capabilitySchema).optional(),
     /**
@@ -4350,6 +4353,7 @@ export const appManifestSchema = z
     for (const issue of moduleIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of leftOutIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of savedPartsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of membershipsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // A calendar page's named columns, against the app's own tables.
     for (const issue of pageCalendarIssues(m.pages, tableIndex(m.requiredSchema.tables))) {
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

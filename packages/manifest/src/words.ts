@@ -16,6 +16,7 @@
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
+import { MEMBERSHIPS_MIN } from './memberships.js';
 import { OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -503,6 +504,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // Whether staff read the texts customers send back, and an app role that reads or answers the app's conversations.
   'textReplies',
   'roles.texts',
+  // The memberships an app sells: plans paid every period, its members and periods mapped, written by the engine alone.
+  'memberships',
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
@@ -928,6 +931,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'automations.text': SMS_WORDS_FLOOR,
   'instance.textMarketingConfirm': SMS_WORDS_FLOOR,
   textReplies: SMS_WORDS_FLOOR,
+  memberships: MEMBERSHIPS_MIN,
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
@@ -1426,6 +1430,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (outbox['reviewLinks'] !== undefined) out.push({ word: 'outbox.reviewLinks', path: 'outbox.reviewLinks' });
   if (document['textTemplates'] !== undefined) out.push({ word: 'textTemplates', path: 'textTemplates' });
   if (document['textReplies'] !== undefined) out.push({ word: 'textReplies', path: 'textReplies' });
+  if (document['memberships'] !== undefined) out.push({ word: 'memberships', path: 'memberships' });
   if (outbox['channels'] !== undefined) out.push({ word: 'outbox.channels', path: 'outbox.channels' });
   if (outbox['waiting'] !== undefined) out.push({ word: 'outbox.waiting', path: 'outbox.waiting' });
   if (isDoc(outbox['settings']) && outbox['settings']['textName'] !== undefined) out.push({ word: 'outbox.settings.textName', path: 'outbox.settings.textName' });

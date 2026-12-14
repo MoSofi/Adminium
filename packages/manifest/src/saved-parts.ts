@@ -102,7 +102,7 @@ export type SavedScheduledReport = z.infer<typeof savedScheduledReportSchema>;
 
 // ── payments ─────────────────────────────────────────────────────────────────
 
-const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'a currency code such as EUR');
+export const currencyCode = z.string().regex(/^[A-Z]{3}$/, 'a currency code such as EUR');
 
 /** How a payment lands in the table's OWN payments table, column by column. */
 const ownPaymentsSchema = z
@@ -198,10 +198,19 @@ const refundOnSchema = z
  * side. Never a query or a fragment, so never a claim or a link's token: a pay
  * link forwarded to someone else must not hand them the order.
  */
-const returnToSchema = z
+export const returnToSchema = z
   .string()
   .max(200)
   .regex(/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]*$/, 'a path on the app\'s customer side, such as "/orders": no query, no fragment');
+
+/** Where a payable's currency comes from. */
+export const payableCurrencySchema = z.union([
+  z.object({ column: refSchema }).strict(),
+  z.object({ fixed: currencyCode }).strict(),
+  z.object({ connection: z.literal(true) }).strict(),
+  /** A column of the app's one-row settings table (a clinic's own currency). */
+  z.object({ setting: settingRefSchema }).strict(),
+]);
 
 /** Who sends the receipt of a payment: the app's own email, or Adminium's. Never both. */
 const receiptSchema = z.enum(['app', 'engine']);
@@ -224,13 +233,7 @@ export const savedPayableSchema = z
     table: refSchema,
     label: refSchema.optional(),
     amount: z.object({ column: refSchema, unit: z.enum(['units', 'minor']).optional() }).strict(),
-    currency: z.union([
-      z.object({ column: refSchema }).strict(),
-      z.object({ fixed: currencyCode }).strict(),
-      z.object({ connection: z.literal(true) }).strict(),
-      /** A column of the app's one-row settings table (a clinic's own currency). */
-      z.object({ setting: settingRefSchema }).strict(),
-    ]),
+    currency: payableCurrencySchema,
     due: z.object({ column: refSchema }).strict().optional(),
     payments: z.union([z.object({ kind: z.literal('kept') }).strict(), ownPaymentsSchema]),
     status: z

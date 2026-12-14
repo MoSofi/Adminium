@@ -888,4 +888,19 @@ export {
   type SavedReport,
   type SavedScheduledReport,
 } from './saved-parts.js';
+export {
+  MEMBERSHIPS_MAX,
+  MEMBERSHIPS_MIN,
+  MEMBER_PERIOD_KINDS,
+  MEMBER_PERIOD_STATES,
+  MEMBER_PLAN_PERIODS,
+  MEMBER_STATUSES,
+  membershipEngineColumns,
+  membershipEntrySchema,
+  membershipsIssues,
+  membershipsSchema,
+  type MemberStatus,
+  type MembershipEntry,
+  type MembershipsManifest,
+} from './memberships.js';
 export { documentDeliverSchema, documentOptionsSchema, documentTriggerSchema } from './documents.js';
