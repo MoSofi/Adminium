@@ -17,6 +17,8 @@ export interface Recorded {
   name: string;
   body: TestBody;
   skipped: boolean;
+  /** The timeout the shared test asked vitest for, if any. */
+  timeout?: number | undefined;
 }
 
 export interface Outcome {
@@ -41,10 +43,10 @@ export function recorder(): { vitest: Vitest; tests: Recorded[]; run(): Promise<
     skipIf: (condition: boolean) => (name: string, body: SuiteBody) => suite(name, body, condition),
   });
   const it = Object.assign(
-    (name: string, body: TestBody) => tests.push({ name: [...path, name].join(' > '), body, skipped: skipping }),
+    (name: string, body: TestBody, timeout?: number) => tests.push({ name: [...path, name].join(' > '), body, skipped: skipping, timeout }),
     {
-      skipIf: (condition: boolean) => (name: string, body: TestBody) =>
-        tests.push({ name: [...path, name].join(' > '), body, skipped: skipping || condition }),
+      skipIf: (condition: boolean) => (name: string, body: TestBody, timeout?: number) =>
+        tests.push({ name: [...path, name].join(' > '), body, skipped: skipping || condition, timeout }),
     },
   );
   const run = async (): Promise<Outcome[]> => {

@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { lexSource } from './source.js';
-import type { Vitest } from './vitest.js';
+import { SLOW_TEST_MS, type Vitest } from './vitest.js';
 
 /** What the app's `import * as validator from "@adminiumjs/manifest"` gives. */
 export interface ManifestValidator {
@@ -137,7 +137,7 @@ export function manifestTests(options: ManifestTestsOptions): void {
       ]) {
         expect(validator.validateManifest({ ...manifest, ...patch }).ok, JSON.stringify(patch)).toBe(false);
       }
-    });
+    }, SLOW_TEST_MS);
   });
 
   /*

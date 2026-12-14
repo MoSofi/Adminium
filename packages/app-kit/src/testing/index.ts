@@ -14,6 +14,7 @@
  * which refuses a range holding a port Node's `fetch` will not reach.
  */
 export type { Assertion, ExpectApi, SuiteApi, SuiteBody, TestApi, TestBody, Vitest } from './vitest.js';
+export { SLOW_TEST_MS } from './vitest.js';
 export {
   importsTestOnly,
   manifestFloorTests,

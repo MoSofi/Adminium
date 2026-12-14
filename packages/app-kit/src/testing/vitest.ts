@@ -21,11 +21,18 @@ export interface SuiteApi {
   skipIf(condition: boolean): (name: string, body: SuiteBody) => unknown;
 }
 
-/** `it`, with `skipIf`. */
+/** `it`, with `skipIf`; the third argument is vitest's timeout in milliseconds. */
 export interface TestApi {
-  (name: string, body: TestBody): unknown;
-  skipIf(condition: boolean): (name: string, body: TestBody) => unknown;
+  (name: string, body: TestBody, timeout?: number): unknown;
+  skipIf(condition: boolean): (name: string, body: TestBody, timeout?: number) => unknown;
 }
+
+/**
+ * The timeout of a shared test that loads the engine or runs the validator
+ * many times: about two seconds alone, far more on a loaded machine, where
+ * vitest's five-second default would fail a sound app.
+ */
+export const SLOW_TEST_MS = 30_000;
 
 /** The matchers the shared tests call. */
 export interface Assertion {

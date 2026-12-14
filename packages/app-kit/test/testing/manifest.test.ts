@@ -9,6 +9,7 @@ import {
   importsTestOnly,
   manifestFloorTests,
   manifestTests,
+  SLOW_TEST_MS,
   type ManifestValidator,
 } from '../../src/testing/index.js';
 import { CHECKOUT, MANIFEST, folder, recorder } from './runner.js';
@@ -154,6 +155,13 @@ describe('manifestTests', () => {
   });
 
   const VALIDATOR = join(CHECKOUT, 'packages', 'manifest', 'dist', 'index.js');
+  it('asks vitest for time where it runs the validator many times, and nowhere else', () => {
+    const r = recorder();
+    manifestTests({ vitest: r.vitest, validator: fakeValidator, root: app() });
+    const slow = r.tests.filter((t) => t.timeout !== undefined);
+    expect(slow.map((t) => [t.name.split(' > ').pop(), t.timeout])).toEqual([['refuses real mistakes, so it is wired up and not a stub', SLOW_TEST_MS]]);
+  });
+
   it.skipIf(!existsSync(VALIDATOR))('passes with the real validator, which refuses every planted mistake', async () => {
     const validator = (await import(pathToFileURL(VALIDATOR).href)) as ManifestValidator;
     const r = recorder();

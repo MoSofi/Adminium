@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { manifestOf } from './manifest.js';
-import type { Vitest } from './vitest.js';
+import { SLOW_TEST_MS, type Vitest } from './vitest.js';
 
 /** One finding of the engine's page check. */
 export interface PageIssue {
@@ -94,7 +94,7 @@ export function manifestPagesTests(options: ManifestPagesTestsOptions): void {
       const { checkManifestPages } = await loadEngine();
       // Each line names the page and says what is wrong, in the product's words.
       expect(checkManifestPages(manifest).map((issue) => `${issue.page}: ${issue.message}`)).toEqual([]);
-    });
+    }, SLOW_TEST_MS);
 
     it('binds every page it declares to a table it declares', async () => {
       // The control for the test above: a manifest whose pages were all dropped
@@ -109,6 +109,6 @@ export function manifestPagesTests(options: ManifestPagesTestsOptions): void {
         expect(table, `${page.ref} names no table`).not.toBeNull();
         expect(tables.has(table ?? ''), `${page.ref} → ${String(table)}`).toBe(true);
       }
-    });
+    }, SLOW_TEST_MS);
   });
 }

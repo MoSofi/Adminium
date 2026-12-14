@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { engineEntry, manifestPagesTests } from '../../src/testing/index.js';
+import { engineEntry, manifestPagesTests, SLOW_TEST_MS } from '../../src/testing/index.js';
 import { CHECKOUT, MANIFEST, folder, recorder } from './runner.js';
 
 /** An engine checkout whose page check says what it is told to. */
@@ -30,6 +30,12 @@ manifestPagesTests({ vitest: { describe, it, expect }, manifest: MANIFEST, engin
 describe('manifestPagesTests', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('asks vitest for time for the two tests that load the engine', () => {
+    const r = recorder();
+    manifestPagesTests({ vitest: r.vitest, engineRoot: fakeEngine([], 'rooms'), manifest: MANIFEST });
+    expect(r.tests.filter((t) => t.timeout === SLOW_TEST_MS)).toHaveLength(2);
   });
 
   it('passes when the engine finds every page bound to a declared table', async () => {
