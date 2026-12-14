@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The memberships tables on every engine: one live membership per customer
+ * of a member table, taken in the insert and let go when it ends; moves that
+ * only the writer at the current version wins; an ended membership that keeps
+ * its refs and moves no more; a service's invoice, price and event kept once;
+ * settings that arrive switched off with no rule and keep a person's choices
+ * through an update; a trial noted once per address.
+ */
+import { describe, expect, it } from 'vitest';
+
+import {
+  connectionsRepo,
+  MEMBERSHIP_APP_WIDTH,
+  MEMBERSHIP_KEY_WIDTH,
+  MEMBERSHIP_REF_WIDTH,
+  MEMBERSHIP_TABLE_WIDTH,
+  membershipSlot,
+  membershipsRepo,
+  usersRepo,
+  type DsnCrypto,
+  type MembershipStart,
+} from '../src/index.js';
+import { TEST_DIALECTS, migrateOnly, useMetaDb } from './helpers/db.js';
+
+const crypto: DsnCrypto = { encrypt: (plain) => `enc:test:${plain}`, decrypt: (token) => token.slice('enc:test:'.length) };
+
+for (const dialect of TEST_DIALECTS) {
+  describe.skipIf(!dialect.available)(`memberships [${dialect.name}]`, () => {
+    const meta = useMetaDb(dialect, migrateOnly);
+    const table = async () => {
+      const connectionId = (await connectionsRepo(meta(), crypto).create({ name: 'studio', engine: 'postgres', introspectDsn: 'postgres://ro:s@db/studio' })).id;
+      return { connectionId, appKey: 'a'.repeat(MEMBERSHIP_APP_WIDTH), membersTable: 't'.repeat(MEMBERSHIP_TABLE_WIDTH) };
+    };
+    const start = (name: Awaited<ReturnType<typeof table>>, over: Partial<MembershipStart> = {}): MembershipStart => ({
+      ...name,
+      customerKey: 'c'.repeat(MEMBERSHIP_KEY_WIDTH),
+      way: 'provider',
+      provider: 'demo',
+      mode: 'test',
+      planKey: '7',
+      priceAmount: '30.00',
+      currency: 'EUR',
+      quantity: 1,
+      status: 'pending',
+      ...over,
+    });
+
+    it('takes one live slot per customer of a member table, and lets it go when the membership ends', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const first = await repo.start(start(name), 1_000);
+      if (!first.ok) throw new Error('refused');
+      expect(first.membership).toMatchObject({ status: 'pending', live: true, version: 1, cancelAtPeriodEnd: false, needsLook: false, rule: null, endedAt: null, createdAt: 1_000 });
+      const second = await repo.start(start(name, { planKey: '8' }));
+      expect(second).toEqual({ ok: false, code: 'SLOT_TAKEN', holder: first.membership });
+      // Another member table, another customer, or a slot per plan: each its own.
+      expect((await repo.start(start(name, { customerKey: 'other' }))).ok).toBe(true);
+      expect((await repo.start(start({ ...name, membersTable: 'family' }))).ok).toBe(true);
+      expect((await repo.start(start(name, { planKey: '9', slotPerPlan: true }))).ok).toBe(true);
+      expect(await repo.liveFor(name, start(name).customerKey)).toEqual(first.membership);
+
+      const ended = await repo.move(first.membership.id, 1, { status: 'ended' }, 2_000);
+      expect(ended).toMatchObject({ status: 'ended', live: false, endedAt: 2_000, version: 2 });
+      expect(await repo.liveFor(name, start(name).customerKey)).toBeNull();
+      const again = await repo.start(start(name), 3_000);
+      expect(again.ok).toBe(true);
+      expect((await repo.forCustomer(name, start(name).customerKey)).map((one) => one.status)).toEqual(['pending', 'pending', 'ended']);
+      expect(membershipSlot(name, 'x', null)).not.toBe(membershipSlot(name, 'x', '7'));
+    });
+
+    it('moves only at the version read, keeps every ref, and moves an ended membership no more', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const made = await repo.start(start(name));
+      if (!made.ok) throw new Error('refused');
+      const ref = 's'.repeat(MEMBERSHIP_REF_WIDTH);
+      const bound = await repo.move(made.membership.id, 1, { signupRef: 'cs_1', signupExpiresAt: 9_000, memberKey: '41' }, 1_500);
+      expect(bound).toMatchObject({ signupRef: 'cs_1', memberKey: '41', version: 2 });
+      // The writer who read version 1 loses.
+      expect(await repo.move(made.membership.id, 1, { status: 'active' })).toBeNull();
+      const active = await repo.move(made.membership.id, 2, { status: 'active', subscriptionRef: ref, customerRef: 'cus_1', paidThrough: 5_000, renewsOn: 5_000, cancelAtPeriodEnd: true, rule: 'grace', graceEndsAt: 6_000, needsLook: true, needsLookReason: 'mismatch' });
+      expect(active).toMatchObject({ status: 'active', subscriptionRef: ref, cancelAtPeriodEnd: true, rule: 'grace', needsLook: true, needsLookReason: 'mismatch', version: 3 });
+      expect(await repo.bySignup('demo', 'test', 'cs_1')).toMatchObject({ id: made.membership.id });
+      expect(await repo.bySubscription('demo', 'test', ref)).toMatchObject({ id: made.membership.id });
+      expect(await repo.bySubscription('demo', 'live', ref)).toBeNull();
+      expect(await repo.forMember(name, '41')).toHaveLength(1);
+      const ended = await repo.move(made.membership.id, 3, { status: 'ended' });
+      expect(ended).toMatchObject({ subscriptionRef: ref, customerRef: 'cus_1', live: false });
+      expect(await repo.move(made.membership.id, 4, { status: 'active' })).toBeNull();
+      await expect(repo.move(made.membership.id, 4, { subscriptionRef: 's'.repeat(MEMBERSHIP_REF_WIDTH + 1) })).rejects.toThrow('longer than its column');
+    });
+
+    it('counts the live memberships of a table, an app, a way and a service', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      await repo.start(start(name));
+      await repo.start(start(name, { customerKey: 'b', way: 'link', provider: null }));
+      const third = await repo.start(start(name, { customerKey: 'c' }));
+      if (!third.ok) throw new Error('refused');
+      await repo.move(third.membership.id, 1, { status: 'ended' });
+      expect(await repo.countLive({ connectionId: name.connectionId, appKey: name.appKey })).toBe(2);
+      expect(await repo.countLive({ connectionId: name.connectionId, appKey: name.appKey, membersTable: name.membersTable, way: 'provider' })).toBe(1);
+      expect(await repo.countLive({ connectionId: name.connectionId, appKey: name.appKey, membersTable: 'family' })).toBe(0);
+      expect(await repo.countLive({ connectionId: name.connectionId, appKey: name.appKey, provider: 'demo' })).toBe(1);
+      expect(await repo.countLiveWith('demo')).toBeGreaterThanOrEqual(1);
+      expect(await repo.countLiveWith('nobody')).toBe(0);
+    });
+
+    it('keeps a service invoice once, and moves a period only from the states named', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const made = await repo.start(start(name));
+      if (!made.ok) throw new Error('refused');
+      const period = { membershipId: made.membership.id, kind: 'period' as const, attemptId: null, providerRef: 'in_1', periodKey: null, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 2_000, state: 'open' as const };
+      const kept = await repo.addPeriod(period, 1_000);
+      expect(await repo.addPeriod({ ...period, amount: '99.00' })).toEqual(kept);
+      const linked = await repo.addPeriod({ ...period, providerRef: null, periodKey: '12', startsAt: 2_000, endsAt: 3_000, state: 'due' });
+      await repo.addPeriod({ ...period, providerRef: null, kind: 'fee', startsAt: 500, endsAt: 500 });
+      expect((await repo.periodsOf(made.membership.id)).map((one) => one.kind)).toEqual(['fee', 'period', 'period']);
+      expect(await repo.periodByRef(made.membership.id, 'in_1')).toEqual(kept);
+      expect(await repo.movePeriod(kept.id, ['open', 'failed'], { state: 'paid', recordedKey: 'p1' })).toBe(true);
+      expect(await repo.movePeriod(kept.id, ['open', 'failed'], { state: 'paid' })).toBe(false);
+      expect(await repo.movePeriod(kept.id, [], { state: 'void' })).toBe(false);
+      expect(await repo.period(kept.id)).toMatchObject({ state: 'paid', recordedKey: 'p1' });
+      expect(await repo.period(linked.id)).toMatchObject({ periodKey: '12', state: 'due', providerRef: null });
+    });
+
+    it('makes a price once for its terms, and keeps the first of two', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const terms = { connectionId: name.connectionId, appKey: name.appKey, provider: 'demo', mode: 'test' as const, productKey: 'studio', planKey: '7', amount: '30.00', currency: 'EUR', period: 'month' as const, periodCount: 1, maxCycles: null };
+      expect(await repo.priceFor(terms)).toBeNull();
+      const first = await repo.keepPrice(terms, { productRef: 'prod_1', priceRef: 'price_1', cyclesEnforced: true });
+      const second = await repo.keepPrice(terms, { productRef: 'prod_2', priceRef: 'price_2', cyclesEnforced: true });
+      expect(second).toEqual(first);
+      expect(first).toMatchObject({ priceRef: 'price_1', cyclesEnforced: true, maxCycles: null });
+      const capped = await repo.keepPrice({ ...terms, maxCycles: 12 }, { productRef: 'prod_1', priceRef: 'price_3', cyclesEnforced: false });
+      expect(capped).toMatchObject({ priceRef: 'price_3', maxCycles: 12, cyclesEnforced: false });
+      expect(await repo.price(capped.id)).toEqual(capped);
+      expect(await repo.priceFor({ ...terms, mode: 'live' })).toBeNull();
+    });
+
+    it('keeps an event once per service and mode, and tries it again until it is done', async () => {
+      const repo = membershipsRepo(meta());
+      const id = `evt_${dialect.name}_${Date.now()}`;
+      const kept = await repo.keepEvent({ provider: 'demo', mode: 'test', eventId: id, type: 'subscription.updated', membershipId: null, body: { kind: 'subscription', n: 1 } }, 1_000);
+      expect(kept).toMatchObject({ eventId: id, body: { kind: 'subscription', n: 1 }, tries: 0, nextTryAt: 1_000, processedAt: null });
+      expect(await repo.keepEvent({ provider: 'demo', mode: 'test', eventId: id, type: 'x', membershipId: null, body: {} })).toBeNull();
+      expect(await repo.keepEvent({ provider: 'demo', mode: 'live', eventId: id, type: 'x', membershipId: null, body: {} })).not.toBeNull();
+      expect((await repo.eventsDue(1_000)).map((one) => one.id)).toContain(kept!.id);
+      await repo.eventFailed(kept!.id, 'x'.repeat(900), 5_000);
+      expect(await repo.event(kept!.id)).toMatchObject({ tries: 1, nextTryAt: 5_000 });
+      expect((await repo.event(kept!.id))!.lastError).toHaveLength(500);
+      expect((await repo.eventsDue(4_999)).map((one) => one.id)).not.toContain(kept!.id);
+      await repo.eventFailed(kept!.id, 'gave up', null);
+      expect(await repo.countStuckEvents()).toBeGreaterThanOrEqual(1);
+      await repo.eventDone(kept!.id, null, 6_000);
+      expect(await repo.event(kept!.id)).toMatchObject({ processedAt: 6_000, nextTryAt: null, lastError: null, tries: 2 });
+      await repo.eventFailed('mbe_missing', 'nothing', null);
+    });
+
+    it('makes settings switched off with no rule, keeps a person’s choices through an update, and drops them', async () => {
+      const name = await table();
+      const user = await usersRepo(meta()).create({ email: 'owner@example.com', name: 'Owner', passwordHash: 'x' });
+      const repo = membershipsRepo(meta());
+      const made = await repo.installSettings(name, { members: 'memberships' }, ['provider', 'trial', 'nonsense' as never], 1_000);
+      expect(made).toMatchObject({ enabled: false, failedRule: null, graceDays: null, trialsOn: false, trialsNeedCard: true, trialCredits: false, upgradesAtOnce: false, ways: ['provider', 'trial'], version: 1, mapping: { members: 'memberships' } });
+      const changed = await repo.changeSettings(made.id, 1, { failedRule: 'grace', graceDays: 7, enabled: true, ways: ['provider', 'link'] }, user.id, 2_000);
+      expect(changed).toMatchObject({ failedRule: 'grace', graceDays: 7, enabled: true, ways: ['provider', 'link'], updatedBy: user.id, version: 2 });
+      expect(await repo.changeSettings(made.id, 1, { enabled: false }, null)).toBeNull();
+      const updated = await repo.installSettings(name, { members: 'memberships', returnTo: '/m' }, ['provider']);
+      expect(updated).toMatchObject({ failedRule: 'grace', enabled: true, ways: ['provider', 'link'], version: 3, mapping: { returnTo: '/m' } });
+      expect(await repo.settingsOfApp(name.connectionId, name.appKey)).toHaveLength(1);
+      expect(await repo.settingsOfConnection(name.connectionId)).toHaveLength(1);
+      expect(await repo.dropSettings(name)).toBe(true);
+      expect(await repo.dropSettings(name)).toBe(false);
+      expect(await repo.settingsFor(name)).toBeNull();
+    });
+
+    it('notes a trial once per address of an app', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const hash = 'h'.repeat(64);
+      expect(await repo.hadTrial(name.connectionId, name.appKey, hash)).toBe(false);
+      expect(await repo.noteTrial(name.connectionId, name.appKey, hash)).toBe(true);
+      expect(await repo.noteTrial(name.connectionId, name.appKey, hash)).toBe(false);
+      expect(await repo.hadTrial(name.connectionId, name.appKey, hash)).toBe(true);
+      expect(await repo.hadTrial(name.connectionId, 'other', hash)).toBe(false);
+    });
+  });
+}

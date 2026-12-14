@@ -109,3 +109,5 @@ export * from './calendar-sync.js';
 export * from './package-reviews.js';
 export * from './review-moderation.js';
 export { REVIEW_APP_WIDTH, REVIEW_SUBJECT_KEY_WIDTH, REVIEW_SUBJECT_TABLE_WIDTH } from '../migrations/0185_review_moderation.js';
+export * from './memberships.js';
+export { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';

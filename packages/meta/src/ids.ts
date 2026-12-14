@@ -249,6 +249,13 @@ export const ID_PREFIXES = {
   // wave 0185 — why a review was held or taken private, and a review deleted.
   rvh: 'adminium_review_holds',
   rvd: 'adminium_review_deletions',
+  // wave 0186 — memberships: each one, its periods, the service's prices, its events, the settings, who had a trial.
+  mbr: 'adminium_memberships',
+  mbp: 'adminium_membership_periods',
+  mpr: 'adminium_membership_prices',
+  mbe: 'adminium_membership_events',
+  mst: 'adminium_membership_settings',
+  trh: 'adminium_trial_history',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

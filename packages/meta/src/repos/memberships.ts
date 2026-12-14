@@ -1,0 +1,791 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * membershipsRepo — the memberships tables (0186): each membership, its
+ * periods, the service's prices, the events it sent, the settings of each
+ * member table, and who had a trial.
+ *
+ * A membership is never deleted, only ended; every move is a compare-and-set
+ * on its version, so two writers never both win. Its live slot is taken in
+ * the same insert that makes it, before any call to the service: a second
+ * live membership for the same customer is refused by the unique key.
+ */
+import { createHash } from 'node:crypto';
+
+import type { MetaDb } from '../connect.js';
+import { newId } from '../ids.js';
+import { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
+import { affected, isDuplicateKeyError, packJson, readBool, readJson, writeBool } from './util.js';
+
+export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
+export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
+
+export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const MEMBERSHIP_RULES = ['lock', 'grace', 'provider'] as const;
+export type MembershipRule = (typeof MEMBERSHIP_RULES)[number];
+
+export const MEMBERSHIP_PERIOD_KINDS = ['period', 'difference', 'fee'] as const;
+export type MembershipPeriodKind = (typeof MEMBERSHIP_PERIOD_KINDS)[number];
+
+export const MEMBERSHIP_PERIOD_STATES = ['open', 'due', 'paid', 'failed', 'refunded', 'disputed', 'void'] as const;
+export type MembershipPeriodState = (typeof MEMBERSHIP_PERIOD_STATES)[number];
+
+/** An app's member table on a connection. */
+export interface MemberTableName {
+  connectionId: string;
+  appKey: string;
+  membersTable: string;
+}
+
+export interface Membership extends MemberTableName {
+  id: string;
+  memberKey: string | null;
+  customerKey: string;
+  way: MembershipWay;
+  provider: string | null;
+  mode: 'test' | 'live';
+  signupRef: string | null;
+  signupExpiresAt: number | null;
+  subscriptionRef: string | null;
+  customerRef: string | null;
+  planKey: string;
+  priceId: string | null;
+  priceRef: string | null;
+  priceAmount: string;
+  currency: string;
+  quantity: number;
+  status: MembershipStatus;
+  paidThrough: number | null;
+  renewsOn: number | null;
+  cancelAtPeriodEnd: boolean;
+  nextPlanKey: string | null;
+  trialEndsAt: number | null;
+  trialWithCard: boolean;
+  rule: MembershipRule | null;
+  graceEndsAt: number | null;
+  legalVersion: string | null;
+  legalAcceptedAt: number | null;
+  earlyStart: boolean;
+  needsLook: boolean;
+  needsLookReason: string | null;
+  /** Whether it holds its customer's live slot: every membership but an ended one. */
+  live: boolean;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  endedAt: number | null;
+}
+
+/** What a new membership is made with: the rest starts empty. */
+export interface MembershipStart extends MemberTableName {
+  customerKey: string;
+  way: MembershipWay;
+  provider: string | null;
+  mode: 'test' | 'live';
+  planKey: string;
+  priceAmount: string;
+  currency: string;
+  quantity: number;
+  status: MembershipStatus;
+  /** Where two plans may be held, the slot is per plan. */
+  slotPerPlan?: boolean;
+  memberKey?: string | null;
+  priceId?: string | null;
+  priceRef?: string | null;
+  trialEndsAt?: number | null;
+  trialWithCard?: boolean;
+  legalVersion?: string | null;
+  legalAcceptedAt?: number | null;
+  earlyStart?: boolean;
+}
+
+/** What a move may change. An `ended` status ends it: its slot is let go, its refs are kept. */
+export type MembershipMove = Partial<
+  Pick<
+    Membership,
+    | 'memberKey'
+    | 'signupRef'
+    | 'signupExpiresAt'
+    | 'subscriptionRef'
+    | 'customerRef'
+    | 'planKey'
+    | 'priceId'
+    | 'priceRef'
+    | 'priceAmount'
+    | 'quantity'
+    | 'status'
+    | 'paidThrough'
+    | 'renewsOn'
+    | 'cancelAtPeriodEnd'
+    | 'nextPlanKey'
+    | 'trialEndsAt'
+    | 'trialWithCard'
+    | 'rule'
+    | 'graceEndsAt'
+    | 'legalVersion'
+    | 'legalAcceptedAt'
+    | 'earlyStart'
+    | 'needsLook'
+    | 'needsLookReason'
+  >
+>;
+
+export interface MembershipPeriod {
+  id: string;
+  membershipId: string;
+  kind: MembershipPeriodKind;
+  attemptId: string | null;
+  providerRef: string | null;
+  periodKey: string | null;
+  amount: string;
+  currency: string;
+  startsAt: number;
+  endsAt: number;
+  state: MembershipPeriodState;
+  recordedKey: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MembershipPrice {
+  id: string;
+  connectionId: string;
+  appKey: string;
+  provider: string;
+  mode: 'test' | 'live';
+  productKey: string;
+  planKey: string;
+  amount: string;
+  currency: string;
+  period: 'day' | 'week' | 'month' | 'year';
+  periodCount: number;
+  maxCycles: number | null;
+  productRef: string;
+  priceRef: string;
+  cyclesEnforced: boolean;
+  createdAt: number;
+}
+
+/** The terms a price is made for: the same terms, the same price. */
+export type MembershipPriceTerms = Pick<MembershipPrice, 'connectionId' | 'appKey' | 'provider' | 'mode' | 'productKey' | 'planKey' | 'amount' | 'currency' | 'period' | 'periodCount' | 'maxCycles'>;
+
+export interface MembershipEvent {
+  id: string;
+  provider: string;
+  mode: 'test' | 'live';
+  eventId: string;
+  type: string;
+  membershipId: string | null;
+  body: unknown;
+  receivedAt: number;
+  processedAt: number | null;
+  tries: number;
+  nextTryAt: number | null;
+  lastError: string | null;
+}
+
+export interface MembershipSettings extends MemberTableName {
+  id: string;
+  /** The word as the app maps it, its tables made real. */
+  mapping: unknown;
+  enabled: boolean;
+  upgradesAtOnce: boolean;
+  trialsOn: boolean;
+  trialsNeedCard: boolean;
+  trialCredits: boolean;
+  failedRule: MembershipRule | null;
+  graceDays: number | null;
+  linkGraceDays: number | null;
+  renewDaysBefore: number | null;
+  ways: MembershipWay[];
+  version: number;
+  updatedBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** What a person may change of the settings. */
+export type MembershipSettingsChange = Partial<
+  Pick<MembershipSettings, 'enabled' | 'upgradesAtOnce' | 'trialsOn' | 'trialsNeedCard' | 'trialCredits' | 'failedRule' | 'graceDays' | 'linkGraceDays' | 'renewDaysBefore' | 'ways'>
+>;
+
+/** A start refused: the customer holds a live membership of this table already. */
+export interface SlotTaken {
+  ok: false;
+  code: 'SLOT_TAKEN';
+  holder: Membership | null;
+}
+
+const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T => (list.includes(value as T) ? (value as T) : fallback);
+const modeOf = (value: unknown): 'test' | 'live' => (value === 'live' ? 'live' : 'test');
+const numOrNull = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+
+/** The key of a customer's live slot: one per member table (per plan where two may be held). */
+export function membershipSlot(name: MemberTableName, customerKey: string, planKey: string | null): string {
+  return createHash('sha256').update([name.connectionId, name.appKey, name.membersTable, customerKey, planKey ?? ''].join('\u0000')).digest('hex');
+}
+
+/** The hash a set of price terms is found by. */
+export function membershipTermsHash(terms: MembershipPriceTerms): string {
+  const parts = [terms.connectionId, terms.appKey, terms.provider, terms.mode, terms.productKey, terms.planKey, terms.amount, terms.currency, terms.period, String(terms.periodCount), terms.maxCycles === null ? '' : String(terms.maxCycles)];
+  return createHash('sha256').update(parts.join('\u0000')).digest('hex');
+}
+
+function fits(name: MemberTableName, keys: readonly (string | null | undefined)[], refs: readonly (string | null | undefined)[] = []): void {
+  if (name.appKey.length > MEMBERSHIP_APP_WIDTH || name.membersTable.length > MEMBERSHIP_TABLE_WIDTH) throw new Error('A member table name is longer than its columns.');
+  if (keys.some((key) => typeof key === 'string' && key.length > MEMBERSHIP_KEY_WIDTH)) throw new Error('A row key is longer than its column.');
+  if (refs.some((ref) => typeof ref === 'string' && ref.length > MEMBERSHIP_REF_WIDTH)) throw new Error("A service's ref is longer than its column.");
+}
+
+function membershipOf(row: Record<string, unknown>): Membership {
+  return {
+    id: String(row['id']),
+    connectionId: String(row['connectionId']),
+    appKey: String(row['appKey']),
+    membersTable: String(row['membersTable']),
+    memberKey: (row['memberKey'] as string | null) ?? null,
+    customerKey: String(row['customerKey']),
+    way: oneOf(MEMBERSHIP_WAYS, row['way'], 'provider'),
+    provider: (row['provider'] as string | null) ?? null,
+    mode: modeOf(row['mode']),
+    signupRef: (row['signupRef'] as string | null) ?? null,
+    signupExpiresAt: numOrNull(row['signupExpiresAt']),
+    subscriptionRef: (row['subscriptionRef'] as string | null) ?? null,
+    customerRef: (row['customerRef'] as string | null) ?? null,
+    planKey: String(row['planKey']),
+    priceId: (row['priceId'] as string | null) ?? null,
+    priceRef: (row['priceRef'] as string | null) ?? null,
+    priceAmount: String(row['priceAmount']),
+    currency: String(row['currency']),
+    quantity: Number(row['quantity']),
+    status: oneOf(MEMBERSHIP_STATUSES, row['status'], 'pending'),
+    paidThrough: numOrNull(row['paidThrough']),
+    renewsOn: numOrNull(row['renewsOn']),
+    cancelAtPeriodEnd: readBool(row['cancelAtPeriodEnd']),
+    nextPlanKey: (row['nextPlanKey'] as string | null) ?? null,
+    trialEndsAt: numOrNull(row['trialEndsAt']),
+    trialWithCard: readBool(row['trialWithCard']),
+    rule: row['rule'] === null || row['rule'] === undefined ? null : oneOf(MEMBERSHIP_RULES, row['rule'], 'lock'),
+    graceEndsAt: numOrNull(row['graceEndsAt']),
+    legalVersion: (row['legalVersion'] as string | null) ?? null,
+    legalAcceptedAt: numOrNull(row['legalAcceptedAt']),
+    earlyStart: readBool(row['earlyStart']),
+    needsLook: readBool(row['needsLook']),
+    needsLookReason: (row['needsLookReason'] as string | null) ?? null,
+    live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
+    version: Number(row['version']),
+    createdAt: Number(row['createdAt']),
+    updatedAt: Number(row['updatedAt']),
+    endedAt: numOrNull(row['endedAt']),
+  };
+}
+
+function periodOf(row: Record<string, unknown>): MembershipPeriod {
+  return {
+    id: String(row['id']),
+    membershipId: String(row['membershipId']),
+    kind: oneOf(MEMBERSHIP_PERIOD_KINDS, row['kind'], 'period'),
+    attemptId: (row['attemptId'] as string | null) ?? null,
+    providerRef: (row['providerRef'] as string | null) ?? null,
+    periodKey: (row['periodKey'] as string | null) ?? null,
+    amount: String(row['amount']),
+    currency: String(row['currency']),
+    startsAt: Number(row['startsAt']),
+    endsAt: Number(row['endsAt']),
+    state: oneOf(MEMBERSHIP_PERIOD_STATES, row['state'], 'open'),
+    recordedKey: (row['recordedKey'] as string | null) ?? null,
+    createdAt: Number(row['createdAt']),
+    updatedAt: Number(row['updatedAt']),
+  };
+}
+
+function priceOf(row: Record<string, unknown>): MembershipPrice {
+  return {
+    id: String(row['id']),
+    connectionId: String(row['connectionId']),
+    appKey: String(row['appKey']),
+    provider: String(row['provider']),
+    mode: modeOf(row['mode']),
+    productKey: String(row['productKey']),
+    planKey: String(row['planKey']),
+    amount: String(row['amount']),
+    currency: String(row['currency']),
+    period: oneOf(['day', 'week', 'month', 'year'] as const, row['period'], 'month'),
+    periodCount: Number(row['periodCount']),
+    maxCycles: numOrNull(row['maxCycles']),
+    productRef: String(row['productRef']),
+    priceRef: String(row['priceRef']),
+    cyclesEnforced: readBool(row['cyclesEnforced']),
+    createdAt: Number(row['createdAt']),
+  };
+}
+
+function eventOf(row: Record<string, unknown>): MembershipEvent {
+  return {
+    id: String(row['id']),
+    provider: String(row['provider']),
+    mode: modeOf(row['mode']),
+    eventId: String(row['eventId']),
+    type: String(row['type']),
+    membershipId: (row['membershipId'] as string | null) ?? null,
+    body: readJson(row['body']),
+    receivedAt: Number(row['receivedAt']),
+    processedAt: numOrNull(row['processedAt']),
+    tries: Number(row['tries']),
+    nextTryAt: numOrNull(row['nextTryAt']),
+    lastError: (row['lastError'] as string | null) ?? null,
+  };
+}
+
+function settingsOf(row: Record<string, unknown>): MembershipSettings {
+  const ways = String(row['ways'] ?? '')
+    .split(',')
+    .filter((one): one is MembershipWay => MEMBERSHIP_WAYS.includes(one as MembershipWay));
+  return {
+    id: String(row['id']),
+    connectionId: String(row['connectionId']),
+    appKey: String(row['appKey']),
+    membersTable: String(row['membersTable']),
+    mapping: readJson(row['mapping']),
+    enabled: readBool(row['enabled']),
+    upgradesAtOnce: readBool(row['upgradesAtOnce']),
+    trialsOn: readBool(row['trialsOn']),
+    trialsNeedCard: readBool(row['trialsNeedCard']),
+    trialCredits: readBool(row['trialCredits']),
+    failedRule: row['failedRule'] === null || row['failedRule'] === undefined ? null : oneOf(MEMBERSHIP_RULES, row['failedRule'], 'lock'),
+    graceDays: numOrNull(row['graceDays']),
+    linkGraceDays: numOrNull(row['linkGraceDays']),
+    renewDaysBefore: numOrNull(row['renewDaysBefore']),
+    ways,
+    version: Number(row['version']),
+    updatedBy: (row['updatedBy'] as string | null) ?? null,
+    createdAt: Number(row['createdAt']),
+    updatedAt: Number(row['updatedAt']),
+  };
+}
+
+/** The columns a move writes, as the table names them. */
+function moveColumns(meta: MetaDb, move: MembershipMove): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(move)) {
+    if (value === undefined) continue;
+    out[key] = typeof value === 'boolean' ? writeBool(meta, value) : value;
+  }
+  return out;
+}
+
+export function membershipsRepo(meta: MetaDb) {
+  const { db } = meta;
+  const ofTable = (name: MemberTableName) => db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', name.connectionId).where('appKey', '=', name.appKey).where('membersTable', '=', name.membersTable);
+
+  const repo = {
+    /** A membership made, its customer's live slot taken in the same insert. Refused while the customer holds one already. */
+    async start(input: MembershipStart, at: number = Date.now()): Promise<{ ok: true; membership: Membership } | SlotTaken> {
+      fits(input, [input.customerKey, input.planKey, input.memberKey], [input.priceRef]);
+      const slot = membershipSlot(input, input.customerKey, input.slotPerPlan === true ? input.planKey : null);
+      const id = newId('mbr');
+      try {
+        await db
+          .insertInto('adminium_memberships')
+          .values({
+            id,
+            connectionId: input.connectionId,
+            appKey: input.appKey,
+            membersTable: input.membersTable,
+            memberKey: input.memberKey ?? null,
+            customerKey: input.customerKey,
+            way: input.way,
+            provider: input.provider,
+            mode: input.mode,
+            signupRef: null,
+            signupExpiresAt: null,
+            subscriptionRef: null,
+            customerRef: null,
+            planKey: input.planKey,
+            priceId: input.priceId ?? null,
+            priceRef: input.priceRef ?? null,
+            priceAmount: input.priceAmount,
+            currency: input.currency,
+            quantity: input.quantity,
+            status: input.status,
+            paidThrough: null,
+            renewsOn: null,
+            cancelAtPeriodEnd: writeBool(meta, false),
+            nextPlanKey: null,
+            trialEndsAt: input.trialEndsAt ?? null,
+            trialWithCard: writeBool(meta, input.trialWithCard === true),
+            rule: null,
+            graceEndsAt: null,
+            legalVersion: input.legalVersion ?? null,
+            legalAcceptedAt: input.legalAcceptedAt ?? null,
+            earlyStart: writeBool(meta, input.earlyStart === true),
+            needsLook: writeBool(meta, false),
+            needsLookReason: null,
+            liveSlot: slot,
+            version: 1,
+            createdAt: at,
+            updatedAt: at,
+            endedAt: null,
+          })
+          .execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        const holder = await db.selectFrom('adminium_memberships').selectAll().where('liveSlot', '=', slot).executeTakeFirst();
+        return { ok: false, code: 'SLOT_TAKEN', holder: holder === undefined ? null : membershipOf(holder as never) };
+      }
+      return { ok: true, membership: (await repo.get(id))! };
+    },
+
+    async get(id: string): Promise<Membership | null> {
+      const row = await db.selectFrom('adminium_memberships').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : membershipOf(row as never);
+    },
+
+    /** The membership a sign-up was made for: the one thing a subscription is bound by. */
+    async bySignup(provider: string, mode: 'test' | 'live', signupRef: string): Promise<Membership | null> {
+      const row = await db.selectFrom('adminium_memberships').selectAll().where('provider', '=', provider).where('mode', '=', mode).where('signupRef', '=', signupRef).executeTakeFirst();
+      return row === undefined ? null : membershipOf(row as never);
+    },
+
+    async bySubscription(provider: string, mode: 'test' | 'live', subscriptionRef: string): Promise<Membership | null> {
+      const row = await db.selectFrom('adminium_memberships').selectAll().where('provider', '=', provider).where('mode', '=', mode).where('subscriptionRef', '=', subscriptionRef).executeTakeFirst();
+      return row === undefined ? null : membershipOf(row as never);
+    },
+
+    /** The live membership a customer holds in a member table, or null. */
+    async liveFor(name: MemberTableName, customerKey: string, planKey: string | null = null): Promise<Membership | null> {
+      const row = await db.selectFrom('adminium_memberships').selectAll().where('liveSlot', '=', membershipSlot(name, customerKey, planKey)).executeTakeFirst();
+      return row === undefined ? null : membershipOf(row as never);
+    },
+
+    /** Every membership of one member row, newest first: the live one and those it had before. */
+    async forMember(name: MemberTableName, memberKey: string): Promise<Membership[]> {
+      const rows = await ofTable(name).where('memberKey', '=', memberKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** Every membership of a customer in a member table, newest first. */
+    async forCustomer(name: MemberTableName, customerKey: string): Promise<Membership[]> {
+      const rows = await ofTable(name).where('customerKey', '=', customerKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /**
+     * A move, if the membership is still at `version`: the new one, or null
+     * when another writer moved it first (read again and decide again). An
+     * `ended` status lets the slot go and stamps the end; nothing moves an
+     * ended membership again.
+     */
+    async move(id: string, version: number, move: MembershipMove, at: number = Date.now()): Promise<Membership | null> {
+      if (move.planKey !== undefined || move.memberKey !== undefined || move.nextPlanKey !== undefined) fits({ connectionId: '', appKey: '', membersTable: '' }, [move.planKey, move.memberKey, move.nextPlanKey]);
+      fits({ connectionId: '', appKey: '', membersTable: '' }, [], [move.signupRef, move.subscriptionRef, move.customerRef, move.priceRef]);
+      const ending = move.status === 'ended';
+      const values = { ...moveColumns(meta, move), version: version + 1, updatedAt: at, ...(ending ? { liveSlot: null, endedAt: at } : {}) };
+      const result = await db
+        .updateTable('adminium_memberships')
+        .set(values as never)
+        .where('id', '=', id)
+        .where('version', '=', version)
+        .where('endedAt', 'is', null)
+        .executeTakeFirst();
+      if (affected(result.numUpdatedRows) === 0) return null;
+      return repo.get(id);
+    },
+
+    /** How many live memberships a member table has — or every table of an app, or only those paid through a service. */
+    async countLive(scope: { connectionId: string; appKey: string; membersTable?: string; way?: MembershipWay; provider?: string }): Promise<number> {
+      let query = db
+        .selectFrom('adminium_memberships')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('connectionId', '=', scope.connectionId)
+        .where('appKey', '=', scope.appKey)
+        .where('liveSlot', 'is not', null);
+      if (scope.membersTable !== undefined) query = query.where('membersTable', '=', scope.membersTable);
+      if (scope.way !== undefined) query = query.where('way', '=', scope.way);
+      if (scope.provider !== undefined) query = query.where('provider', '=', scope.provider);
+      const row = await query.executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** How many live memberships are paid through a service, on any connection: the service may not be removed while one is. */
+    async countLiveWith(provider: string): Promise<number> {
+      const row = await db
+        .selectFrom('adminium_memberships')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('provider', '=', provider)
+        .where('way', '=', 'provider')
+        .where('liveSlot', 'is not', null)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    // ─── Periods ─────────────────────────────────────────────────────────
+
+    /** A period added to a membership. A service's invoice is kept once: the same ref answers the period already kept. */
+    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey'>, at: number = Date.now()): Promise<MembershipPeriod> {
+      fits({ connectionId: '', appKey: '', membersTable: '' }, [input.periodKey], [input.providerRef]);
+      const id = newId('mbp');
+      try {
+        await db
+          .insertInto('adminium_membership_periods')
+          .values({ id, ...input, recordedKey: null, createdAt: at, updatedAt: at })
+          .execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error) || input.providerRef === null) throw error;
+        const kept = await db.selectFrom('adminium_membership_periods').selectAll().where('membershipId', '=', input.membershipId).where('providerRef', '=', input.providerRef).executeTakeFirst();
+        if (kept === undefined) throw error;
+        return periodOf(kept as never);
+      }
+      return (await repo.period(id))!;
+    },
+
+    async period(id: string): Promise<MembershipPeriod | null> {
+      const row = await db.selectFrom('adminium_membership_periods').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : periodOf(row as never);
+    },
+
+    async periodByRef(membershipId: string, providerRef: string): Promise<MembershipPeriod | null> {
+      const row = await db.selectFrom('adminium_membership_periods').selectAll().where('membershipId', '=', membershipId).where('providerRef', '=', providerRef).executeTakeFirst();
+      return row === undefined ? null : periodOf(row as never);
+    },
+
+    /** A membership's periods, oldest first. */
+    async periodsOf(membershipId: string): Promise<MembershipPeriod[]> {
+      const rows = await db.selectFrom('adminium_membership_periods').selectAll().where('membershipId', '=', membershipId).orderBy('startsAt', 'asc').orderBy('id', 'asc').execute();
+      return rows.map((row) => periodOf(row as never));
+    },
+
+    /** A period moved, if it still stands in one of `from`: false when it moved already. */
+    async movePeriod(id: string, from: readonly MembershipPeriodState[], move: Partial<Pick<MembershipPeriod, 'state' | 'amount' | 'attemptId' | 'periodKey' | 'recordedKey' | 'endsAt'>>, at: number = Date.now()): Promise<boolean> {
+      if (from.length === 0) return false;
+      const result = await db
+        .updateTable('adminium_membership_periods')
+        .set({ ...move, updatedAt: at } as never)
+        .where('id', '=', id)
+        .where('state', 'in', [...from])
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    // ─── Prices ──────────────────────────────────────────────────────────
+
+    /** The price kept for a set of terms, or null: the same terms are never made twice. */
+    async priceFor(terms: MembershipPriceTerms): Promise<MembershipPrice | null> {
+      const row = await db.selectFrom('adminium_membership_prices').selectAll().where('provider', '=', terms.provider).where('mode', '=', terms.mode).where('termsHash', '=', membershipTermsHash(terms)).executeTakeFirst();
+      return row === undefined ? null : priceOf(row as never);
+    },
+
+    async price(id: string): Promise<MembershipPrice | null> {
+      const row = await db.selectFrom('adminium_membership_prices').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : priceOf(row as never);
+    },
+
+    /** A price kept for its terms. Two writers making the same terms keep the first; both answer it. */
+    async keepPrice(terms: MembershipPriceTerms, made: { productRef: string; priceRef: string; cyclesEnforced: boolean }, at: number = Date.now()): Promise<MembershipPrice> {
+      fits({ connectionId: terms.connectionId, appKey: terms.appKey, membersTable: '' }, [terms.productKey, terms.planKey], [made.productRef, made.priceRef]);
+      try {
+        await db
+          .insertInto('adminium_membership_prices')
+          .values({
+            id: newId('mpr'),
+            ...terms,
+            termsHash: membershipTermsHash(terms),
+            productRef: made.productRef,
+            priceRef: made.priceRef,
+            cyclesEnforced: writeBool(meta, made.cyclesEnforced),
+            createdAt: at,
+          })
+          .execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+      const kept = await repo.priceFor(terms);
+      if (kept === null) throw new Error('A price for these terms was neither kept nor found.');
+      return kept;
+    },
+
+    // ─── Events ──────────────────────────────────────────────────────────
+
+    /** An event kept, once per service and mode: null when it was kept already (a delivery sent again). */
+    async keepEvent(input: { provider: string; mode: 'test' | 'live'; eventId: string; type: string; membershipId: string | null; body: unknown }, at: number = Date.now()): Promise<MembershipEvent | null> {
+      fits({ connectionId: '', appKey: '', membersTable: '' }, [], [input.eventId]);
+      const id = newId('mbe');
+      try {
+        await db
+          .insertInto('adminium_membership_events')
+          .values({ id, provider: input.provider, mode: input.mode, eventId: input.eventId, type: input.type.slice(0, 120), membershipId: input.membershipId, body: packJson(input.body), receivedAt: at, processedAt: null, tries: 0, nextTryAt: at, lastError: null })
+          .execute();
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return null;
+        throw error;
+      }
+      return repo.event(id);
+    },
+
+    async event(id: string): Promise<MembershipEvent | null> {
+      const row = await db.selectFrom('adminium_membership_events').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : eventOf(row as never);
+    },
+
+    /** An event done with. */
+    async eventDone(id: string, membershipId: string | null, at: number = Date.now()): Promise<void> {
+      await db.updateTable('adminium_membership_events').set({ processedAt: at, nextTryAt: null, lastError: null, membershipId }).where('id', '=', id).execute();
+    },
+
+    /** An event that could not be done yet: tried again at `nextTryAt` (null: never again, a person must look). */
+    async eventFailed(id: string, error: string, nextTryAt: number | null): Promise<void> {
+      const row = await db.selectFrom('adminium_membership_events').select('tries').where('id', '=', id).executeTakeFirst();
+      if (row === undefined) return;
+      await db
+        .updateTable('adminium_membership_events')
+        .set({ tries: Number(row.tries) + 1, nextTryAt, lastError: error.slice(0, 500) })
+        .where('id', '=', id)
+        .execute();
+    },
+
+    /** Events due to be tried again, oldest first. */
+    async eventsDue(at: number, limit = 50): Promise<MembershipEvent[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_events')
+        .selectAll()
+        .where('processedAt', 'is', null)
+        .where('nextTryAt', 'is not', null)
+        .where('nextTryAt', '<=', at)
+        .orderBy('nextTryAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => eventOf(row as never));
+    },
+
+    /** How many events wait on a person: tried and given up. */
+    async countStuckEvents(): Promise<number> {
+      const row = await db
+        .selectFrom('adminium_membership_events')
+        .select((eb) => eb.fn.countAll<number | string | bigint>().as('n'))
+        .where('processedAt', 'is', null)
+        .where('nextTryAt', 'is', null)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    // ─── Settings ────────────────────────────────────────────────────────
+
+    async settingsFor(name: MemberTableName): Promise<MembershipSettings | null> {
+      const row = await db
+        .selectFrom('adminium_membership_settings')
+        .selectAll()
+        .where('connectionId', '=', name.connectionId)
+        .where('appKey', '=', name.appKey)
+        .where('membersTable', '=', name.membersTable)
+        .executeTakeFirst();
+      return row === undefined ? null : settingsOf(row as never);
+    },
+
+    /** An app's member tables on a connection, each with its settings. */
+    async settingsOfApp(connectionId: string, appKey: string): Promise<MembershipSettings[]> {
+      const rows = await db.selectFrom('adminium_membership_settings').selectAll().where('connectionId', '=', connectionId).where('appKey', '=', appKey).orderBy('membersTable', 'asc').execute();
+      return rows.map((row) => settingsOf(row as never));
+    },
+
+    /** Every member table on a connection. */
+    async settingsOfConnection(connectionId: string): Promise<MembershipSettings[]> {
+      const rows = await db.selectFrom('adminium_membership_settings').selectAll().where('connectionId', '=', connectionId).orderBy('appKey', 'asc').orderBy('membersTable', 'asc').execute();
+      return rows.map((row) => settingsOf(row as never));
+    },
+
+    /**
+     * A member table's settings as an install or update leaves them: made
+     * switched off, with no rule and the ways the app offers; an existing row
+     * keeps every choice a person made and takes the app's new mapping.
+     */
+    async installSettings(name: MemberTableName, mapping: unknown, ways: readonly MembershipWay[], at: number = Date.now()): Promise<MembershipSettings> {
+      fits(name, []);
+      const existing = await repo.settingsFor(name);
+      if (existing !== null) {
+        await db
+          .updateTable('adminium_membership_settings')
+          .set({ mapping: packJson(mapping), version: existing.version + 1, updatedAt: at })
+          .where('id', '=', existing.id)
+          .execute();
+        return (await repo.settingsFor(name))!;
+      }
+      try {
+        await db
+          .insertInto('adminium_membership_settings')
+          .values({
+            id: newId('mst'),
+            connectionId: name.connectionId,
+            appKey: name.appKey,
+            membersTable: name.membersTable,
+            mapping: packJson(mapping),
+            enabled: writeBool(meta, false),
+            upgradesAtOnce: writeBool(meta, false),
+            trialsOn: writeBool(meta, false),
+            trialsNeedCard: writeBool(meta, true),
+            trialCredits: writeBool(meta, false),
+            failedRule: null,
+            graceDays: null,
+            linkGraceDays: null,
+            renewDaysBefore: null,
+            ways: ways.filter((way) => MEMBERSHIP_WAYS.includes(way)).join(','),
+            version: 1,
+            updatedBy: null,
+            createdAt: at,
+            updatedAt: at,
+          })
+          .execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+      return (await repo.settingsFor(name))!;
+    },
+
+    /** A person's change of the settings, if they are still at `version`: null when another change came first. */
+    async changeSettings(id: string, version: number, change: MembershipSettingsChange, by: string | null, at: number = Date.now()): Promise<MembershipSettings | null> {
+      const values: Record<string, unknown> = { version: version + 1, updatedAt: at, updatedBy: by };
+      for (const [key, value] of Object.entries(change)) {
+        if (value === undefined) continue;
+        if (key === 'ways') values[key] = (value as MembershipWay[]).filter((way) => MEMBERSHIP_WAYS.includes(way)).join(',');
+        else values[key] = typeof value === 'boolean' ? writeBool(meta, value) : value;
+      }
+      const result = await db.updateTable('adminium_membership_settings').set(values as never).where('id', '=', id).where('version', '=', version).executeTakeFirst();
+      if (affected(result.numUpdatedRows) === 0) return null;
+      const row = await db.selectFrom('adminium_membership_settings').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : settingsOf(row as never);
+    },
+
+    /** A member table's settings dropped (its app uninstalled, or its word removed). Answers whether one went. */
+    async dropSettings(name: MemberTableName): Promise<boolean> {
+      const result = await db
+        .deleteFrom('adminium_membership_settings')
+        .where('connectionId', '=', name.connectionId)
+        .where('appKey', '=', name.appKey)
+        .where('membersTable', '=', name.membersTable)
+        .executeTakeFirst();
+      return affected(result.numDeletedRows) > 0;
+    },
+
+    // ─── Trials ──────────────────────────────────────────────────────────
+
+    async hadTrial(connectionId: string, appKey: string, addressHash: string): Promise<boolean> {
+      const row = await db.selectFrom('adminium_trial_history').select('id').where('connectionId', '=', connectionId).where('appKey', '=', appKey).where('addressHash', '=', addressHash).executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /** A trial noted for an address: false when it had one already. */
+    async noteTrial(connectionId: string, appKey: string, addressHash: string, at: number = Date.now()): Promise<boolean> {
+      try {
+        await db.insertInto('adminium_trial_history').values({ id: newId('trh'), connectionId, appKey, addressHash, createdAt: at }).execute();
+        return true;
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return false;
+        throw error;
+      }
+    },
+  };
+  return repo;
+}
+
+export type MembershipsRepo = ReturnType<typeof membershipsRepo>;

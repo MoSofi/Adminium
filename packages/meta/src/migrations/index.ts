@@ -183,6 +183,7 @@ import { up as up0182 } from './0182_file_scan.js';
 import { up as up0183 } from './0183_file_scan_index.js';
 import { up as up0184 } from './0184_legal_text_language.js';
 import { up as up0185 } from './0185_review_moderation.js';
+import { up as up0186 } from './0186_memberships.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -353,4 +354,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0183_file_scan_index', up: up0183 },
   { name: '0184_legal_text_language', up: up0184 },
   { name: '0185_review_moderation', up: up0185 },
+  { name: '0186_memberships', up: up0186 },
 ];

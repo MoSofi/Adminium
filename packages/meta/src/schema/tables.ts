@@ -2474,6 +2474,139 @@ export interface AdminiumPrivacyExportsTable {
   expiresAt: Ts | null;
 }
 
+/** Wave 0186 — one membership of one customer in an app's member table: never deleted, only ended. */
+export interface AdminiumMembershipsTable {
+  id: Id;
+  connectionId: Id;
+  appKey: string;
+  membersTable: string;
+  memberKey: string | null;
+  customerKey: string;
+  /** `provider`, `link` or `trial`. */
+  way: string;
+  provider: string | null;
+  mode: string;
+  signupRef: string | null;
+  signupExpiresAt: Ts | null;
+  subscriptionRef: string | null;
+  customerRef: string | null;
+  planKey: string;
+  priceId: Id | null;
+  priceRef: string | null;
+  /** Decimal text, never a number. */
+  priceAmount: string;
+  currency: string;
+  quantity: number;
+  status: string;
+  paidThrough: Ts | null;
+  renewsOn: Ts | null;
+  cancelAtPeriodEnd: BoolColumn;
+  nextPlanKey: string | null;
+  trialEndsAt: Ts | null;
+  trialWithCard: BoolColumn;
+  /** The failed-renewal rule in force since it turned past due. */
+  rule: string | null;
+  graceEndsAt: Ts | null;
+  legalVersion: string | null;
+  legalAcceptedAt: Ts | null;
+  earlyStart: BoolColumn;
+  needsLook: BoolColumn;
+  needsLookReason: string | null;
+  /** Unique while live; null once ended. */
+  liveSlot: string | null;
+  version: number;
+  createdAt: Ts;
+  updatedAt: Ts;
+  endedAt: Ts | null;
+}
+
+/** Wave 0186 — one period of a membership, paid or owed. */
+export interface AdminiumMembershipPeriodsTable {
+  id: Id;
+  membershipId: Id;
+  kind: string;
+  attemptId: Id | null;
+  providerRef: string | null;
+  periodKey: string | null;
+  amount: string;
+  currency: string;
+  startsAt: Ts;
+  endsAt: Ts;
+  state: string;
+  recordedKey: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** Wave 0186 — a service's price for one set of terms, made once. */
+export interface AdminiumMembershipPricesTable {
+  id: Id;
+  connectionId: Id;
+  appKey: string;
+  provider: string;
+  mode: string;
+  productKey: string;
+  planKey: string;
+  amount: string;
+  currency: string;
+  period: string;
+  periodCount: number;
+  maxCycles: number | null;
+  termsHash: string;
+  productRef: string;
+  priceRef: string;
+  cyclesEnforced: BoolColumn;
+  createdAt: Ts;
+}
+
+/** Wave 0186 — an event a service sent about a membership, once per service and mode. */
+export interface AdminiumMembershipEventsTable {
+  id: Id;
+  provider: string;
+  mode: string;
+  eventId: string;
+  type: string;
+  membershipId: Id | null;
+  body: JsonColumn;
+  receivedAt: Ts;
+  processedAt: Ts | null;
+  tries: number;
+  nextTryAt: Ts | null;
+  lastError: string | null;
+}
+
+/** Wave 0186 — memberships of one app's member table: the switch, the rule, trials, upgrades, the ways. */
+export interface AdminiumMembershipSettingsTable {
+  id: Id;
+  connectionId: Id;
+  appKey: string;
+  membersTable: string;
+  mapping: JsonColumn;
+  enabled: BoolColumn;
+  upgradesAtOnce: BoolColumn;
+  trialsOn: BoolColumn;
+  trialsNeedCard: BoolColumn;
+  trialCredits: BoolColumn;
+  failedRule: string | null;
+  graceDays: number | null;
+  linkGraceDays: number | null;
+  renewDaysBefore: number | null;
+  ways: string;
+  version: number;
+  updatedBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** Wave 0186 — who had a trial of an app, as a keyed hash of the address. */
+export interface AdminiumTrialHistoryTable {
+  id: Id;
+  connectionId: Id;
+  appKey: string;
+  addressHash: string;
+  createdAt: Ts;
+}
+
 /** What a stranger's answer to a form is counted by (0073). */
 /** Wave 0185 — why the filter held a review or flagged it, as codes, and whether it was taken private. */
 export interface AdminiumReviewHoldsTable {
@@ -3710,6 +3843,12 @@ export interface MetaDB {
   adminium_form_marks: AdminiumFormMarksTable;
   adminium_review_holds: AdminiumReviewHoldsTable;
   adminium_review_deletions: AdminiumReviewDeletionsTable;
+  adminium_memberships: AdminiumMembershipsTable;
+  adminium_membership_periods: AdminiumMembershipPeriodsTable;
+  adminium_membership_prices: AdminiumMembershipPricesTable;
+  adminium_membership_events: AdminiumMembershipEventsTable;
+  adminium_membership_settings: AdminiumMembershipSettingsTable;
+  adminium_trial_history: AdminiumTrialHistoryTable;
   adminium_public_uploads: AdminiumPublicUploadsTable;
   adminium_app_saves: AdminiumAppSavesTable;
   adminium_app_after_install: AdminiumAppAfterInstallTable;
@@ -3948,4 +4087,10 @@ export const META_TABLE_NAMES = [
   'adminium_landing_v1',
   'adminium_review_holds',
   'adminium_review_deletions',
+  'adminium_memberships',
+  'adminium_membership_periods',
+  'adminium_membership_prices',
+  'adminium_membership_events',
+  'adminium_membership_settings',
+  'adminium_trial_history',
 ] as const satisfies readonly (keyof MetaDB)[];
