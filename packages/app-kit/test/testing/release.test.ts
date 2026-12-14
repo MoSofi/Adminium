@@ -73,6 +73,10 @@ describe('the release preload', () => {
     expect(isServerPackage(pathToFileURL('/x/apps/server/package.json'))).toBe(true);
     expect(isServerPackage('C:\\x\\apps\\server\\package.json')).toBe(true);
     expect(isServerPackage('/x/apps/dashboard/package.json')).toBe(false);
+    // With the checkout named, an older Adminium beside it keeps its own number.
+    expect(isServerPackage('/new/apps/server/package.json', '/new')).toBe(true);
+    expect(isServerPackage('/old/apps/server/package.json', '/new')).toBe(false);
+    expect(isServerPackage('/old/apps/server/package.json', '')).toBe(true);
     expect(JSON.parse(asRelease('{"name":"s","version":"0.3.98"}', '0.3.99'))).toEqual({ name: 's', version: '0.3.99' });
   });
 

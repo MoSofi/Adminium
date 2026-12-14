@@ -68,6 +68,21 @@ describe('defineRuleFindings', () => {
     expect(findings({ 'surface.ts': SURFACE })).toEqual([]);
   });
 
+  it('finds import.meta cast or bracketed on the way to env', () => {
+    const rules = (code: string) => findings({ 'x.ts': code }).map((f) => f.split(' ')[1]);
+    expect(rules('const k = (import.meta as any).env.VITE_ADMINIUM_LINK_KEY;')).toContain('dot');
+    expect(rules('const k = import.meta["env"].VITE_ADMINIUM_LINK_KEY;')).toContain('dot');
+    expect(rules('const u = new URL("./a.svg", import.meta.url); const g = import.meta.glob("./skins/*/x.ts");')).toEqual([]);
+  });
+
+  it('refuses any call around a flag in the gating module, and only there', () => {
+    const gate = 'export const ON = String(import.meta.env.VITE_ADMINIUM_SURFACE_SIDE) === "staff";';
+    expect(findings({ 'surface.ts': gate }).map((f) => f.split(' ')[1])).toEqual(['call']);
+    expect(findings({ 'client.ts': gate })).toEqual([]);
+    expect(findings({ 'surface.ts': 'if (import.meta.env.VITE_ADMINIUM_SURFACE_SIDE) { void 0; }' })).toEqual([]);
+    expect(defineRuleFindings({ config: CONFIG, sources: { 'flags.ts': gate }, gating: ['flags.ts'] }).map((f) => f.rule)).toEqual(['call']);
+  });
+
   it('finds a read through a cast, and the undefined flag it hides (the Ordering shape)', () => {
     const live = `const linkKey = served.publicKeys?.["link"] ?? (import.meta.env as { VITE_ADMINIUM_LINK_KEY?: string }).VITE_ADMINIUM_LINK_KEY;`;
     expect(findings({ 'data/live.ts': live })).toEqual([

@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
+import { lexSource } from './source.js';
 import type { Vitest } from './vitest.js';
 
 /** What the app's `import * as validator from "@adminiumjs/manifest"` gives. */
@@ -74,8 +75,8 @@ export function walk(dir: string): string[] {
  * this kit's test helpers.
  */
 export function importsTestOnly(source: string): boolean {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/.*$/gm, '$1');
-  return /from\s+['"][^'"]*\/testing\/|from\s+['"](zod|@adminiumjs\/manifest|@adminiumjs\/app-kit\/testing)['"]/.test(
+  const code = lexSource(source);
+  return /(?:\bfrom|\bimport\s*\(?)\s*['"](?:[^'"]*\/testing(?:\/[^'"]*)?|zod(?:\/[^'"]*)?|@adminiumjs\/manifest(?:\/[^'"]*)?|@adminiumjs\/app-kit\/testing)['"]/.test(
     code,
   );
 }

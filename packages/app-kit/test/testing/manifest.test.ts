@@ -146,6 +146,11 @@ describe('manifestTests', () => {
     expect(importsTestOnly("import { demoTypesMatch } from '@adminiumjs/app-kit/testing';")).toBe(true);
     expect(importsTestOnly("// from '../testing/x.ts'\n/* from 'zod' */\nconst u = 'https://x.test';")).toBe(false);
     expect(importsTestOnly("import { urlSync } from '@adminiumjs/app-kit/url';")).toBe(false);
+    // A "/*" inside a string opens no comment, so what follows is still read.
+    expect(importsTestOnly('const g = import.meta.glob("./skins/*/x.ts");\nimport { z } from "zod/v4";')).toBe(true);
+    expect(importsTestOnly('const a = "image/*";\nimport { helper } from "./testing";')).toBe(true);
+    expect(importsTestOnly('const m = await import("../testing/fake.ts");')).toBe(true);
+    expect(importsTestOnly("import { x } from './testing-notes.ts';")).toBe(false);
   });
 
   const VALIDATOR = join(CHECKOUT, 'packages', 'manifest', 'dist', 'index.js');

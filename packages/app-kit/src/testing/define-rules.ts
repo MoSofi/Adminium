@@ -16,7 +16,12 @@
  * 3. Dot access only: `import.meta.env.VITE_X`. `define` matches on the
  *    expression's text, so brackets, a cast or an alias match nothing.
  *
+ * In the module that holds the gating constants (`surface.ts`), no call of
+ * any kind may wrap a flag, since every branch gates on what it exports.
+ *
  * These are read from the source text; the app's build test proves the bytes.
+ * The reader knows comments, strings, templates and regexes, not JSX text: an
+ * apostrophe in a JSX line can hide the rest of that line from it.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -53,7 +58,7 @@ export function definedFlags(config: string | readonly string[]): Set<string> {
 export interface DefineFinding {
   file: string;
   line: number;
-  rule: 'boolean' | 'defined' | 'dot';
+  rule: 'boolean' | 'call' | 'defined' | 'dot';
   text: string;
 }
 
@@ -64,7 +69,16 @@ export interface DefineRulesInput {
   sources: Readonly<Record<string, string>>;
   /** Names that hold a flag's value (default {@link FLAG_CONSTANTS}). */
   constants?: readonly string[];
+  /**
+   * The modules that hold the gating constants (default `surface.ts`), where
+   * no call of any kind may wrap a flag: elsewhere a flag passed into a
+   * function is ordinary code that gates nothing.
+   */
+  gating?: readonly string[];
 }
+
+/** Words followed by `(` that are no call. */
+const NOT_CALLS = new Set(['if', 'while', 'for', 'switch', 'return', 'typeof', 'void', 'await', 'catch', 'function', 'in', 'of', 'new', 'delete', 'throw', 'case', 'yield']);
 
 /** The argument of the call whose `(` is at `open`, or the rest of the text when it never closes. */
 function argumentAt(code: string, open: number): string {
@@ -101,6 +115,11 @@ export function defineRuleFindings(input: DefineRulesInput): DefineFinding[] {
         read.set(rest[1], at);
       }
     }
+    // `(import.meta as …).env`, `import.meta["env"]`: the env reached round the dot.
+    for (const match of bare.matchAll(/\bimport\s*\.\s*meta\b(?!\s*\.\s*(?:env|url|glob|hot|resolve|dirname|filename|main)\b)/g)) {
+      misread = true;
+      findings.push({ file, line: lineAt(source, match.index), rule: 'dot', text: snippet(match.index, 50) });
+    }
     // A flag read any other way is still a flag the build must define.
     if (misread) {
       for (const match of code.matchAll(/["'](VITE_\w+)["']|\.\s*(VITE_\w+)\b/g)) {
@@ -119,6 +138,16 @@ export function defineRuleFindings(input: DefineRulesInput): DefineFinding[] {
       const open = match.index + match[0].length - 1;
       if (flag.test(argumentAt(bare, open))) {
         findings.push({ file, line: lineAt(source, match.index), rule: 'boolean', text: snippet(match.index, 60) });
+      }
+    }
+    if ((input.gating ?? ['surface.ts']).includes(file)) {
+      for (const match of bare.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+        const name = match[1] ?? '';
+        if (name === 'Boolean' || NOT_CALLS.has(name)) continue;
+        const open = match.index + match[0].length - 1;
+        if (flag.test(argumentAt(bare, open))) {
+          findings.push({ file, line: lineAt(source, match.index), rule: 'call', text: snippet(match.index, 60) });
+        }
       }
     }
   }
@@ -179,7 +208,7 @@ export function defineRulesTests(options: DefineRulesTestsOptions): void {
       expect(Object.keys(sources).length).toBeGreaterThan(0);
     });
 
-    it('defines every flag it reads, reads each with dot access, and wraps none in Boolean(...)', () => {
+    it('defines every flag it reads, reads each with dot access, and wraps none in a call that gates', () => {
       const findings = defineRuleFindings({
         config,
         sources,

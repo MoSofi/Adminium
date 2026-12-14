@@ -71,7 +71,8 @@ export function engineRelease(options: EngineReleaseOptions): EngineRelease {
 
 /**
  * The module to preload into the contract's server (`node --import <this>`)
- * so it reads its own release as `CONTRACT_ENGINE_RELEASE`. It does nothing
+ * so it reads its own release as `CONTRACT_ENGINE_RELEASE` (set
+ * `CONTRACT_ENGINE_CHECKOUT` to that checkout when another Adminium boots too). It does nothing
  * when that is unset.
  */
 export function engineReleasePreload(): string {
