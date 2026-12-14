@@ -107,6 +107,11 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
         line: t('studio:privacy.erase.stays.heldValues', '{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.', { count, label }),
         kept: t('studio:privacy.erase.stays.heldValuesKept', 'Their name and address go once it is used up or expires.'),
       };
+    case 'memberships':
+      return {
+        line: t('studio:privacy.erase.stays.memberships', '{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.', { count, label }),
+        kept: t('studio:privacy.erase.stays.membershipsKept', 'Their name and address go once the membership has ended.'),
+      };
     case 'do-not-email':
       return { line: t('studio:privacy.erase.stays.doNotEmail', 'Their address stays on the do-not-email list as a code, so they’re never e-mailed again.'), kept: null };
     case 'app-rows': {

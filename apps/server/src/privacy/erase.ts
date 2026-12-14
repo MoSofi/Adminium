@@ -133,7 +133,37 @@ export interface EraseDeps {
   texts?: TextErasure | undefined;
   /** The mail they sent in, stored before it was read (`email/inbound/erasure.ts`): by the address alone. */
   mailIn?: MailErasure | undefined;
+  /** Their memberships (`memberships/privacy.ts`): by the address alone. */
+  memberships?: MembershipErasure | undefined;
   now?: (() => number) | undefined;
+}
+
+/**
+ * What an erasure does to a person's memberships. A live one goes on to the
+ * end of the period they paid for: it is cancelled there, its member row is
+ * kept whole until then, and the daily sweep empties it once it has ended.
+ * An ended one loses its address and service refs now.
+ */
+export interface MembershipErasure {
+  /** The live memberships per member table, for the preview's "what stays". */
+  preview(address: string, apps: AppScope): Promise<{ connectionId: string; table: string; count: number }[]>;
+  /** The member rows kept whole: each live membership's. */
+  keepRows(address: string, apps: AppScope): Promise<TheirRow[]>;
+  /** Cancels the live ones at their period's end, marks them, and empties the ended ones. */
+  forget(address: string, apps: AppScope): Promise<{ kept: number; emptied: number }>;
+}
+
+/** Their rows less those kept whole (a live membership's member row). */
+function withoutRows(found: PersonRows, kept: readonly TheirRow[]): PersonRows {
+  if (kept.length === 0) return found;
+  const keep = new Set(kept.map((row) => `${row.connectionId}\u0000${row.table}\u0000${row.key}`));
+  const databases = found.databases
+    .map((database) => ({
+      ...database,
+      sources: database.sources.map((source) => ({ ...source, rows: source.rows.filter((row) => !keep.has(`${source.connectionId}\u0000${source.table.id}\u0000${row.key}`)) })).filter((source) => source.rows.length > 0),
+    }))
+    .filter((database) => database.sources.length > 0);
+  return { ...found, databases };
 }
 
 /** Whom an erasure narrowed to some apps is for: those apps, and who asks (their own downloads go). */
@@ -484,7 +514,10 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const whole = apps === null;
   // The stores found by the address alone: never asked about an empty one.
   const byAddress = whole && address !== '';
-  const rows = joinRows(await findPersonRows({ meta: deps.meta, manager: deps.manager, erasedName: await erasedNameOf(deps.meta), now }, address, apps, phone), staff);
+  // A live membership keeps its member row: it is not among what goes, and says why it stays.
+  const memberships = deps.memberships === undefined || address === '' || staff !== undefined ? null : deps.memberships;
+  const kept = memberships === null ? [] : await memberships.keepRows(address, apps);
+  const rows = withoutRows(joinRows(await findPersonRows({ meta: deps.meta, manager: deps.manager, erasedName: await erasedNameOf(deps.meta), now }, address, apps, phone), staff), kept);
   const people = peopleRefs(rows);
   const goes: GoesItem[] = [];
   for (const database of rows.databases) {
@@ -543,6 +576,7 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
       : await whatStays(deps.meta, await findPerson(deps, address, apps));
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
+  for (const one of memberships === null ? [] : await memberships.preview(address, apps)) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
   if (byAddress) for (const one of await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address)) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
   // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
   const desk = deps.desk === undefined || staff !== undefined ? null : await deps.desk.preview({ address, byAddress: address !== '', apps, rows: foundRows(rows) });
@@ -582,11 +616,16 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   // A staff person's downloads are kept under their account, and under their address when asked for by it.
   const hashes = [...(await personHashes(meta, deps.secret, subject)), ...(staff === undefined || address === '' ? [] : await personHashes(meta, deps.secret, address))];
   const erasedName = await erasedNameOf(meta);
-  const all = joinRows(await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps, phone), staff);
+  // A live membership's member row is kept whole until the membership ends.
+  const memberships = deps.memberships === undefined || address === '' || staff !== undefined || only !== undefined ? null : deps.memberships;
+  const kept = memberships === null ? [] : await memberships.keepRows(address, apps);
+  const all = withoutRows(joinRows(await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps, phone), staff), kept);
   const narrowed = only === undefined ? all : onlyTheseRows(all, only.rows);
   // Before anything is touched: a person on hold is not erased.
   const held = await holdsRepo(meta).heldKeys();
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
+  // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
+  const forgotten = memberships === null ? null : await memberships.forget(address, apps);
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = workspace ? await findChatRows(deps, address, theirRows(narrowed)) : [];
@@ -598,6 +637,8 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   // Found while their rows still hold their address. A narrowed erasure takes only the rows it was given.
   const labelRows = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })) : [])];
   const counts: Record<string, number> = {};
+  if (forgotten !== null && forgotten.kept > 0) counts['membership-kept'] = forgotten.kept;
+  if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
 
   // 1. Still stopped, by the hash alone. The do-not-email list is the workspace's: an erasure for some apps leaves it.
   //    The keeping sweep's stops the found person: a source that finds them again is refused.

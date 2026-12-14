@@ -137,11 +137,12 @@ export type StaysKind =
   | 'campaign-failures'
   | 'exports'
   | 'do-not-email'
-  | 'held-values';
+  | 'held-values'
+  | 'memberships';
 
 export interface StaysItem {
   kind: StaysKind;
-  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance';
+  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership';
   /** Null where they are not counted (exports staff made of a table). */
   count: number | null;
   keptDays: number | null;

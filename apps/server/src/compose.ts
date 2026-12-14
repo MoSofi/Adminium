@@ -220,7 +220,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope } from './privacy/erase.js';
+import { erasePerson, type EraseScope, type MembershipErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -592,7 +592,7 @@ import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
-import { sweepForgottenMemberships } from './memberships/privacy.js';
+import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
@@ -2751,12 +2751,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure },
         address,
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps) => exportMemberships(membershipPrivacy, address, apps) } });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -2809,7 +2809,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const emptied = await sweepKeptHolders({ meta, manager, log: app.log });
     if (Object.keys(emptied).length > 0) app.log.info({ emptied }, 'kept holders sweep');
     // And a membership kept for someone who asked to be forgotten, once it has ended (`memberships/privacy.ts`).
-    const forgotten = await sweepForgottenMemberships({ ...membershipDeps, manager });
+    const forgotten = await sweepForgottenMemberships(membershipPrivacy);
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
@@ -2922,6 +2922,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
   // A membership's settle: what its service says, written into meta and the app's mirror.
   const membershipDeps = { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) };
+  // An erasure's and a download's half of a person's memberships, by their address.
+  const membershipPrivacy = { ...membershipDeps, manager };
+  const membershipErasure: MembershipErasure = {
+    preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
+    keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
+    forget: (address, apps) => forgetMemberships(membershipPrivacy, address, apps),
+  };
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, membershipDeps);
@@ -4003,6 +4010,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           texts: sms.erasure,
           // …and the mail a person sent in, by their address.
           mailIn: mailInErasure,
+          // …and their memberships: a live one cancelled at its period's end, its member row kept until then.
+          memberships: membershipErasure,
           mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
@@ -5313,6 +5322,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
+        memberships: membershipErasure,
       },
       address,
       scope,

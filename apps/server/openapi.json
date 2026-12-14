@@ -167518,7 +167518,8 @@
                                   "campaign-failures",
                                   "exports",
                                   "do-not-email",
-                                  "held-values"
+                                  "held-values",
+                                  "memberships"
                                 ]
                               },
                               "reason": {
@@ -167533,7 +167534,8 @@
                                   "carrier-records",
                                   "kept-a-while",
                                   "objection",
-                                  "live-balance"
+                                  "live-balance",
+                                  "live-membership"
                                 ]
                               },
                               "count": {
@@ -168734,7 +168736,8 @@
                                   "campaign-failures",
                                   "exports",
                                   "do-not-email",
-                                  "held-values"
+                                  "held-values",
+                                  "memberships"
                                 ]
                               },
                               "reason": {
@@ -168749,7 +168752,8 @@
                                   "carrier-records",
                                   "kept-a-while",
                                   "objection",
-                                  "live-balance"
+                                  "live-balance",
+                                  "live-membership"
                                 ]
                               },
                               "count": {
@@ -169141,7 +169145,8 @@
                                   "campaign-failures",
                                   "exports",
                                   "do-not-email",
-                                  "held-values"
+                                  "held-values",
+                                  "memberships"
                                 ]
                               },
                               "reason": {
@@ -169156,7 +169161,8 @@
                                   "carrier-records",
                                   "kept-a-while",
                                   "objection",
-                                  "live-balance"
+                                  "live-balance",
+                                  "live-membership"
                                 ]
                               },
                               "count": {
@@ -169728,7 +169734,8 @@
                                   "campaign-failures",
                                   "exports",
                                   "do-not-email",
-                                  "held-values"
+                                  "held-values",
+                                  "memberships"
                                 ]
                               },
                               "reason": {
@@ -169743,7 +169750,8 @@
                                   "carrier-records",
                                   "kept-a-while",
                                   "objection",
-                                  "live-balance"
+                                  "live-balance",
+                                  "live-membership"
                                 ]
                               },
                               "count": {

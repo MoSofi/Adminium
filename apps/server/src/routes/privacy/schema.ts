@@ -98,8 +98,8 @@ export const privacyFindReply = z.object({
 
 /** One thing an erasure leaves, and why (`privacy/what-stays.ts`). */
 const staysItem = z.object({
-  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values']),
-  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance']),
+  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships']),
+  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance', 'live-membership']),
   count: z.number().nullable(),
   keptDays: z.number().nullable(),
   forever: z.boolean(),

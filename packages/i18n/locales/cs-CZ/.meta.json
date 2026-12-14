@@ -48759,6 +48759,14 @@
     "status": "mt",
     "srcHash": "e5da5ec5afb4"
   },
+  "studio.privacy.erase.stays.memberships": {
+    "status": "mt",
+    "srcHash": "acb55273a701"
+  },
+  "studio.privacy.erase.stays.membershipsKept": {
+    "status": "mt",
+    "srcHash": "57a80de48d0a"
+  },
   "studio.privacy.erase.stays.notifications": {
     "status": "mt",
     "srcHash": "e3928b3d8bc2"

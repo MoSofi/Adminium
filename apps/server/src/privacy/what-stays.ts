@@ -23,7 +23,9 @@
  *   - the do-not-email list keeps their address as a code, so they are never
  *     mailed again: for good;
  *   - a pack, gift card or credit that still has a balance keeps its holder
- *     until the balance ends (`held-values.ts`), added by the erasure's preview.
+ *     until the balance ends (`held-values.ts`), added by the erasure's preview;
+ *   - a live membership keeps its member row until it ends, cancelled at the
+ *     end of the period paid for (`memberships/privacy.ts`), added the same way.
  *
  * A campaign's failure list is not here: the erasure takes their entries
  * out of it (`erase-meta.ts`, `sweepMailAddress`). The kind stays in the
@@ -36,7 +38,7 @@ import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import type { PersonFound } from './sources.js';
 
-export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance';
+export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership';
 
 export type StaysKind =
   | 'app-rows'
@@ -50,7 +52,8 @@ export type StaysKind =
   | 'campaign-failures'
   | 'exports'
   | 'do-not-email'
-  | 'held-values';
+  | 'held-values'
+  | 'memberships';
 
 export interface StaysItem {
   kind: StaysKind;

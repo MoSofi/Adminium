@@ -5805,7 +5805,9 @@ export default {
         "exports": "Datenexporte, die Mitarbeitende aus einer Tabelle erstellt haben, können sie enthalten, bis jeder abläuft.",
         "shippingBookings": "{count, plural, one {# Paketbuchung mit ihrer Sendungsnummer. Der Versanddienstleister und der Versandservice behalten ihre eigene Kopie.} other {# Paketbuchungen mit ihren Sendungsnummern. Die Versanddienstleister und der Versandservice behalten ihre eigenen Kopien.}}",
         "heldValues": "{count, plural, one {# Paket, Geschenkkarte oder Guthaben} other {# Pakete, Geschenkkarten oder Guthaben}} in {label} mit Restguthaben, damit die Person es nutzen kann.",
-        "heldValuesKept": "Name und Adresse werden entfernt, sobald es aufgebraucht oder abgelaufen ist."
+        "heldValuesKept": "Name und Adresse werden entfernt, sobald es aufgebraucht oder abgelaufen ist.",
+        "memberships": "{count, plural, one {# laufende Mitgliedschaft} other {# laufende Mitgliedschaften}} in {label}, samt der Zeile des Mitglieds, damit sie bis zum Ende des bezahlten Zeitraums läuft. Dort wird sie gekündigt, und das Mitglied wird informiert.",
+        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "failed": "Die Löschung wurde nicht beendet. Löschen Sie erneut, um sie abzuschließen: Was schon erledigt ist, bleibt erledigt.",

@@ -5795,7 +5795,9 @@
         "exports": "Exporty dat, které tým udělal z tabulky, je mohou obsahovat, dokud každý nevyprší.",
         "shippingBookings": "{count, plural, one {# rezervace zásilky s číslem pro sledování. Dopravce a přepravní služba si ponechají vlastní kopii.} few {# rezervace zásilek s čísly pro sledování. Dopravci a přepravní služba si ponechají vlastní kopie.} many {# rezervace zásilek s čísly pro sledování. Dopravci a přepravní služba si ponechají vlastní kopie.} other {# rezervací zásilek s čísly pro sledování. Dopravci a přepravní služba si ponechají vlastní kopie.}}",
         "heldValues": "{count, plural, one {# balíček, dárková karta nebo kredit} few {# balíčky, dárkové karty nebo kredity} many {# balíčku, dárkové karty nebo kreditu} other {# balíčků, dárkových karet nebo kreditů}} v {label} se zůstatkem, aby je držitel mohl použít.",
-        "heldValuesKept": "Jméno a adresa zmizí, jakmile bude vyčerpán nebo mu skončí platnost."
+        "heldValuesKept": "Jméno a adresa zmizí, jakmile bude vyčerpán nebo mu skončí platnost.",
+        "memberships": "{count, plural, one {# běžící členství} few {# běžící členství} many {# běžícího členství} other {# běžících členství}} v {label} i s řádkem člena, aby trvalo do konce zaplaceného období. Tam se zruší a člen dostane zprávu.",
+        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
       "failed": "Vymazání se nedokončilo. Vymažte znovu a dokončete ho: co už je hotové, zůstane hotové.",

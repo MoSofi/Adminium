@@ -5805,7 +5805,9 @@ export default {
         "exports": "Dataeksporter, som personalet har lavet af en tabel, kan indeholde dem, indtil hver af dem udløber.",
         "shippingBookings": "{count, plural, one {# pakkebooking med sit sporingsnummer. Fragtfirmaet og forsendelsestjenesten beholder deres egen kopi.} other {# pakkebookinger med deres sporingsnumre. Fragtfirmaerne og forsendelsestjenesten beholder deres egne kopier.}}",
         "heldValues": "{count, plural, one {# pakke, gavekort eller tilgodehavende} other {# pakker, gavekort eller tilgodehavender}} i {label} med en saldo, så indehaveren kan bruge det.",
-        "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet."
+        "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet.",
+        "memberships": "{count, plural, one {# aktivt medlemskab} other {# aktive medlemskaber}} i {label} med medlemmets række, så det løber til slutningen af den betalte periode. Det opsiges dér, og medlemmet får besked.",
+        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
       "failed": "Sletningen blev ikke færdig. Slet igen for at gøre den færdig: det, der allerede er gjort, forbliver gjort.",

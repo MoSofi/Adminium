@@ -50,7 +50,7 @@ import type { DeskExport, DeskExportAttachment } from '../desk/export.js';
 import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
-import { privacyScopeOf, refuseStaffAddress } from './scope.js';
+import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
 import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
 import { plainValue } from './values.js';
 
@@ -205,6 +205,8 @@ export interface PrivacyExportDeps extends PrivacyFindDeps {
   texts?: TextExport | undefined;
   /** A person's support requests on a desk (`desk/export.ts`); none are written without it. */
   desk?: Pick<DeskExport, 'filesFor'> | undefined;
+  /** A person's memberships, by their address (`memberships/privacy.ts`): without service refs or page addresses. */
+  memberships?: { exportOf(address: string, apps: AppScope): Promise<Record<string, unknown>[]> } | undefined;
   now?: () => number;
 }
 
@@ -259,6 +261,10 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       const desk = await deps.desk.filesFor({ address: searchAddress(subject), byAddress: true, apps: scope.apps, rows: foundRowsOf(rows) }, payload.withhold ?? []);
       extra.push(...desk.extra);
       attachments.push(...desk.attachments);
+    }
+    if (deps.memberships !== undefined && staffId === null && phone === null) {
+      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps);
+      if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
     }
     if (deps.texts !== undefined) {
       rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);

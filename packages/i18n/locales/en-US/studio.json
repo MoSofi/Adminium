@@ -5795,7 +5795,9 @@
         "exports": "Data exports staff made of a table may hold them, until each one expires.",
         "shippingBookings": "{count, plural, one {# parcel booking with its tracking number. The carrier and the shipping service keep their own copy.} other {# parcel bookings with their tracking numbers. The carriers and the shipping service keep their own copies.}}",
         "heldValues": "{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.",
-        "heldValuesKept": "Their name and address go once it is used up or expires."
+        "heldValuesKept": "Their name and address go once it is used up or expires.",
+        "memberships": "{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.",
+        "membershipsKept": "Their name and address go once the membership has ended."
       },
       "mismatch": "That isn’t the same address. Type it again.",
       "failed": "The erasure did not finish. Erase again to finish it: what was already done stays done.",

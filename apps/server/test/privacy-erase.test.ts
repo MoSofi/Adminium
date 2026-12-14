@@ -31,7 +31,10 @@
  */
 import { Writable } from 'node:stream';
 
-import { SYSTEM_ACTION_KEYS, apiKeysRepo, auditRepo, consentLogRepo, emailRunsRepo, emailSendsRepo, emailTemplatesRepo, filesRepo, jobsRepo, permissionsRepo, privacyExportsRepo, rolesRepo, settingsRepo, newId, shippingBookingsRepo } from '@adminium/meta';
+import { strFromU8, unzipSync } from 'fflate';
+import { membershipEntrySchema } from '@adminium/manifest';
+
+import { SYSTEM_ACTION_KEYS, apiKeysRepo, membershipsRepo, auditRepo, consentLogRepo, emailRunsRepo, emailSendsRepo, emailTemplatesRepo, filesRepo, jobsRepo, permissionsRepo, privacyExportsRepo, rolesRepo, settingsRepo, newId, shippingBookingsRepo } from '@adminium/meta';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -42,8 +45,9 @@ import type { RecordWriteEvent } from '../src/crud/after-record-write.js';
 import { mailLinkKeys } from '../src/email/link-keys.js';
 import { makeUnsubscribeToken } from '../src/email/unsubscribe-token.js';
 import type { FileStore } from '../src/files/store.js';
-import { erasePerson } from '../src/privacy/erase.js';
+import { erasePerson, previewErasure, type MembershipErasure } from '../src/privacy/erase.js';
 import { generateApiKey } from '../src/rbac/api-keys.js';
+import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
@@ -599,6 +603,53 @@ for (const [dialect, reachable] of LEGS) {
       expect(told[0]).toMatchObject({ connectionId: s.connectionId, action: 'delete', after: null, entity: { table: s.t('contacts'), pk: { id: 3 } } });
       expect(told[0]!.before!['email']).toBe(`x${MARTA}`);
       expect((await one('contacts', 3))['email']).toBeNull();
+    });
+
+    it("shows a live membership as what stays, and puts it in the person's download", async () => {
+      const BEN = 'ben@other.example';
+      const repo = membershipsRepo(s.meta);
+      const name = { connectionId: s.connectionId, appKey: 'crm', membersTable: s.t('contacts') };
+      await repo.installSettings(name, membershipEntrySchema.parse(entry()), ['link'], Date.now());
+      const started = await repo.start({ ...name, customerKey: '2', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'GBP', quantity: 1, status: 'active' });
+      if (!started.ok) throw new Error('slot');
+      await repo.move(started.membership.id, started.membership.version, { memberKey: '2', paidThrough: Date.now() + 20 * 86_400_000 }, Date.now());
+      const seen = dataOf<Preview>(await preview('pia', BEN));
+      expect(seen.stays).toContainEqual(expect.objectContaining({ kind: 'memberships', reason: 'live-membership', count: 1, table: s.t('contacts') }));
+      expect(seen.goes.filter((one) => one.table === s.t('contacts'))).toEqual([]);
+      const asked = await s.send('pia', 'POST', '/api/v1/privacy/exports', { address: BEN });
+      expect(asked.statusCode, asked.body).toBe(202);
+      await s.jobs();
+      const download = await s.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${dataOf<{ id: string }>(asked).id}/download`, headers: { cookie: s.cookie['pia']! } });
+      expect(download.statusCode, download.body).toBe(200);
+      const zip = unzipSync(new Uint8Array(download.rawPayload));
+      const kept = JSON.parse(strFromU8(zip['memberships.json']!)) as Record<string, unknown>[];
+      expect(kept).toEqual([expect.objectContaining({ app: 'crm', plan: '7', status: 'active', price: '25.00', currency: 'GBP', periods: [] })]);
+      // Ended, it no longer stays, and the next test's erasure has it to itself.
+      const now = (await repo.get(started.membership.id))!;
+      await repo.move(now.id, now.version, { status: 'ended' }, Date.now());
+      expect(dataOf<Preview>(await preview('pia', BEN)).stays.some((one) => one.kind === 'memberships')).toBe(false);
+    });
+
+    it("keeps a live member's row whole, says why, and has the membership cancelled at its period's end", async () => {
+      const BEN = 'ben@other.example';
+      const asked: string[] = [];
+      const memberships: MembershipErasure = {
+        preview: async () => [{ connectionId: s.connectionId, table: s.t('contacts'), count: 1 }],
+        keepRows: async () => [{ connectionId: s.connectionId, table: s.t('contacts'), key: '2' }],
+        forget: async (address) => (asked.push(address), { kept: 1, emptied: 0 }),
+      };
+      const storage = { remove: async () => undefined, driverFor: async () => ({ remove: async () => undefined }) } as unknown as FileStore;
+      const deps = { meta: s.meta, manager: s.manager, consent: createConsentService({ meta: s.meta, secret: TEST_SECRET }), storage, secret: TEST_SECRET, signIns: async () => undefined, memberships };
+      const seen = await previewErasure(deps, BEN);
+      expect(seen.stays).toContainEqual(expect.objectContaining({ kind: 'memberships', reason: 'live-membership', count: 1, table: s.t('contacts') }));
+      expect(seen.goes.filter((one) => one.table === s.t('contacts'))).toEqual([]);
+      expect(seen.goes.some((one) => one.table === s.t('enquiries'))).toBe(true);
+      const done = await erasePerson(deps, BEN);
+      expect(done.counts['membership-kept']).toBe(1);
+      expect(asked).toEqual([BEN]);
+      // The member's row runs on with the membership; the rest of theirs goes.
+      expect(await one('contacts', 2)).toMatchObject({ name: 'Ben Other', email: BEN });
+      expect((await one('enquiries', 2))['email']).not.toBe('ben@other.example');
     });
   });
 }

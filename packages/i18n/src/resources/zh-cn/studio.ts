@@ -5805,7 +5805,9 @@ export default {
         "exports": "员工从表格导出的数据可能包含其内容，直到每个导出到期。",
         "shippingBookings": "{count, plural, other {# 条包裹预订及其跟踪号。承运商和物流服务会保留各自的副本。}}",
         "heldValues": "{label} 中有 {count, plural, other {# 个套餐、礼品卡或储值}}仍有余额，持有人可继续使用。",
-        "heldValuesKept": "用完或过期后，其姓名和地址将被删除。"
+        "heldValuesKept": "用完或过期后，其姓名和地址将被删除。",
+        "memberships": "{label} 中有 {count, plural, other {# 个进行中的会员资格}}，连同会员所在行一并保留，直到已付费周期结束。届时将取消，并通知会员。",
+        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "failed": "删除未完成。再次删除即可完成：已完成的部分保持完成。",

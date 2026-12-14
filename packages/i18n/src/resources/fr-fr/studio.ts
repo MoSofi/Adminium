@@ -5805,7 +5805,9 @@ export default {
         "exports": "Les exports de données que l’équipe a faits d’une table peuvent la contenir, jusqu’à l’expiration de chacun.",
         "shippingBookings": "{count, plural, one {# réservation de colis avec son numéro de suivi. Le transporteur et le service d’expédition gardent leur propre copie.} other {# réservations de colis avec leurs numéros de suivi. Les transporteurs et le service d’expédition gardent leurs propres copies.}}",
         "heldValues": "{count, plural, one {# forfait, carte cadeau ou avoir} other {# forfaits, cartes cadeaux ou avoirs}} dans {label} avec un solde restant, pour que son titulaire puisse l’utiliser.",
-        "heldValuesKept": "Son nom et son adresse sont retirés une fois le solde épuisé ou expiré."
+        "heldValuesKept": "Son nom et son adresse sont retirés une fois le solde épuisé ou expiré.",
+        "memberships": "{count, plural, one {# adhésion en cours} other {# adhésions en cours}} dans {label}, avec la ligne du membre, pour qu’elle aille jusqu’à la fin de la période payée. Elle est résiliée à ce moment-là, et le membre en est informé.",
+        "membershipsKept": "Son nom et son adresse sont retirés une fois l’adhésion terminée."
       },
       "mismatch": "Ce n’est pas la même adresse. Saisissez-la à nouveau.",
       "failed": "L’effacement n’est pas allé au bout. Effacez à nouveau pour le terminer : ce qui est fait reste fait.",
