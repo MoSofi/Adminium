@@ -415,7 +415,11 @@ export async function loadStaffConfig<Extra extends object = Record<never, never
  */
 export function withInstall(send: typeof fetch, installId: string | null | undefined): typeof fetch {
   if (typeof installId !== 'string' || installId === '') return send;
-  return (input, init) => send(input, { ...init, headers: { ...headerRecord(init?.headers), [INSTALL_HEADER]: installId } });
+  return (input, init) => {
+    // A Request carries its own headers; init's win over them, as fetch does.
+    const own = typeof Request !== 'undefined' && input instanceof Request ? headerRecord(input.headers) : {};
+    return send(input, { ...init, headers: { ...own, ...headerRecord(init?.headers), [INSTALL_HEADER]: installId } });
+  };
 }
 
 /** Headers as a plain record, whichever of the three shapes they came in. */

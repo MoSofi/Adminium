@@ -338,10 +338,13 @@ describe('one app installed on two databases', () => {
     await withInstall(adminium(calls), cfg.installId)('/api/v1/files?filename=a.pdf', { method: 'POST', headers: new Headers({ 'x-adminium-csrf': 'tok-2' }) });
     await withInstall(adminium(calls), cfg.installId)('/api/v1/files', { headers: [['x-adminium-csrf', 'tok-2']] });
     await withInstall(adminium(calls), cfg.installId)('/api/v1/files');
-    expect(calls).toHaveLength(5);
+    // A Request keeps its own headers.
+    await withInstall(adminium(calls), cfg.installId)(new Request('http://localhost/api/v1/files', { headers: { 'x-adminium-csrf': 'tok-3' } }));
+    expect(calls).toHaveLength(6);
     for (const call of calls) expect(call.headers[INSTALL_HEADER]).toBe('inst-2');
     expect(calls[2]!.headers['x-adminium-csrf']).toBe('tok-2');
     expect(calls[3]!.headers['x-adminium-csrf']).toBe('tok-2');
+    expect(calls[5]!.headers['x-adminium-csrf']).toBe('tok-3');
   });
 
   it("the first install's config names the first install", async () => {
