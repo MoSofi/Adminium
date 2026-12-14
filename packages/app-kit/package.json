@@ -37,6 +37,10 @@
       "types": "./dist/words/index.d.ts",
       "default": "./dist/words/index.js"
     },
+    "./words/en": {
+      "types": "./dist/words/en.d.ts",
+      "default": "./dist/words/en.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
