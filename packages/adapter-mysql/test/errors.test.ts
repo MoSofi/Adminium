@@ -61,6 +61,8 @@ describe('toAdapterError — the code table', () => {
     ['DEPTH_ZERO_SELF_SIGNED_CERT', 'self signed certificate', 'TLS'],
     ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'unable to get local issuer certificate', 'TLS'],
     ['HOSTNAME_MISMATCH', 'Hostname/IP does not match certificate', 'TLS'],
+    // A password exchange the driver will not run over a plain connection: no login was refused yet.
+    ['PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED', 'Server requested authentication using caching_sha2_password', 'TLS'],
   ] as const)('maps %s to %s', (code, message, expected) => {
     expect(toAdapterError(mysqlError(code, message), 'ctx').code).toBe(expected);
   });
@@ -98,6 +100,7 @@ describe('toAdapterError — remediation hints', () => {
     ['ER_ACCESS_DENIED_ERROR', 'AUTH', /username, password, and database name/],
     ['ECONNREFUSED', 'HOST_UNREACHABLE', /firewall or IP allowlist/],
     ['HANDSHAKE_SSL_ERROR', 'TLS', /ssl options in the DSN/],
+    ['PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED', 'TLS', /only over TLS: add ssl/],
     ['ER_TABLEACCESS_DENIED_ERROR', 'PERMISSION', /lacks the required privilege/],
     ['ER_QUERY_TIMEOUT', 'TIMEOUT', /time budget/],
   ] as const)('%s carries the %s hint', (code, expectedCode, hint) => {

@@ -254,13 +254,23 @@ describe.skipIf(MYSQL_URL === undefined)('MySQL', () => {
     expect(byId.get(`${shop}.big_orders`)?.estimate).toBeNull();
   });
 
-  it('empty, no-database and auth', async () => {
+  it('empty, no-database, auth and a password the server takes only over TLS', async () => {
     expect(await checkSource(withDatabase(base, empty), { testListedHosts: listed })).toMatchObject({ ok: false, class: 'empty', engine: 'mysql' });
     const missing = await checkSource(withDatabase(base, `cs_none_${tag}`), { testListedHosts: listed });
     expect(missing).toMatchObject({ ok: false, class: 'no-database' });
     expectNoLeak(missing, `cs_none_${tag}`);
-    const stranger = await checkSource(withDatabase(base, shop, `nobody_${tag}`), { testListedHosts: listed });
+    /*
+     * Over TLS, as a user host is dialled, the server judges the login and refuses it.
+     * Over a plain connection a MySQL 8.4 server asks for its full password exchange
+     * (`caching_sha2_password`), which the driver will not run without TLS: the
+     * server has judged nothing, and a right password with a cold cache fails the
+     * same way, so it is told as TLS, never as a refused login.
+     */
+    const stranger = await checkSource(`${withDatabase(base, shop, `nobody_${tag}`)}?ssl=${encodeURIComponent('{"rejectUnauthorized":false}')}`, { testListedHosts: listed });
     expect(stranger).toMatchObject({ ok: false, class: 'auth' });
     expectNoLeak(stranger, `nobody_${tag}`, 'not-the-password');
+    const plain = await checkSource(withDatabase(base, shop, `nobody_${tag}`), { testListedHosts: listed });
+    expect(['tls', 'auth']).toContain(plain.class);
+    expectNoLeak(plain, `nobody_${tag}`, 'not-the-password');
   }, 60_000);
 });
