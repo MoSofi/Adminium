@@ -50,12 +50,29 @@ export interface FolderCheck {
   said: string[];
 }
 
-/** The engine checkout to load the reader from, or null when there is none. */
-export function engineRoot(appRoot: string, env: Readonly<Record<string, string | undefined>> = process.env): string | null {
+/**
+ * The engine checkout to load the reader from, or null when there is none.
+ *
+ * Pass the app's own `process.env` from its test file, so the line names
+ * `ADMINIUM_REPO` where the app's CI looks for it. A checkout named there that
+ * has no reader is a mistake, refused, never swapped for the sibling one; with
+ * none named, the sibling `../adminium` is used when it is there. With
+ * `required` (`ADMINIUM_REQUIRE_VALIDATOR` in CI), finding none throws, so the
+ * check can never be skipped where it must run.
+ */
+export function engineRoot(
+  appRoot: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  { required = env['ADMINIUM_REQUIRE_VALIDATOR'] === 'true' }: { required?: boolean } = {},
+): string | null {
   const named = [env['ADMINIUM_REPO'], env['ADMINIUM_ENGINE']].filter((root): root is string => root !== undefined && root !== '');
-  for (const root of [...named, join(appRoot, '..', 'adminium')]) {
-    if (existsSync(join(root, ENGINE_FOLDER_READER))) return resolve(root);
+  for (const root of named) {
+    if (!existsSync(join(root, ENGINE_FOLDER_READER))) throw new Error(`${root} has no ${ENGINE_FOLDER_READER}: is it an Adminium checkout?`);
+    return resolve(root);
   }
+  const sibling = join(appRoot, '..', 'adminium');
+  if (existsSync(join(sibling, ENGINE_FOLDER_READER))) return resolve(sibling);
+  if (required) throw new Error('No Adminium checkout to read the translations folder with: set ADMINIUM_REPO.');
   return null;
 }
 
@@ -118,6 +135,10 @@ export const said = (problems: readonly FolderProblem[]): string[] =>
  */
 export async function checkTranslationsFolder(appRoot: string, reader: FolderReader): Promise<FolderCheck> {
   const result = await reader.readTranslationsFolder(diskReader(appRoot));
-  const problems = [...result.problems, ...strayFiles(appRoot, result)];
+  // The server reads no folder as "no translations", which is no problem to it; an app that
+  // keeps its words in one has lost them.
+  const gone: FolderProblem[] =
+    result.folder === null ? [{ level: 'error', path: `${DIR}/index.json`, message: 'there is no translations folder to read.' }] : [];
+  const problems = [...gone, ...result.problems, ...strayFiles(appRoot, result)];
   return { result, problems, said: said(problems) };
 }

@@ -66,9 +66,14 @@ describe('the engine the reader comes from', () => {
 
   it('is ADMINIUM_REPO, then ADMINIUM_ENGINE, then a checkout beside the app, then none', () => {
     expect(engineRoot(other, { ADMINIUM_REPO: engine })).toBe(resolve(engine));
-    expect(engineRoot(other, { ADMINIUM_REPO: other, ADMINIUM_ENGINE: engine })).toBe(resolve(engine));
+    expect(engineRoot(other, { ADMINIUM_ENGINE: engine })).toBe(resolve(engine));
     expect(engineRoot(join(workspace, 'my-app'), { ADMINIUM_REPO: '' })).toBe(resolve(workspace, 'adminium'));
     expect(engineRoot(other, {})).toBeNull();
+    // A checkout named that is not one is a mistake: never swapped for the one beside the app.
+    expect(() => engineRoot(join(workspace, 'my-app'), { ADMINIUM_REPO: other })).toThrow('is it an Adminium checkout?');
+    // Where the check must run, finding none fails it.
+    expect(() => engineRoot(other, { ADMINIUM_REQUIRE_VALIDATOR: 'true' })).toThrow('set ADMINIUM_REPO');
+    expect(() => engineRoot(other, {}, { required: true })).toThrow('set ADMINIUM_REPO');
     expect(engineFolderReaderPath(engine)).toBe(join(engine, ENGINE_FOLDER_READER));
     expect(engineFolderReaderPath(other)).toBeNull();
   });
@@ -107,10 +112,12 @@ describe("the app's folder, read as the server reads it", () => {
     ]);
   });
 
-  it('takes a copy of the reader the app keeps, and finds nothing stray where there is no folder', async () => {
+  it('takes a copy of the reader the app keeps, and fails an app with no folder, though the server calls none fine', async () => {
     const own: FolderReader = { readTranslationsFolder: () => Promise.resolve({ folder: null, problems: [{ level: 'error', path: 'translations/index.json', message: 'missing' }] }) };
     const check = await checkTranslationsFolder(appRoot, own);
-    expect(check.said).toEqual(['error translations/index.json: missing']);
+    expect(check.said).toEqual(['error translations/index.json: there is no translations folder to read.', 'error translations/index.json: missing']);
+    const quiet: FolderReader = { readTranslationsFolder: () => Promise.resolve({ folder: null, problems: [] }) };
+    expect((await checkTranslationsFolder(appRoot, quiet)).problems).toHaveLength(1);
     expect(strayFiles(appRoot, { folder: null, problems: [] })).toEqual([]);
     expect(said([])).toEqual([]);
   });
