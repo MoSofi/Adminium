@@ -151,4 +151,11 @@ describe('column.code, column.normalize, column.lookup', () => {
     expect(() => kept('column.lookup', lookup)).toThrow(/requires columnName/);
     expect(() => kept('column.lookup', { ...lookup, fold: true }, 'code_id')).toThrow(MetaValidationError);
   });
+  it("keeps a member table's door, and refuses a role it does not know", () => {
+    const door = { role: 'periods', columns: ['membership_id', 'state', 'amount'], paymentMoves: ['state'] };
+    expect(kept('table.membership', door)).toEqual(door);
+    expect(kept('table.membership', { role: 'members', columns: ['status'] })).toEqual({ role: 'members', columns: ['status'] });
+    expect(() => kept('table.membership', { ...door, role: 'plans' })).toThrow(MetaValidationError);
+    expect(() => kept('table.membership', { ...door, extra: true })).toThrow(MetaValidationError);
+  });
 });

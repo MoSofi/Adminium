@@ -182,6 +182,10 @@ export default {
       "title": "{app} er slået fra for betalinger",
       "body": "Opdateringen har ændret, hvordan betalinger modtages. Se den i Betalinger, og slå den til igen."
     },
+    "appMembershipsChanged": {
+      "title": "Medlemskaber i {app} er slået fra",
+      "body": "Opdateringen har ændret, hvordan medlemskaberne føres. Se dem i Betalinger, og slå dem til igen."
+    },
     "cardTesting": {
       "title": "Betalinger fra dine apps er sat på pause",
       "body": "Kort blev afvist fra {count} forskellige adresser inden for en time. Det ligner, at nogen tester stjålne kort. Betalinger, der startes fra dine apps' egne skærme, er sat på pause i en time; betalingslinks, du sender, virker stadig. Du kan genoptage dem i Betalinger."

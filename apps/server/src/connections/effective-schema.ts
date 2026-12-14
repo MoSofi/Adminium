@@ -575,6 +575,22 @@ export interface TableDeskRule {
 }
 
 /**
+ * `table.membership`: this table is an app's member table or its periods,
+ * as its `memberships` word maps them. The columns named are written by the
+ * membership door alone, and a row of either is made and removed by it; the
+ * app's other columns stay its own.
+ */
+export interface TableMembershipRule {
+  role: 'members' | 'periods';
+  columns: string[];
+  /**
+   * Of those, the ones a payment's own writes move (a period's state, to
+   * paid or refunded, by the record and refund jobs): the payable's status.
+   */
+  paymentMoves?: string[];
+}
+
+/**
  * `table.occupies`: a row takes a resource for a time (a room for an hour, a
  * crew for a day). No two counted rows of one resource overlap, unless they
  * `shared` it; with `hours`, the resource has a row for the weekday and a
@@ -843,6 +859,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   leave?: TableLeaveRule;
   /** The table of tickets (`table.desk`). */
   desk?: TableDeskRule;
+  /** An app's member table or its periods (`table.membership`). */
+  membership?: TableMembershipRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
   fromTemplate?: TableFromTemplateRule;
   /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
@@ -1738,6 +1756,10 @@ export function applyOverrides(
       }
       case 'table.desk': {
         if (table !== undefined) table.desk = value as unknown as TableDeskRule;
+        break;
+      }
+      case 'table.membership': {
+        if (table !== undefined) table.membership = value as unknown as TableMembershipRule;
         break;
       }
       case 'table.expiryNotice': {

@@ -73,6 +73,7 @@ import { builtOnTables } from './app-shapes.js';
 import { removeOutbox } from './manifest-outbox.js';
 import { removeAutomations } from './manifest-automations.js';
 import { removeSavedParts } from './saved-parts.js';
+import { liveMembershipsRefusal } from '../memberships/install.js';
 import { instanceValuesNow, undoInstance } from './manifest-instance.js';
 import { announceRulesChanged } from '../documents/trigger-sync.js';
 import { grantKeyOf } from '../installs/resolve.js';
@@ -408,6 +409,9 @@ export function createRemovals(deps: RemovalDeps) {
     if (list.requiredBy.length > 0) throw requiredByError(list.key, list.requiredBy);
     // Somebody on hold has records in this app: its classes say which, so it stays until the hold is lifted.
     if ((await holdsRepo(deps.meta).active()).some((hold) => hold.appKey === list.key && hold.connectionId === list.connectionId)) throw recordKept();
+    // A member is never left with an app that is gone: its memberships end first.
+    const members = await liveMembershipsRefusal(deps.meta, list.connectionId, list.key);
+    if (members !== null) throw members;
     /*
      * What its deployment-wide part wrote over the server is put back by the
      * uninstall, as one step with the rest: someone who may not change the

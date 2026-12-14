@@ -20,7 +20,7 @@
 | `references/errors/public-api-codes--a-typed-code.md` | Public API codes — A typed code | 512 |
 | `references/errors/public-api-codes--out-of-stock-and-a-refused-card.md` | Public API codes — Out of stock, and a refused card | 1500 |
 | `references/errors/how-a-desk-refusal-reaches-a-guest.md` | How a desk refusal reaches a guest | 2488 |
-| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 5832 |
+| `references/errors/staff-and-api-key-write-codes.md` | Staff and API-key write codes | 6236 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-price.md` | Staff and API-key write codes — A refused price | 1581 |
 | `references/errors/staff-and-api-key-write-codes--a-refused-design.md` | Staff and API-key write codes — A refused design | 1691 |
 | `references/errors/staff-and-api-key-write-codes--validation-failed.md` | Staff and API-key write codes — VALIDATION_FAILED | 2335 |
@@ -35,7 +35,7 @@
 | `references/errors/codes-met-outside-a-request--an-app-s-install-check.md` | Codes met outside a request — An app's install check | 3098 |
 | `references/errors/codes-met-outside-a-request--an-app-s-public-access-warnings.md` | Codes met outside a request — An app's public access warnings | 1752 |
 | `references/errors/codes-met-outside-a-request--uploading-installing-and-updating-an-app.md` | Codes met outside a request — Uploading, installing and updating an app | 4274 |
-| `references/errors/codes-met-outside-a-request--an-app-on-several-databases.md` | Codes met outside a request — An app on several databases | 1717 |
+| `references/errors/codes-met-outside-a-request--an-app-on-several-databases.md` | Codes met outside a request — An app on several databases | 1861 |
 | `references/errors/codes-met-outside-a-request--customer-surfaces.md` | Codes met outside a request — Customer surfaces | 2706 |
 | `references/errors/codes-met-outside-a-request--the-app-s-page.md` | Codes met outside a request — The app's page | 629 |
 | `references/errors/codes-met-outside-a-request--saving-an-app.md` | Codes met outside a request — Saving an app | 1771 |

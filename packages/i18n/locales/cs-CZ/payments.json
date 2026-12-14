@@ -172,6 +172,10 @@
       "title": "{app} má vypnuté platby",
       "body": "Její aktualizace změnila způsob přijímání plateb. Zkontrolujte ji v sekci Platby a znovu ji zapněte."
     },
+    "appMembershipsChanged": {
+      "title": "Členství v {app} byla vypnuta",
+      "body": "Její aktualizace změnila způsob vedení členství. Zkontrolujte je v sekci Platby a znovu je zapněte."
+    },
     "cardTesting": {
       "title": "Platby z vašich aplikací jsou pozastavené",
       "body": "Během hodiny byly odmítnuty karty z {count} různých adres. Vypadá to, že někdo zkouší kradené karty. Platby zahájené na obrazovkách vašich aplikací jsou na hodinu pozastavené; platební odkazy, které posíláte, fungují dál. Obnovit je můžete v sekci Platby."

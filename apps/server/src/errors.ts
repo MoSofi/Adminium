@@ -12,6 +12,8 @@
 export type ErrorCode =
   | 'LEAVE_DOOR_ONLY'
   | 'DESK_DOOR_ONLY'
+  /** A write of a membership's own columns or rows by anyone but the engine. */
+  | 'MEMBERSHIP_DOOR_ONLY'
   /** Making a ticket from a chat, or adding a chat to one, by someone who is not an active agent of the desk. */
   | 'DESK_NOT_AGENT'
   /** A customer's rating of a request not done, or one already rated: the public door tells the reason. */
@@ -184,6 +186,7 @@ export class ForbiddenError extends AppError {
       | 'PAYMENT_REFUND_NOT_ALLOWED'
       | 'LEAVE_DOOR_ONLY'
       | 'DESK_DOOR_ONLY'
+      | 'MEMBERSHIP_DOOR_ONLY'
       | 'DESK_NOT_AGENT' = 'FORBIDDEN',
     details?: unknown,
   ) {
@@ -278,7 +281,9 @@ export class ConflictError extends AppError {
       // `X-Adminium-Install` or `?connectionId=`.
       | 'APP_INSTALL_AMBIGUOUS'
       // A connection delete refused while apps or add-ons are installed on it: `details.installs` names them.
-      | 'CONNECTION_HAS_INSTALLS' = 'CONFLICT',
+      | 'CONNECTION_HAS_INSTALLS'
+      // An uninstall while memberships of the app live: `details.live` counts them.
+      | 'MEMBERSHIPS_LIVE' = 'CONFLICT',
     details?: unknown,
   ) {
     super(409, code, message, details);

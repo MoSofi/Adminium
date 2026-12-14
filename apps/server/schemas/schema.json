@@ -59,6 +59,7 @@
               "table.capacity",
               "table.occupies",
               "table.desk",
+              "table.membership",
               "table.leave",
               "table.booking",
               "table.states",

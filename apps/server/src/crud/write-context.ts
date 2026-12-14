@@ -51,7 +51,9 @@ export type WriteOrigin =
   /** The desk door and its jobs: the only writers of a ticket and every table its desk word keeps. */
   | 'desk'
   /** A bought label's tracking number, written onto its order by Adminium. */
-  | 'shipping';
+  | 'shipping'
+  /** The membership door and its jobs: the only writers of a membership's mirrored columns, its member row and its periods. */
+  | 'membership';
 
 /** Who a write is attributed to. */
 export interface WriteActor {

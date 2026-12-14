@@ -36,6 +36,7 @@ import {
   connectionTenantConfig,
   invoiceDocumentsRepo,
   manifestsRepo,
+  membershipsRepo,
   NO_RULES,
   pagesRepo,
   payableMappingSchema,
@@ -54,6 +55,7 @@ import {
 } from '@adminium/meta';
 import type { EffectiveModel } from '../connections/effective-schema.js';
 import { tellPaymentManagers } from '../payments/notices.js';
+import { installMemberships, removeMemberships } from '../memberships/install.js';
 import { payableIssues } from '../payments/payable-rules.js';
 
 import { ForbiddenError, ValidationFailedError } from '../errors.js';
@@ -616,7 +618,9 @@ export async function installSavedParts(input: InstallSavedPartsInput): Promise<
   const parts = partsOf(input.manifest);
   const records = await appPartsRepo(input.meta).list(input.manifestId);
   const owned = (await payableProfilesRepo(input.meta).list(input.connectionId)).some((profile) => profile.ownerApp === input.manifest.key);
-  if (parts.reports === undefined && parts.invoiceLayouts === undefined && parts.scheduledReports === undefined && parts.payments === undefined && records.length === 0 && !owned) return undefined;
+  const memberships = input.manifest.kind === 'app' && (input.manifest.memberships ?? []).length > 0;
+  const membersHere = (await membershipsRepo(input.meta).settingsOfApp(input.connectionId, input.manifest.key)).length > 0;
+  if (parts.reports === undefined && parts.invoiceLayouts === undefined && parts.scheduledReports === undefined && parts.payments === undefined && records.length === 0 && !owned && !memberships && !membersHere) return undefined;
 
   const result: SavedPartsResult = { written: [], kept: [], removed: [], skipped: [], afterInstall: [] };
   const pageIds = new Map((await pagesRepo(input.meta).listByManifest(input.manifestId)).map((page) => [page.slug, page.id]));
@@ -627,6 +631,11 @@ export async function installSavedParts(input: InstallSavedPartsInput): Promise<
   await syncParts(await pictured(parts.invoiceLayouts ?? []), write.layout, records, input, result);
   await syncParts(parts.scheduledReports ?? [], write.schedule, records, input, result);
   await installPayments(parts.payments, input, result);
+  // An app's memberships, paid through its period payable: after the payables, which they need.
+  const members = await installMemberships({ meta: input.meta, manifest: input.manifest, connectionId: input.connectionId, realId: input.realId, payables: { written: result.written, skipped: result.skipped }, at: input.at });
+  result.written.push(...members.written);
+  result.removed.push(...members.removed);
+  result.skipped.push(...members.skipped);
 
   // Who each schedule goes to is chosen here.
   for (const record of await appPartsRepo(input.meta).list(input.manifestId, 'scheduled-report')) {
@@ -652,6 +661,7 @@ export async function removeSavedParts(meta: MetaDb, manifestId: string, connect
       result.removed.push(`payable:${profile.tableName}`);
     }
   }
+  result.removed.push(...(await removeMemberships(meta, connectionId, appKey)));
   return result;
 }
 

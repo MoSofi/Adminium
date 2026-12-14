@@ -28751,6 +28751,14 @@
     "status": "mt",
     "srcHash": "705052ddcba9"
   },
+  "payments.notice.appMembershipsChanged.body": {
+    "status": "mt",
+    "srcHash": "82c5466837d6"
+  },
+  "payments.notice.appMembershipsChanged.title": {
+    "status": "mt",
+    "srcHash": "d99dae9b3e7d"
+  },
   "payments.notice.appPayablesChanged.body": {
     "status": "mt",
     "srcHash": "b84439a9e9b1"

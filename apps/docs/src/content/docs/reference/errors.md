@@ -378,6 +378,7 @@ role-bound key answers with the staff envelope:
 | `COLUMN_FORBIDDEN` | 403 | A column the caller's role does not read, reads masked, or may not change. | `table`, `column`, `reason` |
 | `TABLE_FORBIDDEN` | 403 | The caller's role lacks the table permission the write needs, on the table or a child table. Also a write no role may make: rows only Adminium writes (`reason: adminium-writes`), a payment taken online, which only a refund changes (`online-payment`), and a column only a payment fills (`payment-column`, with `column`). | `permission`, `reason`, `column` |
 | `PAYMENT_REFUND_NOT_ALLOWED` | 403 | A write that makes, or turns into, a row of an app's refund table that sends money back (its `refunds.when`), by someone who may not refund payments (the install's refund right, or the app's own). | `table` |
+| `MEMBERSHIP_DOOR_ONLY` | 403 | A write of a member row or a period of an app's memberships that only memberships make: a create or a delete of either, or a change of a column the app's `memberships` word maps (the status, the plan, the days paid through, a period's amount or state). The app's other columns change as usual. | `table`, and `columns` for a change or `action` for a create or a delete |
 
 A bulk edit or delete adds the row's `id` to a state refusal's details. The rest of this section
 takes the codes with the most to say.
@@ -690,6 +691,7 @@ these refusals with the staff envelope. A refusal said in `details.reason` comes
 | `409` | `APP_INSTALL_AMBIGUOUS` | The app is installed on more than one database and the request did not say which copy. `details.installs` lists each copy you can open: its `installId`, `connectionId`, `connectionName` and `slug`; `details.installedOn` counts every copy, yours or not, and the message says how many of them are yours. Send `X-Adminium-Install`, `?connectionId=`, or the `key~slug` address. The public API never answers this. |
 | `410` | `APP_ADDRESS_RETIRED` | The app's plain address belonged to a copy that was uninstalled. Signed in, `details.installs` lists the copies you can open; a browser gets a page with a link to each. Signed out, or with no copy you can open, it names none: "This address moved; sign in to see where." |
 | `409` | `CONNECTION_HAS_INSTALLS` | A database connection cannot be deleted while an app is installed on it: "Remove Invoices & Receipts from kiln first." Uninstall the app from it first. |
+| `409` | `MEMBERSHIPS_LIVE` | An app cannot be uninstalled while any of its memberships lives: end them first. `details.live` says how many. |
 | `409` | `CONFLICT`, `details.reason: "INSTALL_OWNS_DATABASE"` | The app's own staff screens, or a later copy's, were given the database another copy of the app is installed on. That copy reads it already. In `PUT /surfaces/instances` the same refusal is a `422` issue with code `INSTALL_OWNS_DATABASE`. |
 | `409` | `CONFLICT`, `details.reason: "INSTANCE_IS_AN_INSTALL"` | An extra instance asked to be adopted as a copy (`/apps/:key/instances/:slug/adopt`) is one already. |
 

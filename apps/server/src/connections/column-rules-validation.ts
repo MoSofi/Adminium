@@ -1516,6 +1516,14 @@ export function leaveRuleIssue(raw: unknown, table: TableModel, model: DatabaseM
  * kinds and the rest are the manifest's to judge; this catches a table or
  * column renamed or dropped since.
  */
+/** A member table's or a periods table's door: every column it names is there. */
+export function membershipRuleIssue(raw: unknown, table: TableModel): string | null {
+  const value = (raw ?? {}) as Value;
+  const columns = [...((value['columns'] as unknown[] | undefined) ?? []), ...((value['paymentMoves'] as unknown[] | undefined) ?? [])];
+  const gone = columns.find((name) => typeof name !== 'string' || !table.columns.some((column) => column.name === name));
+  return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its memberships write.`;
+}
+
 export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const tables = ((raw ?? {}) as Value)['tables'] as Record<string, unknown> | undefined;
   if (tables === undefined || typeof tables !== 'object') return `The desk rule of ${table.name} names no tables.`;

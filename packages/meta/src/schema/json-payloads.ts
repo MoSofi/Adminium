@@ -1636,6 +1636,21 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       })
       .strict(),
   }),
+  /*
+   * An app's member table or its periods (`table.membership`): the columns
+   * its `memberships` word maps, written by the membership door alone, and
+   * of those the payable's status a payment's own writes move.
+   */
+  z.object({
+    op: z.literal('table.membership'),
+    value: z
+      .object({
+        role: z.enum(['members', 'periods']),
+        columns: z.array(z.string().min(1).max(128)).max(40),
+        paymentMoves: z.array(z.string().min(1).max(128)).max(4).optional(),
+      })
+      .strict(),
+  }),
   z.object({
     op: z.literal('table.leave'),
     value: z

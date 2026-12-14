@@ -38,6 +38,7 @@ role-bound key answers with the staff envelope:
 | `COLUMN_FORBIDDEN` | 403 | A column the caller's role does not read, reads masked, or may not change. | `table`, `column`, `reason` |
 | `TABLE_FORBIDDEN` | 403 | The caller's role lacks the table permission the write needs, on the table or a child table. Also a write no role may make: rows only Adminium writes (`reason: adminium-writes`), a payment taken online, which only a refund changes (`online-payment`), and a column only a payment fills (`payment-column`, with `column`). | `permission`, `reason`, `column` |
 | `PAYMENT_REFUND_NOT_ALLOWED` | 403 | A write that makes, or turns into, a row of an app's refund table that sends money back (its `refunds.when`), by someone who may not refund payments (the install's refund right, or the app's own). | `table` |
+| `MEMBERSHIP_DOOR_ONLY` | 403 | A write of a member row or a period of an app's memberships that only memberships make: a create or a delete of either, or a change of a column the app's `memberships` word maps (the status, the plan, the days paid through, a period's amount or state). The app's other columns change as usual. | `table`, and `columns` for a change or `action` for a create or a delete |
 
 A bulk edit or delete adds the row's `id` to a state refusal's details. The rest of this section
 takes the codes with the most to say.

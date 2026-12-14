@@ -72,7 +72,7 @@ export type DecidedInputs = (into: { addOn: string; ledger: string; action: stri
  * the definition an operator edits.
  */
 export function ruleDecidedColumns(
-  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; leave?: EffectiveTable['leave']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
+  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; leave?: EffectiveTable['leave']; membership?: EffectiveTable['membership']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
   model: Pick<EffectiveModel, 'tables' | 'relations'>,
   decides?: DecidedInputs,
 ): Set<string> {
@@ -83,6 +83,8 @@ export function ruleDecidedColumns(
   if (table.booking?.anyone?.flag !== undefined) out.add(table.booking.anyone.flag);
   // A leave request's state, count and person: the leave rules'.
   if (table.leave !== undefined) for (const column of LEAVE_DECIDED) out.add(column);
+  // A membership's mirrored columns, on its member row and its periods: the membership door's.
+  if (table.membership !== undefined) for (const column of table.membership.columns) out.add(column);
   // A price rule: every reduction, who gave one by hand, whether the customer was proved, the links a
   // typed code fills, a refund's amount and tax — on the order's table, and on each child table the rule names.
   for (const order of model.tables.some((candidate) => candidate.id === table.id) ? model.tables : [...model.tables, table as EffectiveTable]) {

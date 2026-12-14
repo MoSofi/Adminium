@@ -182,6 +182,10 @@ export default {
       "title": "{app} a été désactivée pour les paiements",
       "body": "Sa mise à jour a changé la façon dont ses paiements sont encaissés. Vérifiez-la dans Paiements et réactivez-la."
     },
+    "appMembershipsChanged": {
+      "title": "Les abonnements de {app} ont été désactivés",
+      "body": "Sa mise à jour a changé la façon dont ses abonnements sont tenus. Vérifiez-les dans Paiements et réactivez-les."
+    },
     "cardTesting": {
       "title": "Les paiements de vos applications sont en pause",
       "body": "Des cartes ont été refusées depuis {count} adresses différentes en moins d'une heure : quelqu'un semble tester des cartes volées. Les paiements lancés depuis les écrans de vos applications sont en pause pendant une heure ; les liens de paiement que vous envoyez fonctionnent toujours. Vous pouvez les reprendre dans Paiements."

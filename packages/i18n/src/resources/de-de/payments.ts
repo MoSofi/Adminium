@@ -182,6 +182,10 @@ export default {
       "title": "{app} wurde für Zahlungen ausgeschaltet",
       "body": "Sein Update hat geändert, wie Zahlungen angenommen werden. Prüfen Sie es unter Zahlungen und schalten Sie es wieder ein."
     },
+    "appMembershipsChanged": {
+      "title": "Mitgliedschaften von {app} wurden ausgeschaltet",
+      "body": "Sein Update hat geändert, wie die Mitgliedschaften geführt werden. Prüfen Sie sie unter Zahlungen und schalten Sie sie wieder ein."
+    },
     "cardTesting": {
       "title": "Zahlungen aus Ihren Apps sind pausiert",
       "body": "Innerhalb einer Stunde wurden Karten von {count} verschiedenen Adressen abgelehnt. Das sieht danach aus, dass jemand gestohlene Karten testet. Zahlungen, die in Ihren Apps gestartet werden, sind für eine Stunde pausiert; Zahlungslinks, die Sie senden, funktionieren weiter. Sie können sie unter Zahlungen wieder aufnehmen."

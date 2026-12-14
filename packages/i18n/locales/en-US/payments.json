@@ -172,6 +172,10 @@
       "title": "{app} was switched off for payments",
       "body": "Its update changed how its payments are taken. Look at it in Payments and switch it on again."
     },
+    "appMembershipsChanged": {
+      "title": "Memberships of {app} were switched off",
+      "body": "Its update changed how its memberships are kept. Look at them in Payments and switch them on again."
+    },
     "cardTesting": {
       "title": "Payments from your apps are paused",
       "body": "Cards were declined from {count} different addresses within an hour, which looks like someone testing stolen cards. Payments started from your apps' own screens are paused for an hour; pay links you send keep working. You can resume them in Payments."
