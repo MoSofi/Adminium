@@ -8,10 +8,11 @@ page is the long version: one section per package, in dependency order from the
 leaves upward, so each one only depends on things you have already read about.
 
 Every package is versioned together — changesets is configured with a single
-`fixed` group, so a patch to one moves all twenty-one workspaces. Source names are
-`@adminium/*`. Ten workspaces are published, as `@adminiumjs/*`: the CLI and
+`fixed` group, so a patch to one moves every workspace. Source names are
+`@adminium/*`. Eleven workspaces are published, as `@adminiumjs/*`: the CLI and
 the packages other repos install (`public-client`, `manifest`,
-`add-on-contracts`, `i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit` and `site`).
+`add-on-contracts`, `i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit`, `app-kit`
+and `site`).
 The CLI carries the other packages it loads inside its own
 tarball ([How Adminium works](/anatomy/#1-what-npx-adminiumjsadminium-actually-runs)).
 
@@ -276,6 +277,25 @@ rules**, five of which exist because of a specific past bug:
 | `no-physical-direction-classes` | Bans `ml`/`mr`/`pl`/`pr`, `left`/`right`, `border-l`/`border-r`, `text-left`/`text-right`. Matches after stripping variant prefixes, so `rtl:ml-2` is caught too. |
 | `no-t-result-replace` | `t(k).replace('{count}', …)` only works via a thrown-and-swallowed ICU error. |
 | `no-dynamic-i18n-key` | A computed translation key cannot be extracted, reviewed or translated. |
+
+## @adminium/app-kit
+
+The plumbing every app used to copy, written once and published under the MIT
+licence, so an app depends on it without taking on the engine's AGPL. It imports
+no other workspace and has no runtime dependency; `vite` and `vitest` are
+optional peers, for the entry points that need them.
+
+| Entry point | What it gives an app |
+|---|---|
+| `./staff` | The staff session, the connection to the engine and the config the staff side reads. |
+| `./url`, `./embed` | The page's state kept in its address, and an app shown inside another page. |
+| `./vite` | The Vite plugin that writes the surface and demo files an app's build ships. |
+| `./demo` | The demo contract (`demo-types.app.ts` is the same file, byte for byte, for apps that check it). |
+| `./words` | The helpers an app's word lists use. |
+| `./testing` | Shared test helpers for an app's own suite. |
+
+The `adminium-app` command runs an app's release chores. The manifest validator
+is not here: apps install `@adminiumjs/manifest` pinned to their floor.
 
 ## @adminium/public-client
 
