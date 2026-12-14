@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Studio → Payments → Memberships: the member tables, their switches and
+ * counts, the bulk actions (`routes/payments/memberships.ts`). Typed by hand
+ * after the route's zod shapes until the generated client carries them.
+ */
+import { api } from '../../app/api.js';
+import type { MembershipStatus, MembershipWay, MemberView } from '../../payments-panel/memberPanelApi.js';
+
+export type FailedRule = 'lock' | 'grace' | 'provider';
+
+/** `settingsView`: one member table's switches. */
+export interface MembershipSettingsView {
+  id: string;
+  version: number;
+  connectionId: string;
+  appKey: string;
+  membersTable: string;
+  enabled: boolean;
+  upgradesAtOnce: boolean;
+  trialsOn: boolean;
+  trialsNeedCard: boolean;
+  trialCredits: boolean;
+  /** None until the admin chooses: there is no preset. */
+  failedRule: FailedRule | null;
+  graceDays: number | null;
+  linkGraceDays: number | null;
+  renewDaysBefore: number | null;
+  ways: MembershipWay[];
+}
+
+export interface MembershipCounts {
+  current: number;
+  trial: number;
+  pastDue: number;
+  ending: number;
+  lapsed: number;
+  paused: number;
+  pausing: number;
+  signupsOpen: number;
+  needsLook: number;
+  ended: number;
+}
+
+/** Ending every membership at its period's end: when it was asked, how many it ended, whether it was taken back, and until when it may be. */
+export interface EndEveryState {
+  at: string;
+  count: number;
+  undone: boolean;
+  /** The last moment Undo is taken; null for one asked before there was such a day. */
+  undoUntil: string | null;
+}
+
+/** Trials without a card ended early that can still be taken back: the day they end, and how many. */
+export interface TrialsEarlyState {
+  endsAt: string;
+  count: number;
+}
+
+export interface MemberTable {
+  settings: MembershipSettingsView;
+  counts: MembershipCounts;
+  endEvery: EndEveryState | null;
+  trialsEarly: TrialsEarlyState | null;
+}
+
+export interface MemberTablesView {
+  canManage: boolean;
+  tables: MemberTable[];
+}
+
+/** What a save may change: every switch but the table it is for. */
+export type MembershipSettingsChange = Partial<{
+  enabled: boolean;
+  upgradesAtOnce: boolean;
+  trialsOn: boolean;
+  trialsNeedCard: boolean;
+  trialCredits: boolean;
+  failedRule: FailedRule;
+  graceDays: number | null;
+  linkGraceDays: number | null;
+  renewDaysBefore: number | null;
+  ways: MembershipWay[];
+}>;
+
+export const MEMBERSHIPS_QUERY_KEY = ['payments', 'memberships'] as const;
+
+export function membershipsQuery() {
+  return {
+    queryKey: MEMBERSHIPS_QUERY_KEY,
+    queryFn: async (): Promise<MemberTablesView> => (await api.get<{ data: MemberTablesView }>('/api/v1/payments/memberships')).data,
+    staleTime: 15_000,
+  };
+}
+
+export async function saveMembershipSettings(input: { id: string; version: number; change: MembershipSettingsChange }): Promise<MembershipSettingsView> {
+  return (await api.patch<{ data: MembershipSettingsView }>('/api/v1/payments/memberships/settings', input)).data;
+}
+
+export interface MembersFilter {
+  status?: MembershipStatus;
+  needsLook?: boolean;
+}
+
+export function membersQuery(settingsId: string, filter: MembersFilter) {
+  const query = new URLSearchParams({ settingsId });
+  if (filter.status !== undefined) query.set('status', filter.status);
+  if (filter.needsLook === true) query.set('needsLook', '1');
+  return {
+    queryKey: [...MEMBERSHIPS_QUERY_KEY, 'members', settingsId, filter.status ?? null, filter.needsLook === true] as const,
+    queryFn: async (): Promise<{ memberships: MemberView[]; more: boolean }> =>
+      (await api.get<{ data: { memberships: MemberView[]; more: boolean } }>(`/api/v1/payments/memberships/members?${query.toString()}`)).data,
+  };
+}
+
+/** Ends every membership of a table at its period's end, with Undo open until `undoUntil` (at least three days ahead); it runs as a job. */
+export async function endEvery(settingsId: string, undoUntil: string): Promise<void> {
+  await api.post('/api/v1/payments/memberships/end-every', { settingsId, undoUntil });
+}
+
+/** Takes ending every membership back, while its day to do so has not passed. */
+export async function undoEndEvery(settingsId: string): Promise<void> {
+  await api.post('/api/v1/payments/memberships/end-every', { settingsId, undo: true });
+}
+
+/** Every no-card trial running past `endsAt` ends on it; answers how many moved. */
+export async function endTrialsEarly(settingsId: string, endsAt: string): Promise<number> {
+  return (await api.post<{ data: { moved: number } }>('/api/v1/payments/memberships/trials-early', { settingsId, endsAt })).data.moved;
+}
+
+export async function undoTrialsEarly(settingsId: string): Promise<number> {
+  return (await api.post<{ data: { moved: number } }>('/api/v1/payments/memberships/trials-early', { settingsId, undo: true })).data.moved;
+}

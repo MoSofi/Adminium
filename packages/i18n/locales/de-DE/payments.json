@@ -227,5 +227,232 @@
     "refusal": {
       "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden."
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "Zum Ende des Zeitraums kündigen",
+      "cancelNow": "Jetzt kündigen",
+      "change": "Tarif zur Verlängerung wechseln",
+      "desk": "Zahlung am Empfang annehmen",
+      "endTrial": "Diese Testphase vorzeitig beenden",
+      "movePrice": "Auf den neuen Tarifpreis umstellen",
+      "pause": "Pausieren",
+      "refund": "Einen Zeitraum erstatten",
+      "resume": "Fortsetzen",
+      "undoCancel": "Kündigung zurücknehmen",
+      "undoPause": "Pause zurücknehmen"
+    },
+    "back": "Zurück",
+    "cancel": {
+      "body": "Die Mitgliedschaft endet am {date}. Das Mitglied behält den Zugang bis {last} und bekommt eine E-Mail.",
+      "bodyPlain": "Die Mitgliedschaft endet am Ende des Zeitraums, den das Mitglied bezahlt hat. Das Mitglied bekommt eine E-Mail.",
+      "done": "Die Mitgliedschaft endet am {date}.",
+      "donePlain": "Die Mitgliedschaft endet am Ende ihres Zeitraums.",
+      "submit": "Zum Ende kündigen"
+    },
+    "cancelNow": {
+      "accessEnds": "Der Zugang endet sofort.",
+      "amount": "Betrag",
+      "amountErr": "Geben Sie einen Betrag über null und höchstens {amount} ein.",
+      "done": "Die Mitgliedschaft ist beendet.",
+      "doneNoRefund": "Die Mitgliedschaft ist beendet. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+      "doneRefund": "Die Mitgliedschaft ist beendet. {amount} ist auf dem Weg zurück.",
+      "keep": "Mitgliedschaft behalten",
+      "nothingOnline": "Für den laufenden Zeitraum wurde nichts online bezahlt, daher wird hier nichts erstattet.",
+      "of": "von {amount}, bezahlt für diesen Zeitraum",
+      "question": "Diese Mitgliedschaft jetzt beenden? Es wird nichts erstattet.",
+      "questionRefund": "Diese Mitgliedschaft jetzt beenden und {amount} erstatten?",
+      "refund": "Den ungenutzten Teil erstatten",
+      "title": "Diese Mitgliedschaft jetzt kündigen"
+    },
+    "cantUndo": "Das lässt sich nicht rückgängig machen.",
+    "change": {
+      "done": "Der Wechsel zu {plan} ist gebucht.",
+      "note": "Ab {date}. Ein teurerer Tarif ist eine Preiserhöhung: Das Mitglied bekommt heute eine E-Mail, und sie gilt ab der ersten Verlängerung, die mindestens 30 Tage entfernt ist.",
+      "notePlain": "Ab der nächsten Verlängerung. Ein teurerer Tarif ist eine Preiserhöhung: Das Mitglied bekommt heute eine E-Mail, und sie gilt ab der ersten Verlängerung, die mindestens 30 Tage entfernt ist.",
+      "plan": "Tarif",
+      "submit": "Wechsel buchen",
+      "title": "Tarif zur Verlängerung wechseln",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "Jetzt auf {plan} · {price}.",
+      "nowPlain": "Jetzt auf {plan}.",
+      "choose": "Tarif wählen"
+    },
+    "close": "Schließen",
+    "continue": "Weiter",
+    "desk": {
+      "amount": "Betrag",
+      "bank": "Überweisung",
+      "bankHint": "Auf Ihrem Konto eingegangen",
+      "card": "Kartenterminal",
+      "cardHint": "Ihr eigenes Kartenterminal",
+      "cash": "Bargeld",
+      "cashHint": "Am Empfang gezählt",
+      "done": "{amount} erfasst · Empfang · {way}",
+      "fixed": "vom Tarif festgelegt",
+      "reference": "Referenz",
+      "submit": "{amount} erfassen",
+      "title": "Zahlung am Empfang annehmen",
+      "way": "Zahlungsweg"
+    },
+    "dismiss": "Abbrechen",
+    "endTrial": {
+      "done": "Die Testphase endet am {date}.",
+      "helper": "Frühestens 3 Tage ab heute.",
+      "mail": "Das Mitglied bekommt eine E-Mail mit einem Link, um die Mitgliedschaft zu behalten.",
+      "on": "Testphase endet am",
+      "submit": "Testphase am {date} beenden",
+      "submitPlain": "Testphase beenden",
+      "title": "Diese Testphase vorzeitig beenden",
+      "tooSoon": "Wählen Sie einen Tag frühestens 3 Tage ab heute."
+    },
+    "endedOn": "Beendet am {date}",
+    "ends": "Endet am {date}: Zugang bis {last}.",
+    "endsPlain": "Endet am Ende ihres Zeitraums.",
+    "error": {
+      "failed": "Das hat nicht geklappt: {message}",
+      "notNow": "Das ist bei dieser Mitgliedschaft gerade nicht möglich. Sehen Sie noch einmal nach.",
+      "notSupported": "Dieser Zahlungsdienst kann das nicht.",
+      "notUpgrade": "Dieser Tarif ist kein Upgrade.",
+      "plan": "Diesen Tarif gibt es nicht.",
+      "samePlan": "Das Mitglied hat diesen Tarif bereits.",
+      "samePrice": "Das Mitglied zahlt diesen Preis bereits.",
+      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut."
+    },
+    "kind": {
+      "difference": "Upgrade-Differenz",
+      "fee": "Aufnahmegebühr",
+      "period": "Zeitraum"
+    },
+    "label": "Mitgliedschaft",
+    "lapsed": "Die Verlängerung ist fehlgeschlagen, und der Zahlungsdienst hat aufgegeben. Das Mitglied kann durch Bezahlen zurückkommen.",
+    "look": {
+      "amount": "Ein Zeitraum wurde mit einem anderen Betrag berechnet als dem Preis, den diese Mitgliedschaft behält.",
+      "binding": "Das Abonnement beim Zahlungsdienst ist nicht das, mit dem diese Mitgliedschaft abgeschlossen wurde. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
+      "discounted": "Beim Zahlungsdienst gilt ein Rabatt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
+      "foreign": "Das Abonnement wurde beim Zahlungsdienst auf eine Weise geändert, die Adminium nie vornimmt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
+      "mapping": "Die Mitgliedschaften der App konnten nicht gelesen werden.",
+      "noMoney": "Ein Zeitraum ist beim Zahlungsdienst als bezahlt markiert, ohne dass eine Zahlung dahintersteht.",
+      "other": "An dieser Mitgliedschaft muss jemand etwas prüfen.",
+      "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält."
+    },
+    "more": "Mehr",
+    "movePrice": {
+      "body": "Der neue Preis gilt ab der ersten Verlängerung des Mitglieds, die mindestens 30 Tage nach der heutigen E-Mail liegt.",
+      "done": "Das Mitglied wechselt auf den neuen Tarifpreis.",
+      "note": "Das Mitglied bekommt heute eine E-Mail mit einem Link zum Kündigen. Bei PayPal stimmt es bei PayPal zu; bis dahin behält es seinen Preis.",
+      "submit": "Auf den neuen Preis umstellen"
+    },
+    "nextPlan": "{plan} ab {date}, gebucht",
+    "nextPlanPlain": "{plan} ab der nächsten Verlängerung, gebucht",
+    "noPeriods": "Noch keine Zeiträume.",
+    "notice": {
+      "signup": "Eine Anmeldeseite ist offen. Es wird nichts berechnet, bis das Mitglied sie abschließt."
+    },
+    "paidThrough": "Bezahlt bis {date}",
+    "pastDue": "Die Verlängerung vom {date} ist fehlgeschlagen. Die Regel für fehlgeschlagene Zahlungen entscheidet, wie lange das Mitglied Zugang behält.",
+    "pastDuePlain": "Die letzte Verlängerung ist fehlgeschlagen. Die Regel für fehlgeschlagene Zahlungen entscheidet, wie lange das Mitglied Zugang behält.",
+    "pause": {
+      "body": "Das Mitglied behält den Zugang bis {last}. Ab {from} wird nichts berechnet, bis Sie fortsetzen. Fortsetzen beginnt an dem Tag einen neuen bezahlten Zeitraum.",
+      "bodyPlain": "Ab dem Ende des bezahlten Zeitraums wird nichts berechnet, bis Sie fortsetzen. Fortsetzen beginnt an dem Tag einen neuen bezahlten Zeitraum.",
+      "done": "Die Mitgliedschaft pausiert ab {date}.",
+      "donePlain": "Die Mitgliedschaft pausiert am Ende ihres Zeitraums.",
+      "note": "Die Pause beginnt am Ende des Zeitraums, den das Mitglied bezahlt hat. Das Mitglied bekommt eine E-Mail.",
+      "submit": "Ab {date} pausieren",
+      "title": "Diese Mitgliedschaft pausieren"
+    },
+    "pausedSince": "Pausiert seit {date}",
+    "pausing": "Pause ab {date}. Es wird nichts berechnet, bis jemand fortsetzt.",
+    "periods": "Zeiträume",
+    "periodsLabel": "Zeiträume dieser Mitgliedschaft",
+    "priceMove": "Wechselt ab {date} auf den neuen Tarifpreis",
+    "quantity": "{count} Plätze",
+    "record": "Aufzeichnung von Adminium",
+    "refund": {
+      "ends": "Wird der ganze Zeitraum erstattet, endet er: Die Kurse daraus werden zurückgenommen.",
+      "which": "Welcher Zeitraum"
+    },
+    "rehearse": {
+      "band": "Test-Mitgliedschaft — nur Sie sehen das",
+      "cancels": "Beim Zahlungsdienst kündigen",
+      "cancelsLine": "Als hätte das Mitglied dort gekündigt: Die Mitgliedschaft endet am Ende ihres Zeitraums.",
+      "dispute": "Einen Widerspruch zur letzten Zahlung eröffnen",
+      "disputeLine": "Ein Test-Widerspruch wird zum zuletzt bezahlten Zeitraum eröffnet.",
+      "done": "Erledigt: {step}. Das Mitgliederpanel zeigt den neuen Stand.",
+      "endTrial": "Testphase jetzt beenden",
+      "endTrialLine": "Die Testphase endet jetzt, so wie ihr letzter Tag sie beenden würde.",
+      "fails": "Nächste Verlängerung fehlschlagen lassen",
+      "failsLine": "Die Testkarte wird abgelehnt; die Regel für fehlgeschlagene Zahlungen greift.",
+      "label": "Testpanel",
+      "live": "Proben braucht den Testmodus. Ihre echten Mitglieder werden nie berührt.",
+      "next": "Zur nächsten Verlängerung springen",
+      "nextLine": "Die Verlängerung ist bezahlt; ein neuer Zeitraum beginnt.",
+      "nextLinkLine": "Der nächste Zahlungslink-Zeitraum wird jetzt als fällig geschrieben.",
+      "pay": "Fehlgeschlagenes bezahlen",
+      "payLine": "Das Mitglied bezahlt die fehlgeschlagene Verlängerung mit einer funktionierenden Testkarte.",
+      "sample": "Beispielmitglied",
+      "title": "Proben"
+    },
+    "renews": "Verlängert sich am {date} · {amount} · {way}",
+    "renewsLink": "Verlängert sich per Zahlungslink · {amount} · der Zeitraum ab {date}",
+    "resume": {
+      "body": "Ab heute beginnt ein neuer bezahlter Zeitraum. Das Mitglied bekommt eine E-Mail.",
+      "done": "Die Mitgliedschaft läuft wieder.",
+      "title": "Diese Mitgliedschaft fortsetzen"
+    },
+    "row": {
+      "disputed": "Offener Widerspruch: entscheiden, wenn er abgeschlossen ist",
+      "due": "Fällig ab {date}",
+      "failed": "Die Verlängerung ist fehlgeschlagen"
+    },
+    "state": {
+      "disputed": "Widersprochen",
+      "due": "Fällig",
+      "failed": "Fehlgeschlagen",
+      "open": "Läuft",
+      "paid": "Bezahlt",
+      "refunded": "Erstattet",
+      "void": "Ungültig"
+    },
+    "status": {
+      "current": "Aktiv",
+      "ended": "Beendet",
+      "ending": "Endet",
+      "lapsed": "Verfallen",
+      "pastDue": "Überfällig",
+      "paused": "Pausiert",
+      "pausing": "Pausiert bald",
+      "signupClosed": "Anmeldung geschlossen",
+      "signupOpen": "Anmeldung offen",
+      "trial": "Testphase"
+    },
+    "step1": "Schritt 1 von 2",
+    "step2": "Schritt 2 von 2",
+    "test": "Test",
+    "testBand": "Test-Mitgliedschaft — nur Beispieldaten",
+    "trialCard": "Testphase endet am {date} · erste Abbuchung {amount} · {way}",
+    "trialNoCard": "Testphase endet am {date} · noch keine Karte",
+    "undoCancel": {
+      "body": "Die Mitgliedschaft verlängert sich am {date} wie bisher.",
+      "bodyPlain": "Die Mitgliedschaft verlängert sich wie bisher.",
+      "done": "Die Kündigung ist zurückgenommen."
+    },
+    "undoPause": {
+      "body": "Die ab {date} gebuchte Pause wird zurückgenommen. Die Mitgliedschaft verlängert sich wie bisher.",
+      "done": "Die Pause ist zurückgenommen."
+    },
+    "way": {
+      "desk": "Empfang",
+      "link": "Zahlungslink",
+      "online": "Online · {service}",
+      "trial": "Ohne Karte"
+    },
+    "every": {
+      "day": "{count, plural, one {Tag} other {# Tage}}",
+      "week": "{count, plural, one {Woche} other {# Wochen}}",
+      "month": "{count, plural, one {Monat} other {# Monate}}",
+      "year": "{count, plural, one {Jahr} other {# Jahre}}"
+    }
   }
 }

@@ -237,5 +237,232 @@ export default {
     "refusal": {
       "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace."
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "Zrušit ke konci období",
+      "cancelNow": "Zrušit hned",
+      "change": "Změnit tarif při obnovení",
+      "desk": "Přijmout platbu na recepci",
+      "endTrial": "Ukončit tuto zkušební dobu dřív",
+      "movePrice": "Převést na novou cenu tarifu",
+      "pause": "Pozastavit",
+      "refund": "Vrátit peníze za období",
+      "resume": "Obnovit",
+      "undoCancel": "Vzít zrušení zpět",
+      "undoPause": "Vzít pozastavení zpět"
+    },
+    "back": "Zpět",
+    "cancel": {
+      "body": "Členství končí {date}. Člen má přístup do {last} a dostane e-mail.",
+      "bodyPlain": "Členství končí na konci období, které člen zaplatil. Člen dostane e-mail.",
+      "done": "Členství končí {date}.",
+      "donePlain": "Členství končí na konci svého období.",
+      "submit": "Zrušit ke konci"
+    },
+    "cancelNow": {
+      "accessEnds": "Přístup končí hned.",
+      "amount": "Částka",
+      "amountErr": "Zadejte částku větší než nula a nejvýš {amount}.",
+      "done": "Členství skončilo.",
+      "doneNoRefund": "Členství skončilo. Vrácení peněz neprošlo: vraťte peníze za období ručně.",
+      "doneRefund": "Členství skončilo. {amount} je na cestě zpět.",
+      "keep": "Ponechat členství",
+      "nothingOnline": "Za běžící období se nic neplatilo online, takže se tady nic nevrací.",
+      "of": "z {amount} zaplacených za toto období",
+      "question": "Ukončit toto členství hned? Nic se nevrací.",
+      "questionRefund": "Ukončit toto členství hned a vrátit {amount}?",
+      "refund": "Vrátit nevyužitou část",
+      "title": "Zrušit toto členství hned"
+    },
+    "cantUndo": "Tento krok nelze vrátit.",
+    "change": {
+      "done": "Změna na {plan} je zarezervovaná.",
+      "note": "Od {date}. Dražší tarif je zdražení: člen dostane e-mail ještě dnes a platí od prvního obnovení, které je nejméně 30 dní daleko.",
+      "notePlain": "Od příštího obnovení. Dražší tarif je zdražení: člen dostane e-mail ještě dnes a platí od prvního obnovení, které je nejméně 30 dní daleko.",
+      "plan": "Tarif",
+      "submit": "Zarezervovat změnu",
+      "title": "Změnit tarif při obnovení",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "Teď na {plan} · {price}.",
+      "nowPlain": "Teď na {plan}.",
+      "choose": "Zvolte tarif"
+    },
+    "close": "Zavřít",
+    "continue": "Pokračovat",
+    "desk": {
+      "amount": "Částka",
+      "bank": "Bankovní převod",
+      "bankHint": "Došlo na váš účet",
+      "card": "Platební terminál",
+      "cardHint": "Váš vlastní platební terminál",
+      "cash": "Hotovost",
+      "cashHint": "Spočítáno na recepci",
+      "done": "Zaznamenáno {amount} · Recepce · {way}",
+      "fixed": "určuje tarif",
+      "reference": "Reference",
+      "submit": "Zaznamenat {amount}",
+      "title": "Přijmout platbu na recepci",
+      "way": "Způsob"
+    },
+    "dismiss": "Zrušit",
+    "endTrial": {
+      "done": "Zkušební doba končí {date}.",
+      "helper": "Nejméně 3 dny ode dneška.",
+      "mail": "Člen dostane e-mail s odkazem, jak si členství ponechat.",
+      "on": "Zkušební doba končí",
+      "submit": "Ukončit zkušební dobu {date}",
+      "submitPlain": "Ukončit zkušební dobu",
+      "title": "Ukončit tuto zkušební dobu dřív",
+      "tooSoon": "Zvolte den nejméně 3 dny ode dneška."
+    },
+    "endedOn": "Skončilo {date}",
+    "ends": "Končí {date}: přístup do {last}.",
+    "endsPlain": "Končí na konci svého období.",
+    "error": {
+      "failed": "Nepovedlo se: {message}",
+      "notNow": "S tímto členstvím to teď nejde. Podívejte se znovu.",
+      "notSupported": "Tato platební služba to neumí.",
+      "notUpgrade": "Tento tarif není vyšší.",
+      "plan": "Takový tarif neexistuje.",
+      "samePlan": "Člen už tento tarif má.",
+      "samePrice": "Člen už tuto cenu platí.",
+      "serviceAway": "Platební služba neodpověděla. Nic se nezměnilo. Zkuste to později."
+    },
+    "kind": {
+      "difference": "Rozdíl za vyšší tarif",
+      "fee": "Vstupní poplatek",
+      "period": "Období"
+    },
+    "label": "Členství",
+    "lapsed": "Obnovení se nepovedlo a platební služba to vzdala. Člen se může vrátit zaplacením.",
+    "look": {
+      "amount": "Za období se účtovala jiná částka než cena, kterou si toto členství drží.",
+      "binding": "Předplatné u platební služby není to, se kterým se toto členství sjednalo. Člen nemá přístup, dokud se na to někdo nepodívá.",
+      "discounted": "U platební služby platí sleva. Člen nemá přístup, dokud se na to někdo nepodívá.",
+      "foreign": "Předplatné se u platební služby změnilo způsobem, jaký Adminium nikdy nedělá. Člen nemá přístup, dokud se na to někdo nepodívá.",
+      "mapping": "Členství aplikace se nepodařilo načíst.",
+      "noMoney": "Období je u platební služby označené jako zaplacené, ale žádná platba za ním není.",
+      "other": "Na tomto členství je třeba něco prohlédnout.",
+      "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží."
+    },
+    "more": "Další",
+    "movePrice": {
+      "body": "Nová cena platí od prvního obnovení člena, které je nejméně 30 dní po dnešním e-mailu.",
+      "done": "Člen přechází na novou cenu tarifu.",
+      "note": "Člen dostane dnes e-mail s odkazem na zrušení. U PayPalu ji schvaluje v PayPalu; do té doby si drží svou cenu.",
+      "submit": "Převést na novou cenu"
+    },
+    "nextPlan": "{plan} od {date}, zarezervováno",
+    "nextPlanPlain": "{plan} od příštího obnovení, zarezervováno",
+    "noPeriods": "Zatím žádná období.",
+    "notice": {
+      "signup": "Stránka s přihláškou je otevřená. Nic se neúčtuje, dokud ji člen nedokončí."
+    },
+    "paidThrough": "Zaplaceno do {date}",
+    "pastDue": "Obnovení z {date} se nepovedlo. Pravidlo pro nezdařená obnovení určuje, jak dlouho člen přístup má.",
+    "pastDuePlain": "Poslední obnovení se nepovedlo. Pravidlo pro nezdařená obnovení určuje, jak dlouho člen přístup má.",
+    "pause": {
+      "body": "Člen má přístup do {last}. Od {from} se nic neúčtuje, dokud členství neobnovíte. Obnovením začne ten den nové zaplacené období.",
+      "bodyPlain": "Od konce zaplaceného období se nic neúčtuje, dokud členství neobnovíte. Obnovením začne ten den nové zaplacené období.",
+      "done": "Členství se pozastaví od {date}.",
+      "donePlain": "Členství se pozastaví na konci svého období.",
+      "note": "Pozastavení začne na konci období, které člen zaplatil. Člen dostane e-mail.",
+      "submit": "Pozastavit od {date}",
+      "title": "Pozastavit toto členství"
+    },
+    "pausedSince": "Pozastaveno od {date}",
+    "pausing": "Pozastavení od {date}. Nic se neúčtuje, dokud ho někdo neobnoví.",
+    "periods": "Období",
+    "periodsLabel": "Období tohoto členství",
+    "priceMove": "Přechází na novou cenu tarifu od {date}",
+    "quantity": "Míst: {count}",
+    "record": "Záznam Adminium",
+    "refund": {
+      "ends": "Vrácením celého období se období ukončí: lekce z něj se vezmou zpět.",
+      "which": "Které období"
+    },
+    "rehearse": {
+      "band": "Testovací členství — vidíte ho jen vy",
+      "cancels": "Zrušit u platební služby",
+      "cancelsLine": "Jako by člen zrušil tam: členství skončí na konci svého období.",
+      "dispute": "Otevřít spor k poslední platbě",
+      "disputeLine": "K poslednímu zaplacenému období se otevře testovací spor.",
+      "done": "Hotovo: {step}. Panel člena ukazuje nový stav.",
+      "endTrial": "Ukončit zkušební dobu hned",
+      "endTrialLine": "Zkušební doba končí hned, jako by ji ukončil její poslední den.",
+      "fails": "Nechat příští obnovení selhat",
+      "failsLine": "Testovací karta je zamítnuta; uplatní se pravidlo pro nezdařená obnovení.",
+      "label": "Testovací panel",
+      "live": "Zkouška potřebuje testovací režim. Vašich skutečných členů se nikdy nedotkne.",
+      "next": "Přejít na příští obnovení",
+      "nextLine": "Obnovení je zaplacené; začíná nové období.",
+      "nextLinkLine": "Další období s platebním odkazem se teď zapíše jako splatné.",
+      "pay": "Zaplatit, co selhalo",
+      "payLine": "Člen zaplatí nezdařené obnovení funkční testovací kartou.",
+      "sample": "Ukázkový člen",
+      "title": "Zkouška"
+    },
+    "renews": "Obnovuje se {date} · {amount} · {way}",
+    "renewsLink": "Obnovuje se platebním odkazem · {amount} · období od {date}",
+    "resume": {
+      "body": "Dnes začíná nové zaplacené období. Člen dostane e-mail.",
+      "done": "Členství zase běží.",
+      "title": "Obnovit toto členství"
+    },
+    "row": {
+      "disputed": "Otevřený spor: rozhodněte, až se uzavře",
+      "due": "Splatné od {date}",
+      "failed": "Obnovení se nepovedlo"
+    },
+    "state": {
+      "disputed": "Ve sporu",
+      "due": "Splatné",
+      "failed": "Nezdařilo se",
+      "open": "Běží",
+      "paid": "Zaplaceno",
+      "refunded": "Vráceno",
+      "void": "Neplatné"
+    },
+    "status": {
+      "current": "Aktivní",
+      "ended": "Skončilo",
+      "ending": "Končí",
+      "lapsed": "Propadlé",
+      "pastDue": "Po splatnosti",
+      "paused": "Pozastaveno",
+      "pausing": "Brzy pozastaveno",
+      "signupClosed": "Přihláška uzavřená",
+      "signupOpen": "Přihláška otevřená",
+      "trial": "Zkušební doba"
+    },
+    "step1": "Krok 1 ze 2",
+    "step2": "Krok 2 ze 2",
+    "test": "Test",
+    "testBand": "Testovací členství — jen ukázková data",
+    "trialCard": "Zkušební doba končí {date} · první platba {amount} · {way}",
+    "trialNoCard": "Zkušební doba končí {date} · zatím bez karty",
+    "undoCancel": {
+      "body": "Členství se obnoví {date} jako dřív.",
+      "bodyPlain": "Členství se obnovuje jako dřív.",
+      "done": "Zrušení je vzato zpět."
+    },
+    "undoPause": {
+      "body": "Pozastavení zarezervované od {date} se bere zpět. Členství se obnovuje jako dřív.",
+      "done": "Pozastavení je vzato zpět."
+    },
+    "way": {
+      "desk": "Recepce",
+      "link": "Platební odkaz",
+      "online": "Online · {service}",
+      "trial": "Bez karty"
+    },
+    "every": {
+      "day": "{count, plural, one {den} few {# dny} many {# dne} other {# dní}}",
+      "week": "{count, plural, one {týden} few {# týdny} many {# týdne} other {# týdnů}}",
+      "month": "{count, plural, one {měsíc} few {# měsíce} many {# měsíce} other {# měsíců}}",
+      "year": "{count, plural, one {rok} few {# roky} many {# roku} other {# let}}"
+    }
   }
 } as const;

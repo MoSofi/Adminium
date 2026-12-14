@@ -44,6 +44,8 @@ export interface RefundDialogProps {
   onRequested: (refund: PanelRefund) => void;
   /** How it reaches the server; the dashboard's own session when left out (the kit passes its own). */
   client?: RefundClient | undefined;
+  /** A line step 1 shows above where the money goes (a membership period: refunding it whole ends it). */
+  notice?: ReactNode;
 }
 
 /** What the amount must be, in the decimals the payment was taken in. */
@@ -52,7 +54,7 @@ function amountProblem(typed: string | null, preview: RefundPreview): 'invalid' 
   return moreThan(typed, preview.refundable) ? 'over' : null;
 }
 
-export default function RefundDialog({ open, onOpenChange, attemptId, number, onRequested, client = DASHBOARD_REFUNDS }: RefundDialogProps): ReactNode {
+export default function RefundDialog({ open, onOpenChange, attemptId, number, onRequested, client = DASHBOARD_REFUNDS, notice }: RefundDialogProps): ReactNode {
   usePaymentsMessages();
   const locale = readerLocale();
   const [step, setStep] = useState<1 | 2>(1);
@@ -236,6 +238,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
                     </p>
                   ) : null}
                 </div>
+                {notice}
                 <div className="flex items-start gap-2.5 rounded-[10px] border border-border bg-surface-2 px-3 py-2.5">
                   <CornerDownLeft className="mt-0.5 size-[15px] shrink-0 text-fg-subtle" aria-hidden="true" />
                   <span className="text-[12.5px] leading-normal text-fg-muted">

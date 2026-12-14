@@ -237,5 +237,232 @@ export default {
     "refusal": {
       "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres."
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "Opsig ved periodens slutning",
+      "cancelNow": "Opsig nu",
+      "change": "Skift plan ved fornyelse",
+      "desk": "Tag imod en betaling i skranken",
+      "endTrial": "Afslut denne prøveperiode før tid",
+      "movePrice": "Flyt til planens nye pris",
+      "pause": "Sæt på pause",
+      "refund": "Refundér en periode",
+      "resume": "Genoptag",
+      "undoCancel": "Fortryd opsigelsen",
+      "undoPause": "Fortryd pausen"
+    },
+    "back": "Tilbage",
+    "cancel": {
+      "body": "Medlemskabet slutter {date}. Medlemmet har adgang indtil {last} og får en e-mail.",
+      "bodyPlain": "Medlemskabet slutter ved udgangen af den periode, medlemmet har betalt for. Medlemmet får en e-mail.",
+      "done": "Medlemskabet slutter {date}.",
+      "donePlain": "Medlemskabet slutter ved udgangen af sin periode.",
+      "submit": "Opsig ved slutningen"
+    },
+    "cancelNow": {
+      "accessEnds": "Adgangen ophører nu.",
+      "amount": "Beløb",
+      "amountErr": "Angiv et beløb over nul og højst {amount}.",
+      "done": "Medlemskabet er afsluttet.",
+      "doneNoRefund": "Medlemskabet er afsluttet. Refusionen gik ikke igennem: refundér perioden manuelt.",
+      "doneRefund": "Medlemskabet er afsluttet. {amount} er på vej tilbage.",
+      "keep": "Behold medlemskabet",
+      "nothingOnline": "Der er ikke betalt noget online for den igangværende periode, så intet refunderes her.",
+      "of": "af {amount} betalt for denne periode",
+      "question": "Afslut dette medlemskab nu? Intet refunderes.",
+      "questionRefund": "Afslut dette medlemskab nu og refundér {amount}?",
+      "refund": "Refundér den ubrugte del",
+      "title": "Opsig dette medlemskab nu"
+    },
+    "cantUndo": "Det kan ikke fortrydes.",
+    "change": {
+      "done": "Skiftet til {plan} er booket.",
+      "note": "Fra {date}. En dyrere plan er en prisstigning: medlemmet får en e-mail i dag, og den gælder fra den første fornyelse mindst 30 dage ude i fremtiden.",
+      "notePlain": "Fra næste fornyelse. En dyrere plan er en prisstigning: medlemmet får en e-mail i dag, og den gælder fra den første fornyelse mindst 30 dage ude i fremtiden.",
+      "plan": "Plan",
+      "submit": "Book skiftet",
+      "title": "Skift plan ved fornyelse",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "Nu på {plan} · {price}.",
+      "nowPlain": "Nu på {plan}.",
+      "choose": "Vælg en plan"
+    },
+    "close": "Luk",
+    "continue": "Fortsæt",
+    "desk": {
+      "amount": "Beløb",
+      "bank": "Bankoverførsel",
+      "bankHint": "Modtaget på jeres konto",
+      "card": "Kortterminal",
+      "cardHint": "Jeres egen kortterminal",
+      "cash": "Kontanter",
+      "cashHint": "Talt op i skranken",
+      "done": "{amount} registreret · Skranke · {way}",
+      "fixed": "fastsat af planen",
+      "reference": "Reference",
+      "submit": "Registrér {amount}",
+      "title": "Tag imod en betaling i skranken",
+      "way": "Betalingsmåde"
+    },
+    "dismiss": "Annuller",
+    "endTrial": {
+      "done": "Prøveperioden slutter {date}.",
+      "helper": "Mindst 3 dage fra i dag.",
+      "mail": "Medlemmet får en e-mail med et link til at beholde medlemskabet.",
+      "on": "Prøveperioden slutter",
+      "submit": "Afslut prøveperioden {date}",
+      "submitPlain": "Afslut prøveperioden",
+      "title": "Afslut denne prøveperiode før tid",
+      "tooSoon": "Vælg en dag mindst 3 dage fra i dag."
+    },
+    "endedOn": "Afsluttet {date}",
+    "ends": "Slutter {date}: adgang indtil {last}.",
+    "endsPlain": "Slutter ved udgangen af sin periode.",
+    "error": {
+      "failed": "Det virkede ikke: {message}",
+      "notNow": "Det kan ikke gøres ved dette medlemskab lige nu. Se efter igen.",
+      "notSupported": "Denne betalingstjeneste kan ikke gøre det.",
+      "notUpgrade": "Den plan er ikke en opgradering.",
+      "plan": "Den plan findes ikke.",
+      "samePlan": "Medlemmet har allerede denne plan.",
+      "samePrice": "Medlemmet betaler allerede denne pris.",
+      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere."
+    },
+    "kind": {
+      "difference": "Opgraderingsdifference",
+      "fee": "Indmeldelsesgebyr",
+      "period": "Periode"
+    },
+    "label": "Medlemskab",
+    "lapsed": "Fornyelsen mislykkedes, og betalingstjenesten gav op. Medlemmet kan komme tilbage ved at betale.",
+    "look": {
+      "amount": "En periode blev opkrævet et andet beløb end den pris, dette medlemskab beholder.",
+      "binding": "Abonnementet hos betalingstjenesten er ikke det, dette medlemskab blev tegnet med. Medlemmet har ingen adgang, før nogen har set på det.",
+      "discounted": "Der gælder en rabat hos betalingstjenesten. Medlemmet har ingen adgang, før nogen har set på det.",
+      "foreign": "Abonnementet blev ændret hos betalingstjenesten på en måde, Adminium aldrig gør. Medlemmet har ingen adgang, før nogen har set på det.",
+      "mapping": "Appens medlemskaber kunne ikke læses.",
+      "noMoney": "En periode er markeret som betalt hos betalingstjenesten uden en betaling bag.",
+      "other": "Noget ved dette medlemskab skal ses efter.",
+      "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder."
+    },
+    "more": "Mere",
+    "movePrice": {
+      "body": "Den nye pris gælder fra medlemmets første fornyelse mindst 30 dage efter dagens e-mail.",
+      "done": "Medlemmet flyttes til planens nye pris.",
+      "note": "Medlemmet får i dag en e-mail med et link til at opsige. Hos PayPal godkender de det hos PayPal; indtil da beholder de deres pris.",
+      "submit": "Flyt til den nye pris"
+    },
+    "nextPlan": "{plan} fra {date}, booket",
+    "nextPlanPlain": "{plan} fra næste fornyelse, booket",
+    "noPeriods": "Ingen perioder endnu.",
+    "notice": {
+      "signup": "En tilmeldingsside er åben. Der opkræves intet, før medlemmet gør den færdig."
+    },
+    "paidThrough": "Betalt til {date}",
+    "pastDue": "Fornyelsen {date} mislykkedes. Reglen for mislykkede fornyelser afgør, hvor længe medlemmet har adgang.",
+    "pastDuePlain": "Den seneste fornyelse mislykkedes. Reglen for mislykkede fornyelser afgør, hvor længe medlemmet har adgang.",
+    "pause": {
+      "body": "Medlemmet har adgang indtil {last}. Fra {from} opkræves intet, før du genoptager. Genoptagelse starter en ny betalt periode den dag.",
+      "bodyPlain": "Fra udgangen af den betalte periode opkræves intet, før du genoptager. Genoptagelse starter en ny betalt periode den dag.",
+      "done": "Medlemskabet holder pause fra {date}.",
+      "donePlain": "Medlemskabet holder pause fra udgangen af sin periode.",
+      "note": "Pausen starter ved udgangen af den periode, medlemmet har betalt for. Medlemmet får en e-mail.",
+      "submit": "Sæt på pause fra {date}",
+      "title": "Sæt dette medlemskab på pause"
+    },
+    "pausedSince": "På pause siden {date}",
+    "pausing": "Pause fra {date}. Der opkræves intet, før nogen genoptager.",
+    "periods": "Perioder",
+    "periodsLabel": "Dette medlemskabs perioder",
+    "priceMove": "Flyttes til planens nye pris fra {date}",
+    "quantity": "{count} pladser",
+    "record": "Adminiums registrering",
+    "refund": {
+      "ends": "Refunderes hele perioden, slutter den: hold fra den tages tilbage.",
+      "which": "Hvilken periode"
+    },
+    "rehearse": {
+      "band": "Testmedlemskab — kun du kan se det",
+      "cancels": "Opsig hos betalingstjenesten",
+      "cancelsLine": "Som om medlemmet opsagde der: medlemskabet slutter ved udgangen af sin periode.",
+      "dispute": "Åbn en indsigelse mod den seneste betaling",
+      "disputeLine": "En testindsigelse åbnes mod den senest betalte periode.",
+      "done": "Udført: {step}. Medlemspanelet viser den nye tilstand.",
+      "endTrial": "Afslut prøveperioden nu",
+      "endTrialLine": "Prøveperioden slutter nu, som dens sidste dag ville afslutte den.",
+      "fails": "Lad næste fornyelse mislykkes",
+      "failsLine": "Testkortet afvises; reglen for mislykkede fornyelser træder i kraft.",
+      "label": "Testpanel",
+      "live": "Prøvekørsel kræver testtilstand. Dine rigtige medlemmer berøres aldrig.",
+      "next": "Gå til næste fornyelse",
+      "nextLine": "Fornyelsen er betalt; en ny periode starter.",
+      "nextLinkLine": "Den næste betalingslink-periode skrives som forfalden nu.",
+      "pay": "Betal det mislykkede",
+      "payLine": "Medlemmet betaler den mislykkede fornyelse med et testkort, der virker.",
+      "sample": "Eksempelmedlem",
+      "title": "Prøvekør"
+    },
+    "renews": "Fornyes {date} · {amount} · {way}",
+    "renewsLink": "Fornyes via betalingslink · {amount} · perioden fra {date}",
+    "resume": {
+      "body": "En ny betalt periode starter i dag. Medlemmet får en e-mail.",
+      "done": "Medlemskabet kører igen.",
+      "title": "Genoptag dette medlemskab"
+    },
+    "row": {
+      "disputed": "Åben indsigelse: beslut, når den lukkes",
+      "due": "Forfalder fra {date}",
+      "failed": "Fornyelsen mislykkedes"
+    },
+    "state": {
+      "disputed": "Indsigelse",
+      "due": "Forfalden",
+      "failed": "Mislykket",
+      "open": "I gang",
+      "paid": "Betalt",
+      "refunded": "Refunderet",
+      "void": "Ugyldig"
+    },
+    "status": {
+      "current": "Aktiv",
+      "ended": "Afsluttet",
+      "ending": "Slutter",
+      "lapsed": "Bortfaldet",
+      "pastDue": "Forfalden",
+      "paused": "På pause",
+      "pausing": "Pause booket",
+      "signupClosed": "Tilmelding lukket",
+      "signupOpen": "Tilmelding åben",
+      "trial": "Prøveperiode"
+    },
+    "step1": "Trin 1 af 2",
+    "step2": "Trin 2 af 2",
+    "test": "Test",
+    "testBand": "Testmedlemskab — kun eksempeldata",
+    "trialCard": "Prøveperioden slutter {date} · første opkrævning {amount} · {way}",
+    "trialNoCard": "Prøveperioden slutter {date} · intet kort endnu",
+    "undoCancel": {
+      "body": "Medlemskabet fornyes {date} som før.",
+      "bodyPlain": "Medlemskabet fornyes som før.",
+      "done": "Opsigelsen er fortrudt."
+    },
+    "undoPause": {
+      "body": "Pausen booket fra {date} fortrydes. Medlemskabet fornyes som før.",
+      "done": "Pausen er fortrudt."
+    },
+    "way": {
+      "desk": "Skranke",
+      "link": "Betalingslink",
+      "online": "Online · {service}",
+      "trial": "Intet kort"
+    },
+    "every": {
+      "day": "{count, plural, one {dag} other {# dage}}",
+      "week": "{count, plural, one {uge} other {# uger}}",
+      "month": "{count, plural, one {måned} other {# måneder}}",
+      "year": "{count, plural, one {år} other {# år}}"
+    }
   }
 } as const;

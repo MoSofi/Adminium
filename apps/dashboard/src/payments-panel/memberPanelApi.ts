@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The member panel's transport (`routes/payments/memberships.ts`), typed by
+ * hand after the route's zod shapes until the generated client carries them.
+ *
+ * Small on purpose: the record page imports this file to learn whether a
+ * record is a member with a membership, and the panel itself (with its words)
+ * loads only when it is.
+ */
+import { api, ApiError } from '../app/api.js';
+
+export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
+export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
+
+export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
+export type StaffAction = (typeof STAFF_ACTIONS)[number];
+
+/** The front desk's own actions; the rest are a payment manager's. */
+export const DESK_ACTIONS: readonly StaffAction[] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment'];
+
+export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
+export type RehearseStep = (typeof REHEARSE_STEPS)[number];
+
+/** `memberView`: one membership as staff read it. Instants are ISO strings. */
+export interface MemberView {
+  id: string;
+  memberKey: string | null;
+  customerKey: string;
+  way: MembershipWay;
+  provider: string | null;
+  mode: 'test' | 'live';
+  status: MembershipStatus;
+  planKey: string;
+  nextPlanKey: string | null;
+  priceAmount: string;
+  currency: string;
+  quantity: number;
+  paidThrough: string | null;
+  renewsOn: string | null;
+  cancelAtPeriodEnd: boolean;
+  trialEndsAt: string | null;
+  pauseFrom: string | null;
+  priceMoveFrom: string | null;
+  needsLook: boolean;
+  needsLookReason: string | null;
+  signupOpen: boolean;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+export type PeriodKind = 'period' | 'difference' | 'fee';
+export type PeriodState = 'open' | 'due' | 'paid' | 'failed' | 'refunded' | 'disputed' | 'void';
+
+/** `periodView`: one period, joining fee or upgrade difference. */
+export interface PeriodView {
+  id: string;
+  kind: PeriodKind;
+  state: PeriodState;
+  amount: string;
+  currency: string;
+  startsAt: string;
+  endsAt: string;
+  /** The online payment it was paid by, for the refund flow; null for one paid at the desk or not paid. */
+  attemptId: string | null;
+  periodKey: string | null;
+}
+
+/** `planLine`: one plan as its row in the app's plans table reads now. */
+export interface PlanLine {
+  key: string;
+  name: string;
+  amount: string;
+  currency: string;
+  /** `day`, `week`, `month` or `year`. */
+  interval: string;
+  intervalCount: number;
+  active: boolean;
+}
+
+/** `memberReply.data`. */
+export interface MemberPanelView {
+  membership: MemberView;
+  /** Newest first, as the server sorts them. */
+  periods: PeriodView[];
+  actions: StaffAction[];
+  /** What cancel now offers back of the period running now, or null when nothing was paid online for it. */
+  unused: { periodId: string; amount: string } | null;
+  /** The test panel's steps; empty for a live membership or a person who may not rehearse. */
+  rehearse: RehearseStep[];
+  /** The plan it is on, as its row reads now; null when the row is gone or does not read whole. */
+  plan: PlanLine | null;
+  /** The plans it may change to: the active ones of its currency, not its own. */
+  plans: PlanLine[];
+  /** Whether this person may give a period's payment back. */
+  mayRefund: boolean;
+}
+
+/** A member's record: the members table's row, by its key. */
+export interface MemberRecord {
+  connectionId: string;
+  table: string;
+  memberKey: string;
+}
+
+export type MemberActionInput =
+  | { id: string; action: 'pause' | 'resume' | 'cancel' | 'undo-cancel' | 'move-price' }
+  | { id: string; action: 'change'; plan: string }
+  | { id: string; action: 'desk-payment'; periodId: string; way: 'card' | 'cash' | 'bank-transfer'; reference: string | null; key: string }
+  | { id: string; action: 'cancel-now'; refund: string | null }
+  | { id: string; action: 'end-trial'; endsAt: string };
+
+/** Every member panel query hangs off this key; one invalidate refreshes them. */
+export const memberPanelKey = ['member-panel'] as const;
+
+export function memberQueryKey(record: MemberRecord) {
+  return [...memberPanelKey, record.connectionId, record.table, record.memberKey] as const;
+}
+
+/**
+ * The record's membership, the newest; null when the record has none this
+ * person may see. The server answers `{ data: null }` for that, a table that
+ * is no member table included, as the Payment panel's question does. A 404 or
+ * 403 (an older server, or no right to payments at all) reads as null too.
+ */
+export async function fetchMemberPanel(record: MemberRecord): Promise<MemberPanelView | null> {
+  const query = new URLSearchParams({ connectionId: record.connectionId, table: record.table, memberKey: record.memberKey });
+  try {
+    return (await api.get<{ data: MemberPanelView | null }>(`/api/v1/payments/memberships/member?${query.toString()}`)).data ?? null;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+    throw error;
+  }
+}
+
+/** One membership by its id (the Studio's lists open it so). */
+export async function fetchMemberById(id: string): Promise<MemberPanelView> {
+  return (await api.get<{ data: MemberPanelView }>(`/api/v1/payments/memberships/member?${new URLSearchParams({ id }).toString()}`)).data;
+}
+
+export async function memberAction(input: MemberActionInput): Promise<{ done: true; refunded: boolean | null }> {
+  return (await api.post<{ data: { done: true; refunded: boolean | null } }>('/api/v1/payments/memberships/action', input)).data;
+}
+
+export async function rehearseStep(id: string, step: RehearseStep): Promise<{ done: true }> {
+  return (await api.post<{ data: { done: true; refunded: null } }>('/api/v1/payments/memberships/rehearse', { id, step })).data;
+}
+
+/** The refusal's reason (`not-now`, `service-away`, `same-plan`, `live-members`, …), when the server gave one. */
+export function refusalReasonOf(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const reason = (error.details as { reason?: unknown } | null | undefined)?.reason;
+  return typeof reason === 'string' ? reason : null;
+}

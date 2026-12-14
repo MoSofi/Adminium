@@ -2317,7 +2317,8 @@ export default {
   },
   "payments": {
     "panel": {
-      "title": "付款"
+      "title": "付款",
+      "membership": "会员资格"
     }
   },
   "lists": {

@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The member panel against a pretend server: the head in the
+ * comps' order, the actions the server lists and no others (the desk's as
+ * buttons, a manager's under More), each action's sheet and what it sends,
+ * cancel now's two steps with its pre-filled refund, a refusal in the reader's
+ * words, and the test band and test panel only for a test membership.
+ */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AppToastProvider } from '../pages/toasts.js';
+import { fetchMemberPanel, type MemberPanelView, type MemberView, type PeriodView, type PlanLine } from './memberPanelApi.js';
+import MemberPanel from './MemberPanel.js';
+import { dayInput } from './memberText.js';
+
+const RECORD = { connectionId: 'conn_1', table: 'main.members', memberKey: 'mem_7' };
+
+function membershipOf(patch: Partial<MemberView> = {}): MemberView {
+  return {
+    id: 'ms_1',
+    memberKey: 'mem_7',
+    customerKey: 'cus_7',
+    way: 'provider',
+    provider: 'payments-stripe',
+    mode: 'live',
+    status: 'active',
+    planKey: 'unlimited',
+    nextPlanKey: null,
+    priceAmount: '49.00',
+    currency: 'EUR',
+    quantity: 1,
+    paidThrough: '2026-12-31T23:00:00.000Z',
+    renewsOn: '2026-12-31T23:00:00.000Z',
+    cancelAtPeriodEnd: false,
+    trialEndsAt: null,
+    pauseFrom: null,
+    priceMoveFrom: null,
+    needsLook: false,
+    needsLookReason: null,
+    signupOpen: false,
+    createdAt: '2026-10-01T10:00:00.000Z',
+    endedAt: null,
+    ...patch,
+  };
+}
+
+function periodOf(patch: Partial<PeriodView> = {}): PeriodView {
+  return { id: 'per_2', kind: 'period', state: 'paid', amount: '49.00', currency: 'EUR', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-31T23:00:00.000Z', attemptId: 'att_2', periodKey: '2026-12', ...patch };
+}
+
+function planOf(patch: Partial<PlanLine> = {}): PlanLine {
+  return { key: 'unlimited', name: 'Unlimited', amount: '49.00', currency: 'EUR', interval: 'month', intervalCount: 1, active: true, ...patch };
+}
+
+const PLANS: PlanLine[] = [planOf({ key: 'ten', name: 'Ten classes', amount: '89.00', interval: 'month', intervalCount: 3 }), planOf({ key: 'year', name: 'Unlimited yearly', amount: '490.00', interval: 'year' })];
+
+function viewOf(patch: Partial<MemberPanelView> = {}, membership: Partial<MemberView> = {}): MemberPanelView {
+  return {
+    membership: membershipOf(membership),
+    periods: [periodOf(), periodOf({ id: 'per_1', startsAt: '2026-11-01T00:00:00.000Z', endsAt: '2026-11-30T23:00:00.000Z', attemptId: 'att_1', periodKey: '2026-11' })],
+    actions: ['pause', 'cancel', 'change', 'cancel-now', 'move-price'],
+    unused: { periodId: 'per_2', amount: '24.50' },
+    rehearse: [],
+    plan: planOf(),
+    plans: PLANS,
+    mayRefund: true,
+    ...patch,
+  };
+}
+
+let calls: { method: string; url: string; body: unknown }[];
+let answers: Record<string, unknown>;
+
+beforeEach(() => {
+  calls = [];
+  answers = { 'POST /api/v1/payments/memberships/action': { data: { done: true, refunded: null } } };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push({ method, url: String(url), body: init?.body === undefined ? null : JSON.parse(String(init.body)) });
+      const found = Object.entries(answers).find(([key]) => {
+        const [m, path] = key.split(' ');
+        return m === method && String(url).split('?')[0]!.endsWith(path!);
+      });
+      if (found === undefined) return new Response('{}', { status: 404 });
+      if (found[1] instanceof Response) return found[1];
+      return new Response(JSON.stringify(found[1]), { status: 200, headers: { 'content-type': 'application/json' } });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const posts = (): unknown[] => calls.filter((call) => call.method === 'POST').map((call) => call.body);
+
+async function show(view: MemberPanelView, onChanged?: () => void): Promise<void> {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrap = (node: ReactNode) => (
+    <QueryClientProvider client={client}>
+      <AppToastProvider>{node}</AppToastProvider>
+    </QueryClientProvider>
+  );
+  await act(async () => {
+    render(wrap(<MemberPanel record={RECORD} view={view} onChanged={onChanged} />));
+  });
+}
+
+describe('the member panel', () => {
+  it('reads plan, chip, paid through and renews in that order, with the periods newest first', async () => {
+    await show(viewOf());
+    expect(screen.getByTestId('member-plan').textContent).toBe('Unlimited');
+    expect(screen.queryByText('unlimited')).toBeNull();
+    expect(screen.getByTestId('member-chip').textContent).toBe('Current');
+    const head = screen.getByTestId('member-head').textContent ?? '';
+    expect(head).toMatch(/^Paid through .+Renews .+ · €49\.00 · Online · Stripe$/);
+    const rows = screen.getAllByTestId(/^member-period-/).map((row) => row.getAttribute('data-testid'));
+    expect(rows).toEqual(['member-period-per_2', 'member-period-per_1']);
+    expect(screen.getByText('Adminium’s record')).toBeTruthy();
+    expect(screen.queryByTestId('member-test-band')).toBeNull();
+  });
+
+  it('gives the desk its actions as buttons and a manager the rest under More, and nothing the server did not list', async () => {
+    const user = userEvent.setup();
+    await show(viewOf());
+    const bar = screen.getByTestId('member-actions');
+    expect(within(bar).getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Cancel at the end of the period' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Change plan at renewal' })).toBeTruthy();
+    expect(within(bar).queryByRole('button', { name: 'Resume' })).toBeNull();
+    // No Due period: no desk payment, even for a manager.
+    expect(screen.queryByTestId('member-action-desk-payment')).toBeNull();
+    await user.click(screen.getByTestId('member-more'));
+    expect(await screen.findByRole('menuitem', { name: 'Cancel now' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: "Move to the plan's new price" })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Refund a period' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'End this trial early' })).toBeNull();
+    // A live membership, to a manager: rehearsal is for test mode.
+    expect(screen.getByTestId('member-rehearse-live').textContent).toBe('Rehearsal needs test mode. Your live members are never touched.');
+  });
+
+  it('shows the front desk no More, no refund and no rehearsal line', async () => {
+    await show(viewOf({ actions: ['pause', 'cancel', 'change'], mayRefund: false }));
+    expect(screen.queryByTestId('member-more')).toBeNull();
+    expect(screen.queryByTestId('member-rehearse-live')).toBeNull();
+  });
+
+  it('pauses from the end of the paid period and reads the row again', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    await show(viewOf(), onChanged);
+    await user.click(screen.getByTestId('member-action-pause'));
+    const sheet = screen.getByTestId('member-sheet-pause');
+    expect(within(sheet).getByText(/^The member keeps access until .+\. From .+ nothing is charged until you resume\./)).toBeTruthy();
+    await user.click(within(sheet).getByTestId('member-sheet-pause-submit'));
+    await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'pause' }]));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(await screen.findByText(/^The membership pauses from /)).toBeTruthy();
+    expect(screen.queryByTestId('member-sheet-pause')).toBeNull();
+  });
+
+  it('books a plan change picked from the plans it may move to', async () => {
+    const user = userEvent.setup();
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-change'));
+    const sheet = screen.getByTestId('member-sheet-change');
+    expect(within(sheet).getByText('Now on Unlimited · €49.00 / month.')).toBeTruthy();
+    const select = screen.getByTestId('member-change-plan') as HTMLSelectElement;
+    expect([...select.options].map((option) => option.textContent)).toEqual(['Choose a plan', 'Ten classes · €89.00 / 3 months', 'Unlimited yearly · €490.00 / year']);
+    expect(screen.getByTestId('member-sheet-change-submit').getAttribute('aria-disabled')).toBe('true');
+    await user.selectOptions(select, 'ten');
+    await user.click(screen.getByTestId('member-sheet-change-submit'));
+    await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'change', plan: 'ten' }]));
+    expect(await screen.findByText('The change to Ten classes is booked.')).toBeTruthy();
+  });
+
+  it('leaves out Change plan with no plan to move to, and names the current plan by its key when its row is gone', async () => {
+    await show(viewOf({ plans: [], plan: null }));
+    expect(screen.queryByTestId('member-action-change')).toBeNull();
+    expect(screen.getByTestId('member-plan').textContent).toBe('unlimited');
+  });
+
+  it('names a booked plan change by the plan’s name', async () => {
+    await show(viewOf({}, { nextPlanKey: 'ten' }));
+    expect(screen.getByTestId('member-head').textContent).toMatch(/Ten classes from .+, booked/);
+  });
+
+  it('offers Refund a period only to someone who may refund', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ mayRefund: false }));
+    await user.click(screen.getByTestId('member-more'));
+    expect(await screen.findByRole('menuitem', { name: 'Cancel now' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Refund a period' })).toBeNull();
+  });
+
+  it('cancels now in two steps, with the unused part ticked and filled in', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = { data: { done: true, refunded: true } };
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel now' }));
+    const sheet = screen.getByTestId('member-sheet-cancel-now');
+    expect(within(sheet).getByText('Step 1 of 2')).toBeTruthy();
+    expect(screen.getByTestId('member-cancel-refund').getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByTestId('member-cancel-amount') as HTMLInputElement).value).toBe('24.50');
+    // More than the period took is refused before step 2.
+    await user.clear(screen.getByTestId('member-cancel-amount'));
+    await user.type(screen.getByTestId('member-cancel-amount'), '60');
+    expect(within(sheet).getByText('Enter an amount above zero and no more than €49.00.')).toBeTruthy();
+    await user.click(screen.getByTestId('member-sheet-cancel-now-next'));
+    expect(screen.queryByTestId('member-sheet-cancel-now-confirm')).toBeNull();
+    await user.clear(screen.getByTestId('member-cancel-amount'));
+    await user.type(screen.getByTestId('member-cancel-amount'), '20');
+    await user.click(screen.getByTestId('member-sheet-cancel-now-next'));
+    const confirm = screen.getByTestId('member-sheet-cancel-now-confirm');
+    expect(within(confirm).getByText('End this membership now and refund €20.00?')).toBeTruthy();
+    expect(within(confirm).getByText("This can't be undone.")).toBeTruthy();
+    expect(posts()).toEqual([]);
+    await user.click(screen.getByTestId('member-sheet-cancel-now-submit'));
+    await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'cancel-now', refund: '20' }]));
+    expect((await screen.findByText(/has ended/)).textContent).toBe('The membership has ended. €20.00 is on its way back.');
+  }, 20_000);
+
+  it('cancels now with nothing to refund when nothing was paid online for the period', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ unused: null }));
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel now' }));
+    expect(screen.getByText('Nothing was paid online for the period running now, so nothing is refunded here.')).toBeTruthy();
+    expect(screen.queryByTestId('member-cancel-refund')).toBeNull();
+    await user.click(screen.getByTestId('member-sheet-cancel-now-next'));
+    expect(screen.getByText('End this membership now? Nothing is refunded.')).toBeTruthy();
+    await user.click(screen.getByTestId('member-sheet-cancel-now-submit'));
+    await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'cancel-now', refund: null }]));
+  });
+
+  it('says a refusal in the reader’s words and keeps the sheet open', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'SERVICE_AWAY', details: { reason: 'service-away' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-cancel'));
+    await user.click(screen.getByTestId('member-sheet-cancel-submit'));
+    expect(await screen.findByText('The payment service did not answer. Nothing changed. Try again later.')).toBeTruthy();
+    expect(screen.getByTestId('member-sheet-cancel')).toBeTruthy();
+  });
+
+  it('takes a desk payment for the Due period with its way, reference and one key', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ actions: ['pause', 'cancel', 'change', 'desk-payment'], periods: [periodOf({ id: 'per_3', state: 'due', attemptId: null, startsAt: '2027-01-01T00:00:00.000Z', endsAt: '2027-01-31T23:00:00.000Z' }), periodOf()] }, { way: 'link', provider: null }));
+    expect(screen.getByText(/^Due from /)).toBeTruthy();
+    // The fourth front action goes under More.
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Take a desk payment' }));
+    expect(screen.getByTestId('member-desk-amount').textContent).toBe('€49.00');
+    expect(screen.getByTestId('member-sheet-desk').textContent).toContain('Unlimited · Period ·');
+    await user.click(screen.getByText('Cash'));
+    await user.type(screen.getByTestId('member-desk-reference'), 'R-118');
+    await user.click(screen.getByTestId('member-sheet-desk-submit'));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const body = posts()[0] as Record<string, unknown>;
+    expect(body).toMatchObject({ id: 'ms_1', action: 'desk-payment', periodId: 'per_3', way: 'cash', reference: 'R-118' });
+    expect(typeof body.key).toBe('string');
+    expect(await screen.findByText('Recorded €49.00 · Desk · Cash')).toBeTruthy();
+  });
+
+  it('ends a trial no sooner than three days from today', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ actions: ['cancel', 'end-trial'], periods: [] }, { status: 'trialing', way: 'trial', provider: null, trialEndsAt: '2027-01-20T09:00:00.000Z', paidThrough: null, renewsOn: null }));
+    expect(screen.getByTestId('member-chip').textContent).toBe('Trial');
+    expect(screen.getByTestId('member-head').textContent).toMatch(/^Trial ends .+ · no card yet$/);
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'End this trial early' }));
+    const day = screen.getByTestId('member-end-trial-day') as HTMLInputElement;
+    expect(day.value).toBe(dayInput(3));
+    expect(day.min).toBe(dayInput(3));
+    await user.click(screen.getByTestId('member-sheet-end-trial-submit'));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const body = posts()[0] as { id: string; action: string; endsAt: string };
+    expect(body.action).toBe('end-trial');
+    expect(new Date(body.endsAt).getTime()).toBeGreaterThan(Date.now() + 2 * 86_400_000);
+  });
+
+  it('shows what needs a look and an open sign-up above the head', async () => {
+    await show(viewOf({}, { needsLook: true, needsLookReason: 'discounted', signupOpen: true, status: 'pending' }));
+    expect(screen.getByTestId('member-notice-signup').textContent).toBe('A sign-up page is open. Nothing is charged until the member finishes it.');
+    expect(screen.getByTestId('member-notice-look').textContent).toBe('A discount applies at the payment service. The member has no access until someone looks.');
+    expect(screen.getByTestId('member-chip').textContent).toBe('Sign-up open');
+  });
+
+  it('opens the refund on the one period paid online, saying a full refund ends it', async () => {
+    const user = userEvent.setup();
+    answers['GET /api/v1/payments/attempts/att_2/refund'] = { data: { label: 'Unlimited', provider: 'payments-stripe', test: false, taken: '49.00', currency: 'EUR', refundable: '49.00', paidWith: 'Visa ••4242', refusal: null } };
+    await show(viewOf({ periods: [periodOf()] }));
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Refund a period' }));
+    expect(await screen.findByTestId('member-refund-ends')).toBeTruthy();
+  });
+
+  it('bands a test membership and docks the test panel to someone who may rehearse it', async () => {
+    await show(viewOf({ rehearse: ['next-renewal', 'renewal-fails'] }, { mode: 'test' }));
+    expect(screen.getByTestId('member-test-band').textContent).toBe('Test membership — sample data only');
+    expect(screen.getByTestId('member-test-panel')).toBeTruthy();
+    expect(screen.queryByTestId('member-rehearse-live')).toBeNull();
+    expect(screen.getAllByText('Test').length).toBeGreaterThan(0);
+  });
+});
+
+describe('asking a record for its membership', () => {
+  it('reads null from the server’s { data: null }, and from an older server’s 404', async () => {
+    answers['GET /api/v1/payments/memberships/member'] = { data: null };
+    expect(await fetchMemberPanel(RECORD)).toBeNull();
+    expect(new URL(calls[0]!.url, 'http://x').searchParams.toString()).toBe('connectionId=conn_1&table=main.members&memberKey=mem_7');
+    delete answers['GET /api/v1/payments/memberships/member'];
+    expect(await fetchMemberPanel(RECORD)).toBeNull();
+  });
+
+  it('hands back the membership when the record has one', async () => {
+    answers['GET /api/v1/payments/memberships/member'] = { data: viewOf() };
+    expect((await fetchMemberPanel(RECORD))?.plan?.name).toBe('Unlimited');
+  });
+});

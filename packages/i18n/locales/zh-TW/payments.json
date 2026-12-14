@@ -227,5 +227,232 @@
     "refusal": {
       "inApp": "請在此付款所屬的應用程式中退款，它的退款記錄保存在那裡。"
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "在週期結束時取消",
+      "cancelNow": "立即取消",
+      "change": "續訂時更換方案",
+      "desk": "在前台收款",
+      "endTrial": "提前結束此試用",
+      "movePrice": "改為方案的新價格",
+      "pause": "暫停",
+      "refund": "退還一個週期的款項",
+      "resume": "恢復",
+      "undoCancel": "復原取消",
+      "undoPause": "復原暫停"
+    },
+    "back": "返回",
+    "cancel": {
+      "body": "會員資格於 {date} 結束。會員在 {last} 前仍可使用，並會收到一封電子郵件。",
+      "bodyPlain": "會員資格在會員已付費週期結束時終止。會員會收到一封電子郵件。",
+      "done": "會員資格於 {date} 結束。",
+      "donePlain": "會員資格在其週期結束時終止。",
+      "submit": "在結束時取消"
+    },
+    "cancelNow": {
+      "accessEnds": "使用權限立即終止。",
+      "amount": "金額",
+      "amountErr": "請輸入大於零且不超過 {amount} 的金額。",
+      "done": "會員資格已結束。",
+      "doneNoRefund": "會員資格已結束。退款未成功：請手動退還該週期的款項。",
+      "doneRefund": "會員資格已結束。{amount} 正在退回。",
+      "keep": "保留會員資格",
+      "nothingOnline": "當前週期沒有在線付款，因此這裡不會退款。",
+      "of": "本週期已付 {amount}",
+      "question": "立即結束此會員資格？不會退款。",
+      "questionRefund": "立即結束此會員資格並退還 {amount}？",
+      "refund": "退還未使用的部分",
+      "title": "立即取消此會員資格"
+    },
+    "cantUndo": "此操作無法復原。",
+    "change": {
+      "done": "已預訂更換為 {plan}。",
+      "note": "自 {date} 起。更貴的方案屬於漲價：會員今天會收到電子郵件，漲價從至少 30 天後的第一次續訂開始生效。",
+      "notePlain": "自下次續訂起。更貴的方案屬於漲價：會員今天會收到電子郵件，漲價從至少 30 天後的第一次續訂開始生效。",
+      "plan": "方案",
+      "submit": "預訂更換",
+      "title": "續訂時更換方案",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "目前為 {plan} · {price}。",
+      "nowPlain": "目前為 {plan}。",
+      "choose": "選擇方案"
+    },
+    "close": "關閉",
+    "continue": "繼續",
+    "desk": {
+      "amount": "金額",
+      "bank": "銀行轉帳",
+      "bankHint": "已到達您的帳戶",
+      "card": "刷卡機",
+      "cardHint": "您自己的刷卡機",
+      "cash": "現金",
+      "cashHint": "在前台點清",
+      "done": "已記錄 {amount} · 前台 · {way}",
+      "fixed": "由方案確定",
+      "reference": "參考編號",
+      "submit": "記錄 {amount}",
+      "title": "在前台收款",
+      "way": "方式"
+    },
+    "dismiss": "取消",
+    "endTrial": {
+      "done": "試用於 {date} 結束。",
+      "helper": "至少從今天起 3 天後。",
+      "mail": "會員會收到一封帶有保留會員資格連結的電子郵件。",
+      "on": "試用結束日期",
+      "submit": "於 {date} 結束試用",
+      "submitPlain": "結束試用",
+      "title": "提前結束此試用",
+      "tooSoon": "請選擇從今天起至少 3 天後的日期。"
+    },
+    "endedOn": "於 {date} 結束",
+    "ends": "於 {date} 結束：可使用至 {last}。",
+    "endsPlain": "在其週期結束時終止。",
+    "error": {
+      "failed": "操作未成功：{message}",
+      "notNow": "此會員資格目前無法執行此操作。請再看一下。",
+      "notSupported": "此付款服務無法執行此操作。",
+      "notUpgrade": "該方案不是升級。",
+      "plan": "該方案不存在。",
+      "samePlan": "會員已在使用該方案。",
+      "samePrice": "會員已在支付該價格。",
+      "serviceAway": "付款服務沒有響應。沒有任何更改。請稍後再試。"
+    },
+    "kind": {
+      "difference": "升級差價",
+      "fee": "入會費",
+      "period": "週期"
+    },
+    "label": "會員資格",
+    "lapsed": "續訂失敗，付款服務已放棄重試。會員可以透過付款重新加入。",
+    "look": {
+      "amount": "某個週期的扣款金額與此會員資格保留的價格不同。",
+      "binding": "付款服務上的訂閱不是此會員資格注冊時的那一個。在有人查看之前，會員無法使用。",
+      "discounted": "付款服務上有折扣生效。在有人查看之前，會員無法使用。",
+      "foreign": "訂閱在付款服務上以 Adminium 從不使用的方式被更改。在有人查看之前，會員無法使用。",
+      "mapping": "無法讀取該應用程式的會員資格。",
+      "noMoney": "某個週期在付款服務上被標記為已付，但沒有對應的付款。",
+      "other": "此會員資格有需要查看的地方。",
+      "price": "付款服務收取的價格與此會員資格保留的價格不同。"
+    },
+    "more": "更多",
+    "movePrice": {
+      "body": "新價格從今天郵件發出至少 30 天後會員的第一次續訂開始生效。",
+      "done": "會員將改為方案的新價格。",
+      "note": "會員今天會收到一封帶有取消連結的電子郵件。使用 PayPal 的會員需在 PayPal 上同意；在此之前保持原價。",
+      "submit": "改為新價格"
+    },
+    "nextPlan": "自 {date} 起為 {plan}，已預訂",
+    "nextPlanPlain": "自下次續訂起為 {plan}，已預訂",
+    "noPeriods": "還沒有週期。",
+    "notice": {
+      "signup": "有一個注冊頁面處於打開狀態。會員完成之前不會扣款。"
+    },
+    "paidThrough": "已付至 {date}",
+    "pastDue": "{date} 的續訂失敗。失敗續訂規則決定會員可繼續使用多久。",
+    "pastDuePlain": "上一次續訂失敗。失敗續訂規則決定會員可繼續使用多久。",
+    "pause": {
+      "body": "會員可使用至 {last}。自 {from} 起不再扣款，直到您恢復。恢復當天開始新的付費週期。",
+      "bodyPlain": "自已付費週期結束起不再扣款，直到您恢復。恢復當天開始新的付費週期。",
+      "done": "會員資格自 {date} 起暫停。",
+      "donePlain": "會員資格在其週期結束時暫停。",
+      "note": "暫停從會員已付費週期結束時開始。會員會收到一封電子郵件。",
+      "submit": "自 {date} 起暫停",
+      "title": "暫停此會員資格"
+    },
+    "pausedSince": "自 {date} 起暫停",
+    "pausing": "自 {date} 起暫停。在有人恢復之前不會扣款。",
+    "periods": "週期",
+    "periodsLabel": "此會員資格的週期",
+    "priceMove": "自 {date} 起改為方案的新價格",
+    "quantity": "{count} 個名額",
+    "record": "Adminium 的記錄",
+    "refund": {
+      "ends": "退還整個週期會使該週期結束：其中的課程將被收回。",
+      "which": "哪個週期"
+    },
+    "rehearse": {
+      "band": "測試會員資格 — 只有您能看到",
+      "cancels": "在付款服務上取消",
+      "cancelsLine": "就像會員在那裡取消一樣：會員資格在其週期結束時終止。",
+      "dispute": "對最近一筆付款發起爭議",
+      "disputeLine": "對最近一個已付週期發起測試爭議。",
+      "done": "已完成：{step}。會員面板顯示新的狀態。",
+      "endTrial": "立即結束試用",
+      "endTrialLine": "試用立即結束，就像在最後一天結束一樣。",
+      "fails": "讓下一次續訂失敗",
+      "failsLine": "測試卡被拒絕；失敗續訂規則生效。",
+      "label": "測試面板",
+      "live": "演練需要測試模式。您的真實會員永遠不會受到影響。",
+      "next": "跳到下一次續訂",
+      "nextLine": "續訂已付款；新週期開始。",
+      "nextLinkLine": "下一個付款連結週期現在被記為待付。",
+      "pay": "支付失敗的款項",
+      "payLine": "會員用一張可用的測試卡支付失敗的續訂。",
+      "sample": "範例會員",
+      "title": "演練"
+    },
+    "renews": "於 {date} 續訂 · {amount} · {way}",
+    "renewsLink": "透過付款連結續訂 · {amount} · 自 {date} 起的週期",
+    "resume": {
+      "body": "新的付費週期從今天開始。會員會收到一封電子郵件。",
+      "done": "會員資格已恢復。",
+      "title": "恢復此會員資格"
+    },
+    "row": {
+      "disputed": "爭議未結：結案時再決定",
+      "due": "自 {date} 起待付",
+      "failed": "續訂失敗"
+    },
+    "state": {
+      "disputed": "有爭議",
+      "due": "待付",
+      "failed": "失敗",
+      "open": "進行中",
+      "paid": "已付",
+      "refunded": "已退款",
+      "void": "作廢"
+    },
+    "status": {
+      "current": "有效",
+      "ended": "已結束",
+      "ending": "即將結束",
+      "lapsed": "已失效",
+      "pastDue": "逾期",
+      "paused": "已暫停",
+      "pausing": "即將暫停",
+      "signupClosed": "注冊已關閉",
+      "signupOpen": "注冊進行中",
+      "trial": "試用"
+    },
+    "step1": "第 1 步，共 2 步",
+    "step2": "第 2 步，共 2 步",
+    "test": "測試",
+    "testBand": "測試會員資格 — 僅範例數據",
+    "trialCard": "試用於 {date} 結束 · 首次扣款 {amount} · {way}",
+    "trialNoCard": "試用於 {date} 結束 · 尚未綁定卡",
+    "undoCancel": {
+      "body": "會員資格將照常於 {date} 續訂。",
+      "bodyPlain": "會員資格將照常續訂。",
+      "done": "已復原取消。"
+    },
+    "undoPause": {
+      "body": "自 {date} 起預訂的暫停將被復原。會員資格照常續訂。",
+      "done": "已復原暫停。"
+    },
+    "way": {
+      "desk": "前台",
+      "link": "付款連結",
+      "online": "在線 · {service}",
+      "trial": "無卡"
+    },
+    "every": {
+      "day": "{count, plural, other {# 天}}",
+      "week": "{count, plural, other {# 週}}",
+      "month": "{count, plural, other {# 個月}}",
+      "year": "{count, plural, other {# 年}}"
+    }
   }
 }

@@ -227,5 +227,232 @@
     "refusal": {
       "inApp": "Refund this payment in its app, where its refunds are kept."
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "Cancel at the end of the period",
+      "cancelNow": "Cancel now",
+      "change": "Change plan at renewal",
+      "desk": "Take a desk payment",
+      "endTrial": "End this trial early",
+      "movePrice": "Move to the plan's new price",
+      "pause": "Pause",
+      "refund": "Refund a period",
+      "resume": "Resume",
+      "undoCancel": "Undo the cancel",
+      "undoPause": "Undo the pause"
+    },
+    "back": "Back",
+    "cancel": {
+      "body": "The membership ends {date}. The member keeps access until {last} and gets an e-mail.",
+      "bodyPlain": "The membership ends at the end of the period the member has paid for. The member gets an e-mail.",
+      "done": "The membership ends {date}.",
+      "donePlain": "The membership ends at the end of its period.",
+      "submit": "Cancel at the end"
+    },
+    "cancelNow": {
+      "accessEnds": "Access ends now.",
+      "amount": "Amount",
+      "amountErr": "Enter an amount above zero and no more than {amount}.",
+      "done": "The membership has ended.",
+      "doneNoRefund": "The membership has ended. The refund did not go through: refund the period by hand.",
+      "doneRefund": "The membership has ended. {amount} is on its way back.",
+      "keep": "Keep the membership",
+      "nothingOnline": "Nothing was paid online for the period running now, so nothing is refunded here.",
+      "of": "of {amount} paid for this period",
+      "question": "End this membership now? Nothing is refunded.",
+      "questionRefund": "End this membership now and refund {amount}?",
+      "refund": "Refund the unused part",
+      "title": "Cancel this membership now"
+    },
+    "cantUndo": "This can't be undone.",
+    "change": {
+      "done": "The change to {plan} is booked.",
+      "note": "From {date}. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.",
+      "notePlain": "From the next renewal. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.",
+      "plan": "Plan",
+      "submit": "Book the change",
+      "title": "Change the plan at renewal",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "Now on {plan} · {price}.",
+      "nowPlain": "Now on {plan}.",
+      "choose": "Choose a plan"
+    },
+    "close": "Close",
+    "continue": "Continue",
+    "desk": {
+      "amount": "Amount",
+      "bank": "Bank transfer",
+      "bankHint": "Arrived in your account",
+      "card": "Card terminal",
+      "cardHint": "Your own card terminal",
+      "cash": "Cash",
+      "cashHint": "Counted at the desk",
+      "done": "Recorded {amount} · Desk · {way}",
+      "fixed": "set by the plan",
+      "reference": "Reference",
+      "submit": "Record {amount}",
+      "title": "Take a desk payment",
+      "way": "Way"
+    },
+    "dismiss": "Cancel",
+    "endTrial": {
+      "done": "The trial ends {date}.",
+      "helper": "At least 3 days from today.",
+      "mail": "The member gets an e-mail with a link to keep the membership.",
+      "on": "Trial ends on",
+      "submit": "End the trial on {date}",
+      "submitPlain": "End the trial",
+      "title": "End this trial early",
+      "tooSoon": "Choose a day at least 3 days from today."
+    },
+    "endedOn": "Ended {date}",
+    "ends": "Ends {date}: access until {last}.",
+    "endsPlain": "Ends at the end of its period.",
+    "error": {
+      "failed": "That did not work: {message}",
+      "notNow": "This cannot be done to this membership now. Look again.",
+      "notSupported": "This payment service cannot do that.",
+      "notUpgrade": "That plan is not an upgrade.",
+      "plan": "No such plan.",
+      "samePlan": "The member is on this plan already.",
+      "samePrice": "The member pays this price already.",
+      "serviceAway": "The payment service did not answer. Nothing changed. Try again later."
+    },
+    "kind": {
+      "difference": "Upgrade difference",
+      "fee": "Joining fee",
+      "period": "Period"
+    },
+    "label": "Membership",
+    "lapsed": "The renewal failed and the payment service gave up. The member can come back by paying.",
+    "look": {
+      "amount": "A period was charged another amount than the price this membership keeps.",
+      "binding": "The subscription at the payment service is not the one this membership signed up for. The member has no access until someone looks.",
+      "discounted": "A discount applies at the payment service. The member has no access until someone looks.",
+      "foreign": "The subscription was changed at the payment service in a way Adminium never makes. The member has no access until someone looks.",
+      "mapping": "The app's memberships could not be read.",
+      "noMoney": "A period is marked paid at the payment service with no payment behind it.",
+      "other": "Something about this membership needs a look.",
+      "price": "The payment service charges another price than the one this membership keeps."
+    },
+    "more": "More",
+    "movePrice": {
+      "body": "The new price starts at the member's first renewal at least 30 days after today's e-mail.",
+      "done": "The member moves to the plan's new price.",
+      "note": "The member gets an e-mail today with a link to cancel. On PayPal they approve it at PayPal; until they do they keep their price.",
+      "submit": "Move to the new price"
+    },
+    "nextPlan": "{plan} from {date}, booked",
+    "nextPlanPlain": "{plan} from the next renewal, booked",
+    "noPeriods": "No periods yet.",
+    "notice": {
+      "signup": "A sign-up page is open. Nothing is charged until the member finishes it."
+    },
+    "paidThrough": "Paid through {date}",
+    "pastDue": "The {date} renewal failed. The failure rule decides how long the member keeps access.",
+    "pastDuePlain": "The last renewal failed. The failure rule decides how long the member keeps access.",
+    "pause": {
+      "body": "The member keeps access until {last}. From {from} nothing is charged until you resume. Resuming starts a new paid period that day.",
+      "bodyPlain": "Nothing is charged from the end of the paid period until you resume. Resuming starts a new paid period that day.",
+      "done": "The membership pauses from {date}.",
+      "donePlain": "The membership pauses at the end of its period.",
+      "note": "The pause starts at the end of the period the member has paid for. The member gets an e-mail.",
+      "submit": "Pause from {date}",
+      "title": "Pause this membership"
+    },
+    "pausedSince": "Paused since {date}",
+    "pausing": "Pause from {date}. Nothing is charged until someone resumes.",
+    "periods": "Periods",
+    "periodsLabel": "Periods of this membership",
+    "priceMove": "Moves to the plan's new price from {date}",
+    "quantity": "{count} places",
+    "record": "Adminium’s record",
+    "refund": {
+      "ends": "Refund the whole period ends it: classes from it are taken back.",
+      "which": "Which period"
+    },
+    "rehearse": {
+      "band": "Test membership — only you see this",
+      "cancels": "Cancel at the payment service",
+      "cancelsLine": "As if the member cancelled there: the membership ends at the end of its period.",
+      "dispute": "Open a dispute on the last payment",
+      "disputeLine": "A test dispute opens on the latest paid period.",
+      "done": "Done: {step}. The member panel shows the new state.",
+      "endTrial": "End the trial now",
+      "endTrialLine": "The trial ends now, as its last day would end it.",
+      "fails": "Make the next renewal fail",
+      "failsLine": "The test card declines; the failure rule runs.",
+      "label": "Test panel",
+      "live": "Rehearsal needs test mode. Your live members are never touched.",
+      "next": "Move to the next renewal",
+      "nextLine": "The renewal is paid; a new period starts.",
+      "nextLinkLine": "The next pay-link period is written due now.",
+      "pay": "Pay what failed",
+      "payLine": "The member pays the failed renewal with a working test card.",
+      "sample": "Sample member",
+      "title": "Rehearse"
+    },
+    "renews": "Renews {date} · {amount} · {way}",
+    "renewsLink": "Renews by pay link · {amount} · the period from {date}",
+    "resume": {
+      "body": "A new paid period starts today. The member gets an e-mail.",
+      "done": "The membership is running again.",
+      "title": "Resume this membership"
+    },
+    "row": {
+      "disputed": "Open dispute: decide when it closes",
+      "due": "Due from {date}",
+      "failed": "The renewal failed"
+    },
+    "state": {
+      "disputed": "Disputed",
+      "due": "Due",
+      "failed": "Failed",
+      "open": "Running",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "void": "Void"
+    },
+    "status": {
+      "current": "Current",
+      "ended": "Ended",
+      "ending": "Ending",
+      "lapsed": "Lapsed",
+      "pastDue": "Past due",
+      "paused": "Paused",
+      "pausing": "Pausing",
+      "signupClosed": "Sign-up closed",
+      "signupOpen": "Sign-up open",
+      "trial": "Trial"
+    },
+    "step1": "Step 1 of 2",
+    "step2": "Step 2 of 2",
+    "test": "Test",
+    "testBand": "Test membership — sample data only",
+    "trialCard": "Trial ends {date} · first charge {amount} · {way}",
+    "trialNoCard": "Trial ends {date} · no card yet",
+    "undoCancel": {
+      "body": "The membership renews {date} as before.",
+      "bodyPlain": "The membership renews as before.",
+      "done": "The cancel is taken back."
+    },
+    "undoPause": {
+      "body": "The pause booked from {date} is taken back. The membership renews as before.",
+      "done": "The pause is taken back."
+    },
+    "way": {
+      "desk": "Desk",
+      "link": "Pay link",
+      "online": "Online · {service}",
+      "trial": "No card"
+    },
+    "every": {
+      "day": "{count, plural, one {day} other {# days}}",
+      "week": "{count, plural, one {week} other {# weeks}}",
+      "month": "{count, plural, one {month} other {# months}}",
+      "year": "{count, plural, one {year} other {# years}}"
+    }
   }
 }

@@ -2317,7 +2317,8 @@ export default {
   },
   "payments": {
     "panel": {
-      "title": "Zahlung"
+      "title": "Zahlung",
+      "membership": "Mitgliedschaft"
     }
   },
   "lists": {

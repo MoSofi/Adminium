@@ -3,7 +3,8 @@
  * `/studio/payments` — where a shop sets up taking payments.
  *
  * Four tabs: Setup, Ways to pay, What can be paid and Pay page. Activity
- * joins them when it is built, never as a tab that opens onto nothing.
+ * joins them when it is built, never as a tab that opens onto nothing, and
+ * Memberships after it.
  *
  * Setup reads top to bottom the way the work goes:
  *
@@ -67,6 +68,7 @@ import { ActivityTab } from './ActivityTab.js';
 import { useActivityCount } from './activityApi.js';
 import { PayablesTab } from './PayablesTab.js';
 import { AppsTab } from './AppsTab.js';
+import { MembershipsTab, useMembershipsLookCount } from './MembershipsTab.js';
 import { PayPageTab } from './PayPageTab.js';
 import { ReadersTab } from './ReadersTab.js';
 import { WaysTab } from './WaysTab.js';
@@ -1427,7 +1429,7 @@ function PublicStartsPause({ canManage }: { canManage: boolean }) {
 // ─── The page ───────────────────────────────────────────────────────────────
 
 /** Every tab, by the name the address may ask for (`?tab=apps`): a notice or a page links straight to one. */
-const PAYMENT_TABS: readonly string[] = ['setup', 'ways', 'payables', 'apps', 'readers', 'page', 'activity'];
+const PAYMENT_TABS: readonly string[] = ['setup', 'ways', 'payables', 'apps', 'readers', 'page', 'activity', 'memberships'];
 
 export function PaymentsPage({ onOpenSettings }: PaymentsPageProps): ReactNode {
   // The operator's words (a deferred group) may be needed by the reach card and a refusal: in before this paints.
@@ -1446,6 +1448,9 @@ export function PaymentsPage({ onOpenSettings }: PaymentsPageProps): ReactNode {
   });
   const shownTab = tab;
   const activityCount = useActivityCount(data !== undefined);
+  const membershipsCount = useMembershipsLookCount(data !== undefined);
+  const connected = (data?.services ?? []).some((one) => [one.test.check, one.live.check].some((check) => check?.ok === true));
+  const stripeConnected = (data?.services ?? []).some((one) => knownProvider(one.key) === 'stripe' && [one.test.check, one.live.check].some((check) => check?.ok === true));
 
   // Every tab reads the setup first; while it is loading or has failed, each says so.
   const loadState = (tab: string): ReactNode =>
@@ -1491,6 +1496,15 @@ export function PaymentsPage({ onOpenSettings }: PaymentsPageProps): ReactNode {
               <span className="ms-1.5 rounded-full bg-surface-3 px-[7px] py-px font-mono text-[10.5px] font-bold text-fg-muted" data-testid="payments-activity-count">
                 <span aria-hidden="true">{String(activityCount)}</span>
                 <span className="sr-only">{t('studio:payments.activity.countLabel', '{count, plural, one {# needs a look} other {# need a look}}', { count: activityCount })}</span>
+              </span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="memberships" data-testid="payments-tab-memberships">
+            {t('studio:payments.tab.memberships', 'Memberships')}
+            {membershipsCount > 0 ? (
+              <span className="ms-1.5 rounded-full bg-surface-3 px-[7px] py-px font-mono text-[10.5px] font-bold text-fg-muted" data-testid="payments-memberships-count">
+                <span aria-hidden="true">{String(membershipsCount)}</span>
+                <span className="sr-only">{t('studio:payments.memberships.countLabel', '{count, plural, one {# needs a look} other {# need a look}}', { count: membershipsCount })}</span>
               </span>
             ) : null}
           </TabsTrigger>
@@ -1549,6 +1563,9 @@ export function PaymentsPage({ onOpenSettings }: PaymentsPageProps): ReactNode {
         </TabsContent>
         <TabsContent value="activity" className="pt-4">
           {data !== undefined ? <ActivityTab services={data.services} canManage={data.canManage} onOpenSetup={() => setTab('setup')} /> : loadState('activity')}
+        </TabsContent>
+        <TabsContent value="memberships" className="pt-4">
+          {data !== undefined ? <MembershipsTab connected={connected} stripe={stripeConnected} onOpenSetup={() => setTab('setup')} /> : loadState('memberships')}
         </TabsContent>
       </Tabs>
     </PageSurface>

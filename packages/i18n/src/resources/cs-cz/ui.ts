@@ -2317,7 +2317,8 @@ export default {
   },
   "payments": {
     "panel": {
-      "title": "Platba"
+      "title": "Platba",
+      "membership": "Členství"
     }
   },
   "lists": {

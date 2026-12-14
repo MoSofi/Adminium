@@ -227,5 +227,232 @@
     "refusal": {
       "inApp": "请在此付款所属的应用中退款，它的退款记录保存在那里。"
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "在周期结束时取消",
+      "cancelNow": "立即取消",
+      "change": "续订时更换方案",
+      "desk": "在前台收款",
+      "endTrial": "提前结束此试用",
+      "movePrice": "改为方案的新价格",
+      "pause": "暂停",
+      "refund": "退还一个周期的款项",
+      "resume": "恢复",
+      "undoCancel": "撤销取消",
+      "undoPause": "撤销暂停"
+    },
+    "back": "返回",
+    "cancel": {
+      "body": "会员资格于 {date} 结束。会员在 {last} 前仍可使用，并会收到一封电子邮件。",
+      "bodyPlain": "会员资格在会员已付费周期结束时终止。会员会收到一封电子邮件。",
+      "done": "会员资格于 {date} 结束。",
+      "donePlain": "会员资格在其周期结束时终止。",
+      "submit": "在结束时取消"
+    },
+    "cancelNow": {
+      "accessEnds": "使用权限立即终止。",
+      "amount": "金额",
+      "amountErr": "请输入大于零且不超过 {amount} 的金额。",
+      "done": "会员资格已结束。",
+      "doneNoRefund": "会员资格已结束。退款未成功：请手动退还该周期的款项。",
+      "doneRefund": "会员资格已结束。{amount} 正在退回。",
+      "keep": "保留会员资格",
+      "nothingOnline": "当前周期没有在线付款，因此这里不会退款。",
+      "of": "本周期已付 {amount}",
+      "question": "立即结束此会员资格？不会退款。",
+      "questionRefund": "立即结束此会员资格并退还 {amount}？",
+      "refund": "退还未使用的部分",
+      "title": "立即取消此会员资格"
+    },
+    "cantUndo": "此操作无法撤销。",
+    "change": {
+      "done": "已预订更换为 {plan}。",
+      "note": "自 {date} 起。更贵的方案属于涨价：会员今天会收到电子邮件，涨价从至少 30 天后的第一次续订开始生效。",
+      "notePlain": "自下次续订起。更贵的方案属于涨价：会员今天会收到电子邮件，涨价从至少 30 天后的第一次续订开始生效。",
+      "plan": "方案",
+      "submit": "预订更换",
+      "title": "续订时更换方案",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "当前为 {plan} · {price}。",
+      "nowPlain": "当前为 {plan}。",
+      "choose": "选择方案"
+    },
+    "close": "关闭",
+    "continue": "继续",
+    "desk": {
+      "amount": "金额",
+      "bank": "银行转账",
+      "bankHint": "已到达您的账户",
+      "card": "刷卡机",
+      "cardHint": "您自己的刷卡机",
+      "cash": "现金",
+      "cashHint": "在前台点清",
+      "done": "已记录 {amount} · 前台 · {way}",
+      "fixed": "由方案确定",
+      "reference": "参考号",
+      "submit": "记录 {amount}",
+      "title": "在前台收款",
+      "way": "方式"
+    },
+    "dismiss": "取消",
+    "endTrial": {
+      "done": "试用于 {date} 结束。",
+      "helper": "至少从今天起 3 天后。",
+      "mail": "会员会收到一封带有保留会员资格链接的电子邮件。",
+      "on": "试用结束日期",
+      "submit": "于 {date} 结束试用",
+      "submitPlain": "结束试用",
+      "title": "提前结束此试用",
+      "tooSoon": "请选择从今天起至少 3 天后的日期。"
+    },
+    "endedOn": "于 {date} 结束",
+    "ends": "于 {date} 结束：可使用至 {last}。",
+    "endsPlain": "在其周期结束时终止。",
+    "error": {
+      "failed": "操作未成功：{message}",
+      "notNow": "此会员资格目前无法执行此操作。请再看一下。",
+      "notSupported": "此支付服务无法执行此操作。",
+      "notUpgrade": "该方案不是升级。",
+      "plan": "该方案不存在。",
+      "samePlan": "会员已在使用该方案。",
+      "samePrice": "会员已在支付该价格。",
+      "serviceAway": "支付服务没有响应。没有任何更改。请稍后再试。"
+    },
+    "kind": {
+      "difference": "升级差价",
+      "fee": "入会费",
+      "period": "周期"
+    },
+    "label": "会员资格",
+    "lapsed": "续订失败，支付服务已放弃重试。会员可以通过付款重新加入。",
+    "look": {
+      "amount": "某个周期的扣款金额与此会员资格保留的价格不同。",
+      "binding": "支付服务上的订阅不是此会员资格注册时的那一个。在有人查看之前，会员无法使用。",
+      "discounted": "支付服务上有折扣生效。在有人查看之前，会员无法使用。",
+      "foreign": "订阅在支付服务上以 Adminium 从不使用的方式被更改。在有人查看之前，会员无法使用。",
+      "mapping": "无法读取该应用的会员资格。",
+      "noMoney": "某个周期在支付服务上被标记为已付，但没有对应的付款。",
+      "other": "此会员资格有需要查看的地方。",
+      "price": "支付服务收取的价格与此会员资格保留的价格不同。"
+    },
+    "more": "更多",
+    "movePrice": {
+      "body": "新价格从今天邮件发出至少 30 天后会员的第一次续订开始生效。",
+      "done": "会员将改为方案的新价格。",
+      "note": "会员今天会收到一封带有取消链接的电子邮件。使用 PayPal 的会员需在 PayPal 上同意；在此之前保持原价。",
+      "submit": "改为新价格"
+    },
+    "nextPlan": "自 {date} 起为 {plan}，已预订",
+    "nextPlanPlain": "自下次续订起为 {plan}，已预订",
+    "noPeriods": "还没有周期。",
+    "notice": {
+      "signup": "有一个注册页面处于打开状态。会员完成之前不会扣款。"
+    },
+    "paidThrough": "已付至 {date}",
+    "pastDue": "{date} 的续订失败。失败续订规则决定会员可继续使用多久。",
+    "pastDuePlain": "上一次续订失败。失败续订规则决定会员可继续使用多久。",
+    "pause": {
+      "body": "会员可使用至 {last}。自 {from} 起不再扣款，直到您恢复。恢复当天开始新的付费周期。",
+      "bodyPlain": "自已付费周期结束起不再扣款，直到您恢复。恢复当天开始新的付费周期。",
+      "done": "会员资格自 {date} 起暂停。",
+      "donePlain": "会员资格在其周期结束时暂停。",
+      "note": "暂停从会员已付费周期结束时开始。会员会收到一封电子邮件。",
+      "submit": "自 {date} 起暂停",
+      "title": "暂停此会员资格"
+    },
+    "pausedSince": "自 {date} 起暂停",
+    "pausing": "自 {date} 起暂停。在有人恢复之前不会扣款。",
+    "periods": "周期",
+    "periodsLabel": "此会员资格的周期",
+    "priceMove": "自 {date} 起改为方案的新价格",
+    "quantity": "{count} 个名额",
+    "record": "Adminium 的记录",
+    "refund": {
+      "ends": "退还整个周期会使该周期结束：其中的课程将被收回。",
+      "which": "哪个周期"
+    },
+    "rehearse": {
+      "band": "测试会员资格 — 只有您能看到",
+      "cancels": "在支付服务上取消",
+      "cancelsLine": "就像会员在那里取消一样：会员资格在其周期结束时终止。",
+      "dispute": "对最近一笔付款发起争议",
+      "disputeLine": "对最近一个已付周期发起测试争议。",
+      "done": "已完成：{step}。会员面板显示新的状态。",
+      "endTrial": "立即结束试用",
+      "endTrialLine": "试用立即结束，就像在最后一天结束一样。",
+      "fails": "让下一次续订失败",
+      "failsLine": "测试卡被拒绝；失败续订规则生效。",
+      "label": "测试面板",
+      "live": "演练需要测试模式。您的真实会员永远不会受到影响。",
+      "next": "跳到下一次续订",
+      "nextLine": "续订已付款；新周期开始。",
+      "nextLinkLine": "下一个付款链接周期现在被记为待付。",
+      "pay": "支付失败的款项",
+      "payLine": "会员用一张可用的测试卡支付失败的续订。",
+      "sample": "示例会员",
+      "title": "演练"
+    },
+    "renews": "于 {date} 续订 · {amount} · {way}",
+    "renewsLink": "通过付款链接续订 · {amount} · 自 {date} 起的周期",
+    "resume": {
+      "body": "新的付费周期从今天开始。会员会收到一封电子邮件。",
+      "done": "会员资格已恢复。",
+      "title": "恢复此会员资格"
+    },
+    "row": {
+      "disputed": "争议未结：结案时再决定",
+      "due": "自 {date} 起待付",
+      "failed": "续订失败"
+    },
+    "state": {
+      "disputed": "有争议",
+      "due": "待付",
+      "failed": "失败",
+      "open": "进行中",
+      "paid": "已付",
+      "refunded": "已退款",
+      "void": "作废"
+    },
+    "status": {
+      "current": "有效",
+      "ended": "已结束",
+      "ending": "即将结束",
+      "lapsed": "已失效",
+      "pastDue": "逾期",
+      "paused": "已暂停",
+      "pausing": "即将暂停",
+      "signupClosed": "注册已关闭",
+      "signupOpen": "注册进行中",
+      "trial": "试用"
+    },
+    "step1": "第 1 步，共 2 步",
+    "step2": "第 2 步，共 2 步",
+    "test": "测试",
+    "testBand": "测试会员资格 — 仅示例数据",
+    "trialCard": "试用于 {date} 结束 · 首次扣款 {amount} · {way}",
+    "trialNoCard": "试用于 {date} 结束 · 尚未绑定卡",
+    "undoCancel": {
+      "body": "会员资格将照常于 {date} 续订。",
+      "bodyPlain": "会员资格将照常续订。",
+      "done": "已撤销取消。"
+    },
+    "undoPause": {
+      "body": "自 {date} 起预订的暂停将被撤销。会员资格照常续订。",
+      "done": "已撤销暂停。"
+    },
+    "way": {
+      "desk": "前台",
+      "link": "付款链接",
+      "online": "在线 · {service}",
+      "trial": "无卡"
+    },
+    "every": {
+      "day": "{count, plural, other {# 天}}",
+      "week": "{count, plural, other {# 周}}",
+      "month": "{count, plural, other {# 个月}}",
+      "year": "{count, plural, other {# 年}}"
+    }
   }
 }

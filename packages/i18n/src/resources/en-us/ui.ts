@@ -228,7 +228,8 @@ export default {
   },
   "payments": {
     "panel": {
-      "title": "Payment"
+      "title": "Payment",
+      "membership": "Membership"
     }
   },
   "lists": {

@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * The Memberships tab's sheets: switching memberships on (the rule first, no
+ * preset; then ready), switching them off while members still pay (refused
+ * by the server; the sheet offers ending every membership first), and the two
+ * bulk endings in two steps each: every membership at the end of its period,
+ * and the trials without a card on a date at least three days away. Each done
+ * toast carries Undo.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { Info, Mail } from 'lucide-react';
+import { Alert, Button, DateInput, FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader, FormField, Input } from '@adminium/ui';
+
+import { ApiError } from '../../app/api.js';
+import { t } from '../../i18n/t.js';
+import { useAppToasts } from '../../pages/toasts.js';
+import { dayInput, dayOf, endOfDay, NOTICE_DAYS } from '../../payments-panel/memberText.js';
+import { MEMBERSHIPS_QUERY_KEY, endEvery, endTrialsEarly, undoEndEvery, membersQuery, saveMembershipSettings, undoTrialsEarly, type FailedRule, type MemberTable } from './membershipsApi.js';
+import { FixedLines, GRACE_MAX, RuleRadios, ruleWord, waysWord } from './MembershipSettings.js';
+import { locale } from './paymentsWords.js';
+
+function errorText(error: unknown): string {
+  return error instanceof ApiError ? error.message : t('studio:payments.error.unknown', 'That did not work. Try again.');
+}
+
+/** A refused end-every or its Undo, in the reader's words by the server's reason. */
+export function endEveryErrorText(error: unknown): string {
+  const reason = error instanceof ApiError ? (error.details as { reason?: unknown } | null | undefined)?.reason : undefined;
+  if (reason === 'too-soon') return t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.');
+  if (reason === 'too-late') return t('studio:payments.memberships.endEvery.tooLate', 'The day to take this back has passed.');
+  if (reason === 'nothing-to-undo') return t('studio:payments.memberships.endEvery.nothingToUndo', 'There is nothing to take back.');
+  return errorText(error);
+}
+
+const stepWord = (text: string): ReactNode => <span className="mb-1 block text-[10.5px] font-bold uppercase tracking-[.05em] text-fg-subtle">{text}</span>;
+
+/** How many memberships are running now: what "end every membership" would end. */
+export function runningCount(table: MemberTable): number {
+  return table.counts.current + table.counts.trial + table.counts.pastDue + table.counts.paused;
+}
+
+// ─── Switch on ──────────────────────────────────────────────────────────────
+
+export function SwitchOnSheet({ table, appName, connected, onClose }: { table: MemberTable; appName: string; connected: boolean; onClose: () => void }): ReactNode {
+  const client = useQueryClient();
+  const toasts = useAppToasts();
+  const settings = table.settings;
+  const [step, setStep] = useState<1 | 2>(1);
+  const [rule, setRule] = useState<FailedRule | null>(settings.failedRule);
+  const [grace, setGrace] = useState(settings.graceDays === null ? '' : String(settings.graceDays));
+  const [linkGrace, setLinkGrace] = useState(settings.linkGraceDays === null ? '' : String(settings.linkGraceDays));
+  const days = (text: string): number | null => (/^\d{1,2}$/.test(text.trim()) && Number(text) >= 1 && Number(text) <= GRACE_MAX ? Number(text) : null);
+  const link = settings.ways.includes('link');
+  const ready = rule !== null && (rule !== 'grace' || days(grace) !== null) && (rule !== 'provider' || !link || days(linkGrace) !== null);
+  const switchOn = useMutation({
+    mutationFn: () =>
+      saveMembershipSettings({
+        id: settings.id,
+        version: settings.version,
+        change: { enabled: true, failedRule: rule!, ...(rule === 'grace' ? { graceDays: days(grace) } : {}), ...(rule === 'provider' && link ? { linkGraceDays: days(linkGrace) } : {}) },
+      }),
+    onSuccess: async () => {
+      toasts.push({ variant: 'success', title: t('studio:payments.memberships.switchOn.done', 'Memberships are on for {app}.', { app: appName }) });
+      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      onClose();
+    },
+  });
+  const title = t('studio:payments.memberships.switchOn.title', 'Switch on memberships for {app}', { app: appName });
+  const daysUnit = t('studio:payments.memberships.days', 'days (1–30)');
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={560}>
+      <form
+        className="flex min-h-0 flex-col"
+        data-testid="memberships-switch-on"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!connected || !ready) return;
+          if (step === 1) setStep(2);
+          else switchOn.mutate();
+        }}
+      >
+        <FormDialogHeader
+          title={
+            <>
+              {stepWord(step === 1 ? t('studio:payments.memberships.step1', 'Step 1 of 2') : t('studio:payments.memberships.step2', 'Step 2 of 2'))}
+              {title}
+            </>
+          }
+          closeLabel={t('studio:payments.close', 'Close')}
+        />
+        <FormDialogBody className="flex flex-col gap-3.5">
+          {!connected ? (
+            <Alert tone="danger" role="alert" title={t('studio:payments.memberships.switchOn.noService', 'Connect a payment service first.')} />
+          ) : step === 1 ? (
+            <>
+              <p className="text-[13px] text-fg">{t('studio:payments.memberships.switchOn.rule', "First choose what happens when a member's renewal fails. There is no preset.")}</p>
+              <RuleRadios
+                value={rule}
+                onChange={setRule}
+                extra={{
+                  grace:
+                    rule === 'grace' ? (
+                      <span className="mt-1.5 inline-flex items-center gap-2">
+                        <label htmlFor="memberships-on-grace" className="sr-only">
+                          {t('studio:payments.memberships.graceDays', 'Grace days')}
+                        </label>
+                        <Input id="memberships-on-grace" value={grace} onChange={(event) => setGrace(event.target.value)} inputMode="numeric" className="w-16 text-center font-mono" data-testid="memberships-on-grace" />
+                        <span className="text-[12.5px] text-fg-muted">{daysUnit}</span>
+                      </span>
+                    ) : null,
+                  provider:
+                    rule === 'provider' && link ? (
+                      <span className="mt-2 flex flex-col gap-1.5 rounded-[10px] bg-warn-soft px-3 py-2.5">
+                        <label htmlFor="memberships-on-link-grace" className="text-[12.5px] font-bold">
+                          {t('studio:payments.memberships.linkGrace', 'Grace for members who renew by pay link')} <span className="text-danger">*</span>
+                        </label>
+                        <span className="inline-flex items-center gap-2">
+                          <Input id="memberships-on-link-grace" value={linkGrace} onChange={(event) => setLinkGrace(event.target.value)} inputMode="numeric" aria-required="true" className="w-16 text-center font-mono" data-testid="memberships-on-link-grace" />
+                          <span className="text-[12.5px] text-fg-muted">{daysUnit}</span>
+                        </span>
+                      </span>
+                    ) : null,
+                }}
+              />
+              <FixedLines />
+            </>
+          ) : (
+            <div className="flex flex-col gap-2.5 rounded-[12px] border border-border bg-surface-2 p-3.5" data-testid="memberships-switch-on-ready">
+              <p className="text-[14px] font-bold">{t('studio:payments.memberships.switchOn.ready', 'Ready')}</p>
+              <p className="text-[13px] text-fg">{t('studio:payments.memberships.switchOn.readyBody', "{app} will offer its plans. You can switch this off at any time; members already paying keep being charged until their membership ends.", { app: appName })}</p>
+              <p className="text-[12.5px] text-fg-muted">
+                {t('studio:payments.memberships.switchOn.summary', 'When a renewal fails: {rule}. Ways to renew: {ways}.', {
+                  rule: rule === 'grace' && days(grace) !== null ? t('studio:payments.memberships.ruleDays', '{rule} · {days} days', { rule: ruleWord(rule), days: String(days(grace)) }) : rule === null ? '' : ruleWord(rule),
+                  ways: waysWord(settings.ways),
+                })}
+              </p>
+            </div>
+          )}
+          {switchOn.isError ? <Alert tone="danger" role="alert" title={errorText(switchOn.error)} /> : null}
+        </FormDialogBody>
+        <FormDialogFooter>
+          {step === 2 ? (
+            <Button type="button" variant="secondary" onClick={() => setStep(1)}>
+              {t('studio:payments.memberships.back', 'Back')}
+            </Button>
+          ) : (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('studio:payments.apps.cancel', 'Cancel')}
+            </Button>
+          )}
+          {connected ? (
+            <Button type="submit" aria-disabled={!ready} loading={switchOn.isPending} data-testid="memberships-switch-on-next">
+              {step === 1 ? t('studio:payments.memberships.continue', 'Continue') : t('studio:payments.memberships.switchOn.submit', 'Switch on')}
+            </Button>
+          ) : null}
+        </FormDialogFooter>
+      </form>
+    </FormDialog>
+  );
+}
+
+// ─── Switch off while members pay ───────────────────────────────────────────
+
+export function SwitchOffRefused({ appName, count, onEndEvery, onClose }: { appName: string; count: number; onEndEvery: () => void; onClose: () => void }): ReactNode {
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={540}>
+      <div className="flex min-h-0 flex-col" data-testid="memberships-switch-off">
+        <FormDialogHeader title={t('studio:payments.memberships.switchOff.title', 'Switch off memberships for {app}?', { app: appName })} closeLabel={t('studio:payments.close', 'Close')} />
+        <FormDialogBody>
+          <p className="text-[13px] leading-normal text-fg">
+            {t('studio:payments.memberships.switchOff.body', '{count, plural, one {# member is} other {# members are}} still paying through Stripe or PayPal. End every membership at the end of its period first: nobody loses a paid day, and you can switch memberships off once none is paying.', { count })}
+          </p>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('studio:payments.apps.cancel', 'Cancel')}
+          </Button>
+          <Button type="button" onClick={onEndEvery} data-testid="memberships-switch-off-end-every">
+            {t('studio:payments.memberships.endEvery.open', 'End every membership at the end of its period…')}
+          </Button>
+        </FormDialogFooter>
+      </div>
+    </FormDialog>
+  );
+}
+
+// ─── End every membership ───────────────────────────────────────────────
+
+export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose: () => void }): ReactNode {
+  const client = useQueryClient();
+  const toasts = useAppToasts();
+  const [step, setStep] = useState<1 | 2>(1);
+  const count = runningCount(table);
+  // Undo stays open until the day chosen here: at least three days, so members are told and may answer.
+  const earliest = dayInput(NOTICE_DAYS);
+  const [day, setDay] = useState(earliest);
+  const until = endOfDay(day);
+  const tooSoon = until === null || day < earliest;
+  const untilWord = until === null ? '' : dayOf(until, locale());
+  // Undo outlives the dialog (it is in the toast): a plain call, not this sheet's mutation.
+  const undo = (): void => {
+    undoEndEvery(table.settings.id)
+      .then(async () => {
+        toasts.push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.') });
+        await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      })
+      .catch((error: unknown) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }));
+  };
+  const end = useMutation({
+    mutationFn: () => endEvery(table.settings.id, until!),
+    onSuccess: async () => {
+      toasts.push({
+        variant: 'success',
+        title: t('studio:payments.memberships.endEvery.done', 'Every membership ends at the end of its period. Members are being e-mailed.'),
+        action: { label: t('studio:payments.memberships.undo', 'Undo'), onAction: undo },
+      });
+      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      onClose();
+    },
+  });
+  const title = t('studio:payments.memberships.endEvery.title', 'End every membership');
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={560}>
+      <div className="flex min-h-0 flex-col" data-testid="memberships-end-every">
+        <FormDialogHeader
+          title={
+            <>
+              {stepWord(step === 1 ? t('studio:payments.memberships.step1', 'Step 1 of 2') : t('studio:payments.memberships.step2', 'Step 2 of 2'))}
+              {step === 1 ? title : t('studio:payments.memberships.endEvery.question', 'End all {count, plural, one {# membership} other {# memberships}} at the end of their paid periods, and e-mail each member today?', { count })}
+            </>
+          }
+          closeLabel={t('studio:payments.close', 'Close')}
+        />
+        <FormDialogBody className="flex flex-col gap-3.5">
+          {step === 1 ? (
+            <>
+              <p className="text-[13px] text-fg">{t('studio:payments.memberships.endEvery.count', '{count, plural, one {# membership is} other {# memberships are}} running.', { count })}</p>
+              <p className="flex items-start gap-2 rounded-[10px] bg-info-soft px-3 py-2.5 text-[12.5px] text-fg">
+                <Info className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
+                <span>{t('studio:payments.memberships.endEvery.how', 'Their access ends at the end of the period each one has paid for. Each member gets an e-mail.')}</span>
+              </p>
+              <FormField label={t('studio:payments.memberships.endEvery.until', 'Can be taken back until')} helper={t('studio:payments.memberships.atLeast', 'At least 3 days from today, so members can decide.')} error={tooSoon ? t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.') : undefined}>
+                <DateInput value={day} min={earliest} onChange={(event) => setDay(event.target.value)} className="max-w-[220px]" data-testid="memberships-end-every-day" />
+              </FormField>
+            </>
+          ) : (
+            <p className="text-[13px] text-fg">{t('studio:payments.memberships.endEvery.toldUntil', 'Every payment manager and the Super Admin are told. You can undo this until {date}.', { date: untilWord })}</p>
+          )}
+          {end.isError ? <Alert tone="danger" role="alert" title={endEveryErrorText(end.error)} /> : null}
+        </FormDialogBody>
+        <FormDialogFooter>
+          {step === 1 ? (
+            <>
+              <Button type="button" variant="secondary" onClick={onClose}>
+                {t('studio:payments.apps.cancel', 'Cancel')}
+              </Button>
+              <Button type="button" aria-disabled={tooSoon} onClick={() => (tooSoon ? undefined : setStep(2))} data-testid="memberships-end-every-next">
+                {t('studio:payments.memberships.continue', 'Continue')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="secondary" disabled={end.isPending} onClick={() => setStep(1)}>
+                {t('studio:payments.memberships.back', 'Back')}
+              </Button>
+              <Button type="button" variant="destructive" loading={end.isPending} onClick={() => end.mutate()} data-testid="memberships-end-every-submit">
+                {title}
+              </Button>
+            </>
+          )}
+        </FormDialogFooter>
+      </div>
+    </FormDialog>
+  );
+}
+
+// ─── End trials without a card early ─────────────────────────────────────
+
+export function TrialsEarlyDialog({ table, onClose }: { table: MemberTable; onClose: () => void }): ReactNode {
+  const client = useQueryClient();
+  const toasts = useAppToasts();
+  const [step, setStep] = useState<1 | 2>(1);
+  const earliest = dayInput(NOTICE_DAYS);
+  const [day, setDay] = useState(earliest);
+  const endsAt = endOfDay(day);
+  const tooSoon = endsAt === null || day < earliest;
+  // The trials without a card, from the table's trials (the counts do not tell them apart from card trials).
+  const trials = useQuery(membersQuery(table.settings.id, { status: 'trialing' }));
+  const noCard = (trials.data?.memberships ?? []).filter((one) => one.way === 'trial').length;
+  const more = trials.data?.more === true;
+  // Undo outlives the dialog (it is in the toast): a plain call, not this sheet's mutation.
+  const undo = (): void => {
+    undoTrialsEarly(table.settings.id)
+      .then(async (moved) => {
+        toasts.push({ variant: 'info', title: t('studio:payments.memberships.trials.undone', '{count, plural, one {# trial has} other {# trials have}} their own end again.', { count: moved }) });
+        await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      })
+      .catch((error: unknown) => toasts.push({ variant: 'error', title: errorText(error) }));
+  };
+  const end = useMutation({
+    mutationFn: () => endTrialsEarly(table.settings.id, endsAt!),
+    onSuccess: async (moved) => {
+      toasts.push({
+        variant: 'success',
+        title: t('studio:payments.memberships.trials.done', '{count, plural, one {# trial ends} other {# trials end}} {date}. Members are being e-mailed.', { count: moved, date: dayOf(endsAt!, locale()) }),
+        action: { label: t('studio:payments.memberships.undo', 'Undo'), onAction: undo },
+      });
+      await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
+      onClose();
+    },
+  });
+  const title = t('studio:payments.memberships.trials.title', 'End trials without a card early');
+  const date = endsAt === null ? '' : dayOf(endsAt, locale());
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={560}>
+      <form
+        className="flex min-h-0 flex-col"
+        data-testid="memberships-trials-early"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (tooSoon) return;
+          if (step === 1) setStep(2);
+          else end.mutate();
+        }}
+      >
+        <FormDialogHeader
+          title={
+            <>
+              {stepWord(step === 1 ? t('studio:payments.memberships.step1', 'Step 1 of 2') : t('studio:payments.memberships.step2', 'Step 2 of 2'))}
+              {step === 1 ? title : t('studio:payments.memberships.trials.question', 'End the trials without a card on {date}, and e-mail each member today?', { date })}
+            </>
+          }
+          closeLabel={t('studio:payments.close', 'Close')}
+        />
+        <FormDialogBody className="flex flex-col gap-3.5">
+          {step === 1 ? (
+            <>
+              {trials.isSuccess ? (
+                <p className="text-[13px] text-fg" data-testid="memberships-trials-count">
+                  {more
+                    ? t('studio:payments.memberships.trials.countMore', '{count} or more members are in a trial without a card.', { count: noCard })
+                    : t('studio:payments.memberships.trials.count', '{count, plural, =0 {No member is in a trial without a card now.} one {# member is in a trial without a card.} other {# members are in a trial without a card.}}', { count: noCard })}
+                </p>
+              ) : null}
+              <FormField label={t('studio:payments.memberships.trials.on', 'End the trials on')} helper={t('studio:payments.memberships.atLeast', 'At least 3 days from today, so members can decide.')} error={tooSoon ? t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.') : undefined}>
+                <DateInput value={day} min={earliest} onChange={(event) => setDay(event.target.value)} className="max-w-[220px]" data-testid="memberships-trials-day" />
+              </FormField>
+              <p className="flex items-start gap-2 rounded-[10px] bg-info-soft px-3 py-2.5 text-[12.5px] text-fg">
+                <Mail className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
+                <span>{t('studio:payments.memberships.trials.mail', 'Each member gets an e-mail with a link to keep their membership.')}</span>
+              </p>
+            </>
+          ) : (
+            <p className="text-[13px] text-fg">{t('studio:payments.memberships.trials.told', 'Every payment manager and the Super Admin are told. You can undo this until {date}.', { date })}</p>
+          )}
+          {end.isError ? <Alert tone="danger" role="alert" title={errorText(end.error)} /> : null}
+        </FormDialogBody>
+        <FormDialogFooter>
+          {step === 1 ? (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('studio:payments.apps.cancel', 'Cancel')}
+            </Button>
+          ) : (
+            <Button type="button" variant="secondary" disabled={end.isPending} onClick={() => setStep(1)}>
+              {t('studio:payments.memberships.back', 'Back')}
+            </Button>
+          )}
+          <Button type="submit" variant={step === 2 ? 'destructive' : 'primary'} aria-disabled={tooSoon} loading={end.isPending} data-testid="memberships-trials-next">
+            {step === 1 ? t('studio:payments.memberships.continue', 'Continue') : t('studio:payments.memberships.trials.submit', 'End the trials')}
+          </Button>
+        </FormDialogFooter>
+      </form>
+    </FormDialog>
+  );
+}

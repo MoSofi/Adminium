@@ -75,6 +75,7 @@ import {
 } from '../documents/DocumentsPanel.js';
 import { entityKey } from '../documents/documentsApi.js';
 import { fetchPaymentPanel, panelQueryKey, type PanelRecord } from '../payments-panel/paymentPanelApi.js';
+import { fetchMemberPanel, memberQueryKey, type MemberRecord } from '../payments-panel/memberPanelApi.js';
 import { consentQueryKey, dashboardConsentClient } from '../consent/consentApi.js';
 import { StatePage } from '../states/StatePage.js';
 import { appStreamTransport } from './lmc/stream.js';
@@ -104,6 +105,8 @@ const RecordPanelHost = lazy(() => import('../add-ons/RecordPanelHost.js'));
 const AddOnRecordAction = lazy(() => import('./record/AddOnRecordAction.js'));
 // The Payment panel and its words load only on a record that takes payments.
 const PaymentPanel = lazy(() => import('../payments-panel/PaymentPanel.js'));
+// The member panel (memberships) and its words load only on a member's record.
+const MemberPanel = lazy(() => import('../payments-panel/MemberPanel.js'));
 // The e-mail consent panel and its words load only on a record of a table an app declares as people.
 const RecordConsentPanel = lazy(() => import('../consent/RecordConsentPanel.js'));
 
@@ -572,6 +575,44 @@ export function PageRecordBinding({
     // The record is named by its three parts; the object itself is new on every render.
   }, [paymentView, panelRecord?.connectionId, panelRecord?.table, panelRecord?.recordId, crud, queryClient, words]);
 
+  /*
+   * Membership. ABSENT unless the record is a member of an app's member
+   * table with a membership this person may read: the server answers
+   * `{ data: null }` for any other record, and the panel (with its words) is
+   * then never loaded.
+   */
+  const memberRecord: MemberRecord | null =
+    connectionId === null || recordId === undefined || crud === null ? null : { connectionId, table: sourceTable ?? crud.table, memberKey: String(recordId) };
+  const memberPanel = useQuery({
+    queryKey: memberRecord === null ? ['member-panel', 'none'] : memberQueryKey(memberRecord),
+    queryFn: () => fetchMemberPanel(memberRecord!),
+    enabled: memberRecord !== null,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const memberView = memberPanel.data ?? null;
+  const memberPanels = useMemo(() => {
+    if (memberRecord === null || memberView === null) return [];
+    return [
+      {
+        id: 'membership',
+        title: t('ui:payments.panel.membership', 'Membership'),
+        content: (
+          <Suspense fallback={null}>
+            <MemberPanel
+              record={memberRecord}
+              view={memberView}
+              onChanged={() => {
+                if (crud !== null) void queryClient.invalidateQueries({ queryKey: ['data', crud.connectionId, crud.table] });
+              }}
+            />
+          </Suspense>
+        ),
+      },
+    ];
+    // The record is named by its three parts; the object itself is new on every render.
+  }, [memberView, memberRecord?.connectionId, memberRecord?.table, memberRecord?.memberKey, crud, queryClient, words]);
+
   const documentActions = useMemo(() => {
     const usable = profiles.data ?? [];
     if (!hasProvider || usable.length === 0 || recordId === undefined) return [];
@@ -965,7 +1006,7 @@ export function PageRecordBinding({
          * table — an affordance that cannot do anything is worse than no
          * affordance, because it invites a click and then explains itself.
          */
-        {...(lockedState === null && selfMovePanels.length === 0 && paymentPanels.length === 0 && consentPanels.length === 0 && documentPanels.length === 0
+        {...(lockedState === null && selfMovePanels.length === 0 && paymentPanels.length === 0 && memberPanels.length === 0 && consentPanels.length === 0 && documentPanels.length === 0
           ? {}
           : {
               panels: [
@@ -973,6 +1014,7 @@ export function PageRecordBinding({
                   ? []
                   : [{ id: 'record-locked', title: t('ui:record.lockedHint', 'Locked once {state}', { state: lockedState }), content: null }]),
                 ...selfMovePanels,
+                ...memberPanels,
                 ...paymentPanels,
                 ...consentPanels,
                 ...documentPanels,

@@ -227,5 +227,232 @@
     "refusal": {
       "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus."
     }
+  },
+  "member": {
+    "action": {
+      "cancel": "Résilier à la fin de la période",
+      "cancelNow": "Résilier maintenant",
+      "change": "Changer de formule au renouvellement",
+      "desk": "Encaisser à l’accueil",
+      "endTrial": "Terminer cet essai plus tôt",
+      "movePrice": "Passer au nouveau prix de la formule",
+      "pause": "Mettre en pause",
+      "refund": "Rembourser une période",
+      "resume": "Reprendre",
+      "undoCancel": "Annuler la résiliation",
+      "undoPause": "Annuler la pause"
+    },
+    "back": "Retour",
+    "cancel": {
+      "body": "L’adhésion se termine le {date}. Le membre garde l’accès jusqu’au {last} et reçoit un e-mail.",
+      "bodyPlain": "L’adhésion se termine à la fin de la période que le membre a payée. Le membre reçoit un e-mail.",
+      "done": "L’adhésion se termine le {date}.",
+      "donePlain": "L’adhésion se termine à la fin de sa période.",
+      "submit": "Résilier à la fin"
+    },
+    "cancelNow": {
+      "accessEnds": "L’accès s’arrête maintenant.",
+      "amount": "Montant",
+      "amountErr": "Saisissez un montant supérieur à zéro et d’au plus {amount}.",
+      "done": "L’adhésion est terminée.",
+      "doneNoRefund": "L’adhésion est terminée. Le remboursement n’est pas passé : remboursez la période à la main.",
+      "doneRefund": "L’adhésion est terminée. {amount} est en cours de remboursement.",
+      "keep": "Garder l’adhésion",
+      "nothingOnline": "Rien n’a été payé en ligne pour la période en cours, donc rien n’est remboursé ici.",
+      "of": "sur {amount} payés pour cette période",
+      "question": "Terminer cette adhésion maintenant ? Rien n’est remboursé.",
+      "questionRefund": "Terminer cette adhésion maintenant et rembourser {amount} ?",
+      "refund": "Rembourser la partie non utilisée",
+      "title": "Résilier cette adhésion maintenant"
+    },
+    "cantUndo": "Cette action est irréversible.",
+    "change": {
+      "done": "Le passage à {plan} est réservé.",
+      "note": "À partir du {date}. Une formule plus chère est une hausse de prix : le membre reçoit un e-mail aujourd’hui et elle s’applique au premier renouvellement dans au moins 30 jours.",
+      "notePlain": "À partir du prochain renouvellement. Une formule plus chère est une hausse de prix : le membre reçoit un e-mail aujourd’hui et elle s’applique au premier renouvellement dans au moins 30 jours.",
+      "plan": "Formule",
+      "submit": "Réserver le changement",
+      "title": "Changer de formule au renouvellement",
+      "price": "{price} / {every}",
+      "option": "{name} · {price}",
+      "now": "Actuellement sur {plan} · {price}.",
+      "nowPlain": "Actuellement sur {plan}.",
+      "choose": "Choisir une formule"
+    },
+    "close": "Fermer",
+    "continue": "Continuer",
+    "desk": {
+      "amount": "Montant",
+      "bank": "Virement bancaire",
+      "bankHint": "Arrivé sur votre compte",
+      "card": "Terminal de paiement",
+      "cardHint": "Votre propre terminal de paiement",
+      "cash": "Espèces",
+      "cashHint": "Compté à l’accueil",
+      "done": "{amount} enregistré · Accueil · {way}",
+      "fixed": "fixé par la formule",
+      "reference": "Référence",
+      "submit": "Enregistrer {amount}",
+      "title": "Encaisser à l’accueil",
+      "way": "Moyen"
+    },
+    "dismiss": "Annuler",
+    "endTrial": {
+      "done": "L’essai se termine le {date}.",
+      "helper": "Au moins 3 jours à partir d’aujourd’hui.",
+      "mail": "Le membre reçoit un e-mail avec un lien pour garder son adhésion.",
+      "on": "L’essai se termine le",
+      "submit": "Terminer l’essai le {date}",
+      "submitPlain": "Terminer l’essai",
+      "title": "Terminer cet essai plus tôt",
+      "tooSoon": "Choisissez un jour au moins 3 jours à partir d’aujourd’hui."
+    },
+    "endedOn": "Terminée le {date}",
+    "ends": "Se termine le {date} : accès jusqu’au {last}.",
+    "endsPlain": "Se termine à la fin de sa période.",
+    "error": {
+      "failed": "Cela n’a pas fonctionné : {message}",
+      "notNow": "Impossible de faire cela sur cette adhésion pour le moment. Regardez à nouveau.",
+      "notSupported": "Ce service de paiement ne peut pas faire cela.",
+      "notUpgrade": "Cette formule n’est pas une montée en gamme.",
+      "plan": "Cette formule n’existe pas.",
+      "samePlan": "Le membre a déjà cette formule.",
+      "samePrice": "Le membre paie déjà ce prix.",
+      "serviceAway": "Le service de paiement n’a pas répondu. Rien n’a changé. Réessayez plus tard."
+    },
+    "kind": {
+      "difference": "Différence de montée en gamme",
+      "fee": "Frais d’inscription",
+      "period": "Période"
+    },
+    "label": "Adhésion",
+    "lapsed": "Le renouvellement a échoué et le service de paiement a abandonné. Le membre peut revenir en payant.",
+    "look": {
+      "amount": "Une période a été facturée d’un autre montant que le prix que garde cette adhésion.",
+      "binding": "L’abonnement chez le service de paiement n’est pas celui de l’inscription à cette adhésion. Le membre n’a pas d’accès tant que personne n’a regardé.",
+      "discounted": "Une remise s’applique chez le service de paiement. Le membre n’a pas d’accès tant que personne n’a regardé.",
+      "foreign": "L’abonnement a été modifié chez le service de paiement d’une façon qu’Adminium ne pratique jamais. Le membre n’a pas d’accès tant que personne n’a regardé.",
+      "mapping": "Les adhésions de l’application n’ont pas pu être lues.",
+      "noMoney": "Une période est marquée payée chez le service de paiement sans paiement derrière.",
+      "other": "Quelque chose dans cette adhésion demande un examen.",
+      "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion."
+    },
+    "more": "Plus",
+    "movePrice": {
+      "body": "Le nouveau prix s’applique au premier renouvellement du membre au moins 30 jours après l’e-mail d’aujourd’hui.",
+      "done": "Le membre passe au nouveau prix de la formule.",
+      "note": "Le membre reçoit aujourd’hui un e-mail avec un lien pour résilier. Sur PayPal, il l’approuve chez PayPal ; d’ici là, il garde son prix.",
+      "submit": "Passer au nouveau prix"
+    },
+    "nextPlan": "{plan} à partir du {date}, réservé",
+    "nextPlanPlain": "{plan} à partir du prochain renouvellement, réservé",
+    "noPeriods": "Aucune période pour l’instant.",
+    "notice": {
+      "signup": "Une page d’inscription est ouverte. Rien n’est facturé tant que le membre ne l’a pas terminée."
+    },
+    "paidThrough": "Payée jusqu’au {date}",
+    "pastDue": "Le renouvellement du {date} a échoué. La règle en cas d’échec décide combien de temps le membre garde l’accès.",
+    "pastDuePlain": "Le dernier renouvellement a échoué. La règle en cas d’échec décide combien de temps le membre garde l’accès.",
+    "pause": {
+      "body": "Le membre garde l’accès jusqu’au {last}. À partir du {from}, rien n’est facturé jusqu’à la reprise. Reprendre démarre une nouvelle période payée ce jour-là.",
+      "bodyPlain": "Rien n’est facturé à partir de la fin de la période payée jusqu’à la reprise. Reprendre démarre une nouvelle période payée ce jour-là.",
+      "done": "L’adhésion est en pause à partir du {date}.",
+      "donePlain": "L’adhésion se met en pause à la fin de sa période.",
+      "note": "La pause commence à la fin de la période que le membre a payée. Le membre reçoit un e-mail.",
+      "submit": "Mettre en pause à partir du {date}",
+      "title": "Mettre cette adhésion en pause"
+    },
+    "pausedSince": "En pause depuis le {date}",
+    "pausing": "Pause à partir du {date}. Rien n’est facturé jusqu’à ce que quelqu’un reprenne.",
+    "periods": "Périodes",
+    "periodsLabel": "Périodes de cette adhésion",
+    "priceMove": "Passe au nouveau prix de la formule à partir du {date}",
+    "quantity": "{count} places",
+    "record": "Fiche d’Adminium",
+    "refund": {
+      "ends": "Rembourser toute la période la termine : les cours qui en viennent sont repris.",
+      "which": "Quelle période"
+    },
+    "rehearse": {
+      "band": "Adhésion de test — vous seul la voyez",
+      "cancels": "Résilier chez le service de paiement",
+      "cancelsLine": "Comme si le membre avait résilié là-bas : l’adhésion se termine à la fin de sa période.",
+      "dispute": "Ouvrir un litige sur le dernier paiement",
+      "disputeLine": "Un litige de test s’ouvre sur la dernière période payée.",
+      "done": "Fait : {step}. Le panneau du membre montre le nouvel état.",
+      "endTrial": "Terminer l’essai maintenant",
+      "endTrialLine": "L’essai se termine maintenant, comme son dernier jour le terminerait.",
+      "fails": "Faire échouer le prochain renouvellement",
+      "failsLine": "La carte de test est refusée ; la règle en cas d’échec s’applique.",
+      "label": "Panneau de test",
+      "live": "La répétition demande le mode test. Vos vrais membres ne sont jamais touchés.",
+      "next": "Passer au prochain renouvellement",
+      "nextLine": "Le renouvellement est payé ; une nouvelle période commence.",
+      "nextLinkLine": "La prochaine période par lien de paiement est inscrite comme due maintenant.",
+      "pay": "Payer ce qui a échoué",
+      "payLine": "Le membre paie le renouvellement échoué avec une carte de test valide.",
+      "sample": "Membre fictif",
+      "title": "Répéter"
+    },
+    "renews": "Se renouvelle le {date} · {amount} · {way}",
+    "renewsLink": "Se renouvelle par lien de paiement · {amount} · la période à partir du {date}",
+    "resume": {
+      "body": "Une nouvelle période payée commence aujourd’hui. Le membre reçoit un e-mail.",
+      "done": "L’adhésion est de nouveau active.",
+      "title": "Reprendre cette adhésion"
+    },
+    "row": {
+      "disputed": "Litige ouvert : décidez à sa clôture",
+      "due": "Due à partir du {date}",
+      "failed": "Le renouvellement a échoué"
+    },
+    "state": {
+      "disputed": "Contesté",
+      "due": "Dû",
+      "failed": "Échoué",
+      "open": "En cours",
+      "paid": "Payé",
+      "refunded": "Remboursé",
+      "void": "Annulé"
+    },
+    "status": {
+      "current": "Active",
+      "ended": "Terminée",
+      "ending": "Se termine",
+      "lapsed": "Expirée",
+      "pastDue": "En retard",
+      "paused": "En pause",
+      "pausing": "Pause prévue",
+      "signupClosed": "Inscription fermée",
+      "signupOpen": "Inscription ouverte",
+      "trial": "Essai"
+    },
+    "step1": "Étape 1 sur 2",
+    "step2": "Étape 2 sur 2",
+    "test": "Test",
+    "testBand": "Adhésion de test — données fictives uniquement",
+    "trialCard": "L’essai se termine le {date} · premier prélèvement {amount} · {way}",
+    "trialNoCard": "L’essai se termine le {date} · pas encore de carte",
+    "undoCancel": {
+      "body": "L’adhésion se renouvelle le {date} comme avant.",
+      "bodyPlain": "L’adhésion se renouvelle comme avant.",
+      "done": "La résiliation est annulée."
+    },
+    "undoPause": {
+      "body": "La pause prévue à partir du {date} est annulée. L’adhésion se renouvelle comme avant.",
+      "done": "La pause est annulée."
+    },
+    "way": {
+      "desk": "Accueil",
+      "link": "Lien de paiement",
+      "online": "En ligne · {service}",
+      "trial": "Sans carte"
+    },
+    "every": {
+      "day": "{count, plural, one {jour} other {# jours}}",
+      "week": "{count, plural, one {semaine} other {# semaines}}",
+      "month": "{count, plural, one {mois} other {# mois}}",
+      "year": "{count, plural, one {an} other {# ans}}"
+    }
   }
 }
