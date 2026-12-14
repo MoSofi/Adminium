@@ -22,6 +22,10 @@
       "types": "./dist/frame.d.ts",
       "default": "./dist/frame.js"
     },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
     "./gate": {
       "types": "./dist/gate.d.ts",
       "default": "./dist/gate.js"

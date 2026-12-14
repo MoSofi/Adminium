@@ -20,8 +20,8 @@ those names is a supply-chain surface that has to be defended forever.
 **Four published packages**: the flagship `@adminiumjs/adminium`, plus
 `public-client`, `manifest` and `add-on-contracts`, which other repositories
 genuinely install. Later releases added the packages apps and add-ons install
-on their own (`i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit`) and `site`,
-which `skin-kit` and `add-on-contracts` depend on: ten in all. A published
+on their own (`i18n`, `tokens`, `ui`, `legal-kit`, `skin-kit`, `app-kit`) and
+`site`, which `skin-kit` and `add-on-contracts` depend on: eleven in all. A published
 package depends only on published packages.
 
 **The internal packages travel inside the flagship tarball.** They are listed in

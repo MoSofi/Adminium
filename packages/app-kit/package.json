@@ -1,0 +1,76 @@
+{
+  "name": "@adminium/app-kit",
+  "version": "0.4.0-rc.5",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MoSofi/Adminium.git",
+    "directory": "packages/app-kit"
+  },
+  "homepage": "https://adminium.dev",
+  "bugs": "https://github.com/MoSofi/Adminium/issues",
+  "type": "module",
+  "description": "The plumbing every Adminium app shares: the staff session and connection, URL sync, the dashboard embed, the Vite plugin, the demo card contract, the words helpers, test helpers and the release commands",
+  "exports": {
+    "./staff": {
+      "types": "./dist/staff/index.d.ts",
+      "default": "./dist/staff/index.js"
+    },
+    "./url": {
+      "types": "./dist/url.d.ts",
+      "default": "./dist/url.js"
+    },
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "default": "./dist/embed.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "default": "./dist/vite/index.js"
+    },
+    "./demo": {
+      "types": "./dist/demo/index.d.ts",
+      "default": "./dist/demo/index.js"
+    },
+    "./demo/demo-types.app.ts": "./dist/demo/demo-types.app.ts",
+    "./words": {
+      "types": "./dist/words/index.d.ts",
+      "default": "./dist/words/index.js"
+    },
+    "./words/en": {
+      "types": "./dist/words/en.d.ts",
+      "default": "./dist/words/en.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "adminium-app": "./bin/adminium-app.mjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs && node ../../scripts/stamp-dist-spdx.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@adminium/config": "workspace:*",
+    "@types/node": "22.20.7",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^7.3.8",
+    "vitest": "catalog:"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": [
+    "./dist/testing/engine-release.js"
+  ]
+}

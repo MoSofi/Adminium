@@ -19,6 +19,9 @@
  *    `inlineTokenProblems(root)`: a drawn page, read for what no skin may
  *    reach (no slot on a rules screen, the contract button outside every
  *    slot and never carrying the amount, no token value in a `style`).
+ *  - `declarationsIn`, `blocksIn`, `layered`, `resolveColour`, `flattenOnto`,
+ *    `contrastRatio`, `topLevel`, `hexOf`: an app's colour tokens measured as
+ *    text, the WCAG 2 ratio taken, so every app measures a colour the same way.
  *  - `sameFace(a, b)`: two `font-family` values compared as lists, however
  *    each browser spells them. The DOM checks alone, with no Node module:
  *    `@adminiumjs/skin-kit/testing/dom` (and its one-file `dom.iife.js`).
@@ -31,6 +34,7 @@ import { validateSkin, type SkinProblem } from './validate.js';
 export { assertAdditive, diffContracts } from './diff.js';
 export { contractButtonProblems, contractConformance, inlineTokenProblems, rulesScreenProblems, type AppSurface } from './conformance.js';
 export { faceList, sameFace } from './face.js';
+export { blocksIn, contrastRatio, declarationsIn, flattenOnto, hexOf, layered, resolveColour, topLevel, withoutComments, WHITE, type Rgba } from './token-measure.js';
 export { browserMissing, browsersAvailable, filterInBrowser, type BrowserName } from './browser-filter.js';
 
 /** The engine's and the browser's verdict on a package's data. */

@@ -75,6 +75,14 @@ module.exports = {
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/legal-kit/'] },
     },
     {
+      name: 'app-kit-imports-nothing',
+      comment:
+        '@adminium/app-kit is MIT, for every app to build on, closed-source apps included: its shipped code imports no workspace package, so an app never takes the AGPL engine or a second copy of the validator through it (the app passes the validator in).',
+      severity: 'error',
+      from: { path: '^packages/app-kit/src/' },
+      to: { path: ANY_WORKSPACE, pathNot: ['^packages/app-kit/'] },
+    },
+    {
       name: 'site-imports-nothing',
       comment:
         '@adminium/site is MIT, for apps, skins and templates to build on: its shipped code imports no workspace package, so the AGPL engine and the MIT kit can both read one format.',
