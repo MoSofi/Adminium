@@ -163,7 +163,7 @@ export default {
     "leave": "Odejít bez zaplacení",
     "gone": "V této ukázkové platbě nelze pokračovat. Vraťte se na platební stránku.",
     "trialThen": "Zkušební období zdarma do {date}, poté {amount} za období.",
-    "joiningFee": "Zahrnuje vstupní poplatek {amount}.",
+    "joiningFee": "Navíc jednorázový vstupní poplatek {amount}.",
     "dueToday": "Dnes účtováno: {amount}"
   },
   "lines": {

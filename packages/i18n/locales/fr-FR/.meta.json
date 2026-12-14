@@ -46559,6 +46559,10 @@
     "status": "mt",
     "srcHash": "f9b69e72185b"
   },
+  "studio.payments.memberships.endEvery.pausedAtOnce": {
+    "status": "mt",
+    "srcHash": "6b01d2641b3c"
+  },
   "studio.payments.memberships.endEvery.question": {
     "status": "mt",
     "srcHash": "3bc93be0a0f2"
@@ -46586,6 +46590,10 @@
   "studio.payments.memberships.endEvery.undone": {
     "status": "mt",
     "srcHash": "9232fd6d3647"
+  },
+  "studio.payments.memberships.endEvery.undoneExcept": {
+    "status": "mt",
+    "srcHash": "f2f185c7593c"
   },
   "studio.payments.memberships.endEvery.until": {
     "status": "mt",

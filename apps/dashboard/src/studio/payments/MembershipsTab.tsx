@@ -32,7 +32,7 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
-import { EndEveryDialog, endEveryErrorText, endEveryUndone, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
+import { EndEveryDialog, endEveryErrorText, endEveryUndone, endEveryUndoneText, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
 import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
 import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
@@ -183,7 +183,7 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
   const undoEnd = useMutation({
     mutationFn: () => undoEndEvery(s.id),
     onSuccess: async () => {
-      toasts.push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.') });
+      toasts.push({ variant: 'info', title: endEveryUndoneText(table.endEvery?.atOnce ?? 0) });
       // A job takes it back: Undo stays busy until the card shows it.
       await refreshUntil(client, s.id, endEveryUndone);
     },

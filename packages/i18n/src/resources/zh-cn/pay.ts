@@ -163,7 +163,7 @@ export default {
     "leave": "不付款并离开",
     "gone": "此演示付款无法继续。请返回付款页面。",
     "trialThen": "免费试用至 {date}，之后每期 {amount}。",
-    "joiningFee": "包含 {amount} 的入会费。",
+    "joiningFee": "另加一次性入会费 {amount}。",
     "dueToday": "今日扣款：{amount}"
   },
   "lines": {

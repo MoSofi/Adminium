@@ -41,7 +41,7 @@ describe('the demo sign-up page', () => {
     expect(await screen.findByText('Unlimited')).toBeTruthy();
     const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(trialEnds);
     expect(screen.getByText(`Free trial until ${date}, then €49.00 each period.`)).toBeTruthy();
-    expect(screen.getByText('Includes a joining fee of €10.00.')).toBeTruthy();
+    expect(screen.getByText('Plus a one-time joining fee of €10.00.')).toBeTruthy();
     expect(screen.getByText('Charged today: €10.00')).toBeTruthy();
   });
 

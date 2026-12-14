@@ -163,7 +163,7 @@ export default {
     "leave": "Gå uden at betale",
     "gone": "Denne demobetaling kan ikke fortsættes. Gå tilbage til betalingssiden.",
     "trialThen": "Gratis prøveperiode til {date}, derefter {amount} pr. periode.",
-    "joiningFee": "Inkluderer et indmeldelsesgebyr på {amount}.",
+    "joiningFee": "Plus et engangsindmeldelsesgebyr på {amount}.",
     "dueToday": "Trækkes i dag: {amount}"
   },
   "lines": {

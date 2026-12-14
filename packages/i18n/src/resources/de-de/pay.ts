@@ -163,7 +163,7 @@ export default {
     "leave": "Ohne Bezahlen verlassen",
     "gone": "Diese Demo-Zahlung kann nicht fortgesetzt werden. Gehen Sie zurück zur Zahlungsseite.",
     "trialThen": "Kostenlos testen bis {date}, danach {amount} pro Zeitraum.",
-    "joiningFee": "Enthält eine Aufnahmegebühr von {amount}.",
+    "joiningFee": "Zuzüglich einer einmaligen Aufnahmegebühr von {amount}.",
     "dueToday": "Heute belastet: {amount}"
   },
   "lines": {

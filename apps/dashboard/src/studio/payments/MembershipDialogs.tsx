@@ -60,6 +60,13 @@ export async function refreshUntil(client: QueryClient, settingsId: string, done
   await client.invalidateQueries({ queryKey: [...MEMBERSHIPS_QUERY_KEY, 'members'] });
 }
 
+/** What taking back an end-every says: a paused membership it ended at once at its service still ends. */
+export function endEveryUndoneText(atOnce: number): string {
+  return atOnce === 0
+    ? t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.')
+    : t('studio:payments.memberships.endEvery.undoneExcept', 'Taken back, except {count, plural, one {# paused membership: it ended at the payment service and still ends} other {# paused memberships: they ended at the payment service and still end}} when the paid days run out.', { count: atOnce });
+}
+
 /** Ending every membership has run: the table shows it asked and not taken back. */
 export const endEveryRan = (table: MemberTable): boolean => table.endEvery !== null && !table.endEvery.undone;
 /** Taking it back has run. */
@@ -229,7 +236,10 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
   const undo = (): void => {
     undoEndEvery(table.settings.id)
       .then(async () => {
-        toasts.push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.') });
+        // What it ended at once at a payment service stays ending: read before the words are chosen.
+        const view = await client.fetchQuery({ ...membershipsQuery(), staleTime: 0 }).catch(() => null);
+        const atOnce = view?.tables.find((one) => one.settings.id === table.settings.id)?.endEvery?.atOnce ?? 0;
+        toasts.push({ variant: 'info', title: endEveryUndoneText(atOnce) });
         await refreshUntil(client, table.settings.id, endEveryUndone);
       })
       .catch((error: unknown) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }));
@@ -268,6 +278,9 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
                 <Info className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
                 <span>{t('studio:payments.memberships.endEvery.how', 'Their access ends at the end of the period each one has paid for. Each member gets an e-mail.')}</span>
               </p>
+              {table.counts.paused + table.counts.pausing > 0 ? (
+                <Alert tone="warn" title={t('studio:payments.memberships.endEvery.pausedAtOnce', 'A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.')} />
+              ) : null}
               <FormField label={t('studio:payments.memberships.endEvery.until', 'Can be taken back until')} helper={t('studio:payments.memberships.atLeast', 'At least 3 days from today, so members can decide.')} error={tooSoon ? t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.') : undefined}>
                 <DateInput value={day} min={earliest} onChange={(event) => setDay(event.target.value)} className="max-w-[220px]" data-testid="memberships-end-every-day" />
               </FormField>

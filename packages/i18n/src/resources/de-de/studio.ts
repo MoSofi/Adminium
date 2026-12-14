@@ -5560,7 +5560,9 @@ export default {
         "toldUntil": "Alle Zahlungsverantwortlichen und der Super Admin werden informiert. Sie können das bis {date} rückgängig machen.",
         "stateUntil": "Jede Mitgliedschaft endet am Ende ihres Zeitraums, beauftragt am {date}: bisher {count, plural, one {# Mitgliedschaft} other {# Mitgliedschaften}}. Rücknahme möglich bis {until}.",
         "tooLate": "Der Tag für die Rücknahme ist vorbei.",
-        "nothingToUndo": "Es gibt nichts zurückzunehmen."
+        "nothingToUndo": "Es gibt nichts zurückzunehmen.",
+        "pausedAtOnce": "Eine pausierte Mitgliedschaft mit Kartenzahlung endet sofort beim Zahlungsdienst. Die bezahlten Tage laufen weiter, aber für sie kann dies nicht rückgängig gemacht werden.",
+        "undoneExcept": "Zurückgenommen, außer {count, plural, one {# pausierter Mitgliedschaft: Sie wurde beim Zahlungsdienst beendet und endet} other {# pausierten Mitgliedschaften: Sie wurden beim Zahlungsdienst beendet und enden}}, wenn die bezahlten Tage ablaufen."
       },
       "fail": "Wenn eine Verlängerung fehlschlägt",
       "failHelp": "Es gibt keine Voreinstellung. Wählen Sie, was zu Ihrem Geschäft passt.",

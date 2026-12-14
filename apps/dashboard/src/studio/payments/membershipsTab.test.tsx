@@ -293,7 +293,7 @@ describe('MembershipsTab', () => {
   });
 
   it('shows a running end-every with until when it can be taken back, and takes it back', async () => {
-    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-10T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(4) })] }, { 'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } } });
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-10T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(4), atOnce: 0 })] }, { 'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } } });
     const line = await screen.findByTestId('memberships-ending-mset_1');
     expect(line.textContent).toMatch(/^Every membership ends at the end of its period, asked .+: 3 memberships so far\. It can be taken back until .+\./);
     // Already ending: it is not offered twice.
@@ -302,8 +302,19 @@ describe('MembershipsTab', () => {
     await waitFor(() => expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([{ settingsId: 'mset_1', undo: true }]));
   });
 
+  it('says beforehand that a paused member paid by card ends at once, and after an undo that it still ends', async () => {
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, paused: 1 })] });
+    await user.click(await screen.findByTestId('memberships-end-every-mset_1'));
+    expect(screen.getByTestId('memberships-end-every').textContent).toContain('A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.');
+    cleanup();
+    const ran = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-10T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(4), atOnce: 1 })] }, { 'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } } });
+    await ran.user.click(await screen.findByTestId('memberships-ending-undo-mset_1'));
+    expect(await screen.findByText('Taken back, except 1 paused membership: it ended at the payment service and still ends when the paid days run out.')).toBeTruthy();
+    expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([]);
+  });
+
   it('hides Undo on an end-every once its day has passed', async () => {
-    renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-01T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(-1) })] });
+    renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-01T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(-1), atOnce: 0 })] });
     const line = await screen.findByTestId('memberships-ending-mset_1');
     expect(line.textContent).toMatch(/^Every membership ends at the end of its period, asked .+: 3 memberships so far\.$/);
     expect(screen.queryByTestId('memberships-ending-undo-mset_1')).toBeNull();
@@ -424,7 +435,7 @@ describe('MembershipsTab', () => {
   });
 
   it('drops the end-every card once the job has taken it back, without a reload', async () => {
-    const asked = { at: '2026-12-10T09:00:00.000Z', count: 3, undoUntil: inDays(4) };
+    const asked = { at: '2026-12-10T09:00:00.000Z', count: 3, undoUntil: inDays(4), atOnce: 0 };
     const before = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 0, ending: 3 }, { ...asked, undone: false })] };
     const after = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 3, ending: 0 }, { ...asked, undone: true })] };
     const { user } = renderTab(before, {
@@ -440,7 +451,7 @@ describe('MembershipsTab', () => {
 
   it('shows the end-every card once the job has ended them, without a reload', async () => {
     const before = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 3 })] };
-    const after = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: new Date().toISOString(), count: 3, undone: false, undoUntil: inDays(3) })] };
+    const after = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: new Date().toISOString(), count: 3, undone: false, undoUntil: inDays(3), atOnce: 0 })] };
     const { user } = renderTab(before, {
       'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } },
       'GET /api/v1/payments/memberships': [{ status: 200, body: { data: before } }, { status: 200, body: { data: before } }, { status: 200, body: { data: after } }],

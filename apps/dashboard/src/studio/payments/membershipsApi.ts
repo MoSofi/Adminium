@@ -47,6 +47,8 @@ export interface EndEveryState {
   at: string;
   count: number;
   undone: boolean;
+  /** Paused memberships paid by card it ended at once at their service: no undo brings them back. */
+  atOnce: number;
   /** The last moment Undo is taken; null for one asked before there was such a day. */
   undoUntil: string | null;
 }

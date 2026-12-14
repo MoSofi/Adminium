@@ -5550,7 +5550,9 @@
         "toldUntil": "Alle betalingsansvarlige og Super Admin får besked. Du kan fortryde indtil {date}.",
         "stateUntil": "Hvert medlemskab slutter ved udgangen af sin periode, bestilt {date}: {count, plural, one {# medlemskab} other {# medlemskaber}} indtil videre. Kan fortrydes indtil {until}.",
         "tooLate": "Dagen for at fortryde er gået.",
-        "nothingToUndo": "Der er intet at fortryde."
+        "nothingToUndo": "Der er intet at fortryde.",
+        "pausedAtOnce": "Et sat-på-pause medlemskab betalt med kort ophører straks hos betalingstjenesten. De betalte dage løber stadig, men det kan ikke fortrydes for det.",
+        "undoneExcept": "Fortrudt, undtagen {count, plural, one {# medlemskab på pause: det} other {# medlemskaber på pause: de}} blev afsluttet hos betalingstjenesten og ophører stadig, når de betalte dage løber ud."
       },
       "fail": "Når en fornyelse mislykkes",
       "failHelp": "Der er ingen forvalg. Vælg det, der passer til din forretning.",

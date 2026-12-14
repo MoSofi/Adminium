@@ -111,7 +111,7 @@ function SignupTerms({ checkout, locale }: { checkout: DemoCheckout; locale: str
   return (
     <>
       {trialEnds === null ? null : <p className="pp-small">{t('pay:demo.trialThen', 'Free trial until {date}, then {amount} each period.', { date: trialEnds, amount })}</p>}
-      {checkout.joiningFee == null ? null : <p className="pp-small">{t('pay:demo.joiningFee', 'Includes a joining fee of {amount}.', { amount: money(checkout.joiningFee, checkout.currency, locale) })}</p>}
+      {checkout.joiningFee == null ? null : <p className="pp-small">{t('pay:demo.joiningFee', 'Plus a one-time joining fee of {amount}.', { amount: money(checkout.joiningFee, checkout.currency, locale) })}</p>}
       {checkout.dueToday === undefined ? null : <p className="pp-small">{t('pay:demo.dueToday', 'Charged today: {amount}', { amount: money(checkout.dueToday, checkout.currency, locale) })}</p>}
     </>
   );

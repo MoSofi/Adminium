@@ -5560,7 +5560,9 @@ export default {
         "toldUntil": "所有付款负责人和超级管理员都会收到通知。您可以在 {date} 前撤销。",
         "stateUntil": "每个会员资格都将在其周期结束时终止，于 {date} 发起：目前共 {count, plural, other {# 个会员资格}}。可撤销至 {until}。",
         "tooLate": "可撤销的日期已过。",
-        "nothingToUndo": "没有可撤销的内容。"
+        "nothingToUndo": "没有可撤销的内容。",
+        "pausedAtOnce": "以银行卡付款的已暂停会员资格会在支付服务处立即结束。已付费的天数仍然有效，但对它无法撤销此操作。",
+        "undoneExcept": "已撤销，但 {count, plural, other {# 个已暂停的会员资格}}除外：它们已在支付服务处结束，并会在已付费天数用完时结束。"
       },
       "fail": "续订失败时",
       "failHelp": "没有默认选项。请选择适合您业务的方式。",
