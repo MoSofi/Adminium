@@ -1,5 +1,19 @@
 # @adminium/public-client
 
+## 0.4.0-rc.4
+
+### Patch Changes
+
+- 29af64e: Each legal text now says which language it is written in. In **Studio → Legal texts**, "Written in" names the language of each text (a German legal notice on an English site, say). Picking a language alone is a change that **Publish** turns into a new version, and Preview marks the text up in that language. The public legal read (`GET /api/v1/public/legal`, `client.legal()`) returns `language` with each text, as a language tag such as `de-DE`. A customer page can tell a reader whose language differs which language the text is in, and mark it up with `lang`. A text published before this change, or with no language picked, reads as the server's own language. The server's legal notice and privacy notice carry their language into every install that uses them. A published version keeps the language it was published with.
+- 3cce754: Files people send (a form's file, a guest's file for an app, a mail's attachment) can be handed to the owner's own ClamAV, set up and tested under Studio → Storage → File scanning: what it finds is not kept (a guest's upload is refused with `found`, 422), and while it does not answer, files are kept as not scanned, served as a download only and never shown, and the people who manage storage are told once. Service mail is no longer sent to an address whose mail bounced for good (a signed provider notice or the relay refusing the mailbox); a desk reply to one reopens its ticket and tells its assignee.
+- ffac299: `client.desk` takes the customer's files and opens a confirmed request:
+  
+  - `uploadFile(file, { name })` sends one file for the next web form or reply, with the upload proof a guest owes. `send` and `reply` name the ids in `files`, and a form refused for them answers `{ ok: false, reason: 'files' }`.
+  - `file(code, id)` and `helpFile(id)` download a thread's file and a public help article's file, as blobs with their names, sent with the key and the session.
+  - `confirmAndOpen(token)` is the confirm press that also answers the request it opened: a 30-minute session on the app's key of purpose `key`, which the page hands to that key's client with `adoptSession`. `confirm` still answers true or false.
+  - A request line carries `productId` when the app's tickets name a product.
+- 3d48ecd: `client.desk`: a support desk's customer side from a page. List the asker's requests and read one's public thread (`null` for one that isn't theirs), reply, mark solved, reopen; send the web form (a guest's human check is solved here, and a refusal the desk names comes back as `{ ok: false, reason }`); ask for the confirm mail again or take the request back; peek at and press a confirm link; ask for a new personal link; search the help centre and read its popular articles.
+
 ## 0.4.0-rc.3
 
 No changes in this release.

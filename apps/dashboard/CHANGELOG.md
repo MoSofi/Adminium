@@ -1,5 +1,33 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.4
+
+### Patch Changes
+
+- 73462c3: **A desk's own mail, and what it tells its staff.** A desk app's mail to its customers now comes from built-in email templates, in all eight languages, each with a plain-text part: confirm your address (from the web form, or after a chat or a mail that needs one), the personal link, we got your request (with the hours its team answers in), an agent's reply under their first name, the copy a Cc gets, solved (with how long a reply opens it again), "Did we help?" once a day after the solve when the app's `ratings_on` is set, and the follow-up opened for a closed request. Staff get three new notices, each with its own switch in their notification settings: a ticket assigned to them, a target in its last quarter (to the assignee, else the team's leads when the app keeps a `lead` column, else the team), and the team's week, the same note for everyone on a team in the hour the desk opens on Monday, with team totals only. None of them carries what a customer wrote. The server's own built-in mails also read in a dark mail client's dark palette; a template a person built keeps one palette.
+- cdca476: A help desk's staff can work its tickets: reply by mail (checked before it goes, with its own Message-ID, its files, and the line to answer above), leave notes, set the state, priority, person, team and tags, use saved replies, act on many tickets at once, and release or block held mail. A reply's clocks and its later state follow the mail: Waiting or Solved only once it has gone. New requests are acknowledged, solved ones close after the desk's days, and an edit to the hours puts their version up.
+- 29af64e: Each legal text now says which language it is written in. In **Studio → Legal texts**, "Written in" names the language of each text (a German legal notice on an English site, say). Picking a language alone is a change that **Publish** turns into a new version, and Preview marks the text up in that language. The public legal read (`GET /api/v1/public/legal`, `client.legal()`) returns `language` with each text, as a language tag such as `de-DE`. A customer page can tell a reader whose language differs which language the text is in, and mark it up with `lang`. A text published before this change, or with no language picked, reads as the server's own language. The server's legal notice and privacy notice carry their language into every install that uses them. A published version keeps the language it was published with.
+- aa95bac: Files kept as "not scanned" while the malware scanner was down are scanned again once it answers. A sweep every ten minutes sends each such file once. A clean file is marked clean, and a mail's picture can then be shown. A file it finds something in is removed as it would have been on arrival, and everyone who manages storage is told which file and what was found. The Storage card draws at once with the last answer it had, and asks the scanner apart, so a host that does not answer no longer holds the page up for five seconds. A public form now says when a malware check flagged a file, instead of that it could not be sent.
+- 3cce754: Files people send (a form's file, a guest's file for an app, a mail's attachment) can be handed to the owner's own ClamAV, set up and tested under Studio → Storage → File scanning: what it finds is not kept (a guest's upload is refused with `found`, 422), and while it does not answer, files are kept as not scanned, served as a download only and never shown, and the people who manage storage are told once. Service mail is no longer sent to an address whose mail bounced for good (a signed provider notice or the relay refusing the mailbox); a desk reply to one reopens its ticket and tells its assignee.
+- ba389df: The rescan of files kept "not scanned" no longer stops for good on one file: a file the scanner gives no answer for three runs in a row is passed over, stays a download only, and the File scanning card says how many files could not be scanned and names them. A scanner setting is saved only where ClamAV's clamd answers `PING`; a setting not saved yet that does not answer as clamd, saved or tested, gets one answer (`unreachable`) whatever was there, and never sooner than the call's wait, so the card is no way to learn which ports are open. A file a guest sent (the desk's web form, an app's file column) opens to staff as a picture or as bytes to save, never as a PDF, audio or video drawn on the page. The rows shown with a shared link's row keep their personal data masked unless the link's code is 16 characters or more, as the row itself does. A desk's personal ticket link must name the bool it is stopped by (`stopped`), beside the date it ends on.
+- Updated dependencies [551fc9a]
+- Updated dependencies [99f54cd]
+- Updated dependencies [09d540e]
+- Updated dependencies [73462c3]
+- Updated dependencies [cdca476]
+- Updated dependencies [aa95bac]
+- Updated dependencies [3cce754]
+- Updated dependencies [ba389df]
+  - @adminium/i18n@0.4.0-rc.4
+  - @adminium/legal-kit@0.4.0-rc.4
+  - @adminium/widgets@0.4.0-rc.4
+  - @adminium/charts@0.4.0-rc.4
+  - @adminium/engine@0.4.0-rc.4
+  - @adminium/add-on-contracts@0.4.0-rc.4
+  - @adminium/site@0.4.0-rc.4
+  - @adminium/tokens@0.4.0-rc.4
+  - @adminium/ui@0.4.0-rc.4
+
 ## 0.4.0-rc.3
 
 ### Patch Changes

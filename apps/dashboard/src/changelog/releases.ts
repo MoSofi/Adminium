@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.4',
+    date: '2026-12-14',
+    title: 'Support desks get their staff side, customers and mail',
+    summary:
+      'An app can now run a whole support desk on Adminium: staff work tickets, customers follow their requests, and the desk mails both in eight languages.',
+    changes: [
+      { tag: 'New', text: 'A desk app\u2019s staff reply by mail, leave notes, set state, priority, person, team and tags, use saved replies, merge, split and follow up tickets, mark spam, and act on many tickets at once.' },
+      { tag: 'New', text: 'Received mail and the web form open tickets or join them, with routing, the next person on the team and working-time clocks; held mail keeps who really sent it.' },
+      { tag: 'New', text: 'Customers list and answer their requests, send files, and rate a request once it is solved. The desk sends its own mails, such as confirm your address, in eight languages.' },
+      { tag: 'New', text: 'A desk lists its customers, and a desk admin may export or erase one from the desk\u2019s own screens. An erase follows who actually wrote each message.' },
+      { tag: 'New', text: 'A website chat can become a desk ticket, or be added to an open one, by an agent of the desk.' },
+      { tag: 'New', text: 'Studio \u203a Storage \u203a File scanning hands files people send to your own ClamAV, and files kept unscanned while it was down are scanned once it answers.' },
+      { tag: 'Improved', text: 'Each legal text says which language it is written in.' },
+      { tag: 'Fixed', text: 'A MySQL sign-in that needs TLS is now reported as a TLS problem, with a hint to add ssl to the connection string.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.3',
     date: '2026-12-13',
     title: 'Read your mailboxes, and send through Microsoft or Google',
