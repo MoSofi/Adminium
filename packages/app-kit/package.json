@@ -69,6 +69,7 @@
     "@types/node": "22.20.7",
     "eslint": "catalog:",
     "typescript": "catalog:",
+    "vite": "^7.3.8",
     "vitest": "catalog:"
   },
   "files": [
