@@ -21,7 +21,7 @@ npm install --save-dev --save-exact @adminiumjs/app-kit@next
 | `@adminiumjs/app-kit/demo` | the demo contract's types; `demo-types.app.ts` is the same file, byte for byte, for apps that keep a copy |
 | `@adminiumjs/app-kit/words` | the translations folder read and written, the converter, the review status, the folder check |
 | `@adminiumjs/app-kit/words/en` | `en` and `Translated`, the marker an app's screens use (no Node imports, safe to bundle) |
-| `@adminiumjs/app-kit/testing` | `manifestTests`, `manifestFloorTests`, `manifestPagesTests`, `defineRulesTests`, the contract harness's helpers, the engine release lookup, `demoTypesMatch` |
+| `@adminiumjs/app-kit/testing` | `manifestTests`, `manifestFloorTests`, `manifestPagesTests`, `defineRulesTests`, the contract harness's helpers, `fetchablePorts` (never a port `fetch` refuses), the engine release lookup, `demoTypesMatch` |
 
 The tests take your own runner, so the kit never brings a second copy of it:
 

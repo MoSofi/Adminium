@@ -9,6 +9,9 @@
  * app names. An app keeps one thin file per suite, and the one for the page
  * check reads `process.env.ADMINIUM_REPO` itself, because the app's CI decides
  * whether to fetch the engine by finding that name in `src`.
+ *
+ * A harness's `boot` takes its ports through `fetchablePorts(base, count)`,
+ * which refuses a range holding a port Node's `fetch` will not reach.
  */
 export type { Assertion, ExpectApi, SuiteApi, SuiteBody, TestApi, TestBody, Vitest } from './vitest.js';
 export {
@@ -62,4 +65,5 @@ export {
   type EngineReleaseOptions,
 } from './release.js';
 export { demoTypesMatch, shippedDemoTypes } from './demo-types.js';
+export { FETCH_BAD_PORTS, fetchablePorts, isFetchBadPort } from './ports.js';
 export { lexSource, lineAt, withoutComments, type LexOptions } from './source.js';
