@@ -32,7 +32,7 @@ for (const dialect of TEST_DIALECTS) {
         .insertInto('adminium_translations')
         .values({ id: 'trn_kept', scope: 'workspace', locale: 'de_DE', namespace: 'common', key: 'account.title', value: 'Mein Konto', sourceText: 'Account', updatedBy: null, createdAt: T0, updatedAt: T0 })
         .execute();
-      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect })).applied).toEqual(['0173_translation_packages', '0174_translations_grant_carry', '0175_translation_fill', '0176_inbound_bodies', '0177_mailboxes', '0178_mailbox_sign_in', '0179_mail_files', '0180_mailbox_sender_checks', '0181_resend_receiving', '0182_file_scan', '0183_file_scan_index', '0184_legal_text_language']);
+      expect((await applyMigrations(t.meta.db, { dialect: t.meta.dialect })).applied).toEqual(['0173_translation_packages', '0174_translations_grant_carry', '0175_translation_fill', '0176_inbound_bodies', '0177_mailboxes', '0178_mailbox_sign_in', '0179_mail_files', '0180_mailbox_sender_checks', '0181_resend_receiving', '0182_file_scan', '0183_file_scan_index', '0184_legal_text_language', '0185_review_moderation']);
 
       const row = await translationsRepo(t.meta).get({ locale: 'de_DE', namespace: 'common', key: 'account.title' });
       expect(row).toMatchObject({ scope: 'workspace', install: '', origin: 'person', runId: null, approvedBy: null, approvedAt: null, unusedSince: null, value: 'Mein Konto' });
