@@ -163,10 +163,25 @@ export async function upgradeLinkNow(deps: LinkDeps, entry: MembershipEntry, mem
 export async function linkPeriodPaid(deps: LinkDeps, attemptId: string): Promise<'moved' | 'not-ours' | 'not-due'> {
   const at = (deps.now ?? Date.now)();
   const attempt = await paymentAttemptsRepo(deps.meta).byId(attemptId);
-  if (attempt === null || attempt.subscription === true || attempt.payable.kind !== 'profile') return 'not-ours';
+  if (attempt === null || attempt.payable.kind !== 'profile') return 'not-ours';
   const found = await periodOfPayable(deps, attempt);
   if (found === null) return 'not-ours';
+  if (attempt.subscription === true) return serviceChargeWritten(deps, found, attempt);
   return periodPaid(deps, found.entry, found.membership, found.period, attempt.id, at);
+}
+
+/**
+ * A service's charge of a period, written into the app's payments table: the
+ * engine paid the period when it settled (`settle.ts`), and the app's row
+ * reads paid now that its payment is there. Its balance column may be a plain
+ * one that no payment lowers, so the payment alone would leave it due. A
+ * payment kept in meta only (a test payment of a row that is not sample data)
+ * moves no row.
+ */
+async function serviceChargeWritten(deps: LinkDeps, found: { period: MembershipPeriod; membership: Membership; entry: MembershipEntry }, attempt: PaymentAttempt): Promise<'moved' | 'not-due'> {
+  const { period, membership, entry } = found;
+  if (period.state !== 'paid' || period.periodKey === null || attempt.recordedKey === null || !attempt.recordedKey.startsWith('row:')) return 'not-due';
+  return (await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'paid', 'due')) ? 'moved' : 'not-due';
 }
 
 /**

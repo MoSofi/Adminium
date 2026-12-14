@@ -2824,9 +2824,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
     onMoneyMoved: periodMoneyHeard,
     // The receipt names the install's business as its pay page does: its own settings read live.
-    // A pay-link membership's period, paid: the member moves (`memberships/link.ts`); then the receipt.
+    // A membership's period, paid: by link, the member moves; by its service, the app's row reads paid (`memberships/link.ts`). Then the receipt.
     onRecorded: async (attempt) => {
-      if (attempt.subscription !== true && attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
+      if (attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
       return queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt);
     },
   });

@@ -182,10 +182,13 @@ for (const engine of META_ENGINES) {
       expect(ending).toMatchObject({ status: 'cancelling', pauseFrom: null, paidThrough: booked.paidThrough });
       expect(isCurrent(ending, clock)).toBe(true);
       expect(ok(await service().status(booked.subscriptionRef!)).status).toBe('ended');
+      // Both are kept apart as ended at once, so the undo can say it cannot take them back.
+      expect((await endEveryState(deps(), name()))!.atOnce.sort()).toEqual([paused.id, booked.id].sort());
       // Taking it back cannot bring an ended subscription back: refused, and the run completes.
       clock += 60_000;
       expect(await runEndEvery(deps(), name(), true, 'usr_1', null, clock)).toEqual({ done: 0, away: 0 });
       expect((await get(booked.id)).status).toBe('cancelling');
+      expect((await endEveryState(deps(), name()))!.atOnce).toHaveLength(2);
     });
 
     it('never ends again on a try again of an end asked before the undo', async () => {

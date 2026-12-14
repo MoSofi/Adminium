@@ -34,6 +34,7 @@ import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import { claimMembershipEvent, MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/events.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
+import { linkPeriodPaid } from '../src/memberships/link.js';
 import { settleMembership, type SettleDeps } from '../src/memberships/settle.js';
 import { DAY_MS, isCurrent } from '../src/memberships/states.js';
 import { MEMBERSHIPS_SWEEP_JOB, planMembershipSweeps, runMembershipSweep } from '../src/memberships/sweep.js';
@@ -148,6 +149,17 @@ for (const engine of META_ENGINES) {
       expect(app.rows.get('membership_periods')!.length).toBe(1);
       expect((await repo().periodsOf(membership.id)).length).toBe(1);
       expect(queued.filter((job) => job.kind === PAYMENTS_RECORD_JOB).length).toBe(1);
+      // Kept in meta only, the payment moves no row; written into the app's payments table, the period row reads paid, once.
+      const attempts = paymentAttemptsRepo(meta);
+      await attempts.move(attempt.id, 'recording', {}, clock);
+      await attempts.move(attempt.id, 'recorded', { recordedKey: 'kept:kpt_1' }, clock);
+      expect(await linkPeriodPaid(deps(), attempt.id)).toBe('not-due');
+      expect(app.rows.get('membership_periods')![0]).toMatchObject({ state: 'due' });
+      await meta.db.updateTable('adminium_payment_attempts').set({ recordedKey: 'row:payments:1' }).where('id', '=', attempt.id).execute();
+      expect(await linkPeriodPaid(deps(), attempt.id)).toBe('moved');
+      expect(app.rows.get('membership_periods')![0]).toMatchObject({ state: 'paid' });
+      expect(await linkPeriodPaid(deps(), attempt.id)).toBe('moved');
+      expect((await repo().get(membership.id))!.paidThrough).toBe(now.paidThrough);
     });
 
     it('keeps an open sign-up pending, and ends an expired one', async () => {

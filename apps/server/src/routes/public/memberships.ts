@@ -210,7 +210,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
     const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
     if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
-    if ((membership.cancelAtPeriodEnd || membership.status === 'cancelling') && membership.status !== 'ended') out.push('undo-cancel');
+    // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
+    if ((membership.cancelAtPeriodEnd || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
     if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
     if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
       out.push('change');

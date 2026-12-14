@@ -258,6 +258,24 @@ async function listSamplePayment(deps: RecordDeps, payable: ResolvedPayable, wri
   await listRuleMadeRow(deps.meta, found.target, pk, lists, (deps.now ?? Date.now)());
 }
 
+/**
+ * A payment written by hand against a sample row (a test membership's period
+ * paid at the desk): a sample row too, whoever wrote it, unless a rehearsal
+ * listed it already. Else a front desk that is not rehearsing leaves a payment
+ * that holds the sample period, and its membership, in place.
+ */
+export async function listPaymentOfSampleRow(deps: RecordDeps, payable: ResolvedPayable, written: string): Promise<void> {
+  const lists = await sampleListsOf(deps, payable.ref);
+  const into = payable.recordInto;
+  if (lists === null || into.kind !== 'table' || payable.ref.connectionId === null) return;
+  const found = await deps.sources.table(payable.ref.connectionId, into.tableName);
+  if (found === null) return;
+  const pk = pkOfRowKey(found.table, written.slice(`row:${into.tableName}:`.length));
+  if (pk === null) return;
+  if ((await sampleListsNaming(deps.meta, found.target.db, payable.ref.connectionId, found.table, pk)).length > 0) return;
+  await listRuleMadeRow(deps.meta, found.target, pk, lists, (deps.now ?? Date.now)());
+}
+
 /** A sample row Adminium changed, recorded again as it now stands. */
 async function rehashPayable(deps: RecordDeps, ref: PayableRef): Promise<void> {
   if (ref.connectionId === null || ref.tableName === null) return;

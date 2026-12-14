@@ -244,12 +244,13 @@ export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, 
 
 /**
  * Moves a period row's state (void, disputed, and back to paid from
- * disputed), as the engine moved its period. A move to paid or refunded is
- * otherwise the payment's own. `from`: only while the row reads that state
- * (a test payment never writes a paid row outside the sample data, so its
- * row is never marked disputed either).
+ * disputed, to paid from due for a service's charge), as the engine moved
+ * its period. A move to paid or refunded is otherwise the payment's own.
+ * `from`: only while the row reads that state (a test payment never writes
+ * a paid row outside the sample data, so its row is never marked disputed
+ * either).
  */
-export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due' | 'paid', from?: 'paid' | 'disputed'): Promise<boolean> {
+export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due' | 'paid', from?: 'paid' | 'disputed' | 'due'): Promise<boolean> {
   const at = await found(deps, connectionId, entry.periods.table);
   const { table, target } = at;
   const pk = pkOfRowKey(table, periodKey);

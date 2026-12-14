@@ -183,6 +183,28 @@ describe.each(LEGS)('a test membership and a desk payment — %s', (dialect, ava
     await membershipsRepo(h.meta).move(live.membershipId, live.membership.version, { status: 'ended' });
   });
 
+  it.skipIf(!available)('lists a desk payment of a test membership as sample data, written by staff who are not rehearsing', async () => {
+    await h.rows(`insert into customers (id, name, email) values (6, 'Kai', 'kai@example.com')`);
+    const started = await start('6', 'test');
+    const [period] = await membershipsRepo(h.meta).periodsOf(started.membershipId);
+    // The front desk takes it, with no rehearsal of their own on.
+    await setRehearsal(h.meta, ownerId, false);
+    try {
+      const paid = await shop.composed.app.inject({ method: 'POST', url: '/api/v1/payments/memberships/action', remoteAddress: '10.9.0.3', headers: { cookie }, payload: { id: started.membershipId, action: 'desk-payment', periodId: period!.id, way: 'cash', reference: null, key: 'deskkey0006' } });
+      expect(paid.statusCode, paid.body).toBe(200);
+    } finally {
+      await setRehearsal(h.meta, ownerId, true);
+    }
+    expect((await h.rows(`select state from membership_periods where id = ${started.periodKey}`))[0]).toMatchObject({ state: 'paid' });
+    const [payment] = await h.rows(`select id from payments where period_id = ${started.periodKey}`);
+    expect(await listed('payments', String(payment!['id']))).toBe(true);
+    // Nothing of it holds the rest back: "Remove sample data" takes the payment, the period and the member row.
+    const service = createSampleDataService({ meta: h.meta, manager: h.manager, store: {} as never, files: {} as never });
+    const preview = await service.removePreview((await findSampleApp(h.meta, 'studio', { connectionId: h.connectionId }))!);
+    expect(preview.kept).toEqual([]);
+    expect(preview.changed).toEqual([]);
+  });
+
   it.skipIf(!available)("answers a rehearsal's pay-link start with a test pay link", async () => {
     const g = guest(shop, h);
     const noor = await g.signIn('noor@example.com');
@@ -214,7 +236,12 @@ describe.each(LEGS)('a test membership and a desk payment — %s', (dialect, ava
     const ria = await g.signIn('ria@example.com');
     const mine = await g.request('GET', '/memberships/mine', { session: ria });
     expect(mine.statusCode, mine.body).toBe(200);
-    expect(mine.json().data.memberships).toEqual([expect.objectContaining({ status: 'cancelling', paidThrough: null, endsAt: new Date(trialEndsAt).toISOString() })]);
+    expect(mine.json().data.memberships).toEqual([expect.objectContaining({ status: 'cancelling', paidThrough: null, endsAt: new Date(trialEndsAt).toISOString(), actions: expect.arrayContaining(['undo-cancel']) })]);
+    // Ended at once at its service (a paused one, when every membership was ended): its paid days run, with nothing to take back.
+    const kept = (await repo.get(started.membership.id))!;
+    await repo.move(kept.id, kept.version, { cancelAtPeriodEnd: false });
+    const after = await g.request('GET', '/memberships/mine', { session: ria });
+    expect(after.json().data.memberships[0].actions).not.toContain('undo-cancel');
   });
 
   it.skipIf(!available)('writes a desk payment in the app’s own words, with the reference staff typed', async () => {

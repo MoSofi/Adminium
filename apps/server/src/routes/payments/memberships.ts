@@ -55,7 +55,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { pkOfRowKey, resolvePayable, type PayableSources } from '../../payments/payables.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import type { PermissionSet } from '../../rbac/resolver.js';
-import { setPaidStatus, writePaymentRow } from '../../payments/record.js';
+import { listPaymentOfSampleRow, setPaidStatus, writePaymentRow } from '../../payments/record.js';
 import { appMembershipsPermission, PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import type { TrialPolicy } from '../../trial/policy.js';
@@ -109,7 +109,7 @@ const countsView = z.object({
   needsLook: z.number().int(),
   ended: z.number().int(),
 });
-const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable() }).nullable();
+const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int() }).nullable();
 const tablesReply = z.object({ data: z.object({ canManage: z.boolean(), tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable() })) }) });
 
 const memberView = z.object({
@@ -258,7 +258,8 @@ export function staffActionsOf(membership: Membership, rights: { manage: boolean
   if (membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.pauseFrom === null && membership.way !== 'trial') out.push('pause');
   if (membership.status === 'paused' || membership.pauseFrom !== null) out.push('resume');
   if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
-  if ((membership.cancelAtPeriodEnd || membership.status === 'cancelling') && membership.status !== 'ended') out.push('undo-cancel');
+  // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
+  if ((membership.cancelAtPeriodEnd || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
   if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) out.push('change');
   if (membership.way === 'link' && membership.status !== 'ended') out.push('desk-payment');
   if (membership.status !== 'ended') out.push('cancel-now');
@@ -334,7 +335,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           const early = await trialsEarlyState({ meta }, settings);
           tables.push({
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
-            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString() },
+            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
             settings: settingsViewOf(settings),
             counts: { current: by('active'), trial: by('trialing'), pastDue: by('past_due'), ending: by('cancelling') + counts.ending, lapsed: by('lapsed'), paused: by('paused'), pausing: counts.pausing, signupsOpen: counts.signupsOpen, needsLook: counts.needsLook, ended: by('ended') },
           });
@@ -547,6 +548,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           try {
             const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, actor, request });
             if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
+            if (membership.mode === 'test') await listPaymentOfSampleRow(recordDeps, payable, written);
           } catch (error) {
             if (!isUniqueViolation(error)) throw error;
             // Another request wrote this one meanwhile, or the reference is another payment's.

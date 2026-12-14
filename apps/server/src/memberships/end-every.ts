@@ -23,7 +23,7 @@ export const MEMBERSHIPS_END_EVERY_JOB = 'memberships.end-every';
 const PAGE = 200;
 
 const keptSchema = z
-  .object({ at: z.number().int(), by: z.string().max(64).nullable(), ended: z.array(z.string().max(64)).max(100_000), undone: z.boolean(), undoUntil: z.number().int().nullable().default(null), undoneAt: z.number().int().nullable().default(null) })
+  .object({ at: z.number().int(), by: z.string().max(64).nullable(), ended: z.array(z.string().max(64)).max(100_000), undone: z.boolean(), undoUntil: z.number().int().nullable().default(null), undoneAt: z.number().int().nullable().default(null), atOnce: z.array(z.string().max(64)).max(100_000).default([]) })
   .strict();
 
 /** The least time ending every membership can still be taken back: the members are told, and may answer. */
@@ -59,7 +59,7 @@ export async function runEndEvery(deps: ActionDeps, name: MemberTableName, undo:
   const found = await docs.get(keptName(name), keptSchema);
   const asked = askedAt ?? at;
   if (found !== null && (undo ? asked < found.at : found.undoneAt !== null && asked < found.undoneAt)) return { done: 0, away: 0 };
-  const kept = found ?? { at: asked, by, ended: [], undone: false, undoUntil, undoneAt: null };
+  const kept = found ?? { at: asked, by, ended: [], undone: false, undoUntil, undoneAt: null, atOnce: [] };
   let done = 0;
   let away = 0;
   if (undo) {
@@ -73,6 +73,8 @@ export async function runEndEvery(deps: ActionDeps, name: MemberTableName, undo:
     await docs.set(keptName(name), keptSchema, { ...kept, undone: true, undoneAt: kept.undone ? (kept.undoneAt ?? asked) : asked }, at);
   } else {
     const ended = new Set(kept.ended);
+    // A paused membership paid by card ends at once at its service (`cancelAtEnd`): no undo brings it back, so it is kept apart.
+    const atOnce = new Set(kept.atOnce);
     let before: string | null = null;
     for (;;) {
       const page = await repo.ofTable(name, { statuses: ['trialing', 'active', 'past_due', 'paused'], before, limit: PAGE });
@@ -80,15 +82,17 @@ export async function runEndEvery(deps: ActionDeps, name: MemberTableName, undo:
       before = page[page.length - 1]!.id;
       for (const one of page) {
         if (one.cancelAtPeriodEnd) continue;
+        const paused = one.way === 'provider' && (one.status === 'paused' || one.pauseFrom !== null);
         const answer = await cancelAtEnd(deps, entry, one, null);
         if (answer.ok) {
           ended.add(one.id);
+          if (paused) atOnce.add(one.id);
           done += 1;
         } else if (answer.code === 'SERVICE_AWAY') away += 1;
       }
       if (page.length < PAGE) break;
     }
-    await docs.set(keptName(name), keptSchema, { at: kept.undone ? asked : kept.at, by, ended: [...ended], undone: false, undoUntil: kept.undone ? undoUntil : (kept.undoUntil ?? undoUntil), undoneAt: kept.undoneAt }, at);
+    await docs.set(keptName(name), keptSchema, { at: kept.undone ? asked : kept.at, by, ended: [...ended], undone: false, undoUntil: kept.undone ? undoUntil : (kept.undoUntil ?? undoUntil), undoneAt: kept.undoneAt, atOnce: [...atOnce] }, at);
   }
   // A service that could not be reached: the job tries again, and finds the rest done.
   if (away > 0) throw new Error(`${String(away)} memberships could not be reached at their service`);
