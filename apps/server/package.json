@@ -145,6 +145,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@adminium/app-kit": "workspace:*",
     "@adminium/config": "workspace:*",
     "@adminium/public-client": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
