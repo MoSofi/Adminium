@@ -1,5 +1,9 @@
 # @adminium/e2e
 
+## 0.4.0-rc.12
+
+No changes in this release.
+
 ## 0.4.0-rc.11
 
 No changes in this release.

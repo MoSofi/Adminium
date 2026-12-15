@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.0-rc.12
+
+### Patch Changes
+
+- 87546f1: A walk-in whose save is refused (a time outside the hours, a person who does not offer that visit) no longer leaves a customer behind. Since 0.4.0-rc.10 the customer for a new address was made before the row's own checks, so the desk's second try found the address on file and linked nobody. A refused save now takes back the customer it made, and the customer is announced (activity, live screens, rules) only once the row is saved.
+- @adminium/adapter-mysql@0.4.0-rc.12
+  - @adminium/adapter-postgres@0.4.0-rc.12
+  - @adminium/adapter-sqlite@0.4.0-rc.12
+  - @adminium/add-on-contracts@0.4.0-rc.12
+  - @adminium/engine@0.4.0-rc.12
+  - @adminium/i18n@0.4.0-rc.12
+  - @adminium/legal-kit@0.4.0-rc.12
+  - @adminium/llm@0.4.0-rc.12
+  - @adminium/manifest@0.4.0-rc.12
+  - @adminium/meta@0.4.0-rc.12
+  - @adminium/schema-import@0.4.0-rc.12
+  - @adminium/site@0.4.0-rc.12
+  - @adminium/skin-kit@0.4.0-rc.12
+
 ## 0.4.0-rc.11
 
 ### Patch Changes
