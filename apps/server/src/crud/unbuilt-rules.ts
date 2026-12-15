@@ -582,6 +582,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // (reviews/publish.ts, reviews/take.ts, public-api/derive.ts); whether a row's person was signed in (crud/decide.ts).
   'table.review.publish',
   'stamp.proved',
+  // A staff create finding or making its person by the address typed (crud/staff-person.ts, routes/data).
+  'publicAccess.identity.staff',
   // A booking's buffer, busy sources, "anyone" pick, capped hours and guests-only window (crud/booking-guard.ts).
   'table.booking.buffer',
   'table.booking.busy',

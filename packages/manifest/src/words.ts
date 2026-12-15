@@ -53,6 +53,12 @@ export const CONSENT_CONFIRM_FLOOR = '0.3.83';
  */
 export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.5';
 
+/**
+ * The first Adminium where a staff create finds or makes its person the way a guest's does
+ * (`publicAccess[].identity.staff`). The release round sets the real version here, in this one edit.
+ */
+export const STAFF_PERSON_FLOOR = '0.4.0-rc.10';
+
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
   'pages',
@@ -393,6 +399,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.review.publish',
   // Whether a row's person was the one signed in when it was made: what `proved` reads.
   'stamp.proved',
+  // A staff create finding or making its person by the address typed, as the entry's guests do.
+  'publicAccess.identity.staff',
   // A booking's clean-up time, the times a person is away, how "anyone" is given a person, whose hours cap whose, and who the window holds.
   'table.booking.buffer',
   'table.booking.busy',
@@ -864,6 +872,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.review.proved': '0.3.70',
   'table.review.publish': REVIEW_MODERATION_FLOOR,
   'stamp.proved': REVIEW_MODERATION_FLOOR,
+  'publicAccess.identity.staff': STAFF_PERSON_FLOOR,
   'table.booking.buffer': '0.3.71',
   'recordTab.presence': '0.3.71',
   'table.booking.busy': '0.3.71',
@@ -1132,6 +1141,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['pay'] !== undefined) out.push({ word: 'publicAccess.pay', path: `publicAccess.${String(e)}.pay` });
     if (isDoc(entry) && isDoc(entry['consent']) && entry['consent']['means'] !== undefined) out.push({ word: 'publicAccess.consent.no', path: `publicAccess.${String(e)}.consent.means` });
     if (isDoc(entry) && isDoc(entry['consent']) && entry['consent']['confirm'] !== undefined) out.push({ word: 'publicAccess.consent.confirm', path: `publicAccess.${String(e)}.consent.confirm` });
+    if (isDoc(entry) && isDoc(entry['identity']) && entry['identity']['staff'] === true) out.push({ word: 'publicAccess.identity.staff', path: `publicAccess.${String(e)}.identity.staff` });
     if (isDoc(entry) && entry['textConsent'] !== undefined) out.push({ word: 'publicAccess.textConsent', path: `publicAccess.${String(e)}.textConsent` });
     if (isDoc(entry) && entry['requirePayments'] !== undefined) out.push({ word: 'publicAccess.requirePayments', path: `publicAccess.${String(e)}.requirePayments` });
     // A choice in the settings row that must hold one of some values.

@@ -604,6 +604,12 @@ const findOrCreateSchema = z
      * save made while the row has no person.
      */
     on: z.object({ to: z.string().min(1).max(64) }).strict().optional(),
+    /**
+     * Staff too: a row staff make (the dashboard's own form) that leaves `link`
+     * empty with an address in `email` is linked to the person with that
+     * address, or one is made, filled the same way. Only on a create.
+     */
+    staff: z.literal(true).optional(),
   })
   .strict();
 

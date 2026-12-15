@@ -39,10 +39,11 @@ import { sql, type Kysely } from 'kysely';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { addOnInstallsStamp, addOnTablesFor } from '../../apps/add-on-tables.js';
 import { applyOverrides, type CarryRule } from '../../connections/effective-schema.js';
-import { DAY_MS, PERSON_FAILURES_DAY, addressKey, hashAddress, plausibleAddress, subjectOf } from '../../public-api/claim-code.js';
+import { DAY_MS, PERSON_FAILURES_DAY, addressKey, hashAddress, normaliseAddress, plausibleAddress, subjectOf } from '../../public-api/claim-code.js';
 import { linkSubject } from '../../public-api/sign-in-link.js';
 import { PersonRaced, PersonRefused, PersonTableUnusable, personLocks, resolvePerson } from '../../crud/person.js';
 import { withNamedLocks } from '../../crud/capacity/locks.js';
+import { staffPersonFill, staffPersonRuleOf } from '../../crud/staff-person.js';
 import { generateCode, isUniqueViolation } from '../../crud/decided-columns.js';
 import { auditExempt, audited } from '../../audit/coverage.js';
 import { parseDefinition } from '../../public-api/endpoint.js';
@@ -2564,6 +2565,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               // Each new row is held to the caller's create limit, as a row made on its own is.
               await assertCreatable(request, ctx.connectionId, ctx.table, values);
               await judgeWrite(ctx, ctx.table.id, values, null);
+              await makeStaffPerson(request, ctx, values, context, undefined);
               let told: PostingAnswer[] | undefined;
               const inserted = await writes.create({
                 target: ctx.target,
@@ -3153,6 +3155,55 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /*
+     * A ROW STAFF MAKE FOR SOMEBODY NEW (`publicAccess[].identity.staff`): a
+     * walk-in typed in on the dashboard's own form, with an address and no
+     * person picked. When nobody has that address, a person is made with it,
+     * through the same find-or-make as above, and the row is linked to them.
+     * An address somebody already has links nobody, as above: a typo must
+     * never hand a stranger's account the row, so the desk picks a known
+     * person itself. Asked only of a caller who may read and add people.
+     */
+    async function makeStaffPerson(request: FastifyRequest, ctx: DataContext, values: Row, context: WriteContext, repeated: string | undefined): Promise<void> {
+      const rule = await staffPersonRuleOf(meta, ctx.view, ctx.table.id);
+      if (rule === null || repeated === rule.email || repeated === rule.link) return;
+      const linked = values[rule.link];
+      if (linked !== null && linked !== undefined && linked !== '') return;
+      const typed = values[rule.email];
+      if (!plausibleAddress(typed)) return;
+      const people = rule.people;
+      const may = (action: string) => request.can(`table:${ctx.connectionId}:${people.id}:${action}`);
+      if (!(await may('read')) || !(await may('create'))) return;
+      // Somebody has it, or something like it: nobody is linked.
+      const onFile = await ctx.db
+        .selectFrom(people.id as never)
+        .select(sql.ref(rule.address).as('address'))
+        .where(sql`lower(trim(${sql.ref(rule.address)}))`, '=', normaliseAddress(typed) as never)
+        .limit(1)
+        .executeTakeFirst();
+      if (onFile !== undefined) return;
+      const peopleCtx = await contextFor(request, 'create', people.id);
+      const fill = staffPersonFill(rule, values);
+      await assertCreatable(request, peopleCtx.connectionId, peopleCtx.table, { ...fill, [rule.address]: typed });
+      const rights = privilegesOf(await manager.tablePrivilegesById(ctx.connectionId), people.id);
+      let person;
+      try {
+        person = await withNamedLocks(peopleCtx.target, personLocks(peopleCtx.target, people.id, typed), (tdb) =>
+          resolvePerson({ writes, identity: { ...peopleCtx.target, db: tdb, rights }, email: rule.address, address: typed, fill, context }),
+        );
+      } catch (error) {
+        // Refused, or made by another writer a moment ago: the row is saved as it was sent, with nobody linked.
+        if (error instanceof PersonRefused || error instanceof PersonTableUnusable || error instanceof PersonRaced) return;
+        throw mapDbError(error, people);
+      }
+      // Found after all (another writer made them first): a known person is the desk's to pick.
+      if (person.made === null) return;
+      const pk = Object.fromEntries(people.primaryKey.map((c) => [c, person.made![c]]));
+      await afterMutation(request, peopleCtx, 'create', recordRef(peopleCtx, pk), null, person.made);
+      values[rule.link] = person.link;
+      await judgeWrite(ctx, ctx.table.id, { [rule.link]: person.link }, null);
+    }
+
     // --- a person's code lock -----------------------------------------------------
 
     /**
@@ -3622,6 +3673,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         answersRow.add(request);
         // The screen showed the opt-out line (a signed-in staff member's word only): the row's mark is stamped.
         const context = { ...withOccurredAt(requestWriteContext(request, 'dashboard'), request.body.occurredAt), ...(await optOutContext(meta, request, ctx, request.body.optOut, values)) };
+        await makeStaffPerson(request, ctx, values, context, request.body.repeat?.column);
         const links = await requestedLinks(request, ctx, context, request.body.links);
         const children = await requestedChildren(request, ctx, context, sentChildren, true, values);
         const repeat = request.body.repeat;

@@ -50,6 +50,13 @@ What happens on the create:
 An address that is not one is refused `400` `PUBLIC_WRITE_REFUSED`, with `params.column` naming
 the column and `params.reason` `format`.
 
+**Staff too (`"staff": true`).** A walk-in typed in on the dashboard's own form has no person
+picked. With `"identity": { …, "staff": true }`, such a row with an address that nobody has makes
+a new person, filled the same way, and is linked to them, so their review e-mail and their own
+rows reach it as a guest's would. An address already on file, in any case, links nobody: a typo
+must never hand a stranger's account the row, so the desk picks a known person itself. The new
+person is made before the row; a row then refused keeps that person. Needs Adminium 0.4.0-rc.10.
+
 ### What the manifest needs
 
 The validator refuses a find-by-address entry unless all of these hold. Each rule closes a way to

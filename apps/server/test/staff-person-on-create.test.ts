@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A ROW STAFF MAKE FOR SOMEBODY NEW, on every engine: an app entry whose
+ * identity says `staff` lets the dashboard's own create of its table make the
+ * person a walk-in is, from the address typed, and link the row to them.
+ *
+ *  - a new address: a person is made with it and the details the entry fills
+ *    a new person with, and the row is linked to them;
+ *  - an address on file, in any case: nobody is linked and nobody made (a
+ *    typo must never hand a stranger's account the row: the desk picks);
+ *  - a row that names its person already, or holds no address: left alone;
+ *  - a caller who may not read people: nobody is made;
+ *  - a table whose entry does not say `staff`: nobody is made.
+ */
+import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { createPublicViews } from '../src/public-api/runtime.js';
+import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
+import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { shopManifest } from './person-fixture.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.10' }));
+
+/** The shop, its order entry saying staff too, and its people word; order items keep a typed address no entry finds by. */
+function staffShop(): Record<string, unknown> {
+  const manifest = shopManifest({
+    entries: (entries) =>
+      entries.map((entry) => (entry['table'] === 'orders' && isDoc(entry['identity']) ? { ...entry, identity: { ...entry['identity'], staff: true } } : entry)),
+  });
+  (manifest['compatibility'] as Record<string, unknown>)['minAdminiumVersion'] = '0.4.0-rc.10';
+  manifest['people'] = [{ table: 'customers', kind: 'people', email: 'email', name: 'name' }];
+  (manifest['outbox'] as Record<string, unknown>)['classes'] = { 'order-placed': 'service' };
+  return manifest;
+}
+
+const isDoc = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+describe.each(LEGS)('a row staff make finds its new person — %s', (dialect, available) => {
+  let h: InvoicingHarness & { reply: Record<string, unknown> };
+  let served: Served;
+  let admin: string;
+  let blind: string;
+  let orders: string;
+  let customers: string;
+
+  const create = (cookie: string, table: string, values: Record<string, unknown>) =>
+    served.composed.app.inject({ method: 'POST', url: `/api/v1/data/${h.connectionId}/${encodeURIComponent(table)}`, headers: { cookie }, payload: { values } });
+  const people = () => h.rows(`select id, email, name from ${h.real('customers')} order by id`);
+  const orderRow = async (id: unknown) => (await h.rows(`select customer_id from ${h.real('orders')} where id = ${String(id)}`))[0]!;
+  const idOf = (res: { json: () => unknown }) => (res.json() as { data: { id: unknown } }).data.id;
+
+  beforeAll(async () => {
+    if (!available) return;
+    h = await installInvoicing(dialect, staffShop());
+    const made = h.reply['publicAccess'] as { keyId: string };
+    await h.rows(`insert into ${h.real('customers')} (email, name) values ('lena@example.com', 'Lena')`);
+    served = await servePublic(h, made.keyId);
+    const hash = await adminPasswordHash();
+    const roles = rolesRepo(h.meta);
+    const user = async (email: string, slug: string) => {
+      const made = await usersRepo(h.meta).create({ email, name: email.split('@')[0]!, passwordHash: hash });
+      await roles.assignToUser(made.id, (await roles.findBySlug(slug))!.id);
+      const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: ADMIN_PASSWORD } });
+      return sessionCookie(login.headers['set-cookie']);
+    };
+    admin = await user('desk@studio.dev', 'super-admin');
+    const view = (await createPublicViews(h.meta).viewFor(h.connectionId))!;
+    orders = view.model.tables.find((t) => t.name === h.real('orders'))!.id;
+    customers = view.model.tables.find((t) => t.name === h.real('customers'))!.id;
+    // Makes orders, and reads no people.
+    const ordersOnly = await roles.create({ slug: 'orders-only', name: 'Orders only' });
+    await permissionsRepo(h.meta).grant(ordersOnly.id, 'table', `${h.connectionId}/${orders}`, { read: true, create: true, update: false, delete: false, export: false, import: false } as never);
+    blind = await user('blind@studio.dev', 'orders-only');
+  }, 180_000);
+  afterAll(async () => {
+    if (!available) return;
+    await served?.close();
+    await h?.close();
+  });
+
+  it.skipIf(!available)('makes the walk-in a person from the address typed, filled as a guest\'s would be, and links the row', async () => {
+    const before = await people();
+    const res = await create(admin, orders, { email: 'Walk.In@Example.com', name: 'Walk-in Wes' });
+    expect(res.statusCode, res.body).toBe(201);
+    const after = await people();
+    expect(after).toHaveLength(before.length + 1);
+    const made = after.at(-1)!;
+    expect(made).toMatchObject({ email: 'walk.in@example.com', name: 'Walk-in Wes' });
+    expect(String((await orderRow(idOf(res)))['customer_id'])).toBe(String(made['id']));
+    // The next row for the same address finds them on file: linked by nobody but the desk.
+    const again = await create(admin, orders, { email: 'walk.in@example.com', name: 'Wes' });
+    expect(again.statusCode, again.body).toBe(201);
+    expect((await orderRow(idOf(again)))['customer_id']).toBeNull();
+    expect(await people()).toHaveLength(after.length);
+  });
+
+  it.skipIf(!available)('links nobody, and makes nobody, for an address on file in any case', async () => {
+    const before = await people();
+    const res = await create(admin, orders, { email: ' LENA@example.com ', name: 'Lena?' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect((await orderRow(idOf(res)))['customer_id']).toBeNull();
+    expect(await people()).toEqual(before);
+  });
+
+  it.skipIf(!available)('leaves a row that names its person already alone', async () => {
+    const before = await people();
+    const res = await create(admin, orders, { email: 'someone.else@example.com', name: 'For Lena', customer_id: 1 });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(String((await orderRow(idOf(res)))['customer_id'])).toBe('1');
+    expect(await people()).toEqual(before);
+  });
+
+  it.skipIf(!available)('makes nobody for a caller who may not read people', async () => {
+    const before = await people();
+    const res = await create(blind, orders, { email: 'blind.typed@example.com', name: 'Typed blind' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect((await orderRow(idOf(res)))['customer_id']).toBeNull();
+    expect(await people()).toEqual(before);
+  });
+
+  it.skipIf(!available)('makes nobody from a table whose entry does not say staff', async () => {
+    const before = await people();
+    const res = await create(admin, customers, { email: 'direct@example.com', name: 'Direct' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await people()).toHaveLength(before.length + 1);
+  });
+});

@@ -56,7 +56,7 @@
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
 | `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
 | `references/guides/identity-and-own-links--overview.md` | Guests, their details and their own links | 1192 |
-| `references/guides/identity-and-own-links--a-person-found-by-address.md` | A person found by address | 5924 |
+| `references/guides/identity-and-own-links--a-person-found-by-address.md` | A person found by address | 6502 |
 | `references/guides/identity-and-own-links--a-row-s-own-link.md` | A row's own link | 4207 |
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 2225 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
