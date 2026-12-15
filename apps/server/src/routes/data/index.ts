@@ -486,6 +486,26 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
+    /*
+     * The people a walk-in's save made ({@link makeStaffPerson}), held
+     * unannounced until the save is answered. A saved row's person is
+     * announced then; a refused save takes its person back, so the desk's
+     * second try (the time put right) finds nobody on file by that address
+     * and links the person it makes again.
+     */
+    app.addHook('onResponse', async (request, reply) => {
+      const made = madeFor.get(request);
+      if (made === undefined) return;
+      madeFor.delete(request);
+      for (const one of made) {
+        try {
+          if (reply.statusCode < 400) await announceStaffPerson(request, one);
+          else await takeBackStaffPerson(request, one);
+        } catch (error) {
+          request.log.warn({ err: error }, 'staff person: a walk-in\'s person could not be settled');
+        }
+      }
+    });
     /** The outbox links that let go of a table's rows as they are removed: a message never stops its row from going (`outbox/release.ts`). */
     const releasedFor = async (connectionId: string, tableId: string): Promise<readonly ReleasedLink[]> =>
       app.hasDecorator('outbox') ? ((await app.outbox.releasing?.(connectionId, tableId)) ?? []) : [];
@@ -538,6 +558,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * row is no longer theirs to read.
      */
     const limitedOf = new WeakMap<FastifyRequest, DataContext>();
+    /** A person made by a walk-in's save on the dashboard, and where they were made. */
+    interface MadeStaffPerson {
+      ctx: DataContext;
+      pk: Row;
+      row: Row;
+    }
+    const madeFor = new WeakMap<FastifyRequest, MadeStaffPerson[]>();
     app.addHook('onError', async (request, _reply, error) => {
       if (!limitedOf.has(request) || !(error instanceof AppError) || error.code !== 'FK_VIOLATION') return;
       Object.defineProperty(error, 'details', { value: { constraint: null, detail: null }, configurable: true });
@@ -2559,13 +2586,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               results.push({ index, ok: false, error: { code: 'NOT_RUN' } });
               continue;
             }
+            let madePerson: MadeStaffPerson | null = null;
             try {
               const values = allowlistValues(ctx, sent);
               await assertFileColumns(ctx, values);
               // Each new row is held to the caller's create limit, as a row made on its own is.
               await assertCreatable(request, ctx.connectionId, ctx.table, values);
               await judgeWrite(ctx, ctx.table.id, values, null);
-              await makeStaffPerson(request, ctx, values, context, undefined);
+              madePerson = await makeStaffPerson(request, ctx, values, context, undefined);
               let told: PostingAnswer[] | undefined;
               const inserted = await writes.create({
                 target: ctx.target,
@@ -2585,6 +2613,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               const once = onceFor(ctx.connectionId, request.user?.id ?? null, [{ table: ctx.table, row: inserted }]);
               results.push({ index, id: key, ok: true, data: await toldRow(ctx, staffRow(ctx.dialect, inserted, ctx.readTable, ctx.unmasked)), ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }) });
             } catch (error) {
+              // A refused row takes back the person its walk-in made: a second try links the one it makes.
+              if (madePerson !== null) await takeBackStaffPerson(request, madePerson);
               results.push({ index, ok: false, error: await refusedAs(error) });
             }
           }
@@ -3164,16 +3194,16 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * never hand a stranger's account the row, so the desk picks a known
      * person itself. Asked only of a caller who may read and add people.
      */
-    async function makeStaffPerson(request: FastifyRequest, ctx: DataContext, values: Row, context: WriteContext, repeated: string | undefined): Promise<void> {
+    async function makeStaffPerson(request: FastifyRequest, ctx: DataContext, values: Row, context: WriteContext, repeated: string | undefined): Promise<MadeStaffPerson | null> {
       const rule = await staffPersonRuleOf(meta, ctx.view, ctx.table.id);
-      if (rule === null || repeated === rule.email || repeated === rule.link) return;
+      if (rule === null || repeated === rule.email || repeated === rule.link) return null;
       const linked = values[rule.link];
-      if (linked !== null && linked !== undefined && linked !== '') return;
+      if (linked !== null && linked !== undefined && linked !== '') return null;
       const typed = values[rule.email];
-      if (!plausibleAddress(typed)) return;
+      if (!plausibleAddress(typed)) return null;
       const people = rule.people;
       const may = (action: string) => request.can(`table:${ctx.connectionId}:${people.id}:${action}`);
-      if (!(await may('read')) || !(await may('create'))) return;
+      if (!(await may('read')) || !(await may('create'))) return null;
       // Somebody has it, or something like it: nobody is linked.
       const onFile = await ctx.db
         .selectFrom(people.id as never)
@@ -3181,7 +3211,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         .where(sql`lower(trim(${sql.ref(rule.address)}))`, '=', normaliseAddress(typed) as never)
         .limit(1)
         .executeTakeFirst();
-      if (onFile !== undefined) return;
+      if (onFile !== undefined) return null;
       // The people table's context is a side errand: the request's reply and refusals stay the row's own.
       const ownLimited = limitedOf.get(request);
       const ownReaders = readersOf.get(request);
@@ -3200,15 +3230,38 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         );
       } catch (error) {
         // Refused, or made by another writer a moment ago: the row is saved as it was sent, with nobody linked.
-        if (error instanceof PersonRefused || error instanceof PersonTableUnusable || error instanceof PersonRaced) return;
+        if (error instanceof PersonRefused || error instanceof PersonTableUnusable || error instanceof PersonRaced) return null;
         throw mapDbError(error, people);
       }
       // Found after all (another writer made them first): a known person is the desk's to pick.
-      if (person.made === null) return;
+      if (person.made === null) return null;
       const pk = Object.fromEntries(people.primaryKey.map((c) => [c, person.made![c]]));
-      await afterMutation(request, peopleCtx, 'create', recordRef(peopleCtx, pk), null, person.made);
+      // Announced once the row is saved, or taken back if it is refused (the hook above).
+      const made: MadeStaffPerson = { ctx: peopleCtx, pk, row: person.made };
+      madeFor.set(request, [...(madeFor.get(request) ?? []), made]);
       values[rule.link] = person.link;
       await judgeWrite(ctx, ctx.table.id, { [rule.link]: person.link }, null);
+      return made;
+    }
+
+    /** A walk-in's person whose row was saved: announced as any row made on the dashboard. */
+    async function announceStaffPerson(request: FastifyRequest, made: MadeStaffPerson): Promise<void> {
+      await afterMutation(request, made.ctx, 'create', recordRef(made.ctx, made.pk), null, made.row);
+    }
+
+    /**
+     * A walk-in's person whose row was refused: removed again, never having
+     * been announced. One somebody linked in the moment between (a guest's
+     * booking by the same address) is kept, and announced as made.
+     */
+    async function takeBackStaffPerson(request: FastifyRequest, made: MadeStaffPerson): Promise<void> {
+      const held = madeFor.get(request);
+      if (held !== undefined) madeFor.set(request, held.filter((one) => one !== made));
+      try {
+        await deleteRows(made.ctx.db, made.ctx.table, made.pk);
+      } catch {
+        await announceStaffPerson(request, made);
+      }
     }
 
     // --- a person's code lock -----------------------------------------------------
