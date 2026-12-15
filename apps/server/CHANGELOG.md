@@ -1,5 +1,26 @@
 # @adminium/server
 
+## 0.4.0-rc.10
+
+### Patch Changes
+
+- 3bd98d3: A review can now carry its person's own say. Where the review word's `publish` asks the person (`mayPublish`, `showAs`), a page may send `mayShow` and `showName` with the review, through the row's own review and through a mail's review link. That say decides whether the review may be published and whether it shows the person's name, whatever the row said before. It is written to the columns those paths end at, in the same transaction as the take. Publishing now re-reads the person's yes on the row, so a review is not published if it was taken before the page asked, or if its person took the yes back. A page that sends neither works as before: the row decides.
+- 1851f7c: A row staff make for somebody new can now make its person. An app entry that finds its person by address (`publicAccess[].identity`) may add `"staff": true`. A row staff then make on the dashboard's own form, with the person's link empty and an address nobody has, makes a new person with that address and the `fill` columns, and is linked to them, as a guest's would be. A walk-in booked at the desk is then asked for a review like a guest. An address already on file, in any case, links nobody, so a typo never hands a stranger's account the row. The word needs Adminium 0.4.0-rc.10.
+- Updated dependencies [1851f7c]
+  - @adminium/manifest@0.4.0-rc.10
+  - @adminium/legal-kit@0.4.0-rc.10
+  - @adminium/adapter-mysql@0.4.0-rc.10
+  - @adminium/adapter-postgres@0.4.0-rc.10
+  - @adminium/adapter-sqlite@0.4.0-rc.10
+  - @adminium/add-on-contracts@0.4.0-rc.10
+  - @adminium/engine@0.4.0-rc.10
+  - @adminium/i18n@0.4.0-rc.10
+  - @adminium/llm@0.4.0-rc.10
+  - @adminium/meta@0.4.0-rc.10
+  - @adminium/schema-import@0.4.0-rc.10
+  - @adminium/site@0.4.0-rc.10
+  - @adminium/skin-kit@0.4.0-rc.10
+
 ## 0.4.0-rc.9
 
 ### Patch Changes

@@ -1,5 +1,9 @@
 # @adminium/site
 
+## 0.4.0-rc.10
+
+No changes in this release.
+
 ## 0.4.0-rc.9
 
 No changes in this release.
