@@ -67,6 +67,16 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.9',
+    date: '2026-12-15',
+    title: 'A front desk sees why a review waits',
+    summary:
+      'Staff who open only their app\u2019s own screens can now read why each review waits on its Reviews screen.',
+    changes: [
+      { tag: 'Fixed', text: 'A screens-only account, such as a front desk, may read a review\u2019s holds and reach Delete on its app\u2019s connection, instead of being sent to the app with \u201cThis account opens its app\u2019s own screens\u201d. Delete still needs the Super Admin\u2019s or the Admin\u2019s grant.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.8',
     date: '2026-12-14',
     title: 'Holding and deleting reviews from an app',

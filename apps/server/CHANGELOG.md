@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.0-rc.9
+
+### Patch Changes
+
+- 429b6bf: A screens-only account (a front desk that opens only its app's staff screens) may now call a review's holds (`GET /reviews/:connectionId/:table/holds`) and Delete (`POST /reviews/:connectionId/:table/:id/delete`) on a connection of its apps, so an app's Reviews screen shows why each review waits instead of a `403 APP_SCREENS_ONLY`. Each route still asks the reviews table's read and row limits, and Delete still asks `reviews.delete`.
+- @adminium/adapter-mysql@0.4.0-rc.9
+  - @adminium/adapter-postgres@0.4.0-rc.9
+  - @adminium/adapter-sqlite@0.4.0-rc.9
+  - @adminium/add-on-contracts@0.4.0-rc.9
+  - @adminium/engine@0.4.0-rc.9
+  - @adminium/i18n@0.4.0-rc.9
+  - @adminium/legal-kit@0.4.0-rc.9
+  - @adminium/llm@0.4.0-rc.9
+  - @adminium/manifest@0.4.0-rc.9
+  - @adminium/meta@0.4.0-rc.9
+  - @adminium/schema-import@0.4.0-rc.9
+  - @adminium/site@0.4.0-rc.9
+  - @adminium/skin-kit@0.4.0-rc.9
+
 ## 0.4.0-rc.8
 
 ### Patch Changes

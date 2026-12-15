@@ -1,5 +1,9 @@
 # @adminium/i18n
 
+## 0.4.0-rc.9
+
+No changes in this release.
+
 ## 0.4.0-rc.8
 
 No changes in this release.
