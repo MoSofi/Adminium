@@ -26,11 +26,13 @@ import { yesNo } from '../automations/yes-no.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { fetchByPk, parseRecordId } from '../crud/records.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { ForbiddenError } from '../errors.js';
 import { negotiateLocale } from '../plugins/surfaces.js';
 import type { OwnContact } from './filter.js';
 import { reviewWordsOf } from './host.js';
+import { followPath } from './path.js';
 import { reviewTableKind } from './tables.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -100,8 +102,11 @@ const PRIVATE_SAYS: Readonly<Record<NonNullable<ReviewHold['private']>, string>>
 
 /**
  * Whether a review may be published now, by anyone: refused (thrown) while
- * the app's site shows no reviews, and for a review taken private. A review
- * of an app whose word has no `publish` is published as before.
+ * the app's site shows no reviews, for a review taken private, and, where the
+ * word asks the person (`mayPublish`), unless the row reviewed holds their
+ * yes now: a review kept before its take was asked, or whose person took the
+ * yes back, is not published. A review of an app whose word has no `publish`
+ * is published as before.
  */
 export async function assertPublishable(meta: MetaDb, view: SnapshotView, db: Db, review: Row): Promise<void> {
   const app = String(review['app'] ?? '');
@@ -113,6 +118,17 @@ export async function assertPublishable(meta: MetaDb, view: SnapshotView, db: Db
   if (word?.word.publish === undefined) return;
   const settings = await publishSettingsOf(db, word.table, word.word.publish);
   if (!settings.siteOn) throw new ForbiddenError('The site shows no reviews right now, so none can be published. Switch "Show reviews on our site" on first.', 'TABLE_FORBIDDEN', { reason: 'reviews-not-shown' });
+  if (word.word.publish.mayPublish !== undefined && !(await personSaidYes(view, db, word.table(subjectTable), subjectKey, word.word.publish.mayPublish))) {
+    throw new ForbiddenError(PRIVATE_SAYS['not-allowed'], 'TABLE_FORBIDDEN', { reason: 'review-private', private: 'not-allowed' });
+  }
+}
+
+/** Whether the row reviewed holds its person's yes along the word's `mayPublish` path now; a row that is gone holds none. */
+async function personSaidYes(view: SnapshotView, db: Db, table: ResolvedTable | null, subjectKey: string, path: readonly string[]): Promise<boolean> {
+  if (table === null || table.primaryKey.length !== 1) return false;
+  const row = (await fetchByPk(db, table, parseRecordId(table, subjectKey))) ?? null;
+  if (row === null) return false;
+  return yesNo((await followPath(db, view, table, row, path, 'column'))?.value) === true;
 }
 
 /** An app's review word by the ref of its reviewed table. */

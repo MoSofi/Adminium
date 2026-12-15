@@ -263468,6 +263468,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "mayShow": {
+                    "type": "boolean"
+                  },
+                  "showName": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -264120,6 +264126,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "mayShow": {
+                    "type": "boolean"
+                  },
+                  "showName": {
+                    "type": "boolean"
                   },
                   "token": {
                     "type": "string",

@@ -12,6 +12,9 @@
  *    good, even after the site shows reviews again;
  *  - a person who did not say their review may be shown, or who chose no
  *    name: private, or shown with no name; a name without spaces is cut;
+ *  - the person's own say sent with the review decides, whatever the row
+ *    said, and is written where the word's paths end; Publish reads it there,
+ *    so a review whose person's yes is gone (or never came) is not published;
  *  - the business's own address passes the refusal;
  *  - a review is deleted by an Admin or the Super Admin alone, with a reason:
  *    out of the totals, a word-free audit entry, its older entries scrubbed,
@@ -86,8 +89,10 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
   const yes = dialect === 'postgres' ? 'true' : '1';
   const no = dialect === 'postgres' ? 'false' : '0';
   const LINES = 'shop_order_lines_verified_2';
-  const tokens = { priya: 'AAAABBBBCCCCDDDD', wang: 'EEEEFFFFGGGGHHHH', silent: 'JJJJKKKKMMMMNNNN', nameless: 'PPPPQQQQRRRRSSSS' };
-  const sessions: Record<keyof typeof tokens, string> = { priya: '', wang: '', silent: '', nameless: '' };
+  const tokens = { priya: 'AAAABBBBCCCCDDDD', wang: 'EEEEFFFFGGGGHHHH', silent: 'JJJJKKKKMMMMNNNN', nameless: 'PPPPQQQQRRRRSSSS', asked: 'TTTTUUUUVVVVWWWW', declines: 'XXXXYYYYZZZZAAAA' };
+  const sessions: Record<keyof typeof tokens, string> = { priya: '', wang: '', silent: '', nameless: '', asked: '', declines: '' };
+  const orderSays = async (order: number) => (await h.rows(`SELECT may_show, show_as FROM shop_orders WHERE id = ${String(order)}`))[0]!;
+  const truth = (value: unknown) => value === true || value === 1 || value === '1' || value === 't';
 
   const review = (line: number, session: string, payload: Record<string, unknown> = { stars: 4, body: 'Kept me dry for three days on the ridge.' }) =>
     link.composed.app.inject({ method: 'POST', url: `/api/v1/public/records/${LINES}/${String(line)}/review`, remoteAddress: fresh(), headers: { ...link.headers(session), 'accept-language': 'en-US' }, payload });
@@ -114,10 +119,10 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
     await h.rows(`INSERT INTO shop_customers (id, first_name, last_name, email) VALUES (1, 'Dr. Priya', 'Rao', 'priya@example.com'), (2, '小明', '王', 'wang@example.com'), (3, 'Ben', 'Cole', 'ben@example.com')`);
     await h.rows(`INSERT INTO shop_products (id, name) VALUES (1, 'Ridge Shell'), (2, 'Trail Fleece')`);
     await h.rows(
-      `INSERT INTO shop_orders (id, customer_id, status, link_token, customer_proved, may_show, show_as) VALUES (1, 1, 'shipped', '${tokens.priya}', ${yes}, ${yes}, 'name'), (2, 2, 'shipped', '${tokens.wang}', ${yes}, ${yes}, 'name'), (3, 3, 'shipped', '${tokens.silent}', ${yes}, ${no}, 'name'), (4, 3, 'shipped', '${tokens.nameless}', ${yes}, ${yes}, 'anonymous')`,
+      `INSERT INTO shop_orders (id, customer_id, status, link_token, customer_proved, may_show, show_as) VALUES (1, 1, 'shipped', '${tokens.priya}', ${yes}, ${yes}, 'name'), (2, 2, 'shipped', '${tokens.wang}', ${yes}, ${yes}, 'name'), (3, 3, 'shipped', '${tokens.silent}', ${yes}, ${no}, 'name'), (4, 3, 'shipped', '${tokens.nameless}', ${yes}, ${yes}, 'anonymous'), (5, 3, 'shipped', '${tokens.asked}', ${yes}, NULL, 'anonymous'), (6, 3, 'shipped', '${tokens.declines}', ${yes}, ${yes}, 'name')`,
     );
     await h.rows(
-      `INSERT INTO shop_order_lines (id, order_id, product_id, product_name) VALUES (1, 1, 1, 'Ridge Shell'), (2, 1, 2, 'Trail Fleece'), (3, 1, 1, 'Ridge Shell'), (4, 1, 2, 'Trail Fleece'), (5, 1, 1, 'Ridge Shell'), (6, 1, 2, 'Trail Fleece'), (7, 2, 1, 'Ridge Shell'), (8, 3, 1, 'Ridge Shell'), (9, 4, 1, 'Ridge Shell')`,
+      `INSERT INTO shop_order_lines (id, order_id, product_id, product_name) VALUES (1, 1, 1, 'Ridge Shell'), (2, 1, 2, 'Trail Fleece'), (3, 1, 1, 'Ridge Shell'), (4, 1, 2, 'Trail Fleece'), (5, 1, 1, 'Ridge Shell'), (6, 1, 2, 'Trail Fleece'), (7, 2, 1, 'Ridge Shell'), (8, 3, 1, 'Ridge Shell'), (9, 4, 1, 'Ridge Shell'), (10, 5, 1, 'Ridge Shell'), (11, 5, 2, 'Trail Fleece'), (12, 6, 1, 'Ridge Shell')`,
     );
     await settingsRepo(h.meta).set('system.publicOrigin', 'https://ridge-shop.dk');
     const linkKey = (await publicKeysRepo(h.meta).listManagedBy('shop')).find((key) => key.purpose === 'link' && key.revokedAt === null);
@@ -309,5 +314,50 @@ describe.each(LEGS)('how a review goes out — %s', (dialect, available) => {
       expect(refused.statusCode, refused.body).toBe(404);
     }
     expect(await reviewRow(2)).toBeDefined();
+  });
+
+  it.skipIf(!available)('takes the person\'s own yes and name with the review, over what the row said, and keeps them on the row', async () => {
+    await settings('open', true);
+    const taken = await review(10, sessions.asked, { stars: 5, body: 'Warm and light, wore it all winter.', mayShow: true, showName: true });
+    expect(taken.statusCode, taken.body).toBe(201);
+    expect(taken.json()).toMatchObject({ data: { state: 'published' } });
+    expect((await reviewRow(10))!).toMatchObject({ state: 'published', shown_name: 'Ben C.' });
+    expect(await reviewModerationRepo(h.meta).holdOf(name(10))).toMatchObject({ private: null });
+    const says = await orderSays(5);
+    expect(truth(says['may_show'])).toBe(true);
+    expect(says['show_as']).toBe('name');
+  });
+
+  it.skipIf(!available)('keeps a review private for good on the person\'s own no, though the row said yes, and shows no name', async () => {
+    const taken = await review(12, sessions.declines, { stars: 4, body: 'Good fit, the hood is a bit small.', mayShow: false, showName: true });
+    expect(taken.statusCode, taken.body).toBe(201);
+    expect(taken.json()).toMatchObject({ data: { state: 'waiting' } });
+    expect((await reviewRow(12))!['shown_name']).toBe('');
+    expect(await reviewModerationRepo(h.meta).holdOf(name(12))).toMatchObject({ private: 'not-allowed' });
+    expect(truth((await orderSays(6))['may_show'])).toBe(false);
+    expect((await patch(superAdmin, (await reviewRow(12))!['id'], { state: 'published' })).statusCode).toBe(403);
+  });
+
+  it.skipIf(!available)('refuses Publish once the person\'s yes is gone from the row, and for a review kept before it was asked', async () => {
+    await settings('check', true);
+    const taken = await review(11, sessions.asked, { stars: 4, body: 'Soft and warm, sleeves run long.' });
+    expect(taken.statusCode, taken.body).toBe(201);
+    expect(taken.json()).toMatchObject({ data: { state: 'waiting' } });
+    const id = (await reviewRow(11))!['id'];
+    // Taken with the yes, so nothing kept beside it says private: Publish reads the row's yes now.
+    expect(await reviewModerationRepo(h.meta).holdOf(name(11))).toMatchObject({ private: null });
+    await h.rows(`UPDATE shop_orders SET may_show = ${no} WHERE id = 5`);
+    const refused = await patch(superAdmin, id, { state: 'published' });
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect((await reviewRow(11))!['state']).toBe('waiting');
+    // A review kept before its take asked (no hold at all), on a row with no yes: refused the same.
+    await h.rows(`UPDATE shop_orders SET may_show = NULL WHERE id = 5`);
+    await reviewModerationRepo(h.meta).dropHold(name(11));
+    expect((await patch(superAdmin, id, { state: 'published' })).statusCode).toBe(403);
+    // The yes back on the row: it may be published.
+    await h.rows(`UPDATE shop_orders SET may_show = ${yes} WHERE id = 5`);
+    const published = await patch(superAdmin, id, { state: 'published' });
+    expect(published.statusCode, published.body).toBe(200);
+    await settings('open', true);
   });
 });

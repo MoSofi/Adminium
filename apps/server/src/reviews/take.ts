@@ -23,7 +23,10 @@
  *     (`reviews/publish.ts`); the review is inserted, published or waiting;
  *     the unique set (app, row) refuses a second one as DONE; a published one
  *     is added to the totals; why it waits is kept beside it (codes only);
- *  6. the row is stamped while its stamp is empty; none stamped is DONE.
+ *  6. the row is stamped while its stamp is empty; none stamped is DONE. The
+ *     person's own say sent with the review ("you may show my review", and
+ *     with their name) is written where the word's paths end, in the same
+ *     write: what is published later reads it there.
  * Two sends at once: one inserts and stamps, the other meets the unique set
  * or the stamp, and is DONE. Nothing a refusal read is kept.
  */
@@ -41,16 +44,25 @@ import { withNamedLocks } from '../crud/capacity/locks.js';
 import { relatedTarget } from '../automations/related.js';
 import { yesNo } from '../automations/yes-no.js';
 import { copyKey, filterReview } from './filter.js';
+import { followPath } from './path.js';
 import { decidePublish, NO_PUBLISH, publishSettingsOf, type TakeModeration } from './publish.js';
 import { applyTotals, keyOf, shownNameOf, shownNameOfFull } from './tables.js';
 
+export { followPath } from './path.js';
+
 type Db = Kysely<SourceDatabase>;
 
-/** What the customer sent, already judged: whole stars 1–5, and words in the review text rule. */
+/**
+ * What the customer sent, already judged: whole stars 1–5, and words in the review text rule. Where the word asks the
+ * person themselves (`publish.mayPublish`, `publish.showAs`), their own say on the review page: whether it may be
+ * shown, and whether with their name. Absent, the row says, as before a page could send it.
+ */
 export interface ReviewSent {
   stars: number;
   title: string | null;
   body: string | null;
+  mayShow?: boolean | undefined;
+  showName?: boolean | undefined;
 }
 
 export type TakeOutcome =
@@ -64,23 +76,6 @@ class Stop extends Error {
   constructor(readonly outcome: Exclude<TakeOutcome, { kind: 'taken' }>) {
     super(outcome.kind);
   }
-}
-
-/** One value along a path: links followed row by row (plain reads), then the last column. With `ends: 'row'`, the row the links reach. */
-export async function followPath(db: Db, view: SnapshotView, from: ResolvedTable, row: Row, path: readonly string[], ends: 'column' | 'row'): Promise<{ table: ResolvedTable; row: Row; value: unknown } | null> {
-  let table = from;
-  let at: Row = row;
-  const links = ends === 'column' ? path.slice(0, -1) : path;
-  for (const link of links) {
-    const target = relatedTarget(view, table, link);
-    const value = at[link];
-    if (target === null || value === null || value === undefined || value === '') return null;
-    const next = (await fetchByPk(db, target.table, { [target.key]: value })) ?? null;
-    if (next === null) return null;
-    table = target.table;
-    at = next;
-  }
-  return { table, row: at, value: ends === 'column' ? at[path[path.length - 1]!] : undefined };
 }
 
 /** Whether a value is one of a list as a manifest writes it: text by its text, a yes or no by itself, a number by its value. */
@@ -157,8 +152,10 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
         if (forgotten !== null && forgotten !== undefined && forgotten !== '') throw new Stop({ kind: 'refused' });
       }
       const named = 'full' in word.shownName ? shownNameOfFull(person.row[word.shownName.full]) : shownNameOf(person.row[word.shownName.first], word.shownName.last === undefined ? '' : person.row[word.shownName.last]);
+      // The person's own say, sent with the review: it decides, and is kept where the word's paths end.
+      const say = personSays(word, sent);
       // Shown by name only when the person chose it (a patient is "A patient" otherwise): empty is the page's fallback word.
-      const shown = (await showsName(trx, view, table, row, word)) ? named : '';
+      const shown = (say.showName ?? (await showsName(trx, view, table, row, word))) ? named : '';
 
       const at = now.toISOString();
       const column = (name: string) => reviews.columns.get(name);
@@ -206,12 +203,13 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
         const copyKeys = new Set(others.filter((other) => !(textOf(other['person_table']) === values['person_table'] && textOf(other['person_key']) === personKey)).flatMap((other) => copyKey(typeof other['body'] === 'string' ? other['body'] : null) ?? []));
         const reasons = filterReview({ title: sent.title, body: sent.body, shownName: shown, locale: moderation.locale, own: moderation.own, spared: [...moderation.spared, textOf(name?.value), named], othersCopyKeys: copyKeys });
         const settings = word.publish === undefined ? NO_PUBLISH : await publishSettingsOf(trx, moderation.table, word.publish);
-        const may = word.publish?.mayPublish === undefined ? true : yesNo((await followPath(trx, view, table, row, word.publish.mayPublish, 'column'))?.value) === true;
+        const may = word.publish?.mayPublish === undefined ? true : (say.mayShow ?? yesNo((await followPath(trx, view, table, row, word.publish.mayPublish, 'column'))?.value) === true);
         const decision = decidePublish(settings, reasons, may);
         state = decision.state;
         values['state'] = state;
         await moderation.keepHold({ reasons, private: decision.private, mode: settings.mode, held: decision.held });
       }
+      await keepSay(trx, dialect, view, table, row, word, say);
       try {
         await trx.insertInto(reviews.id).values(values as never).execute();
       } catch (error) {
@@ -230,6 +228,48 @@ export async function takeReview(input: TakeInput): Promise<TakeOutcome> {
   } catch (error) {
     if (error instanceof Stop) return error.outcome;
     throw error;
+  }
+}
+
+/** What the person said themselves, for the word's paths that ask them: nothing for a path the word names none of. */
+function personSays(word: Review, sent: ReviewSent): { mayShow: boolean | undefined; showName: boolean | undefined } {
+  const mayShow = word.publish?.mayPublish === undefined ? undefined : sent.mayShow;
+  // A name is shown only on a review that may be shown at all.
+  const showName = word.publish?.showAs === undefined || sent.showName === undefined ? undefined : sent.showName && mayShow !== false;
+  return { mayShow, showName };
+}
+
+/**
+ * The person's say, written where the word's paths end, in the take's own transaction: their "you may show my
+ * review" as given, and their name choice as the first of `showAs.name` when they chose their name. A "no name" leaves
+ * a value that shows none as it is, and empties one that shows a name (where the column takes none).
+ */
+async function keepSay(db: Db, dialect: Dialect, view: SnapshotView, table: ResolvedTable, row: Row, word: Review, say: { mayShow: boolean | undefined; showName: boolean | undefined }): Promise<void> {
+  const publish = word.publish;
+  if (publish === undefined) return;
+  const writes: { path: readonly string[]; value: (current: unknown, nullable: boolean) => unknown }[] = [];
+  if (publish.mayPublish !== undefined && say.mayShow !== undefined) {
+    const value = say.mayShow;
+    writes.push({ path: publish.mayPublish, value: () => value });
+  }
+  if (publish.showAs !== undefined && say.showName !== undefined) {
+    const { name } = publish.showAs;
+    const chose = say.showName;
+    writes.push({ path: publish.showAs.path, value: (current, nullable) => (chose ? name[0] : oneOf(current, name) && nullable ? null : current) });
+  }
+  for (const one of writes) {
+    const reached = one.path.length === 1 ? { table, row } : await followPath(db, view, table, row, one.path.slice(0, -1), 'row');
+    const columnName = one.path[one.path.length - 1]!;
+    const column = reached?.table.columns.get(columnName);
+    if (reached === null || reached === undefined || column === undefined || reached.table.primaryKey.length === 0) continue;
+    const current = reached.row[columnName];
+    const next = one.value(current, column.nullable);
+    if (next === current) continue;
+    // SQLite keeps a yes or no as 1 or 0, and binds no boolean.
+    const bound = next === null ? null : typeof next === 'boolean' && dialect === 'sqlite' ? (next ? 1 : 0) : bindWriteValue(column, next, dialect);
+    let update = db.updateTable(reached.table.id).set({ [columnName]: bound } as never);
+    for (const key of reached.table.primaryKey) update = update.where(db.dynamic.ref(key), '=', reached.row[key] as never);
+    await update.execute();
   }
 }
 

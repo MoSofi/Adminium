@@ -820,9 +820,19 @@ export const rowConfirmTakeReply = z.object({
 /** `POST /public/claim/row-link/renew`: the code of a personal link, ended or not. */
 export const rowLinkRenewBody = z.object({ code: z.string().min(8).max(64).regex(/^[0-9A-Za-z]+$/) }).strict();
 
-/** A customer's review of a row they read (`POST /public/records/:ref/:id/review`): whole stars, and plain words. */
+/**
+ * A customer's review of a row they read (`POST /public/records/:ref/:id/review`): whole stars, and plain words. Where
+ * the app asks the person themselves, their own say: whether it may be shown (`mayShow`), and with their name
+ * (`showName`); an app that asks nothing ignores both.
+ */
 export const publicReviewBody = z
-  .object({ stars: z.number().int().min(1).max(5), title: z.string().max(400).nullable().optional(), body: z.string().max(8_000).nullable().optional() })
+  .object({
+    stars: z.number().int().min(1).max(5),
+    title: z.string().max(400).nullable().optional(),
+    body: z.string().max(8_000).nullable().optional(),
+    mayShow: z.boolean().optional(),
+    showName: z.boolean().optional(),
+  })
   .strict();
 /** Whether a row may be reviewed now, when it was, and the name its review shows (`GET …/review`). */
 export const publicReviewStateReply = z.object({ data: z.object({ open: z.boolean(), reviewedAt: z.string().nullable(), shownName: z.string() }) });

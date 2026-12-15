@@ -57,8 +57,13 @@ Only an app's own table takes the word, and the table has one key column.
 |---|---|
 | `mode` | A choice column of the app's settings with exactly `check`, `hold` and `open`: check each first (every review waits), publish at once and hold flagged ones, or publish at once with no filter. |
 | `site` | The yes/no "Show reviews on our site". While it is off, no review and no total is read through the app's keys (`403 PUBLIC_SWITCHED_OFF`), nobody can publish a review, and a review taken then is marked **taken private** and is never published. |
-| `mayPublish` | Optional: the yes/no along links that the person ticked ("You may show my review"). Without a yes the review stays private for good. |
+| `mayPublish` | Optional: the yes/no along links that the person ticked ("You may show my review"). Without a yes the review stays private for good. Publish reads it again, so a review whose person's yes is gone is not published. |
 | `showAs` | Optional: the value along `path` that shows the person's name, one of `name`. Any other value shows no name: the page draws its own word ("A patient"). |
+
+The page may ask the person on the review page itself and send their say with the review (`mayShow`, `showName`, see below).
+Adminium writes it to the columns `mayPublish` and `showAs` end at, in the same write as the review: the yes as given,
+and the first of `name` when they chose their name. A "no name" empties a value that shows a name, where the column
+takes none. Needs Adminium 0.4.0-rc.10.
 
 A mode applies to reviews taken after it is set. When it changes, nothing already taken moves.
 
@@ -98,6 +103,10 @@ POST /api/v1/public/records/<ref>/<id>/review
 { "stars": 4, "title": "Warm", "body": "Kept me dry for three days." }
 → 201 { "data": { "reviewedAt": "2026-11-20T10:00:00.000Z", "state": "published" } }
 ```
+
+Where the word asks the person (`mayPublish`, `showAs`), the page may add `"mayShow": true` and
+`"showName": false`: their own say, which wins over what the row held. An app that asks nothing
+ignores both. A mail's review link (`POST /api/v1/public/review-link/take`) takes them the same way.
 
 The browser sends whole stars from 1 to 5, and optional words: a title of up to 80 characters and a
 review of up to 2,000. The words may hold digits, line breaks and ordinary punctuation, never a

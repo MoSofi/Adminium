@@ -7097,7 +7097,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             reviews,
             sessionPerson,
             forgottenStamp,
-            sent: { stars: request.body.stars, title, body },
+            sent: { stars: request.body.stars, title, body, mayShow: request.body.mayShow, showName: request.body.showName },
             now: new Date(now),
             moderation,
           });
@@ -7218,7 +7218,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (body === false) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', 'A review is plain words, with no web or e-mail address.', { column: 'body' });
         let taken: Awaited<ReturnType<typeof takeReview>>;
         try {
-          taken = await takeReview({ db, dialect, view, table, pk, app: host.app, word: host.word, tableRef: host.tableRef, refOf: host.refOf, reviews, sessionPerson: null, forgottenStamp, sent: { stars: request.body.stars, title, body }, now: new Date(now), moderation });
+          taken = await takeReview({ db, dialect, view, table, pk, app: host.app, word: host.word, tableRef: host.tableRef, refOf: host.refOf, reviews, sessionPerson: null, forgottenStamp, sent: { stars: request.body.stars, title, body, mayShow: request.body.mayShow, showName: request.body.showName }, now: new Date(now), moderation });
         } catch (error) {
           if (lostToAnother(error) || lostRace(error) || heldBusy(error)) return busy(reply);
           throw error;
