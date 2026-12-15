@@ -10,7 +10,9 @@
  *    typo must never hand a stranger's account the row: the desk picks);
  *  - a row that names its person already, or holds no address: left alone;
  *  - a caller who may not read people: nobody is made;
- *  - a table whose entry does not say `staff`: nobody is made.
+ *  - a table whose entry does not say `staff`: nobody is made;
+ *  - a caller some rows limit is answered with the row they made, not a key
+ *    looked up among the people.
  */
 import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,6 +44,7 @@ describe.each(LEGS)('a row staff make finds its new person — %s', (dialect, av
   let served: Served;
   let admin: string;
   let blind: string;
+  let limited: string;
   let orders: string;
   let customers: string;
 
@@ -73,6 +76,12 @@ describe.each(LEGS)('a row staff make finds its new person — %s', (dialect, av
     const ordersOnly = await roles.create({ slug: 'orders-only', name: 'Orders only' });
     await permissionsRepo(h.meta).grant(ordersOnly.id, 'table', `${h.connectionId}/${orders}`, { read: true, create: true, update: false, delete: false, export: false, import: false } as never);
     blind = await user('blind@studio.dev', 'orders-only');
+    // Reads and adds people, and some rows limit them: the reply goes through their reach.
+    const desk = await roles.create({ slug: 'limited-desk', name: 'Limited desk' });
+    const all = { read: true, create: true, update: false, delete: false, export: false, import: false };
+    await permissionsRepo(h.meta).grant(desk.id, 'table', `${h.connectionId}/${orders}`, { ...all, rowLimit: { read: { reach: 'all' } } } as never);
+    await permissionsRepo(h.meta).grant(desk.id, 'table', `${h.connectionId}/${customers}`, all as never);
+    limited = await user('limited@studio.dev', 'limited-desk');
   }, 180_000);
   afterAll(async () => {
     if (!available) return;
@@ -125,5 +134,24 @@ describe.each(LEGS)('a row staff make finds its new person — %s', (dialect, av
     const res = await create(admin, customers, { email: 'direct@example.com', name: 'Direct' });
     expect(res.statusCode, res.body).toBe(201);
     expect(await people()).toHaveLength(before.length + 1);
+  });
+
+  it.skipIf(!available)('answers a caller some rows limit with the row they made, as any create', async () => {
+    // Orders for a person on file make nobody: the next order's key is past every person's.
+    const most = Math.max(...(await people()).map((one) => Number(one['id'])));
+    for (let i = 0; i <= most; i += 1) expect((await create(admin, orders, { email: 'lena@example.com', name: 'Lena' })).statusCode).toBe(201);
+    const res = await create(limited, orders, { email: 'limited.walk.in@example.com', name: 'Limited Lou' });
+    expect(res.statusCode, res.body).toBe(201);
+    const data = (res.json() as { data: Record<string, unknown> }).data;
+    const made = (await people()).at(-1)!;
+    expect(made).toMatchObject({ email: 'limited.walk.in@example.com', name: 'Limited Lou' });
+    expect(String((await orderRow(data['id']))['customer_id'])).toBe(String(made['id']));
+    // No person holds the row's key, so a reply judged as the people table would be the key alone.
+    expect((await people()).some((one) => String(one['id']) === String(data['id']))).toBe(false);
+    expect(data['_handedOver']).toBeUndefined();
+    // Told as the same caller's plain create is told (its columns, masked alike).
+    const plain = (await create(limited, orders, { email: 'lena@example.com', name: 'Lena' })).json() as { data: Record<string, unknown> };
+    expect(Object.keys(data).sort()).toEqual(Object.keys(plain.data).sort());
+    expect(data).toMatchObject({ name: 'Limited Lou', email: plain.data['email'] === null ? null : 'limited.walk.in@example.com' });
   });
 });

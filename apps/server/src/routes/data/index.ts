@@ -3182,7 +3182,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         .limit(1)
         .executeTakeFirst();
       if (onFile !== undefined) return;
+      // The people table's context is a side errand: the request's reply and refusals stay the row's own.
+      const ownLimited = limitedOf.get(request);
+      const ownReaders = readersOf.get(request);
       const peopleCtx = await contextFor(request, 'create', people.id);
+      if (ownLimited === undefined) limitedOf.delete(request);
+      else limitedOf.set(request, ownLimited);
+      if (ownReaders === undefined) readersOf.delete(request);
+      else readersOf.set(request, ownReaders);
       const fill = staffPersonFill(rule, values);
       await assertCreatable(request, peopleCtx.connectionId, peopleCtx.table, { ...fill, [rule.address]: typed });
       const rights = privilegesOf(await manager.tablePrivilegesById(ctx.connectionId), people.id);
