@@ -301,6 +301,13 @@ const DESK_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Their app's Reviews screen: why each review waits, and Delete for good. Holds asks the person's read of the reviews
+ * table and their row test on it; Delete asks `reviews:delete` too, which no app role carries unless an administrator
+ * gave it (`routes/reviews`). Reviews on a connection not of their apps are not theirs.
+ */
+const REVIEW_ROUTES: ReadonlySet<string> = new Set(['GET /reviews/:connectionId/:table/holds', 'POST /reviews/:connectionId/:table/:id/delete']);
+
+/**
  * Finding, exporting and erasing one person from a desk's own customer screens, for a role of their app that carries
  * `privacy:@:people` (the caller asks). Each route asks the privacy action again and narrows it to the installs whose
  * roles give it, never a staff account's address (`privacy/scope.ts`). The rest of the privacy page stays the dashboard's.
@@ -413,6 +420,7 @@ export function allowedForScreensOnly(
   if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
   const connectionId = (params as { connectionId?: unknown } | null)?.connectionId;
   if (DESK_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;
+  if (REVIEW_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;
   if (TEXT_ROUTES.has(`${method} ${rest}`)) return true;
   if (privacy && PRIVACY_ROUTES.has(`${method} ${rest}`)) return true;
   if (textThreads && TEXT_THREAD_ROUTES.has(`${method} ${rest}`)) return true;

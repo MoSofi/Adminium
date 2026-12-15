@@ -174,7 +174,9 @@ POST /api/v1/reviews/<connectionId>/<reviews table>/<id>/delete
 → { "data": { "deleted": true } }
 ```
 
-Only the Super Admin and the Admin may delete (the `reviews.delete` grant). There is no undo. The
+Both routes also answer an app's own staff screens for a screens-only account, on a connection of
+its apps (from 0.4.0-rc.9): a front desk reads why each review waits. Only the Super Admin and the
+Admin may delete (the `reviews.delete` grant). There is no undo. The
 review leaves the totals in the same transaction; its row stays stamped, and Adminium keeps a record
 of it, so the row is never reviewed again even if the stamp is cleared. The audit log keeps who,
 when, the reason and the stars, never the words or the name, and earlier entries about the review
