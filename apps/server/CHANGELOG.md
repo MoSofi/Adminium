@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.0-rc.11
+
+### Patch Changes
+
+- 1beb02c: A walk-in saved on the dashboard's own form by somebody some rows limit is answered with the row they made again. Since 0.4.0-rc.10 the person made for a new address took the request's place, so the answer looked the new row up among the people and came back as its key alone. The row, its person and its e-mails were always right.
+- @adminium/adapter-mysql@0.4.0-rc.11
+  - @adminium/adapter-postgres@0.4.0-rc.11
+  - @adminium/adapter-sqlite@0.4.0-rc.11
+  - @adminium/add-on-contracts@0.4.0-rc.11
+  - @adminium/engine@0.4.0-rc.11
+  - @adminium/i18n@0.4.0-rc.11
+  - @adminium/legal-kit@0.4.0-rc.11
+  - @adminium/llm@0.4.0-rc.11
+  - @adminium/manifest@0.4.0-rc.11
+  - @adminium/meta@0.4.0-rc.11
+  - @adminium/schema-import@0.4.0-rc.11
+  - @adminium/site@0.4.0-rc.11
+  - @adminium/skin-kit@0.4.0-rc.11
+
 ## 0.4.0-rc.10
 
 ### Patch Changes

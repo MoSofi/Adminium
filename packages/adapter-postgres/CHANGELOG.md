@@ -1,5 +1,11 @@
 # @adminium/adapter-postgres
 
+## 0.4.0-rc.11
+
+### Patch Changes
+
+- @adminium/engine@0.4.0-rc.11
+
 ## 0.4.0-rc.10
 
 ### Patch Changes
