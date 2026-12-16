@@ -66,6 +66,8 @@ export interface MembershipsPublicDeps {
   rehearsing(request: FastifyRequest): Promise<string | null>;
   /** The app's customer address, for the way back from the service's page; null when it has none. */
   guestBase(connectionId: string, appKey: string): Promise<string | null>;
+  /** Whether the app's payments are switched on (its periods payable): switched off, no sign-up starts and `available` says so; the gate goes on answering. */
+  appPaysOnline?(connectionId: string, appKey: string, periodsTable: string): Promise<boolean>;
   /** A pay-link membership's period: its pay page (a test one for a test membership, for the person rehearsing), or null when it cannot be paid online now. */
   payPeriod(request: FastifyRequest, period: { connectionId: string; appKey: string; periodsTable: string; periodKey: string; mode: 'test' | 'live' }): Promise<string | null>;
   /** A real start is counted by its address and for the install; false: one too many. */
@@ -187,6 +189,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return (await deps.rehearsing(request)) !== null ? 'test' : 'live';
   }
 
+  /** Whether sign-ups of this mode may start: a live one only while the app's payments are on. A rehearsal walks either way, as a test payment does. */
+  async function signupsOpen(ok: Ok, entry: MembershipEntry, mode: 'live' | 'test'): Promise<boolean> {
+    return mode === 'test' || deps.appPaysOnline === undefined || (await deps.appPaysOnline(ok.key.connectionId, ok.key.managedBy!, entry.periods.table));
+  }
+
+  /** The service a sign-up of this mode goes to, or null: none ready, or sign-ups stopped. */
+  async function signupService(ok: Ok, entry: MembershipEntry, mode: 'live' | 'test'): Promise<string | null> {
+    return (await signupsOpen(ok, entry, mode)) ? await membershipServiceIn(deps.service, mode) : null;
+  }
+
   /** A membership's period, by its pay page: what the person goes to. */
   const payPage = (request: FastifyRequest, ok: Ok, periodsTable: string, periodKey: string, mode: 'test' | 'live') =>
     deps.payPeriod(request, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, periodsTable, periodKey, mode });
@@ -239,7 +251,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const plans = await plansOf(request, ok, found.entry);
       if (plans === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       const { settings } = found;
-      const service = settings.enabled && (await membershipServiceIn(deps.service, await modeOf(request))) !== null;
+      const service = settings.enabled && (await signupService(ok, found.entry, await modeOf(request))) !== null;
       const open = settings.enabled && service;
       return reply.send({
         data: {
@@ -277,6 +289,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (mode === 'live' && deps.countStart !== undefined && !(await deps.countStart(request))) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
       // While cards are being tested against this install, no card is taken from its screens: a no-card trial still starts.
       if (mode === 'live' && request.body.way !== 'trial' && deps.startsPaused !== undefined && (await deps.startsPaused())) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
+      // The app's payments switched off: no sign-up starts, a no-card trial neither.
+      if (!(await signupsOpen(ok, entry, mode))) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
       const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
       const service = await membershipServiceIn(deps.service, mode);
       const back = base === null ? null : `${base.replace(/\/+$/, '')}${entry.returnTo}`;
@@ -431,7 +445,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   action('/public/memberships/join', membershipActionBody, async ({ request, ok, person, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
     const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
-    const service = await membershipServiceIn(deps.service, membership.mode);
+    const service = await signupService(ok, entry, membership.mode);
     if (plan === null || base === null) return { ok: false, code: 'NOT_NOW', message: 'This trial cannot be joined online now.' };
     const back = `${base.replace(/\/+$/, '')}${entry.returnTo}`;
     const joined = await joinFromTrial(

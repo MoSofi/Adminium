@@ -177,7 +177,7 @@ import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { offeredRoles, withOpenDoors } from '../../rbac/app-parts.js';
-import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
 import { reasonEntry } from '../../crud/removals.js';
@@ -6485,6 +6485,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         },
         rehearsing,
         guestBase: (connectionId, appKey) => guestBaseOn({ meta }, appKey, connectionId).catch(() => null),
+        appPaysOnline: async (connectionId, appKey, periodsTable) => {
+          const view = await viewFor(connectionId);
+          if (view === null) return false;
+          let table;
+          try {
+            table = view.table(periodsTable);
+          } catch {
+            return false;
+          }
+          const profile = await payableProfilesRepo(meta).byTable(connectionId, table.id);
+          return profile !== null && profile.ownerApp === appKey && profile.enabled;
+        },
         payPeriod: async (request, { connectionId, appKey, periodsTable, periodKey, mode }) => {
           const view = await viewFor(connectionId);
           if (view === null || deps.pay === undefined) return null;

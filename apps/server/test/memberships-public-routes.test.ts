@@ -14,7 +14,7 @@
  * Nothing of a payment service is ever in an answer.
  */
 import { validateManifest, type AppManifest } from '@adminium/manifest';
-import { membershipsRepo, snapshotsRepo } from '@adminium/meta';
+import { membershipsRepo, payableProfilesRepo, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -132,5 +132,27 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     const change = await g.request('POST', '/memberships/change', { payload: { id: started.membership.id, plan: '7', when: 'renewal' }, session: mia });
     expect(change.statusCode, change.body).toBe(404);
     expect((await repo.get(started.membership.id))!.status).toBe('trialing');
+  });
+  it.skipIf(!available)("starts no sign-up while the app's payments are switched off, a no-card trial neither", async () => {
+    const repo = membershipsRepo(h.meta);
+    const [settings] = await repo.settingsOfApp(h.connectionId, 'studio');
+    await repo.changeSettings(settings!.id, settings!.version, { trialsOn: true, trialsNeedCard: false }, null);
+    const profiles = payableProfilesRepo(h.meta);
+    const periods = (await profiles.byTable(h.connectionId, tableId('membership_periods')))!;
+    const payload = { plan: '7', way: 'trial', legal: { version: '2026-11', earlyStart: false } };
+    await profiles.update(periods.id, { enabled: false });
+    const off = await g.request('POST', '/memberships/start', { payload, session: mia, proof: 'pay-start' });
+    expect(off.statusCode, off.body).toBe(503);
+    expect(off.json()).toMatchObject({ error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'service-away' } } });
+    await profiles.update(periods.id, { enabled: true });
+    const on = await g.request('POST', '/memberships/start', { payload, session: mia, proof: 'pay-start' });
+    expect(on.statusCode, on.body).toBe(200);
+    expect(on.json()).toMatchObject({ data: { next: 'trialing' } });
+    // Switched off again, the trial goes on: what a person holds is never taken by the switch.
+    await profiles.update(periods.id, { enabled: false });
+    const mine = await g.request('GET', '/memberships/mine', { session: mia });
+    expect(mine.json()).toMatchObject({ data: { member: true } });
+    const held = (await repo.forCustomer({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships') }, '1')).filter((one) => one.live);
+    for (const one of held) await repo.move(one.id, one.version, { status: 'ended' });
   });
 });
