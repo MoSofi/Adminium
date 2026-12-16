@@ -636,7 +636,12 @@ for (const [dialect, reachable] of LEGS) {
       const memberships: MembershipErasure = {
         preview: async () => [{ connectionId: s.connectionId, table: s.t('contacts'), count: 1 }],
         keepRows: async () => [{ connectionId: s.connectionId, table: s.t('contacts'), key: '2' }],
-        forget: async (address) => (asked.push(address), { kept: 1, emptied: 0 }),
+        // The cancel at the period's end moves the member row, and the app's outbox queues its "your membership ends" mail (O10).
+        forget: async (address) => {
+          asked.push(address);
+          await s.rows(`INSERT INTO crm_messages (id, kind, status, to_address, contact_id, quote_id, error) VALUES (9, 'quote-sent', 'queued', '${address}', 2, 2, NULL)`);
+          return { kept: 1, emptied: 0 };
+        },
       };
       const storage = { remove: async () => undefined, driverFor: async () => ({ remove: async () => undefined }) } as unknown as FileStore;
       const deps = { meta: s.meta, manager: s.manager, consent: createConsentService({ meta: s.meta, secret: TEST_SECRET }), storage, secret: TEST_SECRET, signIns: async () => undefined, memberships };
@@ -650,6 +655,8 @@ for (const [dialect, reachable] of LEGS) {
       // The member's row runs on with the membership; the rest of theirs goes.
       expect(await one('contacts', 2)).toMatchObject({ name: 'Ben Other', email: BEN });
       expect((await one('enquiries', 2))['email']).not.toBe('ben@other.example');
+      // The mail the cancel queued is not taken back by the erasure that asked for it: the member is told (O10).
+      expect(await one('messages', 9)).toMatchObject({ status: 'queued', to_address: BEN, error: null });
     });
   });
 }
