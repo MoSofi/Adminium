@@ -23,6 +23,7 @@
  */
 import {
   DEMO_PAYMENT_KEY,
+  DEMO_PAYMENT_ORIGIN,
   SUBSCRIPTION_ANSWER_SCHEMAS,
   SUBSCRIPTION_CALLS,
   SUBSCRIPTION_PROVIDER_CONTRACT,
@@ -45,7 +46,7 @@ import { providerByKey } from '../add-ons/runtime.js';
 import { serverWideOrOnly } from '../installs/resolve.js';
 import { watchingClock } from './clock.js';
 import { modeCredentials } from './credentials.js';
-import { DEMO_CREDENTIALS, type PaymentSeamDeps, type ProviderLookupRefusal } from './providers.js';
+import { checkoutUrlAllowed, DEMO_CREDENTIALS, type PaymentSeamDeps, type ProviderLookupRefusal } from './providers.js';
 
 export interface SubscriptionSeamDeps extends Omit<PaymentSeamDeps, 'demo'> {
   /** The in-process demo backend's recurring half, when this install offers the demo. */
@@ -65,6 +66,25 @@ export type SubscriptionLookup =
       redirectHosts: readonly string[];
     }
   | { ok: false; code: SubscriptionLookupRefusal; message: string };
+
+/**
+ * Whether a page a recurring half answered (a sign-up, an approval, the card
+ * page) may receive a member: the demo's pages are this server's own, on the
+ * same origin as the app's address the member came from (or the demo's own
+ * origin, which leads nowhere); every other provider's must be https on a host
+ * its manifest declares.
+ */
+export function memberPageAllowed(lookup: { key: string; redirectHosts: readonly string[] }, url: string, ownUrl: string): boolean {
+  if (lookup.key === DEMO_PAYMENT_KEY) {
+    try {
+      const origin = new URL(url).origin;
+      return origin === new URL(ownUrl).origin || origin === new URL(DEMO_PAYMENT_ORIGIN).origin;
+    } catch {
+      return false;
+    }
+  }
+  return checkoutUrlAllowed(url, lookup.redirectHosts);
+}
 
 function refuse(code: SubscriptionLookupRefusal, message: string): SubscriptionLookup {
   return { ok: false, code, message };

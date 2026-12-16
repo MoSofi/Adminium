@@ -33,6 +33,7 @@ import { membershipsRepo, type Membership, type MembershipSettings, type Members
 import type { SettleDeps } from './settle.js';
 import { mirrorMember, mirrorNewMember, mirrorNewPeriod } from './mirror.js';
 import { amountPlus, quantityTimes, type MembershipPlan } from './plans.js';
+import { memberPageAllowed } from '../payments/subscription-providers.js';
 
 export interface SignupDeps extends SettleDeps {
   /** The server's secret: trial addresses are hashed with a key made from it. */
@@ -269,6 +270,11 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
     idempotencyKey: `mbs:${membership.id}`,
   });
   if (isProviderError(signup)) return null;
+  // A page on a host the provider never declared is never where a member is sent.
+  if (!memberPageAllowed(lookup, signup.url, input.successUrl)) {
+    await service.endSignup(signup.signupRef).catch(() => undefined);
+    return null;
+  }
   const current = (await repo.get(membership.id)) ?? membership;
   if (current.signupRef !== signup.signupRef || current.customerRef !== customer.customerRef || current.priceRef !== price.priceRef) {
     await repo.move(current.id, current.version, { signupRef: signup.signupRef, signupExpiresAt: signup.expiresAt, customerRef: customer.customerRef, priceRef: price.priceRef, priceId: price.id, trialEndsAt: firstChargeAt }, at);

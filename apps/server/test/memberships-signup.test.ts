@@ -94,6 +94,7 @@ for (const engine of META_ENGINES) {
     let connectionId: string;
     let settings: MembershipSettings;
     let away = false;
+    let offHost = false;
     // The demo answers in test mode only; a test of live sign-ups lets it stand in for a live service, its answers said to be live.
     let liveToo = false;
     const demoAsLive = () => {
@@ -112,7 +113,10 @@ for (const engine of META_ENGINES) {
     };
     const subscriptionFor = async (key: string, mode: PaymentMode): Promise<SubscriptionLookup> =>
       !away && key === 'demo' && (mode === 'test' || liveToo)
-        ? { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] }
+        ? offHost
+          ? // An add-on whose pages are on hosts it never declared.
+            { ok: true, key: 'payments-elsewhere', mode, provider: createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: ['checkout.stripe.com'] }
+          : { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] }
         : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
     const deps = (): SignupDeps => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor, enqueue: async () => undefined, now: () => clock, secret: TEST_SECRET });
     const repo = () => membershipsRepo(meta);
@@ -292,6 +296,14 @@ for (const engine of META_ENGINES) {
         ['45.00', 'paid'],
       ]);
       expect(app.rows.get('memberships')![0]).toMatchObject({ plan_id: '8', next_plan_id: null });
+    });
+
+    it('never sends a member to a page on a host the provider did not declare', async () => {
+      const member = await paid();
+      offHost = true;
+      expect(await manageCard(deps(), member, { returnUrl: 'https://studio.example.test/membership', locale: null })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+      expect(await startMembership(deps(), request({ customerKey: '2', email: 'noor@example.test' }))).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+      offHost = false;
     });
 
     it("opens the service's own card page for this member", async () => {

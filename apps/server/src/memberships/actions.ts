@@ -34,6 +34,7 @@ import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
+import { memberPageAllowed } from '../payments/subscription-providers.js';
 
 export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
@@ -48,10 +49,14 @@ export interface ActionDeps extends SettleDeps {
 const PORTAL_DOC = (provider: string, mode: PaymentMode) => `membership-portal:${provider}:${mode}`;
 const portalSchema = z.object({ ref: z.string().min(1).max(255).nullable() }).strict();
 
-async function serviceOf(deps: ActionDeps, membership: Membership) {
+async function lookupOf(deps: ActionDeps, membership: Membership) {
   if (membership.way !== 'provider' || membership.provider === null || membership.subscriptionRef === null) return null;
   const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
-  return lookup.ok ? lookup.provider : null;
+  return lookup.ok ? lookup : null;
+}
+
+async function serviceOf(deps: ActionDeps, membership: Membership) {
+  return (await lookupOf(deps, membership))?.provider ?? null;
 }
 
 /** The moment a cancel takes effect: the paid period's end, or the minimum term's when later. */
@@ -125,8 +130,9 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
 /** The service's own card page for this member's customer, back to the app's member page. */
 export async function manageCard(deps: ActionDeps, membership: Membership, input: { returnUrl: string; locale: string | null }): Promise<ActionAnswer> {
   if (membership.customerRef === null) return refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.');
-  const service = await serviceOf(deps, membership);
-  if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  const lookup = await lookupOf(deps, membership);
+  if (lookup === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  const service = lookup.provider;
   const docs = paymentSettingsRepo(deps.meta);
   const known = (await docs.get(PORTAL_DOC(membership.provider!, membership.mode), portalSchema))?.ref ?? null;
   const portal = await service.ensurePortal({ knownRef: known, idempotencyKey: `mpo:${membership.provider!}:${membership.mode}:${known ?? 'new'}` });
@@ -135,6 +141,7 @@ export async function manageCard(deps: ActionDeps, membership: Membership, input
   const link = await service.manageLink(membership.customerRef, { returnUrl: input.returnUrl, locale: input.locale, configurationRef: portal.configurationRef });
   if (isProviderError(link)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   if (link.url === null) return refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.');
+  if (!memberPageAllowed(lookup, link.url, input.returnUrl)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   return { ok: true, url: link.url };
 }
 
@@ -173,14 +180,17 @@ export async function changePlan(
     if (moved !== null) await mirrorMember(deps, entry, moved);
     return moved === null ? refused('NOT_NOW', 'This membership changed meanwhile. Look again.') : { ok: true };
   }
-  const service = await serviceOf(deps, membership);
+  const lookup = await lookupOf(deps, membership);
+  const service = lookup?.provider ?? null;
   const priceRef = service === null ? null : await input.priceRefOf(input.plan);
-  if (service === null || priceRef === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (lookup === null || service === null || priceRef === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const made = await service.changePrice(membership.subscriptionRef!, { priceRef, quantity: membership.quantity, when: input.when, returnUrl: input.returnUrl, idempotencyKey: `mch:${membership.id}:${input.plan.key}:${input.when}:${String(membership.version)}` });
   if (isProviderError(made)) return made.code === 'NOT_SUPPORTED' ? refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const moved = await repo.move(membership.id, membership.version, { nextPlanKey: input.plan.key === membership.planKey ? null : input.plan.key }, now);
   if (moved !== null) await mirrorMember(deps, entry, moved);
   await settleMembership(deps, membership.id);
+  // An approval page on a host the provider never declared: the change stands waiting, and the member is not sent there.
+  if (made.approveUrl !== null && !memberPageAllowed(lookup, made.approveUrl, input.returnUrl)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   return { ok: true, url: made.approveUrl };
 }
 
