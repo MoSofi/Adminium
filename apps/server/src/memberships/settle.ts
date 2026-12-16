@@ -38,7 +38,7 @@ import { z } from 'zod';
 import type { JobRegistry } from '../jobs/registry.js';
 import { enqueueRecord } from '../payments/record.js';
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
-import { MEMBERSHIPS_SETTLE_JOB } from './events.js';
+import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';

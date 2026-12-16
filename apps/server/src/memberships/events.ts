@@ -28,11 +28,9 @@ import { isProviderError } from '@adminium/add-on-contracts';
 import { membershipsRepo, type Membership, type MetaDb } from '@adminium/meta';
 
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
+import { enqueueMembershipSettle } from './settle-job.js';
 import { namedMembership, takeUpSecond } from './stray.js';
 
-export const MEMBERSHIPS_SETTLE_JOB = 'memberships.settle';
-/** A service away for a while: the job keeps trying for about a day, then the sweep finds the event again. */
-export const MEMBERSHIPS_SETTLE_MAX_ATTEMPTS = 12;
 
 export interface MembershipEventDeps {
   meta: MetaDb;
@@ -58,11 +56,6 @@ export async function membershipOfEvent(meta: MetaDb, provider: string, mode: Pa
   }
   if (event.signupRef !== null) return await repo.bySignup(provider, mode, event.signupRef);
   return null;
-}
-
-/** Queues the settle of one membership; several events of it settle as one run. */
-export async function enqueueMembershipSettle(deps: Pick<MembershipEventDeps, 'enqueue'>, membershipId: string): Promise<void> {
-  await deps.enqueue({ kind: MEMBERSHIPS_SETTLE_JOB, payload: { membershipId }, dedupeKey: `${MEMBERSHIPS_SETTLE_JOB}:${membershipId}`, maxAttempts: MEMBERSHIPS_SETTLE_MAX_ATTEMPTS });
 }
 
 /** Offers one verified delivery to the memberships. Never throws for something the service sent. */

@@ -19,7 +19,7 @@
 import { compareAmounts } from '@adminium/add-on-contracts';
 import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type MembershipPeriodState, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
-import { enqueueMembershipSettle } from './events.js';
+import { enqueueMembershipSettle } from './settle-job.js';
 
 /** The state a paid period's money puts it in. */
 export function moneyStateOf(attempt: Pick<PaymentAttempt, 'takenAmount' | 'takenCurrency' | 'currency' | 'dispute'>, refunds: readonly Pick<RefundRow, 'state' | 'amount' | 'currency'>[]): Extract<MembershipPeriodState, 'paid' | 'refunded' | 'disputed'> {

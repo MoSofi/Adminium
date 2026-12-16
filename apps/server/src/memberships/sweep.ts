@@ -29,7 +29,8 @@ import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
-import { enqueueMembershipSettle, keepMembershipEvent, type MembershipEventDeps } from './events.js';
+import { keepMembershipEvent, type MembershipEventDeps } from './events.js';
+import { enqueueMembershipSettle } from './settle-job.js';
 
 export const MEMBERSHIPS_SWEEP_JOB = 'memberships.sweep';
 /** While a membership is pending or past due, or an event waits. */
