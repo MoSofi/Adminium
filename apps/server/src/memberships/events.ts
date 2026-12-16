@@ -14,18 +14,21 @@
  * An event about a subscription the engine never made (the shop's other
  * software, another install) is not claimed, and the payment half drops it.
  * One about a kept subscription is never dropped, ended or not: the settle
- * reads it and flags anything it does not expect.
+ * reads it and flags anything it does not expect. One about a second
+ * subscription a membership's own sign-up made (it carries the membership's
+ * id, and no ref the engine holds) is taken up or stopped (`stray.ts`).
  *
  * A card declined on a live sign-up's page, or on its first charge, counts
  * toward the card-testing breakers by the address the sign-up started from,
  * as a declined checkout does; a sign-up declined five times is ended at the
  * service, and the settle ends its membership.
  */
-import type { PaymentMode, SubscriptionEvent, WebhookDelivery } from '@adminium/add-on-contracts';
+import type { PaymentMode, SubscriptionEvent, SubscriptionProvider, WebhookDelivery } from '@adminium/add-on-contracts';
 import { isProviderError } from '@adminium/add-on-contracts';
 import { membershipsRepo, type Membership, type MetaDb } from '@adminium/meta';
 
 import type { SubscriptionLookup } from '../payments/subscription-providers.js';
+import { namedMembership, takeUpSecond } from './stray.js';
 
 export const MEMBERSHIPS_SETTLE_JOB = 'memberships.settle';
 /** A service away for a while: the job keeps trying for about a day, then the sweep finds the event again. */
@@ -79,6 +82,11 @@ export async function claimMembershipEvent(deps: MembershipEventDeps, input: { p
   let membership: Membership | null;
   try {
     membership = await membershipOfEvent(deps.meta, input.provider, input.mode, event);
+    if (membership === null) {
+      const second = await secondOf(deps, lookup.provider, input.provider, input.mode, event);
+      if (second === 'queued') return 'claimed';
+      membership = second;
+    }
   } catch {
     return 'retry';
   }
@@ -121,9 +129,24 @@ async function keepFor(deps: MembershipEventDeps, provider: string, mode: Paymen
   return kept !== null;
 }
 
+/** A second subscription of a membership, named by the id it carries: the membership when it took it up, else queued or null. */
+async function secondOf(deps: MembershipEventDeps, service: SubscriptionProvider, provider: string, mode: PaymentMode, event: SubscriptionEvent): Promise<Membership | 'queued' | null> {
+  const named = await namedMembership(deps.meta, provider, mode, event);
+  if (named === null) return null;
+  const taken = await takeUpSecond(deps, service, provider, mode, event, named);
+  return taken === 'not-ours' ? null : taken;
+}
+
 /** An event the sweep read from the service's list: kept and its settle queued when it is a membership's. */
 export async function keepMembershipEvent(deps: MembershipEventDeps, provider: string, mode: PaymentMode, event: SubscriptionEvent): Promise<'kept' | 'again' | 'not-ours'> {
-  const membership = await membershipOfEvent(deps.meta, provider, mode, event);
+  let membership = await membershipOfEvent(deps.meta, provider, mode, event);
+  if (membership === null) {
+    const lookup = await deps.subscriptionFor(provider, mode);
+    if (!lookup.ok) return 'not-ours';
+    const second = await secondOf(deps, lookup.provider, provider, mode, event);
+    if (second === 'queued') return 'kept';
+    membership = second;
+  }
   if (membership === null) return 'not-ours';
   return (await keepFor(deps, provider, mode, event, membership)) ? 'kept' : 'again';
 }

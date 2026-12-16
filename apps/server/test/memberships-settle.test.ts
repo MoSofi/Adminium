@@ -33,6 +33,7 @@ import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import { claimMembershipEvent, MEMBERSHIPS_SETTLE_JOB } from '../src/memberships/events.js';
+import { MEMBERSHIPS_STRAY_JOB, stopSecondSubscription } from '../src/memberships/stray.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
 import { settleMembership, type SettleDeps } from '../src/memberships/settle.js';
@@ -342,6 +343,41 @@ for (const engine of META_ENGINES) {
       const held = (await repo().get(membership.id))!;
       expect(held).toMatchObject({ subscriptionRef: null, needsLook: true, status: 'pending' });
       expect(isCurrent(held, clock)).toBe(false);
+    });
+
+    it('takes up a second sign-up the member finished while waiting, and stops one a bound membership never asked for', async () => {
+      const membership = await signedUp();
+      const provider = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+      // A second page for the same membership, as a service that answers every create anew makes it.
+      const customer = ok(await provider.ensureCustomer({ membershipId: membership.id, email: 'm@example.test', locale: null, knownRef: null, idempotencyKey: `cus-${membership.id}` }));
+      const second = ok(
+        await provider.startSignup({ priceRef: membership.priceRef!, quantity: 1, customerRef: customer.customerRef, customerEmail: 'm@example.test', locale: null, firstChargeAt: null, joiningFee: null, successUrl: 'https://studio.example.test/m', cancelUrl: 'https://studio.example.test/m', membershipId: membership.id, idempotencyKey: `again-${membership.id}` }),
+      );
+      const claim = { meta, subscriptionFor, enqueue: async (input: (typeof queued)[number] & { maxAttempts: number }) => void queued.push(input), now: () => clock };
+      const deliver = async (signupRef: string) => {
+        const event = [...backend.events()].reverse().find((one) => one.signupRef === signupRef)!;
+        return await claimMembershipEvent(claim, { provider: 'demo', mode: 'test', delivery: await backend.deliveryFor(event.id, credentials.webhookSecret) });
+      };
+      // The member finishes the second page: the waiting membership takes it, and the settle binds it.
+      await backend.completeSignup(second.signupRef, 'succeeds');
+      expect(await deliver(second.signupRef)).toBe('claimed');
+      expect((await repo().get(membership.id))!.signupRef).toBe(second.signupRef);
+      expect(await settleMembership(deps(), membership.id)).toMatchObject({ state: 'settled', status: 'active', periods: 1 });
+      const bound = (await repo().get(membership.id))!;
+      // Then the first page too: a second subscription for a bound membership, stopped and refunded, the membership flagged.
+      await backend.completeSignup(membership.signupRef!, 'succeeds');
+      expect(await deliver(membership.signupRef!)).toBe('claimed');
+      const stray = queued.find((job) => job.kind === MEMBERSHIPS_STRAY_JOB)!;
+      expect(stray.payload).toMatchObject({ membershipId: membership.id, signupRef: membership.signupRef });
+      expect(await stopSecondSubscription(deps(), stray.payload as never)).toBe('stopped');
+      const firstSubscription = ok(await provider.signupStatus(membership.signupRef!)).subscriptionRef!;
+      expect(ok(await provider.status(firstSubscription))).toMatchObject({ status: 'ended' });
+      const [taken] = ok(await provider.periods(firstSubscription, { since: null, cursor: null })).periods;
+      const more = await provider.refund({ paymentRef: taken!.chargeRef!, amount: '0.01', currency: 'EUR', reason: 'other', idempotencyKey: 'more' });
+      expect(isProviderError(more) && more.code).toBe('REFUND_REFUSED');
+      expect(await repo().get(membership.id)).toMatchObject({ subscriptionRef: bound.subscriptionRef, status: 'active', needsLook: true, needsLookReason: 'second' });
+      // Asked again, nothing is refunded twice.
+      expect(await stopSecondSubscription(deps(), stray.payload as never)).toBe('stopped');
     });
 
     it("claims a membership's event once and queues its settle; not one about a subscription it never made", async () => {

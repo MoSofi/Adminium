@@ -90,13 +90,15 @@ export function paidThroughOf(periods: readonly Pick<MembershipPeriod, 'kind' | 
 }
 
 /** What the subscription must still be; the first thing that is not, or null. */
-export function lookAt(membership: Pick<Membership, 'id' | 'mode' | 'currency' | 'quantity' | 'priceRef'>, state: SubscriptionState): LookReason | null {
+export function lookAt(membership: Pick<Membership, 'id' | 'mode' | 'currency' | 'quantity' | 'priceRef' | 'priceAmount'>, state: SubscriptionState): LookReason | null {
   if (state.livemode !== (membership.mode === 'live')) return 'binding';
   if (state.membershipId !== null && state.membershipId !== membership.id) return 'binding';
   if (state.currency !== membership.currency || state.quantity !== membership.quantity) return 'binding';
   if (state.discounted) return 'discounted';
   if (state.foreign) return 'foreign';
   if (membership.priceRef !== null && state.priceRef !== membership.priceRef) return 'price';
+  // The same price, charged at another amount from now on: a price a service lets the shop change for everyone on it (a PayPal plan's pricing).
+  if (state.unitAmount !== null && !sameAmount(state.unitAmount, membership.priceAmount)) return 'price';
   return null;
 }
 

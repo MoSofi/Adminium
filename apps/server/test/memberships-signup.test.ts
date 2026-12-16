@@ -94,6 +94,15 @@ for (const engine of META_ENGINES) {
     let connectionId: string;
     let settings: MembershipSettings;
     let away = false;
+    /** What each sign-up was asked with, after the key: the sign-up asked for before, if any. */
+    let knownRefs: (string | null | undefined)[] = [];
+    const asked = (provider: ReturnType<typeof createDemoSubscriptionProvider>): ReturnType<typeof createDemoSubscriptionProvider> => ({
+      ...provider,
+      startSignup: async (input) => {
+        knownRefs.push(input.knownRef);
+        return await provider.startSignup(input);
+      },
+    });
     let offHost = false;
     // The demo answers in test mode only; a test of live sign-ups lets it stand in for a live service, its answers said to be live.
     let liveToo = false;
@@ -116,7 +125,7 @@ for (const engine of META_ENGINES) {
         ? offHost
           ? // An add-on whose pages are on hosts it never declared.
             { ok: true, key: 'payments-elsewhere', mode, provider: createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: ['checkout.stripe.com'] }
-          : { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] }
+          : { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : asked(createDemoSubscriptionProvider({ http: backend.http, credentials, mode })), redirectHosts: [] }
         : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
     const deps = (): SignupDeps => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor, enqueue: async () => undefined, now: () => clock, secret: TEST_SECRET });
     const repo = () => membershipsRepo(meta);
@@ -152,6 +161,7 @@ for (const engine of META_ENGINES) {
     };
 
     beforeEach(async () => {
+      knownRefs = [];
       handle = await engine.make();
       meta = handle.meta;
       clock = T0;
@@ -180,6 +190,8 @@ for (const engine of META_ENGINES) {
       expect(app.rows.get('memberships')).toEqual([expect.objectContaining({ id: Number(held.memberKey), status: 'pending', email: 'Mia.Berg+studio@gmail.com', customer_id: '1', legal_version: '2026-11', early_start: false })]);
       const again = await startMembership(deps(), request());
       expect(again).toEqual({ ok: true, next: 'page', membershipId: held.id, url: started.url });
+      // Asked again with the sign-up it stored, for a service that cannot tell by the key.
+      expect(knownRefs).toEqual([null, held.signupRef]);
       expect(app.rows.get('memberships')!.length).toBe(1);
       await backend.completeSignup(held.signupRef!, 'succeeds');
       await settleMembership(deps(), held.id);

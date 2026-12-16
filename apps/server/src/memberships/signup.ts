@@ -268,6 +268,8 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
     cancelUrl: input.cancelUrl,
     membershipId: membership.id,
     idempotencyKey: `mbs:${membership.id}`,
+    // The page asked for before, under the same key: a service that cannot tell by the key answers it again from this.
+    knownRef: membership.signupRef,
   });
   if (isProviderError(signup)) return null;
   // A page on a host the provider never declared is never where a member is sent.

@@ -347,7 +347,8 @@ export default {
       "mapping": "The app's memberships could not be read.",
       "noMoney": "A period is marked paid at the payment service with no payment behind it.",
       "other": "Something about this membership needs a look.",
-      "price": "The payment service charges another price than the one this membership keeps."
+      "price": "The payment service charges another price than the one this membership keeps.",
+      "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded."
     },
     "more": "More",
     "movePrice": {

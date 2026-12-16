@@ -5586,7 +5586,8 @@ export default {
         "noMoney": "Ein Zeitraum ist beim Zahlungsdienst als bezahlt markiert, ohne dass eine Zahlung dahintersteht.",
         "other": "An dieser Mitgliedschaft muss jemand etwas prüfen.",
         "pastDue": "Die letzte Verlängerung ist fehlgeschlagen.",
-        "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält."
+        "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
+        "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet."
       },
       "lookBack": "Zurück zu Mitgliedschaften",
       "lookEmpty": "Gerade muss nichts geprüft werden.",

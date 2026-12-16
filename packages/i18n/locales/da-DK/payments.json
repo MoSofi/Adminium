@@ -337,7 +337,8 @@
       "mapping": "Appens medlemskaber kunne ikke læses.",
       "noMoney": "En periode er markeret som betalt hos betalingstjenesten uden en betaling bag.",
       "other": "Noget ved dette medlemskab skal ses efter.",
-      "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder."
+      "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
+      "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet."
     },
     "more": "Mere",
     "movePrice": {

@@ -5586,7 +5586,8 @@ export default {
         "noMoney": "Období je u platební služby označené jako zaplacené, ale žádná platba za ním není.",
         "other": "Na tomto členství je třeba něco prohlédnout.",
         "pastDue": "Poslední obnovení se nepovedlo.",
-        "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží."
+        "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží.",
+        "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili."
       },
       "lookBack": "Zpět na členství",
       "lookEmpty": "Teď není nic k prohlédnutí.",

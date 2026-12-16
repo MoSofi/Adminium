@@ -5586,7 +5586,8 @@ export default {
         "noMoney": "En periode er markeret som betalt hos betalingstjenesten uden en betaling bag.",
         "other": "Noget ved dette medlemskab skal ses efter.",
         "pastDue": "Den seneste fornyelse mislykkedes.",
-        "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder."
+        "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
+        "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet."
       },
       "lookBack": "Tilbage til medlemskaber",
       "lookEmpty": "Intet skal ses efter lige nu.",

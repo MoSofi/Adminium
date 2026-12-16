@@ -57,8 +57,8 @@ function driverFor(backend: DemoSubscriptionBackend) {
 }
 
 const STYLES: { style: 'card' | 'wallet'; capabilities: SubscriptionCapabilities }[] = [
-  { style: 'card', capabilities: { customers: true, cancelAtPeriodEnd: true, resume: true, changeNow: true, changeNeedsApproval: false, portal: true } },
-  { style: 'wallet', capabilities: { customers: false, cancelAtPeriodEnd: false, resume: false, changeNow: false, changeNeedsApproval: true, portal: false } },
+  { style: 'card', capabilities: { customers: true, cancelAtPeriodEnd: true, resume: true, changeNow: true, changeNeedsApproval: false, portal: true, endSignup: true } },
+  { style: 'wallet', capabilities: { customers: false, cancelAtPeriodEnd: false, resume: false, changeNow: false, changeNeedsApproval: true, portal: false, endSignup: true } },
 ];
 
 for (const { style, capabilities } of STYLES) {

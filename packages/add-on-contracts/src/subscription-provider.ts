@@ -233,6 +233,14 @@ export interface SignupInput {
   /** Adminium's membership id: the client reference and metadata. */
   readonly membershipId: string;
   readonly idempotencyKey: string;
+  /**
+   * The sign-up Adminium stored for this membership the last time it asked
+   * with the same key, if any. A provider that cannot answer the same sign-up
+   * for the same key (PayPal makes a new subscription on every create, request
+   * id or not) re-reads this one and answers it again while it is open and
+   * made with the same terms; one that can ignores it.
+   */
+  readonly knownRef?: string | null;
 }
 
 export interface SignupStarted {
@@ -637,7 +645,12 @@ export interface SubscriptionProvider {
   ensurePrice(input: PriceInput): Promise<PriceEnsured | ProviderError>;
   startSignup(input: SignupInput): Promise<SignupStarted | ProviderError>;
   signupStatus(signupRef: string): Promise<SignupState | ProviderError>;
-  /** Ends an open sign-up. One that already completed is `ALREADY_COMPLETED`; one that expired answers its state. */
+  /**
+   * Ends an open sign-up. One that already completed is `ALREADY_COMPLETED`; one that expired answers its state. A
+   * provider that cannot end a sign-up nobody approved yet (PayPal refuses every call on an `APPROVAL_PENDING`
+   * subscription but a read) answers `NOT_SUPPORTED`: its page then lapses at `expiresAt`, when `signupStatus`
+   * reads it expired, and a member who approves it after that is a subscription the engine never bound.
+   */
   endSignup(signupRef: string): Promise<SignupState | ProviderError>;
   status(subscriptionRef: string): Promise<SubscriptionState | ProviderError>;
   periods(subscriptionRef: string, query: PeriodsQuery): Promise<SubscriptionPeriods | ProviderError>;

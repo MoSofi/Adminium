@@ -5586,7 +5586,8 @@ export default {
         "noMoney": "A period is marked paid at the payment service with no payment behind it.",
         "other": "Something about this membership needs a look.",
         "pastDue": "The last renewal failed.",
-        "price": "The payment service charges another price than the one this membership keeps."
+        "price": "The payment service charges another price than the one this membership keeps.",
+        "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded."
       },
       "lookBack": "Back to Memberships",
       "lookEmpty": "Nothing needs a look now.",

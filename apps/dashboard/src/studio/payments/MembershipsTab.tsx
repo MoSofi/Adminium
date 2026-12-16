@@ -86,6 +86,8 @@ function lookLine(member: MemberView): string {
       return t('studio:payments.memberships.look.amount', 'A period was charged another amount than the price this membership keeps.');
     case 'noMoney':
       return t('studio:payments.memberships.look.noMoney', 'A period is marked paid at the payment service with no payment behind it.');
+    case 'second':
+      return t('studio:payments.memberships.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
     case 'mapping':
       return t('studio:payments.memberships.look.mapping', "The app's memberships could not be read.");
     default:

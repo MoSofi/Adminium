@@ -5586,7 +5586,8 @@ export default {
         "noMoney": "Une période est marquée payée chez le service de paiement sans paiement derrière.",
         "other": "Quelque chose dans cette adhésion demande un examen.",
         "pastDue": "Le dernier renouvellement a échoué.",
-        "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion."
+        "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion.",
+        "second": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement : il a été annulé et ce qu’il avait prélevé remboursé."
       },
       "lookBack": "Retour aux adhésions",
       "lookEmpty": "Rien n’est à examiner pour le moment.",

@@ -588,6 +588,7 @@ import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
 import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WATCH_NAME, runMembershipIntegrity, runMembershipWatch } from './memberships/watch.js';
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
+import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
@@ -2933,6 +2934,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     forget: (address, apps) => forgetMemberships(membershipPrivacy, address, apps),
   };
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
+  registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, membershipDeps);
   registerPeriodPaidJob(jobs.registry, membershipDeps);

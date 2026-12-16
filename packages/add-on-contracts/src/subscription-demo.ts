@@ -1530,7 +1530,8 @@ export function createDemoSubscriptionProvider(context: PaymentProviderContext):
       return { ok: true, productRef: String(body['productRef']), priceRef: String(body['priceRef']), cyclesEnforced: body['cyclesEnforced'] === true, livemode: false };
     },
     async startSignup(input: SignupInput): Promise<SignupStarted | ProviderError> {
-      const { idempotencyKey, ...rest } = input;
+      // The demo answers the same sign-up for the same key itself: the one asked for before is not its business.
+      const { idempotencyKey, knownRef: _known, ...rest } = input;
       const body = await call(context, 'POST', '/signups', { ...rest }, idempotencyKey);
       if (isError(body)) return body;
       return { ok: true, signupRef: String(body['id']), url: String(body['url']), expiresAt: nullableNumber(body['expiresAt']) };

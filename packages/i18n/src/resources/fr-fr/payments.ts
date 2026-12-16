@@ -347,7 +347,8 @@ export default {
       "mapping": "Les adhésions de l’application n’ont pas pu être lues.",
       "noMoney": "Une période est marquée payée chez le service de paiement sans paiement derrière.",
       "other": "Quelque chose dans cette adhésion demande un examen.",
-      "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion."
+      "price": "Le service de paiement facture un autre prix que celui que garde cette adhésion.",
+      "second": "Un second abonnement pour cette adhésion a été trouvé chez le service de paiement : il a été annulé et ce qu’il avait prélevé remboursé."
     },
     "more": "Plus",
     "movePrice": {

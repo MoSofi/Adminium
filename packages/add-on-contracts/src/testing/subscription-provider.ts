@@ -54,6 +54,8 @@ export interface SubscriptionCapabilities {
   changeNeedsApproval: boolean;
   /** A card page for the customer. */
   portal: boolean;
+  /** Ends a sign-up nobody finished (false: the page lapses at its `expiresAt`, and `endSignup` is `NOT_SUPPORTED`). */
+  endSignup: boolean;
 }
 
 /** The member and the provider's back office, as far as this provider's test tools reach. */
@@ -238,7 +240,9 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
       const first = await options.make().startSignup(input);
       expect(parsesAs('startSignup', first)).toEqual([]);
       expect(ok(first, 'startSignup').url.startsWith('https://')).toBe(true);
-      expect(ok(await options.make().startSignup(input), 'startSignup again').signupRef).toBe(ok(first, 'startSignup').signupRef);
+      // Asked again as the engine asks: the same key, and the sign-up it stored the first time.
+      const again = await options.make().startSignup({ ...input, knownRef: ok(first, 'startSignup').signupRef });
+      expect(ok(again, 'startSignup again').signupRef).toBe(ok(first, 'startSignup').signupRef);
       expect(leaks(first)).toEqual([]);
     });
 
@@ -270,6 +274,11 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
       expect(state.livemode).toBe(live);
       const ended = await options.make().endSignup(made.signupRef);
       expect(parsesAs('endSignup', ended)).toEqual([]);
+      if (!capabilities.endSignup) {
+        expect(codeOf(ended)).toBe('NOT_SUPPORTED');
+        expect(ok(await options.make().signupStatus(made.signupRef), 'signupStatus').status).toBe('open');
+        return;
+      }
       expect(ok(ended, 'endSignup').status).toBe('expired');
       expect(ok(await options.make().signupStatus(made.signupRef), 'signupStatus').status).toBe('expired');
     });
