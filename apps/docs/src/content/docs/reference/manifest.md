@@ -4301,7 +4301,8 @@ nothing. A queued message with no due goes at once, so give a producer that queu
 date it always has.
 
 `where` is one condition on the source row: `{ "column", "eq" }`, `{ "column", "in": [values] }`
-or `{ "column", "isNull": true|false }`, exactly one of the three. `before.lead` is
+or `{ "column", "isNull": true|false }`, exactly one of the three. It may also be a list of 2–4
+such conditions, all of which must hold (needs Adminium 0.4.0). `before.lead` is
 `{ "via", "table", "column", "fallback"?, "max" }`: the number of hours before, read from `column`
 (an `int`) of the row that `via` points at, else from the settings `fallback`, and never more
 than `max` hours (1–336). `max` is also how far ahead Adminium looks. A reminder is queued with

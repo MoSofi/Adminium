@@ -79,7 +79,7 @@
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6645 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 5993 |
 | `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7541 |
-| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 1660 |
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 1755 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |

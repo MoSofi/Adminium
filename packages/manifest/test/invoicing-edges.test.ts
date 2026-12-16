@@ -273,6 +273,18 @@ describe('the outbox, the rarer refusals', () => {
     expectIssue(m, '"projects" has no column "nope"');
   });
 
+  it('hears rows by one condition or by a short list that must all hold, each fitted to its column', () => {
+    let m = valid();
+    producers(m)[1] = { kind: 'invoice-sent', link: 'invoice_id', onCreate: { table: 'invoices', where: [{ column: 'issued_on', isNull: false }, { column: 'status', in: ['sent'] }] } };
+    expect(issuesText(m)).toBe('');
+    m = valid();
+    producers(m)[1] = { kind: 'invoice-sent', link: 'invoice_id', onCreate: { table: 'invoices', where: [{ column: 'issued_on', isNull: false }, { column: 'status', eq: 'paid' }] } };
+    expectIssue(m, '"paid" is not a value of "invoices.status"');
+    m = valid();
+    producers(m)[1] = { kind: 'invoice-sent', link: 'invoice_id', onCreate: { table: 'invoices', where: [{ column: 'status', eq: 'sent' }] } };
+    expect(issuesText(m)).not.toBe('');
+  });
+
   it('links a child source to the row its foreign key points at', () => {
     let m = valid();
     producers(m)[1] = { kind: 'invoice-sent', link: 'invoice_id', onCreate: { table: 'payments', via: 'document_id' }, batchMinutes: 10 };

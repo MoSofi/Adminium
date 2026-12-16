@@ -207,8 +207,12 @@ export function wasOf(table: ResolvedTable, columns: readonly string[], before: 
 
 type Condition = { column: string; eq?: unknown; in?: unknown[] | undefined; isNull?: boolean | undefined };
 
-export function holds(condition: Condition | undefined, row: Row): boolean {
+const isList = (condition: Condition | readonly Condition[]): condition is readonly Condition[] => Array.isArray(condition);
+
+export function holds(condition: Condition | readonly Condition[] | undefined, row: Row): boolean {
   if (condition === undefined) return true;
+  // A list: every condition holds.
+  if (isList(condition)) return condition.every((one) => holds(one, row));
   const value = row[condition.column];
   if (condition.isNull !== undefined) return (value === null || value === undefined) === condition.isNull;
   if (condition.in !== undefined) return condition.in.some((candidate) => sameValue(candidate, value));

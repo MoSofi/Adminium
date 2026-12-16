@@ -76,6 +76,13 @@ const conditionSchema = z
   });
 type Condition = z.infer<typeof conditionSchema>;
 
+/**
+ * Which rows a producer hears: one condition, or a list that must all hold
+ * (a voucher with an address, and not one whose holder is told elsewhere).
+ */
+const whereSchema = z.union([conditionSchema, z.array(conditionSchema).min(2).max(4)]);
+type Where = z.infer<typeof whereSchema>;
+
 /** How many days after the source row's date a held message comes due. */
 const dueDaysSchema = z.union([
   z.number().int().min(0).max(3650),
@@ -247,7 +254,7 @@ export const outboxProducerSchema = z.union([
     .object({
       ...producerBase,
       /** `via`: the source is a child row, and the message links the row its foreign key points at. */
-      onCreate: z.object({ table: refSchema, via: refSchema.optional(), where: conditionSchema.optional() }).strict(),
+      onCreate: z.object({ table: refSchema, via: refSchema.optional(), where: whereSchema.optional() }).strict(),
     })
     .strict(),
   z
@@ -260,7 +267,7 @@ export const outboxProducerSchema = z.union([
             via: refSchema.optional(),
             column: refSchema,
             to: z.union([scalarSchema, z.array(scalarSchema).min(1).max(16)]),
-            where: conditionSchema.optional(),
+            where: whereSchema.optional(),
           })
           .strict(),
         /** Any change of one of these columns, compared with the row as it was stored (a stay's dates, whatever they became). */
@@ -270,7 +277,7 @@ export const outboxProducerSchema = z.union([
             via: refSchema.optional(),
             columns: z.array(refSchema).min(1).max(8),
             changed: z.literal(true),
-            where: conditionSchema.optional(),
+            where: whereSchema.optional(),
           })
           .strict(),
       ]),
@@ -288,7 +295,7 @@ export const outboxProducerSchema = z.union([
        * loses the link as the row goes, and one still waiting is skipped: a
        * message never stops the row it is about from being removed.
        */
-      onDelete: z.object({ table: refSchema, where: conditionSchema.optional() }).strict(),
+      onDelete: z.object({ table: refSchema, where: whereSchema.optional() }).strict(),
     })
     .strict(),
   z
@@ -317,7 +324,7 @@ export const outboxProducerSchema = z.union([
               .strict(),
             z.object({ memberships: z.literal('renewal'), max: leadMaxSchema, at: leadAtSchema.optional() }).strict(),
           ]),
-          where: conditionSchema.optional(),
+          where: whereSchema.optional(),
         })
         .strict(),
     })
@@ -856,8 +863,7 @@ export function outboxIssues(
     }
     return found;
   };
-  const condition = (table: string, cond: Condition | undefined, path: (string | number)[]) => {
-    if (cond === undefined) return;
+  const oneCondition = (table: string, cond: Condition, path: (string | number)[]) => {
     const found = col(table, cond.column, null, [...path, 'column'], '');
     const values = cond.eq !== undefined ? [cond.eq] : (cond.in ?? []);
     if (found !== undefined) for (const value of values) {
@@ -866,6 +872,14 @@ export function outboxIssues(
     if (found !== undefined && cond.isNull !== undefined && found.nullable !== true) {
       out.push({ path, message: `"${table}.${cond.column}" is never empty` });
     }
+  };
+  const condition = (table: string, where: Where | undefined, path: (string | number)[]) => {
+    if (where === undefined) return;
+    if (Array.isArray(where)) {
+      where.forEach((one, index) => oneCondition(table, one, [...path, index]));
+      return;
+    }
+    oneCondition(table, where as Condition, path);
   };
 
   const kind = col(box.table, box.columns.kind, ['enum'], at('columns', 'kind'), 'an enum of the kinds');
