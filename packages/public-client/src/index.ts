@@ -109,6 +109,19 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_SWITCHED_OFF',
   'PUBLIC_PAY_REFUSED',
   /**
+   * A membership could not be started or changed (409; 503 for
+   * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
+   * `already-a-member`, `service-away`, `not-now`, `not-supported`,
+   * `same-plan` or `not-an-upgrade`.
+   */
+  'PUBLIC_MEMBERSHIP_REFUSED',
+  /**
+   * An entry open only to members (or to holders of a row the app keeps),
+   * asked by a person who holds none, or for a row their plan does not cover
+   * (403): offer them the plans that do.
+   */
+  'PUBLIC_NOT_HOLDING',
+  /**
    * A kiosk's key used without its staff member signed in on this screen
    * (403). One code for every reason, so do not try to tell them apart.
    */
@@ -538,6 +551,108 @@ export interface PublicPayments {
 export interface PublicTexts {
   ready(signal?: AbortSignal): Promise<boolean>;
   standing(signal?: AbortSignal): Promise<PublicTextStanding>;
+}
+
+/** A plan a person may join, as `memberships.available` answers it. Amounts are decimal strings in `currency`. */
+export interface PublicMembershipPlan {
+  key: string;
+  name: string;
+  amount: string;
+  currency: string;
+  period: 'day' | 'week' | 'month' | 'year';
+  /** Every how many periods it renews (2 with `month`: every two months). */
+  periodCount: number;
+  /** Days free before the first charge; 0 while trials are off. */
+  trialDays: number;
+  /** A one-off fee with the first charge, or null. */
+  joiningFee: string | null;
+  /** The periods a member is held to before a cancel takes effect, or null. */
+  minimumPeriods: number | null;
+  /** The periods it runs for and then ends ("3 monthly payments"), or null for until cancelled. */
+  maxPeriods: number | null;
+  maxQuantity: number;
+}
+
+/** Which ways of joining are open now: all false while no live payment service is on, so show no Join button. */
+export interface PublicMembershipWays {
+  /** Paid by a payment service that charges each period. */
+  provider: boolean;
+  /** A free trial, with no card taken. */
+  trial: boolean;
+  /** A free trial that takes a card first, charged when it ends. */
+  trialWithCard: boolean;
+  /** Paid each period by a pay link. */
+  link: boolean;
+}
+
+export type PublicMembershipStatus = 'pending' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
+/** What a person may do with one membership now. `upgrade`: change plan at once (see `memberships.preview`). */
+export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw';
+
+/** One membership the signed-in person holds, as `memberships.mine` answers it. Moments are ISO instants. */
+export interface PublicMembership {
+  id: string;
+  status: PublicMembershipStatus;
+  /** Whether it gives access now (what members-only entries go by). */
+  current: boolean;
+  /** The plan's key, as `available` names it. */
+  plan: string;
+  /** A plan booked for the next renewal, or null. */
+  nextPlan: string | null;
+  quantity: number;
+  way: 'provider' | 'trial' | 'link';
+  paidThrough: string | null;
+  renewsAt: string | null;
+  trialEndsAt: string | null;
+  /** When it ends (cancelled at its period's end), or ended. */
+  endsAt: string | null;
+  actions: PublicMembershipAction[];
+}
+
+/** What an upgrade at once would charge now, before the member confirms it. */
+export interface PublicMembershipPreview {
+  /** Charged now, in `currency`. */
+  amount: string;
+  currency: string;
+  /** The end of the paid period the charge runs to; null in a trial. */
+  until: string | null;
+  /** What each period costs after it. */
+  then: string;
+}
+
+/**
+ * Memberships from the app's own screens. `members` names the member table
+ * where an app has more than one; leave it out otherwise.
+ *
+ * - `available` reads the plans and the ways open; it needs no sign-in.
+ * - Every other call but `cancelForm` needs a session that proved the
+ *   person's mailbox (signed in by link or by an e-mailed code): a session
+ *   that only found them by their details is refused `PUBLIC_CLAIM_LEVEL`.
+ * - `start` owes a proof (solved here). It answers `next: 'page'` with the
+ *   payment service's page (or the pay page) to send the person to, or
+ *   `next: 'trialing'` when a no-card trial began at once.
+ * - Coming back from the service's page, read `mine` again: a sign-up still
+ *   open is asked how it stands before it answers.
+ * - The actions answer `url`, a page to send the person to (the service's
+ *   card page, an approval, the pay page of a period now due), or null.
+ * - A refusal is `PUBLIC_MEMBERSHIP_REFUSED` with `params.reason`.
+ * - `cancelForm` is the cancel form for anyone, with no sign-in: a name and
+ *   an address (it owes a proof). It answers the same for every address,
+ *   with that address masked; the receipt goes by e-mail.
+ */
+export interface PublicMemberships {
+  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays }>;
+  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing'; url: string | null }>;
+  mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
+  pay(id: string): Promise<{ url: string | null }>;
+  cancel(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
+  undoCancel(id: string): Promise<{ url: string | null }>;
+  manage(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
+  change(id: string, plan: string, when: 'renewal' | 'now'): Promise<{ url: string | null }>;
+  preview(id: string, plan: string): Promise<PublicMembershipPreview>;
+  join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
+  withdraw(id: string): Promise<{ url: string | null }>;
+  cancelForm(input: { members?: string; name: string; email: string; plan?: string; locale?: string }): Promise<{ sentTo: string }>;
 }
 
 /** What a support desk's customer sees of one request (`client.desk`). `state` is the customer's state, never the staff's. */
@@ -1717,6 +1832,8 @@ export interface PublicClient {
   texts: PublicTexts;
   /** A support desk's customer side (see {@link PublicDesk}). */
   desk: PublicDesk;
+  /** Memberships: the plans, joining, and what the signed-in person holds (see {@link PublicMemberships}). */
+  memberships: PublicMemberships;
   /**
    * Assert the live scope carries what this app needs.
    *
@@ -2656,6 +2773,41 @@ export function createPublicClient(
         return out.data;
       },
     },
+
+    memberships: (() => {
+      const base = '/api/v1/public/memberships';
+      const tableQuery = (members: string | undefined) => (members === undefined ? '' : `?${new URLSearchParams({ members }).toString()}`);
+      const signalled = (signal?: AbortSignal): RequestInit => (signal === undefined ? {} : { signal });
+      const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+      const act = async (path: string, body: Record<string, unknown>) => ({ url: (await request<{ data: { url: string | null } }>(`${base}/${path}`, post(body))).data.url });
+      const memberships: PublicMemberships = {
+        async available(options) {
+          return (await request<{ data: { plans: PublicMembershipPlan[]; ways: PublicMembershipWays } }>(`${base}/available${tableQuery(options?.members)}`, signalled(options?.signal))).data;
+        },
+        // Joining always owes a visitor's key a proof: solved first, never tried without.
+        async start(input) {
+          const proof = humanCheck === false ? {} : { [PROOF_HEADER]: await prove('pay-start') };
+          return (await request<{ data: { id: string; next: 'page' | 'trialing'; url: string | null } }>(`${base}/start`, post(input), proof)).data;
+        },
+        async mine(options) {
+          return (await request<{ data: { member: boolean; memberships: PublicMembership[] } }>(`${base}/mine${tableQuery(options?.members)}`, signalled(options?.signal))).data;
+        },
+        pay: (id) => act('pay', { id }),
+        cancel: (id, options) => act('cancel', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
+        undoCancel: (id) => act('undo-cancel', { id }),
+        manage: (id, options) => act('manage', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
+        change: (id, plan, when) => act('change', { id, plan, when }),
+        async preview(id, plan) {
+          return (await request<{ data: PublicMembershipPreview }>(`${base}/preview`, post({ id, plan }))).data;
+        },
+        join: (id, options) => act('join', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
+        withdraw: (id) => act('withdraw', { id }),
+        async cancelForm(input) {
+          return (await withProof('claim', null, (proof) => request<{ data: { sentTo: string } }>(`${base}/cancel-form`, post(input), proof))).data;
+        },
+      };
+      return memberships;
+    })(),
 
     desk: (() => {
       const base = '/api/v1/public/desk';

@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, undoCancel, withdraw, withdrawalRefund } from '../src/memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalRefund } from '../src/memberships/actions.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { claimMembershipEvent, SIGNUP_DECLINES_TO_END } from '../src/memberships/events.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -308,6 +308,28 @@ for (const engine of META_ENGINES) {
         ['45.00', 'paid'],
       ]);
       expect(app.rows.get('memberships')![0]).toMatchObject({ plan_id: '8', next_plan_id: null });
+    });
+
+    it("previews an upgrade at once with the service's own figure, and changes nothing", async () => {
+      const member = await paid();
+      const gold = plan({ key: '8', name: 'Gold', amount: '45.00' });
+      const provider = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+      const priceRefOf = async (next: MembershipPlan) => {
+        const made = await provider.ensurePrice({ productKey: 'studio:memberships', planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: null, idempotencyKey: `p-${next.key}` });
+        return made.ok ? made.priceRef : null;
+      };
+      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings, priceRefOf })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
+      const told = await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf });
+      expect(told).toMatchObject({ ok: true, currency: 'EUR', then: '45.00' });
+      if (!told.ok) throw new Error('refused');
+      expect(Number(told.amount)).toBeGreaterThan(0);
+      expect(Number(told.amount)).toBeLessThanOrEqual(15);
+      expect(told.until).toBeGreaterThan(clock);
+      // A service that cannot be asked: no figure, never a guess.
+      away = true;
+      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+      away = false;
+      expect(await repo().get(member.id)).toMatchObject({ planKey: '7', nextPlanKey: null, version: member.version });
     });
 
     it('never sends a member to a page on a host the provider did not declare', async () => {

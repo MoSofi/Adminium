@@ -10,6 +10,7 @@
  *   POST /public/memberships/undo-cancel while the paid time runs
  *   POST /public/memberships/manage      the service's own card page, for this person only
  *   POST /public/memberships/change      another plan, at the renewal or (an upgrade) at once
+ *   POST /public/memberships/preview     what an upgrade at once would charge now, before it is confirmed
  *   POST /public/memberships/join        a no-card trial into a paid membership
  *   POST /public/memberships/withdraw    within the legal withdrawal period
  *
@@ -28,7 +29,7 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { membershipServiceIn, type MembershipServiceDeps } from '../../memberships/service.js';
 import { entryOf, settleMembership } from '../../memberships/settle.js';
@@ -116,6 +117,18 @@ export const membershipCancelFormBody = z
   .strict();
 export const membershipCancelFormReply = z.object({ data: z.object({ sentTo: z.string() }) });
 export const membershipChangeBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200), when: z.enum(['renewal', 'now']) }).strict();
+export const membershipPreviewBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200) }).strict();
+export const membershipPreviewReply = z.object({
+  data: z.object({
+    /** What the upgrade charges now, in `currency`. */
+    amount: z.string(),
+    currency: z.string(),
+    /** The end of the paid period the charge runs to; null when nothing runs (a trial). */
+    until: z.string().nullable(),
+    /** What each period costs after it. */
+    then: z.string(),
+  }),
+});
 
 const planLine = z.object({
   key: z.string(),
@@ -461,28 +474,57 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (base === null) return { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
     return manageCard(deps.signup, membership, { returnUrl: `${base.replace(/\/+$/, '')}${entry.returnTo}`, locale: body.locale ?? null });
   });
+  /** The service's price for a plan, as the membership's service keeps it: made once, then the kept one. */
+  async function priceRefFor(membership: Membership, entry: MembershipEntry, next: MembershipPlan): Promise<string | null> {
+    if (membership.provider === null) return null;
+    const service = await deps.service.subscriptionFor(membership.provider, membership.mode);
+    if (!service.ok) return null;
+    const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
+    const kept = await repo.priceFor(terms);
+    if (kept !== null) return kept.priceRef;
+    const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
+    if (!made.ok) return null;
+    return (await repo.keepPrice(terms, made, now())).priceRef;
+  }
+
   action('/public/memberships/change', membershipChangeBody, async ({ request, ok, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, body.plan);
     if (plan === null || !plan.active) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
     const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
-    const service = membership.provider === null ? null : (await deps.service.subscriptionFor(membership.provider, membership.mode));
     return changePlan(deps.signup, entry, membership, {
       plan,
       current: await planFor(request, ok, entry, membership.planKey),
       settings,
       when: body.when,
       returnUrl: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`,
-      priceRefOf: async (next) => {
-        if (service === null || !service.ok) return null;
-        const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider!, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
-        const kept = await repo.priceFor(terms);
-        if (kept !== null) return kept.priceRef;
-        const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
-        if (!made.ok) return null;
-        return (await repo.keepPrice(terms, made, now())).priceRef;
-      },
+      priceRefOf: async (next) => await priceRefFor(membership, entry, next),
     });
   });
+
+  /*
+   * What an upgrade at once would charge now: the figure the member reads
+   * before confirming. Writes nothing of the member's; a new plan's price is
+   * made at the service once and kept, as the change itself would make it.
+   */
+  app.options('/public/memberships/preview', { schema: { hide: true } }, deps.preflight);
+  app.post<{ Body: z.infer<typeof membershipPreviewBody> }>(
+    '/public/memberships/preview',
+    { config: { rateLimitBucket: 'public', audit: auditExempt('Reads what an upgrade would charge; the member and their membership are not changed.') }, schema: { body: membershipPreviewBody, response: { 200: membershipPreviewReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-read');
+      if (ok === null) return reply;
+      const person = await deps.person(request, reply, ok);
+      if (person === null) return reply;
+      const found = await theirs(reply, ok, person, request.body.id);
+      if (found === null) return reply;
+      const { membership, settings, entry } = found;
+      const plan = await planFor(request, ok, entry, request.body.plan);
+      if (plan === null || !plan.active) return refuse(reply, { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' });
+      const told = await previewUpgrade(deps.signup, membership, { plan, current: await planFor(request, ok, entry, membership.planKey), settings, priceRefOf: async (next) => await priceRefFor(membership, entry, next) });
+      if (!told.ok) return refuse(reply, told);
+      return reply.send({ data: { amount: told.amount, currency: told.currency, until: iso(told.until), then: told.then } });
+    },
+  );
   action('/public/memberships/join', membershipActionBody, async ({ request, ok, person, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
     const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);

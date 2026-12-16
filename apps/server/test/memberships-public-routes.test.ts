@@ -133,6 +133,41 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     expect(change.statusCode, change.body).toBe(404);
     expect((await repo.get(started.membership.id))!.status).toBe('trialing');
   });
+  it.skipIf(!available)('previews what an upgrade at once charges now, to its member only, and only when it is one', async () => {
+    const repo = membershipsRepo(h.meta);
+    await h.rows(`insert into membership_plans (id, name, price, period, period_count, trial_days, active, joining_fee, max_periods, minimum_periods) values (9, 'Unlimited', 60.00, 'month', 1, null, ${dialect === 'postgres' ? 'true' : '1'}, null, null, null), (10, 'Yearly', 300.00, 'year', 1, null, ${dialect === 'postgres' ? 'true' : '1'}, null, null, null)`);
+    const at = Date.now();
+    const started = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey: '1', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
+    if (!started.ok) throw new Error('slot taken');
+    const day = 86_400_000;
+    await repo.addPeriod({ membershipId: started.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '30.00', currency: 'EUR', startsAt: at - 10 * day, endsAt: at + 20 * day, state: 'paid' });
+    const [settings] = await repo.settingsOfApp(h.connectionId, 'studio');
+    const off = await g.request('POST', '/memberships/preview', { payload: { id: started.membership.id, plan: '9' }, session: mia });
+    expect(off.statusCode, off.body).toBe(409);
+    expect(off.json()).toMatchObject({ error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'not-an-upgrade' } } });
+    await repo.changeSettings(settings!.id, settings!.version, { upgradesAtOnce: true }, null);
+    const told = await g.request('POST', '/memberships/preview', { payload: { id: started.membership.id, plan: '9' }, session: mia });
+    expect(told.statusCode, told.body).toBe(200);
+    const data = (told.json() as { data: { amount: string; currency: string; until: string; then: string } }).data;
+    // Two thirds of the period are left: two thirds of the 30.00 between them, rounded down.
+    expect(Number(data.amount)).toBeGreaterThan(19.97);
+    expect(Number(data.amount)).toBeLessThanOrEqual(20);
+    expect(data).toMatchObject({ currency: 'EUR', then: '60.00', until: new Date(at + 20 * day).toISOString() });
+    // Another period, a cheaper plan, the same plan: no upgrade at once. A stranger reads nothing.
+    for (const [plan, reason] of [['10', 'not-an-upgrade'], ['8', 'not-now'], ['7', 'same-plan']] as const) {
+      const res = await g.request('POST', '/memberships/preview', { payload: { id: started.membership.id, plan }, session: mia });
+      expect(res.json(), plan).toMatchObject({ error: { params: { reason } } });
+    }
+    const stranger = await g.request('POST', '/memberships/preview', { payload: { id: started.membership.id, plan: '9' } });
+    expect(stranger.statusCode, stranger.body).toBe(404);
+    // Nothing moved: the preview writes nothing of the member's.
+    expect(await repo.get(started.membership.id)).toMatchObject({ planKey: '7', nextPlanKey: null, version: started.membership.version });
+    expect((await repo.periodsOf(started.membership.id)).length).toBe(1);
+    await repo.move(started.membership.id, started.membership.version, { status: 'ended' });
+    const now = (await repo.settingsOfApp(h.connectionId, 'studio'))[0]!;
+    await repo.changeSettings(now.id, now.version, { upgradesAtOnce: false }, null);
+  });
+
   it.skipIf(!available)("starts no sign-up while the app's payments are switched off, a no-card trial neither", async () => {
     const repo = membershipsRepo(h.meta);
     const [settings] = await repo.settingsOfApp(h.connectionId, 'studio');

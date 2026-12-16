@@ -32,7 +32,7 @@ import { z } from 'zod';
 
 import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
-import { upgradeLinkNow, voidAhead } from './link.js';
+import { differenceOf, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
 import { memberPageAllowed } from '../payments/subscription-providers.js';
 
@@ -145,6 +145,66 @@ export async function manageCard(deps: ActionDeps, membership: Membership, input
   return { ok: true, url: link.url };
 }
 
+/** Why a change of plan cannot be made as asked, or null: an upgrade at once is a dearer plan of the same period, with upgrades at once on. */
+function changeRefusal(
+  membership: Membership,
+  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'>; when: 'renewal' | 'now' },
+): Extract<ActionAnswer, { ok: false }> | null {
+  if (input.plan.key === membership.planKey && input.when === 'now') return { ok: false, code: 'SAME_PLAN', message: 'This is your plan already.' };
+  if (!['active', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
+  if (input.plan.currency !== membership.currency || membership.quantity > input.plan.maxQuantity) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
+  if (input.when === 'now') {
+    const same = input.current !== null && input.current.interval === input.plan.interval && input.current.intervalCount === input.plan.intervalCount;
+    const dearer = Number(quantityTimes(input.plan.amount, membership.quantity)) > Number(quantityTimes(membership.priceAmount, membership.quantity));
+    if (!input.settings.upgradesAtOnce || !same || !dearer) return { ok: false, code: 'NOT_AN_UPGRADE', message: 'This change takes effect at your next renewal.' };
+  }
+  return null;
+}
+
+const SERVICE_AWAY_NOW: Extract<ActionAnswer, { ok: false }> = { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
+
+/** What an upgrade at once would charge now, and what each period costs after it. */
+export type UpgradePreview = { ok: true; amount: string; currency: string; until: number | null; then: string } | Extract<ActionAnswer, { ok: false }>;
+
+/**
+ * What an upgrade at once charges now, before the member confirms it: the
+ * service's own figure where it can say (Stripe), else the engine's sum over
+ * the paid period running now, as the change itself charges it (rounded down;
+ * nothing inside a trial or with no paid period running). Changes nothing at
+ * the service but the new plan's price, made once and kept, as the change
+ * would make it.
+ */
+export async function previewUpgrade(
+  deps: ActionDeps,
+  membership: Membership,
+  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'>; priceRefOf: (plan: MembershipPlan) => Promise<string | null> },
+): Promise<UpgradePreview> {
+  const refusal = changeRefusal(membership, { ...input, when: 'now' });
+  if (refusal !== null) return refusal;
+  const now = (deps.now ?? Date.now)();
+  const then = quantityTimes(input.plan.amount, membership.quantity);
+  const lookup = await lookupOf(deps, membership);
+  if (lookup !== null) {
+    const priceRef = await input.priceRefOf(input.plan);
+    if (priceRef === null) return SERVICE_AWAY_NOW;
+    const told = await lookup.provider.previewChange(membership.subscriptionRef!, { priceRef, quantity: membership.quantity });
+    if (!isProviderError(told)) return { ok: true, amount: told.amount, currency: told.currency, until: told.periodEnd, then };
+    if (told.code !== 'NOT_SUPPORTED') return SERVICE_AWAY_NOW;
+  } else if (membership.way === 'provider') {
+    return SERVICE_AWAY_NOW;
+  }
+  const paying = (await membershipsRepo(deps.meta).periodsOf(membership.id)).find((period) => period.kind === 'period' && (period.state === 'paid' || period.state === 'disputed') && period.startsAt <= now && now < period.endsAt);
+  if (paying === undefined || membership.status === 'trialing') return { ok: true, amount: zeroOf(then), currency: membership.currency, until: null, then };
+  const amount = differenceOf({ oldAmount: membership.priceAmount, newAmount: input.plan.amount, quantity: membership.quantity, left: paying.endsAt - now, span: paying.endsAt - paying.startsAt });
+  return { ok: true, amount, currency: membership.currency, until: paying.endsAt, then };
+}
+
+/** Nothing, written with an amount's decimals. */
+function zeroOf(amount: string): string {
+  const decimals = amount.split('.')[1]?.length ?? 0;
+  return decimals === 0 ? '0' : `0.${'0'.repeat(decimals)}`;
+}
+
 /**
  * A plan change: at the renewal (up or down), or at once (an upgrade only, the
  * same period and currency, upgrades at once on). The service's price for the
@@ -158,14 +218,8 @@ export async function changePlan(
 ): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
-  if (input.plan.key === membership.planKey && input.when === 'now') return refused('SAME_PLAN', 'This is your plan already.');
-  if (!['active', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'The plan cannot be changed now.');
-  if (input.plan.currency !== membership.currency || membership.quantity > input.plan.maxQuantity) return refused('NOT_NOW', 'The plan cannot be changed now.');
-  if (input.when === 'now') {
-    const same = input.current !== null && input.current.interval === input.plan.interval && input.current.intervalCount === input.plan.intervalCount;
-    const dearer = Number(quantityTimes(input.plan.amount, membership.quantity)) > Number(quantityTimes(membership.priceAmount, membership.quantity));
-    if (!input.settings.upgradesAtOnce || !same || !dearer) return refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.');
-  }
+  const refusal = changeRefusal(membership, input);
+  if (refusal !== null) return refusal;
   if (membership.way === 'link' && input.when === 'now') {
     // A pay-link upgrade at once: its difference, due now; nothing owed waits for the renewal.
     const difference = await upgradeLinkNow(deps, entry, membership, input.plan, now);
