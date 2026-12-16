@@ -178,6 +178,86 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.settingsFor(name)).toBeNull();
     });
 
+    it('counts declines, forgets start addresses and an ended membership\'s refs, and answers each sweep\'s questions', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const provider = `svc_${dialect.name}_${String(Date.now())}`;
+      const made = await repo.start(start(name, { provider, startAddress: 'a'.repeat(64) }), 1_000);
+      if (!made.ok) throw new Error('refused');
+      const id = made.membership.id;
+      expect(await repo.noteDecline(id, 1_100)).toBe(1);
+      expect(await repo.noteDecline(id, 1_200)).toBe(2);
+      expect(await repo.noteDecline('mbr_missing')).toBe(0);
+      expect(await repo.clearStartAddresses(500)).toBe(0);
+      expect(await repo.clearStartAddresses(2_000)).toBeGreaterThanOrEqual(1);
+
+      // A live one, renewing at 5 000, needing a look for a reason, with an open sign-up.
+      const live = await repo.move(id, 1, { status: 'active', subscriptionRef: `sub_${provider}`, signupRef: `cs_${provider}`, renewsOn: 5_000, needsLook: true, needsLookReason: 'second', cancelAtPeriodEnd: true, pauseFrom: 9_000 }, 1_300);
+      expect(live).not.toBeNull();
+      const other = await repo.start(start(name, { customerKey: 'other', provider, mode: 'live', status: 'past_due' }), 1_400);
+      if (!other.ok) throw new Error('refused');
+      expect(await repo.countLiveByProvider(provider)).toBe(2);
+      expect(await repo.countLiveOf(provider, 'test')).toBe(1);
+      expect(await repo.countLiveOf(provider, 'live', ['past_due'])).toBe(1);
+      expect(await repo.countLiveOf(provider, 'live', [])).toBe(0);
+      expect(await repo.countRenewedBetween(provider, 'test', 4_000, 6_000)).toBe(1);
+      expect(await repo.countRenewedBetween(provider, 'test', 6_000, 7_000)).toBe(0);
+      expect(await repo.servicesInUse()).toEqual(expect.arrayContaining([{ provider, mode: 'test' }, { provider, mode: 'live' }]));
+      const byApp = await repo.countLiveByApp('test', { needsLookReason: 'second' });
+      expect(byApp.find((row) => row.provider === provider)).toMatchObject({ connectionId: name.connectionId, appKey: name.appKey, n: 1 });
+      expect((await repo.countLiveByApp('test', { needsLookReason: null })).some((row) => row.provider === provider)).toBe(true);
+      expect((await repo.countLiveByApp('live', { status: 'past_due' })).find((row) => row.provider === provider)?.n).toBe(1);
+      expect((await repo.toAskAgain(provider, 'test', { statuses: [], renewedBefore: 6_000 })).map((one) => one.id)).toEqual([id]);
+      expect((await repo.toAskAgain(provider, 'live', { statuses: ['past_due'], renewedBefore: null })).map((one) => one.id)).toEqual([other.membership.id]);
+      expect(await repo.toAskAgain(provider, 'test', { statuses: [], renewedBefore: null })).toEqual([]);
+
+      const counts = await repo.countsOf(name);
+      expect(counts).toMatchObject({ needsLook: 1, pausing: 1, ending: 1, signupsOpen: 0 });
+      expect(counts.byStatus).toMatchObject({ active: 1, past_due: 1 });
+      expect((await repo.ofTable(name, { statuses: ['active'] })).map((one) => one.id)).toEqual([id]);
+      expect((await repo.ofTable(name, { needsLook: true })).map((one) => one.id)).toEqual([id]);
+      const newest = await repo.ofTable(name, { limit: 1 });
+      expect(newest).toHaveLength(1);
+      expect(await repo.ofTable(name, { before: newest[0]!.id })).toHaveLength(1);
+      const page = await repo.livePage(null, 500, name.connectionId);
+      expect(page.map((one) => one.id).sort()).toEqual([id, other.membership.id].sort());
+      expect(await repo.livePage(page.at(-1)!.id, 500, name.connectionId)).toEqual([]);
+      expect((await repo.livePage(null, 1)).length).toBe(1);
+
+      // An event about it, received after it ended: the service may still be charging.
+      const ended = await repo.move(id, live!.version, { status: 'ended' }, 2_000);
+      expect(ended).not.toBeNull();
+      const event = await repo.keepEvent({ provider, mode: 'test', eventId: `evt_${provider}`, type: 'invoice.paid', membershipId: id, body: {} }, 3_000);
+      expect(await repo.eventsOfEndedSince(2_500)).toEqual(expect.arrayContaining([{ provider, mode: 'test', membershipId: id }]));
+      expect(await repo.eventsDoneFor(id, 2_999)).toBe(0);
+      expect(await repo.eventsDoneFor(id, 3_000, 3_100)).toBe(1);
+      expect(await repo.event(event!.id)).toMatchObject({ processedAt: 3_100 });
+
+      // Forgotten: its refs go, once, and never from a live one.
+      expect(await repo.forgetEnded(other.membership.id)).toBe(false);
+      expect(await repo.forgetEnded(id, 4_000)).toBe(true);
+      expect(await repo.get(id)).toMatchObject({ subscriptionRef: null, signupRef: null, forgottenAt: 4_000 });
+      expect(await repo.forgetEnded(id)).toBe(false);
+      expect(await repo.forgetEnded('mbr_missing')).toBe(false);
+    });
+
+    it('finds a period by its key, none by an unknown attempt, and a price by its ref', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const made = await repo.start(start(name));
+      if (!made.ok) throw new Error('refused');
+      const period = await repo.addPeriod({ membershipId: made.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: `pk_${dialect.name}`, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 2_000, state: 'due' });
+      // A pay-link period's attempt is a payments row; none here.
+      expect(await repo.periodByAttempt('att_missing')).toBeNull();
+      expect(await repo.periodsByKey(`pk_${dialect.name}`)).toEqual([period]);
+      const terms = { connectionId: name.connectionId, appKey: name.appKey, provider: 'demo', mode: 'test' as const, productKey: 'studio', planKey: '8', amount: '12.00', currency: 'EUR', period: 'month' as const, periodCount: 1, maxCycles: null };
+      const price = await repo.keepPrice(terms, { productRef: 'prod_9', priceRef: `price_${dialect.name}`, cyclesEnforced: true });
+      expect(await repo.priceByRef('demo', 'test', `price_${dialect.name}`)).toEqual(price);
+      expect(await repo.priceByRef('demo', 'live', `price_${dialect.name}`)).toBeNull();
+      await repo.installSettings(name, { members: 'memberships' }, ['provider']);
+      expect(await repo.connectionsWithSettings()).toContain(name.connectionId);
+    });
+
     it('notes a trial once per address of an app', async () => {
       const name = await table();
       const repo = membershipsRepo(meta());
