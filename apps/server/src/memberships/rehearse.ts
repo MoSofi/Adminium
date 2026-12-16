@@ -5,9 +5,11 @@
  *
  *   - next renewal: the demo service bills the next period now; a pay-link
  *     member's renewal is written due now; a no-card trial ends now;
- *   - the renewal fails, the member pays what failed, the member cancels at
- *     the service, a dispute on the last charge: the demo service does it.
- *     Paying what failed puts a working test card on, so later charges pass.
+ *   - the renewal fails, the service gives up on it (a past-due one lapses,
+ *     as after its last retry), the member pays what failed, the member
+ *     cancels at the service, a dispute on the last charge: the demo service
+ *     does it. Paying what failed puts a working test card on, so later
+ *     charges pass.
  *     The demo runs in this process and sends no webhook: a dispute is
  *     handed to the payment half here, as its webhook would hand it.
  *
@@ -27,7 +29,7 @@ import { mirrorMember } from './mirror.js';
 import { settleMembership } from './settle.js';
 import { DAY_MS } from './states.js';
 
-export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
+export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'service-gives-up', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
 export type RehearseStep = (typeof REHEARSE_STEPS)[number];
 
 const refused = (code: Extract<ActionAnswer, { ok: false }>['code'], message: string): ActionAnswer => ({ ok: false, code, message });
@@ -35,7 +37,11 @@ const refused = (code: Extract<ActionAnswer, { ok: false }>['code'], message: st
 /** Which steps a membership can be walked through now. */
 export function rehearseStepsOf(membership: Pick<Membership, 'mode' | 'way' | 'provider' | 'subscriptionRef' | 'status'>): RehearseStep[] {
   if (membership.mode !== 'test' || membership.status === 'ended') return [];
-  if (membership.way === 'provider') return membership.provider === DEMO_PAYMENT_KEY && membership.subscriptionRef !== null ? [...REHEARSE_STEPS] : [];
+  if (membership.way === 'provider') {
+    if (membership.provider !== DEMO_PAYMENT_KEY || membership.subscriptionRef === null) return [];
+    // The service gives up only on a renewal that failed (O14).
+    return REHEARSE_STEPS.filter((step) => step !== 'service-gives-up' || membership.status === 'past_due');
+  }
   if (membership.way === 'link') return membership.status === 'active' ? ['next-renewal'] : [];
   return membership.status === 'trialing' ? ['next-renewal'] : [];
 }
@@ -51,7 +57,8 @@ export async function rehearse(deps: ActionDeps & { demo: DemoSubscriptionBacken
     if (step === 'next-renewal' || step === 'renewal-fails') {
       demo.setCard(ref, step === 'next-renewal' ? 'succeeds' : 'fails');
       await demo.renewNow(ref);
-    } else if (step === 'pay-outstanding') {
+    } else if (step === 'service-gives-up') await demo.giveUp(ref);
+    else if (step === 'pay-outstanding') {
       // A working test card: the failed renewal is paid with it, and so is every charge after.
       demo.setCard(ref, 'succeeds');
       await demo.payOutstanding(ref);

@@ -12,7 +12,7 @@
 import { useState, type ReactNode } from 'react';
 import { Alert, Button } from '@adminium/ui';
 import { useMutation } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Flag, FlaskConical, Hourglass, RefreshCw, UserX, Wallet, type LucideIcon } from 'lucide-react';
+import { Ban, CircleCheck, CircleX, Flag, FlaskConical, Hourglass, RefreshCw, UserX, Wallet, type LucideIcon } from 'lucide-react';
 
 import { t } from '../i18n/t.js';
 import { actionErrorText } from './memberWords.js';
@@ -33,6 +33,8 @@ function stepWords(step: RehearseStep, way: MemberPanelView['membership']['way']
       return { icon: RefreshCw, label: t('payments:member.rehearse.next', 'Move to the next renewal'), line: t('payments:member.rehearse.nextLine', 'The renewal is paid; a new period starts.') };
     case 'renewal-fails':
       return { icon: CircleX, label: t('payments:member.rehearse.fails', 'Make the next renewal fail'), line: t('payments:member.rehearse.failsLine', 'The test card declines; the failure rule runs.') };
+    case 'service-gives-up':
+      return { icon: Ban, label: t('payments:member.rehearse.givesUp', 'Make the payment service give up'), line: t('payments:member.rehearse.givesUpLine', 'The service stops retrying the failed renewal; the membership lapses.') };
     case 'pay-outstanding':
       return { icon: Wallet, label: t('payments:member.rehearse.pay', 'Pay what failed'), line: t('payments:member.rehearse.payLine', 'The member pays the failed renewal with a working test card.') };
     case 'member-cancels':

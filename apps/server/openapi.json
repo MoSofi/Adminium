@@ -154750,7 +154750,8 @@
                                 "provider",
                                 "dispute",
                                 "app",
-                                "auto"
+                                "auto",
+                                "member"
                               ]
                             },
                             "failureMessage": {
@@ -155059,13 +155060,19 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "atOnce": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
                                       }
                                     },
                                     "required": [
                                       "at",
                                       "count",
                                       "undone",
-                                      "undoUntil"
+                                      "undoUntil",
+                                      "atOnce"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -155945,6 +155952,7 @@
                                 "enum": [
                                   "next-renewal",
                                   "renewal-fails",
+                                  "service-gives-up",
                                   "pay-outstanding",
                                   "member-cancels",
                                   "dispute"
@@ -156398,6 +156406,7 @@
                     "enum": [
                       "next-renewal",
                       "renewal-fails",
+                      "service-gives-up",
                       "pay-outstanding",
                       "member-cancels",
                       "dispute"
@@ -156855,7 +156864,8 @@
                                       "provider",
                                       "dispute",
                                       "app",
-                                      "auto"
+                                      "auto",
+                                      "member"
                                     ]
                                   },
                                   {
@@ -157928,7 +157938,8 @@
                                             "provider",
                                             "dispute",
                                             "app",
-                                            "auto"
+                                            "auto",
+                                            "member"
                                           ]
                                         },
                                         "failureMessage": {

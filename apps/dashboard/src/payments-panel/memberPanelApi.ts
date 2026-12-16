@@ -21,7 +21,7 @@ export type StaffAction = (typeof STAFF_ACTIONS)[number];
 /** The front desk's own actions; the rest are a payment manager's. */
 export const DESK_ACTIONS: readonly StaffAction[] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment'];
 
-export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
+export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'service-gives-up', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
 export type RehearseStep = (typeof REHEARSE_STEPS)[number];
 
 /** `memberView`: one membership as staff read it. Instants are ISO strings. */

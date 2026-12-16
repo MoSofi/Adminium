@@ -16,7 +16,7 @@ import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import type { ActionDeps } from '../src/memberships/actions.js';
-import { rehearse, type RehearseStep } from '../src/memberships/rehearse.js';
+import { rehearse, rehearseStepsOf, type RehearseStep } from '../src/memberships/rehearse.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import type { SubscriptionLookup } from '../src/payments/subscription-providers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -130,6 +130,23 @@ for (const engine of META_ENGINES) {
       await settleMembership(deps(), member.id);
       expect((await repo().get(member.id))!.status).toBe('active');
       expect((await repo().periodsOf(member.id)).map((one) => one.state)).toEqual(['paid', 'paid', 'paid']);
+    });
+
+    it('lets the service give up only on a renewal that failed: the member lapses, and paying brings it back (O14)', async () => {
+      const member = await paidMember();
+      expect(rehearseStepsOf(member)).not.toContain('service-gives-up');
+      expect(await step(member, 'service-gives-up')).toMatchObject({ ok: false, code: 'NOT_SUPPORTED' });
+      expect(await step(member, 'renewal-fails')).toEqual({ ok: true });
+      const due = (await repo().get(member.id))!;
+      expect(rehearseStepsOf(due)).toContain('service-gives-up');
+      expect(await step(member, 'service-gives-up')).toEqual({ ok: true });
+      const lapsed = (await repo().get(member.id))!;
+      expect(lapsed.status).toBe('lapsed');
+      expect(app.rows.get('memberships')![0]!['status']).toBe('lapsed');
+      expect(rehearseStepsOf(lapsed)).not.toContain('service-gives-up');
+      // Lapse and come back: the member pays what failed.
+      expect(await step(member, 'pay-outstanding')).toEqual({ ok: true });
+      expect((await repo().get(member.id))!.status).toBe('active');
     });
 
     it('opens a dispute on the last charge, and its period reads disputed', async () => {

@@ -94,6 +94,12 @@ describe('the test panel', () => {
     expect(screen.queryByTestId('rehearse-pay-outstanding')).toBeNull();
   });
 
+  it('offers the service giving up on a failed renewal (O14)', async () => {
+    await show(viewOf(['service-gives-up', 'pay-outstanding']));
+    expect(screen.getByTestId('rehearse-service-gives-up-run').textContent).toBe('Make the payment service give up');
+    expect(screen.getByText('The service stops retrying the failed renewal; the membership lapses.')).toBeTruthy();
+  });
+
   it('names the next renewal for what it does to a trial without a card and to a pay-link member', async () => {
     await show(viewOf(['next-renewal'], 'trial'));
     expect(screen.getByTestId('rehearse-next-renewal-run').textContent).toBe('End the trial now');
