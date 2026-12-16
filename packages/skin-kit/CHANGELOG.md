@@ -1,5 +1,11 @@
 # @adminium/skin-kit
 
+## 0.4.0-rc.13
+
+### Patch Changes
+
+- @adminium/site@0.4.0-rc.13
+
 ## 0.4.0-rc.12
 
 ### Patch Changes

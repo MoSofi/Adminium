@@ -1,5 +1,27 @@
 # @adminium/server
 
+## 0.4.0-rc.13
+
+### Patch Changes
+
+- 1e54dc0: Memberships. An app can sell memberships that renew each period: its manifest's `memberships` entry names its plans, members and periods tables, and Adminium runs the rest. A member joins through a payment service that charges each period (the new `subscription-provider@1` add-on contract, with a demo provider and a conformance suite), or pays each period by a pay link. Adminium keeps the membership in step with the service's events and a daily sweep: periods paid, failed and refunded, pauses, price changes with the member's approval where the service asks for it, a failed renewal's rule, trials, joining fees, minimum terms and withdrawal. Members cancel, pause and change their plan themselves, or by a public cancel form with no sign-in; staff do the same from the new Memberships tab and member panel, with a test panel in a rehearsal. A second subscription for one membership is taken up or cancelled and refunded, a member is sent only to the service's declared pages, and a yearly plan's renewal is told 30 days ahead. Off until an app declares it, and installed off.
+- 1e54dc0: An outbox producer's `where` may be a list of 2–4 conditions that must all hold, such as a voucher with an address that is not one whose holder is told elsewhere.
+- Updated dependencies [1e54dc0]
+- Updated dependencies [1e54dc0]
+  - @adminium/manifest@0.4.0-rc.13
+  - @adminium/add-on-contracts@0.4.0-rc.13
+  - @adminium/meta@0.4.0-rc.13
+  - @adminium/i18n@0.4.0-rc.13
+  - @adminium/legal-kit@0.4.0-rc.13
+  - @adminium/engine@0.4.0-rc.13
+  - @adminium/llm@0.4.0-rc.13
+  - @adminium/adapter-mysql@0.4.0-rc.13
+  - @adminium/adapter-postgres@0.4.0-rc.13
+  - @adminium/adapter-sqlite@0.4.0-rc.13
+  - @adminium/schema-import@0.4.0-rc.13
+  - @adminium/site@0.4.0-rc.13
+  - @adminium/skin-kit@0.4.0-rc.13
+
 ## 0.4.0-rc.12
 
 ### Patch Changes

@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.13',
+    date: '2026-12-16',
+    title: 'Memberships',
+    summary:
+      'An app can sell memberships that renew each period, through a payment service or a pay link, and Adminium keeps each one in step with what was paid.',
+    changes: [
+      { tag: 'New', text: 'Memberships: an app names its plans, members and periods, and members join, pay each period, pause, change their plan and cancel, through a payment service that charges each period or by a pay link. Trials, joining fees, minimum terms, withdrawal and a rule for a failed renewal come with it. Off until an app declares it.' },
+      { tag: 'New', text: 'Studio\u2019s Memberships tab and the member panel: every membership with its periods, staff actions that are each audited, and a test panel that moves a test membership through renewals, failures and refunds in a rehearsal.' },
+      { tag: 'New', text: 'A public cancel form, with no sign-in: a member who asks to cancel gets a receipt at once, and the membership ends at its paid period\u2019s or minimum term\u2019s end.' },
+      { tag: 'New', text: 'Payment add-ons can now take memberships (the `subscription-provider@1` contract). Card payments and Wallet payments take them from their next release.' },
+      { tag: 'Improved', text: 'A yearly plan\u2019s renewal is told at least 30 days ahead, and Studio warns of a plan whose minimum term binds longer than 24 months.' },
+      { tag: 'Improved', text: 'An outbox producer\u2019s `where` may list several conditions that must all hold.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.9',
     date: '2026-12-15',
     title: 'A front desk sees why a review waits',
