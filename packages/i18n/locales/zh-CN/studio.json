@@ -5350,7 +5350,8 @@
         "disputeLost": "争议败诉：款项已退回客户。",
         "refundDisputeWon": "争议胜诉 — {amount} 已退回",
         "refundAuto": "免费取消后已自动退款：{amount}",
-        "refundInApp": "已从应用自己的退款发起 {amount} 的退款"
+        "refundInApp": "已从应用自己的退款发起 {amount} 的退款",
+        "refundMember": "会员撤回：已开始退款 {amount}"
       },
       "checkedBy": "由 {name} 核查",
       "someone": "某人",

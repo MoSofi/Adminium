@@ -1342,9 +1342,10 @@ export interface AppRefundRow {
 /**
  * Where a refund was made: `staff` asked in Adminium, `provider` made in the
  * provider's own dashboard, `dispute` a dispute lost (the customer's bank took
- * the money back).
+ * the money back), `app` an app's own refund row, `auto` a free cancellation,
+ * `member` a member's own withdrawal from a membership within the legal period.
  */
-export const REFUND_SOURCES = ['staff', 'provider', 'dispute', 'app', 'auto'] as const;
+export const REFUND_SOURCES = ['staff', 'provider', 'dispute', 'app', 'auto', 'member'] as const;
 export type RefundSource = (typeof REFUND_SOURCES)[number];
 
 export const REFUND_PROBLEM_CODES = ['NOT_WRITTEN', 'RECORD_GONE', 'MORE_THAN_PAID', 'CURRENCY_DIFFERS'] as const;

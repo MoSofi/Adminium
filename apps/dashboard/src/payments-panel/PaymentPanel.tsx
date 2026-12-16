@@ -173,9 +173,12 @@ function refundLineOf(refund: PanelRefund, provider: string | null, money: (amou
       ? t('payments:panel.refund.dispute', 'Dispute lost — {amount} returned to the customer', { amount })
       : refund.source === 'provider'
         ? t('payments:panel.refund.provider', 'Refund of {amount} made in the {service} dashboard', { amount, service })
-        : t('payments:panel.refund.staff', 'Refund of {amount} made in Adminium', { amount });
+        : refund.source === 'member'
+          ? t('payments:panel.refund.member', 'Withdrawal by the member: refund of {amount}', { amount })
+          : t('payments:panel.refund.staff', 'Refund of {amount} made in Adminium', { amount });
   const date = shortDay(refund.state === 'succeeded' ? (refund.settledAt ?? refund.createdAt) : refund.createdAt, locale);
-  const look = refund.source !== 'staff';
+  // Asked in Adminium, by staff or by a member's withdrawal: nothing to look at.
+  const look = refund.source !== 'staff' && refund.source !== 'member';
   // A lost dispute later won: its money came back, so the line says so instead of reading as a failed refund.
   if (refund.source === 'dispute' && refund.state === 'failed') {
     return { tone: 'pos', what: t('payments:panel.refund.disputeWon', 'Dispute won — {amount} came back', { amount }), date, state: t('payments:panel.refund.undone', 'Undone'), detail: null, look: false };

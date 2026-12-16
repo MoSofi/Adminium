@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "爭議敗訴：款項已退回客戶。",
         "refundDisputeWon": "爭議勝訴 — {amount} 已退回",
         "refundAuto": "免費取消後已自動退款：{amount}",
-        "refundInApp": "已從應用程式自己的退款發起 {amount} 的退款"
+        "refundInApp": "已從應用程式自己的退款發起 {amount} 的退款",
+        "refundMember": "會員撤回：已開始退款 {amount}"
       },
       "checkedBy": "由 {name} 核對",
       "someone": "某人",

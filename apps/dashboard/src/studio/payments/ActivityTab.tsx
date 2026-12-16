@@ -303,7 +303,9 @@ export function storyOf(row: ActivityRow, services: readonly ServiceView[], loca
             ? { text: t('studio:payments.activity.story.refundAuto', 'Refunded by itself after a free cancellation: {amount}', { amount }), at: row.times.started, tone: 'neutral' }
             : row.refundSource === 'app'
               ? { text: t('studio:payments.activity.story.refundInApp', 'Refund of {amount} started from the app’s own refund', { amount }), at: row.times.started, tone: 'neutral' }
-              : { text: t('studio:payments.activity.story.refundStarted', 'Refund of {amount} started', { amount }), at: row.times.started, tone: 'neutral' },
+              : row.refundSource === 'member'
+                ? { text: t('studio:payments.activity.story.refundMember', 'Withdrawal by the member: refund of {amount} started', { amount }), at: row.times.started, tone: 'neutral' }
+                : { text: t('studio:payments.activity.story.refundStarted', 'Refund of {amount} started', { amount }), at: row.times.started, tone: 'neutral' },
     ];
     if (row.group === 'refunded') steps.push({ text: t('studio:payments.activity.story.refunded', '{service} says refunded', { service }), at: row.times.settled ?? row.times.updated, tone: 'pos' });
     if (row.group === 'refundFailed' && row.refundSource !== 'dispute') steps.push({ text: t('studio:payments.activity.story.refundFailed', '{service} says the refund failed', { service }), at: row.times.settled ?? row.times.updated, tone: 'danger' });

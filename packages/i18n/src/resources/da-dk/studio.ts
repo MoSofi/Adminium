@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "Indsigelsen blev tabt: pengene gik tilbage til kunden.",
         "refundDisputeWon": "Indsigelsen vundet — {amount} kom tilbage",
         "refundAuto": "Refunderet af sig selv efter en gratis annullering: {amount}",
-        "refundInApp": "Refundering af {amount} startet fra appens egen refundering"
+        "refundInApp": "Refundering af {amount} startet fra appens egen refundering",
+        "refundMember": "Fortrydelse fra medlemmet: refundering af {amount} startet"
       },
       "checkedBy": "Tjekket af {name}",
       "someone": "nogen",

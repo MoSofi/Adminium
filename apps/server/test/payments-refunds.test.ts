@@ -33,8 +33,8 @@ import { createPayableSources, resolvePayable, type PayableSources } from '../sr
 import { recordAttempt } from '../src/payments/record.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { paymentPanelRoutes } from '../src/routes/payments/panel.js';
-import { paymentRefundRoutes } from '../src/routes/payments/refunds.js';
-import { disputeEvent, followRecord, pickUpRefunds, refundableOf, refundEvent, refundRefusalOf, registerPaymentsRefundHandler, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
+import { paymentRefundRoutes, toldRefundViewOf } from '../src/routes/payments/refunds.js';
+import { disputeEvent, followRecord, memberWithdrawalRefund, pickUpRefunds, refundableOf, refundEvent, refundRefusalOf, registerPaymentsRefundHandler, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { installInvoicing, invoicingManifest, invoicingTables, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 const PROVIDER = 'payments-fake';
@@ -468,6 +468,22 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
     expect(await refundsRepo(h.meta).forAttempt(attemptId)).toHaveLength(1);
     expect(Number(await refundedOnRow(attemptId))).toBe(25);
     expect(refundableOf((await paymentAttemptsRepo(h.meta).byId(attemptId))!)).toBe('55.00');
+  });
+
+  it.runIf(available)('records a member’s withdrawal refund as the member’s own, and takes its lost answer as that refund (O12)', async () => {
+    const invoice = await sentInvoice('60.00');
+    const attemptId = await paid(invoiceRef(invoice), 'INV', '60.00');
+    const lostKey = key();
+    fake.loseNext();
+    const asked = await memberWithdrawalRefund(deps, { attemptId, amount: '60.00', key: lostKey });
+    expect(asked).toMatchObject({ ok: true, refund: { source: 'member', state: 'requested', reason: 'requested_by_customer', note: 'Withdrawn within the legal period.', requestedBy: null } });
+    const memberId = (asked as { refund: { id: string } }).refund.id;
+    const made = await refundEvent(deps, { provider: PROVIDER, mode: 'live', refundRef: fake.refOf(lostKey)! });
+    expect(made).toMatchObject({ id: memberId, source: 'member', state: 'succeeded' });
+    expect(await refundsRepo(h.meta).forAttempt(attemptId)).toHaveLength(1);
+    // Told with its reason and note, and no person on the staff.
+    const told = await toldRefundViewOf((await refundsRepo(h.meta).byId(memberId))!, async () => 'Somebody');
+    expect(told).toMatchObject({ source: 'member', by: null, reason: 'requested_by_customer', note: 'Withdrawn within the legal period.' });
   });
 
   it.runIf(available)('counts a refund once when two rows came to hold it: the twin is closed as the same refund', async () => {

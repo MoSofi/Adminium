@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4857 entries. */
+/** `namespace:key` — 4858 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1901,6 +1901,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'payments:member.rehearse.dispute',
   'payments:member.rehearse.endTrial',
   'payments:member.rehearse.fails',
+  'payments:member.rehearse.givesUp',
   'payments:member.rehearse.label',
   'payments:member.rehearse.next',
   'payments:member.rehearse.pay',

@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "خُسر النزاع: عاد المال إلى العميل.",
         "refundDisputeWon": "كُسب النزاع — عاد {amount}",
         "refundAuto": "تم الاسترداد تلقائيًا بعد إلغاء مجاني: {amount}",
-        "refundInApp": "بدأ استرداد {amount} من استرداد التطبيق نفسه"
+        "refundInApp": "بدأ استرداد {amount} من استرداد التطبيق نفسه",
+        "refundMember": "انسحاب من العضو: بدأ استرداد {amount}"
       },
       "checkedBy": "راجعها {name}",
       "someone": "شخص ما",

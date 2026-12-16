@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "Spor byl prohrán: peníze se vrátily zákazníkovi.",
         "refundDisputeWon": "Spor vyhrán — {amount} se vrátilo",
         "refundAuto": "Vráceno automaticky po bezplatném zrušení: {amount}",
-        "refundInApp": "Refundace {amount} zahájena z vlastní refundace aplikace"
+        "refundInApp": "Refundace {amount} zahájena z vlastní refundace aplikace",
+        "refundMember": "Odstoupení člena: vrácení {amount} zahájeno"
       },
       "checkedBy": "Zkontroloval(a) {name}",
       "someone": "někdo",

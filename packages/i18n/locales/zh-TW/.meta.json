@@ -29291,6 +29291,14 @@
     "status": "mt",
     "srcHash": "1f04889db3c2"
   },
+  "payments.member.rehearse.givesUp": {
+    "status": "mt",
+    "srcHash": "bf55d2b6defa"
+  },
+  "payments.member.rehearse.givesUpLine": {
+    "status": "mt",
+    "srcHash": "090bfc3f23c9"
+  },
   "payments.member.rehearse.label": {
     "status": "mt",
     "srcHash": "c498d3a629bd"
@@ -29878,6 +29886,10 @@
   "payments.panel.refund.failedNext": {
     "status": "mt",
     "srcHash": "bc4c8e37cd8c"
+  },
+  "payments.panel.refund.member": {
+    "status": "mt",
+    "srcHash": "33d047d16b5a"
   },
   "payments.panel.refund.provider": {
     "status": "mt",
@@ -46038,6 +46050,10 @@
   "studio.payments.activity.story.refundInApp": {
     "status": "mt",
     "srcHash": "3858e6f8525b"
+  },
+  "studio.payments.activity.story.refundMember": {
+    "status": "mt",
+    "srcHash": "519868e8ee1c"
   },
   "studio.payments.activity.story.refundStarted": {
     "status": "mt",

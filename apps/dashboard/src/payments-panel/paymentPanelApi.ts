@@ -64,8 +64,8 @@ export interface PanelRefund {
   amount: string;
   currency: string;
   state: RefundState;
-  /** `staff`: asked in Adminium; `provider`: made in the service's own dashboard; `dispute`: a lost dispute gave it back. */
-  source: 'staff' | 'provider' | 'dispute' | 'app' | 'auto';
+  /** `staff`: asked in Adminium; `provider`: made in the service's own dashboard; `dispute`: a lost dispute gave it back; `member`: a member's withdrawal. */
+  source: 'staff' | 'provider' | 'dispute' | 'app' | 'auto' | 'member';
   /** The service's own words, when it failed. */
   failureMessage: string | null;
   createdAt: number;

@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "Die Rückbuchung wurde verloren: Das Geld ging an die Kundschaft zurück.",
         "refundDisputeWon": "Rückbuchung gewonnen — {amount} kamen zurück",
         "refundAuto": "Nach einer kostenlosen Stornierung von selbst erstattet: {amount}",
-        "refundInApp": "Erstattung von {amount} aus der eigenen Erstattung der App gestartet"
+        "refundInApp": "Erstattung von {amount} aus der eigenen Erstattung der App gestartet",
+        "refundMember": "Widerruf durch das Mitglied: Erstattung von {amount} begonnen"
       },
       "checkedBy": "Geprüft von {name}",
       "someone": "jemandem",

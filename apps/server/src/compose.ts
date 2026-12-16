@@ -578,7 +578,7 @@ import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler, requestRefund } from './payments/refunds.js';
+import { memberWithdrawalRefund, pickUpRefunds, registerPaymentsRefundHandler, requestRefund } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
@@ -5784,8 +5784,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         memberships: {
           signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
-          refund: async (attemptId, amount, key) =>
-            (await requestRefund(paymentRefundDeps, { attemptId, amount, key, reason: 'requested_by_customer', note: 'Withdrawn within the legal period.', requestedBy: null })).ok,
+          // The member's own refund, never a person on the staff's (O12).
+          refund: async (attemptId, amount, key) => (await memberWithdrawalRefund(paymentRefundDeps, { attemptId, amount, key })).ok,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
         },
         // A rehearsal's rows go in their app's list of sample rows (made first when there is none).

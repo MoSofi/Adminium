@@ -5360,7 +5360,8 @@ export default {
         "disputeLost": "The dispute was lost: the money went back to the customer.",
         "refundDisputeWon": "Dispute won — {amount} came back",
         "refundAuto": "Refunded by itself after a free cancellation: {amount}",
-        "refundInApp": "Refund of {amount} started from the app’s own refund"
+        "refundInApp": "Refund of {amount} started from the app’s own refund",
+        "refundMember": "Withdrawal by the member: refund of {amount} started"
       },
       "checkedBy": "Checked by {name}",
       "someone": "someone",

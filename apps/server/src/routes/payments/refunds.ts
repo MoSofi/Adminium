@@ -118,9 +118,10 @@ export function refundViewOf(refund: RefundRow): z.infer<typeof refundView> {
 /** A refund with who asked for it and why: for someone who may see payments, or refund this one. */
 export async function toldRefundViewOf(refund: RefundRow, names: RefundNames): Promise<z.infer<typeof refundView>> {
   const reason = (REFUND_REASONS as readonly string[]).includes(refund.reason) ? (refund.reason as (typeof REFUND_REASONS)[number]) : null;
-  // A refund asked in Adminium names its person, reason and note; one made by itself, in the service's dashboard, by a
-  // lost dispute or from an app's own refund row (which keeps its own) names none here.
-  const asked = refund.source === 'staff';
+  // A refund asked in Adminium names its person, reason and note (a member's withdrawal: its reason and note, no person);
+  // one made by itself, in the service's dashboard, by a lost dispute or from an app's own refund row (which keeps its
+  // own) names none here.
+  const asked = refund.source === 'staff' || refund.source === 'member';
   const by = !asked || refund.requestedBy === null ? null : await names(refund.requestedBy);
   return { ...refundViewOf(refund), by, reason: asked ? reason : null, note: asked ? refund.note : null };
 }

@@ -257,8 +257,11 @@ export interface RefundRequest {
   /** Minted by the screen at the confirm step; bound to (payment, amount). */
   key: string;
   requestedBy: string | null;
-  /** Asked for an app's own refund row (`app-refunds.ts`): who asked, and the row. A refund asked in Adminium otherwise. */
-  source?: 'app' | 'auto';
+  /**
+   * Asked for an app's own refund row (`app-refunds.ts`): who asked, and the row; or by a member withdrawing from their
+   * membership (`member`, `memberWithdrawalRefund`). A refund asked in Adminium by staff otherwise.
+   */
+  source?: 'app' | 'auto' | 'member';
   appRow?: AppRefundRow;
 }
 
@@ -281,6 +284,14 @@ async function moveHold(meta: MetaDb, attemptId: string, delta: string, at: numb
     if (again === null || again.refundCommitted === attempt.refundCommitted) return false;
   }
   return false;
+}
+
+/**
+ * A member's withdrawal from their membership within the legal period (O12): its refund is the member's own,
+ * recorded as such and shown as "Withdrawal by the member", never as a person on the staff.
+ */
+export async function memberWithdrawalRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string }): Promise<RefundAnswer> {
+  return await requestRefund(deps, { ...input, reason: 'requested_by_customer', note: 'Withdrawn within the legal period.', requestedBy: null, source: 'member' });
 }
 
 /** Asks for a refund: checks, holds the amount, makes the row and asks the provider. */
@@ -308,7 +319,7 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
     return { ok: false, refusal: { code: 'NOT_ONLINE', message: 'An Interac payment is refunded on the reader with the card. Refund it in cash or store credit.' } };
   }
   // An app that keeps refunds as rows of its own writes its refund row first: asked from Adminium beside it, its books would not say so.
-  if (input.source === undefined && (await refundsKeptInApp(deps.meta, attempt.payable)) !== null) {
+  if ((input.source === undefined || input.source === 'member') && (await refundsKeptInApp(deps.meta, attempt.payable)) !== null) {
     return { ok: false, refusal: { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' } };
   }
   const currency = attempt.takenCurrency ?? attempt.currency;
@@ -697,8 +708,8 @@ export async function refundEvent(deps: RefundDeps, input: { provider: string; m
       const twin = await heldRefunds.byProviderId(input.provider, input.mode, input.refundRef);
       if (twin !== null) return { kind: 'known', refund: twin } as const;
       const rows = await heldRefunds.forAttempt(attempt.id);
-      // A refund asked here whose answer was lost: the same payment and amount, still waiting for its id. It is that one.
-      const lost = rows.find((row) => row.source === 'staff' && row.state === 'requested' && row.providerRefundId === null && row.currency === state.currency && sameAmount(row.amount, state.amount));
+      // A refund asked here (by staff, or a member's withdrawal) whose answer was lost: the same payment and amount, still waiting for its id. It is that one.
+      const lost = rows.find((row) => (row.source === 'staff' || row.source === 'member') && row.state === 'requested' && row.providerRefundId === null && row.currency === state.currency && sameAmount(row.amount, state.amount));
       if (lost !== undefined && (await heldRefunds.adopt(lost.id, input.refundRef, at))) return { kind: 'lost', refund: (await heldRefunds.byId(lost.id)) ?? lost } as const;
       // A lost dispute that already counted this money (the "resolved" event came before the "refunded" one): it is that row.
       const counted = rows.find((row) => row.source === 'dispute' && row.state === 'succeeded' && row.providerRefundId === null && row.currency === state.currency && sameAmount(row.amount, amount));
