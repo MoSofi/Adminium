@@ -325,6 +325,9 @@ export const outboxProducerSchema = z.union([
 ]);
 export type OutboxProducer = z.infer<typeof outboxProducerSchema>;
 
+/** The shortest `max` a memberships renewal lead may have, in hours: a yearly renewal is told 30 days ahead. */
+export const MEMBERSHIP_RENEWAL_LEAD_MIN = 24 * 30;
+
 /** The longest lead a reminder had before a yearly renewal could be told a month ahead, in hours. */
 export const BEFORE_LEAD_MAX_EARLIER = 24 * 14;
 
@@ -1227,6 +1230,10 @@ export function outboxIssues(
         // The admin's days before a renewal are kept per member table.
         if (!((m as { memberships?: { members: string }[] }).memberships ?? []).some((one) => one.members === before.table)) {
           out.push({ path: here('before', 'lead', 'memberships'), message: `"${before.table}" is not a member table of this app's memberships: its renewals have no lead to read` });
+        }
+        // A yearly renewal is told a month ahead: the lead must reach that far.
+        if (before.lead.max < MEMBERSHIP_RENEWAL_LEAD_MIN) {
+          out.push({ path: here('before', 'lead', 'max'), message: `a renewal reminder must reach ${String(MEMBERSHIP_RENEWAL_LEAD_MIN)} hours ahead: a yearly renewal is told 30 days before` });
         }
       } else {
         fk(before.table, before.lead.via, before.lead.table, here('before', 'lead', 'via'));

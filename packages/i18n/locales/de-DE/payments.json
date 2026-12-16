@@ -193,7 +193,8 @@
       "stuck": "Ereignisse zu Mitgliedschaften, die nicht verbucht werden konnten: {n}.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
       "silent": "Bei {provider} wurden Mitgliedschaften verlängert, aber es kam keine Nachricht. Verlängerungen werden nun langsamer durch Nachfragen gefunden.",
-      "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}."
+      "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}.",
+      "cancelForm": "Eine Kündigung über das Kündigungsformular von {app} passte von selbst zu keiner Mitgliedschaft. Suchen Sie {name} ({address}) und schreiben Sie der Person."
     }
   },
   "refund": {

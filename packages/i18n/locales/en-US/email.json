@@ -970,6 +970,18 @@
     "action": "Confirm",
     "notice": "The link works for {days} days. If you didn’t ask for this, ignore this e-mail: nothing happens unless you press Confirm."
   },
+  "membershipCancelReceived": {
+    "name": "Cancellation received",
+    "subject": "We received your cancellation — {appName}",
+    "preheader": "Received on {receivedAt}.",
+    "heading": "Your cancellation reached us",
+    "received": "{appName} received your cancellation on {receivedAt}.",
+    "ends": "Your membership ends on {endsOn}. Until then it stays as it is.",
+    "look": "We could not match it to a membership at once. Someone will look at it and write to you.",
+    "undo": "Did you not send this, or have you changed your mind? Sign in before then and keep your membership.",
+    "notice": "Keep this email for your records.",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "New answer: {form}",
     "limitTitle": "A form hit its limit",

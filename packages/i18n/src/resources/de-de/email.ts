@@ -980,6 +980,18 @@ export default {
     "action": "Bestätigen",
     "notice": "Der Link gilt {days} Tage. Wenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail: Ohne Ihren Klick auf Bestätigen geschieht nichts."
   },
+  "membershipCancelReceived": {
+    "name": "Kündigung erhalten",
+    "subject": "Wir haben Ihre Kündigung erhalten — {appName}",
+    "preheader": "Eingegangen am {receivedAt}.",
+    "heading": "Ihre Kündigung ist bei uns eingegangen",
+    "received": "{appName} hat Ihre Kündigung am {receivedAt} erhalten.",
+    "ends": "Ihre Mitgliedschaft endet am {endsOn}. Bis dahin bleibt alles, wie es ist.",
+    "look": "Wir konnten sie nicht sofort einer Mitgliedschaft zuordnen. Jemand sieht sie sich an und schreibt Ihnen.",
+    "undo": "Haben Sie das nicht gesendet oder es sich anders überlegt? Melden Sie sich bis dahin an und behalten Sie Ihre Mitgliedschaft.",
+    "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "Neue Antwort: {form}",
     "limitTitle": "Ein Formular hat sein Limit erreicht",

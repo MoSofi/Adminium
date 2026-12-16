@@ -30,9 +30,9 @@ const mapping = membershipEntrySchema.parse(entry());
 const NAME = { connectionId: '', appKey: 'studio', membersTable: 'memberships' };
 const T0 = Date.UTC(2026, 8, 15, 10);
 
-function planRow(key: string, amount: string, active: boolean) {
+function planRow(key: string, amount: string, active: boolean, minimumPeriods: number | null = null) {
   const plans = mapping.plans;
-  return { key, row: { id: Number(key), [plans.name]: `Plan ${key}`, [plans.amount]: amount, [plans.period]: 'month', [plans.periodCount]: 1, [plans.active]: active } };
+  return { key, row: { id: Number(key), [plans.name]: `Plan ${key}`, [plans.amount]: amount, [plans.period]: 'month', [plans.periodCount]: 1, [plans.active]: active, [plans.minimumPeriods!]: minimumPeriods } };
 }
 
 describe('membership staff routes', () => {
@@ -112,7 +112,7 @@ describe('membership staff routes', () => {
             demo: null,
             // The record page's own check, as row limits answer it: Lea is held to rows that leave member 41 out.
             reachesRow: async (request, _connectionId, table, key) => (await request.can(`table:${NAME.connectionId}:${table}:read`)) && !((request as unknown as { user?: { id: string } }).user?.id === limited.id && key === '41'),
-            plansOf: async () => [planRow('7', '25.00', true), planRow('8', '40.00', true), planRow('9', '15.00', false)],
+            plansOf: async () => [planRow('7', '25.00', true, 30), planRow('8', '40.00', true, 24), planRow('9', '15.00', false, 36)],
           }),
         );
       },
@@ -151,6 +151,8 @@ describe('membership staff routes', () => {
     expect((await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(desk) })).statusCode).toBe(403);
     const tables = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(owner) });
     expect(tables.json().data.tables).toEqual([expect.objectContaining({ counts: expect.objectContaining({ current: 1 }), endEvery: null, trialsEarly: null })]);
+    // An active plan binding longer than 24 months is named for the card; 24 months, or an inactive plan, is not.
+    expect(tables.json().data.tables[0].longTerms).toEqual([{ key: '7', name: 'Plan 7', months: 30 }]);
   });
 
   it('lets the front desk pause, never cancel now; a payment manager cancels now', async () => {

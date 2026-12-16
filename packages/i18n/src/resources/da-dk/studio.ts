@@ -5573,6 +5573,10 @@ export default {
       "graceDays": "Henstandsdage",
       "linkGrace": "Henstand for medlemmer, der fornyer via betalingslink",
       "linkGraceHelp": "Ingen prøver et betalingslink igen, så angiv, hvor længe disse medlemmer har adgang.",
+      "longTerm": {
+        "title": "En bindingsperiode på over 24 måneder",
+        "body": "{plans}: medlemmer er bundet i mere end 24 måneder, før de kan opsige. I Tyskland må et forbrugermedlemskab højst binde i 24 måneder; forkort bindingsperioden i plantabellen."
+      },
       "look": {
         "amount": "En periode blev opkrævet et andet beløb end den pris, dette medlemskab beholder.",
         "binding": "Abonnementet hos betalingstjenesten er ikke det, dette medlemskab blev tegnet med.",

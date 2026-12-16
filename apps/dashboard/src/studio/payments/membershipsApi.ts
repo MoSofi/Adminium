@@ -64,6 +64,8 @@ export interface MemberTable {
   counts: MembershipCounts;
   endEvery: EndEveryState | null;
   trialsEarly: TrialsEarlyState | null;
+  /** Active plans whose minimum term binds members longer than 24 months. */
+  longTerms?: { key: string; name: string; months: number }[];
 }
 
 export interface MemberTablesView {

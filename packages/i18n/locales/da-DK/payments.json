@@ -193,7 +193,8 @@
       "stuck": "Hændelser om medlemskaber, der ikke kunne afregnes: {n}.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
-      "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}."
+      "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",
+      "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og skriv til personen."
     }
   },
   "refund": {

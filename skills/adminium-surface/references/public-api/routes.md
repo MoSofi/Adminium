@@ -65,6 +65,7 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/legal/versions/{number}` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/memberships/available` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/memberships/cancel-form` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/change` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/join` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/manage` |  | 200, 400, 401, 403, 404, 409, 429, 503 |

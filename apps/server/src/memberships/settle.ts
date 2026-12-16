@@ -31,8 +31,8 @@
  */
 import type { PaymentMode, SubscriptionPeriod, SubscriptionPeriods, SubscriptionState } from '@adminium/add-on-contracts';
 import { isProviderError, sameAmount } from '@adminium/add-on-contracts';
-import { membershipEntrySchema, type MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPeriod, type MembershipPeriodState, type MembershipSettings, type PayableRef } from '@adminium/meta';
+import type { MembershipEntry } from '@adminium/manifest';
+import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPeriod, type MembershipPeriodState, type PayableRef } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
@@ -42,7 +42,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from './events.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
-import { quantityTimes } from './plans.js';
+import { entryOf, quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
@@ -100,17 +100,8 @@ export function lookAt(membership: Pick<Membership, 'id' | 'mode' | 'currency' |
   return null;
 }
 
-/** The mapping its settings keep, or null when there is none it can read. */
-export async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
-  if (settings === null) return null;
-  // The settings keep the word with its tables made real (`main.memberships`): checked as the app wrote it, then given its real tables back.
-  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown }; periods?: { table?: unknown } } | null;
-  const real = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255;
-  if (kept === null || typeof kept !== 'object' || !real(kept.members) || !real(kept.plans?.table) || !real(kept.periods?.table)) return null;
-  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans' }, periods: { ...kept.periods, table: 'periods' } });
-  if (!parsed.success) return null;
-  return { ...parsed.data, members: kept.members, plans: { ...parsed.data.plans, table: kept.plans!.table as string }, periods: { ...parsed.data.periods, table: kept.periods!.table as string } };
-}
+/** The mapping its settings keep: read in `plans.ts`, named here for the callers that always found it here. */
+export { entryOf };
 
 /** One period of the service, written down: meta first (by its ref, once), then the app's row, then its payment. */
 async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership: Membership, period: SubscriptionPeriod, at: number): Promise<{ look: LookReason | null; paidNow?: boolean }> {

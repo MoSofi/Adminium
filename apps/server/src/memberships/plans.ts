@@ -9,7 +9,8 @@
  * never offered, and a start naming it is refused.
  */
 import { SUBSCRIPTION_INTERVALS, type SubscriptionInterval } from '@adminium/add-on-contracts';
-import { currencyScale, type MembershipEntry } from '@adminium/manifest';
+import { currencyScale, membershipEntrySchema, type MembershipEntry } from '@adminium/manifest';
+import type { MembershipSettings } from '@adminium/meta';
 
 import type { Row } from '../crud/mask.js';
 
@@ -92,6 +93,67 @@ export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: 
   };
 }
 
+/** A member hears of a yearly renewal at least this many days ahead, whatever lead the admin chose. */
+export const YEARLY_NOTICE_DAYS = 30;
+/** The longest a minimum term may bind a consumer before it is warned of, in months. */
+export const MINIMUM_TERM_WARN_MONTHS = 24;
+
+/** Whether a plan renews a year or more at a time. */
+export function isYearly(plan: { interval: string; intervalCount: number }): boolean {
+  return (plan.interval === 'year' && plan.intervalCount >= 1) || (plan.interval === 'month' && plan.intervalCount >= 12);
+}
+
+/**
+ * Days ahead a member hears of a renewal: the admin's lead, and a month at
+ * least before a renewal of a year or more — the one charge a person may
+ * not see coming.
+ */
+export function renewalNoticeDays(leadDays: number, plan: { interval: string; intervalCount: number } | null): number {
+  return plan !== null && isYearly(plan) ? Math.max(leadDays, YEARLY_NOTICE_DAYS) : leadDays;
+}
+
+/** A plan row's period, read as the engine bills it, or null when it does not read. */
+export function periodOf(entry: Pick<MembershipEntry, 'plans'>, row: Row): { interval: string; intervalCount: number } | null {
+  const interval = text(row[entry.plans.period])?.toLowerCase() ?? '';
+  const intervalCount = whole(row[entry.plans.periodCount], 1, 36);
+  return (SUBSCRIPTION_INTERVALS as readonly string[]).includes(interval) && intervalCount !== null ? { interval, intervalCount } : null;
+}
+
+/** How many months a plan's minimum term binds a member, or null for none (a day is 1/30.44 of a month, a week 7 days). */
+export function minimumTermMonths(plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>): number | null {
+  if (plan.minimumPeriods === null) return null;
+  const periods = plan.intervalCount * plan.minimumPeriods;
+  switch (plan.interval) {
+    case 'year':
+      return periods * 12;
+    case 'month':
+      return periods;
+    case 'week':
+      return (periods * 7) / 30.44;
+    default:
+      return periods / 30.44;
+  }
+}
+
+/**
+ * The active plans whose minimum term binds a member for longer than a
+ * consumer contract may in Germany (two years), each with its months: what
+ * the Memberships card warns of. Read from the plan rows alone, priced or
+ * not.
+ */
+export function longTermPlans(entry: Pick<MembershipEntry, 'plans'>, rows: readonly { key: string; row: Row }[]): { key: string; name: string; months: number }[] {
+  const out: { key: string; name: string; months: number }[] = [];
+  for (const { key, row } of rows) {
+    const period = periodOf(entry, row);
+    const column = entry.plans.minimumPeriods;
+    const minimumPeriods = column == null || row[column] == null ? null : whole(row[column], 1, 999);
+    if (period === null || minimumPeriods === null || !yes(row[entry.plans.active])) continue;
+    const months = minimumTermMonths({ interval: period.interval as SubscriptionInterval, intervalCount: period.intervalCount, minimumPeriods });
+    if (months !== null && months > MINIMUM_TERM_WARN_MONTHS) out.push({ key, name: (text(row[entry.plans.name]) ?? key).slice(0, 200), months: Math.round(months) });
+  }
+  return out;
+}
+
 /** An amount times a quantity, in the amount's own decimals. */
 export function quantityTimes(amount: string, quantity: number): string {
   if (quantity === 1) return amount;
@@ -110,4 +172,16 @@ export function amountPlus(a: string, b: string): string {
   };
   const text = (minor(a) + minor(b)).toString().padStart(scale + 1, '0');
   return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
+}
+
+/** The mapping its settings keep, or null when there is none it can read. */
+export async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
+  if (settings === null) return null;
+  // The settings keep the word with its tables made real (`main.memberships`): checked as the app wrote it, then given its real tables back.
+  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown }; periods?: { table?: unknown } } | null;
+  const real = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255;
+  if (kept === null || typeof kept !== 'object' || !real(kept.members) || !real(kept.plans?.table) || !real(kept.periods?.table)) return null;
+  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans' }, periods: { ...kept.periods, table: 'periods' } });
+  if (!parsed.success) return null;
+  return { ...parsed.data, members: kept.members, plans: { ...parsed.data.plans, table: kept.plans!.table as string }, periods: { ...parsed.data.periods, table: kept.periods!.table as string } };
 }

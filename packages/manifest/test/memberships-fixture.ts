@@ -158,3 +158,33 @@ export function app(memberships: Doc[] = [entry()], over: Doc = {}): Doc {
   };
 }
 
+/** The app with a renewal reminder in its own outbox, led by the member table's days (`max` hours at most). */
+export function withRenewalReminder(doc: Doc, max: number): Doc {
+  const schema = doc['requiredSchema'] as { tables: Doc[] };
+  schema.tables.push({
+    ref: 'messages',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'kind', type: 'enum', enum: ['renewal'] },
+      { ref: 'status', type: 'enum', enum: ['held', 'queued', 'sent', 'failed', 'skipped'], default: 'queued' },
+      { ref: 'to_address', type: 'text', maxLength: 254, nullable: true },
+      { ref: 'customer_id', type: 'fk', references: 'customers', nullable: true },
+      { ref: 'membership_id', type: 'fk', references: 'memberships', nullable: true },
+      { ref: 'error', type: 'text', maxLength: 200, nullable: true },
+      { ref: 'skip_reason', type: 'text', maxLength: 40, nullable: true },
+      { ref: 'sent_at', type: 'timestamptz', nullable: true },
+      { ref: 'due', type: 'timestamptz', nullable: true },
+    ],
+  });
+  doc['outbox'] = {
+    table: 'messages',
+    columns: { kind: 'kind', status: 'status', to: 'to_address', error: 'error', skipReason: 'skip_reason', sentAt: 'sent_at', due: 'due' },
+    classes: { renewal: 'service' },
+    links: { membership: 'membership_id', customer: 'customer_id' },
+    recipient: { via: 'customer_id', table: 'customers', email: 'email', name: 'name' },
+    kinds: { renewal: 'studio-renewal' },
+    producers: [{ kind: 'renewal', link: 'membership_id', before: { table: 'memberships', at: 'renews_at', lead: { memberships: 'renewal', max } } }],
+  };
+  doc['emailTemplates'] = [{ key: 'studio-renewal', name: 'Renewal', locales: { 'en-US': { subject: 'Your membership renews', blocks: [{ block: 'email.text', data: { text: 'It renews soon.' } }] } } }];
+  return doc;
+}

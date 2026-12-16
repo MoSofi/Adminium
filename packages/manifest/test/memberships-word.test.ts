@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
-import { app, entry, periodPayable, type Doc } from './memberships-fixture.js';
+import { app, entry, withRenewalReminder, periodPayable, type Doc } from './memberships-fixture.js';
 
 const issues = (doc: Doc): string[] => {
   const result = validateManifest(doc);
@@ -180,5 +180,11 @@ describe('the memberships word', () => {
     const desk = app([entry()], { roles: [{ key: 'desk', name: 'Front desk', permissions: ['memberships:@:manage'] }] });
     expect(installFloorWords(desk).map((one) => one.word)).toContain('roles.membershipsManage');
     expect(WORD_FLOORS['roles.membershipsManage']).toBe(MEMBERSHIPS_MIN);
+  });
+
+  it('refuses a renewal reminder that cannot reach a yearly renewal 30 days ahead', () => {
+    const withReminder = (max: number): Doc => withRenewalReminder(app(), max);
+    expect(issues(withReminder(24 * 30))).toEqual([]);
+    expect(found(withReminder(24 * 14))).toContain('a renewal reminder must reach 720 hours ahead');
   });
 });

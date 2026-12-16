@@ -44,7 +44,7 @@ import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError
 import { grantKeyOn } from '../../installs/resolve.js';
 import { cancelAtEnd, changePlan, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { readPlan } from '../../memberships/link.js';
-import { planOf, type MembershipPlan } from '../../memberships/plans.js';
+import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, resumeMembership, runningPeriod, unusedPart, type RefundFn } from '../../memberships/staff.js';
 import { END_EVERY_UNDO_MS, endEveryJob, endEveryState } from '../../memberships/end-every.js';
@@ -110,7 +110,14 @@ const countsView = z.object({
   ended: z.number().int(),
 });
 const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int() }).nullable();
-const tablesReply = z.object({ data: z.object({ canManage: z.boolean(), tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable() })) }) });
+/** An active plan whose minimum term binds members longer than 24 months, warned of on the card. */
+const longTermView = z.object({ key: z.string(), name: z.string(), months: z.number().int() });
+const tablesReply = z.object({
+  data: z.object({
+    canManage: z.boolean(),
+    tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable(), longTerms: z.array(longTermView) })),
+  }),
+});
 
 const memberView = z.object({
   id: z.string(),
@@ -333,7 +340,10 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           const by = (status: Membership['status']) => counts.byStatus[status] ?? 0;
           const ending = await endEveryState({ meta }, settings);
           const early = await trialsEarlyState({ meta }, settings);
+          const entry = await entryOf(settings);
+          const planRows = entry === null || deps.plansOf === undefined ? [] : await deps.plansOf(connectionId, entry.plans.table).catch(() => []);
           tables.push({
+            longTerms: entry === null ? [] : longTermPlans(entry, planRows),
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
             endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
             settings: settingsViewOf(settings),

@@ -970,6 +970,18 @@
     "action": "Potvrdit",
     "notice": "Odkaz platí {days} dní. Pokud jste o to nežádali, tento e-mail ignorujte: bez stisknutí Potvrdit se nic nestane."
   },
+  "membershipCancelReceived": {
+    "name": "Výpověď přijata",
+    "subject": "Vaši výpověď jsme přijali — {appName}",
+    "preheader": "Přijato {receivedAt}.",
+    "heading": "Vaše výpověď k nám dorazila",
+    "received": "{appName} přijal(a) vaši výpověď {receivedAt}.",
+    "ends": "Vaše členství končí {endsOn}. Do té doby zůstává beze změny.",
+    "look": "Nepodařilo se ji hned přiřadit k žádnému členství. Někdo se na ni podívá a napíše vám.",
+    "undo": "Neposlali jste ji vy, nebo jste si to rozmysleli? Přihlaste se do té doby a členství si ponechte.",
+    "notice": "Tento e-mail si uschovejte.",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "Nová odpověď: {form}",
     "limitTitle": "Formulář dosáhl svého limitu",

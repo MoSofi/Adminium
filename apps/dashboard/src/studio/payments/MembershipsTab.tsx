@@ -282,6 +282,19 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
           />
         </div>
       ) : null}
+      {(table.longTerms ?? []).length > 0 ? (
+        <div className="px-[var(--card-pad,20px)] pb-3.5">
+          <Alert
+            tone="warn"
+            data-testid={`memberships-long-term-${s.id}`}
+            title={t('studio:payments.memberships.longTerm.title', 'A minimum term longer than 24 months')}
+          >
+            {t('studio:payments.memberships.longTerm.body', '{plans}: members are bound for longer than 24 months before they may cancel. In Germany a consumer membership may bind for 24 months at most; shorten the minimum term in the plans table.', {
+              plans: (table.longTerms ?? []).map((one) => one.name).join(', '),
+            })}
+          </Alert>
+        </div>
+      ) : null}
       {s.enabled ? (
         <>
           <Counts table={table} />

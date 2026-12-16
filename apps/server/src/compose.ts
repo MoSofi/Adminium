@@ -5788,6 +5788,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => (await memberWithdrawalRefund(paymentRefundDeps, { attemptId, amount, key })).ok,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
+          // A cancel form that matched no membership by itself: the payment managers look it up.
+          staff: { hub: membershipWatchDeps.hub, appName: membershipWatchDeps.appName },
         },
         // A rehearsal's rows go in their app's list of sample rows (made first when there is none).
         rehearsal: { ledgerFor: ledgerMaker(meta, (app, connectionId) => createSampleDataService(sampleDataDeps).ledgerFor(app, connectionId)) },

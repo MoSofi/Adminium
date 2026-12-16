@@ -980,6 +980,18 @@ export default {
     "action": "確認",
     "notice": "連結 {days} 天內有效。如果這不是您申請的，請忽略此郵件：只要您不按「確認」，就不會有任何變化。"
   },
+  "membershipCancelReceived": {
+    "name": "已收到取消申請",
+    "subject": "我們已收到您的取消申請 — {appName}",
+    "preheader": "收到時間：{receivedAt}。",
+    "heading": "您的取消申請已送達",
+    "received": "{appName} 於 {receivedAt} 收到了您的取消申請。",
+    "ends": "您的會員資格將於 {endsOn} 結束，在此之前維持不變。",
+    "look": "我們暫時無法將其對應到任何會員資格。工作人員會查看並與您聯繫。",
+    "undo": "這不是您送出的，或是您改變主意了？請在此之前登入以保留您的會員資格。",
+    "notice": "請保留此郵件以供查閱。",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "新回覆：{form}",
     "limitTitle": "表單已達到上限",

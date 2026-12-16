@@ -5573,6 +5573,10 @@ export default {
       "graceDays": "Kulanztage",
       "linkGrace": "Kulanz für Mitglieder, die per Zahlungslink verlängern",
       "linkGraceHelp": "Einen Zahlungslink versucht niemand erneut, also legen Sie fest, wie lange diese Mitglieder Zugang behalten.",
+      "longTerm": {
+        "title": "Eine Mindestlaufzeit über 24 Monate",
+        "body": "{plans}: Mitglieder sind länger als 24 Monate gebunden, bevor sie kündigen können. In Deutschland darf eine Mitgliedschaft von Verbrauchern höchstens 24 Monate binden; kürzen Sie die Mindestlaufzeit in der Tarif-Tabelle."
+      },
       "look": {
         "amount": "Ein Zeitraum wurde mit einem anderen Betrag berechnet als dem Preis, den diese Mitgliedschaft behält.",
         "binding": "Das Abonnement beim Zahlungsdienst ist nicht das, mit dem diese Mitgliedschaft abgeschlossen wurde.",

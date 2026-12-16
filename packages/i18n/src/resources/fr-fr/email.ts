@@ -980,6 +980,18 @@ export default {
     "action": "Confirmer",
     "notice": "Le lien fonctionne pendant {days} jours. Si vous ne l’avez pas demandé, ignorez cet e-mail : rien ne se passe sans votre clic sur Confirmer."
   },
+  "membershipCancelReceived": {
+    "name": "Résiliation reçue",
+    "subject": "Nous avons reçu votre résiliation — {appName}",
+    "preheader": "Reçue le {receivedAt}.",
+    "heading": "Votre résiliation nous est parvenue",
+    "received": "{appName} a reçu votre résiliation le {receivedAt}.",
+    "ends": "Votre abonnement prend fin le {endsOn}. D’ici là, rien ne change.",
+    "look": "Nous n’avons pas pu la rattacher tout de suite à un abonnement. Quelqu’un va l’examiner et vous écrire.",
+    "undo": "Vous ne l’avez pas envoyée, ou vous avez changé d’avis ? Connectez-vous avant cette date pour garder votre abonnement.",
+    "notice": "Conservez cet e-mail pour vos archives.",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "Nouvelle réponse : {form}",
     "limitTitle": "Un formulaire a atteint sa limite",

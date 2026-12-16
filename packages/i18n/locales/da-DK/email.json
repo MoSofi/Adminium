@@ -970,6 +970,18 @@
     "action": "Bekræft",
     "notice": "Linket virker i {days} dage. Hvis du ikke har bedt om det, så se bort fra denne e-mail: Der sker intet, medmindre du trykker på Bekræft."
   },
+  "membershipCancelReceived": {
+    "name": "Opsigelse modtaget",
+    "subject": "Vi har modtaget din opsigelse — {appName}",
+    "preheader": "Modtaget {receivedAt}.",
+    "heading": "Din opsigelse er nået frem",
+    "received": "{appName} modtog din opsigelse {receivedAt}.",
+    "ends": "Dit medlemskab slutter {endsOn}. Indtil da forbliver alt som det er.",
+    "look": "Vi kunne ikke straks knytte den til et medlemskab. Nogen ser på den og skriver til dig.",
+    "undo": "Sendte du den ikke, eller har du fortrudt? Log ind inden da, og behold dit medlemskab.",
+    "notice": "Gem denne e-mail til dine optegnelser.",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "Nyt svar: {form}",
     "limitTitle": "En formular har nået sin grænse",

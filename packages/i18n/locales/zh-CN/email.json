@@ -970,6 +970,18 @@
     "action": "确认",
     "notice": "链接 {days} 天内有效。如果这不是您申请的，请忽略此邮件：只要您不按“确认”，就不会有任何变化。"
   },
+  "membershipCancelReceived": {
+    "name": "已收到取消请求",
+    "subject": "我们已收到您的取消请求 — {appName}",
+    "preheader": "收到时间：{receivedAt}。",
+    "heading": "您的取消请求已送达",
+    "received": "{appName} 于 {receivedAt} 收到了您的取消请求。",
+    "ends": "您的会员资格将于 {endsOn} 结束，在此之前保持不变。",
+    "look": "我们暂时无法将其与某个会员资格对应。工作人员会查看并与您联系。",
+    "undo": "这不是您发送的，或者您改变了主意？请在此之前登录以保留您的会员资格。",
+    "notice": "请保留此邮件以备查。",
+    "footer": "{appName}"
+  },
   "forms": {
     "answerTitle": "新回复：{form}",
     "limitTitle": "表单已达到上限",

@@ -159,6 +159,12 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    */
   'sign-up-confirm',
   /*
+   * A member who cancelled through the public cancel form, told at once that
+   * it reached the business, when, and when the membership ends — or that
+   * someone will look at it. Never a word the person typed.
+   */
+  'membership-cancel-received',
+  /*
    * A staff member's reply in a website chat, mailed to the address the
    * visitor left once they left the page. Service mail with the business's
    * name and the reply alone: never a word the visitor typed, never the
@@ -259,6 +265,8 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
    * none. `postal` is the sender's postal address, else the business's name.
    */
   'sign-up-confirm': ['business', 'greeting', 'purposeLine', 'link', 'days', 'postal'],
+  // `endsLine` and `undoLine` are whole sentences or nothing (`cancelReceivedLines`).
+  'membership-cancel-received': ['appName', 'receivedAt', 'endsLine', 'undoLine'],
   /*
    * `reply` is what the staff member wrote, as they wrote it; `postal` is the
    * sender's postal address, else the business's name. Nothing of the visitor.
@@ -382,6 +390,9 @@ const VAR = {
   metLine: '{{metLine}}',
   teams: '{{teams}}',
   ratings: '{{ratings}}',
+  receivedAt: '{{receivedAt}}',
+  endsLine: '{{endsLine}}',
+  undoLine: '{{undoLine}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -1043,6 +1054,43 @@ function paymentReceiptTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /**
+ * The two sentences a cancellation's receipt fills per send: when the
+ * membership ends and how to keep it, or, for a form that matched no
+ * membership by itself, that someone will look at it (and no second line).
+ */
+export function cancelReceivedLines(t: Translate, input: { endsOn: string | null }): { endsLine: string; undoLine: string } {
+  if (input.endsOn === null) {
+    return { endsLine: t('email:membershipCancelReceived.look', { defaultValue: 'We could not match it to a membership at once. Someone will look at it and write to you.' }), undoLine: '' };
+  }
+  return {
+    endsLine: t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' }),
+    undoLine: t('email:membershipCancelReceived.undo', { defaultValue: 'Did you not send this, or have you changed your mind? Sign in before then and keep your membership.' }),
+  };
+}
+
+/**
+ * A cancellation through the public cancel form, confirmed at once: when it
+ * reached the business, and what happens now. Service mail.
+ */
+function membershipCancelReceivedTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-cancel-received',
+    name: t('email:membershipCancelReceived.name', { defaultValue: 'Cancellation received' }),
+    subject: t('email:membershipCancelReceived.subject', { appName: VAR.appName, defaultValue: 'We received your cancellation — {appName}' }),
+    preheader: t('email:membershipCancelReceived.preheader', { receivedAt: VAR.receivedAt, defaultValue: 'Received on {receivedAt}.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipCancelReceived.heading', { defaultValue: 'Your cancellation reached us' })),
+      paragraph('received', t('email:membershipCancelReceived.received', { appName: VAR.appName, receivedAt: VAR.receivedAt, defaultValue: '{appName} received your cancellation on {receivedAt}.' })),
+      paragraph('ends', VAR.endsLine),
+      paragraph('undo', VAR.undoLine),
+      paragraph('notice', t('email:membershipCancelReceived.notice', { defaultValue: 'Keep this email for your records.' })),
+    ],
+    footer: t('email:membershipCancelReceived.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+/**
  * Every built-in, rendered through one recipient-locale translator. Exported
  * for the seed and for tests that need the exact bytes without a database.
  */
@@ -1513,6 +1561,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),
     signUpConfirmTemplate(t),
+    membershipCancelReceivedTemplate(t),
     chatReplyTemplate(t),
     connectLinkTemplate(t),
     accountConnectedTemplate(t),

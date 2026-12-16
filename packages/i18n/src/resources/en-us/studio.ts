@@ -5573,6 +5573,10 @@ export default {
       "graceDays": "Grace days",
       "linkGrace": "Grace for members who renew by pay link",
       "linkGraceHelp": "Nobody retries a pay link, so set how long these members keep access.",
+      "longTerm": {
+        "title": "A minimum term longer than 24 months",
+        "body": "{plans}: members are bound for longer than 24 months before they may cancel. In Germany a consumer membership may bind for 24 months at most; shorten the minimum term in the plans table."
+      },
       "look": {
         "amount": "A period was charged another amount than the price this membership keeps.",
         "binding": "The subscription at the payment service is not the one this membership signed up for.",

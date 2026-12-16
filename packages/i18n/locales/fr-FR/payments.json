@@ -193,7 +193,8 @@
       "stuck": "Événements liés aux adhésions qui n’ont pas pu être réglés : {n}.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
-      "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}."
+      "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",
+      "cancelForm": "Une résiliation envoyée par le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et écrivez-lui."
     }
   },
   "refund": {

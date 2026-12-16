@@ -434,6 +434,14 @@ describe('MembershipsTab', () => {
     expect(screen.queryByTestId('memberships-no-currency-mset_1')).toBeNull();
   });
 
+  it('warns on the card of a plan whose minimum term binds longer than 24 months, naming it', async () => {
+    renderTab({ canManage: true, tables: [{ ...tableOf({ enabled: false }), longTerms: [{ key: '9', name: 'Three-year pass', months: 36 }] }, tableOf({ id: 'mset_2', appKey: 'yoga', enabled: false })] });
+    const warning = await screen.findByTestId('memberships-long-term-mset_1');
+    expect(warning.textContent).toContain('A minimum term longer than 24 months');
+    expect(warning.textContent).toContain('Three-year pass: members are bound for longer than 24 months before they may cancel.');
+    expect(screen.queryByTestId('memberships-long-term-mset_2')).toBeNull();
+  });
+
   it('drops the end-every card once the job has taken it back, without a reload', async () => {
     const asked = { at: '2026-12-10T09:00:00.000Z', count: 3, undoUntil: inDays(4), atOnce: 0 };
     const before = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 0, ending: 3 }, { ...asked, undone: false })] };

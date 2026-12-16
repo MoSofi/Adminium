@@ -5563,6 +5563,10 @@
       "graceDays": "Jours de grâce",
       "linkGrace": "Délai de grâce pour les membres qui renouvellent par lien de paiement",
       "linkGraceHelp": "Personne ne relance un lien de paiement : indiquez combien de temps ces membres gardent l’accès.",
+      "longTerm": {
+        "title": "Une durée minimale de plus de 24 mois",
+        "body": "{plans} : les membres sont engagés plus de 24 mois avant de pouvoir résilier. En Allemagne, un abonnement de consommateur ne peut engager plus de 24 mois ; raccourcissez la durée minimale dans la table des formules."
+      },
       "look": {
         "amount": "Une période a été facturée d’un autre montant que le prix que garde cette adhésion.",
         "binding": "L’abonnement chez le service de paiement n’est pas celui de l’inscription à cette adhésion.",

@@ -132,6 +132,8 @@ import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
+import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
+import type { NotificationPublisher } from '../../notifications/notify.js';
 import { holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
@@ -415,7 +417,12 @@ export interface PublicRoutesDeps {
   /** The card-testing breakers: what a public start may still start (`payments/card-testing.ts`). */
   cardTesting?: Pick<CardTesting, 'countStart' | 'pausedUntil'> | undefined;
   /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
-  memberships?: Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf'> | undefined;
+  memberships?:
+    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf'> & {
+        /** Who hears of a cancel form that matched no membership by itself, and the app's name they know. */
+        staff?: { hub?: NotificationPublisher | undefined; appName?: (connectionId: string, appKey: string) => Promise<string> } | undefined;
+      })
+    | undefined;
   /** A rehearsal's rows, entered in their app's list of sample rows (`payments/rehearsal.ts`). */
   rehearsal?: { ledgerFor(appKey: string, connectionId: string): Promise<string | null> } | undefined;
   /**
@@ -6446,6 +6453,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
     if (deps.memberships !== undefined) {
       const wired = deps.memberships;
+      const cancelFormDeps = (): CancelFormDeps => ({
+        meta,
+        manager,
+        views,
+        crypto: addressCrypto,
+        addressSecret,
+        actions: wired.signup,
+        ownAddress: deps.deskLinks?.ownAddress,
+        hub: wired.staff?.hub,
+        appName: wired.staff?.appName,
+        logger: app.log,
+      });
+      if (app.hasDecorator('jobs')) registerCancelFormJob(app.jobs.registry, cancelFormDeps());
       // A reply nobody reads: a read of a table the key may not reach is "none", never a second answer.
       const unread = { code: () => unread, send: () => unread, header: () => unread, status: () => unread } as unknown as FastifyReply;
       registerMembershipsPublic(app as unknown as FastifyInstance, {
@@ -6518,6 +6538,20 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           const started = await deps.pay.start(entity, appKey, framedStart(request));
           return started.ok ? started.payUrl : null;
+        },
+        mailLocale: (request, asked) => linkLocale(request, asked),
+        cancelForm: async (input) => {
+          const payload = cancelFormPayload(addressCrypto, input);
+          if (app.hasDecorator('jobs')) {
+            await app.jobs.enqueue({ kind: CANCEL_FORM_JOB_KIND, payload: payload as unknown as Record<string, unknown> });
+            return;
+          }
+          // A server with no queue (a route test) does it just after answering.
+          setImmediate(() => {
+            void runCancelForm(cancelFormDeps(), payload).catch((error: unknown) => {
+              app.log.warn({ err: error }, 'cancel form work failed');
+            });
+          });
         },
         ...(deps.cardTesting === undefined
           ? {}

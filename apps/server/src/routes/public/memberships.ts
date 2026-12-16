@@ -35,6 +35,7 @@ import { entryOf, settleMembership } from '../../memberships/settle.js';
 import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
 import { isCurrent, LIVE_STATUSES } from '../../memberships/states.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
+import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { addInterval } from '@adminium/add-on-contracts';
@@ -52,7 +53,7 @@ export interface MembershipPerson {
 
 export interface MembershipsPublicDeps {
   meta: MetaDb;
-  gate(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit, opts?: { proof?: 'pay-start' }): Promise<Ok | null>;
+  gate(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit, opts?: { proof?: 'pay-start' | 'claim' }): Promise<Ok | null>;
   fail(reply: FastifyReply, status: number, code: PublicErrorCode, message: string, params?: Record<string, unknown>): FastifyReply;
   auditWrite(request: FastifyRequest, ok: Ok, action: string, changes: Record<string, unknown>): Promise<void>;
   preflight(request: FastifyRequest, reply: FastifyReply): Promise<null>;
@@ -76,6 +77,10 @@ export interface MembershipsPublicDeps {
   startAddress?(request: FastifyRequest): string | null;
   /** Whether payments started from apps' screens are paused (cards declined from many addresses). */
   startsPaused?(): Promise<boolean>;
+  /** The public cancel form's work, queued to run after the request answered (`memberships/cancel-form.ts`). */
+  cancelForm?(input: { keyId: string; members: string; name: string; address: string; plan: string | null; locale: string; receivedAt: number }): Promise<void>;
+  /** The language a person's mail goes in: the one asked for, else the request's, else the workspace's. */
+  mailLocale?(request: FastifyRequest, asked: string | undefined): Promise<string>;
   /** A period's charge given back, through the refund flow. */
   refund(attemptId: string, amount: string, key: string): Promise<boolean>;
   signup: SignupDeps & ActionDeps;
@@ -98,6 +103,18 @@ export const membershipStartBody = z
   })
   .strict();
 export const membershipActionBody = z.object({ id: z.string().min(1).max(64), locale: locale.optional() }).strict();
+/** The public cancel form: a name and an address, with no session. */
+export const membershipCancelFormBody = z
+  .object({
+    members: ref.optional(),
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().min(3).max(254),
+    /** The plan cancelled, where a person may hold two. */
+    plan: z.string().min(1).max(200).optional(),
+    locale: locale.optional(),
+  })
+  .strict();
+export const membershipCancelFormReply = z.object({ data: z.object({ sentTo: z.string() }) });
 export const membershipChangeBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200), when: z.enum(['renewal', 'now']) }).strict();
 
 const planLine = z.object({
@@ -238,7 +255,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return out;
   }
 
-  for (const path of ['/public/memberships/available', '/public/memberships/start', '/public/memberships/mine']) app.options(path, { schema: { hide: true } }, deps.preflight);
+  for (const path of ['/public/memberships/available', '/public/memberships/start', '/public/memberships/mine', '/public/memberships/cancel-form']) app.options(path, { schema: { hide: true } }, deps.preflight);
 
   app.get<{ Querystring: z.infer<typeof membershipsTableQuery> }>(
     '/public/memberships/available',
@@ -321,6 +338,30 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const url = await payPage(request, ok, started.periodsTable, started.periodKey, mode);
       if (url === null) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
       return reply.send({ data: { id: started.membershipId, next: 'page', url } });
+    },
+  );
+
+  /*
+   * The public cancel form: no session, a name and an address. The same
+   * answer for every address, before anything depends on it; the job does
+   * the rest (`memberships/cancel-form.ts`).
+   */
+  app.post<{ Body: z.infer<typeof membershipCancelFormBody> }>(
+    '/public/memberships/cancel-form',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: membershipCancelFormBody, response: { 202: membershipCancelFormReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write', { proof: 'claim' });
+      if (ok === null) return reply;
+      const found = await tableOf(reply, ok, request.body.members);
+      if (found === null) return reply;
+      const address = request.body.email;
+      // The shape of an address only: nothing about whose it is.
+      if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.');
+      if (deps.cancelForm === undefined) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be cancelled online now.' });
+      const locale = deps.mailLocale === undefined ? (request.body.locale ?? 'en_US') : await deps.mailLocale(request, request.body.locale);
+      await deps.cancelForm({ keyId: ok.key.keyId, members: found.entry.members, name: request.body.name, address, plan: request.body.plan ?? null, locale, receivedAt: now() });
+      await deps.auditWrite(request, ok, 'membership.cancel-form', { members: found.entry.members });
+      return reply.code(202).send({ data: { sentTo: maskAddress(address) } });
     },
   );
 

@@ -5573,6 +5573,10 @@ export default {
       "graceDays": "Dny odkladu",
       "linkGrace": "Odklad pro členy, kteří obnovují platebním odkazem",
       "linkGraceHelp": "Platební odkaz nikdo znovu nezkouší, nastavte tedy, jak dlouho si tito členové přístup ponechají.",
+      "longTerm": {
+        "title": "Minimální doba delší než 24 měsíců",
+        "body": "{plans}: členové jsou vázáni déle než 24 měsíců, než mohou vypovědět. V Německu smí spotřebitelské členství vázat nejvýše 24 měsíců; zkraťte minimální dobu v tabulce plánů."
+      },
       "look": {
         "amount": "Za období se účtovala jiná částka než cena, kterou si toto členství drží.",
         "binding": "Předplatné u platební služby není to, se kterým se toto členství sjednalo.",

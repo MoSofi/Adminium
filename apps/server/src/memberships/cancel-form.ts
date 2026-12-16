@@ -1,0 +1,305 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE PUBLIC CANCEL FORM: a member cancels with a name and an address alone,
+ * signed in or not, as consumer law asks of anything signed up for online.
+ *
+ * ── THE SAME ANSWER FOR ANY ADDRESS ────────────────────────────────────────
+ * The request answers 202 before anything depends on the address, as a
+ * sign-in link's does (`public-api/sign-in-link.ts`); the rest runs in a job.
+ * Nothing a caller can reach says whether a membership exists.
+ *
+ * ── WHAT THE JOB DOES ──────────────────────────────────────────────────────
+ * The address is looked up as a sign-in would (the person the app's key
+ * signs in, by the address's keyed hash). One live membership of that
+ * person on the member table — or the one of the plan the form named — whose
+ * person's name agrees with the name typed is cancelled at its period's end
+ * (or its minimum term's), exactly as the member's own cancel does, and the
+ * address is told at once: when the cancellation reached the business, and
+ * when the membership ends, and that signing in keeps it. Anything else (no
+ * such person, a name that does not agree, two memberships and no plan) is
+ * not guessed at: the address is told someone will look at it, and the
+ * payment managers are told the name and address to look up.
+ *
+ * Every address gets at most three receipts a day, counted by its keyed hash
+ * whether it is anybody's or not; one of the install's own addresses none.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+
+import { addInterval } from '@adminium/add-on-contracts';
+import { connectionTenantConfig, membershipsRepo, publicChallengesRepo, type DsnCrypto, type Membership, type MetaDb } from '@adminium/meta';
+import { tagForLocale, type LocaleId } from '@adminium/i18n';
+import { z } from 'zod';
+
+import type { ConnectionManager } from '../connections/manager.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import { cancelReceivedLines, translatorForLocale } from '../email/builtins.js';
+import { MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
+import type { JobRegistry } from '../jobs/registry.js';
+import type { NotificationPublisher } from '../notifications/notify.js';
+import { appContact } from '../outbox/sender.js';
+import { tellPaymentManagers } from '../payments/notices.js';
+import { rowKeyOf } from '../payments/payables.js';
+import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
+import type { PublicViews } from '../public-api/runtime.js';
+import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
+import { cancelAtEnd, cancelTakesAt, type ActionDeps } from './actions.js';
+import { readPlan } from './link.js';
+import { entryOf } from './settle.js';
+
+export const CANCEL_FORM_JOB_KIND = 'public.membership-cancel-form';
+/** The challenge purpose a receipt is counted under: never a link, never a code. */
+export const CANCEL_FORM_PURPOSE = 'membership-cancel';
+/** Receipts an address gets a day. */
+export const CANCEL_FORM_RECEIPTS_DAY = 3;
+
+/** The statuses a cancel still changes: a live membership not already ending. */
+const CANCELLABLE: readonly Membership['status'][] = ['trialing', 'active', 'past_due', 'paused'];
+
+export const cancelFormJobSchema = z
+  .object({
+    keyId: z.string().min(1).max(64),
+    members: z.string().min(1).max(63),
+    /** The name and the address, sealed: never plain in the queue. */
+    name: z.string().min(1).max(4096),
+    address: z.string().min(1).max(4096),
+    plan: z.string().min(1).max(200).nullable(),
+    locale: z.string().min(2).max(16),
+    receivedAt: z.number().int(),
+  })
+  .strict();
+export type CancelFormJob = z.infer<typeof cancelFormJobSchema>;
+
+export interface CancelFormDeps {
+  meta: MetaDb;
+  manager: ConnectionManager;
+  views: PublicViews;
+  crypto: DsnCrypto;
+  addressSecret: Buffer;
+  /** The member's own cancel, as the routes do it. */
+  actions: ActionDeps;
+  /** An address the install reads mail at: never sent a receipt. */
+  ownAddress?: ((address: string) => Promise<boolean>) | undefined;
+  hub?: NotificationPublisher | undefined;
+  /** An app's name as staff know it. */
+  appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
+  logger?: { warn(obj: Record<string, unknown>, msg?: string): void; info(obj: Record<string, unknown>, msg?: string): void } | undefined;
+  now?: () => number;
+}
+
+export type CancelFormOutcome = 'cancelled' | 'ending' | 'look' | 'held' | 'none';
+
+/** What the form's request queues: the name and address sealed. */
+export function cancelFormPayload(crypto: DsnCrypto, input: { keyId: string; members: string; name: string; address: string; plan: string | null; locale: string; receivedAt: number }): CancelFormJob {
+  return { ...input, name: crypto.encrypt(input.name.trim()), address: crypto.encrypt(input.address.trim()) };
+}
+
+/** A name's words, as two spellings of one name compare: lower case, without accents, letters and digits only. */
+function wordsOf(name: string): string[] {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== '');
+}
+
+/**
+ * Whether a name typed is the person's: every word of the shorter of the two
+ * is a word of the other ("Ada Lovelace" for "Ada King Lovelace", "ada
+ * lovelace" for "Ada Lovelace"). A first name alone agrees with a full one.
+ */
+export function namesAgree(typed: string, onRow: string): boolean {
+  const a = wordsOf(typed);
+  const b = wordsOf(onRow);
+  if (a.length === 0 || b.length === 0) return false;
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  const pool = new Set(longer);
+  return shorter.every((word) => pool.has(word));
+}
+
+/** A moment as the person reads it: their app's day and time, its zone named. */
+export function momentText(at: number, locale: string, zone: string): string {
+  let tag = 'en-US';
+  try {
+    tag = tagForLocale(locale as LocaleId);
+  } catch {
+    // An unknown locale reads as US English.
+  }
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' };
+  try {
+    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: zone }).format(new Date(at));
+  } catch {
+    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(at));
+  }
+}
+
+function dayText(at: number, locale: string, zone: string): string {
+  let tag = 'en-US';
+  try {
+    tag = tagForLocale(locale as LocaleId);
+  } catch {
+    // As above.
+  }
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+  try {
+    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: zone }).format(new Date(at));
+  } catch {
+    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(at));
+  }
+}
+
+/** The identity the app's key proves a mailbox through (a link or a code), or null for none. */
+function mailboxIdentity(scope: NonNullable<Awaited<ReturnType<typeof scopeOfKey>>>['scope']): LinkIdentity | null {
+  const claim = scope.claim;
+  if (claim === null || claim === undefined || claim.email === undefined) return null;
+  const resource = scope.byRef.get(claim.ref);
+  const column = resource?.claim?.column;
+  if (resource === undefined || column === undefined) return null;
+  return { ref: claim.ref, resource, email: claim.email, column };
+}
+
+/** When a cancelled membership ends: its minimum term's end where a service cancels it then, else what was paid (or the trial). */
+function endOf(membership: Membership, takesAt: number | null): number | null {
+  if (membership.way === 'provider' && takesAt !== null && (membership.paidThrough === null || takesAt > membership.paidThrough)) return takesAt;
+  return membership.paidThrough ?? membership.trialEndsAt;
+}
+
+/**
+ * One form's work, after its request answered. Returns what came of it
+ * (for the tests; the caller learns nothing).
+ */
+export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): Promise<CancelFormOutcome> {
+  const now = deps.now?.() ?? Date.now();
+  const keyed = await scopeOfKey(deps.meta, deps.views, job.keyId, now);
+  if (keyed === null || keyed.managedBy === null) return 'none';
+  const appKey = keyed.managedBy;
+  const address = deps.crypto.decrypt(job.address);
+  const typedName = deps.crypto.decrypt(job.name);
+
+  if (deps.ownAddress !== undefined && (await deps.ownAddress(address))) {
+    deps.logger?.info({ keyId: keyed.keyId }, 'cancel form not answered: the address is one this install reads mail at');
+    return 'none';
+  }
+  // The cap, before anything about the address is looked up: counted the same for anybody's address and nobody's.
+  const destinationHash = hashAddress(deps.addressSecret, address);
+  const subject = linkSubject(destinationHash);
+  const challenges = publicChallengesRepo(deps.meta);
+  if ((await challenges.sentSince(subject, now - DAY_MS, CANCEL_FORM_PURPOSE)) >= CANCEL_FORM_RECEIPTS_DAY) {
+    deps.logger?.info({ keyId: keyed.keyId }, 'cancel form held: this address has had as many receipts as it may today');
+    return 'held';
+  }
+  await challenges.create(
+    {
+      keyId: keyed.keyId,
+      ref: 'memberships',
+      destinationHash,
+      // Never a code anybody holds: the row only counts the receipt, and is spent when made.
+      codeHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+      expiresAt: now,
+      sessionId: null,
+      purpose: CANCEL_FORM_PURPOSE,
+      subject,
+    },
+    now,
+  );
+
+  const repo = membershipsRepo(deps.meta);
+  const settings = (await repo.settingsOfApp(keyed.connectionId, appKey)).find((one) => one.membersTable === job.members) ?? null;
+  const entry = await entryOf(settings);
+  const zone = (await connectionTenantConfig(deps.meta, keyed.connectionId))?.timezone ?? keyed.scope.timezone ?? 'UTC';
+
+  // The person, as a sign-in would find them, and whether the name typed is theirs.
+  let person: Row | null = null;
+  let table: ResolvedTable | null = null;
+  const identity = mailboxIdentity(keyed.scope);
+  const view = identity === null ? null : await deps.views.viewFor(keyed.connectionId);
+  if (identity !== null && view !== null) {
+    try {
+      table = view.table(identity.resource.table);
+    } catch {
+      table = null;
+    }
+    if (table !== null) {
+      const { db, dialect } = await deps.manager.data(keyed.connectionId);
+      person = await personByAddress({ db, view, table, identity, timezone: keyed.scope.timezone, dialect, address, addressSecret: deps.addressSecret });
+    }
+  }
+  let named = person !== null;
+  if (person !== null && identity !== null && table !== null && view !== null) {
+    const column = greetingColumn(identity, table, await declaredNameColumn(deps.meta, view, keyed, table));
+    const onRow = column === null ? null : person[column];
+    // A person table that keeps no name is matched by the proved address alone: the receipt goes to that mailbox.
+    named = typeof onRow !== 'string' || onRow.trim() === '' || namesAgree(typedName, onRow);
+  }
+
+  let outcome: CancelFormOutcome = 'look';
+  let endsAt: number | null = null;
+  if (settings !== null && entry !== null && person !== null && table !== null && named) {
+    const held = (await repo.forCustomer({ connectionId: keyed.connectionId, appKey, membersTable: settings.membersTable }, rowKeyOf(table, person))).filter(
+      (one) => one.mode === 'live' && one.status !== 'ended' && one.status !== 'pending',
+    );
+    const asked = job.plan === null ? held : held.filter((one) => one.planKey === job.plan);
+    if (asked.length === 1) {
+      const membership = asked[0]!;
+      if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') {
+        outcome = 'ending';
+        endsAt = membership.paidThrough ?? membership.trialEndsAt;
+      } else if (CANCELLABLE.includes(membership.status)) {
+        const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
+        const takesAt = cancelTakesAt(membership, plan, addInterval);
+        const answer = await cancelAtEnd(deps.actions, entry, membership, takesAt);
+        if (answer.ok) {
+          outcome = 'cancelled';
+          endsAt = endOf((await repo.get(membership.id)) ?? membership, takesAt);
+        }
+      }
+    }
+  }
+  if (outcome === 'cancelled' || outcome === 'ending') {
+    if (endsAt === null) outcome = 'look';
+  }
+
+  // The receipt, at once, in the person's language (US English when theirs is switched off).
+  const contact = await appContact(deps.meta, deps.manager, appKey, keyed.connectionId).catch(() => null);
+  const appName = contact?.name ?? (deps.appName === undefined ? appKey : await deps.appName(keyed.connectionId, appKey).catch(() => appKey));
+  const logger = deps.logger === undefined ? {} : { logger: deps.logger as never };
+  const send = async (locale: string) => {
+    const { t } = await translatorForLocale(deps.meta, locale);
+    const lines = cancelReceivedLines(t, { endsOn: outcome === 'look' || endsAt === null ? null : dayText(endsAt, locale, zone) });
+    return enqueueEmail(
+      { meta: deps.meta, ...logger },
+      { to: address.trim(), templateKey: MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, locale, always: true, vars: { appName, receivedAt: momentText(job.receivedAt, locale, zone), ...lines } },
+    );
+  };
+  if ((await send(job.locale)) === null && job.locale !== 'en_US' && (await send('en_US')) === null) {
+    deps.logger?.warn({ keyId: keyed.keyId, app: appKey }, 'cancel form receipt not sent: no template could be sent');
+  }
+
+  // Not guessed at: the payment managers look it up.
+  if (outcome === 'look') {
+    const day = new Date(now).toISOString().slice(0, 10);
+    await tellPaymentManagers(
+      { meta: deps.meta, now: () => now, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
+      {
+        kind: 'payments.needs-look',
+        about: `memberships-cancel-form:${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`,
+        urgent: true,
+        words: () => ({
+          title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+          body: { key: 'memberships.cancelForm', fallback: 'A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}) and write to them.' },
+          values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254) },
+        }),
+      },
+    ).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
+  }
+  return outcome;
+}
+
+/** Registers the job on the shared queue — internal: only the form's route enqueues it. */
+export function registerCancelFormJob(registry: JobRegistry, deps: CancelFormDeps): void {
+  if (registry.has(CANCEL_FORM_JOB_KIND)) return;
+  registry.registerJobHandler(CANCEL_FORM_JOB_KIND, cancelFormJobSchema, async (payload) => {
+    await runCancelForm(deps, payload);
+  }, { internal: true });
+}

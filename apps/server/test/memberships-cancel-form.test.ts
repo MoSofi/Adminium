@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * THE PUBLIC CANCEL FORM, through the public door, on SQLite, Postgres and
+ * MySQL, with a studio app installed whose memberships are switched on.
+ *
+ * The form needs no session: a name, an address and a human check. It
+ * answers 202 with the masked address whatever the address is. The job then
+ * cancels the one live membership of the person with that address whose
+ * name agrees, at its period's end, and mails at once when the cancellation
+ * arrived and when the membership ends. A name that does not agree, or an
+ * address that is nobody's, cancels nothing: the address is told someone
+ * will look, and the payment managers are told whom to look up. Three
+ * receipts a day per address, the fourth held.
+ */
+import { validateManifest, type AppManifest } from '@adminium/manifest';
+import { membershipsRepo, notificationsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
+import { CANCEL_FORM_JOB_KIND, momentText, namesAgree } from '../src/memberships/cancel-form.js';
+import { installMemberships } from '../src/memberships/install.js';
+import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { guest, mailOf, mailReady } from './person-fixture.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.13' }));
+
+const REFS = ['customers', 'membership_plans', 'memberships', 'membership_periods', 'payments'] as const;
+const DAY = 86_400_000;
+
+function manifest(): Record<string, unknown> {
+  const doc = studio();
+  doc['frontends'] = [
+    { side: 'staff', kind: 'spa', entry: 'index.html' },
+    { side: 'customer', kind: 'spa', entry: 'index.html' },
+  ];
+  doc['publicAccess'] = [
+    { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
+    { table: 'membership_plans', methods: ['GET'], select: ['id', 'name', 'price', 'period', 'period_count', 'trial_days', 'active', 'joining_fee', 'max_periods', 'minimum_periods'] },
+  ];
+  return doc;
+}
+
+describe('a name typed and the name on the row', () => {
+  it('agree word for word, in any case and without accents, a first name with a full one', () => {
+    expect(namesAgree('ada lovelace', 'Ada Lovelace')).toBe(true);
+    expect(namesAgree('Ada King Lovelace', 'Ada Lovelace')).toBe(true);
+    expect(namesAgree('Ada', 'Ada Lovelace')).toBe(true);
+    expect(namesAgree('Zoë Müller', 'Zoe Muller')).toBe(true);
+    expect(namesAgree('Ada Byron', 'Ada Lovelace')).toBe(false);
+    expect(namesAgree('  ', 'Ada')).toBe(false);
+  });
+  it('says the moment in the app’s own zone, named', () => {
+    expect(momentText(Date.UTC(2026, 11, 16, 13, 5), 'en_US', 'Europe/Berlin')).toMatch(/December 16, 2026.*02:05\s?PM.*GMT\+1/);
+  });
+});
+
+describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
+  let h: InvoicingHarness & { reply: Record<string, unknown> };
+  let shop: Served;
+  let g: ReturnType<typeof guest>;
+  let tableId: (ref: string) => string;
+
+  /** Runs the forms queued, as the worker would. */
+  const drainForms = async () => {
+    const queued = await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', CANCEL_FORM_JOB_KIND).where('status', '=', 'pending').orderBy('createdAt').execute();
+    const entry = shop.composed.jobs.registry.get(CANCEL_FORM_JOB_KIND)!;
+    for (const job of queued) {
+      await entry.run(entry.schema.parse(typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload), {} as never);
+      await h.meta.db.deleteFrom('adminium_jobs').where('id', '=', job.id).execute();
+    }
+    return queued.length;
+  };
+  const receipts = async (to: string) => (await mailOf(h.meta)).filter((one) => one.template === 'membership-cancel-received' && one.to === to);
+  let mara: string;
+  /** What the payment manager was told to look up. */
+  const looks = async () => (await notificationsRepo(h.meta).listForUser(mara, { limit: 50 })).filter((one) => one.kind === 'payments.needs-look');
+
+  beforeAll(async () => {
+    if (!available) return;
+    const { memberships: _word, ...plain } = manifest();
+    h = await installInvoicing(dialect, plain);
+    const parsed = validateManifest(manifest());
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+    tableId = (ref) => tables.find((one) => one.name === ref)?.id ?? ref;
+    await installMemberships({ meta: h.meta, manifest: parsed.manifest as AppManifest, connectionId: h.connectionId, realId: (ref) => ((REFS as readonly string[]).includes(ref) ? tableId(ref) : null), payables: { written: ['payable:membership_periods'], skipped: [] }, at: Date.now() });
+    await mailReady(h.meta);
+    await h.meta.db.updateTable('adminium_connections').set({ currency: 'EUR' }).where('id', '=', h.connectionId).execute();
+    await h.rows(`insert into customers (id, name, email) values (1, 'Mia Weber', 'mia@example.com'), (2, 'Noor', 'noor@example.com'), (3, 'Lena Roth', 'lena@example.com')`);
+    await h.rows(`insert into membership_plans (id, name, price, period, period_count, trial_days, active, joining_fee, max_periods, minimum_periods) values (7, 'Monthly', 30.00, 'month', 1, null, ${dialect === 'postgres' ? 'true' : '1'}, null, null, null)`);
+    const [settings] = await membershipsRepo(h.meta).settingsOfApp(h.connectionId, 'studio');
+    await membershipsRepo(h.meta).changeSettings(settings!.id, settings!.version, { enabled: true, ways: ['link'] }, null);
+    const owner = await usersRepo(h.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+    await rolesRepo(h.meta).assignToUser(owner.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+    mara = owner.id;
+    const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
+    shop = await servePublic(h, keys['customer']!);
+    g = guest(shop, h);
+  }, 240_000);
+  afterAll(async () => {
+    if (!available) return;
+    await shop.close();
+    await h.close();
+  });
+
+  /** A live pay-link membership, paid a month ahead. */
+  const member = async (customerKey: string) => {
+    const started = await membershipsRepo(h.meta).start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey, way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
+    if (!started.ok) throw new Error('slot taken');
+    const paid = await membershipsRepo(h.meta).move(started.membership.id, started.membership.version, { paidThrough: Date.now() + 20 * DAY, renewsOn: Date.now() + 20 * DAY }, Date.now());
+    return paid!;
+  };
+
+  it.skipIf(!available)('owes a human check, and answers the same for any address', async () => {
+    const payload = { name: 'Mia Weber', email: 'mia@example.com' };
+    const unproved = await g.request('POST', '/memberships/cancel-form', { payload });
+    expect(unproved.statusCode, unproved.body).toBe(403);
+    const bad = await g.request('POST', '/memberships/cancel-form', { payload: { ...payload, email: 'not an address' }, proof: 'claim' });
+    expect(bad.statusCode, bad.body).toBe(400);
+    const somebody = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Mia', email: 'nobody@example.com' }, proof: 'claim' });
+    expect(somebody.statusCode, somebody.body).toBe(202);
+    const other = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Mia', email: 'noor@example.com' }, proof: 'claim' });
+    expect(other.statusCode, other.body).toBe(202);
+    expect(Object.keys((somebody.json() as { data: object }).data)).toEqual(Object.keys((other.json() as { data: object }).data));
+    await drainForms();
+  });
+
+  it.skipIf(!available)('cancels the one live membership at its period’s end, and says when at once', async () => {
+    const mia = await member('1');
+    const res = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'mia weber', email: 'Mia@Example.com' }, proof: 'claim' });
+    expect(res.statusCode, res.body).toBe(202);
+    expect(res.json()).toEqual({ data: { sentTo: 'm•••@e•••.com' } });
+    expect(await drainForms()).toBe(1);
+    const after = (await membershipsRepo(h.meta).get(mia.id))!;
+    expect(after).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true });
+    const sent = await receipts('Mia@Example.com');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain('received your cancellation on');
+    expect(sent[0]!.text).toContain('Your membership ends on');
+    expect(sent[0]!.text).toContain('Sign in before then');
+    // A second form for a membership already ending says when it ends again, and changes nothing.
+    await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Mia', email: 'mia@example.com' }, proof: 'claim' });
+    await drainForms();
+    expect((await membershipsRepo(h.meta).get(mia.id))!.version).toBe(after.version);
+    expect((await receipts('mia@example.com')).at(-1)!.text).toContain('Your membership ends on');
+  });
+
+  it.skipIf(!available)('cancels nothing for a name that does not agree, nor for an address that is nobody’s: someone looks', async () => {
+    const lena = await member('3');
+    const before = (await looks()).length;
+    await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Lena Schmidt', email: 'lena@example.com' }, proof: 'claim' });
+    await drainForms();
+    expect((await membershipsRepo(h.meta).get(lena.id))!).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+    const told = (await receipts('lena@example.com')).at(-1)!;
+    expect(told.text).toContain('Someone will look at it');
+    expect(told.text).not.toContain('Your membership ends on');
+    const told2 = await looks();
+    expect(told2.length).toBeGreaterThan(before);
+    expect(JSON.stringify(told2)).toContain('lena@example.com');
+    // Nobody's address: the receipt says the same.
+    expect((await receipts('nobody@example.com')).at(-1)!.text).toContain('Someone will look at it');
+  });
+
+  it.skipIf(!available)('sends an address three receipts a day, and holds the fourth', async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const res = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Sam', email: 'often@example.com' }, proof: 'claim' });
+      expect(res.statusCode, res.body).toBe(202);
+    }
+    await drainForms();
+    expect(await receipts('often@example.com')).toHaveLength(3);
+  });
+});

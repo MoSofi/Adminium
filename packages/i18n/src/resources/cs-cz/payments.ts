@@ -203,7 +203,8 @@ export default {
       "stuck": "Počet událostí o členstvích, které se nepodařilo vypořádat: {n}.",
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
-      "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}."
+      "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
+      "cancelForm": "Výpověď z formuláře aplikace {app} sama neodpovídala žádnému členství. Vyhledejte {name} ({address}) a napište mu/jí."
     }
   },
   "refund": {

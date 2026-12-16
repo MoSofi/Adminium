@@ -203,7 +203,8 @@ export default {
       "stuck": "有 {n} 個會員資格事件無法結算。",
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
       "silent": "{provider} 上的會員資格已續訂，但沒有收到任何訊息。續訂現在透過查詢來發現，速度更慢。",
-      "putRight": "{app} 有 {n} 列會員資料與其會員資格不再一致，已被更正。"
+      "putRight": "{app} 有 {n} 列會員資料與其會員資格不再一致，已被更正。",
+      "cancelForm": "透過 {app} 的取消表單送出的取消申請未能自動對應任何會員資格。請查找 {name}（{address}）並與對方聯繫。"
     }
   },
   "refund": {
