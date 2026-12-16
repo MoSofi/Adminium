@@ -266,6 +266,8 @@ describe.each(LEGS)('what a price question asks about — %s', (dialect, availab
     await w.insert('price_kit_group_members', { member_key: key('ada@example.com'), group_id: 7 });
     await w.insert('price_kit_group_members', { member_key: key('ada@example.com'), group_id: 3 });
     await w.insert('price_kit_group_members', { member_key: key('tomas@example.com'), group_id: 9 });
+    // A group she left (her membership ended): its row stays, and does not count.
+    await w.insert('price_kit_group_members', { member_key: key('ada@example.com'), group_id: 5, active: false });
     const use = (offer: string, state: string, customer = 'ada@example.com') => w.insert('price_kit_redemptions', { customer: key(customer), offer_id: seeded.offers[offer], state });
     await use('Welcome 10', 'counted');
     await use('Autumn 5', 'counted');

@@ -208,6 +208,14 @@ describe('the add-on\'s adjuster', () => {
     expect(issuesOf(kit({ adjuster: { ceilings: { ...ADJUSTER.ceilings, role: 'max_percent' } } })).join('\n')).toContain('"ceilings.max_percent" names a role: text');
   });
 
+  it('keeps a person in a group while its yes/no column says so, when it names one', () => {
+    const groups = (over: Doc) => ({ person: { ...ADJUSTER.person, groups: { ...ADJUSTER.person.groups, ...over } } });
+    const withActive = kit({ adjuster: groups({ active: 'active' }), table: ['group_members', (table) => ({ ...table, columns: [...table.columns, { ref: 'active', type: 'bool', default: true }] })] });
+    expect(issuesOf(withActive)).toEqual([]);
+    expect(issuesOf(kit({ adjuster: groups({ active: 'active' }) })).join('\n')).toContain('addOn.adjuster.person.groups.active');
+    expect(issuesOf(kit({ adjuster: groups({ active: 'member_key' }) })).join('\n')).toContain('"group_members.member_key" says whether the person is still in the group: a yes/no');
+  });
+
   it('passes the customer as a keyed hash, and provides price-adjust exactly once', () => {
     expect(issuesOf(kit({ adjuster: { customerKey: 'email' } })).join('\n')).toContain('addOn.adjuster.customerKey');
     expect(issuesOf(kit({ addOn: { provides: [] } })).join('\n')).toContain('an add-on with an adjuster provides the contract "price-adjust" exactly once');

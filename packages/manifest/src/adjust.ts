@@ -159,7 +159,8 @@ export const adjusterSchema = z
     /** Read only for a proved customer: the groups they are in, and what they used before. */
     person: z
       .object({
-        groups: z.object({ table: refSchema, member: refSchema, group: refSchema }).strict(),
+        /** A person's groups; `active`, a yes/no column, keeps a row whose person is out of the group while it says no. */
+        groups: z.object({ table: refSchema, member: refSchema, group: refSchema, active: refSchema.optional() }).strict(),
         uses: z.object({ table: refSchema, customer: refSchema, offer: refSchema, state: refSchema, counted: z.array(scalarSchema).min(1).max(8) }).strict(),
         orders: z.literal(true).optional(),
       })
@@ -519,6 +520,10 @@ export function adjusterIssues(adjuster: Adjuster, tables: ReadonlyMap<string, A
     const groups = own(adjuster.person.groups.table, at('person', 'groups', 'table'));
     need(groups, adjuster.person.groups.member, at('person', 'groups', 'member'));
     need(groups, adjuster.person.groups.group, at('person', 'groups', 'group'));
+    if (adjuster.person.groups.active !== undefined) {
+      const active = need(groups, adjuster.person.groups.active, at('person', 'groups', 'active'));
+      if (active !== undefined && active.type !== 'bool') out.push({ path: at('person', 'groups', 'active'), message: `"${groups?.ref ?? ''}.${active.ref}" says whether the person is still in the group: a yes/no` });
+    }
     const uses = own(adjuster.person.uses.table, at('person', 'uses', 'table'));
     for (const name of ['customer', 'offer', 'state'] as const) need(uses, adjuster.person.uses[name], at('person', 'uses', name));
   }

@@ -384,8 +384,16 @@ export async function loadPerson(
   const facts: PersonFacts = { key, groups: [], orders: 0, uses: {} };
   if (person !== undefined) {
     const groups = adjuster.table(person.groups.table)!;
-    const members = (await db.selectFrom(groups.id as never).select(sql.ref(person.groups.group).as('group')).where(sql.ref(person.groups.member), '=', key as never).limit(ADJUST_OFFERS_MAX).execute()) as { group?: unknown }[];
-    facts.groups = [...new Set(members.filter((row) => !empty(row.group)).map((row) => String(row.group)))].sort();
+    const active = person.groups.active;
+    const members = (await db
+      .selectFrom(groups.id as never)
+      .select([sql.ref(person.groups.group).as('group'), ...(active === undefined ? [] : [sql.ref(active).as('active')])])
+      .where(sql.ref(person.groups.member), '=', key as never)
+      .limit(ADJUST_OFFERS_MAX)
+      .execute()) as { group?: unknown; active?: unknown }[];
+    // A row kept for a person who left the group (a membership ended) does not count; each engine spells a yes its own way.
+    const stillIn = (row: { active?: unknown }) => active === undefined || row.active === true || row.active === 1 || row.active === '1' || row.active === 't' || row.active === 'true';
+    facts.groups = [...new Set(members.filter((row) => !empty(row.group) && stillIn(row)).map((row) => String(row.group)))].sort();
     const uses = adjuster.table(person.uses.table)!;
     const used = (await db
       .selectFrom(uses.id as never)

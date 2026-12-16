@@ -14,7 +14,7 @@ reads what the adjuster names, asks the add-on's code, and writes the answer. Fr
 | `codes` | `{ "table", "column", "where"?, "reserved"? }`: discount codes. `reserved`: 1–8 words of 2–4 capital letters no discount code may start with (a voucher's and a gift card's routing words). |
 | `vouchers` | `{ "table", "column", "prefixes" }`: vouchers and packs, found by the typed text with its prefix cut (`VC-`). |
 | `applied` | Where Adminium keeps what was applied: `table`, `source` (`table`, `row`, `line`), `columns` (`offer`, `code`, `voucher`, `name`, `kind`, `amount`, `reason`, `typed`, `at`). |
-| `person` | Optional, read only for a proved customer: `groups` (`table`, `member`, `group`), `uses` (`table`, `customer`, `offer`, `state`, `counted`), `orders?`. |
+| `person` | Optional, read only for a proved customer: `groups` (`table`, `member`, `group`, and `active?`: a yes/no column; a row whose `active` says no keeps a person who left the group out of it — needs Adminium 0.4.0), `uses` (`table`, `customer`, `offer`, `state`, `counted`), `orders?`. |
 | `ceilings` | Optional: `{ "table", "role", "maxPercent", "maxAmount", "comp"? }` — what each role may take off by hand. |
 | `customerKey` | `"hash"`: a customer reaches the add-on as a keyed hash, never as an address. |
 

@@ -42,7 +42,7 @@ export const PRICE_ADJUSTER = {
     columns: { offer: 'offer_id', code: 'code_id', voucher: 'voucher_id', name: 'name', kind: 'kind', amount: 'amount', reason: 'reason', typed: 'typed', at: 'applied_at' },
   },
   person: {
-    groups: { table: 'group_members', member: 'member_key', group: 'group_id' },
+    groups: { table: 'group_members', member: 'member_key', group: 'group_id', active: 'active' },
     uses: { table: 'redemptions', customer: 'customer', offer: 'offer_id', state: 'state', counted: ['held', 'counted'] },
     orders: true,
   },
@@ -192,7 +192,7 @@ export function priceKitManifest(over: Doc = {}): Doc {
             { ref: 'applied_at', type: 'timestamptz' },
           ],
         },
-        { ref: 'group_members', columns: [pk, text('member_key', 64), { ref: 'group_id', type: 'int' }] },
+        { ref: 'group_members', columns: [pk, text('member_key', 64), { ref: 'group_id', type: 'int' }, { ref: 'active', type: 'bool', default: true }] },
         {
           ref: 'redemptions',
           columns: [

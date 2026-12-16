@@ -308,7 +308,7 @@ function resolveAdjuster(installs: AddOnInstalls, view: SnapshotView, addOn: { m
     [declared.codes.table, [declared.codes.column, ...(declared.codes.where ?? []).map((where) => where.column)]],
     [declared.vouchers.table, [declared.vouchers.column]],
     [declared.applied.table, [...Object.values(declared.applied.source), ...Object.values(declared.applied.columns)]],
-    ...(declared.person === undefined ? [] : ([[declared.person.groups.table, [declared.person.groups.member, declared.person.groups.group]], [declared.person.uses.table, [declared.person.uses.customer, declared.person.uses.offer, declared.person.uses.state]]] as [string, string[]][])),
+    ...(declared.person === undefined ? [] : ([[declared.person.groups.table, [declared.person.groups.member, declared.person.groups.group, declared.person.groups.active]], [declared.person.uses.table, [declared.person.uses.customer, declared.person.uses.offer, declared.person.uses.state]]] as [string, (string | undefined)[]][])),
     ...(declared.ceilings === undefined ? [] : ([[declared.ceilings.table, [declared.ceilings.role, declared.ceilings.maxPercent, declared.ceilings.maxAmount, declared.ceilings.comp]]] as [string, (string | undefined)[]][])),
   ];
   for (const [ref, names] of columns) {
