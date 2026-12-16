@@ -3210,8 +3210,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipWatchDeps = {
     meta,
     hub: paymentWatchDeps.hub,
-    appName: async (_connectionId: string, appKey: string) => {
-      const installed = (await appManifests.list('app')).find((one) => one.row.manifestKey === appKey);
+    appName: async (connectionId: string, appKey: string) => {
+      const installed = (await appManifests.list('app')).find((one) => one.row.connectionId === connectionId && one.row.manifestKey === appKey);
       const name = (installed?.document as { name?: unknown } | null | undefined)?.name;
       return typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, 80) : appKey;
     },
