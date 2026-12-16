@@ -19,7 +19,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.6' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.13' }));
 // The memberships word installs here as it will once the release runs it.
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 

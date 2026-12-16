@@ -25,7 +25,7 @@ import { isShapePayable, payableCurrencySchema, returnToSchema, type SavedPayabl
  * The first Adminium that runs memberships. The one place it is written: if
  * the release number moves, this line moves.
  */
-export const MEMBERSHIPS_MIN = '0.4.0-rc.6';
+export const MEMBERSHIPS_MIN = '0.4.0-rc.13';
 
 /** The most member tables one app maps. */
 export const MEMBERSHIPS_MAX = 4;
