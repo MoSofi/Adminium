@@ -37,6 +37,8 @@ function manifest(): Doc {
     { ref: 'plan_services', columns: [pk, { ref: 'plan_id', type: 'fk', references: 'membership_plans' }, { ref: 'service_id', type: 'fk', references: 'services' }] },
     { ref: 'classes', columns: [pk, { ref: 'name', type: 'text', maxLength: 120 }, { ref: 'service_id', type: 'fk', references: 'services' }] },
     { ref: 'enrolments', columns: [pk, { ref: 'customer_id', type: 'fk', references: 'customers' }, { ref: 'class_id', type: 'fk', references: 'classes' }, { ref: 'status', type: 'enum', enum: ['active', 'left'], default: 'active' }] },
+    // A second row source: a drop-in pass for one class.
+    { ref: 'passes', columns: [pk, { ref: 'customer_id', type: 'fk', references: 'customers' }, { ref: 'class_id', type: 'fk', references: 'classes' }, { ref: 'state', type: 'enum', enum: ['valid', 'used'], default: 'valid' }] },
     { ref: 'bookings', columns: [pk, { ref: 'customer_id', type: 'fk', references: 'customers' }, { ref: 'class_id', type: 'fk', references: 'classes' }] },
   );
   doc['frontends'] = [
@@ -59,7 +61,12 @@ function manifest(): Doc {
       writable: ['class_id'],
       claimedBy: { table: 'customers', column: 'customer_id' },
       level: 'verified',
-      holds: { row: { table: 'enrolments', by: 'customer_id', where: [{ column: 'status', in: ['active'] }], match: { column: 'class_id', row: 'class_id' } } },
+      holds: {
+        rows: [
+          { table: 'enrolments', by: 'customer_id', where: [{ column: 'status', in: ['active'] }], match: { column: 'class_id', row: 'class_id' } },
+          { table: 'passes', by: 'customer_id', where: [{ column: 'state', in: ['valid'] }], match: { column: 'class_id', row: 'class_id' } },
+        ],
+      },
     },
   ];
   return doc;
@@ -140,5 +147,14 @@ describe.each(LEGS)('the holds gate — %s', (dialect, available) => {
       const res = await g.request('POST', '/records/bookings_verified', { payload: { values: { class_id: classId } }, session: mia });
       expect(res.statusCode, `${classId}: ${res.body}`).toBe(403);
     }
+  });
+
+  it.skipIf(!available)('opens a booking by any one of its row sources: a valid pass beside the enrolments', async () => {
+    await h.rows(`insert into passes (id, customer_id, class_id, state) values (1, 1, 2, 'valid'), (2, 1, 3, 'used')`);
+    const passed = await g.request('POST', '/records/bookings_verified', { payload: { values: { class_id: 2 } }, session: mia });
+    expect(passed.statusCode, passed.body).toBe(201);
+    // The enrolment still opens its class; a used pass opens nothing.
+    expect((await g.request('POST', '/records/bookings_verified', { payload: { values: { class_id: 1 } }, session: mia })).statusCode).toBe(201);
+    expect((await g.request('POST', '/records/bookings_verified', { payload: { values: { class_id: 3 } }, session: mia })).statusCode).toBe(403);
   });
 });

@@ -8,11 +8,12 @@
  *     app's mirror) of the member table, of given plans or any; with `cover`,
  *     only rows whose column a plan of theirs covers, through the app's link
  *     table (`plan_services`: plan → service), are theirs to read or make;
- *   - a row of the app's own that names them and meets its conditions (an
- *     active enrolment, a valid ticket); with `match`, only rows whose column
- *     one of those rows names (the enrolment's course).
+ *   - a row of the app's own that names them and meets its conditions, from
+ *     any of the entry's row sources (an active enrolment, a valid ticket, a
+ *     purchase); with `match`, only rows whose column one of those rows
+ *     names (the enrolment's course).
  *
- * Either source is enough. The gate reads meta and the app's own rows, so it
+ * Any one source is enough, and what each gives is added up. The gate reads meta and the app's own rows, so it
  * keeps answering while payments are off. A test membership counts only
  * inside a rehearsing session; a session opened by a row's own link never
  * counts as a person.
@@ -33,14 +34,17 @@ export interface HoldsSpec {
     /** The app's link table from a plan to what it covers, and the gated row's column it covers. */
     cover?: { table: string; plan: string; column: string; row: string } | undefined;
   } | undefined;
-  row?: {
-    table: string;
-    /** The column naming the claimed customer. */
-    by: string;
-    where: readonly { column: string; in: readonly Scalar[] }[];
-    /** The column of the held row naming what it gives, and the gated row's column it gives. */
-    match?: { column: string; row: string } | undefined;
-  } | undefined;
+  rows?: readonly HoldsRowSource[] | undefined;
+}
+
+/** One row source: rows of the app's own naming the claimed customer. */
+export interface HoldsRowSource {
+  table: string;
+  /** The column naming the claimed customer. */
+  by: string;
+  where: readonly { column: string; in: readonly Scalar[] }[];
+  /** The column of the held row naming what it gives, and the gated row's column it gives. */
+  match?: { column: string; row: string } | undefined;
 }
 
 /** `full`: every row of the entry; `only`: the rows the filter keeps; `none`: refused. */
@@ -86,12 +90,12 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
     }
   }
 
-  if (spec.row !== undefined) {
-    let query = db.selectFrom(spec.row.table).where(db.dynamic.ref(spec.row.by), '=', input.customerKey as never);
-    for (const condition of spec.row.where) query = query.where(db.dynamic.ref(condition.column), 'in', condition.in as never);
-    const match = spec.row.match;
+  for (const source of spec.rows ?? []) {
+    let query = db.selectFrom(source.table).where(db.dynamic.ref(source.by), '=', input.customerKey as never);
+    for (const condition of source.where) query = query.where(db.dynamic.ref(condition.column), 'in', condition.in as never);
+    const match = source.match;
     if (match === undefined) {
-      if ((await query.select(sql.ref(spec.row.by).as('v')).limit(1).execute()).length > 0) return { kind: 'full' };
+      if ((await query.select(sql.ref(source.by).as('v')).limit(1).execute()).length > 0) return { kind: 'full' };
     } else {
       const rows = await query.select(sql.ref(match.column).as('v')).limit(MOST).execute();
       allow(match.row, rows.map((row) => (row as { v: unknown }).v));

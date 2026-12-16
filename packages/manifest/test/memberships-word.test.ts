@@ -155,12 +155,17 @@ describe('the memberships word', () => {
     const gated = (holds: Doc): Doc => app([entry()], { publicAccess: [{ table: 'membership_periods', methods: ['GET'], select: ['id', 'amount'], holds }] });
     const cover = { table: 'membership_plans', plan: 'id', column: 'name', row: 'kind' };
     expect(issues(gated({ membership: { table: 'memberships', plans: ['7'], cover } }))).toEqual([]);
-    expect(issues(gated({ row: { table: 'memberships', by: 'customer_id', where: [{ column: 'status', in: ['active'] }], match: { column: 'id', row: 'membership_id' } } }))).toEqual([]);
+    const source = { table: 'memberships', by: 'customer_id', where: [{ column: 'status', in: ['active'] }], match: { column: 'id', row: 'membership_id' } };
+    expect(issues(gated({ rows: [source] }))).toEqual([]);
+    // Several row sources on one entry, each an object of its own; a lone `row` is no longer the shape.
+    expect(issues(gated({ membership: { table: 'memberships' }, rows: [source, { ...source, where: [{ column: 'status', in: ['paused'] }] }] }))).toEqual([]);
+    expect(issues(gated({ row: source }))).not.toEqual([]);
+    expect(issues(gated({ rows: [] }))).not.toEqual([]);
     expect(installFloorWords(gated({ membership: { table: 'memberships' } })).map((one) => one.word)).toContain('publicAccess.holds');
     expect(found(gated({ membership: { table: 'customers' } }))).toContain('"customers" is not a member table of the app\'s memberships');
     expect(found(gated({ membership: { table: 'memberships', cover: { ...cover, plan: 'nope' } } }))).toContain('"membership_plans" has no column "nope"');
-    expect(found(gated({ row: { table: 'memberships', by: 'who', where: [{ column: 'status', in: ['active'] }] } }))).toContain('"memberships" has no column "who"');
-    expect(found(gated({}))).toContain('names a membership, a row, or both');
+    expect(found(gated({ rows: [source, { table: 'memberships', by: 'who', where: [{ column: 'status', in: ['active'] }] }] }))).toContain('"memberships" has no column "who"');
+    expect(found(gated({}))).toContain('names a membership, rows, or both');
   });
 
   it('leads a renewal reminder by the admin\'s days, up to 60 days ahead, and gives the front desk its right', () => {

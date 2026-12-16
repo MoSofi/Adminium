@@ -374,7 +374,7 @@ export const publicEndpointDefinitionSchema = z
     pay: z.literal(true).optional(),
     /** Writes open only while the app takes payments online for this table (`on`), or only while it does not (`off`). */
     require_payments: z.enum(['on', 'off']).optional(),
-    /** Reads and creates open only to a person who holds a current membership, or a row naming them (`public-api/holds.ts`). */
+    /** Reads and creates open only to a person who holds a current membership, or one of the rows naming them (`public-api/holds.ts`). */
     holds: z
       .object({
         membership: z
@@ -385,14 +385,19 @@ export const publicEndpointDefinitionSchema = z
           })
           .strict()
           .optional(),
-        row: z
-          .object({
-            table: z.string().min(1).max(200),
-            by: columnSchema,
-            where: z.array(z.object({ column: columnSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
-            match: z.object({ column: columnSchema, row: columnSchema }).strict().optional(),
-          })
-          .strict()
+        rows: z
+          .array(
+            z
+              .object({
+                table: z.string().min(1).max(200),
+                by: columnSchema,
+                where: z.array(z.object({ column: columnSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
+                match: z.object({ column: columnSchema, row: columnSchema }).strict().optional(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(8)
           .optional(),
       })
       .strict()

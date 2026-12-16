@@ -257,18 +257,24 @@ export const holdsSchema = z
       })
       .strict()
       .optional(),
-    row: z
-      .object({
-        table: refSchema,
-        by: refSchema,
-        where: z.array(z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
-        match: z.object({ column: refSchema, row: refSchema }).strict().optional(),
-      })
-      .strict()
+    /** Rows of the app's own, any one of them enough: each source an object of its own, so one can grow without moving the others. */
+    rows: z
+      .array(
+        z
+          .object({
+            table: refSchema,
+            by: refSchema,
+            where: z.array(z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
+            match: z.object({ column: refSchema, row: refSchema }).strict().optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(8)
       .optional(),
   })
   .strict()
-  .refine((holds) => holds.membership !== undefined || holds.row !== undefined, { message: 'names a membership, a row, or both' });
+  .refine((holds) => holds.membership !== undefined || holds.rows !== undefined, { message: 'names a membership, rows, or both' });
 /** The states a row may be changed from: values, and `null` for "still empty". */
 const whenValuesSchema = z.array(z.union([scalarSchema, z.null()])).min(1).max(32);
 
@@ -884,10 +890,11 @@ export const publicAccessSchema = z
      * (`PUBLIC_NOT_HOLDING` otherwise): a current membership of the member
      * table (`membership`, of `plans` or any; with `cover`, only rows whose
      * `row` column a plan of theirs covers through the link table), or a row
-     * of the app's own naming them in `by` and meeting `where` (`row`: an
-     * active enrolment, a valid ticket; with `match`, only rows whose `row`
-     * column that row's `column` names). Either source is enough. Needs a
-     * signed-in person: a row's own link never counts.
+     * of the app's own naming them in `by` and meeting `where` (each of
+     * `rows`: an active enrolment, a valid ticket, a purchase; with `match`,
+     * only rows whose `row` column that row's `column` names). Any one source
+     * is enough, and what each gives is added up. Needs a signed-in person: a
+     * row's own link never counts.
      */
     holds: holdsSchema.optional(),
     /** The rows a create carries with it, by child table (see `childEntrySchema`). */
@@ -2242,15 +2249,14 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
           missing(entry.table, cover.row, ['membership', 'cover', 'row']);
         }
       }
-      if (holds.row !== undefined) {
-        const { table, by, where, match } = holds.row;
-        missing(table, by, ['row', 'by']);
-        where.forEach((condition, w) => missing(table, condition.column, ['row', 'where', w, 'column']));
+      (holds.rows ?? []).forEach(({ table, by, where, match }, r) => {
+        missing(table, by, ['rows', r, 'by']);
+        where.forEach((condition, w) => missing(table, condition.column, ['rows', r, 'where', w, 'column']));
         if (match !== undefined) {
-          missing(table, match.column, ['row', 'match', 'column']);
-          missing(entry.table, match.row, ['row', 'match', 'row']);
+          missing(table, match.column, ['rows', r, 'match', 'column']);
+          missing(entry.table, match.row, ['rows', r, 'match', 'row']);
         }
-      }
+      });
     }
     if (entry.anonymous !== undefined) {
       const caps = entry.anonymous;
