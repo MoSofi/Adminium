@@ -111,6 +111,10 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('early_start', c.bool, (col) => col.notNull())
     .addColumn('needs_look', c.bool, (col) => col.notNull())
     .addColumn('needs_look_reason', c.str(64))
+    // A keyed hash of the address a live sign-up started from, while the card-testing window runs; then null.
+    .addColumn('start_address', c.str(64))
+    // Cards declined on its sign-up: a sign-up that declined too often is ended.
+    .addColumn('declines', c.int, (col) => col.notNull().defaultTo(0))
     // A hash of (connection, app, table, customer[, plan]) while live; null once ended.
     .addColumn('live_slot', c.str(64))
     .addColumn('version', c.int, (col) => col.notNull())

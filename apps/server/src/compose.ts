@@ -2953,7 +2953,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     otherReads: (key, mode, at) => membershipSweepReads(meta, key, mode, at),
   });
   // What a subscription's webhook that never came would have said: its own events list, and the memberships waiting on it.
-  registerMembershipsSweepHandler(jobs.registry, { meta, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input) });
+  registerMembershipsSweepHandler(jobs.registry, { meta, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), onDecline: (address) => cardTesting.noteAddressDecline(address, 1) });
   // A record that stopped being payable (its app's `payableWhen`): its open pages end, by a job tried again while a service is away.
   const rowLeftDeps = { meta, sources: paymentSources, providerFor: paymentProviderLookup };
   registerRowLeftHandler(jobs.registry, rowLeftDeps);
@@ -3890,7 +3890,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           enqueue: (input) => jobs.enqueue(input),
           notices: paymentNotices,
           onMoneyMoved: periodMoneyHeard,
-          claimMembership: (input) => claimMembershipEvent({ meta, subscriptionFor: subscriptionLookup, enqueue: (job) => jobs.enqueue(job) }, input),
+          claimMembership: (input) =>
+            claimMembershipEvent({ meta, subscriptionFor: subscriptionLookup, enqueue: (job) => jobs.enqueue(job), onDecline: (address) => cardTesting.noteAddressDecline(address, 1) }, input),
         }),
       );
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.

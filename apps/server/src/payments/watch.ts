@@ -29,7 +29,7 @@
  */
 import { DEMO_PAYMENT_KEY, sameAmount, type PaymentMode } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { keptPaymentsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
+import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 
 import type { Row } from '../crud/mask.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
@@ -120,6 +120,7 @@ export async function runPaymentWatch(deps: WatchDeps): Promise<WatchResult> {
 
   // A public checkout's hashed start address is kept for the card-testing breakers' window only.
   await attempts.clearStartAddresses(at - START_ADDRESS_KEEP_MS).catch(() => 0);
+  await membershipsRepo(deps.meta).clearStartAddresses(at - START_ADDRESS_KEEP_MS).catch(() => 0);
 
   // A payment received. What was told before is read in one go, not tried claim by claim.
   const landedNow = (await recordedSince(deps.meta, at - 2 * 3_600_000, 500)).filter((attempt) => attempt.provider !== DEMO_PAYMENT_KEY);

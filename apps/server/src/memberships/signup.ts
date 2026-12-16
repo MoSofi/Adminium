@@ -62,6 +62,8 @@ export interface StartRequest {
   /** Where the service's page sends the member back: Adminium's own addresses, never the member's. */
   successUrl: string;
   cancelUrl: string;
+  /** A keyed hash of the address a live start came from: its sign-up's declines count against it. */
+  startAddress?: string | null;
 }
 
 export const START_REFUSALS = ['WAY_OFF', 'QUANTITY', 'TRIAL_USED', 'ALREADY_A_MEMBER', 'SERVICE_AWAY'] as const;
@@ -138,6 +140,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       currency: plan.currency,
       quantity: input.quantity,
       status: 'pending',
+      startAddress: mode === 'live' ? (input.startAddress ?? null) : null,
       slotPerPlan: true,
       trialEndsAt: input.way === 'trial' ? trialEndsAt : null,
       trialWithCard: input.way === 'provider' && trialEndsAt !== null,

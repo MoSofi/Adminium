@@ -26,6 +26,7 @@ import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
 import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, undoCancel, withdraw, withdrawalRefund } from '../src/memberships/actions.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
+import { claimMembershipEvent, SIGNUP_DECLINES_TO_END } from '../src/memberships/events.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { joinFromTrial, normalisedAddress, startMembership, type SignupDeps, type StartRequest } from '../src/memberships/signup.js';
 import { DAY_MS } from '../src/memberships/states.js';
@@ -93,8 +94,26 @@ for (const engine of META_ENGINES) {
     let connectionId: string;
     let settings: MembershipSettings;
     let away = false;
+    // The demo answers in test mode only; a test of live sign-ups lets it stand in for a live service, its answers said to be live.
+    let liveToo = false;
+    const demoAsLive = () => {
+      const demo = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
+      return {
+        ...demo,
+        readEvent: async (delivery: Parameters<typeof demo.readEvent>[0]) => {
+          const event = await demo.readEvent(delivery);
+          return 'code' in event ? event : { ...event, livemode: true };
+        },
+        signupStatus: async (ref: string) => {
+          const state = await demo.signupStatus(ref);
+          return 'code' in state ? state : { ...state, livemode: true };
+        },
+      };
+    };
     const subscriptionFor = async (key: string, mode: PaymentMode): Promise<SubscriptionLookup> =>
-      !away && key === 'demo' && mode === 'test' ? { ok: true, key, mode, provider: createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] } : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
+      !away && key === 'demo' && (mode === 'test' || liveToo)
+        ? { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: [] }
+        : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
     const deps = (): SignupDeps => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor, enqueue: async () => undefined, now: () => clock, secret: TEST_SECRET });
     const repo = () => membershipsRepo(meta);
     const request = (over: Partial<StartRequest> = {}): StartRequest => ({
@@ -133,6 +152,7 @@ for (const engine of META_ENGINES) {
       meta = handle.meta;
       clock = T0;
       away = false;
+      liveToo = false;
       backend = createDemoSubscriptionBackend({ now: () => clock });
       app = appTables();
       connectionId = (await connectionsRepo(meta, dsnCryptoFromSecret(TEST_SECRET)).create({ name: 'Studio', engine: 'sqlite', introspectDsn: 'sqlite::memory:' })).id;
@@ -161,6 +181,39 @@ for (const engine of META_ENGINES) {
       await settleMembership(deps(), held.id);
       expect(await repo().get(held.id)).toMatchObject({ status: 'active' });
       expect(await startMembership(deps(), request())).toMatchObject({ ok: false, code: 'ALREADY_A_MEMBER' });
+    });
+
+    it('counts the cards declined on a live sign-up by the address it started from, and ends it at the fifth', async () => {
+      liveToo = true;
+      const started = await startMembership(deps(), request({ mode: 'live', startAddress: 'addr-hash-1' }));
+      if (!started.ok || started.next !== 'page') throw new Error(JSON.stringify(started));
+      const held = (await repo().get(started.membershipId))!;
+      expect(held).toMatchObject({ mode: 'live', startAddress: 'addr-hash-1', declines: 0 });
+      // A test sign-up keeps no address: a rehearsal is never counted.
+      const rehearsed = await startMembership(deps(), request({ customerKey: '2', email: 'noor@example.test', startAddress: 'addr-hash-2' }));
+      if (!rehearsed.ok) throw new Error(JSON.stringify(rehearsed));
+      expect((await repo().get(rehearsed.membershipId))!.startAddress).toBeNull();
+      const told: string[] = [];
+      const claim = { meta, subscriptionFor, enqueue: async () => undefined, now: () => clock, onDecline: async (address: string) => void told.push(address) };
+      const decline = async () => {
+        await backend.completeSignup(held.signupRef!, 'fails');
+        const event = [...backend.events()].reverse().find((one) => one.signupRef === held.signupRef && one.type === 'signup.declined')!;
+        const delivery = await backend.deliveryFor(event.id, credentials.webhookSecret);
+        expect(await claimMembershipEvent(claim, { provider: 'demo', mode: 'live', delivery })).toBe('claimed');
+        // The same delivery again is the same decline: not counted twice.
+        expect(await claimMembershipEvent(claim, { provider: 'demo', mode: 'live', delivery })).toBe('claimed');
+      };
+      for (let n = 1; n < SIGNUP_DECLINES_TO_END; n += 1) await decline();
+      expect(await repo().get(held.id)).toMatchObject({ status: 'pending', declines: SIGNUP_DECLINES_TO_END - 1 });
+      expect(await settleMembership(deps(), held.id)).toEqual({ state: 'pending' });
+      await decline();
+      expect(told).toEqual(Array.from({ length: SIGNUP_DECLINES_TO_END }, () => 'addr-hash-1'));
+      // Ended at the service: the settle ends the membership and lets the slot go.
+      expect(await settleMembership(deps(), held.id)).toMatchObject({ state: 'settled', status: 'ended' });
+      expect(await repo().get(held.id)).toMatchObject({ status: 'ended', live: false });
+      // The breakers' window over, the address is forgotten.
+      expect(await repo().clearStartAddresses(clock + 1)).toBe(1);
+      expect((await repo().get(held.id))!.startAddress).toBeNull();
     });
 
     it('starts a no-card trial at once, once per person however the address is written', async () => {

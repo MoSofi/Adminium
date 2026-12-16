@@ -15,6 +15,11 @@
  * software, another install) is not claimed, and the payment half drops it.
  * One about a kept subscription is never dropped, ended or not: the settle
  * reads it and flags anything it does not expect.
+ *
+ * A card declined on a live sign-up's page, or on its first charge, counts
+ * toward the card-testing breakers by the address the sign-up started from,
+ * as a declined checkout does; a sign-up declined five times is ended at the
+ * service, and the settle ends its membership.
  */
 import type { PaymentMode, SubscriptionEvent, WebhookDelivery } from '@adminium/add-on-contracts';
 import { isProviderError } from '@adminium/add-on-contracts';
@@ -30,8 +35,13 @@ export interface MembershipEventDeps {
   meta: MetaDb;
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
+  /** A card declined on a sign-up started from this hashed address: counted toward the card-testing breakers. */
+  onDecline?: (startAddress: string) => Promise<void>;
   now?: () => number;
 }
+
+/** Declines on one sign-up before it is ended: as many as lock a pay link. */
+export const SIGNUP_DECLINES_TO_END = 5;
 
 /** What the receiver does next: answer at once, answer 5xx so the service tries again, or let the payment half decide. */
 export type MembershipClaim = 'claimed' | 'retry' | 'not-ours';
@@ -81,8 +91,19 @@ export async function claimMembershipEvent(deps: MembershipEventDeps, input: { p
   return 'claimed';
 }
 
+/** A decline on a live sign-up, heard once: counted by its address, and the sign-up ended at the service at the fifth. */
+async function declined(deps: MembershipEventDeps, provider: string, mode: PaymentMode, membership: Membership): Promise<void> {
+  if (membership.mode !== 'live' || membership.status !== 'pending') return;
+  if (membership.startAddress !== null && deps.onDecline !== undefined) await deps.onDecline(membership.startAddress).catch(() => undefined);
+  const count = await membershipsRepo(deps.meta).noteDecline(membership.id, (deps.now ?? Date.now)());
+  if (count < SIGNUP_DECLINES_TO_END || membership.signupRef === null) return;
+  const lookup = await deps.subscriptionFor(provider, mode);
+  // The settle (queued with the event) reads the sign-up ended and ends the membership; a service away is asked again by the sweep.
+  if (lookup.ok) await lookup.provider.endSignup(membership.signupRef).catch(() => undefined);
+}
+
 /** Keeps an event of a membership (once) and queues its settle. A duplicate is the same event again: queued once more, which costs nothing. */
-async function keepFor(deps: Pick<MembershipEventDeps, 'meta' | 'enqueue' | 'now'>, provider: string, mode: PaymentMode, event: SubscriptionEvent, membership: Membership): Promise<boolean> {
+async function keepFor(deps: MembershipEventDeps, provider: string, mode: PaymentMode, event: SubscriptionEvent, membership: Membership): Promise<boolean> {
   const kept = await membershipsRepo(deps.meta).keepEvent(
     {
       provider,
@@ -95,12 +116,13 @@ async function keepFor(deps: Pick<MembershipEventDeps, 'meta' | 'enqueue' | 'now
     },
     (deps.now ?? Date.now)(),
   );
+  if (kept !== null && event.declined) await declined(deps, provider, mode, membership);
   await enqueueMembershipSettle(deps, membership.id);
   return kept !== null;
 }
 
 /** An event the sweep read from the service's list: kept and its settle queued when it is a membership's. */
-export async function keepMembershipEvent(deps: Pick<MembershipEventDeps, 'meta' | 'enqueue' | 'now'>, provider: string, mode: PaymentMode, event: SubscriptionEvent): Promise<'kept' | 'again' | 'not-ours'> {
+export async function keepMembershipEvent(deps: MembershipEventDeps, provider: string, mode: PaymentMode, event: SubscriptionEvent): Promise<'kept' | 'again' | 'not-ours'> {
   const membership = await membershipOfEvent(deps.meta, provider, mode, event);
   if (membership === null) return 'not-ours';
   return (await keepFor(deps, provider, mode, event, membership)) ? 'kept' : 'again';

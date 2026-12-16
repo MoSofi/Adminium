@@ -107,6 +107,8 @@ export interface CardTesting {
   countStart(startAddress: string | null): Promise<boolean>;
   /** A public checkout was declined (`count` new declines): counted by its address, and the install's breaker may trip. */
   noteDecline(attempt: PaymentAttempt, count: number): Promise<void>;
+  /** A card declined on a membership's sign-up, started from this hashed address: counted as a checkout's decline is. */
+  noteAddressDecline(startAddress: string, count: number): Promise<void>;
   /** Someone who manages payments resumes public starts before the hour is over. */
   resume(): Promise<boolean>;
 }
@@ -119,6 +121,37 @@ export function createCardTesting(deps: CardTestingDeps): CardTesting {
   async function pausedUntil(): Promise<number | null> {
     const pause = await docs.get(PUBLIC_PAUSE_DOC, pauseSchema).catch(() => null);
     return pause !== null && pause.until > now() ? pause.until : null;
+  }
+
+  async function noteAddressDecline(hash: string, count: number): Promise<void> {
+    if (count <= 0) return;
+    const at = now();
+    let mine = 0;
+    for (let one = 0; one < count; one += 1) mine = await counters.hit(addressBucket(hash), at);
+    // This address's first decline in this hour: one more address declining.
+    if (mine === count) await counters.hit(ADDRESSES_BUCKET, at);
+    // A person resumed within the window: only the addresses declining since then count.
+    const resumed = await docs.get(PUBLIC_RESUMED_DOC, resumedSchema).catch(() => null);
+    const before = resumed !== null && resumed.at > at - 2 * PUBLIC_PAUSE_MS ? resumed.counted : 0;
+    const addresses = Math.max(0, (await counters.readRecent(ADDRESSES_BUCKET, at)) - before);
+    if (addresses < DECLINING_ADDRESSES_TO_PAUSE || (await pausedUntil()) !== null) return;
+    const until = at + PUBLIC_PAUSE_MS;
+    await docs.set(PUBLIC_PAUSE_DOC, pauseSchema, { until, since: at, addresses }, at);
+    await tellPaymentManagers(deps, {
+      kind: 'payments.card-testing',
+      about: `card-testing:${String(Math.floor(at / PUBLIC_PAUSE_MS))}`,
+      urgent: true,
+      actionUrl: '/studio/payments',
+      words: () => ({
+        title: { key: 'cardTesting.title', fallback: 'Payments from your apps are paused' },
+        body: {
+          key: 'cardTesting.body',
+          fallback:
+            "Cards were declined from {count} different addresses within an hour, which looks like someone testing stolen cards. Payments started from your apps' own screens are paused for an hour; pay links you send keep working. You can resume them in Payments.",
+        },
+        values: { count: String(addresses) },
+      }),
+    }).catch(() => 0);
   }
 
   return {
@@ -138,36 +171,10 @@ export function createCardTesting(deps: CardTestingDeps): CardTesting {
     },
 
     async noteDecline(attempt, count) {
-      const hash = attempt.startAddress;
-      if (hash === null || count <= 0) return;
-      const at = now();
-      let mine = 0;
-      for (let one = 0; one < count; one += 1) mine = await counters.hit(addressBucket(hash), at);
-      // This address's first decline in this hour: one more address declining.
-      if (mine === count) await counters.hit(ADDRESSES_BUCKET, at);
-      // A person resumed within the window: only the addresses declining since then count.
-      const resumed = await docs.get(PUBLIC_RESUMED_DOC, resumedSchema).catch(() => null);
-      const before = resumed !== null && resumed.at > at - 2 * PUBLIC_PAUSE_MS ? resumed.counted : 0;
-      const addresses = Math.max(0, (await counters.readRecent(ADDRESSES_BUCKET, at)) - before);
-      if (addresses < DECLINING_ADDRESSES_TO_PAUSE || (await pausedUntil()) !== null) return;
-      const until = at + PUBLIC_PAUSE_MS;
-      await docs.set(PUBLIC_PAUSE_DOC, pauseSchema, { until, since: at, addresses }, at);
-      await tellPaymentManagers(deps, {
-        kind: 'payments.card-testing',
-        about: `card-testing:${String(Math.floor(at / PUBLIC_PAUSE_MS))}`,
-        urgent: true,
-        actionUrl: '/studio/payments',
-        words: () => ({
-          title: { key: 'cardTesting.title', fallback: 'Payments from your apps are paused' },
-          body: {
-            key: 'cardTesting.body',
-            fallback:
-              "Cards were declined from {count} different addresses within an hour, which looks like someone testing stolen cards. Payments started from your apps' own screens are paused for an hour; pay links you send keep working. You can resume them in Payments.",
-          },
-          values: { count: String(addresses) },
-        }),
-      }).catch(() => 0);
+      if (attempt.startAddress !== null) await noteAddressDecline(attempt.startAddress, count);
     },
+
+    noteAddressDecline,
 
     async resume() {
       if ((await pausedUntil()) === null) return false;

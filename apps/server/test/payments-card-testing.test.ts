@@ -207,6 +207,17 @@ for (const engine of META_ENGINES) {
       expect(await cardTesting.countStart(startAddressOf(TEST_SECRET, '203.0.113.79'))).toBe(false);
     });
 
+    it('counts a decline heard without a checkout, as a membership sign-up\'s, by its address and toward the pause', async () => {
+      const here = startAddressOf(TEST_SECRET, '203.0.113.90')!;
+      for (let n = 1; n < ADDRESS_DECLINES_TO_BLOCK; n += 1) await cardTesting.noteAddressDecline(here, 1);
+      expect(await cardTesting.countStart(here)).toBe(true);
+      await cardTesting.noteAddressDecline(here, 1);
+      expect(await cardTesting.addressBlocked(here)).toBe(true);
+      expect(await cardTesting.countStart(here)).toBe(false);
+      for (let n = 2; n <= DECLINING_ADDRESSES_TO_PAUSE; n += 1) await cardTesting.noteAddressDecline(startAddressOf(TEST_SECRET, `203.0.113.${String(90 + n)}`)!, 1);
+      expect(await cardTesting.pausedUntil()).toBe(T0 + 60 * 60_000);
+    });
+
     it('never holds a checkout of the shop\'s own links, however many cards decline there', async () => {
       for (let n = 1; n <= ADDRESS_DECLINES_TO_BLOCK + 2; n += 1) {
         expect((await tryCheckout(await linkFor(n, 'staff'), '203.0.113.50')).url).toBeDefined();

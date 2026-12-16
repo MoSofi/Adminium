@@ -2510,6 +2510,8 @@ export interface AdminiumMembershipsTable {
   pauseFrom: Ts | null;
   priceMoveFrom: Ts | null;
   forgottenAt: Ts | null;
+  startAddress: string | null;
+  declines: number;
   legalVersion: string | null;
   legalAcceptedAt: Ts | null;
   earlyStart: BoolColumn;

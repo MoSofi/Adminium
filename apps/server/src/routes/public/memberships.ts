@@ -70,6 +70,10 @@ export interface MembershipsPublicDeps {
   payPeriod(request: FastifyRequest, period: { connectionId: string; appKey: string; periodsTable: string; periodKey: string; mode: 'test' | 'live' }): Promise<string | null>;
   /** A real start is counted by its address and for the install; false: one too many. */
   countStart?(request: FastifyRequest): Promise<boolean>;
+  /** The keyed hash of the address a request came from, which a sign-up's declines are counted against. */
+  startAddress?(request: FastifyRequest): string | null;
+  /** Whether payments started from apps' screens are paused (cards declined from many addresses). */
+  startsPaused?(): Promise<boolean>;
   /** A period's charge given back, through the refund flow. */
   refund(attemptId: string, amount: string, key: string): Promise<boolean>;
   signup: SignupDeps & ActionDeps;
@@ -271,6 +275,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const mode = rehearsedBy !== null ? 'test' : 'live';
       // A real start is counted by its address and for the install, a trial too: one too many waits.
       if (mode === 'live' && deps.countStart !== undefined && !(await deps.countStart(request))) return fail(reply, 429, 'PUBLIC_RATE_LIMITED', 'Too many requests.');
+      // While cards are being tested against this install, no card is taken from its screens: a no-card trial still starts.
+      if (mode === 'live' && request.body.way !== 'trial' && deps.startsPaused !== undefined && (await deps.startsPaused())) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
       const base = await deps.guestBase(ok.key.connectionId, ok.key.managedBy!);
       const service = await membershipServiceIn(deps.service, mode);
       const back = base === null ? null : `${base.replace(/\/+$/, '')}${entry.returnTo}`;
@@ -292,6 +298,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         service,
         successUrl: back ?? '',
         cancelUrl: back === null ? '' : `${back}${back.includes('?') ? '&' : '?'}left=1`,
+        startAddress: mode === 'live' ? (deps.startAddress?.(request) ?? null) : null,
       });
       if (!started.ok) return refuse(reply, started);
       await deps.auditWrite(request, ok, 'membership.start', { plan: plan.key, way: request.body.way, mode });

@@ -413,7 +413,7 @@ export interface PublicRoutesDeps {
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
   pay?: PublicPay | undefined;
   /** The card-testing breakers: what a public start may still start (`payments/card-testing.ts`). */
-  cardTesting?: Pick<CardTesting, 'countStart'> | undefined;
+  cardTesting?: Pick<CardTesting, 'countStart' | 'pausedUntil'> | undefined;
   /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
   memberships?: Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf'> | undefined;
   /** A rehearsal's rows, entered in their app's list of sample rows (`payments/rehearsal.ts`). */
@@ -6507,7 +6507,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const started = await deps.pay.start(entity, appKey, framedStart(request));
           return started.ok ? started.payUrl : null;
         },
-        ...(deps.cardTesting === undefined ? {} : { countStart: (request: FastifyRequest) => deps.cardTesting!.countStart(startAddressOf(deps.env.ADMINIUM_SECRET, request.ip)) }),
+        ...(deps.cardTesting === undefined
+          ? {}
+          : {
+              countStart: (request: FastifyRequest) => deps.cardTesting!.countStart(startAddressOf(deps.env.ADMINIUM_SECRET, request.ip)),
+              startAddress: (request: FastifyRequest) => startAddressOf(deps.env.ADMINIUM_SECRET, request.ip),
+              startsPaused: async () => (await deps.cardTesting!.pausedUntil()) !== null,
+            }),
       });
     }
 

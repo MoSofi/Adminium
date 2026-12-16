@@ -11,6 +11,8 @@
  */
 import { createHash } from 'node:crypto';
 
+import { sql } from 'kysely';
+
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
@@ -70,6 +72,10 @@ export interface Membership extends MemberTableName {
   priceMoveFrom: number | null;
   /** When the person asked to be forgotten: the address and refs are emptied once it ends. */
   forgottenAt: number | null;
+  /** A keyed hash of the address a live sign-up started from, kept while the card-testing window runs. */
+  startAddress: string | null;
+  /** Cards declined on its sign-up. */
+  declines: number;
   legalVersion: string | null;
   legalAcceptedAt: number | null;
   earlyStart: boolean;
@@ -104,6 +110,8 @@ export interface MembershipStart extends MemberTableName {
   legalVersion?: string | null;
   legalAcceptedAt?: number | null;
   earlyStart?: boolean;
+  /** A keyed hash of the address a live sign-up starts from. */
+  startAddress?: string | null;
 }
 
 /** What a move may change. An `ended` status ends it: its slot is let go, its refs are kept. */
@@ -282,6 +290,8 @@ function membershipOf(row: Record<string, unknown>): Membership {
     pauseFrom: numOrNull(row['pauseFrom']),
     priceMoveFrom: numOrNull(row['priceMoveFrom']),
     forgottenAt: numOrNull(row['forgottenAt']),
+    startAddress: (row['startAddress'] as string | null) ?? null,
+    declines: Number(row['declines'] ?? 0),
     legalVersion: (row['legalVersion'] as string | null) ?? null,
     legalAcceptedAt: numOrNull(row['legalAcceptedAt']),
     earlyStart: readBool(row['earlyStart']),
@@ -434,6 +444,8 @@ export function membershipsRepo(meta: MetaDb) {
             pauseFrom: null,
             priceMoveFrom: null,
             forgottenAt: null,
+            startAddress: input.startAddress ?? null,
+            declines: 0,
             legalVersion: input.legalVersion ?? null,
             legalAcceptedAt: input.legalAcceptedAt ?? null,
             earlyStart: writeBool(meta, input.earlyStart === true),
@@ -452,6 +464,19 @@ export function membershipsRepo(meta: MetaDb) {
         return { ok: false, code: 'SLOT_TAKEN', holder: holder === undefined ? null : membershipOf(holder as never) };
       }
       return { ok: true, membership: (await repo.get(id))! };
+    },
+
+    /** One more card declined on its sign-up. Answers how many now. */
+    async noteDecline(id: string, at: number = Date.now()): Promise<number> {
+      await db.updateTable('adminium_memberships').set({ declines: sql`declines + 1`, updatedAt: at } as never).where('id', '=', id).execute();
+      const row = await db.selectFrom('adminium_memberships').select('declines').where('id', '=', id).executeTakeFirst();
+      return row === undefined ? 0 : Number(row.declines);
+    },
+
+    /** Forgets the start address of every membership made before `before` (the breakers' window is over). Returns how many. */
+    async clearStartAddresses(before: number): Promise<number> {
+      const res = await db.updateTable('adminium_memberships').set({ startAddress: null }).where('startAddress', 'is not', null).where('createdAt', '<', before).executeTakeFirst();
+      return affected(res.numUpdatedRows);
     },
 
     async get(id: string): Promise<Membership | null> {
@@ -516,7 +541,7 @@ export function membershipsRepo(meta: MetaDb) {
       if (row === null || row.endedAt === null || (row.customerRef === null && row.subscriptionRef === null && row.signupRef === null)) return false;
       const result = await db
         .updateTable('adminium_memberships')
-        .set({ customerRef: null, subscriptionRef: null, signupRef: null, forgottenAt: row.forgottenAt ?? at, version: row.version + 1, updatedAt: at } as never)
+        .set({ customerRef: null, subscriptionRef: null, signupRef: null, startAddress: null, forgottenAt: row.forgottenAt ?? at, version: row.version + 1, updatedAt: at } as never)
         .where('id', '=', id)
         .where('version', '=', row.version)
         .where('endedAt', 'is not', null)
