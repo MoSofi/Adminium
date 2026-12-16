@@ -15,7 +15,7 @@
  * for, and nothing is charged meanwhile; resume starts a fresh period that
  * day, paid at once (a provider's resume charges; a pay-link member gets the
  * period due). A pause booked and not begun is taken back instead: the old
- * renewal day stands and nothing is charged (O13). A price move takes effect at the first renewal at least 30
+ * renewal day stands and nothing is charged. A price move takes effect at the first renewal at least 30
  * days away, so the member is told a month ahead and may leave first.
  */
 import { addInterval, isProviderError } from '@adminium/add-on-contracts';
@@ -74,7 +74,7 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
 /**
  * Resume a pause, booked or begun. One booked and not begun is simply taken
  * back: the membership renews on its old day and nothing is charged now
- * (O13; the service is asked to resume at the renewal). One begun starts a
+ * (the service is asked to resume at the renewal). One begun starts a
  * fresh period now: the provider charges it, a pay-link member gets it due,
  * with no paid time until it is paid. A provider whose charge for it fails
  * keeps the subscription paused, and staff are told so.

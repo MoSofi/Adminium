@@ -287,7 +287,7 @@ async function moveHold(meta: MetaDb, attemptId: string, delta: string, at: numb
 }
 
 /**
- * A member's withdrawal from their membership within the legal period (O12): its refund is the member's own,
+ * A member's withdrawal from their membership within the legal period: its refund is the member's own,
  * recorded as such and shown as "Withdrawal by the member", never as a person on the staff.
  */
 export async function memberWithdrawalRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string }): Promise<RefundAnswer> {

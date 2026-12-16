@@ -94,7 +94,7 @@ describe('the test panel', () => {
     expect(screen.queryByTestId('rehearse-pay-outstanding')).toBeNull();
   });
 
-  it('offers the service giving up on a failed renewal (O14)', async () => {
+  it('offers the service giving up on a failed renewal', async () => {
     await show(viewOf(['service-gives-up', 'pay-outstanding']));
     expect(screen.getByTestId('rehearse-service-gives-up-run').textContent).toBe('Make the payment service give up');
     expect(screen.getByText('The service stops retrying the failed renewal; the membership lapses.')).toBeTruthy();

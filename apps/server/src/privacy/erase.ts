@@ -625,7 +625,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const held = await holdsRepo(meta).heldKeys();
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
   // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
-  // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out (O10).
+  // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
   const forgotten = memberships === null ? null : await memberships.forget(address, apps);
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.

@@ -470,7 +470,7 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
     expect(refundableOf((await paymentAttemptsRepo(h.meta).byId(attemptId))!)).toBe('55.00');
   });
 
-  it.runIf(available)('records a member’s withdrawal refund as the member’s own, and takes its lost answer as that refund (O12)', async () => {
+  it.runIf(available)('records a member’s withdrawal refund as the member’s own, and takes its lost answer as that refund', async () => {
     const invoice = await sentInvoice('60.00');
     const attemptId = await paid(invoiceRef(invoice), 'INV', '60.00');
     const lostKey = key();

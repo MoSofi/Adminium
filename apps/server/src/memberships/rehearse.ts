@@ -39,7 +39,7 @@ export function rehearseStepsOf(membership: Pick<Membership, 'mode' | 'way' | 'p
   if (membership.mode !== 'test' || membership.status === 'ended') return [];
   if (membership.way === 'provider') {
     if (membership.provider !== DEMO_PAYMENT_KEY || membership.subscriptionRef === null) return [];
-    // The service gives up only on a renewal that failed (O14).
+    // The service gives up only on a renewal that failed.
     return REHEARSE_STEPS.filter((step) => step !== 'service-gives-up' || membership.status === 'past_due');
   }
   if (membership.way === 'link') return membership.status === 'active' ? ['next-renewal'] : [];

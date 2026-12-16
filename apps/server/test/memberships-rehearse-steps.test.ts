@@ -132,7 +132,7 @@ for (const engine of META_ENGINES) {
       expect((await repo().periodsOf(member.id)).map((one) => one.state)).toEqual(['paid', 'paid', 'paid']);
     });
 
-    it('lets the service give up only on a renewal that failed: the member lapses, and paying brings it back (O14)', async () => {
+    it('lets the service give up only on a renewal that failed: the member lapses, and paying brings it back', async () => {
       const member = await paidMember();
       expect(rehearseStepsOf(member)).not.toContain('service-gives-up');
       expect(await step(member, 'service-gives-up')).toMatchObject({ ok: false, code: 'NOT_SUPPORTED' });

@@ -317,7 +317,7 @@ for (const engine of META_ENGINES) {
       expect(await forgetMemberships(privacy(), 'ANA@example.test')).toEqual({ kept: 1, emptied: 0 });
       expect(await repo().get(one.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, forgottenAt: clock });
       expect(app.rows.get('memberships')![0]![email]).toBe('Ana@Example.test');
-      // The member row reads ending, the move the app's "your membership ends" mail is keyed on (O10).
+      // The member row reads ending, the move the app's "your membership ends" mail is keyed on.
       expect(app.rows.get('memberships')![0]![mapping.member.status.column]).toBe(mapping.member.status.values.cancelling);
       const exported = await exportMemberships(privacy(), 'ana@example.test');
       expect(exported).toHaveLength(1);

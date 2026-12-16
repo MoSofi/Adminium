@@ -11,7 +11,7 @@
  * an end asked after it still works. A withdrawal leaves no paid time past
  * today. A resume whose charge is declined says so, and the membership
  * stays paused. A booked pause taken back renews on its old day with
- * nothing charged (O13).
+ * nothing charged.
  */
 import { createDemoSubscriptionBackend, createDemoSubscriptionProvider, isProviderError, type DemoSubscriptionBackend, type PaymentMode, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
@@ -238,7 +238,7 @@ for (const engine of META_ENGINES) {
       expect(rowOf('1')).toMatchObject({ status: 'ended', paid_through: new Date(clock - 1).toISOString().slice(0, 10) });
     });
 
-    it('takes a booked pause back with nothing charged: the old renewal day stands (O13)', async () => {
+    it('takes a booked pause back with nothing charged: the old renewal day stands', async () => {
       const one = await member('1');
       expect(await pauseMembership(deps(), mapping, one)).toEqual({ ok: true });
       clock = one.paidThrough! - 5 * DAY_MS;

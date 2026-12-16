@@ -5784,7 +5784,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         memberships: {
           signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
-          // The member's own refund, never a person on the staff's (O12).
+          // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => (await memberWithdrawalRefund(paymentRefundDeps, { attemptId, amount, key })).ok,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
         },
