@@ -644,7 +644,7 @@ export default {
     "buildTitle": "Cette application construit ses écrans avec ses propres commandes",
     "buildLine": "Elles s’exécutent sur cette machine, dans le dossier de l’application, à chaque construction. Lisez-les avant d’accepter.",
     "approve": "Ces commandes peuvent s’exécuter",
-    "licence": "Le code source de cette application est sous licence AGPL-3.0, et votre copie conserve cette licence. Si des personnes utilisent votre copie via un réseau (vos clients, sur votre site), la licence vous demande de leur proposer le code source de votre version, modifications comprises.",
+    "licence": "Le code source de cette application est sous licence MIT : vous pouvez modifier votre copie, l’héberger et la vendre. Gardez-y la mention de copyright et de licence.",
     "needsModel": "Ajoutez d’abord un modèle : le Designer s’ouvre sur votre copie.",
     "startFailed": "La copie n’a pas pu démarrer.",
     "cancel": "Annuler",

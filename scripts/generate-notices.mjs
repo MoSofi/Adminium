@@ -8,7 +8,7 @@
  * > Electron + Chromium notices; build fails on unlicensed deps). CI keeps it
  * > current — never hand-edited.
  *
- * WHY THIS IS A BUILD STEP AND A GATE, NOT A DOCUMENT. AGPL-3.0 is Adminium's own
+ * WHY THIS IS A BUILD STEP AND A GATE, NOT A DOCUMENT. MIT is Adminium's own
  * licence (LICENSE); the software it BUNDLES ships under dozens of other licences,
  * and distributing those binaries without their notices is the licence violation
  * this file exists to prevent. A hand-maintained NOTICES file drifts the first
@@ -77,7 +77,7 @@ const DEFAULT_LICENSE_SRC = resolve(repoRoot, 'LICENSE');
 const RUNTIME_PACKAGES = ['electron'];
 
 /**
- * First-party workspace packages. Attributed by the app's own LICENSE (AGPL-3.0),
+ * First-party workspace packages. Attributed by the app's own LICENSE (MIT),
  * so they are not emitted as third-party notices — but the walk still descends
  * INTO them to reach their external dependencies, which do ship.
  */
@@ -260,7 +260,7 @@ export function collectDesktopGraph() {
       queue.push({ name: depName, anchor: anchorPkgJson });
     }
 
-    // First-party workspace code is covered by the app's own AGPL LICENSE.
+    // First-party workspace code is covered by the app's own MIT LICENSE.
     if (typeof pkg.name === 'string' && pkg.name.startsWith(FIRST_PARTY_SCOPE)) continue;
 
     const notice = readPackageNotice(dir);

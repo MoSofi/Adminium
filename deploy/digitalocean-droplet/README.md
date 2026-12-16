@@ -80,7 +80,7 @@ after DigitalOcean approves the vendor account
 |---|---|
 | Name | Adminium |
 | Summary | A free, open-source admin panel and back office, with its own PostgreSQL, on one Droplet. |
-| Software included | Adminium 0.3.48 (AGPL-3.0, https://github.com/MoSofi/Adminium); PostgreSQL 16 (PostgreSQL Licence); Caddy 2 (Apache-2.0); Docker (Apache-2.0); Ubuntu 24.04 |
+| Software included | Adminium 0.3.48 (AGPL-3.0 at that version, MIT in later ones; https://github.com/MoSofi/Adminium); PostgreSQL 16 (PostgreSQL Licence); Caddy 2 (Apache-2.0); Docker (Apache-2.0); Ubuntu 24.04 |
 | Recommended size | 2 GB memory or more (`s-1vcpu-2gb`). Adminium, PostgreSQL, Caddy and Docker share the memory; 1 GB is too little. |
 | Support | Adminium's GitHub issues. The listing must say that DigitalOcean does not build or support Adminium; the login message already says so. |
 | Managed database option | Off. The image brings its own PostgreSQL. |

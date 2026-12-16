@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Turn any database into a dashboard.",
     "description": "Connect PostgreSQL and Adminium generates a themeable, permission-aware admin app — no code required.",
-    "trust": "AGPL core · Self-hosted · Your data stays yours",
+    "trust": "Open source · Self-hosted · Your data stays yours",
     "signIn": {
       "title": "Welcome back",
       "subtitle": "Sign in to your Adminium server.",

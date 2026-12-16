@@ -1,7 +1,7 @@
 # @adminiumjs/site
 
-A site as data, the format Adminium's site apps, templates, Landing pages and in-shop pages share. MIT, so the
-AGPL engine and the MIT skin kit read one format. Pure: no I/O and no dependencies; the renderer is its own entry,
+A site as data, the format Adminium's site apps, templates, Landing pages and in-shop pages share. MIT, like the
+engine and the skin kit, which both read this one format. Pure: no I/O and no dependencies; the renderer is its own entry,
 so a reader of the format never loads React.
 
 | Import | What |

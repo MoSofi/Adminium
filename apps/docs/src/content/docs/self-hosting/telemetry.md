@@ -12,7 +12,7 @@ no license check, no phone-home, no "anonymous usage statistics" that are on
 until you find the setting.
 
 This is not a preference we hope you keep. It is the default because the product
-is AGPL-3.0 software running on your infrastructure, and software on your
+is open-source software running on your infrastructure, and software on your
 infrastructure should not report to its author unless you asked it to.
 
 ## The two controls
@@ -95,15 +95,12 @@ row, and not the viewer's address. Turn it off with the same switch, with
 
 → [Maps, places and routes](/guides/apps/maps/)
 
-## The AGPL and the About screen
+## The licence and the About screen
 
-Adminium is AGPL-3.0. Section 13 requires that users interacting with a modified
-version over a network can obtain its source. The About screen carries the
-version, the license, and the source offer — which is how a self-hosted instance
-satisfies that obligation for its own users.
-
-If you modify Adminium and let others use it over a network, that offer needs to
-point at **your** source. Do not remove the About screen; it is doing a job.
+Adminium is open source under the MIT License. The About screen carries the
+version, the licence and a link to the source. The MIT License asks only that
+its copyright and licence notice stay with copies of the code; it does not ask
+you to publish your changes.
 
 ## Update checks are a separate consent
 

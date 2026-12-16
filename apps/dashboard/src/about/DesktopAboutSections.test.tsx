@@ -86,7 +86,7 @@ function installBridge(
         if (i >= 0) listeners.splice(i, 1);
       };
     },
-    readBundledText: vi.fn(() => Promise.resolve('GNU AFFERO GENERAL PUBLIC LICENSE')),
+    readBundledText: vi.fn(() => Promise.resolve('MIT License')),
     getDiagnostics: vi.fn(() => Promise.resolve({ dataDirBytes: 5_242_880 })),
     showLogs: vi.fn(() => Promise.resolve()),
   } as unknown as AdminiumDesktopApi;
@@ -225,10 +225,10 @@ describe('AboutPage — desktop sections', () => {
     expect(await screen.findByRole('button', { name: /Download update/ })).toBeDefined();
   });
 
-  it('renders the AGPL notice, the in-app licence viewers, and the source link', async () => {
+  it('renders the licence notice, the in-app licence viewers, and the source link', async () => {
     await renderDesktopAbout(makeAbout(), makeRuntime());
     await screen.findByRole('heading', { name: 'About Adminium' });
-    expect(screen.getByText(/free software under the GNU Affero/)).toBeDefined();
+    expect(screen.getByText(/open source under the MIT License/)).toBeDefined();
     expect(screen.getByRole('button', { name: /View licence/ })).toBeDefined();
     expect(screen.getByRole('button', { name: /Third-party licences/ })).toBeDefined();
     const source = screen.getByRole('link', { name: /Source code/ });

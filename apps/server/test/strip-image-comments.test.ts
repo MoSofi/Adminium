@@ -3,7 +3,7 @@
  * The Docker image's comment strip (`scripts/release/strip-image-comments.mjs`)
  * takes out explanatory comments and keeps every licence comment, wherever it
  * stands: the `// SPDX-License-Identifier` line that heads each file (the code
- * is AGPL-3.0), `/*!` notices and `@license` blocks. Text that only looks like
+ * is MIT), `/*!` notices and `@license` blocks. Text that only looks like
  * a comment (in a string, a template, a regular expression) and the meta
  * migrations stay as they were, and the code still parses.
  */

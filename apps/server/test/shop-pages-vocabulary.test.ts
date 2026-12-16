@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * THE PAGE VOCABULARY, WRITTEN TWICE: the Landing pages' own (AGPL, the
+ * THE PAGE VOCABULARY, WRITTEN TWICE: the Landing pages' own (the engine's, the
  * editor's and the pages door's) and the skin kit's page (MIT, what an app's
  * customer side draws in the shop). The shop is answered a Landing page with
  * its form left out (`landing/shop-pages.ts` `shopPageOf`), so the two must

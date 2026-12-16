@@ -14,8 +14,8 @@
  *
  * A copy builds its screens with the app's own build. That is a command, so
  * the sheet shows its exact words and nothing is fetched until the person
- * has ticked that it may run. The licence line says what AGPL-3.0 asks of
- * someone who serves people with a copy, in plain words.
+ * has ticked that it may run. The licence line says what the MIT License
+ * lets someone do with a copy, in plain words.
  *
  * While it copies, the form gives way to three rows; a failure names its
  * step, keeps the form's answers, and offers "Try again".
@@ -258,7 +258,7 @@ export function StartSheet({
                   <span>
                     {t(
                       'designer:sheet.licence',
-                      'This app’s source is licensed AGPL-3.0, and your copy keeps that licence. If people use your copy over a network (your customers, on your site), the licence asks you to offer them the source of your version, changes included.',
+                      'This app’s source is under the MIT License: you may change your copy, host it and sell it. Keep the copyright and licence notice in it.',
                     )}
                   </span>
                 </div>

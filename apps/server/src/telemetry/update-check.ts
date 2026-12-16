@@ -30,7 +30,7 @@ import { lockedValue, settingLock } from '../trial/operator-lock.js';
 import { ORDINARY_POLICY, type TrialPolicy } from '../trial/policy.js';
 
 /**
- * The public release feed for the AGPL repo.
+ * The public release feed for the open-source repo.
  *
  * `MoSofi/Adminium` is where the source and the releases actually live; the
  * `adminium/adminium` slug is an unrelated third party's repository, and

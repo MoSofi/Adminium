@@ -6,7 +6,7 @@
  * ─── Why this is a SEPARATE module from `aboutApi.ts` ─────────────────────────
  *
  * `aboutApi.ts` is the About page every runtime shows: version, licence, the
- * AGPL source offer. This file is the extra fields that exist ONLY in the
+ * source link. This file is the extra fields that exist ONLY in the
  * desktop shell — the Electron/Chromium versions, the data directory, the
  * secret-storage mode, the in-app licence viewers, the diagnostics blob. They
  * come from the preload bridge (a native affordance, per

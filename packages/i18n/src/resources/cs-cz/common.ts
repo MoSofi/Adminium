@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Proměňte jakoukoli databázi v přehledový panel.",
     "description": "Připojte PostgreSQL a Adminium vygeneruje přizpůsobitelnou administrátorskou aplikaci, která respektuje oprávnění — bez psaní kódu.",
-    "trust": "Jádro pod licencí AGPL · Vlastní hosting · Vaše data zůstávají vaše",
+    "trust": "Open source · Vlastní hosting · Vaše data zůstávají vaše",
     "signIn": {
       "title": "Vítejte zpět",
       "subtitle": "Přihlaste se ke svému serveru Adminium.",
@@ -1134,7 +1134,7 @@ export default {
     },
     "licenseCard": {
       "title": "Svobodný a otevřený software",
-      "body": "Adminium je licencováno pod GNU Affero General Public License v3.0. Můžete jej volně spouštět, studovat, upravovat a sdílet. Pokud upravenou verzi nabídnete ostatním po síti, AGPL vyžaduje, abyste jim nabídli i její zdrojový kód."
+      "body": "Adminium je open source pod licencí MIT. Můžete jej volně používat, studovat, upravovat a sdílet, prodávat nebo hostovat pro ostatní; upozornění na autorská práva a licenci musí zůstat u kódu."
     },
     "viewLicense": "Přečíst licenci",
     "viewSource": "Získat zdrojový kód",
@@ -1199,9 +1199,9 @@ export default {
       },
       "legal": {
         "title": "Licence",
-        "agpl": "Adminium Desktop je svobodný software pod licencí GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop je open source pod licencí MIT.",
         "viewLicense": "Zobrazit licenci",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "Licence MIT",
         "licenseUnavailable": "Přibalený licenční soubor není v tomto sestavení k dispozici.",
         "viewNotices": "Licence třetích stran",
         "noticesTitle": "Oznámení třetích stran",

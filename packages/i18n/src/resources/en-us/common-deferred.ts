@@ -433,7 +433,7 @@ export default {
     },
     "licenseCard": {
       "title": "Free and open source",
-      "body": "Adminium is licensed under the GNU Affero General Public License v3.0. You are free to run, study, modify, and share it. If you offer a modified version to others over a network, the AGPL asks you to offer them its source code too."
+      "body": "Adminium is open source under the MIT License. You are free to use, study, change and share it, sell it or host it for others; keep the copyright and licence notice with the code."
     },
     "viewLicense": "Read the licence",
     "viewSource": "Get the source code",
@@ -498,9 +498,9 @@ export default {
       },
       "legal": {
         "title": "Licences",
-        "agpl": "Adminium Desktop is free software under the GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop is open source under the MIT License.",
         "viewLicense": "View licence",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "MIT License",
         "licenseUnavailable": "The bundled licence file is not available in this build.",
         "viewNotices": "Third-party licences",
         "noticesTitle": "Third-party notices",

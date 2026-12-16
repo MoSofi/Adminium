@@ -1037,7 +1037,7 @@ const DEMO_TESTIMONIALS: readonly { quote: string; name: string; role: string; c
     company: 'Fernpath',
   },
   {
-    quote: 'Self-hosted, AGPL, and our data never left the VPC. That closed the security review in a day.',
+    quote: 'Self-hosted, open source, and our data never left the VPC. That closed the security review in a day.',
     name: 'Ines Duarte',
     role: 'Platform Lead',
     company: 'Cobalt Health',
@@ -1061,7 +1061,7 @@ export const trustBadgesConfigSchema = widgetSharedConfigSchema.extend({
 export type TrustBadgesConfig = z.infer<typeof trustBadgesConfigSchema>;
 
 const DEMO_BADGES: readonly string[] = [
-  'AGPL-3.0 core',
+  'MIT core',
   'Self-hosted',
   'SOC 2 Type II',
   'GDPR ready',

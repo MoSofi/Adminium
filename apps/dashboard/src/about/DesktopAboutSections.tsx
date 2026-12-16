@@ -6,7 +6,7 @@
  * Every field enumerates lives here: app/server/migration/Electron/Chromium/
  * Node versions, the data directory (click → reveal), the secret-storage mode
  * with its plain-text WARN banner, the update channel + "Check for updates", the
- * AGPL notice with an in-app licence viewer, the third-party notices viewer, the
+ * licence notice with an in-app licence viewer, the third-party notices viewer, the
  * telemetry toggle, and the diagnostics copy/show-logs actions.
  *
  * The data is the bridge's (native affordances — versions, the data dir, the
@@ -438,7 +438,7 @@ function LegalCard({ about }: { about: AboutData }): ReactNode {
         <p className="text-body-sm text-fg-muted">
           {t(
             'about.desktop.legal.agpl',
-            'Adminium Desktop is free software under the GNU Affero General Public License v3.0.',
+            'Adminium Desktop is open source under the MIT License.',
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +446,7 @@ function LegalCard({ about }: { about: AboutData }): ReactNode {
             kind="license"
             icon={<FileText className="size-3.5" aria-hidden="true" />}
             triggerLabel={t('about.desktop.legal.viewLicense', 'View licence')}
-            title={t('about.desktop.legal.licenseTitle', 'GNU Affero General Public License v3.0')}
+            title={t('about.desktop.legal.licenseTitle', 'MIT License')}
             unavailable={t(
               'about.desktop.legal.licenseUnavailable',
               'The bundled licence file is not available in this build.',

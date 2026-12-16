@@ -312,7 +312,7 @@ const ALLOWED_HOSTS = [
   },
   {
     test: /^github\.com$/,
-    why: 'the AGPL-3.0 source link and the releases page on the About screen. shell.openExternal, same as the docs',
+    why: 'the source link and the releases page on the About screen. shell.openExternal, same as the docs',
   },
   {
     test: /^www\.openstreetmap\.org$/,

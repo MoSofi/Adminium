@@ -540,8 +540,8 @@ function validateTarball(tarball, expectedName, version) {
 
   if (!entries.includes('package/LICENSE')) {
     throw new Error(
-      `${label}: no package/LICENSE — the manifest declares "${manifest.license}" and AGPL section 4 ` +
-        `requires the licence text to travel with every copy`,
+      `${label}: no package/LICENSE — the manifest declares "${manifest.license}" and the MIT License ` +
+        `requires its notice to travel with every copy`,
     );
   }
 

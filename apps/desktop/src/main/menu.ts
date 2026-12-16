@@ -253,7 +253,7 @@ export function appMenuTemplate(opts: BuildAppMenuOptions): MenuItemConstructorO
   // ── macOS app menu ──
   // Hand-built rather than `role: 'appMenu'` for one reason: `role: 'about'`
   // opens Electron's own about panel, specifies OURS (app + server +
-  // migration + Electron versions, data dir, AGPL notice, third-party notices).
+  // migration + Electron versions, data dir, licence notice, third-party notices).
   // "Check for Updates…" sits under About, where mac apps put it (and so it
   // leaves Help on mac). The rest of the submenu is the mac convention and must
   // stay in this order.

@@ -644,7 +644,7 @@ export default {
     "buildTitle": "This app builds its screens with its own commands",
     "buildLine": "They run on this machine, in the app’s folder, each time the app is built. Read them before you say yes.",
     "approve": "These commands may run",
-    "licence": "This app’s source is licensed AGPL-3.0, and your copy keeps that licence. If people use your copy over a network (your customers, on your site), the licence asks you to offer them the source of your version, changes included.",
+    "licence": "This app’s source is under the MIT License: you may change your copy, host it and sell it. Keep the copyright and licence notice in it.",
     "needsModel": "Add a model first: the Designer opens on your copy.",
     "startFailed": "The copy could not be started.",
     "cancel": "Cancel",

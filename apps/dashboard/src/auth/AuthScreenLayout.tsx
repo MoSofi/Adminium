@@ -109,7 +109,7 @@ export function AuthScreenLayout({ documentTitle, children }: AuthScreenLayoutPr
           'auth.description',
           'Connect PostgreSQL and Adminium generates a themeable, permission-aware admin app — no code required.',
         )}
-        trustBadges={<span>{t('auth.trust', 'AGPL core · Self-hosted · Your data stays yours')}</span>}
+        trustBadges={<span>{t('auth.trust', 'Open source · Self-hosted · Your data stays yours')}</span>}
         corner={<ThemeToggleButton />}
       >
         {children}

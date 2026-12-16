@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `/about`: version + AGPL licence + source offer + meta engine, and the update
+ * `/about`: version + licence + source link + meta engine, and the update
  * notice's gating on the `updates.checkEnabled` preference — including the
  * property that an opted-out instance issues NO update request at all from this
  * screen.
@@ -97,7 +97,7 @@ afterEach(() => {
 });
 
 describe('AboutPage', () => {
-  it('shows the version, the AGPL licence, and the meta-store engine', async () => {
+  it('shows the version, the licence, and the meta-store engine', async () => {
     await renderAbout(makeAbout());
     expect(await screen.findByRole('heading', { name: 'About Adminium' })).toBeDefined();
 
@@ -112,14 +112,13 @@ describe('AboutPage', () => {
     expect(await screen.findByText('SQLite')).toBeDefined();
   });
 
-  it('links the LICENCE and — the AGPL source offer — the source code', async () => {
+  it('links the LICENCE and the source code', async () => {
     await renderAbout(makeAbout());
     await screen.findByRole('heading', { name: 'About Adminium' });
 
     const licence = screen.getByRole('link', { name: /Read the licence/ });
     expect(licence.getAttribute('href')).toBe('https://github.com/MoSofi/Adminium/blob/main/LICENSE');
 
-    // This link is the compliance artifact, not decoration.
     const source = screen.getByRole('link', { name: /Get the source code/ });
     expect(source.getAttribute('href')).toBe('https://github.com/MoSofi/Adminium');
     expect(source.getAttribute('rel')).toContain('noopener');

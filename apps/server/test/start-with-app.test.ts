@@ -58,7 +58,7 @@ function sourceArchive(commit: string | null = null): Buffer {
     'src/main.tsx': "import sample from '../seeds/desk.sample.json';\nexport default sample;\n",
     'src/App.test.tsx': "import manifest from '../manifest.json';\n",
     'seeds/desk.sample.json': JSON.stringify({ format: 'adminium.sample/1', app: 'desk', tables: [] }),
-    'LICENSE': 'GNU AFFERO GENERAL PUBLIC LICENSE',
+    'LICENSE': 'MIT License',
     '.github/workflows/release.yml': 'on: push',
     'RELEASES.json': '{}',
   };

@@ -4524,7 +4524,7 @@
     "status": "mt"
   },
   "common.about.desktop.legal.licenseTitle": {
-    "status": "src",
+    "status": "mt",
     "srcHash": "5b56635a2903"
   },
   "common.about.desktop.legal.licenseUnavailable": {

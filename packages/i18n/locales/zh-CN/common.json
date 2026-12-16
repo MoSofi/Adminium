@@ -16,7 +16,7 @@
   "auth": {
     "headline": "把任何数据库变成仪表盘。",
     "description": "连接 PostgreSQL，Adminium 就会生成一个可换主题、懂权限的管理后台——无需写代码。",
-    "trust": "AGPL 核心 · 自托管 · 数据始终归你所有",
+    "trust": "开源 · 自托管 · 数据始终归你所有",
     "signIn": {
       "title": "欢迎回来",
       "subtitle": "登录你的 Adminium 服务器。",
@@ -1124,7 +1124,7 @@
     },
     "licenseCard": {
       "title": "自由与开源",
-      "body": "Adminium 基于 GNU Affero 通用公共许可证 v3.0 授权。你可以自由地运行、研究、修改和分享它。如果你通过网络向他人提供修改后的版本，AGPL 要求你同样向他们提供其源代码。"
+      "body": "Adminium 基于 MIT 许可证开源。你可以自由地使用、研究、修改和分享它，也可以出售它或为他人托管；只需在代码中保留版权和许可声明。"
     },
     "viewLicense": "阅读许可证",
     "viewSource": "获取源代码",
@@ -1189,9 +1189,9 @@
       },
       "legal": {
         "title": "许可证",
-        "agpl": "Adminium Desktop 是遵循 GNU Affero General Public License v3.0 的自由软件。",
+        "agpl": "Adminium Desktop 基于 MIT 许可证开源。",
         "viewLicense": "查看许可证",
-        "licenseTitle": "GNU Affero 通用公共许可证 v3.0",
+        "licenseTitle": "MIT 许可证",
         "licenseUnavailable": "此构建中没有随附的许可证文件。",
         "viewNotices": "第三方许可证",
         "noticesTitle": "第三方声明",

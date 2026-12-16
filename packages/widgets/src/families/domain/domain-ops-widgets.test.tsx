@@ -708,7 +708,7 @@ describe('trust widgets', () => {
   it('trust-badges renders config badges with no bound data (the `static` half)', () => {
     render(
       <TrustBadgesWidget
-        config={cfg(trustBadgesConfigSchema, { badges: ['AGPL-3.0 core', 'Self-hosted'] })}
+        config={cfg(trustBadgesConfigSchema, { badges: ['MIT core', 'Self-hosted'] })}
         data={undefined}
         instanceId="tb1"
         onEvent={noop}

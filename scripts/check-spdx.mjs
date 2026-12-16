@@ -143,7 +143,7 @@ const HEADER_WINDOW = 5;
  * Returns `null` when there is no tag in the window, or the raw id string when
  * there is — so a file carrying the WRONG licence is reported differently from
  * one carrying none. That distinction matters: a missing header is an
- * oversight `--fix` can repair, whereas an `MIT` header in an AGPL repo is
+ * oversight `--fix` can repair, whereas a header naming another licence is
  * someone's copy-paste from another project and needs a human.
  */
 function declaredLicense(text) {

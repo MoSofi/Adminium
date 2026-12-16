@@ -3,9 +3,8 @@
  * `/about` — the About / version / license screen (v0.5 exit
  * criterion "the About screen shows version/license").
  *
- * Carries the AGPL source offer (an instance satisfies section 13 by linking
- * the corresponding source from its About screen), the running version, the
- * meta-store engine, and the self-host update notice.
+ * Carries the licence (MIT) with a link to the source, the running version,
+ * the meta-store engine, and the self-host update notice.
  *
  * The update notice is gated on `updates.checkEnabled`: when the instance has
  * opted out this page does not even ISSUE the request (`enabled` below), and
@@ -145,7 +144,7 @@ export function AboutPage(): ReactNode {
       )}
 
       {desktop ? (
-        // The shell owns its own AGPL notice (with an in-app licence viewer), its
+        // The shell owns its own licence notice (with an in-app licence viewer), its
         // own updater, telemetry, and diagnostics — so the self-host licence +
         // GitHub-update cards below are replaced, not supplemented.
         <DesktopAboutSections about={about} />
@@ -157,7 +156,7 @@ export function AboutPage(): ReactNode {
               title={t('about.licenseCard.title', 'Free and open source')}
               description={t(
                 'about.licenseCard.body',
-                'Adminium is licensed under the GNU Affero General Public License v3.0. You are free to run, study, modify, and share it. If you offer a modified version to others over a network, the AGPL asks you to offer them its source code too.',
+                'Adminium is open source under the MIT License. You are free to use, study, change and share it, sell it or host it for others; keep the copyright and licence notice with the code.',
               )}
             />
             <CardBody>
@@ -168,7 +167,7 @@ export function AboutPage(): ReactNode {
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                   </a>
                 </Button>
-                {/* The AGPL section 13 source offer — this link IS the compliance artifact. */}
+                {/* Where this instance's source lives. */}
                 <Button asChild variant="outline" size="md">
                   <a href={about.sourceUrl} target="_blank" rel="noreferrer noopener">
                     {t('about.viewSource', 'Get the source code')}

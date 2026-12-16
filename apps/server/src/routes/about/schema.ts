@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Zod schemas for the About resource (the AGPL source offer is satisfied by
- * linking the public repo from the instance's About screen).
+ * Zod schemas for the About resource (the licence, and a link to the public
+ * repo, on the instance's About screen).
  */
 import { z } from 'zod';
 
@@ -13,7 +13,7 @@ export const aboutReply = z.object({
     version: z.string(),
     /** SPDX id — MIT. */
     license: z.string(),
-    /** The AGPL source offer: where this instance's source lives. */
+    /** Where this instance's source lives. */
     sourceUrl: z.string(),
     /** Full licence text (repo LICENSE). */
     licenseUrl: z.string(),

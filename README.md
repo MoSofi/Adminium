@@ -2,7 +2,7 @@
 
 **From connection string to shipped dashboard.**
 
-Adminium is an open-source engine (AGPL-3.0) that takes a database connection string — or a schema file —
+Adminium is an open-source engine (MIT) that takes a database connection string — or a schema file —
 introspects the structure and relations, and generates a complete, professional, themable React admin dashboard.
 
 > **Status: milestones M0–M11 complete** — foundation, design system, engine and adapters,
@@ -84,45 +84,15 @@ run beside it, and **1 GB** on a managed host that runs the container for you �
 disk also works, as long as the meta store is a managed Postgres or MySQL
 database and files go to a storage bucket.
 
-| Platform | How it runs | Meta store | Your data | Files | Setup | Tried live |
-|----------|-------------|------------|-----------|-------|-------|------------|
-| Any VPS or server | Docker Compose, or Node.js under systemd | SQLite on the disk, or Postgres/MySQL | your own | the disk | [`docker-compose.yml`](docker-compose.yml) · [VPS guide](https://docs.adminium.dev/self-hosting/vps/) | yes, end to end |
-| DigitalOcean Droplet, 1-Click image | Docker Compose with Caddy | SQLite on the disk | a local PostgreSQL | the disk | [`deploy/digitalocean-droplet`](deploy/digitalocean-droplet/) | not yet |
-| Railway | the published image, with a volume | SQLite on the volume | Railway Postgres | the volume | [`deploy/railway.md`](deploy/railway.md) (template) | not yet |
-| Render | the published image, with a disk | SQLite on the disk | Render Postgres | the disk | [`deploy/render.yaml`](deploy/render.yaml) | not yet |
-| Fly.io | the published image, with a volume | SQLite on the volume | your own | the volume, or Tigris via `fly storage create` | [`deploy/fly.toml`](deploy/fly.toml) | not yet |
-| DigitalOcean App Platform | the published image, with no disk | managed Postgres | your own | **a storage destination is required** | [`deploy/do-app.yaml`](deploy/do-app.yaml), no button: installed apps are lost on every deploy | not planned |
+The quickest way to run it is [adminium.app](https://adminium.app/), which hosts
+Adminium for you, starting with a free 14-day trial. To host it yourself, any VPS
+or server works with [`docker-compose.yml`](docker-compose.yml) or Node.js under
+systemd: [the self-hosting guides](https://docs.adminium.dev/self-hosting/) cover
+that, other hosts, files and backups, and [After you deploy](https://docs.adminium.dev/self-hosting/after-deploy/)
+covers updates, email, a domain and AI keys.
 
-Docker Compose and the VPS guide have been run end to end. The other rows are
-written against the published image and have not yet been tried on a live
-account; a row gets a date, and a deploy button, only once
-[the live-account checklist](deploy/README.md#live-account-checklist) passes
-for it. After deploying, [After you deploy](https://docs.adminium.dev/self-hosting/after-deploy/)
-covers updates, backups, email, a domain and AI keys on each host. Hosts that
-package Adminium themselves (Elestio, PikaPods) get
-[`deploy/partner-facts.md`](deploy/partner-facts.md).
-
-*Files* means uploads, record attachments, export artifacts and the branding
-logo. They go to `ADMINIUM_DATA_DIR/files` on the server's own disk unless
-`ADMINIUM_STORAGE_URL` sends them to an S3-compatible bucket or a WebDAV server,
-which is required on a host with no persistent disk and optional everywhere
-else. Installed apps and add-ons are not files, and neither are the automatic
-pre-upgrade snapshots of an embedded SQLite store: they always stay in
-`ADMINIUM_DATA_DIR`. So on a host with no persistent disk, every installed app,
-and every add-on the image does not bundle, is lost at each deploy — see
-[`deploy/README.md`](deploy/README.md#apps-and-add-ons-on-a-host-with-no-disk).
-
-### Not supported: Vercel and Netlify
-
-Adminium does not have a serverless mode at the moment, so it does not run on
-Vercel or Netlify. Both run code as short-lived functions: Vercel stops an idle
-instance after five minutes and keeps no disk, and Netlify functions cannot hold
-a live connection open. Adminium needs a process that keeps running for its
-background jobs, schedules and live updates. The [example apps](#example-apps)
-are static sites, so those do deploy to either.
-
-_Some managed hosts run a revenue-share or affiliate program; Adminium may earn a
-commission from them, and the price you pay is unchanged._
+Adminium has no serverless mode, so it does not run on Vercel or Netlify. The
+[example apps](#example-apps) are static sites, so those do deploy to either.
 
 ## Example apps
 
@@ -155,7 +125,7 @@ Browse them at **[adminium.dev/marketplace](https://adminium.dev/marketplace)**.
 | Factory Ops | Manufacturing | [factory-ops](https://github.com/Adminiumjs/factory-ops) | [demo](https://adminium.dev/demo/factory-ops/) |
 | Hotel Reservations | Hotels | [hotel-reservations](https://github.com/Adminiumjs/hotel-reservations) | [demo](https://adminium.dev/demo/hotel-reservations/) |
 
-All thirteen are AGPL-3.0, carry their own `vitest` suites asserting their rules
+All thirteen are open source, carry their own `vitest` suites asserting their rules
 against the shipped seed, and ship the same
 eight locales as Adminium itself — including Arabic, so each one has a full RTL
 layout rather than a mirrored afterthought.

@@ -281,7 +281,7 @@ rules**, five of which exist because of a specific past bug:
 ## @adminium/app-kit
 
 The plumbing every app used to copy, written once and published under the MIT
-licence, so an app depends on it without taking on the engine's AGPL. It imports
+licence, like the engine. It imports
 no other workspace and has no runtime dependency; `vite` and `vitest` are
 optional peers, for the entry points that need them.
 
