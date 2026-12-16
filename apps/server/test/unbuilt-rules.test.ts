@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { MEMBERSHIPS_MIN } from '@adminium/manifest';
 import type { EffectiveTable } from '../src/connections/effective-schema.js';
 import {
   RuleNotBuiltError,
@@ -120,8 +119,8 @@ describe('a manifest that uses a word this server does not run yet', () => {
 
   it('an app\'s own pages, roles, prefix, its link into an add-on and the last four of a code are no such word', () => {
     expect(unbuiltInManifest(APP)).toEqual([]);
-    // Every word there is today is run, but memberships: their sign-up, renewals and gate are not built yet.
-    expect(UNBUILT_MANIFEST_WORDS).toEqual({ memberships: MEMBERSHIPS_MIN });
+    // Every word there is today is run.
+    expect(UNBUILT_MANIFEST_WORDS).toEqual({});
     // A word the list holds is found where it is written, with the release that runs it.
     expect(unbuiltInManifest(APP, LATER)).toEqual([{ word: 'column.codeLast4', path: 'requiredSchema.tables.0.columns.1.rules.codeLast4', release: '0.3.21' }]);
     expect(unbuiltInManifest({ ...APP, requiredSchema: { tables: [] }, publicAccess: [] }, LATER)).toEqual([]);

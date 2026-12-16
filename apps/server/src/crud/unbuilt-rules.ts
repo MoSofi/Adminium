@@ -24,7 +24,7 @@
  * Each detector is removed in the change that builds its rule. A release
  * ships with no word it claims to run itself (a test says so).
  */
-import { installFloorWords, MEMBERSHIPS_MIN, type ManifestWordName } from '@adminium/manifest';
+import { installFloorWords, type ManifestWordName } from '@adminium/manifest';
 
 import { AppError, ValidationFailedError } from '../errors.js';
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
@@ -56,13 +56,12 @@ export const UNBUILT_ENTRY_RULES: readonly UnbuiltEntryRule[] = [];
  * to {@link MANIFEST_WORDS_RUN}: every word the manifest package can name is
  * in one of the two, and a test says so.
  */
-export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {
-  // An app's memberships: the tables, the door and the install land first; sign-up, renewals and the holds gate follow.
-  memberships: MEMBERSHIPS_MIN,
-};
+export const UNBUILT_MANIFEST_WORDS: Readonly<Partial<Record<ManifestWordName, string>>> = {};
 
 /** The newer words of a manifest this server runs: nothing is refused for using one. */
 export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
+  // An app's memberships: the tables, the door, sign-up, renewals and the holds gate.
+  'memberships',
   // A step an add-on gives to Automations (a named write of one row of its own), and a rule that uses one.
   'addOn.steps',
   'automations.addOnStep',
