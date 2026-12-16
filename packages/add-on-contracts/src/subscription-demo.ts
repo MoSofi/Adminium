@@ -258,6 +258,8 @@ export interface DemoSubscriptionBackend {
   renewNow(subscriptionRef: string): Promise<string | null>;
   /** The provider's next retry happens now. */
   retryNow(subscriptionRef: string): Promise<void>;
+  /** The provider's retries run out now: a past-due subscription lapses, as after its last failed retry. */
+  giveUp(subscriptionRef: string): Promise<void>;
   /** The member pays the failed period from the provider's page, and the subscription is active again. */
   payOutstanding(subscriptionRef: string): Promise<void>;
   /** A bank debit (or a refund) settles now. */
@@ -1014,8 +1016,16 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
         return json(200, subscriptionBody(sub));
       }
       if (action === 'resume') {
-        if (style === 'wallet') return refusal(409, 'NOT_SUPPORTED', 'This service resumes by a new sign-up.');
         if (sub.status !== 'paused') return refusal(409, 'INVALID_REQUEST', 'Only a paused subscription resumes.');
+        if (body['at'] === 'renewal') {
+          // A pause booked ahead taken back: billing goes on at the period end it had, nothing charged now.
+          if (sub.periodEnd === null || sub.periodEnd <= now()) return refusal(409, 'INVALID_REQUEST', 'The paid period has ended: a resume starts a fresh one.');
+          sub.status = 'active';
+          sub.pausedBy = null;
+          emit('subscription.resumed', 'subscription', subEvent(sub));
+          return remember(key!, body, subscriptionBody(sub));
+        }
+        if (style === 'wallet') return refusal(409, 'NOT_SUPPORTED', 'This service resumes by a new sign-up.');
         // A resume starts a fresh period now, and stays paused unless it is paid.
         const price = priceOf(sub);
         const start = now();
@@ -1180,6 +1190,12 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       if (sub.status !== 'past_due') throw new Error(`Demo subscription ${subscriptionRef} is ${sub.status}.`);
       sub.nextRetryAt = now();
       age(sub);
+    },
+    async giveUp(subscriptionRef) {
+      const sub = mustSubscription(subscriptionRef);
+      if (sub.status !== 'past_due') throw new Error(`Demo subscription ${subscriptionRef} is ${sub.status}.`);
+      sub.failedAttempts = Math.max(sub.failedAttempts, maxFailures - 1);
+      failed(sub);
     },
     async payOutstanding(subscriptionRef) {
       const sub = mustSubscription(subscriptionRef);
@@ -1546,7 +1562,7 @@ export function createDemoSubscriptionProvider(context: PaymentProviderContext):
     cancel: (subscriptionRef, input) => subscription(`/subscriptions/${ref(subscriptionRef)}/cancel`, { at: input.at }),
     undoCancel: (subscriptionRef) => subscription(`/subscriptions/${ref(subscriptionRef)}/undo-cancel`, {}),
     pause: (subscriptionRef) => subscription(`/subscriptions/${ref(subscriptionRef)}/pause`, {}),
-    resume: (subscriptionRef, input) => subscription(`/subscriptions/${ref(subscriptionRef)}/resume`, {}, input.idempotencyKey),
+    resume: (subscriptionRef, input) => subscription(`/subscriptions/${ref(subscriptionRef)}/resume`, { at: input.at ?? 'now' }, input.idempotencyKey),
     async changePrice(subscriptionRef: string, input: ChangeInput): Promise<ChangeMade | ProviderError> {
       const { idempotencyKey, ...rest } = input;
       const body = await call(context, 'POST', `/subscriptions/${ref(subscriptionRef)}/change`, { ...rest }, idempotencyKey);

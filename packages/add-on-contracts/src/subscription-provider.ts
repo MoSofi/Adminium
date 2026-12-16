@@ -502,8 +502,15 @@ export const changePreviewSchema = z
   .strict();
 
 export interface ResumeInput {
-  /** A resume starts a fresh paid period, charged now. A provider that cannot (PayPal: a new sign-up instead) answers `NOT_SUPPORTED`. */
   readonly idempotencyKey: string;
+  /**
+   * `now` (the default): a pause begun ends with a fresh paid period, charged now. A provider that cannot (PayPal: a
+   * new sign-up instead) answers `NOT_SUPPORTED`.
+   * `renewal`: a pause booked ahead is taken back while the paid period still runs. Billing goes on at the period end
+   * it had, and nothing is charged now. Every provider that pauses takes one back; once the paid period has ended it
+   * answers `INVALID_REQUEST` (resume `now` instead).
+   */
+  readonly at?: 'now' | 'renewal';
 }
 
 export interface PortalInput {

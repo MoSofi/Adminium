@@ -419,6 +419,18 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
       expect(ok(resumed, 'resume').status).toBe('active');
     });
 
+    it.skipIf(cannotSign)('takes back a pause booked ahead at the renewal, charging nothing', async () => {
+      const made = await member('pause-renewal');
+      const before = ok(await options.make().status(made.subscriptionRef), 'status');
+      const charged = async () => ok(await options.make().periods(made.subscriptionRef, EVERY_PERIOD), 'periods').periods.length;
+      const periods = await charged();
+      expect(ok(await options.make().pause(made.subscriptionRef), 'pause').status).toBe('paused');
+      const back = await options.make().resume(made.subscriptionRef, { idempotencyKey: freshKey('resume-renewal'), at: 'renewal' });
+      expect(parsesAs('resume', back)).toEqual([]);
+      expect(ok(back, 'resume')).toMatchObject({ status: 'active', pausedBy: null, currentPeriodEnd: before.currentPeriodEnd });
+      expect(await charged()).toBe(periods);
+    });
+
     it.skipIf(cannotSign)('changes the price at the renewal, with the member approving where it must', async () => {
       const made = await member('change-renewal');
       const dearer = await price(options.upgradeAmount);

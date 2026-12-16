@@ -376,6 +376,34 @@ describe('the demo pauses, resumes and cancels', () => {
     expect(ok(await provider.status(subscriptionRef)).status).toBe('active');
   });
 
+  it('takes back a pause before the paid period ends with nothing charged, and refuses once it has ended', async () => {
+    for (const style of ['card', 'wallet'] as const) {
+      const { provider, member, ok, status, periods, move, at } = setup({ style });
+      const { subscriptionRef } = await member();
+      const before = await status(subscriptionRef);
+      ok(await provider.pause(subscriptionRef));
+      const back = ok(await provider.resume(subscriptionRef, { idempotencyKey: `back-${style}`, at: 'renewal' }));
+      expect(back).toMatchObject({ status: 'active', currentPeriodEnd: before.currentPeriodEnd });
+      expect(await periods(subscriptionRef)).toHaveLength(1);
+      ok(await provider.pause(subscriptionRef));
+      move(before.currentPeriodEnd! - at() + 1);
+      expect(code(await provider.resume(subscriptionRef, { idempotencyKey: `late-${style}`, at: 'renewal' }))).toBe('INVALID_REQUEST');
+    }
+  });
+
+  it('gives up on a past-due subscription when asked, and only on one', async () => {
+    const { backend, member, status } = setup();
+    const { subscriptionRef } = await member();
+    await expect(backend.giveUp(subscriptionRef)).rejects.toThrow(/is active/);
+    backend.setCard(subscriptionRef, 'fails');
+    await backend.renewNow(subscriptionRef);
+    expect((await status(subscriptionRef)).status).toBe('past_due');
+    await backend.giveUp(subscriptionRef);
+    expect((await status(subscriptionRef)).status).toBe('lapsed');
+    await backend.payOutstanding(subscriptionRef);
+    expect((await status(subscriptionRef)).status).toBe('active');
+  });
+
   it('tells its own pause from a requested one', async () => {
     const { backend, member, status } = setup();
     const { subscriptionRef } = await member();

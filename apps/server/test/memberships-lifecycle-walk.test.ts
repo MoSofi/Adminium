@@ -10,7 +10,8 @@
  * days kept; a try again of an end asked before an undo touches nobody, and
  * an end asked after it still works. A withdrawal leaves no paid time past
  * today. A resume whose charge is declined says so, and the membership
- * stays paused.
+ * stays paused. A booked pause taken back renews on its old day with
+ * nothing charged (O13).
  */
 import { createDemoSubscriptionBackend, createDemoSubscriptionProvider, isProviderError, type DemoSubscriptionBackend, type PaymentMode, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
@@ -235,6 +236,31 @@ for (const engine of META_ENGINES) {
       expect(refunds).toEqual(['30.00']);
       expect(await get(one.id)).toMatchObject({ status: 'ended', paidThrough: clock });
       expect(rowOf('1')).toMatchObject({ status: 'ended', paid_through: new Date(clock - 1).toISOString().slice(0, 10) });
+    });
+
+    it('takes a booked pause back with nothing charged: the old renewal day stands (O13)', async () => {
+      const one = await member('1');
+      expect(await pauseMembership(deps(), mapping, one)).toEqual({ ok: true });
+      clock = one.paidThrough! - 5 * DAY_MS;
+      const charges = async () => ok(await service().periods(one.subscriptionRef!, { since: null, cursor: null })).periods.length;
+      const before = await charges();
+      expect(await resumeMembership(deps(), mapping, await get(one.id), null)).toEqual({ ok: true });
+      expect(await charges()).toBe(before);
+      expect(ok(await service().status(one.subscriptionRef!))).toMatchObject({ status: 'active', currentPeriodEnd: one.paidThrough });
+      expect(await get(one.id)).toMatchObject({ status: 'active', pauseFrom: null, paidThrough: one.paidThrough, renewsOn: one.paidThrough });
+      expect(rowOf('1')['status']).toBe('active');
+      // It renews on the old day, one period on.
+      clock = one.paidThrough! + 60_000;
+      await settleMembership(deps(), one.id);
+      expect((await get(one.id)).paidThrough).toBeGreaterThan(one.paidThrough!);
+    });
+
+    it('refuses to take back a pause the service has begun', async () => {
+      const paused = await pausedMember('1');
+      // The engine's record still says booked (a daily job not yet run), but the paid period has ended.
+      const booked = { ...paused, status: 'active' as const };
+      expect(await resumeMembership(deps(), mapping, booked, null)).toEqual({ ok: false, code: 'NOT_NOW', message: 'The pause has begun: resume the membership instead.' });
+      expect(ok(await service().status(paused.subscriptionRef!)).status).toBe('paused');
     });
 
     it('says a resume whose charge was declined, and keeps the membership paused', async () => {

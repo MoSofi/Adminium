@@ -14,7 +14,8 @@
  * A pause starts at paid-through, so the member keeps the days they paid
  * for, and nothing is charged meanwhile; resume starts a fresh period that
  * day, paid at once (a provider's resume charges; a pay-link member gets the
- * period due). A price move takes effect at the first renewal at least 30
+ * period due). A pause booked and not begun is taken back instead: the old
+ * renewal day stands and nothing is charged (O13). A price move takes effect at the first renewal at least 30
  * days away, so the member is told a month ahead and may leave first.
  */
 import { addInterval, isProviderError } from '@adminium/add-on-contracts';
@@ -72,15 +73,27 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
 
 /**
  * Resume a pause, booked or begun. One booked and not begun is simply taken
- * back; one begun starts a fresh period now: the provider charges it, a
- * pay-link member gets it due, with no paid time until it is paid. A
- * provider whose charge for it fails keeps the subscription paused, and
- * staff are told so.
+ * back: the membership renews on its old day and nothing is charged now
+ * (O13; the service is asked to resume at the renewal). One begun starts a
+ * fresh period now: the provider charges it, a pay-link member gets it due,
+ * with no paid time until it is paid. A provider whose charge for it fails
+ * keeps the subscription paused, and staff are told so.
  */
 export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null): Promise<ActionAnswer> {
   const at = (deps.now ?? Date.now)();
   const begun = membership.status === 'paused';
   if (!begun && membership.pauseFrom === null) return refused('NOT_NOW', 'This membership is not paused.');
+  if (membership.way === 'provider' && !begun) {
+    const service = await serviceOf(deps, membership);
+    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbu:${membership.id}:${String(membership.version)}`, at: 'renewal' });
+    // The paid period ended at the service meanwhile: the pause has begun there, and resuming charges a fresh period.
+    if (isProviderError(answer)) return answer.code === 'INVALID_REQUEST' ? refused('NOT_NOW', 'The pause has begun: resume the membership instead.') : refused('SERVICE_AWAY', AWAY);
+    const after = await moved(deps, entry, membership, { pauseFrom: null, renewsOn: membership.paidThrough }, at);
+    if (after === null) return refused('NOT_NOW', CHANGED);
+    await settleMembership(deps, membership.id).catch(() => undefined);
+    return { ok: true };
+  }
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', AWAY);
