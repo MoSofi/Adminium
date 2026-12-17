@@ -164,11 +164,13 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 75 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 81 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
 | `/api/v1/public-scopes/*` | 4 | Define what a public key may read — resources, columns, filters and time zone |
+| `/api/v1/quiz-attempts/*` | 2 | Marking a quiz attempt: its answers beside the key, and essay points a grader gives once it is handed in. Each route asks your update reach on the attempt’s row, a listedWhile limit included |
+| `/api/v1/quiz-keys/*` | 2 | A quiz’s key on a forms table: the right answers and points the quiz door scores with, kept in the meta store and never in the form row. Each route asks your update reach on the form’s row |
 | `/api/v1/readyz` | 1 | Readiness — per-dependency verdicts, 503 when a dependency is down |
 | `/api/v1/report-documents/*` | 9 | Report templates and reports — the block documents behind the report builder, the starters, duplicates, and building a report from a template |
 | `/api/v1/reviews/*` | 2 | A reviews add-on’s staff verbs beyond its table: why each review waits (the filter’s reasons as codes, whether it was taken private, the mode it came in under), for reviews you reach on the table, and deleting a review for good with a reason from the hide list. Delete needs reviews.delete (the Super Admin and the Admin hold it), has no undo, takes the review off the totals and keeps who, when, the reason and the stars, never the words. The table is named as /data names it: its real name (the one a page’s config gives), bare or with its schema, or its model id. |
@@ -1338,6 +1340,12 @@ GET /api/v1/public/documents
 GET /api/v1/public/documents/{id}
 GET /api/v1/public/documents/{id}/content
 POST /api/v1/public/documents/{id}/email
+GET /api/v1/public/records/{ref}/{id}/quiz
+POST /api/v1/public/records/{ref}/{id}/quiz/attempts
+GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}
+PUT /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/answers
+POST /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/hand-in
+GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result
 GET /api/v1/public/memberships/available
 POST /api/v1/public/memberships/start
 POST /api/v1/public/memberships/cancel-form
@@ -1402,6 +1410,20 @@ GET /api/v1/public-scopes
 POST /api/v1/public-scopes
 PATCH /api/v1/public-scopes/{id}
 DELETE /api/v1/public-scopes/{id}
+```
+
+### `/quiz-attempts`
+
+```http
+GET /api/v1/quiz-attempts/{connectionId}/{table}/{id}
+PUT /api/v1/quiz-attempts/{connectionId}/{table}/{id}/grades
+```
+
+### `/quiz-keys`
+
+```http
+GET /api/v1/quiz-keys/{connectionId}/{addOn}/{form}
+PUT /api/v1/quiz-keys/{connectionId}/{addOn}/{form}
 ```
 
 ### `/readyz`

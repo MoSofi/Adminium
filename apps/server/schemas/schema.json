@@ -60,6 +60,8 @@
               "table.occupies",
               "table.desk",
               "table.membership",
+              "table.formsPart",
+              "table.quiz",
               "table.leave",
               "table.booking",
               "table.states",

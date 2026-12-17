@@ -54,6 +54,12 @@ const DESCRIPTIONS = {
     'one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting '+
     'sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested '+
     'requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo)',
+  'quiz-keys':
+    'A quiz’s key on a forms table: the right answers and points the quiz door scores with, kept in the meta store ' +
+    'and never in the form row. Each route asks your update reach on the form’s row',
+  'quiz-attempts':
+    'Marking a quiz attempt: its answers beside the key, and essay points a grader gives once it is handed in. ' +
+    'Each route asks your update reach on the attempt’s row, a listedWhile limit included',
   desk:
     'A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the ' +
     'server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. ' +
