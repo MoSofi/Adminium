@@ -60,6 +60,12 @@ export const membershipPlansSchema = z
     joiningFee: refSchema.nullable().optional(),
     maxPeriods: refSchema.nullable().optional(),
     minimumPeriods: refSchema.nullable().optional(),
+    /**
+     * What a plan sells (plan 92 LA27): the column, and its values that mean recorded content only. Such a plan gives
+     * no share back on withdrawal, and its right of withdrawal ends at first access when the member asked to start at
+     * once. Every other value (live teaching, both) keeps the share back. Word `memberships.content`.
+     */
+    content: z.object({ column: refSchema, recorded: z.array(z.string().min(1).max(64)).min(1).max(8) }).strict().optional(),
   })
   .strict();
 
@@ -252,6 +258,11 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     column(plans.table, plans.joiningFee, 'money', 'plans', 'joiningFee');
     column(plans.table, plans.maxPeriods, 'count', 'plans', 'maxPeriods');
     column(plans.table, plans.minimumPeriods, 'count', 'plans', 'minimumPeriods');
+    if (plans.content !== undefined) {
+      column(plans.table, plans.content.column, 'choice', 'plans', 'content', 'column');
+      values(plans.table, plans.content.column, plans.content.recorded.map((value, i) => [String(i), value]), 'plans', 'content', 'recorded');
+      if (entry.member.legal === undefined) out.push({ path: at('plans', 'content'), message: 'a plan that sells recorded content keeps the member\'s consent to start at once: map "member.legal"' });
+    }
 
     // The member row.
     const { member } = entry;

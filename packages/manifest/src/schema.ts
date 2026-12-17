@@ -84,6 +84,7 @@ import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE,
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema } from './record-classes.js';
+import { issueIssues, issuesSchema } from './issues.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
@@ -1743,6 +1744,8 @@ export const roleSchema = z
     limits: roleLimitsSchema.optional(),
     /** Grants on tables of add-ons the app names (roles.ts): live while that add-on is connected to the app. */
     tables: roleAddOnTablesSchema.optional(),
+    /** Grants nothing to a person until they have set up a second factor (plan 92 LA23; word `roles.secondFactor`). */
+    secondFactor: z.literal(true).optional(),
   })
   .strict();
 
@@ -2034,6 +2037,11 @@ export const sampleDataSchema = z
       .min(1)
       .max(50)
       .optional(),
+    /**
+     * The sample's member rows (and their period rows) recorded as Adminium's own test memberships, so the demo has
+     * members whose staff actions work (plan 92 LA28; word `sampleData.memberships`). Needs a `memberships` entry.
+     */
+    memberships: z.literal(true).optional(),
   })
   .strict();
 
@@ -4303,6 +4311,8 @@ export const appManifestSchema = z
     personImport: personImportSchema.optional(),
     /** What the app keeps, for how long, and what happens then (see `record-classes.ts`). */
     recordClasses: recordClassesSchema.optional(),
+    /** A row issued when another moves: a certificate on completion (see `issues.ts`). */
+    issues: issuesSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
     /** The site template a remix was copied from: its credit, kept in its files (see `remix.ts`). */
@@ -4331,6 +4341,7 @@ export const appManifestSchema = z
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of issueIssues(m.issues, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -5189,6 +5200,7 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
     if (role.screensOnly !== undefined) out.push({ path: ['roles', r, 'screensOnly'], message: 'an add-on has no screens outside the dashboard, so its roles are never screensOnly' });
     if (role.invitedByApp !== undefined) out.push({ path: ['roles', r, 'invitedByApp'], message: 'who gets an account is said by an app\'s roles, never an add-on\'s' });
     if (role.followsFrom !== undefined) out.push({ path: ['roles', r, 'followsFrom'], message: 'a role that follows the data is an app\'s, never an add-on\'s' });
+    if (role.secondFactor !== undefined) out.push({ path: ['roles', r, 'secondFactor'], message: 'a role that needs a second factor is an app\'s, never an add-on\'s' });
     if ((role.permissions ?? []).includes(PEOPLE_MANAGE_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${PEOPLE_MANAGE_GRANT}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes('leave:@:report')) out.push({ path: ['roles', r, 'permissions'], message: '"leave:@:report" is given by an app\'s role, never an add-on\'s' });
     for (const grant of (role.permissions ?? []).filter((one) => DESK_GRANT.test(one))) out.push({ path: ['roles', r, 'permissions'], message: `"${grant}" is given by an app's role, never an add-on's` });

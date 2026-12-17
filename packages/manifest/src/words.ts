@@ -47,6 +47,47 @@ export const SMS_WORDS_FLOOR = '0.3.76';
  */
 export const LEARNING_GATES_FLOOR = '0.4.0-rc.16';
 
+/**
+ * The first Adminium that answers plan 92's smaller asks (LA22–LA33): rows of a record class that belong to no person,
+ * a role that needs a second factor, a public list's children anyone reads, a person's own data downloaded, a
+ * membership's withdrawal by what its plan sells, sample memberships, and a row issued when another moves. The release
+ * round sets the real version here, in this one edit.
+ */
+export const LEARNING_ASKS_FLOOR = '0.4.0-rc.17';
+
+/** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
+function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
+  const entry = entries[index];
+  if (!isDoc(entry) || !isDoc(entry['visibleWith']) || seen.has(index)) return false;
+  const key = entry['key'] ?? 'customer';
+  const table = entry['visibleWith']['table'];
+  const parent = entries.findIndex((other, i) => i !== index && isDoc(other) && other['table'] === table && (other['key'] ?? 'customer') === key && list(other['methods']).includes('GET') && other['kind'] !== 'availability');
+  if (parent === -1) return false;
+  const up = entries[parent] as Doc;
+  if (up['visibleWith'] !== undefined) return openParent(entries, parent, new Set([...seen, index]));
+  return ['claim', 'claimedBy', 'level', 'holds', 'unlockBy'].every((word) => up[word] === undefined);
+}
+
+/** The words of plan 92's smaller asks: what an Adminium before {@link LEARNING_ASKS_FLOOR} does not read. */
+function learningAsksWords(document: Doc, out: ManifestWord[]): void {
+  if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
+  if (isDoc(document['sampleData']) && document['sampleData']['memberships'] !== undefined) out.push({ word: 'sampleData.memberships', path: 'sampleData.memberships' });
+  list(document['recordClasses']).forEach((entry, c) => {
+    if (isDoc(entry) && entry['person'] === undefined) out.push({ word: 'recordClasses.noPerson', path: `recordClasses.${String(c)}` });
+  });
+  list(document['roles']).forEach((role, r) => {
+    if (isDoc(role) && role['secondFactor'] !== undefined) out.push({ word: 'roles.secondFactor', path: `roles.${String(r)}.secondFactor` });
+  });
+  const entries = list(document['publicAccess']);
+  entries.forEach((entry, e) => {
+    if (isDoc(entry) && entry['download'] !== undefined) out.push({ word: 'publicAccess.download', path: `publicAccess.${String(e)}.download` });
+    if (isDoc(entry) && isDoc(entry['visibleWith']) && openParent(entries, e)) out.push({ word: 'publicAccess.visibleWith.open', path: `publicAccess.${String(e)}.visibleWith` });
+  });
+  list(document['memberships']).forEach((entry, m) => {
+    if (isDoc(entry) && isDoc(entry['plans']) && entry['plans']['content'] !== undefined) out.push({ word: 'memberships.content', path: `memberships.${String(m)}.plans.content` });
+  });
+}
+
 /** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
 export const PUBLIC_ENTRIES_EARLIER_MAX = 64;
 
@@ -577,6 +618,20 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.site',
   // A look at one row of an entry anyone reads, counted for the Visitors tab ("Product views").
   'publicAccess.counted',
+  // Plan 92's smaller asks (LEARNING_ASKS_FLOOR): a record class whose rows belong to no person.
+  'recordClasses.noPerson',
+  // A role that grants nothing to a person without a second factor.
+  'roles.secondFactor',
+  // A membership's withdrawal by what its plan sells: recorded content ends the right at first access.
+  'memberships.content',
+  // A signed-in person downloads their own data from the customer side.
+  'publicAccess.download',
+  // A child of a list anyone reads (a published course's outline).
+  'publicAccess.visibleWith.open',
+  // A row issued when another moves (a certificate when an enrolment completes).
+  'issues',
+  // A sample's member rows recorded as Adminium's own test memberships.
+  'sampleData.memberships',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1023,6 +1078,13 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'app.remix': '0.3.95',
   // A look at one row of an entry counted (`COUNTED_FLOOR` in `public-access.ts`).
   'publicAccess.counted': '0.3.98',
+  'recordClasses.noPerson': LEARNING_ASKS_FLOOR,
+  'roles.secondFactor': LEARNING_ASKS_FLOOR,
+  'memberships.content': LEARNING_ASKS_FLOOR,
+  'publicAccess.download': LEARNING_ASKS_FLOOR,
+  'publicAccess.visibleWith.open': LEARNING_ASKS_FLOOR,
+  issues: LEARNING_ASKS_FLOOR,
+  'sampleData.memberships': LEARNING_ASKS_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1699,5 +1761,6 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       out.push({ word: 'publicAccess.appPagination', path: `publicAccess.${String(e)}.pagination` });
     }
   });
+  learningAsksWords(document, out);
   return out;
 }

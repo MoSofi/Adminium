@@ -122,6 +122,7 @@ export {
 } from './schema.js';
 export { EVERY_COLUMN, appGrantsIssues, appGrantsSchema, declaresAppGrants, holdWider, roleTableHold, type AppGrants, type RoleAddOnAction, type RoleTableHold, type RoleTableNarrowed, type RoleTableResult, type RoleTableSkip } from './app-grants.js';
 export { ROLE_ADD_ON_ACTIONS, roleAddOnTableSchema, roleAddOnTablesSchema, roleLimitSchema, roleLimitsSchema, type RoleAddOnTable, type RoleLimit } from './roles.js';
+export { ISSUE_VALUES_MAX, ISSUES_MAX, issueIssues, issuePathColumn, issueSchema, issuesSchema, type Issue, type IssueValue } from './issues.js';
 export { personPathIssue, personPathSchema } from './roles.js';
 export { changeGuardSchema, changeGuardsSchema, type ChangeGuard } from './change-guards.js';
 export { BELONGS_VIA_MAX_STEPS, NOT_THROUGH_MAX, ROW_LIMIT_ACTIONS, ROW_REACHES, ROW_REACHES_MAX, STAFF_SET_RULES, belongsSchema, belongsWaySchema, listingWhileSchema, listingsOf, notThroughList, reachList, rowReachSchema, rowReachesSchema, rowsLimitSchema, type BelongsWay, type ListingWhile, type RowReach, type RowReaches, type RowsLimit } from './roles.js';
@@ -509,7 +510,7 @@ export {
   type LeadsPart,
   type LeadsTableShape,
 } from './leads.js';
-export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
+export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, openChild, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';
 export {
   addOnReviewsSchema,
