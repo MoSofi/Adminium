@@ -1,5 +1,25 @@
 # @adminium/server
 
+## 0.4.0-rc.15
+
+### Patch Changes
+
+- 6d45aea: A posting may say `"onChange": "repost"`: while its round stands, a change of a column it reads gives the round back, planned on the row as it was, and posts again on the row as it is, in the same save. A member moved to a plan with another Offers group leaves the old group and joins the new one. Without the word such a change is still refused while a round is open.
+- Updated dependencies [6d45aea]
+  - @adminium/manifest@0.4.0-rc.15
+  - @adminium/meta@0.4.0-rc.15
+  - @adminium/legal-kit@0.4.0-rc.15
+  - @adminium/adapter-mysql@0.4.0-rc.15
+  - @adminium/adapter-postgres@0.4.0-rc.15
+  - @adminium/adapter-sqlite@0.4.0-rc.15
+  - @adminium/add-on-contracts@0.4.0-rc.15
+  - @adminium/engine@0.4.0-rc.15
+  - @adminium/i18n@0.4.0-rc.15
+  - @adminium/llm@0.4.0-rc.15
+  - @adminium/schema-import@0.4.0-rc.15
+  - @adminium/site@0.4.0-rc.15
+  - @adminium/skin-kit@0.4.0-rc.15
+
 ## 0.4.0-rc.14
 
 ### Patch Changes

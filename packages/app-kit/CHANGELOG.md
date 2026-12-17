@@ -1,5 +1,9 @@
 # @adminium/app-kit
 
+## 0.4.0-rc.15
+
+No changes in this release.
+
 ## 0.4.0-rc.14
 
 No changes in this release.
