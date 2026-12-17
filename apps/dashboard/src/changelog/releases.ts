@@ -67,6 +67,17 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.15',
+    date: '2026-12-17',
+    title: 'A posting that moves with what it read',
+    summary:
+      'A posting can be given back and posted again when a column it reads changes while it stands, so a member who changes plan moves to the new plan\u2019s price group.',
+    changes: [
+      { tag: 'New', text: 'A posting may say `"onChange": "repost"`: while it stands, a change of a column it reads gives it back on the values it was posted with and posts it again on the new ones, in the same save. Without it such a change is still refused.' },
+      { tag: 'Improved', text: 'The bundled add-ons are 1.0.47.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.14',
     date: '2026-12-17',
     title: 'Memberships from an app\u2019s own pages',
