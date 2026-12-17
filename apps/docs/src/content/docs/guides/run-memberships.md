@@ -117,7 +117,7 @@ same period and currency now, paying the new price less the old for the time lef
 they paid for, rounded down. They see the figure before they confirm.
 
 - On Stripe the difference is charged at once. When the bank asks the member to confirm the charge,
-  Stripe's own page asks them; until they do, the old plan stays.
+  a page at Stripe asks them; until they do, the old plan stays.
 - On PayPal a change of what a member pays applies from the next period: an upgrade waits for the
   renewal, and the member approves it at PayPal.
 - A pay-link member gets the difference as a period due now, with its pay link. From the member's
@@ -188,16 +188,16 @@ reported to the payment managers.
 "memberships only" on the setup card: Customers, Products, Prices, Subscriptions, Invoices and
 Customer portal, all write. A key made with your own Stripe App gets them from the app template.
 
-**The card page (customer portal).** A member changes their card on Stripe's page. Adminium makes
+**The card page (customer portal).** A member changes their card on a page at Stripe. Adminium makes
 that page's settings itself (the card and past invoices, nothing else). Your account's **default**
 portal settings are yours: turn off cancelling, changing subscriptions and the portal's login link
 there, or a member could change their membership on a page Adminium does not send them to.
 
-**Emails.** The app's payable sends one receipt per period. Turn off Stripe's own emails for
+**Emails.** The app's payable sends one receipt per period. Turn off the emails Stripe sends for
 successful payments, or members get two receipts. If your app sends its own mails about upcoming
-renewals and failed payments (Bookings does), turn off Stripe's too.
+renewals and failed payments (Bookings does), turn off those at Stripe too.
 
-**Failed payments.** Under Stripe's Billing settings for failed payments, choose how often Stripe
+**Failed payments.** At Stripe, under Billing settings for failed payments, choose how often Stripe
 retries and what it does after the last retry. **Mark the subscription as unpaid** makes the
 membership lapsed: the member can come back by paying. **Cancel the subscription** ends it.
 
@@ -331,8 +331,8 @@ set up payments, a **test panel** that moves it on without moving any clock:
 - **Cancel at the payment service**, as if the member cancelled there.
 - **Open a dispute on the last payment**.
 
-The steps for a card membership work through the demo service only. A test membership at Stripe's
-test mode or PayPal's sandbox renews on that service's own schedule.
+The steps for a card membership work through the demo service only. A test membership in test mode at Stripe
+or in the sandbox at PayPal renews on that service's own schedule.
 
 ## On a hosted trial
 

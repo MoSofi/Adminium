@@ -151,6 +151,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/me/person-link/confirm': readsNone('Reads the linked person row as the system to judge the link, and answers only its key: no value of the row leaves.'),
   'POST /api/v1/me/summaries/:ruleId/send': refused('A summary reads through the view without logged tables.'),
   'POST /api/v1/payments/memberships/action': readsNone("Moves a membership and mirrors it into the member's rows as the system; answers done, never a row's values."),
+  'POST /api/v1/payments/memberships/preview': readsNone('Answers what an upgrade makes due and what each period costs after it, never a row.'),
   'POST /api/v1/payments/memberships/end-every': readsNone('Queues the bulk end; answers that it is queued, never a row.'),
   'POST /api/v1/payments/memberships/rehearse': readsNone("Walks a test membership on; answers done, never a row's values."),
   'POST /api/v1/payments/memberships/trials-early': readsNone('Moves trials and mirrors them as the system; answers how many, never a row.'),

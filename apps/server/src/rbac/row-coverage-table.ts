@@ -797,6 +797,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/payments/memberships/members': noRows("The payment managers' list of memberships Adminium keeps; no row of the app's tables is read."),
   'GET /api/v1/payments/memberships/member': rows('visible', "One membership; the front desk's right reaches only a member whose row they reach under their own row limits, and a row they cannot is one with no membership."),
   'POST /api/v1/payments/memberships/action': rows(['visible', 'system'], "Changed only on a member the person reaches (the front desk under their own row limits); what it moves is mirrored into the member's rows as the system."),
+  'POST /api/v1/payments/memberships/preview': rows('system', "A payment manager's figure for an upgrade: the plans' prices are read as the system, and nothing is written."),
   'POST /api/v1/payments/memberships/end-every': rows('system', "The payment managers' bulk end: every membership of a table, mirrored into the member rows as the system."),
   'POST /api/v1/payments/memberships/rehearse': rows('system', "A test membership walked on by a payment manager; its rows are written as the system."),
   'POST /api/v1/payments/memberships/trials-early': rows('system', "The payment managers' bulk move of trials; the member rows are written as the system."),
