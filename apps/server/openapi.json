@@ -20776,6 +20776,12 @@
                               }
                             ]
                           },
+                          "onChange": {
+                            "type": "string",
+                            "enum": [
+                              "repost"
+                            ]
+                          },
                           "action": {
                             "type": "string"
                           },
@@ -21840,6 +21846,12 @@
                         "additionalProperties": false
                       }
                     ]
+                  },
+                  "onChange": {
+                    "type": "string",
+                    "enum": [
+                      "repost"
+                    ]
                   }
                 },
                 "required": [
@@ -22728,6 +22740,12 @@
                           ],
                           "additionalProperties": false
                         }
+                      ]
+                    },
+                    "onChange": {
+                      "type": "string",
+                      "enum": [
+                        "repost"
                       ]
                     }
                   },

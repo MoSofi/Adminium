@@ -41,7 +41,7 @@
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
 | `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5797 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
-| `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 3904 |
+| `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4425 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |

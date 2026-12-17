@@ -36,6 +36,7 @@ they behave, with every way of writing a row, is in
 | `heldUntil` | with a `reserve` of an action that holds | A date-and-time column of the row, or `{ "parent": "<column>" }`. Nothing else: a hold ends at a moment a row keeps. |
 | `unlessSet` | no | A column of the line: while it is filled, the line is left out of every call. |
 | `only` | no | `{ "column", "eq" }`, `{ "column", "in": [...] }` or `{ "column", "set": true }`: only matching lines are handed over. |
+| `onChange` | no | `"repost"`: while a round stands, a change of a column the posting reads (`map`, `multipliers`, `only`, `unlessSet`) gives the round back, planned on the row as it was, and posts again on the row as it is. Without it, such a change is refused while a round is open. A row's own posting only (no `via`, no `reserve`), with a `post` and a `reverse`; never into an action that decides an amount. See [Posted again on a change](https://docs.adminium.dev/guides/apps/postings/#posted-again-on-a-change). |
 | `refuses` | no | Up to four `{ "column", "set": true }` (a line of the same table) or `{ "table", "via", "column", "set": true }` (a line of another table under the same parent): the save is refused while such a line has the column filled. Under `via` only. |
 
 A **point** is one of:
