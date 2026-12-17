@@ -31,6 +31,7 @@ import {
   payableProfilesRepo,
   realTableOf,
   type MetaDb,
+  type MoneyEventsMapping,
   type ParsedPayableMapping,
   type PayableCondition,
   type ShapePayableMapping,
@@ -156,6 +157,8 @@ export type RecordInto =
       refundedElsewhere?: string | null;
       /** Where a card reader payment's tip goes, beside what was asked. */
       tip?: string | null;
+      /** Where each payment's dated money events are written (LA21), when the app keeps them. */
+      events?: MoneyEventsMapping | null;
       /** Columns the shape adds (currency, provider, recorded by). */
       shapeColumns: boolean;
       /** A profile's own columns for the moment paid, the service, a terminal's approval code, the last four and the currency; null when it keeps none. */
@@ -428,6 +431,7 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
           refunded: mapping.payments.refunded ?? null,
           refundedElsewhere: mapping.payments.refundedElsewhere ?? null,
           tip: mapping.payments.tip ?? null,
+          events: mapping.payments.events ?? null,
           shapeColumns: false,
           paidAt: mapping.payments.paidAt ?? null,
           provider: mapping.payments.provider ?? null,

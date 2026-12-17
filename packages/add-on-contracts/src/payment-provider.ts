@@ -382,6 +382,13 @@ export interface RefundState {
   readonly amount: string;
   readonly currency: string;
   readonly failureMessage: string | null;
+  /**
+   * When the service made the refund (epoch ms): Stripe's refund `created`,
+   * PayPal's refund `create_time`. Optional: an engine dates a refund that
+   * does not say by its event, or by when it succeeded. A ledger dates the
+   * money given back by it (plan 92 LA21). From engine 0.4.0-rc.16.
+   */
+  readonly createdAt?: number | null;
 }
 
 export const refundStateSchema = z
@@ -393,6 +400,7 @@ export const refundStateSchema = z
     amount: decimalAmountSchema,
     currency: currencyCodeSchema,
     failureMessage: z.string().max(2000).nullable(),
+    createdAt: z.number().int().nonnegative().nullable().optional(),
   })
   .strict();
 

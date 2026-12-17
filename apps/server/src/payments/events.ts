@@ -69,10 +69,13 @@ export function keptUnattached(event: { kind: string; paymentRef: string | null 
 /**
  * What a stored event's body keeps: of a dispute event, when it happened and
  * its news as the provider said it (it is followed from the row, perhaps
- * later). Nothing of any other event: a body that verified no status is not
- * kept.
+ * later); of a refund event, when it happened (a refund the service dates by
+ * nothing else is dated by it). Nothing of any other event: a body that
+ * verified no status is not kept.
  */
 export function eventBodyOf(event: { kind: string; occurredAt: number; dispute?: PaymentDispute | undefined }): { occurredAt: number; dispute?: PaymentDispute } | null {
+  // A refund event's moment: the refund's own date where the service gives none (LA21).
+  if (event.kind === 'refund') return { occurredAt: event.occurredAt };
   if (event.kind !== 'dispute') return null;
   return { occurredAt: event.occurredAt, ...(event.dispute === undefined ? {} : { dispute: event.dispute }) };
 }

@@ -538,6 +538,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.counted',
   // "Keep me signed in on this device" (plan 92 LA13).
   'publicAccess.claim.remember',
+  // Dated money events on a payable's payments table (plan 92 LA21).
+  'payments.events',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -977,6 +979,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.counted': '0.3.98',
   // "Keep me signed in on this device" on an emailed-link sign-in (`REMEMBER_FLOOR` in `public-access.ts`).
   'publicAccess.claim.remember': '0.4.0-rc.16',
+  'payments.events': '0.4.0-rc.16',
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1143,6 +1146,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         (payments !== null && payments['kind'] === 'table' && (payments['date'] === undefined || PAYMENT_EXTRAS.some((key) => payments[key] !== undefined)));
       if (extra) out.push({ word: 'payments.payableExtras', path: `payments.payables.${String(p)}` });
       if (status !== null && status['set'] !== undefined) out.push({ word: 'payments.statusSet', path: `payments.payables.${String(p)}.status.set` });
+      if (payments !== null && payments['events'] !== undefined) out.push({ word: 'payments.events', path: `payments.payables.${String(p)}.payments.events` });
       const refundOn = isDoc(payable['refundOn']) ? payable['refundOn'] : null;
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });

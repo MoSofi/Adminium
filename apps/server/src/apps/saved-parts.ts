@@ -354,6 +354,12 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
       ...(payments.refundedElsewhere === undefined ? {} : { refundedElsewhere: payments.refundedElsewhere }),
       ...(payments.tip === undefined ? {} : { tip: payments.tip }),
     };
+    // Dated money events (LA21): their table by its name here.
+    if (payments.events !== undefined) {
+      const events = realId(payments.events.table);
+      if (events === null) return { reason: `"${payments.events.table}" is not a table the install made` };
+      kept = { ...kept, events: { ...payments.events, table: events } };
+    }
   }
   // Refunds kept as the app's own rows, and the moves that refund by themselves: their tables by their names here.
   let refunds: PayableMapping['refunds'];

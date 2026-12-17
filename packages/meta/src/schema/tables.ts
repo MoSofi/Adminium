@@ -2170,6 +2170,8 @@ export interface AdminiumRefundsTable {
   appConnection: ColumnType<string | null, string | null | undefined, string | null>;
   appTable: ColumnType<string | null, string | null | undefined, string | null>;
   appRowKey: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When the payment service says it was made (0226, LA21); null when it said none. */
+  occurredAt: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** A pay link: its token hashed and sealed, one current per payable (0062). */

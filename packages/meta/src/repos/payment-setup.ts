@@ -214,6 +214,26 @@ export type PaymentLinksRepo = ReturnType<typeof paymentLinksRepo>;
 const column = z.string().min(1).max(255);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/);
 
+/** The table a payment's dated money events are written to (LA21), by its real id, column by column. */
+export const moneyEventsMappingSchema = z
+  .object({
+    table: column,
+    /** The payment row it is about (a link to the payments table). */
+    payment: column,
+    /** Unique: Adminium's own key of the event, so it is written once. */
+    ref: column,
+    /** `refund`, `refund_undone`, `dispute_opened`, `dispute_won` or `dispute_lost`. */
+    kind: column,
+    amount: column,
+    /** When the money moved, as the payment service says. */
+    at: column,
+    currency: column.optional(),
+    /** Who sent a refund: `staff`, `member`, `app`, `auto` or `provider` (made at the service). */
+    source: column.optional(),
+  })
+  .strict();
+export type MoneyEventsMapping = z.infer<typeof moneyEventsMappingSchema>;
+
 /** How a payment lands in a table's OWN payments table: column by column, with a unique reference. */
 export const ownPaymentsMappingSchema = z
   .object({
@@ -246,6 +266,13 @@ export const ownPaymentsMappingSchema = z
     refundedElsewhere: column.nullable().optional(),
     /** The tip a customer added on a card reader, in the amount's unit: written by Adminium beside what was asked. */
     tip: column.nullable().optional(),
+    /**
+     * Dated money events (plan 92 LA21): one row of the app's own table for
+     * each refund done or undone and each dispute opened, won or lost on a
+     * payment, written by Adminium alone, once each (`ref`), and told to the
+     * app's rules and postings as every write is.
+     */
+    events: moneyEventsMappingSchema.optional(),
     /** Whether `amount` holds whole units ("12.50") or the smallest unit (1250). */
     amountUnit: z.enum(['units', 'minor']).default('units'),
   })
