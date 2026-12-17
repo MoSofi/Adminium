@@ -124,6 +124,13 @@ export const SITE_KEY = 'site';
  */
 export const SITE_ENTRY_WORDS = ['table', 'key', 'methods', 'select', 'filters', 'orderable', 'filterable', 'searchable', 'pagination', 'pictures', 'requireSetting'] as const;
 
+/**
+ * The most public entries a manifest declares (LA15): a school's site reads
+ * and writes some eighty kinds of row. Each is its own narrow door; sharing
+ * one grant between entries would widen what each reads.
+ */
+export const PUBLIC_ENTRIES_MAX = 128;
+
 /** The most rows one read of a site entry holds. */
 export const SITE_PAGE_MOST = 50;
 
@@ -242,9 +249,37 @@ const valueFilterSchema = z
 const relativeFilterSchema = z.union([
   z.object({ column: refSchema, op: z.literal('today') }).strict(),
   z.object({ column: refSchema, op: z.literal('from-today'), days: z.number().int().min(1).max(366).optional() }).strict(),
+  /*
+   * Released rows: a time that has come (`not-after-now`: a lesson opened, a file
+   * released) or not yet gone (`not-before-now`: on sale until). A date column
+   * reads now as today; `orEmpty` lets an empty value through (no opening time:
+   * open). Worked out on every request.
+   */
+  z.object({ column: refSchema, op: z.enum(['not-after-now', 'not-before-now']), orEmpty: z.literal(true).optional() }).strict(),
 ]);
 
 const valuesSchema = z.array(scalarSchema).min(1).max(32);
+
+/**
+ * A condition on a row the holds gate reads (a held row, or a link row on the
+ * way): a value among some (`in`); an empty or a filled column (`empty`); a
+ * time that has come (`notAfter`) or not yet gone (`notBefore`) — now, or
+ * today on the venue's calendar, `orEmpty` letting an empty one through; or
+ * a column naming a current membership of the same person (`member`: the
+ * member table, of `plans` or any — a credit spent while the membership it
+ * came from lasts).
+ */
+export const holdsConditionSchema = z.union([
+  z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict(),
+  z.object({ column: refSchema, empty: z.boolean() }).strict(),
+  z.object({ column: refSchema, notAfter: z.enum(['now', 'today']), orEmpty: z.literal(true).optional() }).strict(),
+  z.object({ column: refSchema, notBefore: z.enum(['now', 'today']), orEmpty: z.literal(true).optional() }).strict(),
+  z.object({ column: refSchema, member: z.object({ table: refSchema, plans: z.array(z.string().min(1).max(200)).min(1).max(20).optional() }).strict() }).strict(),
+]);
+export type HoldsCondition = z.infer<typeof holdsConditionSchema>;
+
+/** One link table on the way from a held row to the gated rows: its rows whose `from` holds a value carried, giving their `to`. */
+const holdsHopSchema = z.object({ table: refSchema, from: refSchema, to: refSchema, where: z.array(holdsConditionSchema).min(1).max(6).optional() }).strict();
 
 /** What an entry open only to holders reads a person's holding from (see the entry's `holds`). */
 export const holdsSchema = z
@@ -264,17 +299,40 @@ export const holdsSchema = z
           .object({
             table: refSchema,
             by: refSchema,
-            where: z.array(z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
-            match: z.object({ column: refSchema, row: refSchema }).strict().optional(),
+            where: z.array(holdsConditionSchema).min(1).max(6),
+            match: z.object({ column: refSchema, row: refSchema, through: z.array(holdsHopSchema).min(1).max(3).optional() }).strict().optional(),
+            after: z.object({ from: refSchema, days: refSchema }).strict().optional(),
           })
           .strict(),
       )
       .min(1)
       .max(8)
       .optional(),
+    /** Beside the sources, each must hold too: a gated row is shut while a row of `table` names it and needs what the person has not done. */
+    requires: z
+      .array(
+        z
+          .object({
+            table: refSchema,
+            column: refSchema,
+            row: refSchema,
+            needs: refSchema,
+            done: z.object({ table: refSchema, by: refSchema, column: refSchema, where: z.array(holdsConditionSchema).min(1).max(6).optional() }).strict(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(4)
+      .optional(),
+    /** Held through the row `column` names, of `table`, as the entry of the same key that reads `table` with `holds` holds it. */
+    via: z.object({ column: refSchema, table: refSchema }).strict().optional(),
+    /** Updates, replaces and deletes are gated too: only a held row is changed, and never moved out from under its holding. */
+    changes: z.literal(true).optional(),
   })
   .strict()
-  .refine((holds) => holds.membership !== undefined || holds.rows !== undefined, { message: 'names a membership, rows, or both' });
+  .refine((holds) => holds.membership !== undefined || holds.rows !== undefined || holds.via !== undefined, { message: 'names a membership, rows, or a row it is held through' })
+  .refine((holds) => holds.via === undefined || (holds.membership === undefined && holds.rows === undefined && holds.requires === undefined), { message: 'a row held through another is held by that row alone' });
+export type Holds = z.infer<typeof holdsSchema>;
 /** The states a row may be changed from: values, and `null` for "still empty". */
 const whenValuesSchema = z.array(z.union([scalarSchema, z.null()])).min(1).max(32);
 
@@ -1619,6 +1677,144 @@ function writableThrough(
 }
 
 /** Everything in `publicAccess` and `publicKeys` that names something undeclared, or breaks a rule. */
+/** The gated row's own columns a `holds` reads: what a change through `changes` never writes. */
+export function heldColumns(holds: Holds): string[] {
+  const out = new Set<string>();
+  if (holds.via !== undefined) out.add(holds.via.column);
+  if (holds.membership?.cover !== undefined) out.add(holds.membership.cover.row);
+  for (const source of holds.rows ?? []) {
+    if (source.match !== undefined) out.add(source.match.row);
+    if (source.after !== undefined) out.add(source.after.days);
+  }
+  for (const requirement of holds.requires ?? []) out.add(requirement.row);
+  return [...out];
+}
+
+/**
+ * A GATE'S SOURCES ARE NEVER A BROWSER'S TO WRITE. Every column a `holds`
+ * reads off a row that is not the gated row — who a held row names, its
+ * conditions, what it gives, each link table on the way, what a plan
+ * covers, what a requirement needs and what the person has done — is a
+ * source, and no public entry of any key writes one, sets it by default, or
+ * changes it. Link tables (a hop, a cover, a requirement) are made and
+ * removed by no public entry at all: a link row a browser made would open
+ * what it links. A held row's own table may be made by a browser only where
+ * each of its sources asks for a column such a create leaves empty (a
+ * lesson's progress counts as done once `completed_at`, which the server
+ * stamps, is filled): the row a browser made is then one that holds nothing.
+ * A held row may be removed: that only gives something up.
+ */
+function holdsSourceIssues(entries: readonly PublicAccess[], ctx: PublicAccessContext): ReferenceIssue[] {
+  const out: ReferenceIssue[] = [];
+  /** `table.column` → the entry whose holds reads it. */
+  const read = new Map<string, number>();
+  /** Tables read as link rows: never made, changed or removed by a browser. */
+  const links = new Map<string, number>();
+  /** Held-row tables, each with the conditions of every source reading it. */
+  const held = new Map<string, { at: number; where: readonly HoldsCondition[] }[]>();
+  const reads = (table: string, column: string, i: number) => {
+    if (!read.has(`${table}.${column}`)) read.set(`${table}.${column}`, i);
+  };
+  entries.forEach((entry, i) => {
+    const holds = entry.holds;
+    if (holds === undefined) return;
+    const cover = holds.membership?.cover;
+    if (cover !== undefined) {
+      reads(cover.table, cover.plan, i);
+      reads(cover.table, cover.column, i);
+      if (!links.has(cover.table)) links.set(cover.table, i);
+    }
+    for (const source of holds.rows ?? []) {
+      reads(source.table, source.by, i);
+      for (const condition of source.where) reads(source.table, condition.column, i);
+      if (source.match !== undefined) reads(source.table, source.match.column, i);
+      if (source.after !== undefined) reads(source.table, source.after.from, i);
+      held.set(source.table, [...(held.get(source.table) ?? []), { at: i, where: source.where }]);
+      for (const hop of source.match?.through ?? []) {
+        for (const column of [hop.from, hop.to, ...(hop.where ?? []).map((condition) => condition.column)]) reads(hop.table, column, i);
+        if (!links.has(hop.table)) links.set(hop.table, i);
+      }
+    }
+    for (const requirement of holds.requires ?? []) {
+      reads(requirement.table, requirement.column, i);
+      reads(requirement.table, requirement.needs, i);
+      if (!links.has(requirement.table)) links.set(requirement.table, i);
+      const done = requirement.done;
+      for (const column of [done.by, done.column, ...(done.where ?? []).map((condition) => condition.column)]) reads(done.table, column, i);
+      held.set(done.table, [...(held.get(done.table) ?? []), { at: i, where: done.where ?? [] }]);
+    }
+  });
+  if (read.size === 0) return out;
+
+  /** Every column some public entry writes or sets by default, by table, at either level of a create's children. */
+  const written = new Map<string, Set<string>>();
+  const writes = (table: string, columns: readonly string[]) => {
+    const set = written.get(table) ?? new Set<string>();
+    for (const column of columns) set.add(column);
+    written.set(table, set);
+  };
+  type Writer = { writable?: readonly string[] | undefined; defaults?: Readonly<Record<string, unknown>> | undefined; writableValues?: Readonly<Record<string, unknown>> | undefined; children?: Readonly<Record<string, Writer>> | undefined };
+  const walk = (table: string, writer: Writer) => {
+    writes(table, [...(writer.writable ?? []), ...Object.keys(writer.defaults ?? {}), ...Object.keys(writer.writableValues ?? {})]);
+    for (const [child, rule] of Object.entries(writer.children ?? {})) walk(child, rule);
+  };
+  for (const entry of entries) if (entry.methods.some((method) => method !== 'GET')) walk(entry.table, entry as Writer);
+
+  /** A column a browser's create leaves empty: nobody's writable or default, no default of its own, and it may be empty. */
+  const leftEmpty = (table: string, column: string): boolean => {
+    const found = ctx.index.column(table, column) as (ColumnShape & { default?: unknown }) | undefined;
+    return found !== undefined && found.nullable === true && found.default === undefined && !(written.get(table)?.has(column) ?? false);
+  };
+  /** Whether every source reading a held-row table asks for a column a browser's create leaves empty. */
+  const guarded = (table: string): boolean =>
+    (held.get(table) ?? []).every(({ where }) =>
+      where.some((condition) => {
+        if (!leftEmpty(table, condition.column)) return false;
+        if ('empty' in condition) return !condition.empty;
+        if ('notAfter' in condition || 'notBefore' in condition) return condition.orEmpty !== true;
+        // `in` never takes an empty value; a membership key is never empty.
+        return true;
+      }),
+    );
+
+  const told = new Set<string>();
+  const tell = (path: Path, message: string) => {
+    const key = `${path.join('.')}|${message}`;
+    if (told.has(key)) return;
+    told.add(key);
+    out.push({ path, message });
+  };
+  entries.forEach((entry, i) => {
+    const at = (...rest: (string | number)[]) => ['publicAccess', i, ...rest];
+    const creates = entry.methods.includes('POST');
+    const changes = entry.methods.some((method) => method === 'PATCH' || method === 'PUT');
+    const removes = entry.methods.includes('DELETE');
+    // A gated change never writes what decides its holding (Adminium refuses it), so those columns are written only by the create.
+    const fixed = new Set(entry.holds?.changes === true ? heldColumns(entry.holds) : []);
+    const check = (table: string, writer: Writer, path: (string | number)[]) => {
+      const link = links.get(table);
+      if (link !== undefined && (creates || changes || removes)) {
+        tell(at(...path), `"${table}" is a link the holds of publicAccess ${String(link)} reads, so no public entry makes, changes or removes its rows`);
+      }
+      const columns = [...(writer.writable ?? []), ...Object.keys(writer.defaults ?? {}), ...Object.keys(writer.writableValues ?? {})];
+      for (const column of columns) {
+        const reader = read.get(`${table}.${column}`);
+        if (reader === undefined) continue;
+        // A browser's create of a held row that holds nothing until Adminium fills its guard: who and what it names are the person's own.
+        if (creates && (!changes || (path.length === 0 && fixed.has(column))) && held.has(table) && link === undefined && guarded(table)) continue;
+        tell(at(...path), `"${table}.${column}" is read by the holds of publicAccess ${String(reader)}, so no public entry writes it: Adminium, a payment or staff do`);
+      }
+      if (creates && held.has(table) && link === undefined && !guarded(table) && columns.length > 0) {
+        const reader = held.get(table)![0]!.at;
+        tell(at(...path), `"${table}" holds rows the holds of publicAccess ${String(reader)} reads, so a browser makes them only where the source asks for a column such a create leaves empty`);
+      }
+      for (const [child, rule] of Object.entries(writer.children ?? {})) check(child, rule, [...path, 'children', child]);
+    };
+    if (entry.methods.some((method) => method !== 'GET')) check(entry.table, entry as Writer, []);
+  });
+  return out;
+}
+
 export function publicAccessIssues(entries: readonly PublicAccess[], ctx: PublicAccessContext): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const { index } = ctx;
@@ -1626,6 +1822,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   out.push(...appColumnIssues(entries, index));
   out.push(...heldByIssues(entries, index));
   out.push(...shopperListIssues(entries, ctx));
+  out.push(...holdsSourceIssues(entries, ctx));
 
   const doorKeys = ctx.chatReserved === false ? [FORMS_KEY] : DOOR_KEYS;
   if (doorKeys.includes(CHAT_KEY) && ctx.publicKeys?.[CHAT_KEY] !== undefined) {
@@ -1871,7 +2068,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
           message: `"${filter.column}" is filtered and writable; pin the state it changes from (writableWhen) and the values it may take (writableValues)`,
         });
       }
-      if (filter.op === 'today' || filter.op === 'from-today') {
+      if (filter.op === 'today' || filter.op === 'from-today' || filter.op === 'not-after-now' || filter.op === 'not-before-now') {
         const type = column(filter.column)?.type;
         if (type !== undefined && type !== 'date' && type !== 'timestamptz') {
           out.push({ path: at('filters'), message: `"${filter.column}" is not a date or a timestamptz, so "${filter.op}" cannot apply` });
@@ -2064,7 +2261,8 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       else if (found.type !== 'text') out.push({ path: at('files'), message: `"${entry.table}.${ref}" is not a text column holding a file` });
       if (entry.select !== undefined && !entry.select.includes(ref)) out.push({ path: at('files'), message: `"${ref}" is not one of the columns the entry shows` });
     }
-    if ((entry.files !== undefined || entry.documents !== undefined) && entry.claimedBy === undefined && entry.visibleWith === undefined && entry.claim === undefined) {
+    // A gated entry's files are served to the person who holds the row, as its rows are.
+    if ((entry.files !== undefined || entry.documents !== undefined) && entry.claimedBy === undefined && entry.visibleWith === undefined && entry.claim === undefined && (entry.holds === undefined || entry.documents !== undefined)) {
       out.push({ path: at(entry.files !== undefined ? 'files' : 'documents'), message: 'files and documents are a signed-in person\'s own: the entry needs a claim' });
     }
 
@@ -2239,7 +2437,30 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       const missing = (table: string, column: string, path: readonly (string | number)[]) => {
         if (!has(table, column)) out.push({ path: at('holds', ...path), message: `"${table}" has no column "${column}"` });
       };
+      const dated = (table: string, column: string, path: readonly (string | number)[]) => {
+        const found = index.column(table, column);
+        if (found !== undefined && !['date', 'timestamptz', 'timestamp'].includes(found.type)) out.push({ path: at('holds', ...path), message: `"${table}.${column}" is not a date or a time` });
+      };
+      const conditions = (table: string, where: readonly HoldsCondition[] | undefined, path: readonly (string | number)[]) => {
+        (where ?? []).forEach((condition, w) => {
+          missing(table, condition.column, [...path, w, 'column']);
+          const found = index.column(table, condition.column);
+          if ('notAfter' in condition || 'notBefore' in condition) dated(table, condition.column, [...path, w, 'column']);
+          if ('in' in condition && found !== undefined) {
+            for (const value of condition.in) if (!valueFits(found, value)) out.push({ path: at('holds', ...path, w, 'in'), message: `${JSON.stringify(value)} is not a value of "${table}.${condition.column}"` });
+          }
+          if ('member' in condition && ctx.memberTables !== undefined && !ctx.memberTables.has(condition.member.table)) {
+            out.push({ path: at('holds', ...path, w, 'member', 'table'), message: `"${condition.member.table}" is not a member table of the app's memberships` });
+          }
+        });
+      };
       if (entry.claim !== undefined) out.push({ path: at('holds'), message: 'the entry a person signs in through holds nothing of its own: gate the entries they read once signed in' });
+      // The person a source names is the one signed in: its column links to the table they sign in through.
+      const identity = entries.find((other) => (other.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && other.claim !== undefined)?.table;
+      const byPerson = (table: string, by: string, path: readonly (string | number)[]) => {
+        const found = index.column(table, by);
+        if (found !== undefined && identity !== undefined && found.references !== identity) out.push({ path: at('holds', ...path), message: `"${table}.${by}" does not link to "${identity}", the table a person signs in through` });
+      };
       if (holds.membership !== undefined) {
         const { table, cover } = holds.membership;
         if (ctx.memberTables !== undefined && !ctx.memberTables.has(table)) out.push({ path: at('holds', 'membership', 'table'), message: `"${table}" is not a member table of the app's memberships` });
@@ -2249,14 +2470,55 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
           missing(entry.table, cover.row, ['membership', 'cover', 'row']);
         }
       }
-      (holds.rows ?? []).forEach(({ table, by, where, match }, r) => {
+      (holds.rows ?? []).forEach(({ table, by, where, match, after }, r) => {
         missing(table, by, ['rows', r, 'by']);
-        where.forEach((condition, w) => missing(table, condition.column, ['rows', r, 'where', w, 'column']));
+        byPerson(table, by, ['rows', r, 'by']);
+        conditions(table, where, ['rows', r, 'where']);
         if (match !== undefined) {
           missing(table, match.column, ['rows', r, 'match', 'column']);
           missing(entry.table, match.row, ['rows', r, 'match', 'row']);
+          (match.through ?? []).forEach((hop, h) => {
+            missing(hop.table, hop.from, ['rows', r, 'match', 'through', h, 'from']);
+            missing(hop.table, hop.to, ['rows', r, 'match', 'through', h, 'to']);
+            conditions(hop.table, hop.where, ['rows', r, 'match', 'through', h, 'where']);
+          });
+        }
+        if (after !== undefined) {
+          if (match === undefined) out.push({ path: at('holds', 'rows', r, 'after'), message: 'a row opens days after the row that gives it, so the source says what it gives (match)' });
+          missing(table, after.from, ['rows', r, 'after', 'from']);
+          dated(table, after.from, ['rows', r, 'after', 'from']);
+          missing(entry.table, after.days, ['rows', r, 'after', 'days']);
+          const days = index.column(entry.table, after.days);
+          if (days !== undefined && days.type !== 'int') out.push({ path: at('holds', 'rows', r, 'after', 'days'), message: `"${entry.table}.${after.days}" is not a whole number of days (int)` });
         }
       });
+      (holds.requires ?? []).forEach((requirement, q) => {
+        missing(requirement.table, requirement.column, ['requires', q, 'column']);
+        missing(requirement.table, requirement.needs, ['requires', q, 'needs']);
+        missing(entry.table, requirement.row, ['requires', q, 'row']);
+        missing(requirement.done.table, requirement.done.by, ['requires', q, 'done', 'by']);
+        byPerson(requirement.done.table, requirement.done.by, ['requires', q, 'done', 'by']);
+        missing(requirement.done.table, requirement.done.column, ['requires', q, 'done', 'column']);
+        conditions(requirement.done.table, requirement.done.where, ['requires', q, 'done', 'where']);
+      });
+      if (holds.via !== undefined) {
+        const via = holds.via;
+        missing(entry.table, via.column, ['via', 'column']);
+        const found = index.column(entry.table, via.column);
+        if (found !== undefined && found.references !== via.table) out.push({ path: at('holds', 'via', 'column'), message: `"${entry.table}.${via.column}" does not link to "${via.table}"` });
+        const gated = entries.filter((other) => (other.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && other.table === via.table && other.methods.includes('GET') && other.holds !== undefined);
+        if (gated.length !== 1) out.push({ path: at('holds', 'via', 'table'), message: `a row is held through the one entry of the key that reads "${via.table}" with holds, and the key has ${String(gated.length)}` });
+        else if (gated[0]!.holds!.via !== undefined) out.push({ path: at('holds', 'via', 'table'), message: `"${via.table}" is itself held through another row: one step at most` });
+      }
+      if (holds.changes === true) {
+        if (!entry.methods.some((method) => method === 'PATCH' || method === 'PUT' || method === 'DELETE')) out.push({ path: at('holds', 'changes'), message: 'changes gates updates and deletes, and this entry makes none' });
+        // An entry that also makes rows names them in writable; Adminium refuses them on a change.
+        for (const column of heldColumns(holds)) {
+          if ((entry.writable ?? []).includes(column) && !entry.methods.includes('POST') && entry.methods.some((method) => method === 'PATCH' || method === 'PUT')) {
+            out.push({ path: at('holds', 'changes'), message: `"${column}" decides what holds the row, so a change never writes it: leave it out of writable` });
+          }
+        }
+      }
     }
     if (entry.anonymous !== undefined) {
       const caps = entry.anonymous;

@@ -55,6 +55,7 @@ import {
   requiresWhenSchema,
   writableWhenSchema,
 } from './scope.js';
+import { holdsWireSchema } from './holds.js';
 
 /* --------------------------------------------------------------- vocabulary */
 
@@ -115,6 +116,8 @@ const filterSchema = z.union([
    */
   z.object({ column: columnSchema, op: z.literal('today') }).strict(),
   z.object({ column: columnSchema, op: z.literal('from-today'), days: z.number().int().min(1).max(366).optional() }).strict(),
+  // Released rows: a time that has come, or not yet gone; `or_empty` lets an empty one through.
+  z.object({ column: columnSchema, op: z.enum(['not-after-now', 'not-before-now']), or_empty: z.literal(true).optional() }).strict(),
 ]);
 
 const scalarSchema = z.union([z.string().max(256), z.number(), z.boolean()]);
@@ -123,7 +126,8 @@ const scalarSchema = z.union([z.string().max(256), z.number(), z.boolean()]);
 function filterOf(f: z.infer<typeof filterSchema>): Record<string, unknown> {
   if (f.op === 'today') return { column: f.column, op: f.op };
   if (f.op === 'from-today') return f.days === undefined ? { column: f.column, op: f.op } : { column: f.column, op: f.op, days: f.days };
-  return f.value === undefined ? { column: f.column, op: f.op } : { column: f.column, op: f.op, value: f.value };
+  if (f.op === 'not-after-now' || f.op === 'not-before-now') return f.or_empty === undefined ? { column: f.column, op: f.op } : { column: f.column, op: f.op, or_empty: true };
+  return !('value' in f) || f.value === undefined ? { column: f.column, op: f.op } : { column: f.column, op: f.op, value: f.value };
 }
 
 /**
@@ -375,33 +379,7 @@ export const publicEndpointDefinitionSchema = z
     /** Writes open only while the app takes payments online for this table (`on`), or only while it does not (`off`). */
     require_payments: z.enum(['on', 'off']).optional(),
     /** Reads and creates open only to a person who holds a current membership, or one of the rows naming them (`public-api/holds.ts`). */
-    holds: z
-      .object({
-        membership: z
-          .object({
-            table: z.string().min(1).max(200),
-            plans: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
-            cover: z.object({ table: z.string().min(1).max(200), plan: columnSchema, column: columnSchema, row: columnSchema }).strict().optional(),
-          })
-          .strict()
-          .optional(),
-        rows: z
-          .array(
-            z
-              .object({
-                table: z.string().min(1).max(200),
-                by: columnSchema,
-                where: z.array(z.object({ column: columnSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
-                match: z.object({ column: columnSchema, row: columnSchema }).strict().optional(),
-              })
-              .strict(),
-          )
-          .min(1)
-          .max(8)
-          .optional(),
-      })
-      .strict()
-      .optional(),
+    holds: holdsWireSchema.optional(),
     /** On an optional claim: the columns a signed-in create empties (a first visit's own details). */
     on_claim: z.object({ clear: z.array(columnSchema).min(1).max(12) }).strict().optional(),
     /** A signed-in person may hold at most `n` rows whose column is one of `values` (still ahead, with `upcoming`). */
@@ -1707,7 +1685,7 @@ export function endpointIssues(input: unknown, ctx: EndpointCompileContext): Sco
 
   // A calendar filter counts days on a date or a time; `from-now` and a window ask for a time.
   for (const f of def.filters) {
-    if (f.op !== 'today' && f.op !== 'from-today') continue;
+    if (f.op !== 'today' && f.op !== 'from-today' && f.op !== 'not-after-now' && f.op !== 'not-before-now') continue;
     const type = table.columns.get(f.column)?.logicalType;
     if (type !== undefined && !DAY_TYPES.has(type)) {
       push('ENDPOINT_FILTER_NOT_A_DAY', `"${f.column}" is not a date or a time, so "${f.op}" cannot apply`, f.column);

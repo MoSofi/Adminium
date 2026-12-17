@@ -42,6 +42,35 @@ export const FILE_COLUMN_EARLIER_MAX_BYTES = 25 * 1024 * 1024;
 export const SMS_WORDS_FLOOR = '0.3.76';
 
 /**
+ * The first Adminium whose holds gate reads conditions, link paths, drip, requirements, rows held through another,
+ * gated changes and files, whose filters read released rows, and which takes more than 64 public entries (plan 92's
+ * courses). The release round sets the real version here, in this one edit.
+ */
+export const LEARNING_GATES_FLOOR = '0.4.0-rc.16';
+
+/** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
+export const PUBLIC_ENTRIES_EARLIER_MAX = 64;
+
+/** The words of a holds gate past the first one's: what an Adminium before {@link LEARNING_GATES_FLOOR} does not read. */
+function holdsWords(holds: Doc, entry: Doc, at: string, out: ManifestWord[]): void {
+  const grown = (where: unknown): boolean => list(where).some((condition) => isDoc(condition) && condition['in'] === undefined);
+  list(holds['rows']).forEach((source, r) => {
+    if (!isDoc(source)) return;
+    const match = isDoc(source['match']) ? source['match'] : undefined;
+    if (grown(source['where']) || list(source['where']).length > 4 || match?.['through'] !== undefined || source['after'] !== undefined) {
+      out.push({ word: 'publicAccess.holds.conditions', path: `${at}.holds.rows.${String(r)}` });
+    }
+  });
+  if (holds['requires'] !== undefined) out.push({ word: 'publicAccess.holds.requires', path: `${at}.holds.requires` });
+  if (holds['via'] !== undefined) out.push({ word: 'publicAccess.holds.via', path: `${at}.holds.via` });
+  if (holds['changes'] !== undefined) out.push({ word: 'publicAccess.holds.changes', path: `${at}.holds.changes` });
+  // Files on an entry opened by holding, not by a claim.
+  if (entry['files'] !== undefined && entry['claimedBy'] === undefined && entry['visibleWith'] === undefined && entry['claim'] === undefined) {
+    out.push({ word: 'publicAccess.holds.files', path: `${at}.files` });
+  }
+}
+
+/**
  * The first Adminium that holds a public tick for its confirmation mail
  * (`publicAccess[].consent.confirm`). If the release number moves, this line moves.
  */
@@ -508,6 +537,18 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'memberships',
   // A public entry open only to a person who holds a membership, or a row of the app's that names them.
   'publicAccess.holds',
+  // The holds gate grown for courses: conditions past a value among some (empty, a time come or not gone, a current
+  // membership), link tables on the way, drip, requirements beside the sources, a row held through the row it names,
+  // gated changes, and files on a gated entry.
+  'publicAccess.holds.conditions',
+  'publicAccess.holds.requires',
+  'publicAccess.holds.via',
+  'publicAccess.holds.changes',
+  'publicAccess.holds.files',
+  // A filter on a time that has come, or not yet gone (released rows).
+  'publicAccess.filters.released',
+  // More public entries than the 64 an earlier Adminium took.
+  'publicAccess.many',
   // An app role that does the front desk's work on the app's members.
   'roles.membershipsManage',
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
@@ -948,6 +989,13 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   textReplies: SMS_WORDS_FLOOR,
   memberships: MEMBERSHIPS_MIN,
   'publicAccess.holds': MEMBERSHIPS_MIN,
+  'publicAccess.holds.conditions': LEARNING_GATES_FLOOR,
+  'publicAccess.holds.requires': LEARNING_GATES_FLOOR,
+  'publicAccess.holds.via': LEARNING_GATES_FLOOR,
+  'publicAccess.holds.changes': LEARNING_GATES_FLOOR,
+  'publicAccess.holds.files': LEARNING_GATES_FLOOR,
+  'publicAccess.filters.released': LEARNING_GATES_FLOOR,
+  'publicAccess.many': LEARNING_GATES_FLOOR,
   'roles.membershipsManage': MEMBERSHIPS_MIN,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
@@ -1173,6 +1221,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
   }
 
+  if (list(document['publicAccess']).length > PUBLIC_ENTRIES_EARLIER_MAX) out.push({ word: 'publicAccess.many', path: 'publicAccess' });
   // An agreement on a text's length, on an entry or on its child rows (two levels).
   list(document['publicAccess']).forEach((entry, e) => {
     if (isDoc(entry) && entry['pay'] !== undefined) out.push({ word: 'publicAccess.pay', path: `publicAccess.${String(e)}.pay` });
@@ -1182,6 +1231,10 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['textConsent'] !== undefined) out.push({ word: 'publicAccess.textConsent', path: `publicAccess.${String(e)}.textConsent` });
     if (isDoc(entry) && entry['requirePayments'] !== undefined) out.push({ word: 'publicAccess.requirePayments', path: `publicAccess.${String(e)}.requirePayments` });
     if (isDoc(entry) && entry['holds'] !== undefined) out.push({ word: 'publicAccess.holds', path: `publicAccess.${String(e)}.holds` });
+    if (isDoc(entry) && isDoc(entry['holds'])) holdsWords(entry['holds'], entry, `publicAccess.${String(e)}`, out);
+    list(isDoc(entry) ? entry['filters'] : undefined).forEach((filter, f) => {
+      if (isDoc(filter) && (filter['op'] === 'not-after-now' || filter['op'] === 'not-before-now')) out.push({ word: 'publicAccess.filters.released', path: `publicAccess.${String(e)}.filters.${String(f)}` });
+    });
     // A choice in the settings row that must hold one of some values.
     list(isDoc(entry) ? entry['requireSetting'] : undefined).forEach((setting, r) => {
       if (isDoc(setting) && setting['in'] !== undefined) out.push({ word: 'publicAccess.requireSettingIn', path: `publicAccess.${String(e)}.requireSetting.${String(r)}.in` });

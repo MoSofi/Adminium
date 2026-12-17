@@ -26,7 +26,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import { venueClock, wallTimeToInstant } from '../crud/venue-time.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 
-export const RELATIVE_FILTER_OPS = ['today', 'from-today'] as const;
+export const RELATIVE_FILTER_OPS = ['today', 'from-today', 'not-after-now', 'not-before-now'] as const;
 export type RelativeOp = (typeof RELATIVE_FILTER_OPS)[number];
 
 export interface RelativeCondition {
@@ -34,6 +34,8 @@ export interface RelativeCondition {
   op: RelativeOp;
   /** `from-today` only: how many days, today included. */
   days?: number;
+  /** `not-after-now` and `not-before-now` only: an empty value passes too (a lesson with no opening time is open). */
+  orEmpty?: true;
 }
 
 /** A resource's mandatory filter as compiled: fixed conditions, and the ones the calendar decides. */
@@ -67,6 +69,10 @@ export function mandatoryAt(where: ScopeWhere, table: ResolvedTable, timezone: s
   const today = venueClock(now, timezone).day;
   const conditions: RecordFilter[] = where.fixed === null ? [] : [where.fixed];
   for (const condition of where.relative) {
+    if (condition.op === 'not-after-now' || condition.op === 'not-before-now') {
+      conditions.push(momentBound(table, condition.column, condition.op === 'not-after-now' ? 'notAfter' : 'notBefore', 'now', timezone, now, condition.orEmpty === true));
+      continue;
+    }
     const column = table.columns.get(condition.column);
     if (column === undefined || !DAY_TYPES.has(column.logicalType)) {
       conditions.push(nothing(table));
@@ -196,4 +202,46 @@ export function afterNow(table: ResolvedTable, column: string, now: Date = new D
   const found = table.columns.get(column);
   if (found === undefined || (found.logicalType !== 'timestamp' && found.logicalType !== 'timestamptz')) return nothing(table);
   return { column, op: 'gt', value: normalizeWriteValue(found, now.toISOString()) };
+}
+
+/**
+ * A date or a time on one side of now (or of today) on the venue's clock:
+ * `notAfter` keeps what has come (a lesson opened, a release passed),
+ * `notBefore` what has not ended (access until a day). A date column reads
+ * "now" as today. `orEmpty` lets an empty value through as well (no opening
+ * time: open; no end: open-ended). An upper bound carries a floor, as
+ * `beforeToday` does: SQLite ranks a number below any text, so a time kept as
+ * an epoch would otherwise always have "come". A column that is neither a
+ * date nor a time matches nothing.
+ */
+export function momentBound(
+  table: ResolvedTable,
+  column: string,
+  side: 'notAfter' | 'notBefore',
+  when: 'now' | 'today',
+  timezone: string,
+  now: Date = new Date(),
+  orEmpty = false,
+): RecordFilter {
+  const found = table.columns.get(column);
+  if (found === undefined || !DAY_TYPES.has(found.logicalType)) return nothing(table);
+  const today = venueClock(now, timezone).day;
+  let bound: RecordFilter;
+  if (found.logicalType === 'date') {
+    bound = side === 'notAfter' ? { and: [{ column, op: 'gte', value: FIRST_DAY }, { column, op: 'lte', value: today }] } : { column, op: 'gte', value: today };
+  } else {
+    const instant = (day: string): unknown => {
+      const start = wallTimeToInstant(`${day} 00:00`, timezone);
+      return start === null ? null : normalizeWriteValue(found, start.toISOString());
+    };
+    // "Today" for a time: before tomorrow starts (notAfter), from today's start on (notBefore).
+    const at = when === 'now' ? normalizeWriteValue(found, now.toISOString()) : instant(side === 'notAfter' ? plusDays(today, 1) : today);
+    if (at === null) return nothing(table);
+    const floor = normalizeWriteValue(found, `${FIRST_DAY}T00:00:00.000Z`);
+    bound =
+      side === 'notAfter'
+        ? { and: [{ column, op: 'gte', value: floor }, { column, op: when === 'now' ? 'lte' : 'lt', value: at }] }
+        : { column, op: 'gte', value: at };
+  }
+  return orEmpty ? { or: [bound, { column, op: 'is_null' }] } : bound;
 }

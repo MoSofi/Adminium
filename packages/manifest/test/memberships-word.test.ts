@@ -191,7 +191,7 @@ describe('the memberships word', () => {
     expect(found(gated({ membership: { table: 'customers' } }))).toContain('"customers" is not a member table of the app\'s memberships');
     expect(found(gated({ membership: { table: 'memberships', cover: { ...cover, plan: 'nope' } } }))).toContain('"membership_plans" has no column "nope"');
     expect(found(gated({ rows: [source, { table: 'memberships', by: 'who', where: [{ column: 'status', in: ['active'] }] }] }))).toContain('"memberships" has no column "who"');
-    expect(found(gated({}))).toContain('names a membership, rows, or both');
+    expect(found(gated({}))).toContain('names a membership, rows, or a row it is held through');
   });
 
   it('leads a renewal reminder by the admin\'s days, up to 60 days ahead, and gives the front desk its right', () => {

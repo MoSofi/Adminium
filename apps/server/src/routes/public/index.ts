@@ -134,7 +134,7 @@ import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/gu
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
-import { holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
+import { gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { fileIdOf, privateFileHeaders, privateFileParams } from '../../public-api/private-file.js';
@@ -2202,12 +2202,26 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * link is no person. A read sees only the rows their plans cover.
      */
     let holding: HoldsAnswer | null = null;
-    if (resource.holds !== undefined && (action === 'read' || action === 'create' || action === 'batch') && opts.bypassClaimGate !== true) {
+    // With `changes`, an update, a replace and a delete are gated as well: only a held row is changed.
+    const gatedAction = action === 'read' || action === 'create' || action === 'batch' || (resource.holds?.changes === true && (action === 'update' || action === 'replace' || action === 'delete'));
+    if (resource.holds !== undefined && gatedAction && opts.bypassClaimGate !== true) {
       const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
       const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
       const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
       const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
-      holding = await holdingOf(resource.holds, { meta, db: db as never, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now: Date.now() });
+      const zone = ok.key.scope.timezone;
+      const now = Date.now();
+      /*
+       * `via`: the key's gated read of the table the row names (its filters as of now), the one entry of that
+       * table on the key that reads and holds. The install check keeps it to one.
+       */
+      const target = (tableId: string): HoldsTarget | null => {
+        const found = [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read'));
+        if (found.length !== 1) return null;
+        const gated = found[0]!;
+        return { holds: gated.holds!, where: mandatoryAt(gated.where, view.table(tableId), zone, new Date(now)) };
+      };
+      holding = await holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target });
       if (holding.kind === 'none') {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
@@ -2227,7 +2241,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
       // A calendar filter (`today`) is worked out now, on the venue's clock.
-      predicate: combinePredicates(combinePredicates(combinePredicates(combinePredicates(mandatoryAt(resource.where, table, ok.key.scope.timezone), claim.reachable ? claim.predicate : null), unlocked), held), holding?.kind === 'only' && action === 'read' ? holding.filter : null),
+      // A read sees, and a gated change reaches, only the rows the person holds; a create is judged on its values.
+      predicate: combinePredicates(
+        combinePredicates(combinePredicates(combinePredicates(mandatoryAt(resource.where, table, ok.key.scope.timezone), claim.reachable ? claim.predicate : null), unlocked), held),
+        holding?.kind === 'only' && action !== 'create' && action !== 'batch' ? holding.filter : null,
+      ),
     };
   };
 
@@ -4048,6 +4066,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           found.dialect,
         );
         if (values === null) {
+          return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
+        }
+        // A gated change never moves a row out from under what holds it: the columns the gate reads stay as they are.
+        if (found.resource.holds?.changes === true && gatedColumns(found.resource.holds).some((column) => Object.prototype.hasOwnProperty.call(values, column))) {
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
         }
         // A code typed is a guess: a visitor whose guesses are spent is told so before anything is looked up.

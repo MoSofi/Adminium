@@ -42,7 +42,7 @@ import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
-import { CHAT_KEY, FORMS_KEY, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
+import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
@@ -4230,7 +4230,7 @@ const installBlocksShape = {
   navGroups: z.array(navGroupSchema).max(12).optional(),
   /** Keyed by a kebab-case name; a column names one with `options: {list: name}`. */
   optionLists: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/, 'a list name is kebab-case'), optionListSchema).optional(),
-  publicAccess: z.array(publicAccessSchema).max(64).optional(),
+  publicAccess: z.array(publicAccessSchema).max(PUBLIC_ENTRIES_MAX).optional(),
   /** Browser keys besides the app's own `customer` key (see `public-access.ts`). */
   publicKeys: publicKeysSchema.optional(),
   /** The emails: an outbox table and what queues rows in it (see `outbox.ts`). */
