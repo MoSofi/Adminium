@@ -418,7 +418,7 @@ export interface PublicRoutesDeps {
   cardTesting?: Pick<CardTesting, 'countStart' | 'pausedUntil'> | undefined;
   /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
   memberships?:
-    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf'> & {
+    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf' | 'settingOf'> & {
         /** Who hears of a cancel form that matched no membership by itself, and the app's name they know. */
         staff?: { hub?: NotificationPublisher | undefined; appName?: (connectionId: string, appKey: string) => Promise<string> } | undefined;
       })

@@ -104,6 +104,18 @@ describe('the memberships word', () => {
     expect(WORD_FLOORS['memberships.periodPlan']).toBe('0.4.0-rc.14');
   });
 
+  it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
+    const withTrials = (kinds: string[]) => {
+      const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), trials: true } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });
+      columnOf(doc, 'membership_periods', 'kind')['enum'] = kinds;
+      return doc;
+    };
+    expect(issues(withTrials(['period', 'difference', 'fee', 'trial']))).toEqual([]);
+    expect(found(withTrials(['period', 'difference', 'fee']))).toContain('"trial" is not a value of "membership_periods.kind"');
+    expect(installFloorWords(withTrials(['period', 'difference', 'fee', 'trial'])).find((one) => one.word === 'memberships.trialPeriods')).toEqual({ word: 'memberships.trialPeriods', path: 'memberships.0.periods.trials' });
+    expect(WORD_FLOORS['memberships.trialPeriods']).toBe('0.4.0-rc.14');
+  });
+
   it('needs the values the engine writes: the plan periods, the ways, the period kinds', () => {
     const doc = app();
     columnOf(doc, 'membership_plans', 'period')['enum'] = ['month', 'year'];

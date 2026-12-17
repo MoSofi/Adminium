@@ -639,6 +639,11 @@ export interface SubscriptionProvider {
   /** The add-on's key: the same as its payment half's. */
   readonly key: string;
   readonly mode: PaymentMode;
+  /**
+   * `false` for a provider that changes what a member pays from the next period only (PayPal): the engine then never
+   * offers an upgrade at once to its members. Left out, a change at once is taken.
+   */
+  readonly changesAtOnce?: boolean;
   /** Whether the key can do what memberships need; `missing` names each permission in the provider's own words. */
   checkCredentials(): Promise<CredentialCheck | ProviderError>;
   ensureCustomer(input: CustomerInput): Promise<CustomerEnsured | ProviderError>;

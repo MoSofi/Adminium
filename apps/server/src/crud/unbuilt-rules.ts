@@ -529,8 +529,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
-  // The plan a period pays for, written with the period (memberships/mirror.ts periodValues).
+  // The plan a period pays for, written with the period (memberships/mirror.ts periodValues), and a no-card trial's
+  // credits written as a trial period (memberships/signup.ts).
   'memberships.periodPlan',
+  'memberships.trialPeriods',
   // A reminder before a renewal led by the member table's days (outbox/producers.ts), and leads beyond 14 days.
   'outbox.beforeMemberships',
   'outbox.beforeLong',

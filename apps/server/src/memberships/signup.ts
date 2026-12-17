@@ -31,7 +31,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, type Membership, type MembershipSettings, type MembershipWay } from '@adminium/meta';
 
 import type { SettleDeps } from './settle.js';
-import { mirrorMember, mirrorNewMember, mirrorNewPeriod } from './mirror.js';
+import { mirrorMember, mirrorNewMember, mirrorNewPeriod, mirrorPeriodState } from './mirror.js';
 import { amountPlus, quantityTimes, type MembershipPlan } from './plans.js';
 import { memberPageAllowed } from '../payments/subscription-providers.js';
 
@@ -104,6 +104,15 @@ export function wayRefusal(settings: Pick<MembershipSettings, 'enabled' | 'ways'
   return null;
 }
 
+/** A no-card trial's period: written due as every period is, then paid at once, since it costs nothing. */
+async function writeTrialPeriod(deps: SignupDeps, entry: MembershipEntry, membership: Membership, endsAt: number, at: number): Promise<void> {
+  const repo = membershipsRepo(deps.meta);
+  const made = await repo.addPeriod({ membershipId: membership.id, kind: 'trial', attemptId: null, providerRef: null, periodKey: null, amount: '0', currency: membership.currency, startsAt: at, endsAt, state: 'due' }, at);
+  const periodKey = await mirrorNewPeriod(deps, entry, membership, made);
+  await repo.movePeriod(made.id, ['due'], { periodKey, state: 'paid' }, at);
+  await mirrorPeriodState(deps, entry, membership.connectionId, periodKey, 'paid', 'due');
+}
+
 /** Starts a membership, or answers why not. A service that cannot be reached is a refusal: nothing is left half made. */
 export async function startMembership(deps: SignupDeps, input: StartRequest): Promise<StartAnswer> {
   const now = deps.now ?? (() => Date.now());
@@ -172,6 +181,9 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       await repo.noteTrial(input.connectionId, input.appKey, hash, at);
       const trialing = await repo.move(membership.id, membership.version, { status: 'trialing', trialEndsAt }, at);
       if (trialing !== null) await mirrorMember(deps, entry, trialing);
+      // Credits in a no-card trial, where the admin switched them on and the app takes a trial period: one, paid and
+      // worth nothing, over the trial's days, which the app gives credits for as for any period.
+      if (trialing !== null && settings.trialCredits && entry.periods.trials === true && trialEndsAt !== null) await writeTrialPeriod(deps, entry, trialing, trialEndsAt, at);
       return { ok: true, next: 'trialing', membershipId: membership.id };
     }
     if (input.way === 'link') {

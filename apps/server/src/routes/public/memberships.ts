@@ -64,6 +64,8 @@ export interface MembershipsPublicDeps {
   readTable(request: FastifyRequest, ok: Ok, table: string): Promise<{ key: string; row: Row }[] | null>;
   /** The connection's currency, for a plans table that keeps none. */
   currencyOf(connectionId: string): Promise<string | null>;
+  /** A value of the app's settings row: where a business keeps its own currency. */
+  settingOf?(connectionId: string, table: string, column: string): Promise<unknown>;
   /** The person rehearsing their app's checkout on this request: a membership they start is a test one. */
   rehearsing(request: FastifyRequest): Promise<string | null>;
   /** The app's customer address, for the way back from the service's page; null when it has none. */
@@ -148,6 +150,8 @@ export const membershipsAvailableReply = z.object({
     plans: z.array(planLine),
     /** Which ways are open now: `false` for all of them while no live service is on. */
     ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean() }),
+    /** Whether a free trial without a card gives the plan's credits. */
+    trialCredits: z.boolean(),
   }),
 });
 export const membershipStartReply = z.object({
@@ -211,9 +215,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     const rows = await deps.readTable(request, ok, entry.plans.table);
     if (rows === null) return null;
     const named = entry.plans.currency;
-    // A column of the plan's row is read by the plan itself; a setting's column is not read here, and its plans do not read whole.
-    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : null;
-    if ('setting' in named) return [];
+    // A column of the plan's row is read by the plan itself; the business's own currency from its settings row.
+    const held = 'setting' in named ? await deps.settingOf?.(ok.key.connectionId, named.setting.table, named.setting.column) : null;
+    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : 'setting' in named ? (typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null) : null;
+    if ('setting' in named && currency === null) return [];
     const plans: MembershipPlan[] = [];
     for (const { key, row } of rows) {
       const plan = planOf(entry, key, row, currency);
@@ -257,7 +262,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
 
   /** What a person may do with one membership, now. */
-  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean): (typeof ACTIONS)[number][] {
+  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true): (typeof ACTIONS)[number][] {
     const out: (typeof ACTIONS)[number][] = [];
     // A pay-link member's period due (the first, a renewal, a difference): its pay page.
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
@@ -268,7 +273,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
     if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
       out.push('change');
-      if (settings.upgradesAtOnce) out.push('upgrade');
+      // A member whose service changes the price from the next period only is never offered an upgrade at once.
+      if (settings.upgradesAtOnce && atOnce) out.push('upgrade');
     }
     if (membership.way === 'trial' && membership.status === 'trialing' && service && settings.ways.includes('provider')) out.push('join');
     if (membership.status !== 'ended' && at <= membership.createdAt + WITHDRAWAL_DAYS * 86_400_000) out.push('withdraw');
@@ -299,6 +305,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             trialWithCard: open && settings.trialsOn && settings.trialsNeedCard && settings.ways.includes('provider'),
             link: open && settings.ways.includes('link'),
           },
+          trialCredits: settings.trialCredits && found.entry.periods.trials === true,
         },
       });
     },
@@ -410,7 +417,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const shown = held.filter((one) => LIVE_STATUSES.includes(one.status) || (one.endedAt !== null && at - one.endedAt < 90 * 86_400_000));
       const dues = new Set<string>();
       for (const one of shown) if (one.way === 'link' && (await duePeriodOf(one.id)) !== null) dues.add(one.id);
-      const lines = shown.map((one) => ({ one, actions: actionsOf(one, settings, service, at, dues.has(one.id)) }));
+      const atOnce = new Set<string>();
+      for (const one of shown) if (one.way !== 'provider' || one.provider === null || (await changesAtOnce(one.provider, one.mode))) atOnce.add(one.id);
+      const lines = shown.map((one) => ({ one, actions: actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id)) }));
       // The plans, read once, for when a cancel would take effect (a minimum term may hold it).
       const plans = lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
       const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null, addInterval);
@@ -466,6 +475,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
 
   async function planFor(request: FastifyRequest, ok: Ok, entry: MembershipEntry, key: string): Promise<MembershipPlan | null> {
     return (await plansOf(request, ok, entry))?.find((one) => one.key === key) ?? null;
+  }
+
+  /** Whether a member's service changes the price at once; one that cannot be reached is asked again when the member acts. */
+  async function changesAtOnce(provider: string, mode: 'live' | 'test'): Promise<boolean> {
+    const lookup = await deps.service.subscriptionFor(provider, mode);
+    return !lookup.ok || lookup.provider.changesAtOnce !== false;
   }
 
   /** The oldest period of a membership still due, to be paid by its pay link. */

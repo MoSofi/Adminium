@@ -27,7 +27,7 @@ export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 export const MEMBERSHIP_RULES = ['lock', 'grace', 'provider'] as const;
 export type MembershipRule = (typeof MEMBERSHIP_RULES)[number];
 
-export const MEMBERSHIP_PERIOD_KINDS = ['period', 'difference', 'fee'] as const;
+export const MEMBERSHIP_PERIOD_KINDS = ['period', 'difference', 'fee', 'trial'] as const;
 export type MembershipPeriodKind = (typeof MEMBERSHIP_PERIOD_KINDS)[number];
 
 export const MEMBERSHIP_PERIOD_STATES = ['open', 'due', 'paid', 'failed', 'refunded', 'disputed', 'void'] as const;

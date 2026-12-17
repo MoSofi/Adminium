@@ -116,7 +116,7 @@ const longTermView = z.object({ key: z.string(), name: z.string(), months: z.num
 const tablesReply = z.object({
   data: z.object({
     canManage: z.boolean(),
-    tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable(), longTerms: z.array(longTermView) })),
+    tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable(), longTerms: z.array(longTermView), trialCredits: z.boolean() })),
   }),
 });
 
@@ -151,7 +151,7 @@ const memberView = z.object({
 });
 const periodView = z.object({
   id: z.string(),
-  kind: z.enum(['period', 'difference', 'fee']),
+  kind: z.enum(['period', 'difference', 'fee', 'trial']),
   state: z.enum(['open', 'due', 'paid', 'failed', 'refunded', 'disputed', 'void']),
   amount: z.string(),
   currency: z.string(),
@@ -216,8 +216,8 @@ const settingsBody = z
         trialsNeedCard: z.boolean(),
         trialCredits: z.boolean(),
         failedRule: z.enum(['lock', 'grace', 'provider']),
-        graceDays: z.number().int().min(1).max(60).nullable(),
-        linkGraceDays: z.number().int().min(1).max(60).nullable(),
+        graceDays: z.number().int().min(1).max(30).nullable(),
+        linkGraceDays: z.number().int().min(1).max(30).nullable(),
         renewDaysBefore: z.number().int().min(1).max(60).nullable(),
         ways: z.array(z.enum(MEMBERSHIP_WAYS)).min(1).max(3),
       })
@@ -364,6 +364,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           const planRows = entry === null || deps.plansOf === undefined ? [] : await deps.plansOf(connectionId, entry.plans.table).catch(() => []);
           tables.push({
             longTerms: entry === null ? [] : longTermPlans(entry, planRows),
+            // Whether the app gives credits in a no-card trial when the switch is on.
+            trialCredits: entry?.periods.trials === true,
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
             endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
             settings: settingsViewOf(settings),
@@ -390,6 +392,10 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         const live = (await repo.ofTable(settings, { statuses: ['active', 'trialing', 'past_due', 'paused'], limit: 200 })).filter((one) => one.way === 'provider' && !one.cancelAtPeriodEnd);
         const count = live.length;
         if (count > 0) throw new ValidationFailedError(`${count === 1 ? '1 member pays' : `${String(count)} members pay`} through a payment service. End every membership at the end of its period first.`, { reason: 'live-members', count });
+      }
+      // Credits in a no-card trial come as a trial period: an app whose periods take none gives nothing for them.
+      if (change.trialCredits === true && (await entryOf(settings))?.periods.trials !== true) {
+        throw new ValidationFailedError('This app gives no credits during a free trial.', { field: 'trialCredits', reason: 'trial-credits' });
       }
       if (change.failedRule === 'provider' && settings.ways.includes('link') && (change.linkGraceDays ?? settings.linkGraceDays) === null) {
         throw new ValidationFailedError('Pay-link members have no payment service to give up: set their days of grace.', { field: 'linkGraceDays', reason: 'link-grace' });

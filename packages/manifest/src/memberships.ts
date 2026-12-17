@@ -35,7 +35,7 @@ export const MEMBER_STATUSES = ['pending', 'trialing', 'active', 'pastDue', 'lap
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 /** What a period row is, as the engine writes its kind column. */
-export const MEMBER_PERIOD_KINDS = ['period', 'difference', 'fee'] as const;
+export const MEMBER_PERIOD_KINDS = ['period', 'difference', 'fee', 'trial'] as const;
 
 /** Where a period stands, in the engine's words; each maps to a value of the app's state column. */
 export const MEMBER_PERIOD_STATES = ['due', 'paid', 'refunded', 'disputed', 'void'] as const;
@@ -94,6 +94,11 @@ export const membershipPeriodsSchema = z
     /** The plan a period is paid for, written by the engine: a renewal into a booked plan is the new plan's, before the member's own plan moves. */
     plan: refSchema.optional(),
     kind: refSchema,
+    /**
+     * The kind column also takes `trial`: a no-card trial that gives credits (the admin's switch) is written as a
+     * period of that kind, paid and worth nothing, over the trial's days, so the app gives its credits as for any period.
+     */
+    trials: z.literal(true).optional(),
     start: refSchema,
     end: refSchema,
     amount: refSchema,
@@ -293,6 +298,7 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
       ['period', 'period'],
       ['difference', 'difference'],
       ...(plans.joiningFee === null || plans.joiningFee === undefined ? [] : ([['fee', 'fee']] as [string, string][])),
+      ...(periods.trials === true ? ([['trial', 'trial']] as [string, string][]) : []),
     ];
     values(periods.table, periods.kind, kinds, 'periods', 'kind');
     column(periods.table, periods.start, 'day', 'periods', 'start');

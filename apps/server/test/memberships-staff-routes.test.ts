@@ -238,6 +238,14 @@ describe('membership staff routes', () => {
     expect(on.statusCode).toBe(200);
     expect(on.json().data).toMatchObject({ enabled: true, failedRule: 'grace', graceDays: 3 });
     expect((await patch(owner, { upgradesAtOnce: true })).statusCode).toBe(422);
+    const current = (await membershipsRepo(meta).settingsFor(NAME))!;
+    const again = (change: Record<string, unknown>) => app.inject({ method: 'PATCH', url: '/api/v1/payments/memberships/settings', headers: as(owner), payload: { id: current.id, version: current.version, change } });
+    // A grace is at most 30 days; credits in a free trial only where the app takes a trial period.
+    expect((await again({ graceDays: 31 })).statusCode).toBe(400);
+    const credits = await again({ trialCredits: true });
+    expect([credits.statusCode, credits.json().error?.details]).toEqual([422, { field: 'trialCredits', reason: 'trial-credits' }]);
+    const tables = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(owner) });
+    expect(tables.json().data.tables[0].trialCredits).toBe(false);
     expect(PERMISSIONS.paymentsManage).toBe('system:payments:manage');
   });
 });

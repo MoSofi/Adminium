@@ -207,6 +207,7 @@ export async function previewUpgrade(
   const now = (deps.now ?? Date.now)();
   const then = quantityTimes(input.plan.amount, membership.quantity);
   const lookup = await lookupOf(deps, membership);
+  if (lookup !== null && lookup.provider.changesAtOnce === false) return { ok: false, code: 'NOT_AN_UPGRADE', message: 'This change takes effect at your next renewal.' };
   if (lookup !== null) {
     const priceRef = await input.priceRefOf(input.plan);
     if (priceRef === null) return SERVICE_AWAY_NOW;
@@ -297,8 +298,9 @@ export function withdrawalRefund(period: { amount: string; startsAt: number; end
 
 /**
  * Withdrawal within the legal period: ended now at the service and here,
- * and the paid period's charge given back (all of it, or the unused part
- * when the member asked to start at once) through the refund flow.
+ * and each paid period's charge, an upgrade's difference included, given
+ * back (all of it, or the unused part when the member asked to start at
+ * once) through the refund flow.
  */
 export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, amount: string, key: string) => Promise<boolean> }, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
@@ -311,7 +313,8 @@ export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, 
     if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   }
   for (const period of await repo.periodsOf(membership.id)) {
-    if (period.attemptId === null || period.state !== 'paid' || period.kind === 'difference') continue;
+    // An upgrade's difference is part of what the member paid for the contract: given back as its period is.
+    if (period.attemptId === null || period.state !== 'paid' || period.kind === 'trial') continue;
     const amount = period.kind === 'fee' ? period.amount : withdrawalRefund(period, membership.earlyStart, now);
     if (/^0+(\.0+)?$/.test(amount)) continue;
     await deps.refund(period.attemptId, amount, `mbw:${period.id}`.padEnd(20, 'x'));

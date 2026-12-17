@@ -5790,6 +5790,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
+          settingOf: async (connectionId, table, column) => (await paymentSources.setting?.(connectionId, table, column)) ?? null,
           // A cancel form that matched no membership by itself: the payment managers look it up.
           staff: { hub: membershipWatchDeps.hub, appName: membershipWatchDeps.appName },
         },

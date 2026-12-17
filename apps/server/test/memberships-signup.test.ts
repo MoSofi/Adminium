@@ -106,6 +106,8 @@ for (const engine of META_ENGINES) {
     let offHost = false;
     // The demo answers in test mode only; a test of live sign-ups lets it stand in for a live service, its answers said to be live.
     let liveToo = false;
+    // A service that changes the price from the next period only, as PayPal does.
+    let nextOnly = false;
     const demoAsLive = () => {
       const demo = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
       return {
@@ -125,7 +127,7 @@ for (const engine of META_ENGINES) {
         ? offHost
           ? // An add-on whose pages are on hosts it never declared.
             { ok: true, key: 'payments-elsewhere', mode, provider: createDemoSubscriptionProvider({ http: backend.http, credentials, mode }), redirectHosts: ['checkout.stripe.com'] }
-          : { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : asked(createDemoSubscriptionProvider({ http: backend.http, credentials, mode })), redirectHosts: [] }
+          : { ok: true, key, mode, provider: mode === 'live' ? demoAsLive() : nextOnly ? { ...asked(createDemoSubscriptionProvider({ http: backend.http, credentials, mode })), changesAtOnce: false } : asked(createDemoSubscriptionProvider({ http: backend.http, credentials, mode })), redirectHosts: [] }
         : { ok: false, code: 'NOT_INSTALLED', message: 'no' };
     const deps = (): SignupDeps => ({ meta, sources: app.sources as never, writes: app.writes as never, subscriptionFor, enqueue: async () => undefined, now: () => clock, secret: TEST_SECRET });
     const repo = () => membershipsRepo(meta);
@@ -167,6 +169,7 @@ for (const engine of META_ENGINES) {
       clock = T0;
       away = false;
       liveToo = false;
+      nextOnly = false;
       backend = createDemoSubscriptionBackend({ now: () => clock });
       app = appTables();
       connectionId = (await connectionsRepo(meta, dsnCryptoFromSecret(TEST_SECRET)).create({ name: 'Studio', engine: 'sqlite', introspectDsn: 'sqlite::memory:' })).id;
@@ -244,6 +247,19 @@ for (const engine of META_ENGINES) {
       // The same mailbox, written otherwise, on another customer row: no second trial.
       expect(normalisedAddress('miaberg@googlemail.com')).toBe(normalisedAddress('Mia.Berg+studio@gmail.com'));
       expect(await startMembership(deps(), request({ way: 'trial', plan: trial, customerKey: '2', email: 'miaberg@googlemail.com' }))).toMatchObject({ ok: false, code: 'TRIAL_USED' });
+      // No credits in a no-card trial unless the admin switched them on: no period at all.
+      expect(await repo().periodsOf(started.membershipId)).toEqual([]);
+    });
+
+    it("gives a no-card trial's credits as a trial period, paid and worth nothing, where the app takes one", async () => {
+      await set({ trialsOn: true, trialsNeedCard: false, trialCredits: true });
+      const trials = membershipEntrySchema.parse(entry({ periods: { ...(entry()['periods'] as object), trials: true } }));
+      const started = await startMembership(deps(), request({ way: 'trial', plan: plan({ trialDays: 14 }), service: null, entry: trials }));
+      if (!started.ok) throw new Error(JSON.stringify(started));
+      expect((await repo().periodsOf(started.membershipId)).map((one) => [one.kind, one.state, one.amount, one.startsAt, one.endsAt])).toEqual([['trial', 'paid', '0', clock, clock + 14 * DAY_MS]]);
+      expect(app.rows.get('membership_periods')!.map((row) => [row[trials.periods.kind], row[trials.periods.state.column]])).toEqual([['trial', trials.periods.state.paid]]);
+      // The trial's period is no paid time: the member is still in their trial.
+      expect(await repo().get(started.membershipId)).toMatchObject({ status: 'trialing', paidThrough: null });
     });
 
     it('makes a pay-link membership its first period, due', async () => {
@@ -330,6 +346,9 @@ for (const engine of META_ENGINES) {
       expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
       away = false;
       expect(await repo().get(member.id)).toMatchObject({ planKey: '7', nextPlanKey: null, version: member.version });
+      // A service that changes the price from the next period only is never asked for an upgrade at once.
+      nextOnly = true;
+      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
     });
 
     it('never sends a member to a page on a host the provider did not declare', async () => {
@@ -375,6 +394,13 @@ for (const engine of META_ENGINES) {
       expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
       const [period] = await repo().periodsOf(member.id);
       expect(asked).toEqual([[period!.attemptId!, '30.00']]);
+      // An upgrade's difference paid within the period is given back with it.
+      const again = await paid();
+      const difference = await repo().addPeriod({ membershipId: again.id, kind: 'difference', attemptId: (await repo().periodsOf(again.id))[0]!.attemptId, providerRef: null, periodKey: null, amount: '7.50', currency: 'EUR', startsAt: clock, endsAt: clock + 10 * DAY_MS, state: 'paid' }, clock);
+      asked.length = 0;
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(again.id))!)).toEqual({ ok: true });
+      expect(asked).toContainEqual([difference.attemptId!, '7.50']);
+      expect(asked).toHaveLength(2);
       expect(await repo().get(member.id)).toMatchObject({ status: 'ended', live: false });
       expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'ended' });
       // An early start gives back the unused part, by the day.
