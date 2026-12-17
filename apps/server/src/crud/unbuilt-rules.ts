@@ -530,8 +530,19 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.requirePayments',
   // A public entry open only to a person who holds a membership, or a row of the app's that names them.
   'publicAccess.holds',
+  // The holds gate's conditions, link paths, drip, requirements, rows held through another, gated changes and files
+  // (public-api/holds.ts), released-row filters (relative-filters.ts momentBound) and the wider entry cap.
+  'publicAccess.holds.conditions',
+  'publicAccess.holds.requires',
+  'publicAccess.holds.via',
+  'publicAccess.holds.changes',
+  'publicAccess.holds.files',
+  'publicAccess.filters.released',
+  'publicAccess.many',
   // The front desk's right on an app's members (rbac/permissions.ts appMembershipsPermission), read by the staff routes.
   'roles.membershipsManage',
+  // Who may enrol outside the public door (rbac/permissions.ts appHoldsEnrolPermission), read by the source door (crud/holds-source-door.ts).
+  'roles.holdsEnrol',
   // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',

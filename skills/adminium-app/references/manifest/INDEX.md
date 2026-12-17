@@ -64,8 +64,8 @@
 | `references/manifest/whose-a-row-is.md` | Whose a row is | 7636 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7680 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 1960 |
-| `references/manifest/roles.md` | Roles | 7431 |
-| `references/manifest/roles-2.md` | Roles (part 2) | 4584 |
+| `references/manifest/roles.md` | Roles | 7662 |
+| `references/manifest/roles-2.md` | Roles (part 2) | 4795 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 3087 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5863 |

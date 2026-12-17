@@ -329,6 +329,9 @@ PUBLIC_NOT_HOLDING`: show them the plans that do. The entry needs a signed-in pe
 link never counts. `holds` reads Adminium's record, never your mirror, and goes on answering while
 the business has payments switched off, so paying members are never locked out by it.
 
+A course gated by enrolments, credits, programmes and classes, with drip, prerequisites and
+completion, is in [Courses held by enrolments, credits and classes](/guides/apps/course-gates/).
+
 Bookings books a members-only service through its own entry, `DOOR_MEMBER`, with no money taken
 online: what a member owes past their credits is paid at the studio.
 

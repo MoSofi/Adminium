@@ -250,6 +250,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give('memberships:@:manage');
         continue;
       }
+      // And who may enrol outside the public door.
+      if (row.resourceRef.startsWith('holds-enrol/')) {
+        give('holds:@:enrol');
+        continue;
+      }
       // And what they may do with the app's own text conversations.
       const texts = /^texts-(read|reply)\//.exec(row.resourceRef);
       if (texts !== null) {

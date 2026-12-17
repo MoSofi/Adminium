@@ -29,7 +29,7 @@ import { z } from 'zod';
 import type { CodeUnlock } from '../crud/code-lookup.js';
 import { FILTER_OPS, type RecordFilter } from '../crud/filters.js';
 import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
-import type { HoldsSpec } from './holds.js';
+import { holdsWireSchema, type HoldsSpec } from './holds.js';
 import {
   RELATIVE_FILTER_OPS,
   TIME_WINDOW_MAX_MINUTES,
@@ -135,6 +135,8 @@ const mandatoryConditionSchema = z.object({
   value: z.unknown().optional(),
   /** `from-today` only: how many days, today included. */
   days: z.number().int().min(1).max(366).optional(),
+  /** `not-after-now` and `not-before-now` only: an empty value passes too. */
+  or_empty: z.literal(true).optional(),
 });
 
 const scalarSchema = z.union([z.string().max(256), z.number(), z.boolean()]);
@@ -454,33 +456,7 @@ const resourceSchema = z
     /** Writes open only while the app takes payments online for this table (`on`), or only while it does not (`off`). */
     requirePayments: z.enum(['on', 'off']).optional(),
     /** Reads and creates open only to a person who holds a current membership, or one of the rows naming them (`holds.ts`). */
-    holds: z
-      .object({
-        membership: z
-          .object({
-            table: z.string().min(1).max(200),
-            plans: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
-            cover: z.object({ table: z.string().min(1).max(200), plan: columnSchema, column: columnSchema, row: columnSchema }).strict().optional(),
-          })
-          .strict()
-          .optional(),
-        rows: z
-          .array(
-            z
-              .object({
-                table: z.string().min(1).max(200),
-                by: columnSchema,
-                where: z.array(z.object({ column: columnSchema, in: z.array(scalarSchema).min(1).max(8) }).strict()).min(1).max(4),
-                match: z.object({ column: columnSchema, row: columnSchema }).strict().optional(),
-              })
-              .strict(),
-          )
-          .min(1)
-          .max(8)
-          .optional(),
-      })
-      .strict()
-      .optional(),
+    holds: holdsWireSchema.optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
     requireSetting: z
       .array(z.object({ table: z.string().min(1).max(200), column: columnSchema, when: z.literal('anonymous').optional(), in: z.array(z.string().min(1).max(64)).min(1).max(8).optional() }).strict())
@@ -1118,8 +1094,9 @@ export function compileScope(
     for (const c of r.uploads ?? []) {
       if (!r.writable.includes(c)) issues.push({ code: 'SCOPE_UPLOADS_NOT_WRITABLE', message: `"${c}" is filled by naming an upload, so it is writable`, ref: r.ref, column: c });
     }
-    if ((r.files ?? []).length > 0 && ((r.claim === undefined && r.visibleWith === undefined) || r.claim?.optional === true)) {
-      issues.push({ code: 'SCOPE_FILES_UNCLAIMED', message: `ref "${r.ref}" offers files, which are a signed-in person's own: it needs a claim or a parent`, ref: r.ref });
+    // A gated entry's files go to the person who holds the row, as the row does.
+    if ((r.files ?? []).length > 0 && ((r.claim === undefined && r.visibleWith === undefined && r.holds === undefined) || r.claim?.optional === true)) {
+      issues.push({ code: 'SCOPE_FILES_UNCLAIMED', message: `ref "${r.ref}" offers files, which are a signed-in person's own: it needs a claim, a parent or a holding`, ref: r.ref });
     }
     issues.push(...unlockShapeIssues(r));
     for (const c of r.requires ?? []) {
@@ -1630,7 +1607,7 @@ export function compileScope(
       where: {
         fixed: toRecordFilter(r.where.filter((c) => !isRelativeOp(c.op))),
         relative: r.where.flatMap((c): RelativeCondition[] =>
-          isRelativeOp(c.op) ? [{ column: c.column, op: c.op, ...(c.days === undefined ? {} : { days: c.days }) }] : [],
+          isRelativeOp(c.op) ? [{ column: c.column, op: c.op, ...(c.days === undefined ? {} : { days: c.days }), ...(c.or_empty === true ? { orEmpty: true as const } : {}) }] : [],
         ),
       },
       writableValues: { ...(r.writableValues ?? {}) },

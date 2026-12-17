@@ -2,6 +2,9 @@
 
 # Manifest spec: Roles
 
+`limits` narrows the role's `update` on a table to some columns and, for some of those, to some
+values. The names are the ones [public access](https://docs.adminium.dev/reference/manifest/#public-access) uses:
+
 ```json
 {
   "key": "clinician",

@@ -433,6 +433,8 @@ import { addOnRoutes } from './routes/add-ons/index.js';
 import { readReachedRow } from './crud/row-reached.js';
 import { factsViewFor } from './routes/pages/column-facts.js';
 import { fetchByPk, parseRecordId, pkLabel } from './crud/records.js';
+import { tellSettledMoves } from './crud/settled-told.js';
+import { createHoldsSourceDoor } from './crud/holds-source-door.js';
 import { rowLimitContextOf } from './crud/row-limit-context.js';
 import { fetchVisible } from './crud/row-limit.js';
 import { rowKeyOf } from './payments/payables.js';
@@ -1757,6 +1759,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           { meta },
         ),
       ),
+    // A figure an app announces, moved by a save of rows under it (a course's completion as its lessons are done):
+    // a change of that row, said to be nobody's, once the save has committed — as a posting's moved figures are (`ledgers/announce.ts`).
+    settled: ({ connectionId, moves, context }) => tellSettledMoves(app, { manager, connectionId, moves, context }),
+    // A row a course's gate is held by: made, and its read columns moved, by a person only with the enrol right (`crud/holds-source-door.ts`).
+    holdsSourceDoor: createHoldsSourceDoor({ meta, manifests: appManifests }),
     // A running number counts in the meta store; a venue's clock is its connection's.
     ...writeStores(meta),
     // A consent column changed by a write, or a public tick, told to the consent log in the same write (made below, with the log).

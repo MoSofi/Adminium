@@ -226,43 +226,53 @@ function decidedStamps(rules: TableRules, undo: ReturnType<typeof undoMoveOf>, c
   return kept.filter((stamp) => stamp.column !== context.optOut?.column && !afterFormulas(rules, stamp));
 }
 
-/** The columns a working-day stamp reads (its `from`, its `days`) or watches (its triggers). */
-function workingDayColumns(stamp: ColumnStamp): string[] {
-  const rule = (stamp.set as { addWorkingDays: { from: string; days: string | number } }).addWorkingDays;
+/** The columns a stamp watches (its triggers), and a working-day stamp reads besides (its `from`, its `days`). */
+function stampColumns(stamp: ColumnStamp): string[] {
   const watched = triggersOf(stamp).flatMap((trigger) => (trigger === 'create' ? [] : 'columns' in trigger ? trigger.columns : [trigger.column]));
+  if (!isWorkingDays(stamp)) return watched;
+  const rule = (stamp.set as { addWorkingDays: { from: string; days: string | number } }).addWorkingDays;
   return [...(rule.from === 'now' ? [] : [rule.from]), ...(typeof rule.days === 'string' ? [rule.days] : []), ...watched];
 }
 
-/**
- * Whether a working-day stamp waits for the row's formulas: one that counts
- * its days (or from a moment) a formula works out, or fires when one changes
- * — a print job's ready-by, in its standard or express days plus a day for
- * each change asked. The formulas are worked out after DECIDE (and after the
- * hooks), so such a stamp is worked out once they are
- * (`workingDaysAfterFormulas`): decided before them, it would count from no
- * days at all on a create, and from the stored days on a change.
- */
-export function afterFormulas(rules: TableRules, stamp: ColumnStamp): boolean {
-  if (!isWorkingDays(stamp) || (rules.formulas?.length ?? 0) === 0) return false;
-  const formulas = new Set(rules.formulas!.map((formula) => formula.column));
-  return workingDayColumns(stamp).some((column) => formulas.has(column));
+/** The stamps of `stamps` that fire, worked out as DECIDE works them out: moments, then the rest, then working days. */
+async function fireStamps(stamps: readonly ColumnStamp[], action: WriteAction, values: Row, before: Row | null, context: DecideContext): Promise<Row> {
+  const worked = await momentStamps(stamps, action, values, before, context);
+  return workingDayStamps(stamps, action, stampRow(stamps.filter((stamp) => !isWorkingDays(stamp)), action, values, before, context, worked), before, context);
 }
 
-/** Whether any of a table's working-day stamps waits for its formulas: nothing else need be done after them. */
+/**
+ * Whether a stamp waits for the row's formulas: one that fires when a formula
+ * changes (a lesson's `completed_at` when its `reached` turns 1: time on it
+ * past a share of its length), or a working-day stamp that counts its days
+ * (or from a moment) a formula works out — a print job's ready-by, in its
+ * standard or express days plus a day for each change asked. The formulas are
+ * worked out after DECIDE (and after the hooks), so such a stamp is worked
+ * out once they are (`stampsAfterFormulas`): decided before them, it would
+ * never see the formula move, and would count from no days at all on a
+ * create, and from the stored days on a change.
+ */
+export function afterFormulas(rules: TableRules, stamp: ColumnStamp): boolean {
+  if ((rules.formulas?.length ?? 0) === 0) return false;
+  const formulas = new Set(rules.formulas!.map((formula) => formula.column));
+  return stampColumns(stamp).some((column) => formulas.has(column));
+}
+
+/** Whether any of a table's stamps waits for its formulas: nothing else need be done after them. */
 export function hasStampsAfterFormulas(rules: TableRules | null): boolean {
   return rules !== null && (rules.stamps ?? []).some((stamp) => afterFormulas(rules, stamp));
 }
 
 /**
- * WORKING DAYS, AFTER THE FORMULAS: the working-day stamps that wait for the
- * row's formulas (`afterFormulas`), worked out on the row as the formulas
- * leave it — so a create counts the days its formulas work out, and a change
- * that moves them (a change asked adds a day) counts again. The same writes
+ * STAMPS, AFTER THE FORMULAS: the stamps that wait for the row's formulas
+ * (`afterFormulas`), worked out on the row as the formulas leave it — so a
+ * formula turning a value fires its stamp, a create counts the days its
+ * formulas work out, and a change that moves them (a change asked adds a
+ * day) counts again. The same writes
  * as DECIDE: none for an import of history or an undo, nothing for an update
  * whose stored row is gone; a file a person brings in fills only what its
  * line leaves out. The same object when nothing fires.
  */
-export async function workingDaysAfterFormulas(rules: TableRules | null, action: WriteAction, values: Row, before: Row | null, context: DecideContext): Promise<Row> {
+export async function stampsAfterFormulas(rules: TableRules | null, action: WriteAction, values: Row, before: Row | null, context: DecideContext): Promise<Row> {
   if (rules === null || action === 'delete' || !hasStampsAfterFormulas(rules)) return values;
   const leftOut = context.origin === 'import' && context.stamps === 'left-out';
   if (HISTORY.has(context.origin) && !leftOut) return values;
@@ -270,25 +280,26 @@ export async function workingDaysAfterFormulas(rules: TableRules | null, action:
   const undo = action === 'update' && !leftOut ? undoMoveOf(rules.states, before, values) : null;
   const kept = undo === null ? (rules.stamps ?? []) : (rules.stamps ?? []).filter((stamp) => !keptByUndo(stamp, rules.states!.column, undo));
   const stamps = kept.filter((stamp) => afterFormulas(rules, stamp) && stamp.column !== context.optOut?.column && (!leftOut || empty(values[stamp.column])));
-  return stamps.length === 0 ? values : workingDayStamps(stamps, action, values, before, context);
+  return stamps.length === 0 ? values : fireStamps(stamps, action, values, before, context);
 }
 
 /**
- * WORKING DAYS, AFTER A SETTLE: a row's totals added up again by a write to
- * its child rows (a proof asked to change, a proof approved) move its
- * formulas, and a working-day stamp that reads or watches one of them is
- * worked out again, from the row as it was and as the settle left it. Only
- * the stamps that read or watch a column the settle moved; the columns it
- * writes, or none. Nothing for a write of history or an undo.
+ * STAMPS, AFTER A SETTLE: a row's totals added up again by a write to its
+ * child rows (a proof asked to change, a lesson completed) move its formulas,
+ * and a stamp that watches one of them (an enrolment's `completed_at` when
+ * its `complete` turns 1), or a working-day stamp that reads one, is worked
+ * out again, from the row as it was and as the settle left it. Only the
+ * stamps that read or watch a column the settle moved; the columns it writes,
+ * or none. Nothing for a write of history or an undo.
  */
-export async function workingDaysAfterSettle(rules: TableRules | null, before: Row, after: Row, context: DecideContext): Promise<Row> {
+export async function stampsAfterSettle(rules: TableRules | null, before: Row, after: Row, context: DecideContext): Promise<Row> {
   if (rules === null || HISTORY.has(context.origin)) return {};
   const moved: Row = {};
   for (const [column, value] of Object.entries(after)) if (!sameValue(before[column], value)) moved[column] = value;
   if (Object.keys(moved).length === 0) return {};
-  const stamps = (rules.stamps ?? []).filter((stamp) => isWorkingDays(stamp) && workingDayColumns(stamp).some((column) => has(moved, column)));
+  const stamps = (rules.stamps ?? []).filter((stamp) => stamp.column !== context.optOut?.column && stampColumns(stamp).some((column) => has(moved, column)));
   if (stamps.length === 0) return {};
-  const stamped = await workingDayStamps(stamps, 'update', moved, before, context);
+  const stamped = await fireStamps(stamps, 'update', moved, before, context);
   const out: Row = {};
   for (const stamp of stamps) if (has(stamped, stamp.column) && !sameValue(before[stamp.column], stamped[stamp.column])) out[stamp.column] = stamped[stamp.column];
   return out;

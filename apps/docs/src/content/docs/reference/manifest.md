@@ -3636,6 +3636,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `page:@<add-on page or panel id>:view` | See a page or a record panel of an add-on the app requires or suggests (`page:@customiser-line:view`). The id starts with the add-on's key. `view` only. Needs Adminium 0.3.44. A page of an add-on made only for certain apps (one whose `attaches` does not name the dashboard) is on the dashboard while one of those apps has it connected and switched on, at `/add-ons/<add-on key>/<page ref>`, from 0.3.47. A screens-only role that holds the grant fetches the files shipped beside that page (`/api/v1/add-ons/<add-on key>/pages/<page ref>/files/…`, a starter font its panel draws with), not the page itself. |
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
 | `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Studio → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
+| `holds:@:enrol` | Make the rows a public entry's [`holds`](/guides/apps/course-gates/#enrolling-the-source-door) reads (an enrolment, a credit, an accepted application, a class place), and move the columns it reads, from the dashboard, a bulk edit, an undo or an import. Without it such a write answers `403`. Only an app's role, and only in an app with an entry that holds by `rows`. Needs Adminium 0.4.0-rc.16. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
@@ -5174,7 +5175,7 @@ they see each service with no price, no currency and in no price order.
 `publicAccess` says what the app's public screens may do. Each entry becomes an endpoint of the
 [public API](/guides/public-api/endpoints-and-keys/) on the real table, served through one of the
 app's browser keys and marked as the app's: switching the app off stops it and uninstalling
-removes it. Up to 64 entries.
+removes it. Up to 128 entries (64 before Adminium 0.4.0-rc.16).
 
 An entry is served through the app's `customer` key unless it names another in `key`. The install
 creates one key for `customer` and one for each name in [`publicKeys`](#publickeys). A key the
@@ -5333,8 +5334,10 @@ A filter limits every read and every write of the entry.
 | `{ "column", "op", "value" }` | `op` is `eq`, `neq`, `in`, `gte` or `lte`. |
 | `{ "column", "op": "today" }` | Rows whose date or time falls on today. |
 | `{ "column", "op": "from-today", "days"? }` | Rows from today onwards; `days` (1–366) limits how far, today included. |
+| `{ "column", "op": "not-after-now", "orEmpty"? }` | Rows whose date or time has come; with `orEmpty: true`, empty ones too (a lesson released at its time, or with its course). From Adminium 0.4.0-rc.16. |
+| `{ "column", "op": "not-before-now", "orEmpty"? }` | Rows whose date or time is still ahead. From Adminium 0.4.0-rc.16. |
 
-`today` and `from-today` need a `date` or `timestamptz` column, and are worked out on every
+`today`, `from-today`, `not-after-now` and `not-before-now` need a `date` or `timestamptz` column, and are worked out on every
 request in the venue's time zone. A filtered column can be `writable` only when both
 `writableWhen` and `writableValues` pin it; otherwise a write could move the row out of the
 endpoint half-way.
@@ -7365,7 +7368,9 @@ Three rules of the add-on's own tables are for ledgers:
 - [`capUnless`](#column-rules) on a capped total.
 - `"announce": true` on a formula column (up to four a table): when a posting's settle changes it
   (an item that turns low), the change is told to automations, emails and open screens as a
-  change of that row — though no one saved the row.
+  change of that row — though no one saved the row. From Adminium 0.4.0-rc.16 an app's own totals
+  are told the same way when a save of rows under it moves the figure (a course turning complete,
+  see [Courses held by enrolments](/guides/apps/course-gates/#completion-worked-out-on-the-server)).
 - `"planned": true` on a [state move](#states): only a row the add-on's own code writes makes it.
   It is not offered to any person, effect or timed move. A row that code **adds** may start in the
   state such a move reaches from the first state, where that move asks nothing (`requires`): adding

@@ -102,7 +102,7 @@ import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
 import { bookingColumn, bookingCounts, bookingDay, bookingLockName, bookingNeed, bookingRefusal, checkBooking, touchesBooking, withBookingLock } from './booking-guard.js';
 import { raisedRevision } from './booking-revision.js';
-import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, workingDaysAfterFormulas, workingDaysAfterSettle, type DecideContext } from './decide.js';
+import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
@@ -147,6 +147,7 @@ import { refuseDeskWrite } from '../desk/gate.js';
 import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
+import type { HoldsSourceDoor } from './holds-source-door.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
@@ -1937,7 +1938,37 @@ const PAID_LABEL_ORIGINS: ReadonlySet<WriteOrigin> = new Set<WriteOrigin>(['dash
 /** What a create in a table kept to one row is told ({@link WriteServiceOptions.oneRow}); the dashboard says it in the reader's language. */
 export const ONE_ROW_REFUSAL = "This table holds the app's settings: it has one row. Edit that row.";
 
+/** A figure a write's settle moved on another row (`rules.announce`): told after the commit, as a change nobody made by hand. */
+export interface SettledMove {
+  table: ResolvedTable;
+  pk: Row;
+  /** The announced columns as they stood before the settle. */
+  was: Row;
+  changed: string[];
+}
+
+/** The figures each write's settles moved, until it commits and they are told (a write that fails tells nothing). */
+const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
+const settledBy = (context: WriteContext): SettledMove[] => {
+  let moves = SETTLED.get(context);
+  if (moves === undefined) {
+    moves = [];
+    SETTLED.set(context, moves);
+  }
+  return moves;
+};
+
 export interface WriteServiceOptions {
+  /**
+   * Told once a write has committed: the rows whose announced figures its settles moved (an enrolment whose lessons
+   * are all complete), each once, as a change nobody made by hand (`cause: 'settled'`). Absent: nobody is told.
+   */
+  /**
+   * The source door (`crud/holds-source-door.ts`): a row a course's gate is held by is made, and its read columns
+   * moved, from the dashboard, a bulk edit, an undo or a person's file only by a holder of the enrol right.
+   */
+  holdsSourceDoor?: HoldsSourceDoor | undefined;
+  settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
   /** Read on every write, so a reload swaps the hooks for the next one. */
   hooks?: (() => RecordHooks) | undefined;
   /**
@@ -2699,8 +2730,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * days a formula works out), worked out on the row as the formulas leave
    * it (`decide.ts`). The same object for a table with none.
    */
+  /** What the write's settles moved of an announced figure, told now it has committed — once, then forgotten. */
+  const tellSettled = async (target: WriteTarget, context: WriteContext): Promise<void> => {
+    const moves = SETTLED.get(context);
+    if (moves === undefined || moves.length === 0) return;
+    SETTLED.delete(context);
+    await opts.settled?.({ connectionId: target.connectionId, view: target.view, moves, context });
+  };
+
   const daysAfterFormulas = async (rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, before: Row | null, clock: WriteClock, zone: string | undefined): Promise<Row> =>
-    hasStampsAfterFormulas(rules) ? workingDaysAfterFormulas(rules, action, values, before, decideContext(target, context, stampNow(clock), zone, await peopleDecide(rules, target, context))) : values;
+    hasStampsAfterFormulas(rules) ? stampsAfterFormulas(rules, action, values, before, decideContext(target, context, stampNow(clock), zone, await peopleDecide(rules, target, context))) : values;
 
   /** Whether the consent log hears of writes to this table: its consent column, or a public tick on it. */
   const mirrored = async (target: WriteTarget, context?: WriteContext): Promise<boolean> => {
@@ -3727,13 +3766,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /**
    * The working-day stamps of the rows a settle moves: a parent whose stamp
    * reads or watches a total or a formula over one (`decide.ts`
-   * `workingDaysAfterSettle`), worked out as the write's own DECIDE would —
+   * `stampsAfterSettle`), worked out as the write's own DECIDE would —
    * on its clock, by its writer — and written to the row in a statement of
    * its own, as the settle writes its totals. A table with no working-day
    * stamp costs nothing.
    */
   function settleStamps(target: WriteTarget, context: WriteContext, clock: WriteClock): SettleStamps {
-    const parents = new Map<string, { target: WriteTarget; rules: TableRules } | null>();
+    const parents = new Map<string, { target: WriteTarget; rules: TableRules; stamps: boolean; announced: string[] } | null>();
     const parentOf = (table: string) => {
       if (!parents.has(table)) {
         let resolved: ResolvedTable | undefined;
@@ -3745,8 +3784,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
         const parent = resolved === undefined ? null : { ...target, table: resolved, rights: undefined };
         const rules = parent === null ? null : rulesOf(parent);
-        const stamps = (rules?.stamps ?? []).some((stamp) => typeof stamp.set === 'object' && 'addWorkingDays' in stamp.set);
-        parents.set(table, parent === null || rules === null || !stamps ? null : { target: parent, rules });
+        const stamps = (rules?.stamps ?? []).length > 0;
+        // The figures a table announces (`rules.announce`): a settle that moves one is told after the commit, as a change nobody made by hand.
+        const announced = (resolved?.table?.columns ?? []).filter((column) => column.announce === true).map((column) => column.name);
+        parents.set(table, parent === null || rules === null || (!stamps && announced.length === 0) ? null : { target: parent, rules, stamps, announced });
       }
       return parents.get(table) ?? null;
     };
@@ -3755,11 +3796,15 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       stamp: async (table, keyColumn, key, before, after) => {
         const parent = parentOf(table);
         if (parent === null) return;
-        const zone = await zoneFor(parent.rules, parent.target);
-        const set = await workingDaysAfterSettle(parent.rules, before, after, decideContext(parent.target, context, stampNow(clock), zone, await peopleDecide(parent.rules, parent.target, context)));
-        if (Object.keys(set).length === 0) return;
-        const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
-        await target.db.updateTable(table).set(bound as never).where((eb) => eb(target.db.dynamic.ref(keyColumn), '=', key as never)).execute();
+        const zone = parent.stamps ? await zoneFor(parent.rules, parent.target) : undefined;
+        const set = parent.stamps ? await stampsAfterSettle(parent.rules, before, after, decideContext(parent.target, context, stampNow(clock), zone, await peopleDecide(parent.rules, parent.target, context))) : {};
+        if (Object.keys(set).length > 0) {
+          const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
+          await target.db.updateTable(table).set(bound as never).where((eb) => eb(target.db.dynamic.ref(keyColumn), '=', key as never)).execute();
+        }
+        const now = { ...after, ...set };
+        const changed = parent.announced.filter((column) => !sameValue(before[column], now[column]));
+        if (changed.length > 0) settledBy(context).push({ table: parent.target.table, pk: { [keyColumn]: key }, was: Object.fromEntries(parent.announced.map((column) => [column, before[column]])), changed });
       },
     };
   }
@@ -4664,6 +4709,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       if (action === 'update') await refuseQuizFormChange(target, context, 'update', given.map((values, index) => ({ values, stored: checkOpts?.stored?.[index] })));
+      await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -4794,6 +4840,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'create' });
       refuseQuizWrite(target, context, { action: 'create' });
+      await opts.holdsSourceDoor?.(target, context, { action: 'create' });
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
@@ -4983,6 +5030,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       });
       (leaveAfter as (() => void) | null)?.();
       await input.announce(row, written, posted, adjusted);
+      await tellSettled(target, context);
       await toldPeople('create', target, context, row, null);
       if (await hooks.wants('after', 'create', target, context)) {
         await hooks.after({ action: 'create', target, record: row, before: null, context });
@@ -5045,6 +5093,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const row of everyRow) refuseDeskWrite(row.target, context);
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create' });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
       for (const row of everyRow) await refuseOwnRecords(row.target, context);
@@ -5522,6 +5571,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // After the commit, root first, then each level in request order: announced, then the after hooks.
       for (const row of outcome.rows) {
         await input.announce(row);
+        await tellSettled(row.node.target, context);
         const target = rights.get(row.node.target.table.id) ?? row.node.target;
         await toldPeople('create', target, context, row.record, null);
         if (await hooks.wants('after', 'create', target, context)) {
@@ -5540,6 +5590,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
+      await opts.holdsSourceDoor?.(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -5954,6 +6005,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       await input.announce(outcome);
+      await tellSettled(target, context);
       if (count > 0) await toldPeople('update', target, context, after, before);
       if (count > 0 && after !== null && wantsAfter) {
         await hooks.after({ action: 'update', target, record: after, before, context });
@@ -6109,6 +6161,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         : await conflicted(() => statement(() => deleteRows(target.db, target.table, pk, input.refine, judged, released), input.mapError), input.mapError);
       if (count === 0 && input.skipIfNone === true) return 0;
       await input.announce(count, before, adjusted);
+      await tellSettled(target, context);
       if (count > 0 && before !== null && (await hooks.wants('after', 'delete', target, context))) {
         await hooks.after({ action: 'delete', target, record: before, before: null, context });
       }
@@ -6133,6 +6186,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));
+      await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);

@@ -29,6 +29,14 @@
 | `references/guides/working-days--when-it-is-counted-again.md` | When it is counted again | 2315 |
 | `references/guides/working-days--showing-the-customer.md` | Showing the customer | 400 |
 | `references/guides/working-days--limits.md` | Limits | 456 |
+| `references/guides/course-gates--overview.md` | Courses held by enrolments, credits and classes | 782 |
+| `references/guides/course-gates--a-gate-held-by-rows.md` | A gate held by rows | 5502 |
+| `references/guides/course-gates--rows-held-through-another-via.md` | Rows held through another: `via` | 1230 |
+| `references/guides/course-gates--what-a-browser-may-never-write.md` | What a browser may never write | 844 |
+| `references/guides/course-gates--enrolling-the-source-door.md` | Enrolling: the source door | 1020 |
+| `references/guides/course-gates--completion-worked-out-on-the-server.md` | Completion, worked out on the server | 2320 |
+| `references/guides/course-gates--more-public-entries.md` | More public entries | 382 |
+| `references/guides/course-gates--which-adminium-each-word-needs.md` | Which Adminium each word needs | 719 |
 | `references/guides/quantity-prices--overview.md` | Prices by quantity, sheets and weight | 980 |
 | `references/guides/quantity-prices--a-price-for-each-quantity-break.md` | A price for each quantity break | 1903 |
 | `references/guides/quantity-prices--never-more-for-fewer.md` | Never more for fewer | 1543 |

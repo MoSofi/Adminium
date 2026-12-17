@@ -274,6 +274,7 @@ export default defineConfig({
                 { label: 'Bookings in a calendar, and the mails after a visit', link: '/guides/apps/booking-calendars/' },
                 { label: 'Prices by quantity, sheets and weight', link: '/guides/apps/quantity-prices/' },
                 { label: 'Ready-by dates in working days', link: '/guides/apps/working-days/' },
+                { label: 'Courses held by enrolments, credits and classes', link: '/guides/apps/course-gates/' },
                 { label: 'Timed moves', link: '/guides/apps/timed-moves/' },
                 { label: 'Rows that post into a ledger', link: '/guides/apps/postings/' },
                 { label: 'Discounts, codes and refunds', link: '/guides/apps/discounts-and-codes/' },

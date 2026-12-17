@@ -34,6 +34,7 @@ import {
   appLegalPermission,
   appPeoplePermission,
   appMembershipsPermission,
+  appHoldsEnrolPermission,
   appRefundPermission,
   appShippingPermission,
   appTextsPermission,
@@ -501,6 +502,7 @@ export function createRemovals(deps: RemovalDeps) {
       appLeaveReportPermission(list.address),
       appLegalPermission(list.address),
       appMembershipsPermission(list.address),
+      appHoldsEnrolPermission(list.address),
     ];
     /*
      * The rights keyed by the app, not the install (`payments:<key>:refund`,

@@ -43,6 +43,12 @@ export interface FilterCondition {
    * address is somebody's.
    */
   exact?: true;
+  /**
+   * Set by the server alone, on `in`: "not among" (the holds gate's rows a
+   * requirement shuts). A row whose column is empty is never among, so never
+   * kept by it either.
+   */
+  negate?: true;
 }
 
 export type RecordFilter =
@@ -292,6 +298,7 @@ function compileCondition(eb: Eb, ctx: CompileFilterContext, condition: FilterCo
           column: condition.column,
         });
       }
+      if (condition.negate === true) return value.length === 0 ? eb(ref, 'is not', null) : eb(ref, 'not in', value);
       if (value.length === 0) return eb(eb.val(1), '=', 0); // empty set matches nothing
       return eb(ref, 'in', value);
     }

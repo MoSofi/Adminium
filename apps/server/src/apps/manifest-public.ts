@@ -270,7 +270,12 @@ function definitionOf(
     select,
     // Passed on whole: a relative filter (`today`) is worked out on every
     // request, on the venue's clock.
-    filters: (entry.filters ?? []).map((filter) => ({ ...filter })),
+    filters: (entry.filters ?? []).map((filter) => {
+      // The manifest's `orEmpty` is the endpoint's `or_empty`.
+      if (!('orEmpty' in filter)) return { ...filter };
+      const { orEmpty, ...rest } = filter;
+      return orEmpty === true ? { ...rest, or_empty: true as const } : rest;
+    }),
     pagination:
       pages === undefined
         ? { default_limit: 50, max_limit: shopper ? SHOPPER_PAGE_MOST : 200, order: `${order}.asc` }

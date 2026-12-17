@@ -5,7 +5,7 @@
 `publicAccess` says what the app's public screens may do. Each entry becomes an endpoint of the
 [public API](https://docs.adminium.dev/guides/public-api/endpoints-and-keys/) on the real table, served through one of the
 app's browser keys and marked as the app's: switching the app off stops it and uninstalling
-removes it. Up to 64 entries.
+removes it. Up to 128 entries (64 before Adminium 0.4.0-rc.16).
 
 An entry is served through the app's `customer` key unless it names another in `key`. The install
 creates one key for `customer` and one for each name in [`publicKeys`](https://docs.adminium.dev/reference/manifest/#publickeys). A key the

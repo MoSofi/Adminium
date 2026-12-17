@@ -12,11 +12,11 @@
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
 | `references/manifest/legal-texts.md` | Legal texts | 7567 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
-| `references/manifest/public-access.md` | Public access | 2014 |
+| `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7096 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 1077 |
-| `references/manifest/public-access--filters.md` | Public access — Filters | 835 |
+| `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 7450 |
 | `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 2567 |
@@ -73,7 +73,7 @@
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7692 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 4149 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4079 |
-| `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 6974 |
+| `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7244 |
 | `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
