@@ -56,7 +56,7 @@
 import { createHash } from 'node:crypto';
 
 import { parseDatabaseModel, parseEnumCheck, type ColumnModel, type DatabaseModel } from '@adminium/engine';
-import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, membershipEngineColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type States } from '@adminium/manifest';
+import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, membershipEngineColumns, quizDoorColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type States } from '@adminium/manifest';
 import {
   MetaValidationError,
   appTablesRepo,
@@ -78,7 +78,7 @@ import { canonicalJson } from './sample-data.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -139,6 +139,7 @@ export type RuleOp =
   | 'table.leave'
   | 'table.desk'
   | 'table.membership'
+  | 'table.quiz'
   | 'table.states'
   | 'table.postings'
   | 'table.adjust'
@@ -175,6 +176,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.leave',
   'table.desk',
   'table.membership',
+  'table.quiz',
   'table.states',
   'table.postings',
   'table.adjust',
@@ -445,6 +447,17 @@ export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, re
     if (entry.periods.table === ref) return { role: 'periods', columns: [...engine.periods], paymentMoves: [entry.periods.state.column] };
   }
   return null;
+}
+
+/**
+ * The quiz door's rule for one of the app's tables (plan 92, LA5): the
+ * columns its `quiz` word names, which the quiz door alone writes, and the
+ * states staff may move an attempt to. Null for a table with no quiz word.
+ */
+export function quizRuleFor(manifest: Pick<AppManifest, 'requiredSchema'>, ref: string): { columns: string[]; state: string; staffMoves: string[] } | null {
+  const word = (manifest.requiredSchema?.tables ?? []).find((table) => table.ref === ref)?.quiz;
+  if (word === undefined) return null;
+  return { columns: quizDoorColumns(word), state: word.state, staffMoves: [...(word.staffMoves ?? [])] };
 }
 
 /**
@@ -980,6 +993,9 @@ export async function writeManifestRules(input: {
     // A member table and its periods, as the app's memberships map them: held to the membership door.
     const membership = membershipRuleFor(manifest, table.ref);
     if (membership !== null) desired.push({ ref: table.ref, table: real.id, column: '', op: 'table.membership', value: membership });
+    // An attempts table, as the app's quiz word names it: held to the quiz door.
+    const quiz = quizRuleFor(manifest, table.ref);
+    if (quiz !== null) desired.push({ ref: table.ref, table: real.id, column: '', op: 'table.quiz', value: quiz });
   }
 
   const overrides = overridesRepo(meta);
@@ -1113,7 +1129,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1127,6 +1143,8 @@ export async function writeManifestRules(input: {
               ? deskRuleIssue
             : rule.op === 'table.membership'
               ? membershipRuleIssue
+            : rule.op === 'table.quiz'
+              ? quizRuleIssue
             : rule.op === 'table.postings'
               ? postingsRuleIssue
               : rule.op === 'table.adjust'
@@ -1141,7 +1159,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,

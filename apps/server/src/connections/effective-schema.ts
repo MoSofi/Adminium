@@ -591,6 +591,18 @@ export interface TableMembershipRule {
 }
 
 /**
+ * `table.quiz` (plan 92, LA5): this table is an app's attempts table, as its
+ * `quiz` word names it. The columns named are made and moved by the quiz door
+ * alone (`origin: 'quiz'`); staff move `state` only to `staffMoves`. The
+ * app's other columns stay its own.
+ */
+export interface TableQuizRule {
+  columns: string[];
+  state: string;
+  staffMoves: string[];
+}
+
+/**
  * `table.occupies`: a row takes a resource for a time (a room for an hour, a
  * crew for a day). No two counted rows of one resource overlap, unless they
  * `shared` it; with `hours`, the resource has a row for the weekday and a
@@ -861,6 +873,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   desk?: TableDeskRule;
   /** An app's member table or its periods (`table.membership`). */
   membership?: TableMembershipRule;
+  /** An app's attempts table (`table.quiz`). */
+  quiz?: TableQuizRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
   fromTemplate?: TableFromTemplateRule;
   /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
@@ -1760,6 +1774,10 @@ export function applyOverrides(
       }
       case 'table.membership': {
         if (table !== undefined) table.membership = value as unknown as TableMembershipRule;
+        break;
+      }
+      case 'table.quiz': {
+        if (table !== undefined) table.quiz = value as unknown as TableQuizRule;
         break;
       }
       case 'table.expiryNotice': {

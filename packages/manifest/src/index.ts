@@ -532,6 +532,7 @@ export {
   type ReviewPublish,
   type ReviewPublishMode,
 } from './review.js';
+export { QUIZ_COPY_HASH_LENGTH, QUIZ_DOOR_STATES, QUIZ_REVEALS, QUIZ_STATES, quizDoorColumns, quizHiddenColumns, quizSchema, type Quiz, type QuizReveal } from './quiz.js';
 export {
   SHOPPER_COUNT_MOST,
   SHOPPER_DEFAULT_OPS,
@@ -765,7 +766,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, REVIEW_MODERATION_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, QUIZ_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, INSTALL_FLOOR_WORD_NAMES, REVIEW_MODERATION_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,

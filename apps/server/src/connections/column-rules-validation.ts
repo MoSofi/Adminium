@@ -1524,6 +1524,14 @@ export function membershipRuleIssue(raw: unknown, table: TableModel): string | n
   return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its memberships write.`;
 }
 
+/** An attempts table's quiz door (plan 92, LA5): every column it names is there. */
+export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
+  const value = (raw ?? {}) as Value;
+  const columns = [...((value['columns'] as unknown[] | undefined) ?? []), value['state']];
+  const gone = columns.find((name) => typeof name !== 'string' || !table.columns.some((column) => column.name === name));
+  return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its quiz door writes.`;
+}
+
 export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const tables = ((raw ?? {}) as Value)['tables'] as Record<string, unknown> | undefined;
   if (tables === undefined || typeof tables !== 'object') return `The desk rule of ${table.name} names no tables.`;

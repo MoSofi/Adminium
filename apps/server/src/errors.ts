@@ -14,6 +14,8 @@ export type ErrorCode =
   | 'DESK_DOOR_ONLY'
   /** A write of a membership's own columns or rows by anyone but the engine. */
   | 'MEMBERSHIP_DOOR_ONLY'
+  /** A write of a quiz attempt's door columns or rows by anyone but the quiz door. */
+  | 'QUIZ_DOOR_ONLY'
   /** Making a ticket from a chat, or adding a chat to one, by someone who is not an active agent of the desk. */
   | 'DESK_NOT_AGENT'
   /** A customer's rating of a request not done, or one already rated: the public door tells the reason. */
@@ -187,6 +189,7 @@ export class ForbiddenError extends AppError {
       | 'LEAVE_DOOR_ONLY'
       | 'DESK_DOOR_ONLY'
       | 'MEMBERSHIP_DOOR_ONLY'
+      | 'QUIZ_DOOR_ONLY'
       | 'DESK_NOT_AGENT' = 'FORBIDDEN',
     details?: unknown,
   ) {

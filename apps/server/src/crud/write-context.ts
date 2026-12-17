@@ -53,7 +53,9 @@ export type WriteOrigin =
   /** A bought label's tracking number, written onto its order by Adminium. */
   | 'shipping'
   /** The membership door and its jobs: the only writers of a membership's mirrored columns, its member row and its periods. */
-  | 'membership';
+  | 'membership'
+  /** The quiz door (plan 92, LA4/LA5): the only writer of an attempt, its score, and a quiz's answer row in the forms add-on. */
+  | 'quiz';
 
 /** Who a write is attributed to. */
 export interface WriteActor {

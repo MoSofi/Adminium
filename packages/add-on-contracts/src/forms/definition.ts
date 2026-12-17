@@ -38,6 +38,24 @@ export const FORM_CHOICES_MAX = 30;
 export const FORM_QUESTION_KINDS = ['short', 'long', 'one', 'several', 'date', 'number', 'score', 'stars', 'file', 'tick', 'hidden'] as const;
 export type FormQuestionKind = (typeof FORM_QUESTION_KINDS)[number];
 
+/**
+ * The three kinds of form: a `form` (an answer that may become a row), a
+ * `survey` (answers counted), and a `quiz` (a student's attempt, scored by
+ * the engine against a key it keeps apart). A quiz is never served by a
+ * forms door: its questions leave the server only through an app's quiz
+ * door, after the quiz opens, and only the ones drawn for that attempt.
+ */
+export const FORM_KINDS = ['form', 'survey', 'quiz'] as const;
+export type FormKind = (typeof FORM_KINDS)[number];
+
+/**
+ * The kinds of question a quiz asks: a pick of one or of several, a short
+ * answer, a number (each scored by the engine), and a long answer (an essay,
+ * marked by a teacher).
+ */
+export const QUIZ_QUESTION_KINDS = ['one', 'several', 'short', 'number', 'long'] as const satisfies readonly FormQuestionKind[];
+export type QuizQuestionKind = (typeof QUIZ_QUESTION_KINDS)[number];
+
 /** The kinds a "show if" may name: the ones whose answer is a pick or a number. */
 export const SHOW_IF_KINDS = ['one', 'several', 'score', 'stars', 'number'] as const satisfies readonly FormQuestionKind[];
 
@@ -109,6 +127,12 @@ export const FORM_DEFINITION_CODES = [
   'role-email-check',
   /** The page an ending sends to is not an https address. */
   'ending-https',
+  /** A quiz asks only questions the engine scores or a teacher marks ({@link QUIZ_QUESTION_KINDS}). */
+  'quiz-question-kind',
+  /** A quiz's questions are drawn and ordered per attempt, so none is shown on another's answer. */
+  'quiz-show-if',
+  /** A quiz's questions are drawn and ordered per attempt, so it has no sections. */
+  'quiz-sections',
 ] as const;
 export type FormDefinitionCode = (typeof FORM_DEFINITION_CODES)[number];
 
@@ -293,7 +317,7 @@ export type FormEnding = z.infer<typeof formEndingSchema>;
 const definitionShape = z
   .object({
     v: z.literal(FORMS_VOCABULARY_VERSION),
-    kind: z.enum(['form', 'survey']),
+    kind: z.enum(FORM_KINDS),
     languages: z.array(formLanguageSchema).min(1).max(FORM_LANGUAGES_MAX),
     defaultLanguage: formLanguageSchema,
     title: wordsSchema(FORM_WORDS_MAX.title),
@@ -474,6 +498,15 @@ function definitionIssues(d: DefinitionShape, report: Report): void {
   });
 
   if (d.ending.kind === 'page' && !isHttpsAddress(d.ending.url)) report('ending-https', ['ending', 'url']);
+
+  // A quiz: questions the engine scores or a teacher marks, each standing alone, so any of them may be drawn.
+  if (d.kind === 'quiz') {
+    if ((d.sections ?? []).length > 0) report('quiz-sections', ['sections']);
+    d.questions.forEach((question, q) => {
+      if (!(QUIZ_QUESTION_KINDS as readonly string[]).includes(question.kind)) report('quiz-question-kind', ['questions', q, 'kind']);
+      if (question.showIf !== undefined) report('quiz-show-if', ['questions', q, 'showIf']);
+    });
+  }
 }
 
 /**

@@ -21,8 +21,10 @@ export interface Form {
 export const FORM_SETTINGS_CODES = [
   /** A survey says how it is answered (`survey`). */
   'survey-settings-missing',
-  /** A form has no survey settings. */
+  /** A form (or a quiz) has no survey settings. */
   'survey-settings-on-form',
+  /** A quiz becomes no row: the engine writes the attempt, and the app's own row is the student's go. */
+  'quiz-becomes',
   /** An anonymous survey keeps no names, so it cannot link answers to them. */
   'survey-anonymous-names',
   /** The map names a question the form does not have. */
@@ -67,7 +69,8 @@ function settingsIssues(definition: FormDefinition, settings: FormSettings): For
   const questions = new Map(definition.questions.map((question) => [question.id, question]));
 
   if (definition.kind === 'survey' && settings.survey === undefined) report('survey-settings-missing', 'survey');
-  if (definition.kind === 'form' && settings.survey !== undefined) report('survey-settings-on-form', 'survey');
+  if (definition.kind !== 'survey' && settings.survey !== undefined) report('survey-settings-on-form', 'survey');
+  if (definition.kind === 'quiz' && settings.becomes !== null) report('quiz-becomes', 'becomes');
   if (settings.survey?.mode === 'anonymous' && settings.survey.linkNames) report('survey-anonymous-names', 'survey', 'linkNames');
 
   const becomes = settings.becomes;

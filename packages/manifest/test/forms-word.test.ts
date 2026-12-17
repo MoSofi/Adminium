@@ -93,6 +93,10 @@ describe('an add-on\'s forms', () => {
     expect(one((d) => (columnOf(d, 'answers', 'submitted_at')['type'] = 'date'))).toContain('"answers.submitted_at" is read and written by Adminium as timestamptz, not date');
     expect(one((d) => (columnOf(d, 'forms', 'state')['enum'] = ['draft', 'live']))).toContain('"forms.state" takes exactly "draft", "live", "closed"');
     expect(one((d) => (columnOf(d, 'invitations', 'class')['enum'] = ['marketing', 'service', 'other']))).toContain('"invitations.class" takes exactly "marketing", "service"');
+    // A quiz came later (plan 92, LA4): a forms add-on takes it in its own release, and nothing else beside.
+    expect(issuesOf(changed((d) => (columnOf(d, 'forms', 'kind')['enum'] = ['form', 'survey', 'quiz'])))).toEqual([]);
+    expect(one((d) => (columnOf(d, 'forms', 'kind')['enum'] = ['form', 'survey', 'poll']))).toContain('"forms.kind" takes exactly "form", "survey", and may also take "quiz"');
+    expect(one((d) => (columnOf(d, 'forms', 'kind')['enum'] = ['form', 'quiz']))).toContain('"forms.kind" takes exactly "form", "survey"');
     expect(one((d) => (columnOf(d, 'answer_files', 'answer_id')['references'] = 'forms'))).toContain('"answer_files.answer_id" links to the answers ("answers")');
     expect(one((d) => (columnOf(d, 'answers', 'email')['maxLength'] = 254))).toContain('"answers.email" takes up to 320 characters');
     expect(one((d) => (columnOf(d, 'answers', 'sent_from')['maxLength'] = 1000))).toContain('"answers.sent_from" takes up to 2048 characters');

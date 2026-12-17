@@ -59,6 +59,8 @@ export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.5';
  * (`publicAccess[].identity.staff`). The release round sets the real version here, in this one edit.
  */
 export const STAFF_PERSON_FLOOR = '0.4.0-rc.10';
+/** The release that first reads a quiz word, the quiz door and its key store (plan 92, LA4, LA5, LA18). */
+export const QUIZ_FLOOR = '0.4.0-rc.16';
 
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
@@ -396,6 +398,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.review',
   // Whether a reviewed row's person proved who they are: a row's own link reviews only a proved one.
   'table.review.proved',
+  // A student's go at a quiz: made, moved and scored by the quiz door, its key in Adminium's own store.
+  'table.quiz',
   // How a review goes out (checked first, at once with the filter, at once), the site's switch, and a person's own yes.
   'table.review.publish',
   // Whether a row's person was the one signed in when it was made: what `proved` reads.
@@ -952,6 +956,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
+  'table.quiz': QUIZ_FLOOR,
   'memberships.periodPlan': '0.4.0-rc.14',
   'memberships.trialPeriods': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
@@ -1207,6 +1212,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
     if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });
+    if (table['quiz'] !== undefined) out.push({ word: 'table.quiz', path: `${at}.quiz` });
     if (isDoc(table['review']) && table['review']['proved'] !== undefined) out.push({ word: 'table.review.proved', path: `${at}.review.proved` });
     if (isDoc(table['review']) && table['review']['publish'] !== undefined) out.push({ word: 'table.review.publish', path: `${at}.review.publish` });
     if (isDoc(table['booking'])) {

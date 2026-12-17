@@ -114,7 +114,8 @@ const { text, moment, json, whole, choice, link } = contractColumns;
 export const FORMS_COLUMNS: Readonly<Record<FormsPart, Readonly<Record<string, FormsColumn>>>> = {
   forms: {
     slug: { types: ['text'], unique: true },
-    kind: choice(['form', 'survey']),
+    /** A quiz (plan 92, LA4) came after forms add-ons shipped without it: they gain it in their own release. A quiz is never served by a forms door. */
+    kind: { ...choice(['form', 'survey']), mayAlso: ['quiz'] },
     state: choice(['draft', 'live', 'closed']),
     definition: json(),
     settings: json(),
@@ -255,7 +256,10 @@ export function formsBlockIssues(block: AddOnForms, m: FormsAddOnShape): Referen
       if (want.atLeast !== undefined && column.maxLength !== undefined && column.maxLength < want.atLeast) say(`takes up to ${String(want.atLeast)} characters: leave out maxLength, or make it at least that`, 'maxLength');
       if (want.values !== undefined) {
         const values = new Set(column.enum ?? []);
-        if (values.size !== want.values.length || !want.values.every((value) => values.has(value))) say(`takes exactly ${want.values.map((value) => `"${value}"`).join(', ')}`, 'enum');
+        const allowed = new Set([...want.values, ...(want.mayAlso ?? [])]);
+        if (!want.values.every((value) => values.has(value)) || [...values].some((value) => !allowed.has(value))) {
+          say(`takes exactly ${want.values.map((value) => `"${value}"`).join(', ')}${(want.mayAlso ?? []).length === 0 ? '' : `, and may also take ${(want.mayAlso ?? []).map((value) => `"${value}"`).join(', ')}`}`, 'enum');
+        }
       }
       if (want.links !== undefined) {
         const target = block[want.links];

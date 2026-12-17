@@ -37,7 +37,7 @@ export function formsAddOn(): Doc {
             id,
             text('title', 200),
             text('slug', 80, { unique: true }),
-            { ref: 'kind', type: 'enum', enum: ['form', 'survey'] },
+            { ref: 'kind', type: 'enum', enum: ['form', 'survey', 'quiz'] },
             { ref: 'state', type: 'enum', enum: ['draft', 'live', 'closed'], default: 'draft' },
             { ref: 'definition', type: 'json' },
             { ref: 'settings', type: 'json' },

@@ -361,6 +361,54 @@ describe('a form\'s definition', () => {
   });
 });
 
+/** A quiz: one question of each kind a quiz asks, in two languages. */
+function quizForm(): FormDefinitionInput {
+  return {
+    v: 1,
+    kind: 'quiz',
+    languages: ['en-US', 'de-DE'],
+    defaultLanguage: 'en-US',
+    title: both('Unit 3 check'),
+    questions: [
+      { id: 'qcap', kind: 'one', label: both('The capital of France?'), required: true, choices: [{ id: 'paris', label: both('Paris') }, { id: 'lyon', label: both('Lyon') }] },
+      { id: 'qprime', kind: 'several', label: both('Which are prime?'), choices: [{ id: 'two', label: both('2') }, { id: 'four', label: both('4') }, { id: 'five', label: both('5') }] },
+      { id: 'qword', kind: 'short', label: both('Past of "go"?') },
+      { id: 'qsum', kind: 'number', label: both('2 + 2?') },
+      { id: 'qessay', kind: 'long', label: both('Why?') },
+    ],
+    ending: { kind: 'words', words: both('Handed in.') },
+  };
+}
+
+describe("a quiz's definition", () => {
+  it('takes a quiz of the five kinds a quiz asks, with no settings of a survey and nothing it becomes', () => {
+    expect(form(quizForm()).definition.kind).toBe('quiz');
+    expect([...subpath.QUIZ_QUESTION_KINDS].sort()).toEqual(['long', 'number', 'one', 'several', 'short']);
+    expect(subpath.FORM_KINDS).toEqual(['form', 'survey', 'quiz']);
+  });
+
+  it('refuses a question a quiz cannot score or have marked', () => {
+    for (const kind of ['date', 'score', 'stars']) {
+      expect(refusals(changed((d) => d.questions.push({ id: 'qx', kind, label: both('X') }), quizForm()))).toEqual(['quiz-question-kind@definition.questions.5.kind']);
+    }
+    expect(refusals(changed((d) => d.questions.push({ id: 'qx', kind: 'hidden', param: 'from', label: both('X') }), quizForm()))).toEqual(['quiz-question-kind@definition.questions.5.kind']);
+    expect(refusals(changed((d) => d.questions.push({ id: 'qx', kind: 'file', maxMb: 1, kinds: ['pdf'], label: both('X') }), quizForm()))).toEqual(['quiz-question-kind@definition.questions.5.kind']);
+  });
+
+  it('refuses a "show if" and sections: any question may be drawn, in any order', () => {
+    expect(refusals(changed((d) => (q(d, 'qword')['showIf'] = { question: 'qcap', is: 'paris' }), quizForm()))).toEqual(['quiz-show-if@definition.questions.2.showIf']);
+    expect(refusals(changed((d) => {
+      d.sections = [{ id: 'sone', title: both('One') }];
+      for (const question of d.questions) question['section'] = 'sone';
+    }, quizForm()))).toEqual(['quiz-sections@definition.sections']);
+  });
+
+  it('refuses a survey\'s settings and a row it would become', () => {
+    expect(refusals(quizForm(), surveySettings())).toEqual(['survey-settings-on-form@settings.survey']);
+    expect(refusals(quizForm(), { becomes: { table: 'lp:attempts', map: { qword: 'note' } } })).toEqual(['quiz-becomes@settings.becomes']);
+  });
+});
+
 describe('a form\'s settings', () => {
   const becomes = (map: Record<string, string>, source?: { column: string; value: string }) => ({ becomes: { table: 'enquiries', map, ...(source === undefined ? {} : { source }) } });
 

@@ -92,6 +92,7 @@ import { changeGuardIssues, changeGuardsSchema } from './change-guards.js';
 import { adjustDecidedColumns, adjustIssues, adjustSchema, adjusterIssues, adjusterSchema, type Adjuster, type AdjustTableShape } from './adjust.js';
 import { checkIssues, checkSchema, checkerIssues, checkerSchema, type Checker, type CheckTableShape } from './check.js';
 import { addOnReviewsSchema, reviewIssues, reviewSchema, reviewsBlockIssues, type ReviewHostEntryShape, type ReviewHostTableShape, type ReviewTableShape } from './review.js';
+import { quizIssues, quizSchema, type QuizEntryShape, type QuizTableShape } from './quiz.js';
 import { ledgerIssues, ledgersSchema, postingIssues, postingsSchema, receiptTableIssues, wordsIssues, wordsListSchema, type Ledger, type LedgerScopeTable, type LedgerTableShape, type StockWords } from './ledgers.js';
 import { addOnFormsSchema, formsBlockIssues, type AddOnForms, type FormsTableShape } from './forms.js';
 import { addOnChatSchema, chatBlockIssues, type AddOnChat } from './chat.js';
@@ -1373,6 +1374,8 @@ export const requiredTableSchema = z
     check: checkSchema.optional(),
     /** What a customer's review of a row is about, kept by an add-on (see `review.ts`). */
     review: reviewSchema.optional(),
+    /** A student's go at a quiz, made, moved and scored by Adminium's quiz door (see `quiz.ts`). */
+    quiz: quizSchema.optional(),
     /** How a person belongs to a row, so a role's rows can be limited to their own or their team's (see `roles.ts`). */
     belongs: belongsSchema.optional(),
     /** Rows read by the people they belong to and by nobody and nothing else: no rule, public entry, document or export. */
@@ -3324,6 +3327,22 @@ export function appReferenceIssues(
         ),
       );
     }
+    if (table.quiz !== undefined) {
+      out.push(
+        ...quizIssues(
+          table as unknown as QuizTableShape,
+          table.quiz,
+          {
+            kind: shapeOf !== undefined || m.kind === 'add-on' ? 'add-on' : 'app',
+            tables: tables as unknown as ReadonlyMap<string, QuizTableShape>,
+            named: new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)),
+            features: new Map((m.addOns?.features ?? []).map((feature) => [feature.id, feature.requires])),
+            entries: (m.publicAccess ?? []) as unknown as readonly QuizEntryShape[],
+          },
+          at,
+        ),
+      );
+    }
     if (table.postings !== undefined) {
       // What a posting makes Adminium's own: how long a hold lasts, and an amount its ledger decides — on the row, or on the parent its lines belong to.
       for (const [p, posting] of table.postings.entries()) {
@@ -4152,6 +4171,7 @@ export interface RequiredTableShape {
   adjust?: z.infer<typeof adjustSchema> | undefined;
   check?: z.infer<typeof checkSchema> | undefined;
   review?: z.infer<typeof reviewSchema> | undefined;
+  quiz?: z.infer<typeof quizSchema> | undefined;
   belongs?: z.infer<typeof belongsSchema> | undefined;
   private?: true | undefined;
   access?: 'named' | undefined;

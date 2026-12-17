@@ -145,6 +145,7 @@ import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseDeskWrite } from '../desk/gate.js';
 import { refuseMembershipWrite } from '../memberships/gate.js';
+import { refuseQuizWrite } from '../quizzes/gate.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
@@ -2171,6 +2172,7 @@ export function writtenByAdminium(context: Pick<WriteContext, 'origin' | 'stamps
     case 'payment':
     case 'shipping':
     case 'membership':
+    case 'quiz':
       return true;
     case 'import':
       return context.stamps !== 'left-out';
@@ -4618,6 +4620,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
+      refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -4747,6 +4750,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'create' });
+      refuseQuizWrite(target, context, { action: 'create' });
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
@@ -4997,6 +5001,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       for (const row of everyRow) refuseDeskWrite(row.target, context);
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
       for (const row of everyRow) await refuseOwnRecords(row.target, context);
@@ -5490,6 +5495,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -6008,6 +6014,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'delete' });
+      refuseQuizWrite(target, context, { action: 'delete' });
       const hooks = current();
       await refuseSealedDelete(target, context);
       const before = input.before ?? (input.load === undefined ? null : await input.load());
@@ -6079,6 +6086,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);

@@ -593,6 +593,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'automations.words',
   // A customer's review of a row, kept by an add-on (routes/public review, reviews/); its tables; an app's role held to its app's rows.
   'table.review',
+  // A student's go at a quiz: made, moved and scored by the quiz door alone (quizzes/gate.ts, plan 92 LA4/LA5).
+  'table.quiz',
   // Who proved who they are on a reviewed row: a row's own link reviews only a proved one (routes/public review, reviews/take.ts).
   'table.review.proved',
   // How a review goes out, the site's switch over the public read and Publish, a person's own yes and the name shown

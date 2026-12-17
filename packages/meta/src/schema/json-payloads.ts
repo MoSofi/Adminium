@@ -1652,6 +1652,21 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       })
       .strict(),
   }),
+  /*
+   * An app's attempts table (`table.quiz`, plan 92 LA5): the columns its
+   * `quiz` word names, made and moved by the quiz door alone, and the states
+   * staff may move an attempt to.
+   */
+  z.object({
+    op: z.literal('table.quiz'),
+    value: z
+      .object({
+        columns: z.array(z.string().min(1).max(128)).max(40),
+        state: z.string().min(1).max(128),
+        staffMoves: z.array(z.string().min(1).max(64)).max(8),
+      })
+      .strict(),
+  }),
   z.object({
     op: z.literal('table.leave'),
     value: z
