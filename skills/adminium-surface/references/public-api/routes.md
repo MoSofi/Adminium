@@ -29,6 +29,9 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/calendar-feed` |  | 200, 401, 403, 404, 429, 503 |
+| `DELETE` | `/api/v1/public/calendar-feed` |  | 200, 401, 403, 404, 429, 503 |
+| `POST` | `/api/v1/public/calendar-feed/renew` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/challenge` |  | 200, 400, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim` |  | 200, 401, 403, 429, 503 |
 | `POST` | `/api/v1/public/claim/code` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
@@ -61,6 +64,10 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/documents/{id}/content` |  | 401, 404, 429, 503 |
 | `POST` | `/api/v1/public/documents/{id}/email` |  | 200, 401, 404, 429, 503 |
 | `GET` | `/api/v1/public/files/{ref}/{rowId}/{column}` |  | 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/guardians` |  | 200, 401, 403, 404, 429, 503 |
+| `POST` | `/api/v1/public/guardians/{id}/accept` |  | 200, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/guardians/{id}/end` |  | 200, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/guardians/{id}/prove` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/legal` |  | 200, 401, 403, 429, 503 |
 | `GET` | `/api/v1/public/legal/versions/{number}` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/memberships/available` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
@@ -94,9 +101,3 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/records/{ref}/{id}/review` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/review-link` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/review-link/take` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
-| `GET` | `/api/v1/public/session` |  | 200, 401, 403, 429, 503 |
-| `DELETE` | `/api/v1/public/session` |  | 200, 401, 429, 503 |
-| `POST` | `/api/v1/public/session/revoke-all` |  | 200, 401, 403, 404, 429, 503 |
-| `GET` | `/api/v1/public/texts` |  | 200, 401, 403, 429, 503 |
-| `GET` | `/api/v1/public/texts/standing` |  | 200, 401, 403, 404, 429, 503 |
-| `POST` | `/api/v1/public/uploads` |  | 200, 400, 401, 403, 404, 413, 415, 422, 429, 503, 507 |
