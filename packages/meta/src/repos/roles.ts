@@ -28,6 +28,8 @@ export interface Role {
   modules: string[] | null;
   /** The name its manifest gave it, and that name in other languages; null when it gave one language. */
   names: RoleNames | null;
+  /** Grants nothing to a person who has not set up a second factor (wave 0230). */
+  secondFactor: boolean;
 }
 
 /** A role's name as its manifest wrote it: shown in the reader's language while the role still carries `from`. */
@@ -53,6 +55,7 @@ export interface CreateRoleInput {
   screensOnly?: boolean;
   modules?: readonly string[] | null;
   names?: RoleNames | null;
+  secondFactor?: boolean;
 }
 
 function mapRole(row: Selectable<AdminiumRolesTable>): Role {
@@ -69,6 +72,7 @@ function mapRole(row: Selectable<AdminiumRolesTable>): Role {
     screensOnly: readBool(row.screensOnly ?? false),
     modules: partsOf(row.modules),
     names: namesOf(row.names),
+    secondFactor: readBool(row.secondFactor ?? false),
   };
 }
 
@@ -102,6 +106,8 @@ export function rolesRepo(meta: MetaDb) {
         // Written only when there is something to write: a store part-way through its waves has neither column yet.
         ...(input.modules === undefined || input.modules === null || input.modules.length === 0 ? {} : { modules: packJson(input.modules) }),
         ...(input.names === undefined || input.names === null ? {} : { names: packJson(input.names) }),
+        // Written only when it is said: a store not yet past 0230 has no such column.
+        ...(input.secondFactor === true ? { secondFactor: writeBool(meta, true) } : {}),
       };
       await db.insertInto('adminium_roles').values(row).execute();
       return mapRole(row as Selectable<AdminiumRolesTable>);
@@ -144,6 +150,11 @@ export function rolesRepo(meta: MetaDb) {
         })
         .where('id', '=', roleId)
         .execute();
+    },
+
+    /** Whether the role needs a second factor, as its app's manifest says now. */
+    async setSecondFactor(roleId: string, on: boolean, at: number = Date.now()): Promise<void> {
+      await db.updateTable('adminium_roles').set({ secondFactor: writeBool(meta, on), updatedAt: at }).where('id', '=', roleId).execute();
     },
 
     async rename(roleId: string, name: string, at: number = Date.now()): Promise<boolean> {
