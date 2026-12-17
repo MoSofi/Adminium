@@ -163,6 +163,10 @@ export interface MembershipPeriod {
   endsAt: number;
   state: MembershipPeriodState;
   recordedKey: string | null;
+  /** The service's own words for the last failed charge of the period; null once paid. */
+  failureMessage: string | null;
+  /** When the member's bank opened a dispute on its charge. */
+  disputedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -319,6 +323,8 @@ function periodOf(row: Record<string, unknown>): MembershipPeriod {
     endsAt: Number(row['endsAt']),
     state: oneOf(MEMBERSHIP_PERIOD_STATES, row['state'], 'open'),
     recordedKey: (row['recordedKey'] as string | null) ?? null,
+    failureMessage: (row['failureMessage'] as string | null) ?? null,
+    disputedAt: numOrNull(row['disputedAt']),
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
   };
@@ -734,13 +740,13 @@ export function membershipsRepo(meta: MetaDb) {
     // ─── Periods ─────────────────────────────────────────────────────────
 
     /** A period added to a membership. A service's invoice is kept once: the same ref answers the period already kept. */
-    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey'>, at: number = Date.now()): Promise<MembershipPeriod> {
+    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey' | 'failureMessage' | 'disputedAt'>, at: number = Date.now()): Promise<MembershipPeriod> {
       fits({ connectionId: '', appKey: '', membersTable: '' }, [input.periodKey], [input.providerRef]);
       const id = newId('mbp');
       try {
         await db
           .insertInto('adminium_membership_periods')
-          .values({ id, ...input, recordedKey: null, createdAt: at, updatedAt: at })
+          .values({ id, ...input, recordedKey: null, failureMessage: null, disputedAt: null, createdAt: at, updatedAt: at })
           .execute();
       } catch (error) {
         if (!isDuplicateKeyError(error) || input.providerRef === null) throw error;
@@ -780,7 +786,7 @@ export function membershipsRepo(meta: MetaDb) {
     },
 
     /** A period moved, if it still stands in one of `from`: false when it moved already. */
-    async movePeriod(id: string, from: readonly MembershipPeriodState[], move: Partial<Pick<MembershipPeriod, 'state' | 'amount' | 'attemptId' | 'periodKey' | 'recordedKey' | 'endsAt'>>, at: number = Date.now()): Promise<boolean> {
+    async movePeriod(id: string, from: readonly MembershipPeriodState[], move: Partial<Pick<MembershipPeriod, 'state' | 'amount' | 'attemptId' | 'periodKey' | 'recordedKey' | 'endsAt' | 'failureMessage' | 'disputedAt'>>, at: number = Date.now()): Promise<boolean> {
       if (from.length === 0) return false;
       const result = await db
         .updateTable('adminium_membership_periods')

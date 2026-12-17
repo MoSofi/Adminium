@@ -7,6 +7,7 @@
  *   GET   /payments/memberships/members         one table's memberships (a status, or those needing a look)
  *   GET   /payments/memberships/member          one membership with its periods, and what this person may do
  *   POST  /payments/memberships/action          one action on one membership
+ *   POST  /payments/memberships/preview         what an upgrade at once would make due now
  *   POST  /payments/memberships/trials-early    end every no-card trial on a date, or take that back
  *   POST  /payments/memberships/end-every       end every membership at its period's end, or take that back
  *   POST  /payments/memberships/rehearse        walk a test membership through a renewal, a failure, a cancel
@@ -42,7 +43,7 @@ import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { grantKeyOn } from '../../installs/resolve.js';
-import { cancelAtEnd, changePlan, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, changePlan, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
@@ -141,6 +142,10 @@ const memberView = z.object({
   needsLook: z.boolean(),
   needsLookReason: z.string().nullable(),
   signupOpen: z.boolean(),
+  /** Until when an open sign-up's page lasts; null when none is open or it lasts until used. */
+  signupExpiresAt: z.string().nullable(),
+  /** When a past-due member's grace ends under the rule in force; null outside a grace. */
+  graceEndsAt: z.string().nullable(),
   createdAt: z.string(),
   endedAt: z.string().nullable(),
 });
@@ -155,8 +160,14 @@ const periodView = z.object({
   /** The online payment it was paid by, for the refund flow; null for one paid at the desk or not paid. */
   attemptId: z.string().nullable(),
   periodKey: z.string().nullable(),
+  /** The service that charged it; null for a period paid by link or at the desk. */
+  provider: z.string().nullable(),
+  /** The service's own words for its last failed charge; null once paid. */
+  failureMessage: z.string().nullable(),
+  /** When the member's bank opened a dispute on it. */
+  disputedAt: z.string().nullable(),
 });
-const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
+const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
 const DESK_ACTIONS: readonly (typeof STAFF_ACTIONS)[number][] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment'];
 const memberReply = z.object({
   data: z.object({
@@ -182,11 +193,15 @@ const membersReply = z.object({ data: z.object({ memberships: z.array(memberView
 const actionBody = z.discriminatedUnion('action', [
   z.object({ id, action: z.enum(['pause', 'resume', 'cancel', 'undo-cancel', 'move-price']) }).strict(),
   z.object({ id, action: z.literal('change'), plan: z.string().min(1).max(255) }).strict(),
+  z.object({ id, action: z.literal('upgrade'), plan: z.string().min(1).max(255) }).strict(),
   z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(['card', 'cash', 'bank-transfer']), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
   z.object({ id, action: z.literal('cancel-now'), refund: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).nullable() }).strict(),
   z.object({ id, action: z.literal('end-trial'), endsAt: z.string().datetime() }).strict(),
 ]);
 const actionReply = z.object({ data: z.object({ done: z.literal(true), refunded: z.boolean().nullable() }) });
+const previewBody = z.object({ id, plan: z.string().min(1).max(255) }).strict();
+/** What an upgrade at once makes due now, then each period's price after it. */
+const previewReply = z.object({ data: z.object({ amount: z.string(), currency: z.string(), until: z.string().nullable(), then: z.string() }) });
 const trialsBody = z.union([z.object({ settingsId: id, endsAt: z.string().datetime() }).strict(), z.object({ settingsId: id, undo: z.literal(true) }).strict()]);
 const trialsReply = z.object({ data: z.object({ moved: z.number().int() }) });
 const settingsBody = z
@@ -248,6 +263,8 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
     needsLook: one.needsLook,
     needsLookReason: one.needsLookReason,
     signupOpen: one.signupRef !== null && one.subscriptionRef === null && one.status !== 'ended' && (one.signupExpiresAt === null || one.signupExpiresAt > at),
+    signupExpiresAt: one.signupRef !== null && one.subscriptionRef === null ? iso(one.signupExpiresAt) : null,
+    graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,
     createdAt: new Date(one.createdAt).toISOString(),
     endedAt: iso(one.endedAt),
   };
@@ -259,7 +276,7 @@ function settingsViewOf(settings: MembershipSettings): z.infer<typeof settingsVi
 }
 
 /** What each staff action asks for beyond the panel: a payment manager's right, or the front desk's. */
-export function staffActionsOf(membership: Membership, rights: { manage: boolean; desk: boolean }): (typeof STAFF_ACTIONS)[number][] {
+export function staffActionsOf(membership: Membership, rights: { manage: boolean; desk: boolean }, settings?: Pick<MembershipSettings, 'upgradesAtOnce'> | null): (typeof STAFF_ACTIONS)[number][] {
   const out: (typeof STAFF_ACTIONS)[number][] = [];
   const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
   if (membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.pauseFrom === null && membership.way !== 'trial') out.push('pause');
@@ -268,6 +285,9 @@ export function staffActionsOf(membership: Membership, rights: { manage: boolean
   // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
   if ((membership.cancelAtPeriodEnd || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
   if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) out.push('change');
+  // An upgrade at once by staff is a pay-link member's only: its difference is a due period the desk can take. A card member's
+  // service may ask the member to confirm the charge on its own page, which staff cannot do for them.
+  if (settings?.upgradesAtOnce === true && membership.way === 'link' && membership.status === 'active' && !membership.cancelAtPeriodEnd) out.push('upgrade');
   if (membership.way === 'link' && membership.status !== 'ended') out.push('desk-payment');
   if (membership.status !== 'ended') out.push('cancel-now');
   if (running && !membership.cancelAtPeriodEnd && membership.way !== 'trial') out.push('move-price');
@@ -463,8 +483,21 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         return {
           data: {
             membership: viewOfMembership(membership, at),
-            periods: periods.map((period) => ({ id: period.id, kind: period.kind, state: period.state, amount: period.amount, currency: period.currency, startsAt: new Date(period.startsAt).toISOString(), endsAt: new Date(period.endsAt).toISOString(), attemptId: period.attemptId, periodKey: period.periodKey })),
-            actions: staffActionsOf(membership, rights),
+            periods: periods.map((period) => ({
+              id: period.id,
+              kind: period.kind,
+              state: period.state,
+              amount: period.amount,
+              currency: period.currency,
+              startsAt: new Date(period.startsAt).toISOString(),
+              endsAt: new Date(period.endsAt).toISOString(),
+              attemptId: period.attemptId,
+              periodKey: period.periodKey,
+              provider: period.providerRef === null ? null : membership.provider,
+              failureMessage: period.failureMessage,
+              disputedAt: iso(period.disputedAt),
+            })),
+            actions: staffActionsOf(membership, rights, await repo.settingsFor(membership)),
             unused: running === null || running.attemptId === null ? null : { periodId: running.id, amount: unusedPart(running, at) },
             rehearse: rights.manage ? rehearseStepsOf(membership) : [],
             plan: plan === null ? null : lineOf(plan),
@@ -475,14 +508,33 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       },
     );
 
+    /*
+     * What an upgrade at once would make due now, read before a payment
+     * manager confirms it: the engine's sum over the paid period running now.
+     * Changes nothing.
+     */
+    app.post('/payments/memberships/preview', { config: { audit: auditExempt('Reads what an upgrade would make due; the membership is not changed.') }, schema: { body: previewBody, response: { 200: previewReply } } }, async (request) => {
+      signedIn(request);
+      const { membership, settings, entry } = await found(request.body.id);
+      const rights = await rightsOn(request, membership);
+      if (!rights.read) throw new NotFoundError('No such membership.');
+      if (!staffActionsOf(membership, rights, settings).includes('upgrade')) throw new ForbiddenError('This needs payments.manage.', 'FORBIDDEN');
+      const plan = async (key: string) => readPlan(deps.actions, entry, membership, key);
+      const next = await plan(request.body.plan);
+      if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
+      const told = await previewUpgrade(deps.actions, membership, { plan: next, current: await plan(membership.planKey), settings, priceRefOf: async () => null });
+      if (!told.ok) return refusal(told);
+      return { data: { amount: told.amount, currency: told.currency, until: iso(told.until), then: told.then } };
+    });
+
     app.post('/payments/memberships/action', { config: { audit: audited('rbac') }, schema: { body: actionBody, response: { 200: actionReply } } }, async (request) => {
       const person = signedIn(request);
       const body = request.body;
       const { membership, settings, entry } = await found(body.id);
       const rights = await rightsOn(request, membership);
       if (!rights.read) throw new NotFoundError('No such membership.');
-      if (!staffActionsOf(membership, { manage: true, desk: true }).includes(body.action)) throw new ValidationFailedError('This cannot be done to this membership now.', { reason: 'not-now' });
-      if (!staffActionsOf(membership, rights).includes(body.action)) throw new ForbiddenError(DESK_ACTIONS.includes(body.action) ? "This needs the right to manage the app's members." : 'This needs payments.manage.', 'FORBIDDEN');
+      if (!staffActionsOf(membership, { manage: true, desk: true }, settings).includes(body.action)) throw new ValidationFailedError('This cannot be done to this membership now.', { reason: 'not-now' });
+      if (!staffActionsOf(membership, rights, settings).includes(body.action)) throw new ForbiddenError(DESK_ACTIONS.includes(body.action) ? "This needs the right to manage the app's members." : 'This needs payments.manage.', 'FORBIDDEN');
       const actions = deps.actions;
       const refund: RefundFn = (attemptId, amount, key) => deps.refund(request, attemptId, amount, key);
       const plan = async (key: string) => readPlan(actions, entry, membership, key);
@@ -504,6 +556,12 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           const next = await plan(body.plan);
           if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
           answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'renewal', returnUrl: '', priceRefOf: async () => null });
+          break;
+        }
+        case 'upgrade': {
+          const next = await plan(body.plan);
+          if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
+          answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
           break;
         }
         case 'move-price': {

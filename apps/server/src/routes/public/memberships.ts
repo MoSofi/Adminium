@@ -29,7 +29,7 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { membershipServiceIn, type MembershipServiceDeps } from '../../memberships/service.js';
 import { entryOf, settleMembership } from '../../memberships/settle.js';
@@ -475,17 +475,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return manageCard(deps.signup, membership, { returnUrl: `${base.replace(/\/+$/, '')}${entry.returnTo}`, locale: body.locale ?? null });
   });
   /** The service's price for a plan, as the membership's service keeps it: made once, then the kept one. */
-  async function priceRefFor(membership: Membership, entry: MembershipEntry, next: MembershipPlan): Promise<string | null> {
-    if (membership.provider === null) return null;
-    const service = await deps.service.subscriptionFor(membership.provider, membership.mode);
-    if (!service.ok) return null;
-    const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
-    const kept = await repo.priceFor(terms);
-    if (kept !== null) return kept.priceRef;
-    const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
-    if (!made.ok) return null;
-    return (await repo.keepPrice(terms, made, now())).priceRef;
-  }
+  const priceRefFor = (membership: Membership, entry: MembershipEntry, next: MembershipPlan) =>
+    servicePriceRef({ meta: deps.meta, subscriptionFor: deps.service.subscriptionFor, now }, membership, entry, next);
 
   action('/public/memberships/change', membershipChangeBody, async ({ request, ok, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, body.plan);

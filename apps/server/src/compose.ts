@@ -566,7 +566,7 @@ import { createCheckoutService } from './payments/checkout.js';
 import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
-import { createRefundMoveWatch, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { createRefundMoveWatch, membershipRefund, registerAutoRefundHandler } from './payments/refund-moves.js';
 import type { FastifyRequest } from 'fastify';
 import { rehearsalUntil } from './payments/rehearsal-state.js';
 import { registerReaderPollHandler } from './payments/reader-charges.js';
@@ -578,7 +578,7 @@ import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { memberWithdrawalRefund, pickUpRefunds, registerPaymentsRefundHandler, requestRefund } from './payments/refunds.js';
+import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
@@ -3922,7 +3922,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           sources: paymentSources,
           actions: membershipDeps,
           refund: async (request, attemptId, amount, key) =>
-            (await requestRefund(paymentRefundDeps, { attemptId, amount, key, reason: 'requested_by_customer', note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null })).ok,
+            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
           policy: policyOf(app),
           app,
           demo: subscriptionDemo,
@@ -5788,7 +5788,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
-          refund: async (attemptId, amount, key) => (await memberWithdrawalRefund(paymentRefundDeps, { attemptId, amount, key })).ok,
+          refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
           // A cancel form that matched no membership by itself: the payment managers look it up.
           staff: { hub: membershipWatchDeps.hub, appName: membershipWatchDeps.appName },

@@ -189,11 +189,13 @@ for (const engine of META_ENGINES) {
       expect(app.rows.get('memberships')![0]).toMatchObject({ status: 'past_due' });
       // The failed period stays due on the app's row.
       expect(app.rows.get('membership_periods')!.map((row) => row['state'])).toEqual(['due', 'due']);
+      // The service's words for the decline are kept for the member panel, until the period is paid.
+      expect((await repo().periodsOf(membership.id)).map((one) => [one.state, one.failureMessage])).toEqual([['paid', null], ['failed', expect.any(String)]]);
       backend.setCard(bound.subscriptionRef!, 'succeeds');
       await backend.retryNow(bound.subscriptionRef!);
       await settleMembership(deps(), membership.id);
       expect(await repo().get(membership.id)).toMatchObject({ status: 'active', rule: null, graceEndsAt: null });
-      expect((await repo().periodsOf(membership.id)).map((one) => one.state)).toEqual(['paid', 'paid']);
+      expect((await repo().periodsOf(membership.id)).map((one) => [one.state, one.failureMessage])).toEqual([['paid', null], ['paid', null]]);
     });
 
     it('ends a period refunded in full or lost to a dispute, and only flags an open dispute', async () => {
@@ -238,7 +240,7 @@ for (const engine of META_ENGINES) {
       const attempts = paymentAttemptsRepo(meta);
       await disputeEvent(refundDeps, (await attempts.byId(second!.attemptId!))!, { type: 'charge.dispute.created', occurredAt: clock, dispute: { status: 'open', amount: '30.00', currency: 'EUR' } });
       await settleMembership(deps(), membership.id);
-      expect((await repo().period(second!.id))!.state).toBe('disputed');
+      expect(await repo().period(second!.id)).toMatchObject({ state: 'disputed', disputedAt: expect.any(Number) });
       expect(app.rows.get('membership_periods')!.find((row) => String(row['id']) === second!.periodKey)).toMatchObject({ state: 'disputed' });
       const disputed = (await repo().get(membership.id))!;
       expect(disputed.paidThrough).toBe(second!.endsAt);

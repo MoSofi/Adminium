@@ -35,6 +35,8 @@ function planRow(key: string, amount: string, active: boolean, minimumPeriods: n
   return { key, row: { id: Number(key), [plans.name]: `Plan ${key}`, [plans.amount]: amount, [plans.period]: 'month', [plans.periodCount]: 1, [plans.active]: active, [plans.minimumPeriods!]: minimumPeriods } };
 }
 
+const PLANS = [planRow('7', '25.00', true, 30), planRow('8', '40.00', true, 24), planRow('9', '15.00', false, 36)];
+
 describe('membership staff routes', () => {
   let meta: MetaDb;
   let app: FastifyInstance;
@@ -97,7 +99,7 @@ describe('membership staff routes', () => {
     const table = (name: string) => ({ id: name, name, schema: 'main', primaryKey: ['id'], columns: new Map([['id', { name: 'id', logicalType: 'integer' }]]) });
     queued = [];
     clock = T0 + 86_400_000;
-    const none = { table: async (connectionId: string, name: string) => ({ table: table(name), target: { connectionId, timezone: 'UTC', table: table(name) } }), readRow: async () => null } as never;
+    const none = { table: async (connectionId: string, name: string) => ({ table: table(name), target: { connectionId, timezone: 'UTC', table: table(name) } }), readRow: async (_connectionId: string, name: string, key: string) => (name === mapping.plans.table ? (PLANS.find((plan) => plan.key === key)?.row ?? null) : null) } as never;
     actions = { meta, sources: none, writes: { create: async () => ({}), update: async () => ({ row: {} }) } as never, subscriptionFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'no' }) as never, enqueue: async (job: unknown) => void queued.push(job), now: () => clock };
     await app.register(
       async (api) => {
@@ -112,7 +114,7 @@ describe('membership staff routes', () => {
             demo: null,
             // The record page's own check, as row limits answer it: Lea is held to rows that leave member 41 out.
             reachesRow: async (request, _connectionId, table, key) => (await request.can(`table:${NAME.connectionId}:${table}:read`)) && !((request as unknown as { user?: { id: string } }).user?.id === limited.id && key === '41'),
-            plansOf: async () => [planRow('7', '25.00', true, 30), planRow('8', '40.00', true, 24), planRow('9', '15.00', false, 36)],
+            plansOf: async () => PLANS,
           }),
         );
       },
@@ -182,6 +184,47 @@ describe('membership staff routes', () => {
     expect((await end({ undo: true })).statusCode).toBe(200);
     clock = Date.parse(day(4));
     expect((await end({ undo: true })).json().error.details.reason).toBe('too-late');
+  });
+
+  it('lets a payment manager upgrade a pay-link member at once, after reading what it makes due now', async () => {
+    const repo = membershipsRepo(meta);
+    const url = `/api/v1/payments/memberships/member?id=${membership.id}`;
+    const preview = (user: User, plan: string) => app.inject({ method: 'POST', url: '/api/v1/payments/memberships/preview', headers: as(user), payload: { id: membership.id, plan } });
+    // Off while the studio keeps every change for the renewal.
+    expect((await app.inject({ method: 'GET', url, headers: as(owner) })).json().data.actions).not.toContain('upgrade');
+    expect((await preview(owner, '8')).statusCode).toBe(403);
+    const settings = (await repo.settingsFor(NAME))!;
+    await repo.changeSettings(settings.id, settings.version, { upgradesAtOnce: true }, null, T0);
+    expect((await app.inject({ method: 'GET', url, headers: as(owner) })).json().data.actions).toContain('upgrade');
+    // Never the front desk's: it is money.
+    expect((await app.inject({ method: 'GET', url, headers: as(desk) })).json().data.actions).not.toContain('upgrade');
+    expect((await preview(desk, '8')).statusCode).toBe(403);
+    expect((await act(desk, { id: membership.id, action: 'upgrade', plan: '8' })).statusCode).toBe(403);
+    // 29 of 30 days left of a 25.00 period, 40.00 from now: 14.50 now, 40.00 each period after.
+    const told = await preview(owner, '8');
+    expect(told.statusCode).toBe(200);
+    expect(told.json().data).toEqual({ amount: '14.50', currency: 'USD', until: new Date(T0 + 30 * 86_400_000).toISOString(), then: '40.00' });
+    // Cheaper, or the same plan, is a change at the renewal, never an upgrade.
+    expect((await preview(owner, '7')).statusCode).toBeGreaterThanOrEqual(400);
+    expect(await repo.periodsOf(membership.id)).toHaveLength(1);
+    const done = await act(owner, { id: membership.id, action: 'upgrade', plan: '8' });
+    expect(done.statusCode).toBe(200);
+    expect((await repo.get(membership.id))!.nextPlanKey).toBe('8');
+    expect((await repo.periodsOf(membership.id)).find((period) => period.kind === 'difference')).toMatchObject({ state: 'due', amount: '14.50' });
+  });
+
+  it('shows why a period failed, when its dispute opened, and the dates a member waits on', async () => {
+    const repo = membershipsRepo(meta);
+    const [paid] = await repo.periodsOf(membership.id);
+    await repo.movePeriod(paid!.id, ['paid'], { state: 'disputed', disputedAt: T0 + 3_600_000 }, T0);
+    const due = await repo.addPeriod({ membershipId: membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '25.00', currency: 'USD', startsAt: T0 + 30 * 86_400_000, endsAt: T0 + 60 * 86_400_000, state: 'due' }, T0);
+    await repo.movePeriod(due.id, ['due'], { state: 'failed', failureMessage: 'Your card was declined.' }, T0);
+    const moved = await repo.move(membership.id, (await repo.get(membership.id))!.version, { status: 'past_due', graceEndsAt: T0 + 33 * 86_400_000 }, T0);
+    expect(moved).not.toBeNull();
+    const data = (await app.inject({ method: 'GET', url: `/api/v1/payments/memberships/member?id=${membership.id}`, headers: as(owner) })).json().data;
+    expect(data.membership).toMatchObject({ graceEndsAt: new Date(T0 + 33 * 86_400_000).toISOString(), signupExpiresAt: null });
+    expect(data.periods.find((period: { id: string }) => period.id === paid!.id)).toMatchObject({ disputedAt: new Date(T0 + 3_600_000).toISOString(), failureMessage: null, provider: null });
+    expect(data.periods.find((period: { id: string }) => period.id === due.id)).toMatchObject({ state: 'failed', failureMessage: 'Your card was declined.', disputedAt: null });
   });
 
   it('keeps the settings with the payment managers, and switching on with the operator', async () => {

@@ -2539,6 +2539,9 @@ export interface AdminiumMembershipPeriodsTable {
   endsAt: Ts;
   state: string;
   recordedKey: string | null;
+  /** Wave 0187 — the service's words for the last failed charge, and when a dispute was opened. */
+  failureMessage: string | null;
+  disputedAt: Ts | null;
   createdAt: Ts;
   updatedAt: Ts;
 }

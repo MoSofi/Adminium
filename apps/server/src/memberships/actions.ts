@@ -34,7 +34,7 @@ import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
-import { memberPageAllowed } from '../payments/subscription-providers.js';
+import { memberPageAllowed, type SubscriptionLookup } from '../payments/subscription-providers.js';
 
 export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
@@ -57,6 +57,29 @@ async function lookupOf(deps: ActionDeps, membership: Membership) {
 
 async function serviceOf(deps: ActionDeps, membership: Membership) {
   return (await lookupOf(deps, membership))?.provider ?? null;
+}
+
+/**
+ * The service's price for a plan, as the membership's service keeps it: made
+ * once at the service, then the kept one. Null for a member with no service,
+ * or while the service cannot be reached.
+ */
+export async function servicePriceRef(
+  deps: Pick<SettleDeps, 'meta'> & { subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>; now?: () => number },
+  membership: Membership,
+  entry: Pick<MembershipEntry, 'members'>,
+  next: MembershipPlan,
+): Promise<string | null> {
+  if (membership.provider === null) return null;
+  const service = await deps.subscriptionFor(membership.provider, membership.mode);
+  if (!service.ok) return null;
+  const repo = membershipsRepo(deps.meta);
+  const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
+  const kept = await repo.priceFor(terms);
+  if (kept !== null) return kept.priceRef;
+  const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
+  if (!made.ok) return null;
+  return (await repo.keepPrice(terms, made, (deps.now ?? Date.now)())).priceRef;
 }
 
 /** The moment a cancel takes effect: the paid period's end, or the minimum term's when later. */

@@ -106,7 +106,7 @@ export function lookAt(membership: Pick<Membership, 'id' | 'mode' | 'currency' |
 export { entryOf };
 
 /** One period of the service, written down: meta first (by its ref, once), then the app's row, then its payment. */
-async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership: Membership, period: SubscriptionPeriod, at: number): Promise<{ look: LookReason | null; paidNow?: boolean }> {
+async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership: Membership, period: SubscriptionPeriod, at: number, planKey: string = membership.planKey): Promise<{ look: LookReason | null; paidNow?: boolean }> {
   const repo = membershipsRepo(deps.meta);
   const want = periodStateOf(period);
   let kept =
@@ -114,7 +114,7 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
     (await repo.addPeriod({ membershipId: membership.id, kind: period.kind, attemptId: null, providerRef: period.periodRef, periodKey: null, amount: period.amount, currency: period.currency, startsAt: period.start, endsAt: period.end, state: 'due' }, at));
   // The app's row, once.
   if (kept.periodKey === null) {
-    const key = await mirrorNewPeriod(deps, entry, membership, kept);
+    const key = await mirrorNewPeriod(deps, entry, membership, kept, planKey);
     await repo.movePeriod(kept.id, [kept.state], { periodKey: key }, at);
     kept = (await repo.period(kept.id))!;
   }
@@ -127,7 +127,7 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
     }
     if (period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity))) look = 'amount';
     const attemptId = await paidAttempt(deps, entry.periods.table, membership, kept, period, at);
-    await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId }, at);
+    await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId, failureMessage: null }, at);
     await enqueueRecord(deps.enqueue, attemptId);
     return { look, paidNow: period.kind !== 'fee' };
   }
@@ -136,10 +136,10 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
     await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey!, 'void');
   } else if (want === 'failed' && kept.state === 'due') {
     // A failed charge stays due on the app's row: the service may try again, and a later success pays it.
-    await repo.movePeriod(kept.id, ['due'], { state: 'failed' }, at);
+    await repo.movePeriod(kept.id, ['due'], { state: 'failed', failureMessage: period.failureMessage === null ? null : period.failureMessage.slice(0, 300) }, at);
   } else if (want === 'paid' && kept.state === 'failed') {
     await repo.movePeriod(kept.id, ['failed'], { state: 'due' }, at);
-    return await writePeriod(deps, entry, membership, period, at);
+    return await writePeriod(deps, entry, membership, period, at, planKey);
   }
   return { look };
 }
@@ -250,7 +250,9 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       }
       // A period of the next plan's amount, paid now: the change has taken.
       const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, quantityTimes(next.amount, membership.quantity));
-      const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now());
+      // A difference is the booked plan's, paid for the rest of a period of it; a period at the booked plan's amount is the change taking.
+      const forPlan = asNext || (next !== null && period.kind === 'difference') ? next!.planKey : membership.planKey;
+      const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now(), forPlan);
       if (asNext && written.paidNow === true) nextPaid = true;
       // An upgrade at once: its difference paid, the new plan is in force now.
       if (next !== null && period.kind === 'difference' && written.paidNow === true) nextPaid = true;
@@ -266,7 +268,9 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
     if (money === null || money === kept.state) continue;
-    if (!(await repo.movePeriod(kept.id, [kept.state], { state: money }, now()))) continue;
+    // When the bank opened the dispute, as the payment half keeps it, for the panel.
+    const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;
+    if (!(await repo.movePeriod(kept.id, [kept.state], { state: money, ...(opened === null ? {} : { disputedAt: opened }) }, now()))) continue;
     if (kept.periodKey === null) continue;
     if (money === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'disputed', 'paid');
     else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
