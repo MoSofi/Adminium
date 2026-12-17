@@ -551,6 +551,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // An app role that does the front desk's work on the app's members.
   'roles.membershipsManage',
   'roles.holdsEnrol',
+  // A school's people: guardians who follow a student while a proved link says so, a company's seats, a live
+  // session's code, a person's own calendar feed, one mail to each member of a class.
+  'publicAccess.guardians',
+  'publicAccess.guardian',
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
@@ -999,6 +1003,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.membershipsManage': MEMBERSHIPS_MIN,
   // Who may enrol: make and move the rows a course's gate is held by, outside the public door.
   'roles.holdsEnrol': LEARNING_GATES_FLOOR,
+  'publicAccess.guardians': LEARNING_GATES_FLOOR,
+  'publicAccess.guardian': LEARNING_GATES_FLOOR,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
@@ -1234,6 +1240,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['textConsent'] !== undefined) out.push({ word: 'publicAccess.textConsent', path: `publicAccess.${String(e)}.textConsent` });
     if (isDoc(entry) && entry['requirePayments'] !== undefined) out.push({ word: 'publicAccess.requirePayments', path: `publicAccess.${String(e)}.requirePayments` });
     if (isDoc(entry) && entry['holds'] !== undefined) out.push({ word: 'publicAccess.holds', path: `publicAccess.${String(e)}.holds` });
+    if (isDoc(entry) && entry['guardians'] !== undefined) out.push({ word: 'publicAccess.guardians', path: `publicAccess.${String(e)}.guardians` });
+    if (isDoc(entry) && entry['guardian'] !== undefined) out.push({ word: 'publicAccess.guardian', path: `publicAccess.${String(e)}.guardian` });
     if (isDoc(entry) && isDoc(entry['holds'])) holdsWords(entry['holds'], entry, `publicAccess.${String(e)}`, out);
     list(isDoc(entry) ? entry['filters'] : undefined).forEach((filter, f) => {
       if (isDoc(filter) && (filter['op'] === 'not-after-now' || filter['op'] === 'not-before-now')) out.push({ word: 'publicAccess.filters.released', path: `publicAccess.${String(e)}.filters.${String(f)}` });

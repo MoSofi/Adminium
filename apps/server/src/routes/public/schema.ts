@@ -644,6 +644,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_NOT_HOLDING',
   /**
+   * A guardian's request for a student (`x-adminium-public-for`) whom no
+   * active link of theirs reaches: not linked, still invited, ended, or
+   * proved on one side only (403). Never more.
+   */
+  'PUBLIC_NOT_GUARDIAN',
+  /**
    * A staff-bound key (a kiosk's) used without its staff member signed in on
    * this screen, from this page, holding the key's role (403). One code for
    * every reason.

@@ -28,7 +28,17 @@ import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 import type { WriteContext } from './write-context.js';
 
-export type SourceDoorWrite = { action: 'create' | 'delete' } | { action: 'update'; values: readonly Row[]; stored?: readonly (Row | null | undefined)[] | undefined };
+export type SourceDoorWrite =
+  | { action: 'delete' }
+  /** A create's values, where the writer has them: the guardian links' guard reads them (`guardian-links.ts`). */
+  | { action: 'create'; values?: readonly Row[] | undefined }
+  | {
+      action: 'update';
+      values: readonly Row[];
+      stored?: readonly (Row | null | undefined)[] | undefined;
+      /** The one row a single change changes, as stored, read only when a door asks (the caller had none to hand). */
+      load?: (() => Promise<Row | null>) | undefined;
+    };
 
 export type HoldsSourceDoor = (target: { connectionId: string; table: Pick<ResolvedTable, 'id'> }, context: WriteContext, write: SourceDoorWrite) => Promise<void>;
 

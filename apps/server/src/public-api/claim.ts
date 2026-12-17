@@ -73,6 +73,11 @@ export interface PublicSessionContext {
   openedAt?: number | undefined;
   /** The customer surface it was opened on; null or absent is surface one. */
   surface?: string | null | undefined;
+  /**
+   * Set only while a guardian acts for a linked student (`public-api/guardians.ts`): the guardian's own key. The
+   * grant then carries the student's, for that one request, on an entry that lets a guardian in.
+   */
+  guardian?: string | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {

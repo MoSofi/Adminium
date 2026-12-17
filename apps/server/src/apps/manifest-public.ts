@@ -154,7 +154,7 @@ export interface PublicAccessPlan {
 export function nestedRefs(
   entry: PublicAccessEntry,
   idOf: (ref: string) => string | undefined,
-): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children' | 'holds'>; missing: string[] } {
+): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children' | 'holds' | 'guardians'>; missing: string[] } {
   return mapTableRefs(
     {
       ...(entry.requireSetting === undefined ? {} : { requireSetting: entry.requireSetting }),
@@ -169,6 +169,8 @@ export function nestedRefs(
       ...(entry.children === undefined ? {} : { children: entry.children }),
       // The member table, the link table a plan covers through, the row that holds.
       ...(entry.holds === undefined ? {} : { holds: entry.holds }),
+      // The link table that makes a person another's guardian.
+      ...(entry.guardians === undefined ? {} : { guardians: entry.guardians }),
     },
     idOf,
   );
@@ -360,6 +362,9 @@ function definitionOf(
     // Open only while the app takes payments online for this table (or only while it does not).
     ...(entry.requirePayments === undefined ? {} : { require_payments: entry.requirePayments }),
     ...(nested.holds === undefined ? {} : { holds: structuredClone(nested.holds) }),
+    // Guardians, on the identity: the link table by its real id; a guardian's reach on a person's own rows.
+    ...(nested.guardians === undefined ? {} : { guardians: structuredClone(nested.guardians) }),
+    ...(entry.guardian === undefined ? {} : { guardian: structuredClone(entry.guardian) }),
     ...(entry.sensitive === undefined ? {} : { sensitive: entry.sensitive }),
     ...(entry.onClaim === undefined ? {} : { on_claim: { clear: [...entry.onClaim.clear] } }),
     ...(entry.maxOpen === undefined ? {} : { max_open: { ...entry.maxOpen } }),

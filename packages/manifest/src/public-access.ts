@@ -28,6 +28,7 @@
  */
 import { z } from 'zod';
 
+import { guardianEntrySchema, guardianIssues, guardiansSchema } from './guardians.js';
 import { publicConsentSchema, publicTextConsentsSchema } from './people.js';
 
 import { kindOf, rulesOf, type Capacity } from './capacity.js';
@@ -955,6 +956,18 @@ export const publicAccessSchema = z
      * row's own link never counts.
      */
     holds: holdsSchema.optional(),
+    /**
+     * On the entry a person signs in through: the link table that makes a
+     * person the guardian of another, and the two proofs a link needs before it
+     * reaches anything (see `guardians.ts`).
+     */
+    guardians: guardiansSchema.optional(),
+    /**
+     * A student's own rows a linked guardian reads too (`true`), read-only, or
+     * writes for the student through the methods named, their own key stamped
+     * in `stamp` (see `guardians.ts`). Never on an entry opened by holding.
+     */
+    guardian: guardianEntrySchema.optional(),
     /** The rows a create carries with it, by child table (see `childEntrySchema`). */
     children: childTablesSchema(childEntrySchema).optional(),
     /** Checks the created row's own values must pass (guests no more than a room sleeps). */
@@ -1847,6 +1860,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   out.push(...heldByIssues(entries, index));
   out.push(...shopperListIssues(entries, ctx));
   out.push(...holdsSourceIssues(entries, ctx));
+  out.push(...guardianIssues(entries, index));
 
   const doorKeys = ctx.chatReserved === false ? [FORMS_KEY] : DOOR_KEYS;
   if (doorKeys.includes(CHAT_KEY) && ctx.publicKeys?.[CHAT_KEY] !== undefined) {

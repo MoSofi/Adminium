@@ -29,6 +29,7 @@ import { z } from 'zod';
 import type { CodeUnlock } from '../crud/code-lookup.js';
 import { FILTER_OPS, type RecordFilter } from '../crud/filters.js';
 import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
+import { guardiansWireSchema, guardianWireSchema, type GuardianReach, type GuardiansSpec } from './guardians.js';
 import { holdsWireSchema, type HoldsSpec } from './holds.js';
 import {
   RELATIVE_FILTER_OPS,
@@ -457,6 +458,10 @@ const resourceSchema = z
     requirePayments: z.enum(['on', 'off']).optional(),
     /** Reads and creates open only to a person who holds a current membership, or one of the rows naming them (`holds.ts`). */
     holds: holdsWireSchema.optional(),
+    /** On an identity: the link table that makes a person another's guardian (`guardians.ts`). */
+    guardians: guardiansWireSchema.optional(),
+    /** On a person's own rows: a linked guardian reads them, or writes for the student (`guardians.ts`). */
+    guardian: guardianWireSchema.optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
     requireSetting: z
       .array(z.object({ table: z.string().min(1).max(200), column: columnSchema, when: z.literal('anonymous').optional(), in: z.array(z.string().min(1).max(64)).min(1).max(8).optional() }).strict())
@@ -763,6 +768,10 @@ export interface CompiledResource {
   requirePayments?: 'on' | 'off' | undefined;
   /** Open only to a person who holds something (`holds.ts`); absent: to anyone the entry opens to. */
   holds?: HoldsSpec | undefined;
+  /** On an identity: its guardians' link table (`guardians.ts`); absent: none. */
+  guardians?: GuardiansSpec | undefined;
+  /** A linked guardian's reach on these rows (`guardians.ts`); absent: none. */
+  guardian?: GuardianReach | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
   anonymous: AnonymousCaps | null;
   /** The limits on a change: per value a day, plain text (absent in a resource built by hand: none). */
@@ -1624,6 +1633,8 @@ export function compileScope(
       ...(r.pay === true ? { pay: true } : {}),
       ...(r.requirePayments === undefined ? {} : { requirePayments: r.requirePayments }),
       ...(r.holds === undefined ? {} : { holds: structuredClone(r.holds) }),
+      ...(r.guardians === undefined ? {} : { guardians: structuredClone(r.guardians) }),
+      ...(r.guardian === undefined ? {} : { guardian: structuredClone(r.guardian) }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
       requireSetting: (r.requireSetting ?? []).map((setting) => ({ ...setting })),

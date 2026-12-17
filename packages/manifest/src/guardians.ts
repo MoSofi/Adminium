@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * GUARDIANS — A PERSON WHO FOLLOWS ANOTHER, READ-ONLY, WHILE A LINK SAYS SO.
+ *
+ * A school's guardian is a claimed person like any other (one `people` table).
+ * What they may see of a student comes from a link row of the app's, and the
+ * key's identity entry names it:
+ *
+ * ```json
+ * "guardians": {
+ *   "table": "guardian_links",
+ *   "guardian": "guardian_id",
+ *   "student": "student_id",
+ *   "state": { "column": "state", "active": "active", "ended": "ended" },
+ *   "proofs": { "guardian": "guardian_proved_at", "student": "student_accepted_at", "office": "office_confirmed_at" },
+ *   "ended": "ended_at",
+ *   "endedBy": "ended_by",
+ *   "minor": "minor"
+ * }
+ * ```
+ *
+ * A link reaches the student only while it is in the active state, not ended,
+ * and holds two proofs: the guardian proved their mailbox (Adminium stamps it
+ * when a verified session of the guardian's says so), and either the adult
+ * student accepted in their own account, or the office confirmed with a check
+ * made outside the app (a code on a letter, a meeting). Paying, being named,
+ * an import or a staff edit never makes a link active: the guardian's and
+ * the student's proofs are written by Adminium alone, and a move to the
+ * active state without both proofs is refused by every door.
+ *
+ * An entry the guardian may read for a linked student says `guardian: true`.
+ * It answers the student's rows to a verified session of the guardian that
+ * names the student (`x-adminium-public-for`), never the guardian's own, and
+ * nothing at all for a link that is not active. A write for the student (an
+ * absence note, an approval) says which methods and the column the guardian's
+ * own key is stamped in. An entry opened by holding (a lesson) never answers
+ * a guardian: a guardian's session holds no course.
+ */
+import { z } from 'zod';
+
+import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+
+export const guardiansSchema = z
+  .object({
+    /** The link table: one row per guardian and student. */
+    table: refSchema,
+    /** Its column naming the guardian, and the one naming the student: both foreign keys to the identity's table. */
+    guardian: refSchema,
+    student: refSchema,
+    /** The link's state column, the value that reaches, and the value a link ends in. */
+    state: z.object({ column: refSchema, active: z.string().min(1).max(64), ended: z.string().min(1).max(64) }).strict(),
+    /** Timestamps: the guardian's mailbox proved, the adult student's accept, the office's outside check. */
+    proofs: z.object({ guardian: refSchema, student: refSchema, office: refSchema }).strict(),
+    /** A timestamp Adminium writes when a link is ended through its doors. */
+    ended: refSchema.optional(),
+    /** A choice column saying who ended it: Adminium writes `student` or `guardian`. */
+    endedBy: refSchema.optional(),
+    /** A yes/no column of the identity table: a minor neither accepts nor ends a link (the office does). */
+    minor: refSchema.optional(),
+  })
+  .strict();
+export type Guardians = z.infer<typeof guardiansSchema>;
+
+/** The methods a guardian may write through for a linked student. */
+export const GUARDIAN_WRITES = ['POST', 'PATCH'] as const;
+
+export const guardianEntrySchema = z.union([
+  z.literal(true),
+  z
+    .object({
+      /** The writes a guardian makes for the student. */
+      writes: z.array(z.enum(GUARDIAN_WRITES)).min(1).max(2),
+      /** A column holding the guardian's own key on what they write (`sent_by_guardian`): Adminium fills it. */
+      stamp: refSchema,
+    })
+    .strict(),
+]);
+export type GuardianEntry = z.infer<typeof guardianEntrySchema>;
+
+/** The header a guardian's request names the student in. */
+export const GUARDIAN_FOR_HEADER = 'x-adminium-public-for';
+
+interface GuardianEntryShape {
+  table: string;
+  methods: readonly string[];
+  key?: string | undefined;
+  claim?: unknown;
+  claimedBy?: { table: string; column: string; optional?: true | undefined } | undefined;
+  visibleWith?: { table: string; via: string } | undefined;
+  writable?: readonly string[] | undefined;
+  defaults?: Readonly<Record<string, unknown>> | undefined;
+  writableValues?: Readonly<Record<string, unknown>> | undefined;
+  guardians?: Guardians | undefined;
+  guardian?: GuardianEntry | undefined;
+  holds?: unknown;
+  heldBy?: unknown;
+  consent?: unknown;
+  textConsent?: unknown;
+  identity?: unknown;
+  newLink?: unknown;
+  forget?: unknown;
+  pay?: unknown;
+  unlockBy?: unknown;
+  uploads?: unknown;
+  shareLink?: unknown;
+  children?: unknown;
+  documents?: unknown;
+  appColumn?: unknown;
+}
+
+/** Words an entry a guardian reads through never carries: each would make the guardian the student somewhere else. */
+const NOT_WITH_GUARDIAN = ['holds', 'heldBy', 'consent', 'textConsent', 'identity', 'newLink', 'forget', 'pay', 'unlockBy', 'uploads', 'shareLink', 'children', 'documents', 'appColumn'] as const;
+
+const TIMESTAMPS = ['timestamptz', 'timestamp', 'datetime'];
+
+/** Everything wrong with `guardians` on an identity entry, and `guardian` on the entries of its key. */
+export function guardianIssues(entries: readonly GuardianEntryShape[], index: TableIndex): ReferenceIssue[] {
+  const out: ReferenceIssue[] = [];
+  const keyOf = (entry: GuardianEntryShape) => entry.key ?? 'customer';
+  /** The identity table of each key that has guardians, and the entry that says so. */
+  const byKey = new Map<string, { table: string; at: number; guardians: Guardians }>();
+  entries.forEach((entry, i) => {
+    const g = entry.guardians;
+    if (g === undefined) return;
+    const at = (...rest: (string | number)[]) => ['publicAccess', i, 'guardians', ...rest];
+    const claim = entry.claim as { by?: unknown } | undefined;
+    if (claim === undefined || claim.by === 'token') {
+      out.push({ path: at(), message: 'guardians are named on the entry a person signs in through (a claim by details or by an emailed link), never on a row\'s own link' });
+      return;
+    }
+    if (byKey.has(keyOf(entry))) {
+      out.push({ path: at(), message: `the key "${keyOf(entry)}" already names its guardians on publicAccess ${String(byKey.get(keyOf(entry))!.at)}` });
+      return;
+    }
+    byKey.set(keyOf(entry), { table: entry.table, at: i, guardians: g });
+    if (index.table(g.table) === undefined) {
+      out.push({ path: at('table'), message: `"${g.table}" is not a table of the app` });
+      return;
+    }
+    const column = (ref: string, path: (string | number)[], ok: (c: ColumnShape) => boolean, what: string, table = g.table) => {
+      const found = index.column(table, ref);
+      if (found === undefined) out.push({ path: at(...path), message: `"${table}.${ref}" is not a column` });
+      else if (!ok(found)) out.push({ path: at(...path), message: `"${table}.${ref}" is ${what}` });
+      return found;
+    };
+    const personLink = (c: ColumnShape) => (c.type === 'fk' || c.type === 'int' || c.type === 'bigint' || c.type === 'text' || c.type === 'uuid') && (c.references === undefined || c.references === entry.table);
+    column(g.guardian, ['guardian'], personLink, `a link to "${entry.table}", the people who sign in here`);
+    column(g.student, ['student'], personLink, `a link to "${entry.table}", the people who sign in here`);
+    if (g.guardian === g.student) out.push({ path: at('student'), message: 'the guardian and the student are two columns' });
+    const state = column(g.state.column, ['state', 'column'], (c) => c.type === 'enum', 'a choice of states');
+    for (const value of [g.state.active, g.state.ended] as const) {
+      if (state !== undefined && state.type === 'enum' && !(state.enum ?? []).includes(value)) out.push({ path: at('state'), message: `"${value}" is not one of "${g.state.column}"'s values` });
+    }
+    if (g.state.active === g.state.ended) out.push({ path: at('state'), message: 'a link that reaches and one that ended are two states' });
+    const stamps = [g.proofs.guardian, g.proofs.student, g.proofs.office, ...(g.ended === undefined ? [] : [g.ended])];
+    if (new Set(stamps).size !== stamps.length) out.push({ path: at('proofs'), message: 'each proof, and the end, is a column of its own' });
+    for (const [name, ref] of Object.entries(g.proofs)) column(ref, ['proofs', name], (c) => TIMESTAMPS.includes(c.type) && c.nullable === true, 'a moment that may be empty');
+    if (g.ended !== undefined) column(g.ended, ['ended'], (c) => TIMESTAMPS.includes(c.type) && c.nullable === true, 'a moment that may be empty');
+    if (g.endedBy !== undefined) {
+      column(g.endedBy, ['endedBy'], (c) => c.type === 'enum' && ['student', 'guardian'].every((value) => (c.enum ?? []).includes(value)), 'a choice offering "student" and "guardian"');
+    }
+    if (g.minor !== undefined) column(g.minor, ['minor'], (c) => c.type === 'bool', 'a yes/no', entry.table);
+  });
+
+  entries.forEach((entry, i) => {
+    const at = (...rest: (string | number)[]) => ['publicAccess', i, ...rest];
+    // A link row is made by staff and moved only by Adminium's doors: no browser writes one.
+    for (const [key, held] of byKey) {
+      if (entry.table === held.guardians.table && entry.methods.some((method) => method !== 'GET')) {
+        out.push({ path: at('methods'), message: `"${entry.table}" holds the guardian links of key "${key}" (publicAccess ${String(held.at)}): no public entry writes them; Adminium's guardian doors and staff do` });
+      }
+    }
+    const g = entry.guardian;
+    if (g === undefined) return;
+    const held = byKey.get(keyOf(entry));
+    if (held === undefined) {
+      out.push({ path: at('guardian'), message: `the key "${keyOf(entry)}" names no guardians on its identity entry` });
+      return;
+    }
+    // The guardian reads the student's own rows, so the entry must be a person's own: claimed by that identity, or seen with a parent that is.
+    const own = entry.claimedBy !== undefined ? entry.claimedBy.table === held.table && entry.claimedBy.optional !== true : entry.visibleWith !== undefined;
+    if (!own) out.push({ path: at('guardian'), message: `a guardian reads a student's own rows: the entry is claimed by "${held.table}" (claimedBy), or seen with a parent that is` });
+    if (entry.claim !== undefined || entry.guardians !== undefined) out.push({ path: at('guardian'), message: 'the entry a person signs in through is never read for someone else' });
+    for (const word of NOT_WITH_GUARDIAN) {
+      if (entry[word] !== undefined) out.push({ path: at('guardian'), message: `a guardian never reads through an entry with "${word}": it would make them the student there (a guardian's session holds no course and gives no consent)` });
+    }
+    if (g === true) return;
+    for (const method of g.writes) {
+      if (!entry.methods.includes(method)) out.push({ path: at('guardian', 'writes'), message: `${method} is not one of the entry's methods` });
+    }
+    if (g.writes.includes('POST') && entry.claimedBy === undefined) out.push({ path: at('guardian', 'writes'), message: 'a guardian creates only rows claimed by the student (claimedBy)' });
+    const stamp = index.column(entry.table, g.stamp);
+    if (stamp === undefined) out.push({ path: at('guardian', 'stamp'), message: `"${entry.table}.${g.stamp}" is not a column` });
+    else {
+      const ok = (stamp.type === 'fk' && stamp.references === held.table) || ['int', 'bigint', 'text', 'uuid'].includes(stamp.type);
+      if (!ok || stamp.nullable !== true) out.push({ path: at('guardian', 'stamp'), message: `"${entry.table}.${g.stamp}" holds a guardian's key (a link to "${held.table}" that may be empty)` });
+    }
+    const writes = [...(entry.writable ?? []), ...Object.keys(entry.defaults ?? {}), ...Object.keys(entry.writableValues ?? {})];
+    if (writes.includes(g.stamp)) out.push({ path: at('guardian', 'stamp'), message: `"${g.stamp}" is Adminium's to fill: no browser writes it` });
+    if (entry.claimedBy !== undefined && g.stamp === entry.claimedBy.column) out.push({ path: at('guardian', 'stamp'), message: 'the guardian is stamped in a column of their own, never the student\'s' });
+  });
+  return out;
+}
+
+/** The link tables guardians are named on, with the columns only Adminium writes (the guardian's and the student's proofs). */
+export function guardianLinkTables(entries: readonly { guardians?: Guardians | undefined; table: string }[]): Map<string, { identity: string; guardians: Guardians }> {
+  const out = new Map<string, { identity: string; guardians: Guardians }>();
+  for (const entry of entries) if (entry.guardians !== undefined && !out.has(entry.guardians.table)) out.set(entry.guardians.table, { identity: entry.table, guardians: entry.guardians });
+  return out;
+}

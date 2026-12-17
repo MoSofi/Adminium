@@ -55,6 +55,7 @@ import {
   requiresWhenSchema,
   writableWhenSchema,
 } from './scope.js';
+import { guardiansWireSchema, guardianWireSchema } from './guardians.js';
 import { holdsWireSchema } from './holds.js';
 
 /* --------------------------------------------------------------- vocabulary */
@@ -380,6 +381,10 @@ export const publicEndpointDefinitionSchema = z
     require_payments: z.enum(['on', 'off']).optional(),
     /** Reads and creates open only to a person who holds a current membership, or one of the rows naming them (`public-api/holds.ts`). */
     holds: holdsWireSchema.optional(),
+    /** On an identity: the link table that makes a person another's guardian (`public-api/guardians.ts`). */
+    guardians: guardiansWireSchema.optional(),
+    /** On a person's own rows: a linked guardian reads them too, or writes for the student (`public-api/guardians.ts`). */
+    guardian: guardianWireSchema.optional(),
     /** On an optional claim: the columns a signed-in create empties (a first visit's own details). */
     on_claim: z.object({ clear: z.array(columnSchema).min(1).max(12) }).strict().optional(),
     /** A signed-in person may hold at most `n` rows whose column is one of `values` (still ahead, with `upcoming`). */
@@ -653,6 +658,8 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.pay !== undefined) out['pay'] = def.pay;
   if (def.require_payments !== undefined) out['require_payments'] = def.require_payments;
   if (def.holds !== undefined) out['holds'] = structuredClone(def.holds);
+  if (def.guardians !== undefined) out['guardians'] = structuredClone(def.guardians);
+  if (def.guardian !== undefined) out['guardian'] = structuredClone(def.guardian);
   if (def.on_claim !== undefined) out['on_claim'] = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) out['max_open'] = { ...def.max_open };
   if (def.rank !== undefined) out['rank'] = { ...def.rank };
@@ -1090,6 +1097,8 @@ export function definitionToResource(
   if (def.pay !== undefined) resource.pay = true;
   if (def.require_payments !== undefined) resource.requirePayments = def.require_payments;
   if (def.holds !== undefined) resource.holds = structuredClone(def.holds);
+  if (def.guardians !== undefined) resource.guardians = structuredClone(def.guardians);
+  if (def.guardian !== undefined) resource.guardian = structuredClone(def.guardian);
   if (def.on_claim !== undefined) resource.onClaim = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) resource.maxOpen = { ...def.max_open };
   if (def.rank !== undefined) resource.rank = { orderBy: def.rank.order_by, ...(def.rank.where === undefined ? {} : { where: { ...def.rank.where } }) };
