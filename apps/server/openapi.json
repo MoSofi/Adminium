@@ -135166,6 +135166,12 @@
                                   "type": "string"
                                 }
                               },
+                              "subscriptionWebhookEvents": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
                               "path": {
                                 "anyOf": [
                                   {
@@ -135660,6 +135666,7 @@
                               "hasPaths",
                               "readersOnly",
                               "webhookEvents",
+                              "subscriptionWebhookEvents",
                               "path",
                               "stopped",
                               "liveOn",
@@ -135873,6 +135880,12 @@
                             "type": "string"
                           }
                         },
+                        "subscriptionWebhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "path": {
                           "anyOf": [
                             {
@@ -136367,6 +136380,7 @@
                         "hasPaths",
                         "readersOnly",
                         "webhookEvents",
+                        "subscriptionWebhookEvents",
                         "path",
                         "stopped",
                         "liveOn",
@@ -136475,595 +136489,7 @@
                             "type": "string"
                           }
                         },
-                        "path": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "app",
-                                "by-hand"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "stopped": {
-                          "type": "boolean"
-                        },
-                        "liveOn": {
-                          "type": "boolean"
-                        },
-                        "test": {
-                          "type": "object",
-                          "properties": {
-                            "fields": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "key": {
-                                    "type": "string"
-                                  },
-                                  "label": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "help": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "webhook": {
-                                    "type": "boolean"
-                                  },
-                                  "set": {
-                                    "type": "boolean"
-                                  },
-                                  "hint": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "setAt": {
-                                    "type": [
-                                      "number",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "key",
-                                  "label",
-                                  "help",
-                                  "webhook",
-                                  "set",
-                                  "hint",
-                                  "setAt"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "check": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "at": {
-                                      "type": "number"
-                                    },
-                                    "ok": {
-                                      "type": "boolean"
-                                    },
-                                    "code": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "message": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "missing": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "at",
-                                    "ok",
-                                    "code",
-                                    "message",
-                                    "missing"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "accountId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "webhookUrl": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "firstEventAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "firstPaymentAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "health": {
-                              "type": "object",
-                              "properties": {
-                                "lastEventAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "lastBadAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "badThisHour": {
-                                  "type": "number"
-                                },
-                                "caughtAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "slowed": {
-                                  "type": "boolean"
-                                },
-                                "eventOrigin": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "lastEventAt",
-                                "lastBadAt",
-                                "badThisHour",
-                                "caughtAt",
-                                "slowed",
-                                "eventOrigin"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "fields",
-                            "check",
-                            "accountId",
-                            "webhookUrl",
-                            "firstEventAt",
-                            "firstPaymentAt",
-                            "health"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "live": {
-                          "type": "object",
-                          "properties": {
-                            "fields": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "key": {
-                                    "type": "string"
-                                  },
-                                  "label": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "help": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "webhook": {
-                                    "type": "boolean"
-                                  },
-                                  "set": {
-                                    "type": "boolean"
-                                  },
-                                  "hint": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "setAt": {
-                                    "type": [
-                                      "number",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "key",
-                                  "label",
-                                  "help",
-                                  "webhook",
-                                  "set",
-                                  "hint",
-                                  "setAt"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "check": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "at": {
-                                      "type": "number"
-                                    },
-                                    "ok": {
-                                      "type": "boolean"
-                                    },
-                                    "code": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "message": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "missing": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "at",
-                                    "ok",
-                                    "code",
-                                    "message",
-                                    "missing"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "accountId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "webhookUrl": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "firstEventAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "firstPaymentAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "health": {
-                              "type": "object",
-                              "properties": {
-                                "lastEventAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "lastBadAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "badThisHour": {
-                                  "type": "number"
-                                },
-                                "caughtAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "slowed": {
-                                  "type": "boolean"
-                                },
-                                "eventOrigin": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "lastEventAt",
-                                "lastBadAt",
-                                "badThisHour",
-                                "caughtAt",
-                                "slowed",
-                                "eventOrigin"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "fields",
-                            "check",
-                            "accountId",
-                            "webhookUrl",
-                            "firstEventAt",
-                            "firstPaymentAt",
-                            "health"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "checklist": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "step": {
-                                "type": "string",
-                                "enum": [
-                                  "path",
-                                  "test-key",
-                                  "test-webhook",
-                                  "test-payment",
-                                  "live-key",
-                                  "live-webhook",
-                                  "live-payment"
-                                ]
-                              },
-                              "done": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "step",
-                              "done"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "waiting": {
-                          "type": "number"
-                        },
-                        "refundable": {
-                          "type": "number"
-                        },
-                        "clockSkewMs": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "name",
-                        "description",
-                        "status",
-                        "loaded",
-                        "hasPaths",
-                        "readersOnly",
-                        "webhookEvents",
-                        "path",
-                        "stopped",
-                        "liveOn",
-                        "test",
-                        "live",
-                        "checklist",
-                        "waiting",
-                        "refundable",
-                        "clockSkewMs"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/payments/services/{key}/modes/{mode}/check": {
-      "post": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]{1,79}$"
-            },
-            "in": "path",
-            "name": "key",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "test",
-                "live"
-              ]
-            },
-            "in": "path",
-            "name": "mode",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "object",
-                          "properties": {
-                            "key": {
-                              "type": "string"
-                            },
-                            "fallback": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "key",
-                            "fallback"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "loaded": {
-                          "type": "boolean"
-                        },
-                        "hasPaths": {
-                          "type": "boolean"
-                        },
-                        "readersOnly": {
-                          "type": "boolean"
-                        },
-                        "webhookEvents": {
+                        "subscriptionWebhookEvents": {
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -137563,6 +136989,608 @@
                         "hasPaths",
                         "readersOnly",
                         "webhookEvents",
+                        "subscriptionWebhookEvents",
+                        "path",
+                        "stopped",
+                        "liveOn",
+                        "test",
+                        "live",
+                        "checklist",
+                        "waiting",
+                        "refundable",
+                        "clockSkewMs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/services/{key}/modes/{mode}/check": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "in": "path",
+            "name": "mode",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "fallback": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "fallback"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "loaded": {
+                          "type": "boolean"
+                        },
+                        "hasPaths": {
+                          "type": "boolean"
+                        },
+                        "readersOnly": {
+                          "type": "boolean"
+                        },
+                        "webhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "subscriptionWebhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "path": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "app",
+                                "by-hand"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "stopped": {
+                          "type": "boolean"
+                        },
+                        "liveOn": {
+                          "type": "boolean"
+                        },
+                        "test": {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "help": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "webhook": {
+                                    "type": "boolean"
+                                  },
+                                  "set": {
+                                    "type": "boolean"
+                                  },
+                                  "hint": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "setAt": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "help",
+                                  "webhook",
+                                  "set",
+                                  "hint",
+                                  "setAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "check": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "ok": {
+                                      "type": "boolean"
+                                    },
+                                    "code": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "message": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "missing": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "ok",
+                                    "code",
+                                    "message",
+                                    "missing"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accountId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "webhookUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstEventAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "firstPaymentAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "object",
+                              "properties": {
+                                "lastEventAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastBadAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "badThisHour": {
+                                  "type": "number"
+                                },
+                                "caughtAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "slowed": {
+                                  "type": "boolean"
+                                },
+                                "eventOrigin": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "lastEventAt",
+                                "lastBadAt",
+                                "badThisHour",
+                                "caughtAt",
+                                "slowed",
+                                "eventOrigin"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "fields",
+                            "check",
+                            "accountId",
+                            "webhookUrl",
+                            "firstEventAt",
+                            "firstPaymentAt",
+                            "health"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "live": {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "help": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "webhook": {
+                                    "type": "boolean"
+                                  },
+                                  "set": {
+                                    "type": "boolean"
+                                  },
+                                  "hint": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "setAt": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "help",
+                                  "webhook",
+                                  "set",
+                                  "hint",
+                                  "setAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "check": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "ok": {
+                                      "type": "boolean"
+                                    },
+                                    "code": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "message": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "missing": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "ok",
+                                    "code",
+                                    "message",
+                                    "missing"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accountId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "webhookUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstEventAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "firstPaymentAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "object",
+                              "properties": {
+                                "lastEventAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastBadAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "badThisHour": {
+                                  "type": "number"
+                                },
+                                "caughtAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "slowed": {
+                                  "type": "boolean"
+                                },
+                                "eventOrigin": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "lastEventAt",
+                                "lastBadAt",
+                                "badThisHour",
+                                "caughtAt",
+                                "slowed",
+                                "eventOrigin"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "fields",
+                            "check",
+                            "accountId",
+                            "webhookUrl",
+                            "firstEventAt",
+                            "firstPaymentAt",
+                            "health"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "checklist": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "step": {
+                                "type": "string",
+                                "enum": [
+                                  "path",
+                                  "test-key",
+                                  "test-webhook",
+                                  "test-payment",
+                                  "live-key",
+                                  "live-webhook",
+                                  "live-payment"
+                                ]
+                              },
+                              "done": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "step",
+                              "done"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "waiting": {
+                          "type": "number"
+                        },
+                        "refundable": {
+                          "type": "number"
+                        },
+                        "clockSkewMs": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name",
+                        "description",
+                        "status",
+                        "loaded",
+                        "hasPaths",
+                        "readersOnly",
+                        "webhookEvents",
+                        "subscriptionWebhookEvents",
                         "path",
                         "stopped",
                         "liveOn",
@@ -137673,6 +137701,12 @@
                             "type": "string"
                           }
                         },
+                        "subscriptionWebhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "path": {
                           "anyOf": [
                             {
@@ -138167,6 +138201,7 @@
                         "hasPaths",
                         "readersOnly",
                         "webhookEvents",
+                        "subscriptionWebhookEvents",
                         "path",
                         "stopped",
                         "liveOn",
@@ -138273,601 +138308,7 @@
                             "type": "string"
                           }
                         },
-                        "path": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "app",
-                                "by-hand"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "stopped": {
-                          "type": "boolean"
-                        },
-                        "liveOn": {
-                          "type": "boolean"
-                        },
-                        "test": {
-                          "type": "object",
-                          "properties": {
-                            "fields": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "key": {
-                                    "type": "string"
-                                  },
-                                  "label": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "help": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "webhook": {
-                                    "type": "boolean"
-                                  },
-                                  "set": {
-                                    "type": "boolean"
-                                  },
-                                  "hint": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "setAt": {
-                                    "type": [
-                                      "number",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "key",
-                                  "label",
-                                  "help",
-                                  "webhook",
-                                  "set",
-                                  "hint",
-                                  "setAt"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "check": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "at": {
-                                      "type": "number"
-                                    },
-                                    "ok": {
-                                      "type": "boolean"
-                                    },
-                                    "code": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "message": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "missing": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "at",
-                                    "ok",
-                                    "code",
-                                    "message",
-                                    "missing"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "accountId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "webhookUrl": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "firstEventAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "firstPaymentAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "health": {
-                              "type": "object",
-                              "properties": {
-                                "lastEventAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "lastBadAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "badThisHour": {
-                                  "type": "number"
-                                },
-                                "caughtAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "slowed": {
-                                  "type": "boolean"
-                                },
-                                "eventOrigin": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "lastEventAt",
-                                "lastBadAt",
-                                "badThisHour",
-                                "caughtAt",
-                                "slowed",
-                                "eventOrigin"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "fields",
-                            "check",
-                            "accountId",
-                            "webhookUrl",
-                            "firstEventAt",
-                            "firstPaymentAt",
-                            "health"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "live": {
-                          "type": "object",
-                          "properties": {
-                            "fields": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "key": {
-                                    "type": "string"
-                                  },
-                                  "label": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "help": {
-                                    "anyOf": [
-                                      {
-                                        "type": "object",
-                                        "properties": {
-                                          "key": {
-                                            "type": "string"
-                                          },
-                                          "fallback": {
-                                            "type": "string"
-                                          }
-                                        },
-                                        "required": [
-                                          "key",
-                                          "fallback"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ]
-                                  },
-                                  "webhook": {
-                                    "type": "boolean"
-                                  },
-                                  "set": {
-                                    "type": "boolean"
-                                  },
-                                  "hint": {
-                                    "type": [
-                                      "string",
-                                      "null"
-                                    ]
-                                  },
-                                  "setAt": {
-                                    "type": [
-                                      "number",
-                                      "null"
-                                    ]
-                                  }
-                                },
-                                "required": [
-                                  "key",
-                                  "label",
-                                  "help",
-                                  "webhook",
-                                  "set",
-                                  "hint",
-                                  "setAt"
-                                ],
-                                "additionalProperties": false
-                              }
-                            },
-                            "check": {
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "at": {
-                                      "type": "number"
-                                    },
-                                    "ok": {
-                                      "type": "boolean"
-                                    },
-                                    "code": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "message": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
-                                    },
-                                    "missing": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    }
-                                  },
-                                  "required": [
-                                    "at",
-                                    "ok",
-                                    "code",
-                                    "message",
-                                    "missing"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "accountId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "webhookUrl": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "firstEventAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "firstPaymentAt": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "health": {
-                              "type": "object",
-                              "properties": {
-                                "lastEventAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "lastBadAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "badThisHour": {
-                                  "type": "number"
-                                },
-                                "caughtAt": {
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
-                                },
-                                "slowed": {
-                                  "type": "boolean"
-                                },
-                                "eventOrigin": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "lastEventAt",
-                                "lastBadAt",
-                                "badThisHour",
-                                "caughtAt",
-                                "slowed",
-                                "eventOrigin"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "required": [
-                            "fields",
-                            "check",
-                            "accountId",
-                            "webhookUrl",
-                            "firstEventAt",
-                            "firstPaymentAt",
-                            "health"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "checklist": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "step": {
-                                "type": "string",
-                                "enum": [
-                                  "path",
-                                  "test-key",
-                                  "test-webhook",
-                                  "test-payment",
-                                  "live-key",
-                                  "live-webhook",
-                                  "live-payment"
-                                ]
-                              },
-                              "done": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "step",
-                              "done"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "waiting": {
-                          "type": "number"
-                        },
-                        "refundable": {
-                          "type": "number"
-                        },
-                        "clockSkewMs": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "name",
-                        "description",
-                        "status",
-                        "loaded",
-                        "hasPaths",
-                        "readersOnly",
-                        "webhookEvents",
-                        "path",
-                        "stopped",
-                        "liveOn",
-                        "test",
-                        "live",
-                        "checklist",
-                        "waiting",
-                        "refundable",
-                        "clockSkewMs"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/payments/services/{key}/live": {
-      "put": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "on": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "on"
-                ]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9-]{1,79}$"
-            },
-            "in": "path",
-            "name": "key",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "description": {
-                          "type": "object",
-                          "properties": {
-                            "key": {
-                              "type": "string"
-                            },
-                            "fallback": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "key",
-                            "fallback"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "status": {
-                          "type": "string"
-                        },
-                        "loaded": {
-                          "type": "boolean"
-                        },
-                        "hasPaths": {
-                          "type": "boolean"
-                        },
-                        "readersOnly": {
-                          "type": "boolean"
-                        },
-                        "webhookEvents": {
+                        "subscriptionWebhookEvents": {
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -139367,6 +138808,614 @@
                         "hasPaths",
                         "readersOnly",
                         "webhookEvents",
+                        "subscriptionWebhookEvents",
+                        "path",
+                        "stopped",
+                        "liveOn",
+                        "test",
+                        "live",
+                        "checklist",
+                        "waiting",
+                        "refundable",
+                        "clockSkewMs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/services/{key}/live": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "on"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,79}$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "fallback": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "fallback"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "loaded": {
+                          "type": "boolean"
+                        },
+                        "hasPaths": {
+                          "type": "boolean"
+                        },
+                        "readersOnly": {
+                          "type": "boolean"
+                        },
+                        "webhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "subscriptionWebhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "path": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "app",
+                                "by-hand"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "stopped": {
+                          "type": "boolean"
+                        },
+                        "liveOn": {
+                          "type": "boolean"
+                        },
+                        "test": {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "help": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "webhook": {
+                                    "type": "boolean"
+                                  },
+                                  "set": {
+                                    "type": "boolean"
+                                  },
+                                  "hint": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "setAt": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "help",
+                                  "webhook",
+                                  "set",
+                                  "hint",
+                                  "setAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "check": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "ok": {
+                                      "type": "boolean"
+                                    },
+                                    "code": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "message": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "missing": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "ok",
+                                    "code",
+                                    "message",
+                                    "missing"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accountId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "webhookUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstEventAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "firstPaymentAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "object",
+                              "properties": {
+                                "lastEventAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastBadAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "badThisHour": {
+                                  "type": "number"
+                                },
+                                "caughtAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "slowed": {
+                                  "type": "boolean"
+                                },
+                                "eventOrigin": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "lastEventAt",
+                                "lastBadAt",
+                                "badThisHour",
+                                "caughtAt",
+                                "slowed",
+                                "eventOrigin"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "fields",
+                            "check",
+                            "accountId",
+                            "webhookUrl",
+                            "firstEventAt",
+                            "firstPaymentAt",
+                            "health"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "live": {
+                          "type": "object",
+                          "properties": {
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "help": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "key": {
+                                            "type": "string"
+                                          },
+                                          "fallback": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "fallback"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "webhook": {
+                                    "type": "boolean"
+                                  },
+                                  "set": {
+                                    "type": "boolean"
+                                  },
+                                  "hint": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "setAt": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "label",
+                                  "help",
+                                  "webhook",
+                                  "set",
+                                  "hint",
+                                  "setAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "check": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "ok": {
+                                      "type": "boolean"
+                                    },
+                                    "code": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "message": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "missing": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "at",
+                                    "ok",
+                                    "code",
+                                    "message",
+                                    "missing"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "accountId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "webhookUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstEventAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "firstPaymentAt": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "health": {
+                              "type": "object",
+                              "properties": {
+                                "lastEventAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "lastBadAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "badThisHour": {
+                                  "type": "number"
+                                },
+                                "caughtAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "slowed": {
+                                  "type": "boolean"
+                                },
+                                "eventOrigin": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "lastEventAt",
+                                "lastBadAt",
+                                "badThisHour",
+                                "caughtAt",
+                                "slowed",
+                                "eventOrigin"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "fields",
+                            "check",
+                            "accountId",
+                            "webhookUrl",
+                            "firstEventAt",
+                            "firstPaymentAt",
+                            "health"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "checklist": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "step": {
+                                "type": "string",
+                                "enum": [
+                                  "path",
+                                  "test-key",
+                                  "test-webhook",
+                                  "test-payment",
+                                  "live-key",
+                                  "live-webhook",
+                                  "live-payment"
+                                ]
+                              },
+                              "done": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "step",
+                              "done"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "waiting": {
+                          "type": "number"
+                        },
+                        "refundable": {
+                          "type": "number"
+                        },
+                        "clockSkewMs": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name",
+                        "description",
+                        "status",
+                        "loaded",
+                        "hasPaths",
+                        "readersOnly",
+                        "webhookEvents",
+                        "subscriptionWebhookEvents",
                         "path",
                         "stopped",
                         "liveOn",
@@ -139481,6 +139530,12 @@
                             "type": "string"
                           }
                         },
+                        "subscriptionWebhookEvents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "path": {
                           "anyOf": [
                             {
@@ -139975,6 +140030,7 @@
                         "hasPaths",
                         "readersOnly",
                         "webhookEvents",
+                        "subscriptionWebhookEvents",
                         "path",
                         "stopped",
                         "liveOn",
@@ -155130,6 +155186,44 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "trialCredits": {
+                                "type": "boolean"
+                              },
+                              "portalWarnings": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "provider": {
+                                      "type": "string"
+                                    },
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "test",
+                                        "live"
+                                      ]
+                                    },
+                                    "warnings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "cancel",
+                                          "plan_changes",
+                                          "login_page"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "provider",
+                                    "mode",
+                                    "warnings"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -155137,7 +155231,9 @@
                               "counts",
                               "endEvery",
                               "trialsEarly",
-                              "longTerms"
+                              "longTerms",
+                              "trialCredits",
+                              "portalWarnings"
                             ],
                             "additionalProperties": false
                           }
@@ -155211,7 +155307,7 @@
                           {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 60
+                            "maximum": 30
                           },
                           {
                             "type": "null"
@@ -155223,7 +155319,7 @@
                           {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 60
+                            "maximum": 30
                           },
                           {
                             "type": "null"
@@ -155586,6 +155682,18 @@
                               "signupOpen": {
                                 "type": "boolean"
                               },
+                              "signupExpiresAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "graceEndsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "createdAt": {
                                 "type": "string"
                               },
@@ -155618,6 +155726,8 @@
                               "needsLook",
                               "needsLookReason",
                               "signupOpen",
+                              "signupExpiresAt",
+                              "graceEndsAt",
                               "createdAt",
                               "endedAt"
                             ],
@@ -155827,6 +155937,18 @@
                                 "signupOpen": {
                                   "type": "boolean"
                                 },
+                                "signupExpiresAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "graceEndsAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "createdAt": {
                                   "type": "string"
                                 },
@@ -155859,6 +155981,8 @@
                                 "needsLook",
                                 "needsLookReason",
                                 "signupOpen",
+                                "signupExpiresAt",
+                                "graceEndsAt",
                                 "createdAt",
                                 "endedAt"
                               ],
@@ -155877,7 +156001,8 @@
                                     "enum": [
                                       "period",
                                       "difference",
-                                      "fee"
+                                      "fee",
+                                      "trial"
                                     ]
                                   },
                                   "state": {
@@ -155915,6 +156040,24 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "provider": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "failureMessage": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "disputedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -155926,7 +156069,10 @@
                                   "startsAt",
                                   "endsAt",
                                   "attemptId",
-                                  "periodKey"
+                                  "periodKey",
+                                  "provider",
+                                  "failureMessage",
+                                  "disputedAt"
                                 ],
                                 "additionalProperties": false
                               }
@@ -155941,6 +156087,7 @@
                                   "cancel",
                                   "undo-cancel",
                                   "change",
+                                  "upgrade",
                                   "desk-payment",
                                   "cancel-now",
                                   "move-price",
@@ -156104,6 +156251,82 @@
         }
       }
     },
+    "/api/v1/payments/memberships/preview": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "plan": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "id",
+                  "plan"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "then": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency",
+                        "until",
+                        "then"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/memberships/action": {
       "post": {
         "requestBody": {
@@ -156149,6 +156372,33 @@
                         "type": "string",
                         "enum": [
                           "change"
+                        ]
+                      },
+                      "plan": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "action",
+                      "plan"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "upgrade"
                         ]
                       },
                       "plan": {
@@ -263370,13 +263620,17 @@
                             },
                             "link": {
                               "type": "boolean"
+                            },
+                            "trialCredits": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "provider",
                             "trial",
                             "trialWithCard",
-                            "link"
+                            "link",
+                            "trialCredits"
                           ],
                           "additionalProperties": false
                         }
@@ -264518,6 +264772,33 @@
                                   "null"
                                 ]
                               },
+                              "startedAt": {
+                                "type": "string"
+                              },
+                              "service": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "graceEndsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "pausesAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "cancelTakesAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "actions": {
                                 "type": "array",
                                 "items": {
@@ -264547,6 +264828,11 @@
                               "renewsAt",
                               "trialEndsAt",
                               "endsAt",
+                              "startedAt",
+                              "service",
+                              "graceEndsAt",
+                              "pausesAt",
+                              "cancelTakesAt",
                               "actions"
                             ],
                             "additionalProperties": false
