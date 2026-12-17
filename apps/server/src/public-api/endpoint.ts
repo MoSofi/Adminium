@@ -28,6 +28,7 @@
  */
 
 import { ASSET_FILE_KINDS, formulaColumns, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema } from '@adminium/manifest';
+import { rememberDefinitionSchema } from './remember.js';
 import { z } from 'zod';
 
 import type { EffectiveColumn, EffectiveModel } from '../connections/effective-schema.js';
@@ -192,6 +193,8 @@ const identitySchema = z
     own: z.literal(true).optional(),
     /** An own link: the text columns of its row whose addresses the link may be emailed to. */
     address: z.array(columnSchema).min(1).max(2).optional(),
+    /** `email-link`: "keep me signed in on this device" (LA13), with its limits. */
+    remember: rememberDefinitionSchema.optional(),
   })
   .strict();
 
@@ -658,6 +661,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       ...(def.identity.stopped === undefined ? {} : { stopped: def.identity.stopped }),
       ...(def.identity.own === undefined ? {} : { own: def.identity.own }),
       ...(def.identity.address === undefined ? {} : { address: [...def.identity.address] }),
+      ...(def.identity.remember === undefined ? {} : { remember: structuredClone(def.identity.remember) }),
     };
   }
   if (def.sensitive !== undefined) out['sensitive'] = def.sensitive;
@@ -2161,6 +2165,7 @@ function scopeIssuesOf(
       ...(def.identity.stopped === undefined ? {} : { stopped: def.identity.stopped }),
       ...(def.identity.own === undefined ? {} : { own: def.identity.own }),
       ...(def.identity.address === undefined ? {} : { address: [...def.identity.address] }),
+      ...(def.identity.remember === undefined ? {} : { remember: structuredClone(def.identity.remember) }),
       ...(def.human_check === undefined ? {} : { humanCheck: true as const }),
     };
   }

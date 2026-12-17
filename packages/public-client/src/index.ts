@@ -224,6 +224,14 @@ export const PUBLIC_ERROR_CODES = [
   'LEGAL_VERSION_MOVED',
   /** The legal texts an order was placed under are written once (409): a change naming another version. */
   'LEGAL_VERSION_FIXED',
+  /** "Keep me signed in" is not offered on this key (403): sign in without it. */
+  'PUBLIC_REMEMBER_REFUSED',
+  /** The device kept signed in is signed out (401): ask the person to sign in again. */
+  'PUBLIC_DEVICE_SIGNED_OUT',
+  /** Another tab renewed the device a moment ago (409): `renew()` reads its token again by itself. */
+  'PUBLIC_DEVICE_RACED',
+  /** The call needs a signed-in session (401). */
+  'PUBLIC_SESSION_REQUIRED',
   /** Not from the server: the network never answered. */
   'PUBLIC_NETWORK_UNAVAILABLE',
 ] as const;
@@ -1161,11 +1169,37 @@ export interface PublicClientOptions {
    */
   onSessionChange?: (session: HeldSession | null) => void;
   /**
+   * Where the token of "keep me signed in on this device" is kept (LA13,
+   * from 0.4.0-rc.16): read fresh before every renewal and written the moment
+   * a new one comes back, since each is used once. Default: this page's
+   * `localStorage` (one per publishable key), or memory where there is none.
+   * The session itself stays in memory (and in `onSessionChange`).
+   */
+  deviceStore?: DeviceStore;
+  /**
    * This page runs in a frame on the owner's website (`./frame`): a payment
    * started here opens in a tab beside the frame, and that tab ends with "you
    * can close this tab" instead of a way back.
    */
   framed?: boolean;
+}
+
+/** Where a remembered device's token is kept (LA13). */
+export interface DeviceStore {
+  get(): string | null;
+  set(token: string | null): void;
+}
+
+/** A device its person is kept signed in on, as `devices()` lists them. */
+export interface KeptDevice {
+  id: string;
+  /** "Firefox on Windows", or null. */
+  label: string | null;
+  signedInAt: number;
+  lastUsedAt: number;
+  expiresAt: number;
+  /** The device this page runs on. */
+  current: boolean;
 }
 
 /** How far a claim session reaches: `lookup` found the person, `verified` proved their mailbox. */
@@ -1247,7 +1281,7 @@ export interface Created<T = Row> {
 }
 
 /** Why a session was ended before it lapsed: signed out from another device, or the person's details deleted. */
-export type SessionEnded = 'elsewhere' | 'forgotten';
+export type SessionEnded = 'elsewhere' | 'forgotten' | 'ended' | 'reused';
 
 /** One drawn document, as a claimed visitor may see it. */
 export interface PublicDocument {
@@ -1737,7 +1771,7 @@ export interface PublicClient {
    * this page's address, throws `SURFACE_ELSEWHERE` having spent nothing:
    * `error.elsewhere.home` is where the same link opens.
    */
-  openLink: (token: string) => Promise<LinkOpened | false>;
+  openLink: (token: string, opts?: { remember?: boolean }) => Promise<LinkOpened | false>;
   /**
    * The code from the email, typed on another device. A wrong code is an
    * ordinary result, with the tries left; a code path locked for the day
@@ -1746,7 +1780,22 @@ export interface PublicClient {
    * page's address, throws `SURFACE_ELSEWHERE` having used nothing:
    * `error.elsewhere.home` is where the same code is typed.
    */
-  verifyLinkCode: (input: { email: string; code: string }) => Promise<VerifyCodeResult>;
+  verifyLinkCode: (input: { email: string; code: string; remember?: boolean }) => Promise<VerifyCodeResult>;
+  /**
+   * "Keep me signed in on this device" (LA13): with no live session held and
+   * a device token kept (`remember: true` at `openLink` or `verifyLinkCode`,
+   * where `config().claim.remember` offers it), take a new short session for
+   * it. True when one is held after; false when the device is signed out
+   * (the token is dropped, and `onSessionEnded` hears why when it was ended).
+   * Call it when the page loads and when a call says to sign in.
+   */
+  resume: () => Promise<boolean>;
+  /** The page is still in use with nothing to ask (a video playing, a quiz being thought over): the session and its device stay alive. */
+  keepAlive: () => Promise<void>;
+  /** The devices the signed-in person is kept signed in on. */
+  devices: () => Promise<KeptDevice[]>;
+  /** Sign one of them out. */
+  endDevice: (id: string) => Promise<void>;
   /** "Email me a new link", from an old one: to that link's own address, always the same answer. */
   resendLink: (token: string) => Promise<void>;
   /**
@@ -1991,6 +2040,8 @@ export function createPublicClient(
     seeded !== undefined && typeof seeded.token === 'string' && seeded.token !== '' && Number(seeded.expiresAt) > Date.now()
       ? { token: seeded.token, level: seeded.level === 'lookup' ? 'lookup' : 'verified', expiresAt: Number(seeded.expiresAt) }
       : null;
+  /** Where the device token is kept (LA13): the page's own store, else `localStorage` by key, else memory. */
+  const deviceStore: DeviceStore = options?.deviceStore ?? defaultDeviceStore(key);
   /** How far the server's clock is ahead of this device's, in ms, as the config said; 0 until then. */
   let clockSkew = 0;
   let ended: SessionEnded | null = null;
@@ -2008,6 +2059,11 @@ export function createPublicClient(
     session = next;
     asked.clear();
     if (changed) onSessionChange?.(next === null ? null : { ...next });
+  };
+
+  /** A device token the server handed back (LA13): kept at once, since it is used once. */
+  const keepDevice = (device: { token: string } | undefined): void => {
+    if (device !== undefined && typeof device.token === 'string' && device.token !== '') deviceStore.set(device.token);
   };
 
   /** The error a refused reply carries, as the client throws it. */
@@ -2066,7 +2122,7 @@ export function createPublicClient(
 
     // The session this client held was ended elsewhere: dropped, and the page told why — on any reply.
     const why = res.headers.get(SESSION_ENDED_HEADER);
-    if ((why === 'elsewhere' || why === 'forgotten') && session !== null) {
+    if ((why === 'elsewhere' || why === 'forgotten' || why === 'ended' || why === 'reused') && session !== null) {
       holdSession(null);
       ended = why;
       onSessionEnded?.(why);
@@ -2606,12 +2662,13 @@ export function createPublicClient(
       }
     },
 
-    async openLink(token) {
+    async openLink(token, opts) {
       try {
-        const out = await request<{ data: { session: string; expiresAt: number; surface?: string; home?: string } }>('/api/v1/public/claim/link/verify', {
+        const out = await request<{ data: { session: string; expiresAt: number; surface?: string; home?: string; device?: { token: string } } }>('/api/v1/public/claim/link/verify', {
           method: 'POST',
-          body: JSON.stringify({ token }),
+          body: JSON.stringify(opts?.remember === true ? { token, remember: true } : { token }),
         });
+        keepDevice(out.data.device);
         holdSession({ token: out.data.session, level: 'verified', expiresAt: out.data.expiresAt });
         const { surface, home } = out.data;
         return { surface: typeof surface === 'string' && surface !== '' ? surface : 'main', home: typeof home === 'string' && home !== '' ? home : null };
@@ -2622,11 +2679,11 @@ export function createPublicClient(
     },
 
     async verifyLinkCode(input) {
-      let out: { data: { session: string; expiresAt: number } };
+      let out: { data: { session: string; expiresAt: number; device?: { token: string } } };
       try {
         out = await request('/api/v1/public/claim/link/verify', {
           method: 'POST',
-          body: JSON.stringify({ email: input.email, code: input.code }),
+          body: JSON.stringify(input.remember === true ? { email: input.email, code: input.code, remember: true } : { email: input.email, code: input.code }),
         });
       } catch (error) {
         if (error instanceof PublicApiError && error.code === 'PUBLIC_CODE_WRONG') {
@@ -2635,8 +2692,55 @@ export function createPublicClient(
         }
         throw error;
       }
+      keepDevice(out.data.device);
       holdSession({ token: out.data.session, level: 'verified', expiresAt: out.data.expiresAt });
       return { ok: true, level: 'verified', expiresAt: out.data.expiresAt, ended: false };
+    },
+
+    async resume() {
+      if (session !== null && session.expiresAt > Date.now() + 5_000) return true;
+      // Read fresh each try: another tab may have renewed and kept a newer token.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const device = deviceStore.get();
+        if (device === null) return false;
+        const res = await doFetch(`${baseUrl}/api/v1/public/session/renew`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, ...(options?.framed === true ? { 'x-adminium-framed': '1' } : {}) },
+          body: JSON.stringify({ device }),
+        });
+        if (res.ok) {
+          const out = (await res.json()) as { data: { session: string; expiresAt: number; device: { token: string } } };
+          deviceStore.set(out.data.device.token);
+          holdSession({ token: out.data.session, level: 'verified', expiresAt: out.data.expiresAt });
+          return true;
+        }
+        if (res.status === 409) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+          continue;
+        }
+        if (res.status === 401) {
+          deviceStore.set(null);
+          const why = res.headers.get(SESSION_ENDED_HEADER);
+          if (why === 'elsewhere' || why === 'forgotten' || why === 'ended' || why === 'reused') onSessionEnded?.(why);
+          return false;
+        }
+        throw await errorOf(res);
+      }
+      return false;
+    },
+
+    async keepAlive() {
+      if (session === null) return;
+      await request('/api/v1/public/session/alive', { method: 'POST', body: JSON.stringify({}) });
+    },
+
+    async devices() {
+      const out = await request<{ data: KeptDevice[] }>('/api/v1/public/session/devices');
+      return out.data;
+    },
+
+    async endDevice(id) {
+      await request(`/api/v1/public/session/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
 
     async resendLink(token) {
@@ -2692,9 +2796,12 @@ export function createPublicClient(
     },
 
     async signOut() {
+      const device = deviceStore.get();
+      // Signed out here: the device kept signed in here is forgotten too, and ended on the server.
+      deviceStore.set(null);
       if (session === null) return;
       try {
-        await request('/api/v1/public/session', { method: 'DELETE' });
+        await request('/api/v1/public/session', device === null ? { method: 'DELETE' } : { method: 'DELETE', body: JSON.stringify({ device }) });
       } finally {
         // Dropped locally whatever the server said: a visitor who clicked sign
         // out must not still be holding a session because a request failed.
@@ -2704,11 +2811,13 @@ export function createPublicClient(
 
     async signOutEverywhere() {
       await request('/api/v1/public/session/revoke-all', { method: 'POST', body: JSON.stringify({}) });
+      deviceStore.set(null);
       holdSession(null);
     },
 
     async forgetMe() {
       const out = await request<{ data: ForgetMeResult }>('/api/v1/public/account', { method: 'DELETE' });
+      deviceStore.set(null);
       holdSession(null);
       return out.data;
     },
@@ -3285,4 +3394,43 @@ export async function solveChallenge(challenge: ProofChallenge): Promise<string>
     if (found !== null) return found;
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+}
+
+/**
+ * Where a remembered device's token is kept unless the page says otherwise
+ * (LA13): `localStorage`, one entry per publishable key; memory where the
+ * page has no storage (a worker, a test, storage switched off).
+ */
+export function defaultDeviceStore(publishableKey: string): DeviceStore {
+  const name = `adminium.device.${publishableKey.slice(0, 24)}`;
+  let memory: string | null = null;
+  const storage = (): Storage | null => {
+    try {
+      return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    get() {
+      const kept = storage();
+      if (kept === null) return memory;
+      try {
+        return kept.getItem(name);
+      } catch {
+        return memory;
+      }
+    },
+    set(token) {
+      memory = token;
+      const kept = storage();
+      if (kept === null) return;
+      try {
+        if (token === null) kept.removeItem(name);
+        else kept.setItem(name, token);
+      } catch {
+        // Full or refused: memory holds it for this page.
+      }
+    },
+  };
 }

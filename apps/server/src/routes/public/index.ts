@@ -40,6 +40,7 @@ import {
   publicChallengesRepo,
   publicProofsRepo,
   publicSessionsRepo,
+  publicDevicesRepo,
   rolesRepo,
   settingsRepo,
   surfaceMembersRepo,
@@ -173,7 +174,8 @@ import {
   typedDigest,
   type PublicSessionContext,
 } from '../../public-api/claim.js';
-import { generatePublicSessionToken, hashPublishableKey, hasVisitorReach, isPhoneAppKey, keyKindOf, openPublishableKey, refusesBrowserHeaders, servedToPages } from '../../public-api/keys.js';
+import { rememberLimits, deviceLabel, DEVICE_ROTATION_GRACE_MS, type RememberLimits } from '../../public-api/remember.js';
+import { generatePublicDeviceToken, generatePublicSessionToken, hashPublishableKey, parsePublicDeviceToken, hasVisitorReach, isPhoneAppKey, keyKindOf, openPublishableKey, refusesBrowserHeaders, servedToPages } from '../../public-api/keys.js';
 import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
@@ -302,6 +304,11 @@ import {
   rowLinkRenewBody,
   linkVerifyBody,
   linkVerifyReply,
+  sessionAliveReply,
+  sessionDeviceParams,
+  sessionDevicesReply,
+  sessionRenewBody,
+  sessionRenewReply,
   tokenClaimBody,
   publicAvailabilityQuery,
   publicAvailabilityReply,
@@ -1075,6 +1082,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const wordsCache = createWordsCache();
   const keys = publicKeysRepo(meta);
   const sessions = publicSessionsRepo(meta);
+  const devices = publicDevicesRepo(meta);
   const challenges = publicChallengesRepo(meta);
   const surfaceMembers = surfaceMembersRepo(meta);
   /** The customer surface each request on an app's key is on, as the gate found it. */
@@ -1639,7 +1647,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (row !== null && live && row.keyId === key.keyId && row.endedAt === null) {
         const grant = parseGrant(row.grants);
         const openedAt = Number(row.createdAt);
-        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null };
+        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null, deviceId: row.deviceId ?? null };
         if (grant !== null && (row.kind === 'link' || row.kind === 'account')) slidesFrom = openedAt;
       } else if (row !== null && live && row.keyId === key.keyId && typeof row.endedReason === 'string') {
         /*
@@ -1825,12 +1833,68 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       } else {
         // A link's session lasts half an hour from the last request, and never past its cap; an account's, two weeks and sixty days.
         const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
-        void (slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + idle, slidesFrom + most), at));
+        if (session.deviceId != null && slidesFrom !== null) {
+          /*
+           * A session a remembered device minted (LA13): used, so its device
+           * is too, by the limits as they are now; never past the device's
+           * own cap. A device ended or lapsed ends the session at once.
+           */
+          const cap = await slideDevice(key, session.deviceId, at);
+          if (cap === null) {
+            if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
+            session = null;
+          } else {
+            void sessions.slide(session.id, Math.min(at + idle, slidesFrom + most, cap), at);
+          }
+        } else {
+          void (slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + idle, slidesFrom + most), at));
+        }
       }
     }
 
     // The key as it stands now: without the entries of a part of its app that is switched off, for every door behind this gate.
     return { key: await withOpenDoors(meta, key), session };
+  };
+
+  /**
+   * "Keep me signed in" (LA13): the limits a key's identity holds its
+   * devices to now, the school's settings read as switches are (15 s). Null:
+   * the key keeps nobody signed in.
+   */
+  const rememberOf = async (key: ResolvedKey): Promise<RememberLimits | null> => {
+    const remember = linkIdentityOf(key.scope)?.remember;
+    if (remember === undefined) return null;
+    return rememberLimits(remember, (table, column) => switches.value(key.connectionId, table, column));
+  };
+
+  /**
+   * Why a key keeps nobody signed in (LA13), or null when it may: a key a
+   * staff member must also be signed in on (a kiosk, a shared screen), a key
+   * whose identity is a row's link, a phone app's key, or one that is not
+   * the app's own customer key.
+   */
+  const rememberRefusal = (key: ResolvedKey): string | null => {
+    if (key.requiresStaff !== null) return 'shared-screen';
+    if (tokenClaimOf(key.scope) !== null) return 'shared-link';
+    if (!servedToPages(key.kind)) return 'not-a-page';
+    if (key.managedBy !== null && key.purpose !== CUSTOMER_KEY_PURPOSE) return 'not-customer';
+    return linkIdentityOf(key.scope)?.remember === undefined ? 'not-offered' : null;
+  };
+
+  /**
+   * A device's session was used: the device slides by the limits as they are
+   * now. The device's cap, or null when it is ended, lapsed, of another key,
+   * or the key keeps nobody signed in any more.
+   */
+  const slideDevice = async (key: ResolvedKey, deviceId: string, at: number): Promise<number | null> => {
+    const limits = await rememberOf(key);
+    const device = await devices.findById(deviceId);
+    if (limits === null || device === null || device.keyId !== key.keyId || device.endedAt !== null || device.expiresAt <= at) return null;
+    // A school that shortened its limit holds this device to it from now: the cap moves in, never out.
+    const cap = Math.min(device.capAt, device.createdAt + limits.maxMs);
+    if (cap <= at) return null;
+    if (cap < device.capAt) await devices.lowerCap(device.id, cap);
+    return (await devices.slide(device.id, limits.idleMs, at)) ? cap : null;
   };
 
   /** Whether a link's session still belongs to its person: their address still the one it went to. */
@@ -5598,6 +5662,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       person: Row,
       how: 'link' | 'code',
       linkSurface: string | null,
+      remember: RememberLimits | null = null,
     ): Promise<FastifyReply> => {
       const table = found.table;
       const value = person[identity.column];
@@ -5643,10 +5708,32 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await sessions.remove(minted.tokenHash);
         return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
       }
-      await auditWrite(request, ok, 'public.claim.link.verified', { ref: identity.ref, how, ...(surfaceId === MAIN_SURFACE ? {} : { surface: surfaceId }) });
+      /*
+       * "Keep me signed in" ticked (LA13): a device, whose token renews this
+       * session when it lapses. The session stays as short as any link's.
+       */
+      let device: { token: string; expiresAt: number } | null = null;
+      if (remember !== null) {
+        const made = generatePublicDeviceToken();
+        const stored = await devices.create(
+          {
+            keyId: ok.key.keyId,
+            tokenHash: made.tokenHash,
+            grants: JSON.stringify({ ref: identity.ref, column: identity.column, value, addr }),
+            subject: subjectOf(ok.key.connectionId, table.id, identity.column, value),
+            ...(surfaceId === MAIN_SURFACE ? {} : { surface: surfaceId }),
+            label: deviceLabel(request.headers['user-agent']),
+            idleMs: remember.idleMs,
+            capAt: now + remember.maxMs,
+          },
+          now,
+        );
+        device = { token: made.token, expiresAt: stored.expiresAt };
+      }
+      await auditWrite(request, ok, 'public.claim.link.verified', { ref: identity.ref, how, ...(surfaceId === MAIN_SURFACE ? {} : { surface: surfaceId }), ...(device === null ? {} : { remembered: true }) });
       // Where the session is a session: a page that opened the link on another surface's host goes there.
       const home = on === undefined || on.id === surfaceId ? null : await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, surfaceId);
-      return reply.send({ data: { session: minted.token, expiresAt, level: 'verified' as const, surface: surfaceId, ...(home === null ? {} : { home }) } });
+      return reply.send({ data: { session: minted.token, expiresAt, level: 'verified' as const, surface: surfaceId, ...(home === null ? {} : { home }), ...(device === null ? {} : { device }) } });
     };
 
     app.post(
@@ -5748,6 +5835,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (found === null) return reply;
         const now = Date.now();
         const body = request.body;
+        // "Keep me signed in" (LA13): only where the app offers it, and never on a screen anyone walks up to. Asked before the link is spent.
+        let remember: RememberLimits | null = null;
+        if (body.remember === true) {
+          remember = rememberRefusal(ok.key) === null ? await rememberOf(ok.key) : null;
+          if (remember === null) return fail(reply, 403, 'PUBLIC_REMEMBER_REFUSED', 'This page cannot keep you signed in.');
+        }
 
         /*
          * A link (or its code) for another of this install's surfaces, used
@@ -5786,7 +5879,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             person = made;
           }
           if (person === null) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
-          return openLinkSession(request, reply, ok, identity, found, person, 'link', opened.challenge.surface ?? null);
+          return openLinkSession(request, reply, ok, identity, found, person, 'link', opened.challenge.surface ?? null, remember);
         }
 
         /*
@@ -5816,7 +5909,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (tried.outcome === 'wrong') return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That code isn’t right.', { triesLeft: tried.triesLeft });
         const opened = await personOfChallenge({ deps: linkDeps, identity, found }, tried.challenge);
         if (opened === null) return fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code has expired. Ask for a new link.');
-        return openLinkSession(request, reply, ok, identity, found, opened.person, 'code', tried.challenge.surface ?? null);
+        return openLinkSession(request, reply, ok, identity, found, opened.person, 'code', tried.challenge.surface ?? null, remember);
       },
     );
 
@@ -6642,6 +6735,170 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /*
+     * KEEP ME SIGNED IN (LA13, `public-api/remember.ts`). The page sends its
+     * device token, once: a new short session and a new device token come
+     * back, and the old token is spent. The old token presented again after
+     * the grace ends the device (it was copied); within it, another tab
+     * renewed first and the page takes the token that tab kept.
+     */
+    app.options('/public/session/renew', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/session/renew',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: {
+          body: sessionRenewBody,
+          response: { 200: sessionRenewReply, 401: publicErrorReply, 403: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+        },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-link-verify');
+        if (ok === null) return reply;
+        const identity = linkIdentityOf(ok.key.scope);
+        if (identity === null) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
+        const limits = rememberRefusal(ok.key) === null ? await rememberOf(ok.key) : null;
+        if (limits === null) return fail(reply, 403, 'PUBLIC_REMEMBER_REFUSED', 'This page cannot keep you signed in.');
+        const token = parsePublicDeviceToken(request.body.device);
+        const signInAgain = () => fail(reply, 401, 'PUBLIC_DEVICE_SIGNED_OUT', 'Sign in again.');
+        if (token === null) return signInAgain();
+        const now = Date.now();
+        const presented = await devices.present(hashPublishableKey(token), DEVICE_ROTATION_GRACE_MS, now);
+        // Another key's device is no device here, whatever it is.
+        if (presented.found !== 'none' && presented.device.keyId !== ok.key.keyId) return signInAgain();
+        if (presented.found === 'none') return signInAgain();
+        if (presented.found === 'raced') return fail(reply, 409, 'PUBLIC_DEVICE_RACED', 'Another tab renewed first: use the token it kept.');
+        if (presented.found === 'reused') {
+          // A copy: every session the device minted ends, and the holders are told why.
+          await sessions.endByDevice(presented.device.id, 'reused', now);
+          await auditWrite(request, ok, 'public.session.device-reused', { ref: identity.ref });
+        }
+        if (presented.found !== 'live') {
+          const why = presented.device.endedReason;
+          if (typeof why === 'string') reply.header(SESSION_ENDED_HEADER, why);
+          return signInAgain();
+        }
+        const device = presented.device;
+        // A device is a device only on the surface it was kept on, as a session is.
+        const on = requestSurfaces.get(request);
+        if (on !== undefined && (device.surface ?? MAIN_SURFACE) !== on.id) return signInAgain();
+        // The limits as they are now: a school that shortened them is obeyed from this use.
+        const cap = Math.min(device.capAt, device.createdAt + limits.maxMs);
+        if (cap <= now) return signInAgain();
+        if (cap < device.capAt) await devices.lowerCap(device.id, cap);
+        const grant = parseGrant(device.grants);
+        // Still their person's: the address the device was kept for is still the one on their row.
+        const pseudo: PublicSessionContext | null = grant === null ? null : { id: device.id, keyId: device.keyId, grant, level: 'verified', kind: 'link' };
+        if (pseudo === null || grant?.ref !== identity.ref || !(await linkSessionStillTheirs(ok.key, pseudo))) {
+          await devices.end(device.id, 'ended', now);
+          return signInAgain();
+        }
+        const next = generatePublicDeviceToken();
+        const rotated = await devices.rotate(device.id, device.tokenHash, next.tokenHash, limits.idleMs, now);
+        if (rotated === null) return fail(reply, 409, 'PUBLIC_DEVICE_RACED', 'Another tab renewed first: use the token it kept.');
+        const minted = generatePublicSessionToken();
+        const expiresAt = Math.min(now + LINK_SESSION_IDLE_MS, rotated.expiresAt);
+        await sessions.create(
+          {
+            keyId: ok.key.keyId,
+            tokenHash: minted.tokenHash,
+            grants: device.grants,
+            expiresAt,
+            level: 'verified',
+            kind: 'link',
+            subject: device.subject,
+            deviceId: device.id,
+            ...(device.surface === null ? {} : { surface: device.surface }),
+          },
+          now,
+        );
+        await auditWrite(request, ok, 'public.session.renewed', { ref: identity.ref });
+        return reply.send({
+          data: { session: minted.token, expiresAt, level: 'verified' as const, surface: device.surface ?? MAIN_SURFACE, device: { token: next.token, expiresAt: rotated.expiresAt } },
+        });
+      },
+    );
+
+    /*
+     * STILL HERE: a page that holds a session and sends nothing else for a
+     * while (a video playing, a quiz being thought over) keeps it, and its
+     * device, alive. Only a request with the session header slides anything:
+     * a video's bytes and a feed's fetch never do.
+     */
+    app.options('/public/session/alive', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/session/alive',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { response: { 200: sessionAliveReply, 401: publicErrorReply, 403: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const row = ok.session === null ? null : await sessions.findById(ok.session.id);
+        if (row === null) return fail(reply, 401, 'PUBLIC_SESSION_REQUIRED', 'Sign in first.');
+        return reply.send({ data: { expiresAt: Number(row.expiresAt) } });
+      },
+    );
+
+    /*
+     * THE DEVICES a person is kept signed in on, each with a rough name and
+     * when it was last used, and the one this request came from. Each can be
+     * ended alone; "sign out everywhere" ends them all.
+     */
+    app.options('/public/session/devices', { schema: { hide: true } }, preflight);
+    app.options('/public/session/devices/:id', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/session/devices',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { response: { 200: sessionDevicesReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        const listed = await devices.listLive(ok.key.keyId, person.subject);
+        return reply.send({
+          data: listed.map((device) => ({
+            id: device.id,
+            label: device.label,
+            signedInAt: device.createdAt,
+            lastUsedAt: device.lastUsedAt,
+            expiresAt: device.expiresAt,
+            current: person.session.deviceId === device.id,
+          })),
+        });
+      },
+    );
+    app.delete(
+      '/public/session/devices/:id',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: {
+          params: sessionDeviceParams,
+          response: { 200: publicRecordReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+        },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        const device = await devices.findById(request.params.id);
+        // Only their own, on this key: anything else is the one 404.
+        if (device === null || device.keyId !== ok.key.keyId || device.subject !== person.subject || device.endedAt !== null) {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const now = Date.now();
+        await devices.end(device.id, 'ended', now);
+        await sessions.endByDevice(device.id, 'ended', now);
+        await auditWrite(request, ok, 'public.session.device-ended', { ref: person.claim.ref });
+        return reply.send({ data: {} });
+      },
+    );
+
     /**
      * The column a person is greeted by: the one the app's emails name its
      * people by (its outbox's recipient name, on this table), else one the
@@ -6691,8 +6948,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (forget === null) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
         const now = Date.now();
         // Proved moments ago: a link pressed (or a code typed) within the step-up window.
+        // A session a remembered device minted proves nothing about the mailbox now (LA13): it asks a new code.
         const fresh =
-          session.kind === 'link'
+          session.kind === 'link' && session.deviceId == null
             ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS
             : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
         if (!fresh) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
@@ -7497,6 +7755,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // Always `{}`. Whether a session existed is not the caller's business
         // and saying so would confirm a token was real.
         if (token !== null) await sessions.remove(hashPublishableKey(token));
+        // Signed out on this device: the device kept signed in here ends too (LA13), when its token is sent along.
+        const device = parsePublicDeviceToken((request.body as { device?: unknown } | undefined)?.device);
+        if (device !== null) {
+          const found = await devices.present(hashPublishableKey(device), DEVICE_ROTATION_GRACE_MS, Date.now());
+          if ((found.found === 'live' || found.found === 'raced') && found.device.keyId === ok.key.keyId) {
+            await devices.end(found.device.id, 'ended');
+            await sessions.endByDevice(found.device.id, 'ended');
+          }
+        }
         return reply.send({ data: {} });
       },
     );

@@ -536,6 +536,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.site',
   // A look at one row of an entry anyone reads, counted for the Visitors tab ("Product views").
   'publicAccess.counted',
+  // "Keep me signed in on this device" (plan 92 LA13).
+  'publicAccess.claim.remember',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -973,6 +975,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'app.remix': '0.3.95',
   // A look at one row of an entry counted (`COUNTED_FLOOR` in `public-access.ts`).
   'publicAccess.counted': '0.3.98',
+  // "Keep me signed in on this device" on an emailed-link sign-in (`REMEMBER_FLOOR` in `public-access.ts`).
+  'publicAccess.claim.remember': '0.4.0-rc.16',
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1614,6 +1618,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['key'] === 'chat') out.push({ word: 'publicAccess.chat', path: `publicAccess.${String(e)}.key` });
     if (isDoc(entry) && entry['key'] === 'site') out.push({ word: 'publicAccess.site', path: `publicAccess.${String(e)}.key` });
     if (isDoc(entry) && entry['counted'] !== undefined) out.push({ word: 'publicAccess.counted', path: `publicAccess.${String(e)}.counted` });
+    if (isDoc(entry) && isDoc(entry['claim']) && entry['claim']['remember'] !== undefined) out.push({ word: 'publicAccess.claim.remember', path: `publicAccess.${String(e)}.claim.remember` });
     if (isDoc(entry) && entry['source'] !== undefined) out.push({ word: 'publicAccess.forms.source', path: `publicAccess.${String(e)}.source` });
     if (isDoc(entry) && entry['appColumn'] !== undefined) out.push({ word: 'publicAccess.appColumn', path: `publicAccess.${String(e)}.appColumn` });
     if (isDoc(entry) && entry['heldBy'] !== undefined) out.push({ word: 'publicAccess.heldBy', path: `publicAccess.${String(e)}.heldBy` });

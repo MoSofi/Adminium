@@ -42,6 +42,7 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   // A link waiting to be opened: a restored one would reopen a change somebody let lapse.
   'adminium_email_changes',
   'adminium_public_sessions',
+  'adminium_public_devices',
   'adminium_public_challenges',
   'adminium_public_proofs',
   // What the server's operator holds back (public pages hidden) is that server's operator's word, never a file's.

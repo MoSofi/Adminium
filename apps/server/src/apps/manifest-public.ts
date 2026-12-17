@@ -24,6 +24,8 @@
  * stop the key working — the public API off, no `self` in the origin list,
  * a database with no time zone — before anything is written.
  */
+import type { Remember } from '@adminium/manifest';
+import type { RememberDefinition } from '../public-api/remember.js';
 import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
@@ -172,6 +174,18 @@ export function nestedRefs(
     },
     idOf,
   );
+}
+
+/** "Keep me signed in" (LA13) as the endpoint keeps it: the settings it is lowered by, by their real tables. */
+function rememberDefinition(remember: Remember, idOf: (ref: string) => string): RememberDefinition {
+  const setting = (ref: { table: string; column: string } | undefined) => (ref === undefined ? undefined : { table: idOf(ref.table), column: ref.column });
+  const days = setting(remember.setting?.days);
+  const idleDays = setting(remember.setting?.idleDays);
+  return {
+    days: remember.days,
+    idleDays: remember.idleDays,
+    ...(days === undefined && idleDays === undefined ? {} : { setting: { ...(days === undefined ? {} : { days }), ...(idleDays === undefined ? {} : { idleDays }) } }),
+  };
 }
 
 type ChildEntry = NonNullable<PublicAccessEntry['children']>[string];
@@ -334,7 +348,15 @@ function definitionOf(
           }
         : {
             // Signed in by an emailed link: the address is what the job looks a person up by.
-            identity: { strategy: 'email-link', match: [entry.claim.email], column: key, verify: 'email-link', email: entry.claim.email },
+            identity: {
+              strategy: 'email-link',
+              match: [entry.claim.email],
+              column: key,
+              verify: 'email-link',
+              email: entry.claim.email,
+              // "Keep me signed in" (LA13): the settings it reads by their real tables.
+              ...(entry.claim.remember === undefined ? {} : { remember: rememberDefinition(entry.claim.remember, idOf) }),
+            },
           }),
     ...(parent === undefined ? {} : { visible_with: { ...parent } }),
     // A person's own rows: opened by the value the identity's session carries.

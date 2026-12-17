@@ -171,6 +171,12 @@ export const publicConfigReply = z.object({
          * emailed to the person. `email-link`: sessions come only from a link.
          */
         verify: z.enum(['email-code', 'email-link']).optional(),
+        /**
+         * `email-link`: the page may offer "keep me signed in on this device"
+         * (unticked), lasting at most `days` from the sign-in and `idleDays`
+         * unused; a school may hold its devices to less.
+         */
+        remember: z.object({ days: z.number().int(), idleDays: z.number().int() }).optional(),
       })
       .nullable(),
     /**
@@ -719,6 +725,14 @@ export const PUBLIC_ERROR_CODES = [
   'LEGAL_VERSION_MOVED',
   /** The legal texts an order was placed under are written once (409). */
   'LEGAL_VERSION_FIXED',
+  /** "Keep me signed in" (LA13): this key keeps nobody signed in (403): a shared screen, a row's link, or the app does not offer it. */
+  'PUBLIC_REMEMBER_REFUSED',
+  /** A device token that renews nothing (401): unknown, lapsed, ended, or found copied. Sign in again; `x-adminium-session-ended` says why when it was ended. */
+  'PUBLIC_DEVICE_SIGNED_OUT',
+  /** A device token another tab replaced a moment ago (409): read the token that tab kept and renew with it. */
+  'PUBLIC_DEVICE_RACED',
+  /** The call needs a signed-in session and this request carries none (401). */
+  'PUBLIC_SESSION_REQUIRED',
 ] as const;
 export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 
@@ -787,8 +801,8 @@ export const linkTokenBody = z.object({ token: tokenSchema }).strict();
 
 /** `POST /public/claim/link/verify`: the link's token, or the address and the code on another device. */
 export const linkVerifyBody = z.union([
-  z.object({ token: tokenSchema }).strict(),
-  z.object({ email: z.string().min(3).max(254), code: z.string().min(1).max(12) }).strict(),
+  z.object({ token: tokenSchema, remember: z.boolean().optional() }).strict(),
+  z.object({ email: z.string().min(3).max(254), code: z.string().min(1).max(12), remember: z.boolean().optional() }).strict(),
 ]);
 
 /** The name the link's page greets its person by — the first name, and nothing else. */
@@ -804,7 +818,50 @@ export const linkVerifyReply = z.object({
     surface: z.string().optional(),
     /** That surface's address, when the link was opened on another surface's host: the page goes there. */
     home: z.string().optional(),
+    /**
+     * "Keep me signed in" ticked (LA13): `adm_dev_…`, kept by the page on
+     * this device and sent once to `POST /public/session/renew`, which
+     * answers a new session and a new device token. Until `expiresAt`, then
+     * the person signs in again.
+     */
+    device: z.object({ token: z.string(), expiresAt: z.number().int() }).optional(),
   }),
+});
+
+/** `DELETE /public/session/devices/:id`. */
+export const sessionDeviceParams = z.object({ id: z.string().min(1).max(64) });
+
+/** `POST /public/session/renew`: the device token, used once. */
+export const sessionRenewBody = z.object({ device: z.string().min(8).max(200) }).strict();
+
+/** A new short session and the device's new token: the old one is spent. */
+export const sessionRenewReply = z.object({
+  data: z.object({
+    session: z.string(),
+    expiresAt: z.number().int(),
+    level: z.literal('verified'),
+    surface: z.string(),
+    device: z.object({ token: z.string(), expiresAt: z.number().int() }),
+  }),
+});
+
+/** `POST /public/session/alive`: the session slid, and until when it lasts unused. */
+export const sessionAliveReply = z.object({ data: z.object({ expiresAt: z.number().int() }) });
+
+/** `GET /public/session/devices`: the devices its person is kept signed in on. */
+export const sessionDevicesReply = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      /** "Firefox on Windows", or null when the browser said nothing to go by. */
+      label: z.string().nullable(),
+      signedInAt: z.number().int(),
+      lastUsedAt: z.number().int(),
+      expiresAt: z.number().int(),
+      /** The device this request came from. */
+      current: z.boolean(),
+    }),
+  ),
 });
 
 /** `POST /public/claim/token`: the code from a shared link's fragment, as typed or pasted. */

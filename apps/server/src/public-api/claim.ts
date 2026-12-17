@@ -73,6 +73,8 @@ export interface PublicSessionContext {
   openedAt?: number | undefined;
   /** The customer surface it was opened on; null or absent is surface one. */
   surface?: string | null | undefined;
+  /** The remembered device that minted it (LA13): never a code typed moments ago. */
+  deviceId?: string | null | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {

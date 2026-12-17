@@ -1640,6 +1640,35 @@ export interface AdminiumPublicSessionsTable {
   endedReason: string | null;
   /** The customer surface it was opened on (wave 0157); null is surface one, `main`. */
   surface?: string | null;
+  /** The remembered device that minted it (wave 0225, LA13); null for a session opened by a sign-in. */
+  deviceId?: string | null;
+}
+
+/**
+ * A device its person asked to keep signed in on (wave 0225, LA13). Its token
+ * only mints short sessions and is replaced on every use; the one it replaced
+ * presented again after a short grace ends the device (`reused`).
+ */
+export interface AdminiumPublicDevicesTable {
+  id: Id;
+  keyId: Id;
+  tokenHash: string;
+  previousHash: string | null;
+  rotatedAt: Ts | null;
+  /** The resolved claim, as a session's. */
+  grants: string;
+  subject: string;
+  surface: string | null;
+  label: string | null;
+  idleMs: number;
+  /** Never past: its sign-in plus the limit. */
+  capAt: Ts;
+  expiresAt: Ts;
+  createdAt: Ts;
+  lastUsedAt: Ts;
+  endedAt: Ts | null;
+  /** `elsewhere` | `forgotten` | `ended` | `reused`, with `endedAt`. */
+  endedReason: string | null;
 }
 
 /** The customer surface a row was made through (wave 0158), when not surface one. */
@@ -3806,6 +3835,7 @@ export interface MetaDB {
   adminium_public_scopes: AdminiumPublicScopesTable;
   adminium_public_keys: AdminiumPublicKeysTable;
   adminium_public_sessions: AdminiumPublicSessionsTable;
+  adminium_public_devices: AdminiumPublicDevicesTable;
   adminium_public_challenges: AdminiumPublicChallengesTable;
   adminium_public_proofs: AdminiumPublicProofsTable;
   adminium_public_endpoints: AdminiumPublicEndpointsTable;
@@ -3989,6 +4019,7 @@ export const META_TABLE_NAMES = [
   'adminium_public_scopes',
   'adminium_public_keys',
   'adminium_public_sessions',
+  'adminium_public_devices',
   'adminium_public_challenges',
   'adminium_surface_members',
   'adminium_row_surfaces',

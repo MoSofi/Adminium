@@ -509,6 +509,7 @@ export {
   type LeadsPart,
   type LeadsTableShape,
 } from './leads.js';
+export { REMEMBER_DAYS_MAX, REMEMBER_FLOOR, REMEMBER_IDLE_DAYS_MAX, rememberSchema, type Remember } from './public-access.js';
 export { CUSTOMER_KEY, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';
 export {

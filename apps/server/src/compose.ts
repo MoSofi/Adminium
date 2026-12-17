@@ -62,6 +62,7 @@ import {
   publicChallengesRepo,
   publicProofsRepo,
   publicSessionsRepo,
+  publicDevicesRepo,
   payableProfilesRepo,
   paymentCountersRepo,
   paymentEventsRepo,
@@ -6419,6 +6420,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     let publicSessions: number | null = null;
     try {
       publicSessions = await publicSessionsRepo(meta).purgeExpired(at);
+      // Remembered devices past their expiry (LA13), ended or not.
+      publicSessions += await publicDevicesRepo(meta).purgeExpired(at);
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: public session purge failed');
     }

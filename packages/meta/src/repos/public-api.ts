@@ -20,6 +20,7 @@ import type {
   AdminiumPublicKeysTable,
   AdminiumPublicScopesTable,
   AdminiumPublicSessionsTable,
+  AdminiumPublicDevicesTable,
   MetaDB,
 } from '../schema/tables.js';
 
@@ -689,6 +690,8 @@ export interface CreatePublicSessionInput {
   subject?: string | null;
   /** The customer surface it is opened on; absent or null is surface one. */
   surface?: string | null | undefined;
+  /** The remembered device that minted it (LA13). */
+  deviceId?: string | null | undefined;
 }
 
 export function publicSessionsRepo(meta: MetaDb) {
@@ -709,6 +712,7 @@ export function publicSessionsRepo(meta: MetaDb) {
         endedAt: null,
         endedReason: null,
         surface: input.surface ?? null,
+        deviceId: input.deviceId ?? null,
       };
       await db.insertInto('adminium_public_sessions').values(row).execute();
       return row;
@@ -744,6 +748,8 @@ export function publicSessionsRepo(meta: MetaDb) {
 
     /** Remove every session about one subject (an address the desk changed). */
     async removeBySubject(subject: string): Promise<number> {
+      // Their remembered devices too (LA13): a device would mint a session again.
+      await db.deleteFrom('adminium_public_devices').where('subject', '=', subject).execute();
       const res = await db.deleteFrom('adminium_public_sessions').where('subject', '=', subject).executeTakeFirst();
       return Number(res.numDeletedRows);
     },
@@ -755,10 +761,28 @@ export function publicSessionsRepo(meta: MetaDb) {
      * A session already ended keeps its first reason.
      */
     async endBySubject(subject: string, reason: 'elsewhere' | 'forgotten', at: number = Date.now()): Promise<number> {
+      // Their remembered devices end with them (LA13), told the same reason when they next renew.
+      await db.updateTable('adminium_public_devices').set({ endedAt: at, endedReason: reason }).where('subject', '=', subject).where('endedAt', 'is', null).execute();
       const res = await db
         .updateTable('adminium_public_sessions')
         .set({ endedAt: at, endedReason: reason })
         .where('subject', '=', subject)
+        .where('endedAt', 'is', null)
+        .where('expiresAt', '>', at)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows);
+    },
+
+    /**
+     * End every live session a remembered device minted (LA13): the device
+     * was ended in its person's list, or found copied. Kept, as
+     * {@link endBySubject} keeps them, so the device is told why.
+     */
+    async endByDevice(deviceId: string, reason: 'elsewhere' | 'forgotten' | 'ended' | 'reused', at: number = Date.now()): Promise<number> {
+      const res = await db
+        .updateTable('adminium_public_sessions')
+        .set({ endedAt: at, endedReason: reason })
+        .where('deviceId', '=', deviceId)
         .where('endedAt', 'is', null)
         .where('expiresAt', '>', at)
         .executeTakeFirst();
@@ -878,5 +902,186 @@ export function publicSessionsRepo(meta: MetaDb) {
 }
 
 export type PublicSessionsRepo = ReturnType<typeof publicSessionsRepo>;
+
+export type PublicDevice = Selectable<AdminiumPublicDevicesTable>;
+
+/** Why a remembered device ended before it lapsed. */
+export type DeviceEnded = 'elsewhere' | 'forgotten' | 'ended' | 'reused';
+
+export interface CreatePublicDeviceInput {
+  keyId: string;
+  tokenHash: string;
+  grants: string;
+  subject: string;
+  surface?: string | null | undefined;
+  label?: string | null | undefined;
+  idleMs: number;
+  capAt: number;
+}
+
+/** What presenting a device token found (LA13). */
+export type DeviceFound =
+  | { found: 'live'; device: PublicDevice }
+  /** The token it replaced, within the grace: another tab renewed a moment ago. */
+  | { found: 'raced'; device: PublicDevice }
+  /** The token it replaced, after the grace: a copy. The device is ended now. */
+  | { found: 'reused'; device: PublicDevice }
+  /** Ended (told why) or lapsed. */
+  | { found: 'ended'; device: PublicDevice }
+  | { found: 'none' };
+
+/**
+ * Remembered devices (wave 0225, plan 92 LA13): "keep me signed in on this
+ * device". A device token mints short sessions and is replaced on every use.
+ */
+export function publicDevicesRepo(meta: MetaDb) {
+  const { db } = meta;
+  const row = (r: PublicDevice): PublicDevice => ({ ...r, grants: jsonText(r.grants), idleMs: Number(r.idleMs), capAt: Number(r.capAt), expiresAt: Number(r.expiresAt), createdAt: Number(r.createdAt), lastUsedAt: Number(r.lastUsedAt), rotatedAt: r.rotatedAt === null ? null : Number(r.rotatedAt), endedAt: r.endedAt === null ? null : Number(r.endedAt) });
+  return {
+    async create(input: CreatePublicDeviceInput, at: number = Date.now()): Promise<PublicDevice> {
+      const made: PublicDevice = {
+        id: newId('pdv'),
+        keyId: input.keyId,
+        tokenHash: input.tokenHash,
+        previousHash: null,
+        rotatedAt: null,
+        grants: input.grants,
+        subject: input.subject,
+        surface: input.surface ?? null,
+        label: input.label ?? null,
+        idleMs: input.idleMs,
+        capAt: input.capAt,
+        expiresAt: Math.min(at + input.idleMs, input.capAt),
+        createdAt: at,
+        lastUsedAt: at,
+        endedAt: null,
+        endedReason: null,
+      };
+      await db.insertInto('adminium_public_devices').values(made).execute();
+      return made;
+    },
+
+    async findById(id: string): Promise<PublicDevice | null> {
+      const found = await db.selectFrom('adminium_public_devices').selectAll().where('id', '=', id).executeTakeFirst();
+      return found === undefined ? null : row(found);
+    },
+
+    /**
+     * What a presented token is: the device's token now, the one it replaced
+     * (within `graceMs` of the replacing a race of two tabs, after it a copy,
+     * and the device ends at once, `reused`), or nothing live.
+     */
+    async present(tokenHash: string, graceMs: number, at: number = Date.now()): Promise<DeviceFound> {
+      const now = await db.selectFrom('adminium_public_devices').selectAll().where('tokenHash', '=', tokenHash).executeTakeFirst();
+      if (now !== undefined) {
+        const device = row(now);
+        return device.endedAt === null && device.expiresAt > at ? { found: 'live', device } : { found: 'ended', device };
+      }
+      const before = await db.selectFrom('adminium_public_devices').selectAll().where('previousHash', '=', tokenHash).executeTakeFirst();
+      if (before === undefined) return { found: 'none' };
+      const device = row(before);
+      if (device.endedAt !== null || device.expiresAt <= at) return { found: 'ended', device };
+      if (device.rotatedAt !== null && at - device.rotatedAt <= graceMs) return { found: 'raced', device };
+      await this.end(device.id, 'reused', at);
+      return { found: 'reused', device: { ...device, endedAt: at, endedReason: 'reused' } };
+    },
+
+    /**
+     * Replace a live device's token with `tokenHash`, and slide it: alive
+     * `idleMs` from now (the limit read now: a school that lowered it is
+     * obeyed from this use on), never past its cap. Only while `from` is
+     * still its token: of two renewals at once, one wins. Whether it moved.
+     */
+    async rotate(id: string, from: string, tokenHash: string, idleMs: number, at: number = Date.now()): Promise<PublicDevice | null> {
+      const current = await this.findById(id);
+      if (current === null || current.endedAt !== null || current.expiresAt <= at || current.tokenHash !== from) return null;
+      const capAt = current.capAt;
+      const expiresAt = Math.min(at + idleMs, capAt);
+      const res = await db
+        .updateTable('adminium_public_devices')
+        .set({ tokenHash, previousHash: from, rotatedAt: at, lastUsedAt: at, idleMs, expiresAt })
+        .where('id', '=', id)
+        .where('tokenHash', '=', from)
+        .where('endedAt', 'is', null)
+        .where('expiresAt', '>', at)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1 ? { ...current, tokenHash, previousHash: from, rotatedAt: at, lastUsedAt: at, idleMs, expiresAt } : null;
+    },
+
+    /** Bring a device's cap in (a school shortened its limit): never out. */
+    async lowerCap(id: string, capAt: number): Promise<void> {
+      await db.updateTable('adminium_public_devices').set({ capAt }).where('id', '=', id).where('capAt', '>', capAt).execute();
+      await db.updateTable('adminium_public_devices').set({ expiresAt: capAt }).where('id', '=', id).where('expiresAt', '>', capAt).execute();
+    },
+
+    /** Used now: alive `idleMs` from now, never past its cap. Whether it was live. */
+    async slide(id: string, idleMs: number, at: number = Date.now()): Promise<boolean> {
+      const current = await this.findById(id);
+      if (current === null || current.endedAt !== null || current.expiresAt <= at) return false;
+      const res = await db
+        .updateTable('adminium_public_devices')
+        .set({ lastUsedAt: at, idleMs, expiresAt: Math.min(at + idleMs, current.capAt) })
+        .where('id', '=', id)
+        .where('endedAt', 'is', null)
+        .where('expiresAt', '>', at)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
+    /** End one device, keeping its row until it lapses so it can be told why. Whether it was live. */
+    async end(id: string, reason: DeviceEnded, at: number = Date.now()): Promise<boolean> {
+      const res = await db
+        .updateTable('adminium_public_devices')
+        .set({ endedAt: at, endedReason: reason })
+        .where('id', '=', id)
+        .where('endedAt', 'is', null)
+        .executeTakeFirst();
+      return Number(res.numUpdatedRows) === 1;
+    },
+
+    /** End every live device of one person (sign out everywhere, delete my details). The ids ended. */
+    async endBySubject(subject: string, reason: DeviceEnded, at: number = Date.now()): Promise<string[]> {
+      const live = await db.selectFrom('adminium_public_devices').select('id').where('subject', '=', subject).where('endedAt', 'is', null).execute();
+      if (live.length === 0) return [];
+      await db
+        .updateTable('adminium_public_devices')
+        .set({ endedAt: at, endedReason: reason })
+        .where('subject', '=', subject)
+        .where('endedAt', 'is', null)
+        .execute();
+      return live.map((one) => one.id);
+    },
+
+    /** Remove every device of one person: their address changed, so nothing of theirs opens again. */
+    async removeBySubject(subject: string): Promise<number> {
+      const res = await db.deleteFrom('adminium_public_devices').where('subject', '=', subject).executeTakeFirst();
+      return Number(res.numDeletedRows);
+    },
+
+    /** One person's live devices on one key, newest use first: their device list. */
+    async listLive(keyId: string, subject: string, at: number = Date.now()): Promise<PublicDevice[]> {
+      const rows = await db
+        .selectFrom('adminium_public_devices')
+        .selectAll()
+        .where('keyId', '=', keyId)
+        .where('subject', '=', subject)
+        .where('endedAt', 'is', null)
+        .where('expiresAt', '>', at)
+        .orderBy('lastUsedAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(50)
+        .execute();
+      return rows.map(row);
+    },
+
+    /** Housekeeping: drop every device past its expiry, ended or not. */
+    async purgeExpired(at: number = Date.now()): Promise<number> {
+      const res = await db.deleteFrom('adminium_public_devices').where('expiresAt', '<=', at).executeTakeFirst();
+      return Number(res.numDeletedRows);
+    },
+  };
+}
+
+export type PublicDevicesRepo = ReturnType<typeof publicDevicesRepo>;
 export type PublicScopesRepo = ReturnType<typeof publicScopesRepo>;
 export type PublicKeysRepo = ReturnType<typeof publicKeysRepo>;
