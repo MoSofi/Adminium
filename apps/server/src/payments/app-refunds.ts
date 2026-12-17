@@ -126,8 +126,10 @@ export type AppRefundOutcome = 'asked' | 'not-sent' | 'stamped' | 'skipped';
 /**
  * Asks the money back for one refund row of an app, and stamps the row. Run
  * again, it asks nothing new: it stamps the row with where its refund stands.
+ * Its refund is kept under the row's own key, or under `key` when the engine
+ * wrote the row for a refund it was asked under a key of its own.
  */
-export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app'): Promise<AppRefundOutcome> {
+export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app', key: string = appRefundKeyOf(row)): Promise<AppRefundOutcome> {
   const mapping = await refundTableOf(deps.meta, row.connectionId, row.table);
   if (mapping === null) return 'skipped';
   const { rows, payments } = mapping;
@@ -160,7 +162,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   const amount = payments.amountUnit === 'minor' && (typeof raw === 'number' || typeof raw === 'string') ? fromMinorUnits(Number(raw), scale) : exactAmount(raw, scale);
   if (amount === null) return refuse('The refund row holds no amount that can be sent.');
 
-  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key: appRefundKeyOf(row), requestedBy, source, appRow: row });
+  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row });
   if (!answer.ok) return refuse(answer.refusal.message);
   await stamp(deps, rows, row, answer.refund.providerRefundId, stampOf(answer.refund));
   return 'asked';

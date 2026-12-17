@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WriteContext } from '../src/crud/write-context.js';
 import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
-import { createRefundMoveWatch, giveAutoRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
+import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { mayRefundPayment, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
 import { followRecord, requestRefund, type RefundDeps } from '../src/payments/refunds.js';
@@ -254,6 +254,21 @@ describe.each(LEGS)('refunds that start by themselves after a move — %s', (dia
     // Once per payment: run again, nothing more.
     expect(await giveAutoRefund(deps, attempt.id)).toBe('nothing');
     expect(await h.rows(`select id from ${h.real('order_refunds')} where payment_id = ${String(orderId)}`)).toHaveLength(1);
+  });
+
+  it.skipIf(!available)("a membership's refund in an app that keeps refunds as rows writes the app's row, once, for the amount asked", async () => {
+    const { orderId, attempt } = await paidOrder();
+    const ask = () => membershipRefund(deps, { attemptId: attempt.id, amount: '4.50', key: 'mbw:period-1xxxxxxxx', note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true });
+    expect(await ask()).toBe(true);
+    const rows = await h.rows(`select amount, method, refund_state from ${h.real('order_refunds')} where payment_id = ${String(orderId)}`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ method: 'online', refund_state: 'done' });
+    expect(Number(rows[0]!['amount'])).toBe(4.5);
+    expect((await refundsRepo(h.meta).forAttempt(attempt.id)).map((one) => [one.amount, one.state])).toEqual([['4.50', 'succeeded']]);
+    // Asked again under the same key: the same row, nothing more sent.
+    await ask();
+    expect(await h.rows(`select id from ${h.real('order_refunds')} where payment_id = ${String(orderId)}`)).toHaveLength(1);
+    expect(await refundsRepo(h.meta).forAttempt(attempt.id)).toHaveLength(1);
   });
 
   it.skipIf(!available)('a timed move refunds by itself too; a move the app does not name never does', async () => {

@@ -178,11 +178,37 @@ export async function giveAutoRefund(deps: RefundDeps, attemptId: string): Promi
   }
 
   // The rows model: the app's own refund row, written by Adminium as the system, then its money sent back.
-  const refundTable = await deps.sources.table(ref.connectionId, rows.table);
-  const paymentTable = await deps.sources.table(ref.connectionId, payments.table);
+  const outcome = await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, amount, autoMark(attempt.id), null, 'auto');
+  if (outcome !== 'asked') return 'refused';
+  await tellAuto(deps, attempt, profile, amount);
+  return 'refunded';
+}
+
+type RowsRefunds = Extract<NonNullable<NonNullable<PayableProfile['mapping']>['refunds']>, { model: 'rows' }>;
+type TablePayments = Extract<NonNullable<PayableProfile['mapping']>['payments'], { kind: 'table' }>;
+
+/**
+ * Writes the app's own refund row for an amount of a payment, as the system,
+ * then asks its money back. The row carries `mark` in its reference column
+ * until the provider's reference replaces it, so a second call finds the row
+ * it wrote and never writes two.
+ */
+async function refundAsAppRow(
+  deps: RefundDeps,
+  attempt: PaymentAttempt,
+  place: { rows: RowsRefunds; payments: TablePayments; connectionId: string },
+  amount: string,
+  mark: string,
+  requestedBy: string | null,
+  source: 'app' | 'auto',
+  key?: string,
+): Promise<'asked' | 'refused'> {
+  const { rows, payments } = place;
+  const refundTable = await deps.sources.table(place.connectionId, rows.table);
+  const paymentTable = await deps.sources.table(place.connectionId, payments.table);
   if (refundTable === null || paymentTable === null) return 'refused';
   const db = refundTable.target.db;
-  const marked = (await db.selectFrom(refundTable.table.id as never).selectAll().where(sql.ref(rows.providerRef), '=', autoMark(attempt.id)).limit(1).execute()) as Record<string, unknown>[];
+  const marked = (await db.selectFrom(refundTable.table.id as never).selectAll().where(sql.ref(rows.providerRef), '=', mark).limit(1).execute()) as Record<string, unknown>[];
   let row = marked[0] ?? null;
   if (row === null) {
     const paymentRow = ((await paymentTable.target.db.selectFrom(paymentTable.table.id as never).selectAll().where(sql.ref(payments.reference), '=', attempt.id).limit(1).execute()) as Record<string, unknown>[])[0];
@@ -194,9 +220,9 @@ export async function giveAutoRefund(deps: RefundDeps, attemptId: string): Promi
     const actor = { kind: 'system' as const, id: null, label: 'Refund' };
     row = await writes.create({
       target: refundTable.target,
-      values: { ...(rows.auto?.values ?? {}), [rows.payment]: paymentRow[paymentTable.table.primaryKey[0]!], [rows.amount]: value, [rows.providerRef]: autoMark(attempt.id), [rows.state]: 'asked' },
+      values: { ...(rows.auto?.values ?? {}), [rows.payment]: paymentRow[paymentTable.table.primaryKey[0]!], [rows.amount]: value, [rows.providerRef]: mark, [rows.state]: 'asked' },
       context: { origin: 'payment', hops: 0, actor, request: null },
-      // Told as any new row is (the audit row, the app's rules and mail); asked for below, by this job.
+      // Told as any new row is (the audit row, the app's rules and mail); asked for below.
       announce: async (created) => {
         if (deps.app === undefined) return;
         const pk = Object.fromEntries(refundTable.table.primaryKey.map((column) => [column, created[column]]));
@@ -215,10 +241,32 @@ export async function giveAutoRefund(deps: RefundDeps, attemptId: string): Promi
       },
     });
   }
-  const outcome = await askAppRefund(deps, { connectionId: ref.connectionId, table: refundTable.table.id, rowKey: rowKeyOf(refundTable.table, row) }, null, 'auto');
-  if (outcome === 'not-sent') return 'refused';
-  await tellAuto(deps, attempt, profile, amount);
-  return 'refunded';
+  const outcome = await askAppRefund(deps, { connectionId: place.connectionId, table: refundTable.table.id, rowKey: rowKeyOf(refundTable.table, row) }, requestedBy, source, key);
+  return outcome === 'not-sent' ? 'refused' : 'asked';
+}
+
+/**
+ * A membership's refund, asked by the engine for a member's withdrawal or by
+ * staff ending a membership now: Adminium's own refund, or, for an app that
+ * keeps its refunds as rows, the app's own refund row written for it, so the
+ * app's books say so.
+ */
+export async function membershipRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string; note: string; requestedBy: string | null; byMember: boolean }): Promise<boolean> {
+  const attempt = await paymentAttemptsRepo(deps.meta).byId(input.attemptId);
+  if (attempt === null) return false;
+  const ref = attempt.payable;
+  const profile = ref.kind === 'profile' && ref.connectionId !== null && ref.tableName !== null ? await payableProfilesRepo(deps.meta).byTable(ref.connectionId, ref.tableName) : null;
+  const rows = profile?.mapping?.refunds?.model === 'rows' ? profile.mapping.refunds : null;
+  const payments = profile?.mapping?.payments.kind === 'table' ? profile.mapping.payments : null;
+  if (rows === null || payments === null || ref.connectionId === null) {
+    const answer = await requestRefund(deps, { attemptId: attempt.id, amount: input.amount, key: input.key, reason: 'requested_by_customer', note: input.note, requestedBy: input.requestedBy, ...(input.byMember ? { source: 'member' as const } : {}) });
+    return answer.ok;
+  }
+  // Asked before under this key: that refund stands for it, whatever the row's reference says now.
+  const known = await refundsRepo(deps.meta).byKey(input.key);
+  if (known !== null) return known.attemptId === attempt.id && known.state !== 'failed';
+  if (!refundable(attempt)) return false;
+  return (await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, input.amount, `mbr:${input.key}`.slice(0, 60), input.requestedBy, 'auto', input.key)) === 'asked';
 }
 
 /** The payment managers are told of each automatic refund, once. */
