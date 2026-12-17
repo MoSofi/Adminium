@@ -4,22 +4,25 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3006 |
+| `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7098 |
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
-| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2468 |
+| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
+| `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 2922 |
 | `references/manifest/legal-texts.md` | Legal texts | 7567 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7096 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7338 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 1077 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 7450 |
-| `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 2567 |
+| `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 4026 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
 | `references/manifest/public-access--a-person-found-by-address.md` | Public access — A person found by address | 2502 |
@@ -27,6 +30,7 @@
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
+| `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 905 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |
 | `references/manifest/public-access--limits-on-a-guest-s-change.md` | Public access — Limits on a guest's change | 1325 |
@@ -53,6 +57,7 @@
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1317 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
+| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1430 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
 | `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
 | `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
@@ -74,9 +79,5 @@
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 4149 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4079 |
 | `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7244 |
-| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
-| `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
-| `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
-| `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |
 
 More: `references/manifest/INDEX-3.md`

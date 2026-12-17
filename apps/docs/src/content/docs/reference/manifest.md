@@ -3623,6 +3623,7 @@ the whole hand-over. A hand-over that carried rows offers no Undo. Needs Adminiu
 | `permissions` | no | Grants, in the forms below. |
 | `cloneFrom` | no | The key of another of this app's roles, whose grants this role also gets, and its `limits`. |
 | `screensOnly` | no | `true`: people with this role open the app's own screens and never the dashboard. |
+| `secondFactor` | no | `true`: the role grants nothing but opening the app's staff screens to a person who has not set up a second factor; they are asked to (below). Only an app's role. Needs Adminium 0.4.0-rc.17. |
 | `limits` | no | Per table ref, what the role's `update` there may change, what its `read` there shows, and which [rows](#whose-a-row-is) its read, update and delete reach. See below. |
 
 A manifest cannot know the real table names or page ids, so it grants through placeholders:
@@ -3749,6 +3750,21 @@ their columns, one unlimited read of the table reads it all, and a Super Admin i
 
 A role that signs in a staff-bound browser key (a check-in tablet; see [publicKeys](#publickeys))
 must be `screensOnly`, with no `cloneFrom` and no grant but `app:@:staff`.
+
+### A role that needs a second factor
+
+A role with `"secondFactor": true` (a teacher, the office, finance: whoever reaches minors or
+money) grants nothing but its app's staff screens (`app:@:staff`) to a person who has not set up
+a second factor: every read and write it would allow answers `403` until they have. They can
+still sign in and set one up (`POST /api/v1/auth/2fa/enroll`, then `/activate`), and the next call
+is granted. The sign-in reply and `GET /api/v1/auth/session` say `twoFactorSetupRequired: true`,
+and the staff screens' config says `secondFactorNeeded: true`, so the app's screens can send them
+there first. Once set up, they may not turn it off while they hold such a role. The flag follows
+the manifest on every update; the owner (Super Admin) and roles without it are never asked.
+An API key acting with such a role is not asked: a key has no second factor.
+
+The install-wide **Require two-factor authentication** setting stays what it is: advisory, a
+flag on the reply and no barrier. Needs Adminium 0.4.0-rc.17 (the word `roles.secondFactor`).
 
 ### A role on an add-on's tables
 
@@ -4957,7 +4973,7 @@ may change a class's period on the install; how it ends stays the app's.
 | `label` | yes | A keyed label: the class's name on the owner's screens. |
 | `what` | no | A keyed label: what the class holds, in a sentence. |
 | `tables` | yes | 1–24 of the app's tables. A table is in one class at most. |
-| `person` | yes | For each of `tables`, the column linking a row to its person, so a hold on somebody keeps their rows. |
+| `person` | no | For each of `tables`, the column linking a row to its person, so a hold on somebody keeps their rows. Left out: the class's rows belong to no person (below). |
 | `keep` | yes | `{ "n", "unit", "from" }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
@@ -4965,6 +4981,62 @@ may change a class's period on the install; how it ends stays the app's.
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
+
+### Rows that belong to no person
+
+A class without `person` keeps rows that are nobody's: a class's recordings, removed on their day.
+They are swept as any class's, and no hold keeps them, since a hold is placed on a person. Such a
+class neither bundles (`then: "bundle"` is a person's year) nor names a `law`.
+
+```json
+{ "key": "recordings",
+  "label": { "en-US": "Recorded live classes" },
+  "tables": ["recordings"],
+  "keep": { "n": 1, "unit": "days", "from": ["remove_on"] },
+  "then": "delete" }
+```
+
+Needs Adminium 0.4.0-rc.17 (the word `recordClasses.noPerson`); an earlier Adminium refuses a class
+with no `person`.
+
+## A row issued when another moves
+
+`issues` makes one row of a table for each row of another that moves into some values: a
+certificate when an enrolment completes. Adminium makes it, after the save, once per watched row
+and never again, whoever made the first; never a person, and never a rule the owner could switch
+off or delete.
+
+```json
+"issues": [
+  { "key": "certificate",
+    "when": { "table": "enrolments", "column": "certificate_due", "to": [1] },
+    "where": [{ "column": "course_id.certificate_on", "in": [true] }],
+    "make": "certificates",
+    "link": "enrolment_id",
+    "values": {
+      "person_id": { "from": "person_id" },
+      "course_id": { "from": "course_id" },
+      "title": { "from": "course_id.title" },
+      "issued_on": { "today": true },
+      "expires_on": { "today": true, "months": "course_id.certificate_months" } } }
+]
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `key` | yes | kebab-case, once per app. |
+| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. An undo and a person's forgetting are never heard. |
+| `where` | no | 1–4 `{ "column", "in" }`: more that must hold, a column of the watched row or `<link column>.<column>` of the row a link names, each a value among 1–8. Judged again when the row is made. |
+| `make` | yes | The table a row is made in, another than the watched one. |
+| `link` | yes | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. |
+| `values` | yes | Up to 16 columns of the made row: `{ "from": "<column>" }` or `{ "from": "<link column>.<column>" }`; `{ "today": true }`, the day on the business's calendar, in a date column; with `"months"`, so many whole months on (31 January and a month is 28 February), read from a whole-number column, and empty when that is empty (the column must allow no value). |
+
+The made table's own rules do the rest, as on any save: its [code](#column-rules) (`rules.code`), its
+[stamps](#stamps). The new row is announced as any is: the audit row, the app's emails on it (an
+outbox producer `onCreate` of the made table), live screens and rules. A row its own table refuses
+(a required column the values left empty) is logged and not tried again. A condition that needs
+an OR (a course that needs a passed check, or none) is the app's own formula on the watched row,
+which `when` then watches. Needs Adminium 0.4.0-rc.17 (the word `issues`).
 
 ## Legal texts
 
@@ -5244,6 +5316,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `shareLink` | no | A share-code column: a create answers, once, the new row's own link. See [A row's own link](#a-rows-own-link). |
 | `newLink` | no | `{ "column", "kind", "when"? }`: "Make a new link" for a signed-in person's row, or "Send it again" through a row's own link. See [A row's own link](#a-rows-own-link). |
 | `forget` | no | On an identity entry: what "delete my details" empties. See [Delete my details](#delete-my-details). |
+| `download` | no | `true` on an identity entry that signs people in by email: a signed-in person downloads their own data. See [Download my data](#download-my-data). Needs Adminium 0.4.0-rc.17. |
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
@@ -5520,6 +5593,31 @@ child's rows are read by. No entry on the key that creates or changes the parent
 it, choose its values or fill it by default (`writable`, `writableValues`, `defaults`): a browser
 that could would re-point its own row at another person's child and read it. An entry that only
 reads writes nothing, so it does not count.
+
+#### Children of a list anyone reads
+
+The chain may also end on a list anyone reads: an entry with no `claim`, `claimedBy`, `level`,
+`holds` or `unlockBy`, such as a course list filtered to published courses. Its children are then
+read by anyone too, with no session, and only where the list's own filters keep the parent row:
+a published course's modules and lesson titles are read on the course page, and a draft course's
+are not, nor are they once the course goes back to draft.
+
+```json
+{ "table": "courses", "methods": ["GET"], "select": ["id", "title"],
+  "filters": [{ "column": "state", "op": "eq", "value": "published" }] },
+{ "table": "modules", "methods": ["GET"], "select": ["id", "course_id", "title"],
+  "visibleWith": { "table": "courses", "via": "course_id" } },
+{ "table": "lessons", "methods": ["GET"], "select": ["id", "module_id", "title"],
+  "visibleWith": { "table": "modules", "via": "module_id" } },
+{ "table": "lessons", "methods": ["GET"], "select": ["id", "title", "body"],
+  "filters": [{ "column": "preview", "op": "eq", "value": true }],
+  "visibleWith": { "table": "modules", "via": "module_id" } }
+```
+
+Such a child only reads (`GET`), takes no `level`, serves no `files` or `documents`, and shows no
+personal data, as any entry anyone may call. Its endpoint is named as a list anyone reads (the
+table's name, then `_2`… for another on the same table). Needs Adminium 0.4.0-rc.17 (the word
+`publicAccess.visibleWith.open`).
 
 ### A create with its child rows
 
@@ -5836,6 +5934,17 @@ their own row. A row is found by that link alone, so a row that merely holds the
 stays as it is. A table with `keep` stays whole. The rows are written directly: no state moves, no
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
+
+### Download my data
+
+`"download": true` on an identity entry that signs people in by email lets a person download what
+the install keeps about them (`GET /api/v1/public/account/data`, `downloadMyData()` in the client),
+with a code confirmed or a link pressed in the last ten minutes, else `403` `PUBLIC_CODE_STEP_UP`.
+The answer is a `.zip` with a JSON and a CSV file per kind of record: what the privacy download in
+Studio finds under the person's proved address, within this app's install only (their own row,
+the rows that name them, what the consent log holds of them). It is never kept by a browser or a
+cache, and the audit keeps the counts, never the rows. Needs Adminium 0.4.0-rc.17 (the word
+`publicAccess.download`).
 
 ### Reads for a signed-in guest
 
@@ -6596,6 +6705,27 @@ sample added): a venue's real menu never gains sample dishes, nor sample orders 
 must include every table that links to a skipped one. After installing, the operator can add the
 sample data in one step and later remove it. Removal shows a preview first. It keeps every sample row the
 operator's own records still point at and, if they choose, the rows they have changed since.
+
+### Sample members
+
+An app that sells [memberships](/guides/memberships/) may give its demo members whose staff
+actions work: with `"memberships": true` in `sampleData`, each member row the sample adds (of a
+member table the app's `memberships` maps) is recorded as Adminium's own **test** membership, as
+the row reads — its customer, plan, status (by the word's status map), paid-through day, renewal
+and trial — and each period row the sample adds that names it becomes one of its periods (its kind,
+days, amount and state, by the word's state map). A sample membership is paid by link: a sample has
+no card. Credits a period gives are the sample's own rows (a credit unlock naming the member row by
+its `@ref`).
+
+```json
+"sampleData": { "file": "seeds/school.sample.json", "memberships": true }
+```
+
+A test membership is never renewed, charged or mailed by the daily run, and opens a members-only
+entry only to a person rehearsing. A row that does not read (no plan, a status the map does not
+name, a customer who holds one there already) is left as a row and said in the server's log.
+"Remove sample data" ends each with its member row. Needs a `memberships` entry, and Adminium
+0.4.0-rc.17 (the word `sampleData.memberships`).
 
 ### Sample people
 

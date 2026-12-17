@@ -2,6 +2,10 @@
 
 # Manifest spec: Roles
 
+The plan refuses a `system:` grant, a wildcard, and a reference to a table or page the manifest
+does not declare. Grants are given once: an update adds what a new version asks for, and an
+operator's narrowing of an app role survives it.
+
 `limits` narrows the role's `update` on a table to some columns and, for some of those, to some
 values. The names are the ones [public access](https://docs.adminium.dev/reference/manifest/#public-access) uses:
 

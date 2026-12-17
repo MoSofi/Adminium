@@ -117,6 +117,7 @@ sentence naming the column when one is missing or of the wrong type.
 | `joiningFee` | money, optional | A one-off fee charged with the first period. |
 | `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods. Empty: until cancelled. |
 | `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
+| `content` | optional | `{ "column", "recorded": [values] }`: what a plan sells. A plan whose column holds one of `recorded` sells recorded content only, and is withdrawn from by its own rule ([Withdrawal](#withdrawal)). Needs `member.legal`, and Adminium 0.4.0-rc.17 (the word `memberships.content`). |
 
 Adminium reads the plan again at every sign-up and every change: the browser names a plan, never
 an amount. A row that does not read whole (no name, an amount with more decimals than its currency,
@@ -252,7 +253,9 @@ Adminium alone:
 Everyone else is refused, by name, for those rows and columns: a person's create, change or delete,
 a bulk edit, a file import, an undo, an API key, an automation, the assistant, and your app's public
 entries. The answer is `403 MEMBERSHIP_DOOR_ONLY`
-([errors](/reference/errors/)). Your app's own sample and seed rows are let in as they are.
+([errors](/reference/errors/)). Your app's own sample and seed rows are let in as they are; with
+`sampleData.memberships`, the sample's member rows are recorded as Adminium's own test memberships
+([Sample members](/reference/manifest/#sample-members), Adminium 0.4.0-rc.17).
 
 Your other columns stay yours. Bookings lets staff write a `staff_note` on a member, and fills its
 own columns with [copies that follow](/reference/manifest/#copies-that-follow) and formulas
@@ -454,6 +457,16 @@ early, otherwise its unused part, pro rata to the day. A joining fee is refunded
 upgrade's difference is not refunded. Staff see
 the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
+
+**By what the plan sells** (`plans.content`, Adminium 0.4.0-rc.17). A plan that sells recorded
+content only gives no share back: a withdrawal refunds each paid period whole. Its right of
+withdrawal ends at first access when the member asked to start at once (§ 356(5) BGB): the first
+time a [members-only entry](#members-only-entries) returns rows through the membership (the
+membership itself, or a credit it gave), Adminium stamps it, and from then `withdraw` is no longer
+among the `actions` and is refused with `params.reason` `right-ended`. A member who did not ask to
+start at once keeps the right to the end of the 14 days, whatever they opened. A plan that sells
+live teaching, or both, keeps the rule above. Your app words the sign-up's consent so the member
+knows they give the right up at first access.
 
 ### The cancel form
 

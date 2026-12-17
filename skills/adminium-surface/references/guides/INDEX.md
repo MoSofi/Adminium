@@ -60,6 +60,7 @@
 | `references/guides/identity-and-own-links--a-row-s-own-link.md` | A row's own link | 4207 |
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 2225 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
+| `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 581 |
 | `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 4424 |
 | `references/guides/identity-and-own-links--when-a-session-was-ended.md` | When a session was ended | 1139 |
 | `references/guides/identity-and-own-links--make-a-new-link.md` | Make a new link | 6391 |
@@ -78,7 +79,5 @@
 | `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |
 | `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
 | `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
-| `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
-| `references/guides/public-pictures--caching.md` | Caching | 1121 |
 
 More: `references/guides/INDEX-2.md`

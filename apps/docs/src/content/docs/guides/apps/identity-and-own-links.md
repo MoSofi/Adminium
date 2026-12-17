@@ -279,6 +279,14 @@ A guest who thinks someone else read their mailbox presses **Sign out everywhere
 It needs a verified session of the person, signed in by email: a lookup session is refused `403`
 `PUBLIC_CLAIM_LEVEL`, and a row's own link `403` `PUBLIC_CLAIM_UNAVAILABLE`.
 
+## Download my data
+
+With `"download": true` on the same identity entry, a guest downloads what the install keeps about
+them: `GET /api/v1/public/account/data`, with `downloadMyData()` in the client, as a `.zip` (a JSON
+and a CSV file per kind of record, within this app's install only). It asks for a mailbox proved
+in the last 10 minutes, as deleting does (`403` `PUBLIC_CODE_STEP_UP`). Needs Adminium
+0.4.0-rc.17.
+
 ## Delete my details
 
 A guest can delete their details: `DELETE /api/v1/public/account`, with `forgetMe()` in the client.

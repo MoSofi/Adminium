@@ -4,6 +4,10 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
+| `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
+| `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
+| `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |
 | `references/manifest/add-on-manifests--what-an-add-on-tells-the-assistant.md` | Add-on manifests — What an add-on tells the assistant | 1646 |
 | `references/manifest/add-on-manifests--stock-words.md` | Add-on manifests — Stock words | 2389 |
 | `references/manifest/add-on-manifests--a-tab-on-another-table-s-record.md` | Add-on manifests — A tab on another table's record | 3205 |

@@ -23,6 +23,7 @@
 | `permissions` | no | Grants, in the forms below. |
 | `cloneFrom` | no | The key of another of this app's roles, whose grants this role also gets, and its `limits`. |
 | `screensOnly` | no | `true`: people with this role open the app's own screens and never the dashboard. |
+| `secondFactor` | no | `true`: the role grants nothing but opening the app's staff screens to a person who has not set up a second factor; they are asked to (below). Only an app's role. Needs Adminium 0.4.0-rc.17. |
 | `limits` | no | Per table ref, what the role's `update` there may change, what its `read` there shows, and which [rows](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) its read, update and delete reach. See below. |
 
 A manifest cannot know the real table names or page ids, so it grants through placeholders:
@@ -78,7 +79,3 @@ a page nor as a panel. A record panel also needs the role's grant on the panel's
 `read_pii` shows the table's personal columns in clear. Without it they read as `null`, listed in
 the row's `_masked`. A lookup into another table needs `read_pii` on that other table. See
 [Personal data](https://docs.adminium.dev/guides/apps/roles-and-staff-access/#personal-data).
-
-The plan refuses a `system:` grant, a wildcard, and a reference to a table or page the manifest
-does not declare. Grants are given once: an update adds what a new version asks for, and an
-operator's narrowing of an app role survives it.
