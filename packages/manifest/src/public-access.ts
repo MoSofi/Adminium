@@ -28,7 +28,10 @@
  */
 import { z } from 'zod';
 
+import { customerFeedIssues, customerFeedSchema } from './customer-feed.js';
 import { guardianEntrySchema, guardianIssues, guardiansSchema } from './guardians.js';
+import { seatsIssues, seatsSchema } from './seats.js';
+import { sessionCodeIssues, sessionCodeSchema } from './session-code.js';
 import { publicConsentSchema, publicTextConsentsSchema } from './people.js';
 
 import { kindOf, rulesOf, type Capacity } from './capacity.js';
@@ -963,11 +966,29 @@ export const publicAccessSchema = z
      */
     guardians: guardiansSchema.optional(),
     /**
+     * On the entry a person signs in through: their own calendar feed, the
+     * rows a hop path from their key reaches (a student's sessions), with a
+     * title, times and a place only (see `customer-feed.ts`).
+     */
+    calendar: customerFeedSchema.optional(),
+    /**
      * A student's own rows a linked guardian reads too (`true`), read-only, or
      * writes for the student through the methods named, their own key stamped
      * in `stamp` (see `guardians.ts`). Never on an entry opened by holding.
      */
     guardian: guardianEntrySchema.optional(),
+    /**
+     * Seats a buyer hands out by address, read through the buyer's purchase
+     * (`visibleWith`): how many, while open, the invites a day, how often a
+     * taken seat may move (see `seats.ts`).
+     */
+    seats: seatsSchema.optional(),
+    /**
+     * A create (an attendance mark) taken only with the code of the session
+     * it names, typed in `x-adminium-code` while the code is open (see
+     * `session-code.ts`).
+     */
+    sessionCode: sessionCodeSchema.optional(),
     /** The rows a create carries with it, by child table (see `childEntrySchema`). */
     children: childTablesSchema(childEntrySchema).optional(),
     /** Checks the created row's own values must pass (guests no more than a room sleeps). */
@@ -1861,6 +1882,9 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   out.push(...shopperListIssues(entries, ctx));
   out.push(...holdsSourceIssues(entries, ctx));
   out.push(...guardianIssues(entries, index));
+  out.push(...sessionCodeIssues(entries, index));
+  out.push(...customerFeedIssues(entries, index, (table, column) => { const found = index.table(table); return found !== undefined && personalColumn(found as Parameters<typeof personalColumn>[0], column) !== null; }));
+  out.push(...seatsIssues(entries, index, (entry) => entries.find((one) => (one.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && one.claim !== undefined && !('by' in one.claim))?.table));
 
   const doorKeys = ctx.chatReserved === false ? [FORMS_KEY] : DOOR_KEYS;
   if (doorKeys.includes(CHAT_KEY) && ctx.publicKeys?.[CHAT_KEY] !== undefined) {

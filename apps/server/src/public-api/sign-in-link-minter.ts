@@ -49,6 +49,9 @@ export interface SignInLinkMinterDeps {
   addressSecret: Buffer;
 }
 
+/** How long an invitation's link lasts: seven days, as a surface's invitation (`surface-invite.ts` `INVITE_TTL_MS`). */
+const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
+
 const normal = (value: unknown): string | null => (typeof value === 'string' ? value.trim().toLowerCase() : null);
 
 /** One path segment of a place to land: nothing that could make it a URL or climb out of the app. */
@@ -125,7 +128,8 @@ export function createSignInLinkMinter(deps: SignInLinkMinterDeps): SignInLinkMi
             destinationHash,
             // No code rides with a studio's link: nothing can be typed against it.
             codeHash: createHash('sha256').update(`no-code.${hash}`).digest('hex'),
-            expiresAt: input.now + LINK_TTL_MS,
+            // An invitation lasts as one does (`surface-invite.ts`); any other link, twenty minutes.
+            expiresAt: input.now + (input.invite === true ? INVITE_TTL_MS : LINK_TTL_MS),
             sessionId: null,
             purpose: LINK_MAIL_PURPOSE,
             newDestinationEnc: sealPointer(deps.crypto, value),

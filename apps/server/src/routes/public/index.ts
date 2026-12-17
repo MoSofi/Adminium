@@ -92,7 +92,7 @@ import { hostReviewOf } from '../../reviews/host.js';
 import { reviewsReadable, takeModeration } from '../../reviews/publish.js';
 import { forgetReviews } from '../../reviews/erase.js';
 import { followPath, lostToAnother, reviewOpen, reviewProved, shownNameFor, takeReview } from '../../reviews/take.js';
-import { personOfLink, readReviewToken } from '../../reviews/link.js';
+import { addressDigest, personOfLink, readReviewToken } from '../../reviews/link.js';
 import { forgetOf, forgetsOn, isForgotten } from '../../public-api/forgets-on.js';
 import { bookingEntry, calendarRuleOf } from '../../calendar/entry.js';
 import { downloadFile, googleCalendarLink, outlookCalendarLink } from '../../calendar/ics.js';
@@ -135,7 +135,12 @@ import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/gu
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
+import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
+import { feedUrl } from '../../calendar/feed.js';
+import { storedPublicOrigin } from '../../email/door-reach.js';
 import { linkedStudent } from '../../public-api/guardians.js';
+import { sessionCodeAnswer } from '../../public-api/session-code.js';
+import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
@@ -212,6 +217,7 @@ import {
   hashCode,
   maskAddress,
   newCode,
+  normaliseAddress,
   plausibleAddress,
   subjectOf,
   tryCode,
@@ -501,6 +507,29 @@ function logRefused(request: FastifyRequest, ref: string, error: PublicWriteRefu
  * (or is held by another writer this instant). It says no more than the
  * availability of that time already does.
  */
+/** What a buyer is told when a seat is refused, by reason (`params.reason`). */
+const SEAT_REFUSALS: Record<SeatRefusal, string> = {
+  closed: 'These seats are not open yet.',
+  full: 'Every seat is taken.',
+  invites: 'That is as many invitations as can go today.',
+  taken: 'That address holds a seat already.',
+  moved: 'A taken seat moves once a period: this one cannot move again yet.',
+};
+
+/** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
+function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
+  const spec = resource.seats;
+  const parent = resource.visibleWith ?? null;
+  if (spec === undefined || parent === null) return null;
+  const purchaseRef = scope.byRef.get(parent.ref)?.table;
+  if (purchaseRef === undefined) return null;
+  try {
+    return { spec, purchase: view.table(purchaseRef), holders: view.table(resource.table), via: { local: parent.localColumn, foreign: parent.foreignColumn } };
+  } catch {
+    return null;
+  }
+}
+
 class PublicSlotRefused extends Error {
   constructor(
     readonly code: 'PUBLIC_SLOT_FULL' | 'PUBLIC_SLOT_BUSY' | 'PUBLIC_TOO_LATE' | 'PUBLIC_SOLD_OUT' | 'PUBLIC_NO_ROOM' | 'PUBLIC_TOO_EARLY' | 'PUBLIC_OUT_OF_STOCK' | 'PUBLIC_CARD_REFUSED',
@@ -3932,6 +3961,29 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (missing !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A value this write needs is missing.', { column: missing });
         // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
         if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
+        // A mark taken only with the open code of the session it names (an attendance by the code on the board): a miss is a guess spent.
+        if (found.resource.sessionCode !== undefined) {
+          const typed = typedCodeOf(request);
+          if (typed === null) return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'Type the code shown in the session.');
+          if (!admitGuess(request, reply, ok, [typed])) return reply;
+          const answer = await sessionCodeAnswer({ db: found.db as never, view: found.view, spec: found.resource.sessionCode, session: values[found.resource.sessionCode.link], typed, now: Date.now() });
+          if (answer === 'wrong') {
+            guesses.missed(request);
+            return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That is not the code shown in the session.');
+          }
+          if (answer === 'closed') return fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code is not open now.');
+        }
+        // Seats a buyer hands out: their purchase open, a seat free, today's invites left, the address not holding one already.
+        const seatPlace = found.resource.seats === undefined ? null : seatPlaceOf(ok.key.scope, found.view, found.resource);
+        if (found.resource.seats !== undefined) {
+          const purchase = seatPlace === null ? undefined : values[seatPlace.via.local];
+          const email = seatPlace === null ? undefined : values[seatPlace.spec.email];
+          if (seatPlace === null || purchase === undefined || purchase === null || typeof email !== 'string' || !plausibleAddress(email)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
+          if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
+          // Adminium's own moment: when the invite went.
+          values[seatPlace.spec.invited] = new Date().toISOString();
+        }
         // A signed-in person may hold only so many open rows: a found session
         // cannot fill someone's diary in their name.
         if ((await openRowsFull(found, ok.session)) === true) {
@@ -4073,6 +4125,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (!made.ok && made.why === 'plain-text') return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { column: made.column });
         if (!made.ok) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be made online have been made. Please get in touch instead.');
         const inserted = made.row;
+        /*
+         * Two invites that raced past the count together: the purchase holds more seats than it has, so this one is
+         * taken back at once (both may be, and the buyer asks again). Read after the commit, where each race shows.
+         */
+        if (seatPlace !== null && (await overfull({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, inserted[seatPlace.via.local]))) {
+          const key = found.table.primaryKey[0]!;
+          await found.db.deleteFrom(found.table.id).where((eb) => eb(found.db.dynamic.ref(key), '=', inserted[key] as never)).execute();
+          return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS.full, { reason: 'full' });
+        }
         // Made: the guest's files are the row's own now.
         await held.adopt([{ table: found.table, record: inserted }]);
         // Made through a surface other than surface one: the mail about it links to that surface's own domain.
@@ -6550,7 +6611,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     /* -------------------------------------------------------------- guardians */
 
     /**
-     * GUARDIAN LINKS (D45), from either side, for a verified session of the
+     * GUARDIAN LINKS, from either side, for a verified session of the
      * key's sign-in identity whose entry names `guardians`:
      *
      *   GET  /public/guardians              the links naming me: whom I follow, and who follows me
@@ -6762,6 +6823,211 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         guardianMove(side, verb),
       );
     }
+
+    /* ------------------------------------------------------------------ seats */
+
+    /**
+     * SEATS, beside the holders' own entry:
+     *
+     *   POST /public/seats/:ref/:id/remove   the buyer frees a seat (a taken one moves at most once a period)
+     *   POST /public/seats/:ref/:id/take     the holder takes the seat the invite named, signed in with its address
+     *
+     * The buyer reaches a holder only through their own purchase, as a read of the entry does; the holder reaches
+     * the row by the address it went to, never by the purchase.
+     */
+    const seatDoorParams = z.object({ ref: z.string().min(1).max(64), id: z.string().min(1).max(200) });
+    const seatReply = z.object({ data: z.object({ id: z.string(), invitedAt: z.string().nullable(), acceptedAt: z.string().nullable(), removedAt: z.string().nullable() }) });
+    const seatView = (place: SeatPlace, row: Row, dialect: Dialect) => {
+      const moment = (column: string) => {
+        const value = wallTimesAsInstants({ [column]: row[column] }, place.holders.columns, dialect)[column];
+        return value === null || value === undefined ? null : value instanceof Date ? value.toISOString() : String(value);
+      };
+      return { id: String(row[place.holders.primaryKey[0]!]), invitedAt: moment(place.spec.invited), acceptedAt: moment(place.spec.accepted), removedAt: moment(place.spec.removed) };
+    };
+    const seatWrite = async (request: FastifyRequest, ok: { key: ResolvedKey; session: PublicSessionContext | null }, found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect }, row: Row, values: Row, verb: string) => {
+      const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, row[column]]));
+      await writes.update({
+        target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
+        pk,
+        values,
+        before: row,
+        context: await publicWriteContext(request, ok),
+        mapError: refuseWrite,
+        announce: async () => {
+          await auditWrite(request, ok, `public.seat.${verb}`, {}, { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) });
+          invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+        },
+      });
+      return { ...row, ...values };
+    };
+
+    app.options('/public/seats/:ref/:id/remove', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/seats/:ref/:id/remove',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: { params: seatDoorParams, response: { 200: seatReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'update');
+        if (found === null) return reply;
+        const place = seatPlaceOf(ok.key.scope, found.view, found.resource);
+        if (place === null || ok.session === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        let pk: Row;
+        try {
+          pk = parseRecordId(found.table, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        // The holder as the buyer reaches it: through their own purchase, as a read of the entry would find it.
+        const conditions = [found.predicate, ...Object.entries(pk).map(([column, value]): RecordFilter => ({ column, op: 'eq', value }))].filter((one): one is RecordFilter => one !== null);
+        const ctx = { view: found.view, table: found.table, canReadPii: true, dynamic: found.db.dynamic, dialect: found.dialect };
+        const row = (await readerFor(found, found.table, found.visibility)
+          .selectFrom(found.table.id)
+          .selectAll()
+          .where((eb) => compileFilter(eb as never, ctx, { and: conditions }))
+          .limit(1)
+          .executeTakeFirst()) as Row | undefined;
+        if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        if (row[place.spec.removed] !== null && row[place.spec.removed] !== undefined) return reply.send({ data: seatView(place, row, found.dialect) });
+        const now = Date.now();
+        // A seat somebody took moves at most once a period; an invite nobody took is withdrawn freely.
+        if (row[place.spec.accepted] !== null && row[place.spec.accepted] !== undefined) {
+          const refusal = await moveRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, place, row[place.via.local], now);
+          if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
+        }
+        const moved = await seatWrite(request, ok, found, row, { [place.spec.removed]: new Date(now).toISOString() }, 'removed');
+        personal.add(request);
+        return reply.send({ data: seatView(place, moved, found.dialect) });
+      },
+    );
+
+    app.options('/public/seats/:ref/:id/take', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/seats/:ref/:id/take',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: { params: seatDoorParams, response: { 200: seatReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        const resource = ok.key.scope.byRef.get(request.params.ref);
+        const place = resource === undefined ? null : seatPlaceOf(ok.key.scope, person.found.view, resource);
+        if (place === null || person.row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        let pk: Row;
+        try {
+          pk = parseRecordId(place.holders, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const row = (await fetchByPk(person.found.db, place.holders, pk)) as Row | undefined;
+        // The seat is the address's it went to: a row for another address is not there, whoever asks.
+        const mine = person.row[person.claim.email];
+        const sentTo = row?.[place.spec.email];
+        if (row === undefined || typeof mine !== 'string' || typeof sentTo !== 'string' || normaliseAddress(mine) !== normaliseAddress(sentTo) || (row[place.spec.removed] ?? null) !== null) {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const found = { view: person.found.view, table: place.holders, db: person.found.db, dialect: person.found.dialect };
+        const taken = row[place.spec.person];
+        if (taken !== null && taken !== undefined) {
+          if (String(taken) !== String(person.session.grant.value)) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          return reply.send({ data: seatView(place, row, found.dialect) });
+        }
+        const store = { db: person.found.db as never, view: person.found.view, dialect: person.found.dialect };
+        // A purchase no longer open hands nothing out, whatever an invite said.
+        if ((await openPurchase(store, place, row[place.via.local])) === null) {
+          return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS.closed, { reason: 'closed' });
+        }
+        const moved = await seatWrite(request, ok, found, row, { [place.spec.person]: person.session.grant.value, [place.spec.accepted]: new Date().toISOString() }, 'taken');
+        personal.add(request);
+        return reply.send({ data: seatView(place, moved, found.dialect) });
+      },
+    );
+
+    /* ---------------------------------------------------------- calendar feed */
+
+    /**
+     * A PERSON'S OWN CALENDAR FEED, for a signed-in person who proved
+     * their mailbox, on a key whose sign-in entry names one (`calendar`):
+     *
+     *   GET    /public/calendar-feed          my link (made the first time it is asked for)
+     *   POST   /public/calendar-feed/renew    a new link: the old one stops now
+     *   DELETE /public/calendar-feed          no link: the old one stops now
+     *
+     * The link is on this server's public address and is the only gate the
+     * feed has, so it is told to its own person alone and never kept by a cache.
+     */
+    const feedReply = z.object({ data: z.object({ link: z.string().nullable() }) });
+    const customerFeedPlace = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }) => {
+      const person = await accountOf(request, reply, ok);
+      if (person === null) return null;
+      // A guardian's own feed is their own: never a student's through the header.
+      if (person.session.guardian !== undefined || ok.key.managedBy === null || person.row === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      const found = await customerFeedOf({ meta }, person.found.view, ok.key.connectionId, ok.key.managedBy, person.found.table.id);
+      const address = person.row[found?.email ?? ''];
+      if (found === null || typeof address !== 'string' || address.trim() === '') {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      const row = rowKeyOf(person.found.table, person.row);
+      return { place: { connection: ok.key.connectionId, app: ok.key.managedBy, table: person.found.table.id, row }, address: addressDigest(address) };
+    };
+    const feedLinkOf = async (place: { connection: string; app: string; table: string; row: string }, address: string, nonce: string | null): Promise<string | null> => {
+      const origin = await storedPublicOrigin(meta);
+      const install = await settingsRepo(meta).get('system.instanceId');
+      if (origin === null || nonce === null || typeof install !== 'string' || install === '') return null;
+      const token = makeCustomerFeedToken(await mailLinkKeys(meta, deps.env.ADMINIUM_SECRET).feed(), { install, ...place, address, nonce });
+      return feedUrl(origin, token);
+    };
+    app.options('/public/calendar-feed', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/calendar-feed',
+      { config: { rateLimitBucket: 'public' }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        personal.add(request);
+        return reply.send({ data: { link: await feedLinkOf(found.place, found.address, await customerFeedNonces(meta).ensure(found.place, Date.now())) } });
+      },
+    );
+    app.options('/public/calendar-feed/renew', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/calendar-feed/renew',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        const nonce = await customerFeedNonces(meta).renew(found.place, Date.now());
+        await auditWrite(request, ok, 'public.calendar-feed.renewed', {});
+        personal.add(request);
+        return reply.send({ data: { link: await feedLinkOf(found.place, found.address, nonce) } });
+      },
+    );
+    app.delete(
+      '/public/calendar-feed',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        await customerFeedNonces(meta).stop(found.place);
+        await auditWrite(request, ok, 'public.calendar-feed.stopped', {});
+        return reply.send({ data: { link: null } });
+      },
+    );
 
     /* ------------------------------------------------------------ memberships */
 

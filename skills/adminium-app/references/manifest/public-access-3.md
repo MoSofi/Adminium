@@ -4,6 +4,16 @@
 
 | Field | Required | Rule |
 |---|---|---|
+| `humanCheck` | no | `true`: the browser solves a small proof of work before a create or a claim is taken. Only on an entry that creates or claims. |
+| `anonymous` | no | Limits on a create nobody signed in for. See [Limits on a stranger's create](https://docs.adminium.dev/reference/manifest/#limits-on-a-strangers-create). |
+| `requireSetting` | no | Up to 4 `{ "table", "column", "when"?, "in"? }`, each a bool of the settings table, or with `in` (1–8 values) an `enum` of it. While a bool is false, or the choice holds none of `in`, every write through the entry is refused. |
+| `requirePayments` | no | `on` or `off`: open only while the app takes payments online for the entry's table, or only while it does not; refused `PUBLIC_SWITCHED_OFF` otherwise. Only on a create of one of the app's payable tables. See below. Needs Adminium 0.3.62. |
+| `confirm` | no | An email Adminium sends when a guest creates a row; needs `POST`. See below. |
+| `children` | no | The rows a create carries with it, by child table, two levels at most. See [A create with its child rows](https://docs.adminium.dev/reference/manifest/#a-create-with-its-child-rows). |
+| `agrees` | no | 1–8 checks the created row's own values must pass (guests no more than a room sleeps). See [A create with its child rows](https://docs.adminium.dev/reference/manifest/#a-create-with-its-child-rows). |
+| `dryRun` | no | `true`: the create or change may be tried without writing, to see every figure Adminium would work out. See [Dry runs, price checks and retries](https://docs.adminium.dev/reference/manifest/#dry-runs-price-checks-and-retries). |
+| `expect` | no | A money column Adminium works out, which the write may send its expected value for; a different figure writes nothing. |
+| `clientKey` | no | A column holding a key the browser mints, so a retried create lands on the same row. |
 | `identity` | no | On a create, the person it is made for, found or made by the address typed. See [A person found by address](https://docs.adminium.dev/reference/manifest/#a-person-found-by-address). |
 | `shareLink` | no | A share-code column: a create answers, once, the new row's own link. See [A row's own link](https://docs.adminium.dev/reference/manifest/#a-rows-own-link). |
 | `newLink` | no | `{ "column", "kind", "when"? }`: "Make a new link" for a signed-in person's row, or "Send it again" through a row's own link. See [A row's own link](https://docs.adminium.dev/reference/manifest/#a-rows-own-link). |
@@ -60,21 +70,3 @@ date: a proposal still in date may be accepted (`"valid_until": "from-today"`), 
 ask for a new price (`"before-today"`). `"before-today"` takes a `date` column only, never a time,
 and the same entry may not write that date: a caller who could move it forward would put the row
 back in date on its old terms.
-
-A window lets a change wait for its time: `"starts_at": { "within": 60 }` takes a check-in up to an
-hour before the visit, or any time after it. A change asked for earlier is refused `409`
-`PUBLIC_TOO_EARLY`, and the reply's `params` carry `at`, the row's time, and `from`, when the window
-opens, both as instants — even when `select` leaves the column out; naming the window agrees to
-that. The refusal is said only for a row the caller's own read reaches, with every other state in
-`writableWhen` met; any other miss answers as if the row were not there.
-
-`confirm` takes `template` (only `booking-confirmation` today), `to` (the column holding the
-guest's address) and optionally `code`, `when`, `party` and `name` (columns the email shows),
-`venue` (`{ "table", "name"?, "address"?, "phone"? }`, the app's one-row venue table) and `link`
-(a path under the customer side, up to 200 characters).
-
-A file in `files` stays private: a browser downloads it only at
-`GET /api/v1/public/files/<ref>/<row>/<column>` (`<ref>` is the entry's endpoint), which reads the
-row exactly as the entry's list would (its filters, its claim, its parent), then serves the file
-that column names, from the key's own database. A row the session cannot reach, an empty column
-or a link to somewhere else serves nothing (`404`), and no other public route serves a file.

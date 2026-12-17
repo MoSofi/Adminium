@@ -57,6 +57,8 @@ import {
 } from './scope.js';
 import { guardiansWireSchema, guardianWireSchema } from './guardians.js';
 import { holdsWireSchema } from './holds.js';
+import { seatsWireSchema } from './seats.js';
+import { sessionCodeWireSchema } from './session-code.js';
 
 /* --------------------------------------------------------------- vocabulary */
 
@@ -385,6 +387,10 @@ export const publicEndpointDefinitionSchema = z
     guardians: guardiansWireSchema.optional(),
     /** On a person's own rows: a linked guardian reads them too, or writes for the student (`public-api/guardians.ts`). */
     guardian: guardianWireSchema.optional(),
+    /** Seats a buyer hands out by address, through their purchase (`public-api/seats.ts`). */
+    seats: seatsWireSchema.optional(),
+    /** A create taken only with its session's open code (`public-api/session-code.ts`). */
+    session_code: sessionCodeWireSchema.optional(),
     /** On an optional claim: the columns a signed-in create empties (a first visit's own details). */
     on_claim: z.object({ clear: z.array(columnSchema).min(1).max(12) }).strict().optional(),
     /** A signed-in person may hold at most `n` rows whose column is one of `values` (still ahead, with `upcoming`). */
@@ -660,6 +666,8 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.holds !== undefined) out['holds'] = structuredClone(def.holds);
   if (def.guardians !== undefined) out['guardians'] = structuredClone(def.guardians);
   if (def.guardian !== undefined) out['guardian'] = structuredClone(def.guardian);
+  if (def.seats !== undefined) out['seats'] = structuredClone(def.seats);
+  if (def.session_code !== undefined) out['session_code'] = structuredClone(def.session_code);
   if (def.on_claim !== undefined) out['on_claim'] = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) out['max_open'] = { ...def.max_open };
   if (def.rank !== undefined) out['rank'] = { ...def.rank };
@@ -1099,6 +1107,8 @@ export function definitionToResource(
   if (def.holds !== undefined) resource.holds = structuredClone(def.holds);
   if (def.guardians !== undefined) resource.guardians = structuredClone(def.guardians);
   if (def.guardian !== undefined) resource.guardian = structuredClone(def.guardian);
+  if (def.seats !== undefined) resource.seats = structuredClone(def.seats);
+  if (def.session_code !== undefined) resource.sessionCode = structuredClone(def.session_code);
   if (def.on_claim !== undefined) resource.onClaim = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) resource.maxOpen = { ...def.max_open };
   if (def.rank !== undefined) resource.rank = { orderBy: def.rank.order_by, ...(def.rank.where === undefined ? {} : { where: { ...def.rank.where } }) };

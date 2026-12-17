@@ -331,6 +331,7 @@ export {
 } from './placeholders.js';
 
 export {
+  EACH_MOST,
   OUTBOX_WRITTEN,
   REPEAT_KEY_LENGTH,
   TEXT_REASON_LENGTH,
@@ -509,6 +510,9 @@ export {
   type LeadsPart,
   type LeadsTableShape,
 } from './leads.js';
+export { seatsSchema, type Seats } from './seats.js';
+export { customerFeedSchema, type CustomerFeed } from './customer-feed.js';
+export { sessionCodeSchema, type SessionCode } from './session-code.js';
 export { GUARDIAN_FOR_HEADER, GUARDIAN_WRITES, guardianEntrySchema, guardianLinkTables, guardiansSchema, type GuardianEntry, type Guardians } from './guardians.js';
 export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';

@@ -1491,6 +1491,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     to: string,
     addressed: Addressed | null,
     producer: OutboxProducer | undefined,
+    /** An invitation's link (`{{inviteLink}}`): seven days, not twenty minutes. */
+    invite = false,
   ): Promise<{ link: string; to: string }> {
     const none = { link: '', to };
     if (deps.signInLinks === undefined || addressed?.bySetting === true) return none;
@@ -1521,6 +1523,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         now: ctx.now,
         ...(target === undefined ? {} : { to: target }),
         ...(surface === MAIN_SURFACE ? {} : { surface }),
+        ...(invite ? { invite: true as const } : {}),
       });
       return link === null ? none : { link, to: exact };
     } catch (error) {
@@ -1838,6 +1841,13 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (reads.has('signInLink')) {
       const minted = await signInLink(box, ctx, row, to, addressed, producer);
       vars['signInLink'] = minted.link;
+      to = minted.to;
+    }
+    // An invitation's sign-in link: the same, for the person the message is to, lasting seven days.
+    vars['inviteLink'] = '';
+    if (reads.has('inviteLink')) {
+      const minted = await signInLink(box, ctx, row, to, addressed, producer, true);
+      vars['inviteLink'] = minted.link;
       to = minted.to;
     }
     // A survey's link, made now and only for a kind that prints one (`survey-link.ts`); never a column's value of that name.
@@ -2657,6 +2667,29 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return total;
   }
 
+  /** Stamps `recipient.bounced` on the person a bounced message was to, while their row holds that address. */
+  async function markBounced(definition: LiveOutbox['definition'], view: SnapshotView, handle: { db: Kysely<SourceDatabase>; dialect: Dialect }, report: EmailSendReport, message: Row): Promise<void> {
+    const recipient = definition.recipient;
+    const column = recipient.bounced;
+    const person = message[recipient.via];
+    const to = message[definition.columns.to];
+    if (column === undefined || recipient.email === undefined || person === null || person === undefined || typeof to !== 'string') return;
+    const table = view.table(recipient.table);
+    const key = table.primaryKey[0];
+    if (key === undefined || table.primaryKey.length !== 1) return;
+    const stored = await rowOf(handle.db, view, recipient.table, person);
+    if (stored === null || !sameAddress(String(stored[recipient.email] ?? ''), to)) return;
+    const at = table.columns.get(column);
+    await deps.writes.update({
+      target: { connectionId: report.connectionId, view, table, db: handle.db, dialect: handle.dialect },
+      pk: { [key]: stored[key] },
+      values: { [column]: at === undefined ? new Date().toISOString() : normalizeWriteValue(at, new Date().toISOString()) },
+      before: stored,
+      context: outboxContext(report.app, table.id),
+      announce: async () => {},
+    });
+  }
+
   async function markUndelivered(report: EmailSendReport, error: unknown): Promise<void> {
     const stored = await appOutboxesRepo(deps.meta).findOnConnection(report.app, report.connectionId);
     if (stored === null) return;
@@ -2693,6 +2726,10 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       announce: async () => {},
     });
     if (result.count > 0 && result.after !== null) deps.announce?.(report.connectionId, outbox, result.after);
+    // The person's row says their mail does not arrive (an invitation never read): only while it holds the address that bounced.
+    if (result.count > 0 && result.after !== null) {
+      await markBounced(definition, view, handle, report, result.after).catch((error: unknown) => deps.logger?.warn({ err: error, appKey: report.app }, 'a bounce could not be marked on the person'));
+    }
     // A found person's tell mail refused for good after it went (a bounce): they were not told after all.
     if (result.count > 0 && result.after !== null && deps.tell !== undefined) {
       await deps.tell

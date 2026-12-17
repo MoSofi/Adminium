@@ -19,7 +19,7 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import type { SignInLinkMinter } from '../src/outbox/sign-in-link.js';
 import { generatePublishableKey } from '../src/public-api/keys.js';
 import { createSignInLinkMinter, declaredRoute } from '../src/public-api/sign-in-link-minter.js';
-import { SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
+import { hashLinkToken, SIGN_IN_LINK_JOB_KIND } from '../src/public-api/sign-in-link.js';
 import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -101,6 +101,16 @@ describe.each(LEGS)('the link an app’s email carries — %s', (dialect, availa
     if (!available) return;
     await served.close();
     await h.close();
+  });
+
+  it.skipIf(!available)('lasts seven days on an invitation (`{{inviteLink}}`), twenty minutes otherwise', async () => {
+    const at = Date.now();
+    const expiry = async (url: string | null) => {
+      const row = await h.meta.db.selectFrom('adminium_public_challenges').select('expiresAt').where('tokenHash', '=', hashLinkToken(tokenOf(url!))).executeTakeFirstOrThrow();
+      return Number(row.expiresAt) - at;
+    };
+    expect(await expiry(await mint({ now: at, invite: true }))).toBe(7 * 24 * 60 * 60_000);
+    expect(await expiry(await mint({ now: at }))).toBe(20 * 60_000);
   });
 
   it.skipIf(!available)('opens once, for that person, landing where the app declares', async () => {

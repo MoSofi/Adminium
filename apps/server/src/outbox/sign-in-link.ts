@@ -38,5 +38,7 @@ export interface SignInLinkMinter {
     to?: string;
     /** The customer surface the link signs in on, when not surface one: the one the message's row was made through. */
     surface?: string;
+    /** An invitation (`{{inviteLink}}`): the same link, lasting the seven days an invitation does. */
+    invite?: true;
   }): Promise<string | null>;
 }

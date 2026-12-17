@@ -4,6 +4,12 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_CLAIM_LEVEL` | 403 | The session found the person but has not confirmed the emailed code, on an entry that needs it. | none |
+| `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address a code could go to. | none |
+| `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong codes for this person today. | none |
+| `PUBLIC_CODE_TOO_SOON` | 429 | A code went a moment ago. | `retryAfter` |
+| `PUBLIC_CODE_LIMIT` | 429 | This session has asked for as many codes as it may. | none |
+| `PUBLIC_CODE_LOCKED` | 429 | The last code died of wrong tries; the session waits. | `retryAfter` |
 | `PUBLIC_CODE_WRONG` | 403 | Not the code. | `triesLeft` |
 | `PUBLIC_CODE_EXPIRED` | 410 | No code is open: expired, used or replaced. | none |
 | `PUBLIC_CODE_STEP_UP` | 403 | Changing the address or deleting one's details needs a code confirmed, or a link pressed, in the last few minutes. | none |

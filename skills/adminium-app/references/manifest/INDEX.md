@@ -76,10 +76,10 @@
 | `references/manifest/documents--a-list-of-an-add-on-s-rows.md` | Documents — A list of an add-on's rows | 1524 |
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
 | `references/manifest/emails.md` | Emails | 850 |
-| `references/manifest/emails--outbox.md` | Emails — outbox | 6645 |
+| `references/manifest/emails--outbox.md` | Emails — outbox | 6826 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 5993 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7541 |
-| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 1755 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7774 |
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 2062 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |

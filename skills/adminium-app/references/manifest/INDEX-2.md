@@ -13,9 +13,9 @@
 | `references/manifest/legal-texts.md` | Legal texts | 7567 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7648 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7096 |
-| `references/manifest/public-access-4.md` | Public access (part 4) | 1077 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7698 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7615 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 2428 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 7450 |

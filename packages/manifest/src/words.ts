@@ -555,6 +555,11 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // session's code, a person's own calendar feed, one mail to each member of a class.
   'publicAccess.guardians',
   'publicAccess.guardian',
+  'publicAccess.seats',
+  'publicAccess.sessionCode',
+  'publicAccess.calendar',
+  'outbox.each',
+  'outbox.recipient.bounced',
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
@@ -1005,6 +1010,11 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.holdsEnrol': LEARNING_GATES_FLOOR,
   'publicAccess.guardians': LEARNING_GATES_FLOOR,
   'publicAccess.guardian': LEARNING_GATES_FLOOR,
+  'publicAccess.seats': LEARNING_GATES_FLOOR,
+  'publicAccess.sessionCode': LEARNING_GATES_FLOOR,
+  'publicAccess.calendar': LEARNING_GATES_FLOOR,
+  'outbox.each': LEARNING_GATES_FLOOR,
+  'outbox.recipient.bounced': LEARNING_GATES_FLOOR,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
@@ -1242,6 +1252,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['holds'] !== undefined) out.push({ word: 'publicAccess.holds', path: `publicAccess.${String(e)}.holds` });
     if (isDoc(entry) && entry['guardians'] !== undefined) out.push({ word: 'publicAccess.guardians', path: `publicAccess.${String(e)}.guardians` });
     if (isDoc(entry) && entry['guardian'] !== undefined) out.push({ word: 'publicAccess.guardian', path: `publicAccess.${String(e)}.guardian` });
+    if (isDoc(entry) && entry['seats'] !== undefined) out.push({ word: 'publicAccess.seats', path: `publicAccess.${String(e)}.seats` });
+    if (isDoc(entry) && entry['calendar'] !== undefined) out.push({ word: 'publicAccess.calendar', path: `publicAccess.${String(e)}.calendar` });
+    if (isDoc(entry) && entry['sessionCode'] !== undefined) out.push({ word: 'publicAccess.sessionCode', path: `publicAccess.${String(e)}.sessionCode` });
     if (isDoc(entry) && isDoc(entry['holds'])) holdsWords(entry['holds'], entry, `publicAccess.${String(e)}`, out);
     list(isDoc(entry) ? entry['filters'] : undefined).forEach((filter, f) => {
       if (isDoc(filter) && (filter['op'] === 'not-after-now' || filter['op'] === 'not-before-now')) out.push({ word: 'publicAccess.filters.released', path: `publicAccess.${String(e)}.filters.${String(f)}` });
@@ -1544,11 +1557,13 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (isDoc(outbox['recipient']) && outbox['recipient']['textPhone'] !== undefined) out.push({ word: 'outbox.recipient.textPhone', path: 'outbox.recipient.textPhone' });
   if (isDoc(outbox['columns']) && outbox['columns']['textReason'] !== undefined) out.push({ word: 'outbox.columns.textReason', path: 'outbox.columns.textReason' });
   if (isDoc(outbox['recipient']) && outbox['recipient']['phone'] !== undefined) out.push({ word: 'outbox.recipient.phone', path: 'outbox.recipient.phone' });
+  if (isDoc(outbox['recipient']) && outbox['recipient']['bounced'] !== undefined) out.push({ word: 'outbox.recipient.bounced', path: 'outbox.recipient.bounced' });
   if (isDoc(outbox['recipient']) && isDoc(outbox['recipient']['fallback']) && outbox['recipient']['fallback']['phone'] !== undefined) out.push({ word: 'outbox.recipient.phone', path: 'outbox.recipient.fallback.phone' });
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_BEFORE) out.push({ word: 'outbox.manyProducers', path: 'outbox.producers' });
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });
     if (isDoc(producer) && producer['dailyCap'] !== undefined) out.push({ word: 'outbox.dailyCap', path: `outbox.producers.${String(p)}.dailyCap` });
+    if (isDoc(producer) && producer['each'] !== undefined) out.push({ word: 'outbox.each', path: `outbox.producers.${String(p)}.each` });
     const before = isDoc(producer) && isDoc(producer['before']) && isDoc(producer['before']['lead']) ? producer['before']['lead'] : null;
     if (before !== null && before['memberships'] !== undefined) out.push({ word: 'outbox.beforeMemberships', path: `outbox.producers.${String(p)}.before.lead.memberships` });
     if (before !== null && typeof before['max'] === 'number' && before['max'] > BEFORE_LEAD_MAX_EARLIER) out.push({ word: 'outbox.beforeLong', path: `outbox.producers.${String(p)}.before.lead.max` });

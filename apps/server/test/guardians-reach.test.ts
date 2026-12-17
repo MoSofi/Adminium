@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * GUARDIAN REACH (LA10, D45), through the public door, on SQLite, Postgres and
+ * GUARDIAN REACH, through the public door, on SQLite, Postgres and
  * MySQL. A guardian reads a linked student's own rows, read-only, only while
  * the link is active with both proofs: the guardian's mailbox (their own
  * verified session says so) and the adult student's accept, or the office's

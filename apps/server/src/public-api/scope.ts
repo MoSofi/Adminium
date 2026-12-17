@@ -31,6 +31,8 @@ import { FILTER_OPS, type RecordFilter } from '../crud/filters.js';
 import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
 import { guardiansWireSchema, guardianWireSchema, type GuardianReach, type GuardiansSpec } from './guardians.js';
 import { holdsWireSchema, type HoldsSpec } from './holds.js';
+import { seatsWireSchema, type SeatsSpec } from './seats.js';
+import { sessionCodeWireSchema, type SessionCodeSpec } from './session-code.js';
 import {
   RELATIVE_FILTER_OPS,
   TIME_WINDOW_MAX_MINUTES,
@@ -462,6 +464,10 @@ const resourceSchema = z
     guardians: guardiansWireSchema.optional(),
     /** On a person's own rows: a linked guardian reads them, or writes for the student (`guardians.ts`). */
     guardian: guardianWireSchema.optional(),
+    /** Seats a buyer hands out by address, through their purchase (`seats.ts`). */
+    seats: seatsWireSchema.optional(),
+    /** A create taken only with its session's open code (`session-code.ts`). */
+    sessionCode: sessionCodeWireSchema.optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
     requireSetting: z
       .array(z.object({ table: z.string().min(1).max(200), column: columnSchema, when: z.literal('anonymous').optional(), in: z.array(z.string().min(1).max(64)).min(1).max(8).optional() }).strict())
@@ -772,6 +778,10 @@ export interface CompiledResource {
   guardians?: GuardiansSpec | undefined;
   /** A linked guardian's reach on these rows (`guardians.ts`); absent: none. */
   guardian?: GuardianReach | undefined;
+  /** Seats a buyer hands out (`seats.ts`); absent: none. */
+  seats?: SeatsSpec | undefined;
+  /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
+  sessionCode?: SessionCodeSpec | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
   anonymous: AnonymousCaps | null;
   /** The limits on a change: per value a day, plain text (absent in a resource built by hand: none). */
@@ -1635,6 +1645,8 @@ export function compileScope(
       ...(r.holds === undefined ? {} : { holds: structuredClone(r.holds) }),
       ...(r.guardians === undefined ? {} : { guardians: structuredClone(r.guardians) }),
       ...(r.guardian === undefined ? {} : { guardian: structuredClone(r.guardian) }),
+      ...(r.seats === undefined ? {} : { seats: structuredClone(r.seats) }),
+      ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
       requireSetting: (r.requireSetting ?? []).map((setting) => ({ ...setting })),

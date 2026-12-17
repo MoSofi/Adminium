@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE GUARDIAN LINKS' GUARD (D45). A guardian link reaches a student only with
+ * THE GUARDIAN LINKS' GUARD. A guardian link reaches a student only with
  * two proofs (`public-api/guardians.ts`), so every writer but the one that may
  * is kept from making them up:
  *
