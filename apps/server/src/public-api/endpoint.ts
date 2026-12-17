@@ -513,6 +513,8 @@ export const publicEndpointDefinitionSchema = z
     share_link: z.object({ column: columnSchema, key: z.string().min(1).max(64), add_on: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/).optional() }).strict().optional(),
     /** Read only by the holder of a live session of the key (no claim of its own). */
     session_only: z.literal(true).optional(),
+    /** On an identity endpoint: the person downloads their own data (`GET /public/account/data`). */
+    download: z.literal(true).optional(),
     /** On an identity endpoint: the columns "delete my details" empties, and the time it stamps. */
     forget: z
       .object({
@@ -702,6 +704,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   }
   if (def.share_link !== undefined) out['share_link'] = { column: def.share_link.column, key: def.share_link.key, ...(def.share_link.add_on === undefined ? {} : { add_on: def.share_link.add_on }) };
   if (def.session_only !== undefined) out['session_only'] = def.session_only;
+  if (def.download !== undefined) out['download'] = true;
   if (def.forget !== undefined) {
     out['forget'] = {
       columns: [...def.forget.columns],
@@ -1123,6 +1126,7 @@ export function definitionToResource(
   if (def.session_only !== undefined) resource.sessionOnly = true;
   if (def.held_by !== undefined) resource.heldBy = def.held_by;
   if (def.held_from !== undefined) resource.heldFrom = def.held_from;
+  if (def.download !== undefined) resource.download = true;
   if (def.forget !== undefined) {
     resource.forget = {
       columns: [...def.forget.columns],
@@ -1462,9 +1466,12 @@ export function endpointIssues(input: unknown, ctx: EndpointCompileContext): Sco
       'an authenticated endpoint needs a claim column, a claim via another endpoint, an identity, a parent it is visible with, or to be read by a session alone',
     );
   }
-  // A child is a signed-in person's own rows, through its parent: never open to anyone.
-  if (def.visible_with !== undefined && def.auth.role !== 'authenticated') {
-    push('ENDPOINT_VISIBLE_WITH_ANON', 'an endpoint visible with a parent is a signed-in person’s rows, so it is authenticated');
+  /*
+   * A child is a signed-in person's own rows, through its parent — or (LA24) a child of a list anyone reads, which
+   * anyone reads and nobody changes: an open child only reads (the scope checks that its parent asks nothing).
+   */
+  if (def.visible_with !== undefined && def.auth.role !== 'authenticated' && def.methods.some((method) => method !== 'GET')) {
+    push('ENDPOINT_VISIBLE_WITH_ANON', 'an endpoint visible with a parent that anyone may call only reads: a signed-in person’s rows are authenticated');
   }
   if (def.visible_with !== undefined && def.identity !== undefined) {
     push('ENDPOINT_IDENTITY_WITH_CLAIM', 'an identity endpoint is opened by its own claim, not by a parent');
@@ -1955,6 +1962,8 @@ function treeAndPersonIssues(
       push('ENDPOINT_SESSION_ONLY_READS', 'a read for a session\'s holder alone is an authenticated GET with no claim of its own');
     }
   }
+  // As "delete my details": a person downloads their data on the identity they sign in with.
+  if (def.download !== undefined && def.identity === undefined) push('SCOPE_FORGET_COLUMN', 'a person downloads their data on the identity they sign in with');
   if (def.forget !== undefined) {
     if (def.identity === undefined) push('SCOPE_FORGET_COLUMN', 'what a person forgets is declared on the identity they sign in with');
     for (const flag of def.forget.flags ?? []) {

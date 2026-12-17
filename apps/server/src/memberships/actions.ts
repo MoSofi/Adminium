@@ -32,11 +32,11 @@ import { z } from 'zod';
 
 import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
-import { differenceOf, upgradeLinkNow, voidAhead } from './link.js';
+import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
 import { memberPageAllowed, type SubscriptionLookup } from '../payments/subscription-providers.js';
 
-export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE'] as const;
+export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | { ok: false; code: ActionRefusal; message: string };
 
@@ -343,6 +343,15 @@ export function withdrawalRefund(period: { amount: string; startsAt: number; end
 }
 
 /**
+ * Whether a member's right of withdrawal has ended at first access (plan 92 LA27, § 356(5) BGB): their plan sells
+ * recorded content only, they asked to start before the withdrawal period ended, and a gated read already returned
+ * what the membership opens. Live and mixed plans keep D29 to the end of the period.
+ */
+export function withdrawalEnded(membership: Pick<Membership, 'earlyStart' | 'firstAccessAt'>, plan: Pick<MembershipPlan, 'recorded'> | null): boolean {
+  return plan?.recorded === true && membership.earlyStart && membership.firstAccessAt !== null;
+}
+
+/**
  * Withdrawal within the legal period: ended now at the service and here,
  * and each paid period's charge, an upgrade's difference included, given
  * back (all of it, or the unused part when the member asked to start at
@@ -352,6 +361,10 @@ export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, 
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   if (membership.status === 'ended' || now > membership.createdAt + WITHDRAWAL_DAYS * 86_400_000) return refused('NOT_NOW', 'The withdrawal period has passed.');
+  // What the plan sells (LA27): recorded content gives no share back, and its right ends at first access with consent.
+  const plan = entry.plans.content == null ? null : await readPlan(deps, entry, membership, membership.planKey);
+  if (withdrawalEnded(membership, plan)) return refused('RIGHT_ENDED', 'The right of withdrawal ended when the content was first opened, as agreed at sign-up.');
+  const recorded = plan?.recorded === true;
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
@@ -361,7 +374,8 @@ export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, 
   for (const period of await repo.periodsOf(membership.id)) {
     // An upgrade's difference is part of what the member paid for the contract: given back as its period is.
     if (period.attemptId === null || period.state !== 'paid' || period.kind === 'trial') continue;
-    const amount = period.kind === 'fee' ? period.amount : withdrawalRefund(period, membership.earlyStart, now);
+    // Recorded content not yet opened (or no consent to start at once): nothing was had, all of it back.
+    const amount = period.kind === 'fee' || recorded ? period.amount : withdrawalRefund(period, membership.earlyStart, now);
     if (/^0+(\.0+)?$/.test(amount)) continue;
     await deps.refund(period.attemptId, amount, `mbw:${period.id}`.padEnd(20, 'x'));
   }

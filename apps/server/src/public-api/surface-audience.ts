@@ -62,7 +62,7 @@ export function requestSurfaceOf(
  * Doors every surface keeps open whatever its audience: the ways in (a claim,
  * a code, a sign-in link, a row's own link), the page's config and human
  * check, and the session's own routes (who am I, sign out everywhere, delete
- * my details). Each is the route's own address, as registered.
+ * my details, download my data). Each is the route's own address, as registered.
  */
 export const SIGN_IN_DOORS: ReadonlySet<string> = new Set([
   '/public/config',
@@ -81,6 +81,7 @@ export const SIGN_IN_DOORS: ReadonlySet<string> = new Set([
   '/public/session',
   '/public/session/revoke-all',
   '/public/account',
+  '/public/account/data',
   '/public/texts',
   '/public/texts/standing',
 ]);

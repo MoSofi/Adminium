@@ -29,7 +29,7 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { membershipServiceIn, type MembershipServiceDeps } from '../../memberships/service.js';
 import { entryOf, settleMembership } from '../../memberships/settle.js';
@@ -419,8 +419,13 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const atOnce = new Set<string>();
       for (const one of shown) if (one.way !== 'provider' || one.provider === null || (await changesAtOnce(one.provider, one.mode))) atOnce.add(one.id);
       const lines = shown.map((one) => ({ one, actions: actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id)) }));
-      // The plans, read once, for when a cancel would take effect (a minimum term may hold it).
-      const plans = lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
+      // The plans, read once, for when a cancel would take effect (a minimum term may hold it), and what a plan sells (LA27).
+      const sells = entry.plans.content != null && lines.some((line) => line.actions.includes('withdraw') && line.one.earlyStart && line.one.firstAccessAt !== null);
+      const plans = sells || lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
+      // A recorded plan's right of withdrawal ended at first access, with the member's consent: not offered.
+      for (const line of lines) {
+        if (line.actions.includes('withdraw') && withdrawalEnded(line.one, plans?.find((plan) => plan.key === line.one.planKey) ?? null)) line.actions = line.actions.filter((one) => one !== 'withdraw');
+      }
       const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null, addInterval);
       return reply.send({
         data: {

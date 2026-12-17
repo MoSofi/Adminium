@@ -123,7 +123,15 @@ async function assertPasswordPolicy(meta: MetaDb, password: string, field: strin
  */
 async function needsTwoFactorSetup(meta: MetaDb, user: User): Promise<boolean> {
   if (user.totpEnabled) return false;
-  return settingsRepo(meta).get('auth.require2fa');
+  return (await settingsRepo(meta).get('auth.require2fa')) || (await rolesNeedSecondFactor(meta, user));
+}
+
+/**
+ * Whether a role the person holds needs a second factor (an app's `secondFactor`, plan 92 LA23). Unlike the advisory
+ * `auth.require2fa`, such a role grants nothing but its app's screens until one is set up (`rbac/resolver.ts`).
+ */
+async function rolesNeedSecondFactor(meta: MetaDb, user: User): Promise<boolean> {
+  return (await rolesRepo(meta).rolesForUser(user.id)).some((role) => role.secondFactor);
 }
 
 /**
@@ -649,6 +657,10 @@ export async function disable2faHandler(
   // argon2 cost on a call that was never going to succeed.
   if (await settingsRepo(ctx.meta).get('auth.require2fa')) {
     throw new ForbiddenError('This server requires two-factor authentication.');
+  }
+  // …nor a person whose role needs one walking back out of it.
+  if (await rolesNeedSecondFactor(ctx.meta, user)) {
+    throw new ForbiddenError('A role you hold needs two-factor authentication.');
   }
   if (user.passwordHash === null || !(await verifyPassword(user.passwordHash, body.password))) {
     throw invalidCredentials('Invalid password.');

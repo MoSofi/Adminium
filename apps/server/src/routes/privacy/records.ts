@@ -430,7 +430,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
           for (const entry of install.classes) {
             for (const ref of entry.tables) {
               const own = real[ref] === undefined ? null : view.linkTable(real[ref]!);
-              const column = entry.person[ref];
+              const column = entry.person?.[ref];
               if (own === null || column === undefined) continue;
               const relation = view.model.relations.find((one) => one.from.tableId === own.id && one.from.columns.length === 1 && one.from.columns[0] === column);
               const target = relation === undefined ? (own.primaryKey.length === 1 && own.primaryKey[0] === column ? own : null) : view.linkTable(relation.to.tableId);

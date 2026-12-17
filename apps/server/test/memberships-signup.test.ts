@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalRefund } from '../src/memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, withdrawalRefund } from '../src/memberships/actions.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { claimMembershipEvent, SIGNUP_DECLINES_TO_END } from '../src/memberships/events.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -408,6 +408,53 @@ for (const engine of META_ENGINES) {
       expect(withdrawalRefund({ amount: '30.00', startsAt: 0, endsAt: 30 * DAY_MS }, false, 3 * DAY_MS)).toBe('30.00');
       clock += 20 * DAY_MS;
       expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: false, code: 'NOT_NOW' });
+    });
+
+    it('withdraws by what the plan sells: recorded content ends the right at first access with consent, and gives no share back (LA27)', async () => {
+      const sells = membershipEntrySchema.parse(entry({ plans: { ...(entry()['plans'] as Record<string, unknown>), content: { column: 'sells', recorded: ['recorded'] } } }));
+      const kinds = new Map<string, string>([['7', 'recorded']]);
+      app.rows.set('membership_plans', [{ id: 7, name: 'Monthly', price: '30.00', period: 'month', period_count: 1, active: true, get sells() { return kinds.get('7'); } }]);
+      const asked: [string, string][] = [];
+      const refund = async (attemptId: string, amount: string) => {
+        asked.push([attemptId, amount]);
+        return true;
+      };
+      const early = async () => {
+        const started = await startMembership(deps(), request({ legal: { version: '2026-11', acceptedAt: clock, earlyStart: true } }));
+        if (!started.ok || started.next !== 'page') throw new Error(JSON.stringify(started));
+        const held = (await repo().get(started.membershipId))!;
+        await backend.completeSignup(held.signupRef!, 'succeeds');
+        await settleMembership(deps(), held.id);
+        return (await repo().get(held.id))!;
+      };
+
+      // Recorded, consent to start at once, not opened yet: nothing was had, all of it back (no share back).
+      const unopened = await early();
+      clock += 3 * DAY_MS;
+      expect(withdrawalEnded(unopened, { recorded: true })).toBe(false);
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(unopened.id))!)).toEqual({ ok: true });
+      expect(asked.map(([, amount]) => amount)).toEqual(['30.00']);
+
+      // Opened once: stamped once, never moved again; the right has ended.
+      const opened = await early();
+      expect(await repo().markFirstAccess([opened.id], clock)).toBe(1);
+      expect(await repo().markFirstAccess([opened.id], clock + DAY_MS)).toBe(0);
+      expect((await repo().get(opened.id))!.firstAccessAt).toBe(clock);
+      clock += DAY_MS;
+      asked.length = 0;
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toMatchObject({ ok: false, code: 'RIGHT_ENDED' });
+      expect(asked).toEqual([]);
+      expect(await repo().get(opened.id)).toMatchObject({ status: 'active' });
+
+      // The same membership on a plan that sells live teaching keeps D29: the unused part, by the day.
+      kinds.set('7', 'live');
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toEqual({ ok: true });
+      expect(asked).toHaveLength(1);
+      expect(Number(asked[0]![1])).toBeGreaterThan(25);
+      expect(Number(asked[0]![1])).toBeLessThan(30);
+      // Without consent to start at once, the right does not end, whatever was opened.
+      expect(withdrawalEnded({ earlyStart: false, firstAccessAt: clock }, { recorded: true })).toBe(false);
+      expect(withdrawalEnded({ earlyStart: true, firstAccessAt: clock }, null)).toBe(false);
     });
   });
 }

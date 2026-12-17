@@ -106,8 +106,12 @@ export interface HoldsSpec {
   changes?: true | undefined;
 }
 
-/** `full`: every row of the entry; `only`: the rows the filter keeps; `none`: refused. */
-export type HoldsAnswer = { kind: 'none' } | { kind: 'full' } | { kind: 'only'; filter: RecordFilter };
+/**
+ * `full`: every row of the entry; `only`: the rows the filter keeps; `none`: refused. `memberships`: the engine's
+ * memberships that gave something (a membership source, or a `member` condition that matched): a read that returns
+ * rows is their first access (`firstAccessOf`).
+ */
+export type HoldsAnswer = { kind: 'none' } | { kind: 'full'; memberships?: readonly string[] } | { kind: 'only'; filter: RecordFilter; memberships?: readonly string[] };
 
 /** The gated read a `via` entry is held through: its holds, and its own mandatory filter as of now. */
 export interface HoldsTarget {
@@ -228,17 +232,22 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
   };
 
   // The claimed person's current memberships, by member table: plan keys and member-row keys. Read once.
-  const memberships = new Map<string, Promise<{ plan: string; member: string | null }[]>>();
+  const memberships = new Map<string, Promise<{ id: string; plan: string; member: string | null }[]>>();
+  // The memberships that gave something: their first access is a read that returns rows (plan 92 LA27).
+  const gave = new Set<string>();
   const currentOf = (membersTable: string) => {
     let found = memberships.get(membersTable);
     if (found === undefined) {
       found = membershipsRepo(input.meta)
         .forCustomer({ connectionId: input.connectionId, appKey: input.appKey!, membersTable }, input.customerKey!)
-        .then((held) => held.filter((one) => (one.mode === 'live' || input.rehearsing) && isCurrent(one, input.now)).map((one) => ({ plan: one.planKey, member: one.memberKey })));
+        .then((held) => held.filter((one) => (one.mode === 'live' || input.rehearsing) && isCurrent(one, input.now)).map((one) => ({ id: one.id, plan: one.planKey, member: one.memberKey })));
       memberships.set(membersTable, found);
     }
     return found;
   };
+
+  /** The member-row key a `member` condition read, and its membership's id. */
+  const memberOf = new Map<string, string>();
 
   /** A condition as a filter on its table's rows. */
   const conditionFilter = async (table: ResolvedTable, condition: HoldsCondition): Promise<RecordFilter> => {
@@ -247,8 +256,10 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
     if ('notAfter' in condition) return momentBound(table, condition.column, 'notAfter', condition.notAfter, input.timezone, now, condition.orEmpty === true);
     if ('notBefore' in condition) return momentBound(table, condition.column, 'notBefore', condition.notBefore, input.timezone, now, condition.orEmpty === true);
     const plans = condition.member.plans;
-    const members = (await currentOf(condition.member.table)).filter((one) => plans === undefined || plans.includes(one.plan)).map((one) => one.member);
-    return amongFilter(condition.column, members)!;
+    const current = (await currentOf(condition.member.table)).filter((one) => plans === undefined || plans.includes(one.plan));
+    // Counted as given only once a held row names it (below): a credit row of the membership, met.
+    for (const one of current) memberOf.set(String(one.member), one.id);
+    return amongFilter(condition.column, current.map((one) => one.member))!;
   };
 
   /** The values of `pick` on the rows of `tableId` that `filters` keep, at most `HELD_MOST` (null: the table is gone). */
@@ -286,7 +297,9 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
   const gives: RecordFilter[] = [];
 
   if (spec.membership !== undefined) {
-    const plans = (await currentOf(spec.membership.table)).map((one) => one.plan).filter((plan) => spec.membership!.plans === undefined || spec.membership!.plans.includes(plan));
+    const held = (await currentOf(spec.membership.table)).filter((one) => spec.membership!.plans === undefined || spec.membership!.plans.includes(one.plan));
+    const plans = held.map((one) => one.plan);
+    for (const one of held) gave.add(one.id);
     if (plans.length > 0) {
       const cover = spec.membership.cover;
       if (cover === undefined) full = true;
@@ -304,11 +317,16 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
     const mine: RecordFilter = { column: source.by, op: 'eq', value: input.customerKey };
     const match = source.match;
     if (match === undefined) {
-      if (((await valuesOf(source.table, [mine, ...conditions], [source.by], 1)) ?? []).length > 0) full = true;
+      const memberColumns = source.where.flatMap((condition) => ('member' in condition ? [condition.column] : []));
+      const rows = (await valuesOf(source.table, [mine, ...conditions], [source.by, ...memberColumns], 1)) ?? [];
+      if (rows.length > 0) full = true;
+      for (const row of rows) for (const one of memberColumns) if (memberOf.has(String(row[one]))) gave.add(memberOf.get(String(row[one]))!);
       continue;
     }
-    const pick = source.after === undefined ? [match.column] : [match.column, source.after.from];
+    const memberColumns = source.where.flatMap((condition) => ('member' in condition ? [condition.column] : []));
+    const pick = [...(source.after === undefined ? [match.column] : [match.column, source.after.from]), ...memberColumns.filter((one) => one !== match.column)];
     const held: Record<string, unknown>[] = (await valuesOf(source.table, [mine, ...conditions], pick)) ?? [];
+    for (const row of held) for (const one of memberColumns) if (memberOf.has(String(row[one]))) gave.add(memberOf.get(String(row[one]))!);
     // Each held row carries its value through the link tables; a drip keeps the held row's moment beside it.
     let carried: { value: unknown; since: unknown }[] = held.map((row) => ({ value: row[match.column], since: source.after === undefined ? null : row[source.after.from] }));
     for (const hop of match.through ?? []) {
@@ -363,7 +381,18 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
 
   const opened: RecordFilter | null = full ? null : gives.length === 1 ? gives[0]! : { or: gives };
   const filter = both([opened, ...shut]);
-  return filter === null ? { kind: 'full' } : { kind: 'only', filter };
+  const through = gave.size === 0 ? {} : { memberships: [...gave] };
+  return filter === null ? { kind: 'full', ...through } : { kind: 'only', filter, ...through };
+}
+
+/**
+ * A gated read that returned rows: the first access of each membership that opened it, stamped once (plan 92
+ * LA27). A plan that sells recorded content ends the right of withdrawal there when its member asked to start at
+ * once. Never thrown: a read is answered whether or not the stamp was written.
+ */
+export async function firstAccessOf(meta: MetaDb, answer: HoldsAnswer | null, rows: number, now: number): Promise<void> {
+  if (answer === null || answer.kind === 'none' || rows === 0 || answer.memberships === undefined || answer.memberships.length === 0) return;
+  await membershipsRepo(meta).markFirstAccess(answer.memberships, now).catch(() => undefined);
 }
 
 /** The columns of the gated row the answer reads: a change through `changes` never writes one. */

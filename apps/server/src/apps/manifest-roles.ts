@@ -733,6 +733,9 @@ export async function writeManifestRoles(input: {
     const names = 'names' in declared && declared.names !== undefined ? { from: declared.name, names: { ...declared.names } } : null;
     if (role.names !== null && role.name === role.names.from && role.name !== declared.name) await roles.rename(role.id, declared.name);
     if (JSON.stringify(role.modules) !== JSON.stringify(parts) || JSON.stringify(role.names) !== JSON.stringify(names)) await roles.setParts(role.id, { modules: parts, names });
+    // A second factor needed (plan 92 LA23), as this version says: on and off with the manifest, never the owner's.
+    const secondFactor = 'secondFactor' in declared && declared.secondFactor === true;
+    if (role.secondFactor !== secondFactor) await roles.setSecondFactor(role.id, secondFactor);
     const wanted = grantsOf(declared, manifest.roles ?? []);
     /*
      * WHAT AN EARLIER VERSION GAVE AND THIS ONE NO LONGER ASKS FOR is taken

@@ -45,6 +45,9 @@ import {
   surfaceMembersRepo,
   rowSurfacesRepo,
   MAIN_SURFACE,
+  readLogRepo,
+  READ_LOG_BATCH_MAX,
+  type ReadLogOpen,
 } from '@adminium/meta';
 
 import { SELF_ORIGIN_SENTINEL, type Env } from '../../config/env.js';
@@ -134,7 +137,7 @@ import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/gu
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
-import { gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
+import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { fileIdOf, privateFileHeaders, privateFileParams } from '../../public-api/private-file.js';
@@ -161,7 +164,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -178,7 +181,8 @@ import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
-import { offeredRoles, withOpenDoors } from '../../rbac/app-parts.js';
+import { loadAppParts, offeredRoles, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
+import { storedPublicOrigin } from '../../email/door-reach.js';
 import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
@@ -219,6 +223,8 @@ import { notPlainOn, recentPlainTextOn } from '../../public-api/plain-text-on.js
 import { appContact } from '../../outbox/sender.js';
 import { installedCustomerKey } from '../../public-api/customer-key.js';
 import { provedAddressOf } from '../../public-api/proved-address.js';
+import { countsOf, personZip } from '../../privacy/export.js';
+import { findPerson, type PrivacyFindDeps } from '../../privacy/sources.js';
 import { createSwitches, type Switches } from '../../public-api/switches.js';
 import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
@@ -397,6 +403,11 @@ export interface PublicRoutesDeps {
    * person's withdrawal. Without it the column is emptied with no log row.
    */
   peopleConsent?: Pick<PeopleConsent, 'withdrawOnForget'> | undefined;
+  /**
+   * What a signed-in person's own data download finds with (`GET /public/account/data`, plan 92 LA25): the consent
+   * log and the server's secret, as the privacy download has them. Absent, that door answers 403.
+   */
+  download?: Pick<PrivacyFindDeps, 'consent' | 'secret'> | undefined;
   /** The add-ons a stock-words entry is answered by. Absent = nothing answers, and such an entry says every row is in. */
   ledgers?: LedgerRuntime | undefined;
   /**
@@ -2090,7 +2101,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     }
     // A child is a signed-in person's rows through its parent: none without a
     // session, and it never replaces or removes a row (the scope compiler says so too).
-    if (parentOf(resource) !== null && (ok.session === null || (action !== 'read' && action !== 'create' && action !== 'batch' && action !== 'update'))) {
+    // A child of a list anyone reads (LA24) is read with no session: `visibilityOf` holds it to reading.
+    if (parentOf(resource) !== null && ((ok.session === null && !(action === 'read' && opensWithoutSession(ok.key.scope, resource))) || (action !== 'read' && action !== 'create' && action !== 'batch' && action !== 'update'))) {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
     }
@@ -2489,8 +2501,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const onSurface = requestSurfaces.get(request);
         const counted = onSurface !== undefined && onSurface.surface !== null && onSurface.installId !== null && shutOut.get(request) !== 'closed';
         const door = counted ? { door: appDoor(onSurface.address.split('~')[0] ?? onSurface.address) } : {};
+        // The app's modules that are on, by id (plan 92 LA29): a connected build picks its menus by the install's shape.
+        const parts = ok.key.managedBy === null ? undefined : partsOfOwner(await loadAppParts(meta, [ok.key.managedBy]), ok.key.managedBy, { installId: ok.key.installId ?? null, connectionId: ok.key.connectionId });
+        const modules = parts?.modules === null || parts?.modules === undefined ? {} : { modules: parts.modules.defs.map((def) => def.id).filter((id) => !parts.off.has(id)) };
+        /*
+         * The owner's preview (LA31): a read made through the preview of a surface not open to customers yet (or of a
+         * look not live yet), so the build can tell the owner apart, with where Studio keeps the legal texts. Never on a
+         * customer's read: the console's address is the staff's.
+         */
+        const previewed = onSurface !== undefined && request.server.hasDecorator('comingSoon') && (await request.server.comingSoon.previewHolds(request, onSurface.address, onSurface.id));
+        const preview = previewed ? { preview: true as const, console: { legal: `${(await storedPublicOrigin(meta)) ?? ''}/studio/legal?scope=${encodeURIComponent(onSurface.address)}` } } : {};
         void reply.header('cache-control', 'no-store');
-        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets, ...legal, ...door } : { ...config, now, ...assets, ...legal, ...door } });
+        return reply.send({ data: pictured ? { ...config, now, pictures: `/api/v1/public/pictures/${ok.key.keyId}`, ...assets, ...legal, ...door, ...modules, ...preview } : { ...config, now, ...assets, ...legal, ...door, ...modules, ...preview } });
       },
     );
 
@@ -2641,6 +2663,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         });
 
         await touchKey(ok.key.keyId);
+        // Rows a membership opened, read: its first access (a recorded plan's withdrawal ends there, with consent).
+        await firstAccessOf(meta, found.holding, result.data.length, Date.now());
         // The rows a rule's linked conditions read (a ticket's order), for this page.
         await withheld.prepare(db, result.data);
         // Instants a caller elsewhere can read (SQLite keeps the server's wall clock).
@@ -2903,6 +2927,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
 
         await touchKey(ok.key.keyId);
+        await firstAccessOf(meta, found.holding, 1, Date.now());
         countRowView(request, request.params.id, found.resource, found.table.id, ok);
         await withheld.prepare(found.db, [row]);
         // An order whose price an add-on lowers says which reductions it took, as its save said: read off the rows kept for it.
@@ -6683,6 +6708,47 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       return table.table?.columns.find((column) => column.name !== address && column.semantics?.primary === 'person-name')?.name ?? null;
     };
+
+    /*
+     * MY DATA (plan 92 LA25): a person signed in by email downloads what the install keeps under their proved address,
+     * as the privacy download finds it, within this key's install only. Opened by the identity entry's `download`;
+     * proved moments ago, as "delete my details" is. Counts only in the audit; never kept by a browser or a cache.
+     */
+    app.options('/public/account/data', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/account/data',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { response: { 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        const { found, session, row } = person;
+        if (found.resource.download !== true || deps.download === undefined) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
+        const now = Date.now();
+        const fresh =
+          session.kind === 'link'
+            ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS
+            : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
+        if (!fresh) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
+        const installId = ok.key.installId ?? null;
+        if (row === null || installId === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        const address = provedAddressOf(ok.key.scope, session, row, addressSecret);
+        if (address === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        const kept = await findPerson({ meta, manager: deps.manager, consent: deps.download.consent, secret: deps.download.secret }, address, new Set([installId]));
+        // Logged before the file is answered, as the privacy download logs it: the person themselves, by this key.
+        if (kept.loggedRows.length > 0) {
+          const opens: ReadLogOpen[] = kept.loggedRows.map((one) => ({ ...one, actorId: ok.key.keyId, actorLabel: 'The person, downloading their own data', door: 'privacy' as const }));
+          for (let from = 0; from < opens.length; from += READ_LOG_BATCH_MAX) await readLogRepo(meta).record(opens.slice(from, from + READ_LOG_BATCH_MAX), now);
+        }
+        await auditWrite(request, ok, 'public.account.downloaded', { ref: person.claim.ref, counts: countsOf(kept.sources) });
+        personal.add(request);
+        void reply.header('cache-control', 'no-store');
+        void reply.header('content-type', 'application/zip');
+        void reply.header('content-disposition', `attachment; filename="my-data-${new Date(now).toISOString().slice(0, 10)}.zip"`);
+        return reply.send(Buffer.from(personZip(kept, now)) as unknown as never);
+      },
+    );
 
     /**
      * DELETE MY DETAILS. The person's own row keeps its key (the rows that

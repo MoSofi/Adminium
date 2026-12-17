@@ -160,7 +160,13 @@ describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) =>
     const live = await membershipsRepo(h.meta).start({ connectionId: h.connectionId, appKey: 'studio', membersTable, customerKey: '1', memberKey: '1', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
     if (!live.ok) throw new Error('slot taken');
     const paid = await membershipsRepo(h.meta).move(live.membership.id, live.membership.version, { paidThrough: Date.now() + 20 * DAY });
+    expect((await membershipsRepo(h.meta).get(live.membership.id))?.firstAccessAt).toBeNull();
     expect(await titles()).toEqual(['Ola']);
+    // A read that returned what the membership opened is its first access (LA27), stamped once.
+    const first = (await membershipsRepo(h.meta).get(live.membership.id))?.firstAccessAt;
+    expect(first).toEqual(expect.any(Number));
+    expect(await titles()).toEqual(['Ola']);
+    expect((await membershipsRepo(h.meta).get(live.membership.id))?.firstAccessAt).toBe(first);
     // Recalled: shut at once.
     await h.rows(`update course_unlocks set recalled_at = '${when(0)}' where id = 1`);
     expect(await titles()).toBe(403);
@@ -172,6 +178,8 @@ describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) =>
     await h.rows(`insert into memberships (id, customer_id, email, plan_id, status) values (2, 2, 'noor@example.com', 7, 'active')`);
     await h.rows(`update course_unlocks set membership_id = 2 where id = 1`);
     expect(await titles()).toBe(403);
+    // Noor's membership opened nothing for Mia: never stamped by Mia's reads.
+    expect((await membershipsRepo(h.meta).get(hers.membership.id))?.firstAccessAt).toBeNull();
     await h.rows(`update course_unlocks set membership_id = 1 where id = 1`);
     // The membership lapses: the credit opens nothing.
     await membershipsRepo(h.meta).move(paid!.id, paid!.version, { paidThrough: Date.now() - DAY });

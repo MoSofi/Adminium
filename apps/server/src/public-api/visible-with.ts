@@ -95,7 +95,6 @@ export function visibilityOf(input: {
 }): Visibility {
   const { scope, session, view } = input;
   if (parentOf(input.resource) === null) return { reachable: true, steps: [] };
-  if (session === null) return UNREACHABLE;
   const steps: VisibilityStep[] = [];
   let at = input.resource;
   const seen = new Set<string>([at.ref]);
@@ -104,7 +103,7 @@ export function visibilityOf(input: {
     const parent = scope.byRef.get(link.ref);
     if (parent === undefined || seen.has(parent.ref) || !parent.actions.has('read') || parent.kind !== 'records') return UNREACHABLE;
     seen.add(parent.ref);
-    if (parent.level === 'verified' && session.level !== 'verified') return UNREACHABLE;
+    if (parent.level === 'verified' && session?.level !== 'verified') return UNREACHABLE;
     // A parent's own `claim` (a person's rows), or none when it is a child in turn.
     const claim = claimPredicateFor(parent, session);
     if (!claim.reachable) return UNREACHABLE;
@@ -117,9 +116,31 @@ export function visibilityOf(input: {
     steps.push({ link, parent, table, predicate: combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate) });
     at = parent;
   }
-  // The chain ends on a resource a person claims — never on one open to anyone.
-  if (at.claim === null || at.claim.optional === true) return UNREACHABLE;
+  /*
+   * The chain ends on a resource a person claims — or (LA24) on a list anyone reads, whose children are then read by
+   * anyone, only where the list's own filters keep the parent row (a published course's outline), and never changed.
+   */
+  if (readByAnyone(at)) return [...input.resource.actions].every((action) => action === 'read') ? { reachable: true, steps } : UNREACHABLE;
+  if (session === null || at.claim === null || at.claim.optional === true) return UNREACHABLE;
   return { reachable: true, steps };
+}
+
+/** Whether a child's chain of parents ends on a list anyone reads (LA24), so it is read with no session. */
+export function opensWithoutSession(scope: CompiledScope, resource: CompiledResource): boolean {
+  let at = resource;
+  for (let step = 0; step <= VISIBLE_WITH_MAX_STEPS; step += 1) {
+    const link = parentOf(at);
+    if (link === null) return at !== resource && readByAnyone(at);
+    const parent = scope.byRef.get(link.ref);
+    if (parent === undefined) return false;
+    at = parent;
+  }
+  return false;
+}
+
+/** A resource anyone reads (LA24): no claim, no session asked, no holding, no code, and no parent of its own. */
+export function readByAnyone(resource: Pick<CompiledResource, 'claim' | 'sessionOnly' | 'holds' | 'unlockBy' | 'visibleWith'>): boolean {
+  return resource.claim === null && resource.sessionOnly !== true && (resource.holds ?? null) === null && (resource.unlockBy ?? null) === null && (resource.visibleWith ?? null) === null;
 }
 
 interface BuildContext {

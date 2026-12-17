@@ -512,6 +512,8 @@ const resourceSchema = z
     heldBy: columnSchema.optional(),
     /** A date column: until that day a held row is not shown yet. */
     heldFrom: columnSchema.optional(),
+    /** On the identity: the person downloads their own data (plan 92 LA25). */
+    download: z.literal(true).optional(),
     /** On the identity: what "delete my details" empties, and the time it stamps. */
     forget: z
       .object({
@@ -813,6 +815,8 @@ export interface CompiledResource {
   sessionOnly?: boolean | undefined;
   heldBy?: string | undefined;
   heldFrom?: string | undefined;
+  /** On the identity: the person downloads their own data (`GET /public/account/data`). */
+  download?: true | undefined;
   forget?: { columns: readonly string[]; stamp?: string | undefined; flags?: readonly string[] | undefined; copies?: true | undefined; links?: readonly { table: string; column: string; people: readonly string[] }[] | undefined } | null | undefined;
   /** "Make a new link" for a signed-in person's row: the own link's code column, and the outbox kind that emails it. */
   newLink?: { column: string; kind: string; when?: { where: readonly StateCondition[] } | undefined; stopped?: string | undefined } | null | undefined;
@@ -1653,6 +1657,7 @@ export function compileScope(
       sessionOnly: r.sessionOnly === true,
       ...(r.heldBy === undefined ? {} : { heldBy: r.heldBy }),
       ...(r.heldFrom === undefined ? {} : { heldFrom: r.heldFrom }),
+      ...(r.download === true ? { download: true as const } : {}),
       forget:
         r.forget === undefined
           ? null
@@ -1847,7 +1852,9 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
       }
       at = up;
     }
-    if (problem === null && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
+    // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
+    const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
+    if (problem === null && !openRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);
     if (problem === 'unclaimed') push('SCOPE_VISIBLE_WITH_UNCLAIMED', `ref "${r.ref}" is visible with parents that lead to no claimed person`);
