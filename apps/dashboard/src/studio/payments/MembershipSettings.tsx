@@ -5,7 +5,10 @@
  *
  * "When a renewal fails" is three radios with none ticked until the admin
  * chooses (no preset). "Until the payment service gives up" with pay link on
- * asks the pay-link members' grace, required, and Save waits for it. Someone
+ * asks the pay-link members' grace, required, and Save waits for it. A grace
+ * runs 1 to 30 days; a number past that says so under its field. Credits in a
+ * free trial are offered only where the app gives them: elsewhere the switch
+ * stays off with the reason under it. Someone
  * who may not manage payments reads the values as plain text with one line
  * naming who can change them: no switch, no greyed control.
  */
@@ -104,17 +107,21 @@ export function checkDraft(settings: MembershipSettingsView, draft: Draft): Draf
   return { change, missing };
 }
 
-/** A switch with its label and, under it, what off means. */
-function SwitchRow({ id, label, help, checked, onChange }: { id: string; label: string; help?: string; checked: boolean; onChange: (on: boolean) => void }): ReactNode {
+/** A switch with its label and, under it, what off means (or why it cannot be switched on). */
+function SwitchRow({ id, label, help, checked, onChange, disabled, testId }: { id: string; label: string; help?: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; testId?: string }): ReactNode {
   return (
     <div className="flex flex-col gap-0.5">
       <div className="flex items-center gap-2.5">
-        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+        <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} aria-describedby={help === undefined ? undefined : `${id}-help`} data-testid={testId} />
         <label htmlFor={id} className="text-[13px] font-semibold">
           {label}
         </label>
       </div>
-      {help === undefined ? null : <span className="ps-[50px] text-[12.5px] text-fg-muted">{help}</span>}
+      {help === undefined ? null : (
+        <span id={`${id}-help`} className="ps-[50px] text-[12.5px] text-fg-muted">
+          {help}
+        </span>
+      )}
     </div>
   );
 }
@@ -131,7 +138,21 @@ function DaysField({ id, label, value, onChange, unit, invalid, testId }: { id: 
   );
 }
 
-export function SettingsForm({ settings }: { settings: MembershipSettingsView }): ReactNode {
+/** A grace typed past what may be kept: 1 to 30 whole days. */
+function graceOutOfRange(text: string): boolean {
+  return text.trim() !== '' && daysOf(text, GRACE_MAX) === null;
+}
+
+function GraceRange({ id }: { id: string }): ReactNode {
+  return (
+    <span id={id} role="alert" className="text-[12.5px] font-semibold text-danger">
+      {t('studio:payments.memberships.graceRange', 'A grace runs 1 to 30 days.')}
+    </span>
+  );
+}
+
+/** `trialCredits`: whether the app gives credits in a free trial at all (the table's, not the switch's). */
+export function SettingsForm({ settings, trialCredits }: { settings: MembershipSettingsView; trialCredits: boolean }): ReactNode {
   const ids = useId();
   const client = useQueryClient();
   const toasts = useAppToasts();
@@ -150,8 +171,9 @@ export function SettingsForm({ settings }: { settings: MembershipSettingsView })
   const days = t('studio:payments.memberships.days', 'days (1–30)');
   const toggleWay = (way: MembershipWay, on: boolean): void => set('ways', on ? [...draft.ways.filter((one) => one !== way), way] : draft.ways.filter((one) => one !== way));
   const graceField = (
-    <span className="mt-1.5">
-      <DaysField id={`${ids}-grace`} label={t('studio:payments.memberships.graceDays', 'Grace days')} value={draft.graceDays} onChange={(value) => set('graceDays', value)} unit={days} invalid={missing === 'grace' && draft.graceDays !== ''} testId="memberships-grace-days" />
+    <span className="mt-1.5 flex flex-col gap-1">
+      <DaysField id={`${ids}-grace`} label={t('studio:payments.memberships.graceDays', 'Grace days')} value={draft.graceDays} onChange={(value) => set('graceDays', value)} unit={days} invalid={graceOutOfRange(draft.graceDays)} testId="memberships-grace-days" />
+      {graceOutOfRange(draft.graceDays) ? <GraceRange id={`${ids}-grace-range`} /> : null}
     </span>
   );
   const linkGraceField = (
@@ -161,9 +183,20 @@ export function SettingsForm({ settings }: { settings: MembershipSettingsView })
       </label>
       <span className="text-[12.5px] text-fg">{t('studio:payments.memberships.linkGraceHelp', 'Nobody retries a pay link, so set how long these members keep access.')}</span>
       <span className="inline-flex items-center gap-2">
-        <Input id={`${ids}-link-grace`} value={draft.linkGraceDays} onChange={(event) => set('linkGraceDays', event.target.value)} inputMode="numeric" autoComplete="off" aria-required="true" className="w-16 text-center font-mono" data-testid="memberships-link-grace-days" />
+        <Input
+          id={`${ids}-link-grace`}
+          value={draft.linkGraceDays}
+          onChange={(event) => set('linkGraceDays', event.target.value)}
+          inputMode="numeric"
+          autoComplete="off"
+          aria-required="true"
+          aria-invalid={graceOutOfRange(draft.linkGraceDays) ? true : undefined}
+          className="w-16 text-center font-mono"
+          data-testid="memberships-link-grace-days"
+        />
         <span className="text-[12.5px] text-fg-muted">{days}</span>
       </span>
+      {graceOutOfRange(draft.linkGraceDays) ? <GraceRange id={`${ids}-link-grace-range`} /> : null}
     </span>
   );
 
@@ -181,7 +214,16 @@ export function SettingsForm({ settings }: { settings: MembershipSettingsView })
         <SwitchRow id={`${ids}-upg`} label={t('studio:payments.memberships.upgrades', 'Members may upgrade at once and pay the difference')} checked={draft.upgradesAtOnce} onChange={(on) => set('upgradesAtOnce', on)} />
         <SwitchRow id={`${ids}-trials`} label={t('studio:payments.memberships.trialsOn', 'New free trials')} checked={draft.trialsOn} onChange={(on) => set('trialsOn', on)} />
         <SwitchRow id={`${ids}-card`} label={t('studio:payments.memberships.needCard', 'Trials need a card')} help={t('studio:payments.memberships.needCardHelp', 'Off: members choose a trial with or without a card.')} checked={draft.trialsNeedCard} onChange={(on) => set('trialsNeedCard', on)} />
-        <SwitchRow id={`${ids}-credits`} label={t('studio:payments.memberships.trialCredits', 'Free classes during a trial without a card')} help={t('studio:payments.memberships.trialCreditsHelp', 'Off: a trial without a card gives access, not classes.')} checked={draft.trialCredits} onChange={(on) => set('trialCredits', on)} />
+        <SwitchRow
+          id={`${ids}-credits`}
+          label={t('studio:payments.memberships.trialCredits', 'Free classes during a trial without a card')}
+          help={trialCredits ? t('studio:payments.memberships.trialCreditsHelp', 'Off: a trial without a card gives access, not classes.') : t('studio:payments.memberships.trialCreditsNone', 'This app gives no credits during a free trial.')}
+          checked={draft.trialCredits}
+          onChange={(on) => set('trialCredits', on)}
+          // One kept on from before can still be switched off.
+          disabled={!trialCredits && !draft.trialCredits}
+          testId="memberships-trial-credits"
+        />
         <div className="my-1.5 h-px bg-border" />
         <span className="text-[13.5px] font-bold" id={`${ids}-ways`}>
           {t('studio:payments.memberships.ways', 'Ways to renew')}

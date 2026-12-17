@@ -242,7 +242,8 @@
       "refund": "Rembourser une période",
       "resume": "Reprendre",
       "undoCancel": "Annuler la résiliation",
-      "undoPause": "Annuler la pause"
+      "undoPause": "Annuler la pause",
+      "upgrade": "Monter en gamme maintenant"
     },
     "back": "Retour",
     "cancel": {
@@ -270,8 +271,8 @@
     "cantUndo": "Cette action est irréversible.",
     "change": {
       "done": "Le passage à {plan} est réservé.",
-      "note": "À partir du {date}. Une formule plus chère est une hausse de prix : le membre reçoit un e-mail aujourd’hui et elle s’applique au premier renouvellement dans au moins 30 jours.",
-      "notePlain": "À partir du prochain renouvellement. Une formule plus chère est une hausse de prix : le membre reçoit un e-mail aujourd’hui et elle s’applique au premier renouvellement dans au moins 30 jours.",
+      "note": "La nouvelle formule commence au renouvellement du {date}, plus chère ou moins chère. Seul « Passer au nouveau prix de la formule » attend 30 jours après un e-mail.",
+      "notePlain": "La nouvelle formule commence au prochain renouvellement, plus chère ou moins chère. Seul « Passer au nouveau prix de la formule » attend 30 jours après un e-mail.",
       "plan": "Formule",
       "submit": "Réserver le changement",
       "title": "Changer de formule au renouvellement",
@@ -325,7 +326,8 @@
     "kind": {
       "difference": "Différence de montée en gamme",
       "fee": "Frais d’inscription",
-      "period": "Période"
+      "period": "Période",
+      "trial": "Crédits d’essai"
     },
     "label": "Adhésion",
     "lapsed": "Le renouvellement a échoué et le service de paiement a abandonné. Le membre peut revenir en payant.",
@@ -351,7 +353,8 @@
     "nextPlanPlain": "{plan} à partir du prochain renouvellement, réservé",
     "noPeriods": "Aucune période pour l’instant.",
     "notice": {
-      "signup": "Une page d’inscription est ouverte. Rien n’est facturé tant que le membre ne l’a pas terminée."
+      "signup": "Une page d’inscription est ouverte. Rien n’est facturé tant que le membre ne l’a pas terminée.",
+      "signupUntil": "Une page d’inscription est ouverte jusqu’au {date}. Rien n’est facturé tant que le membre ne l’a pas terminée."
     },
     "paidThrough": "Payée jusqu’au {date}",
     "pastDue": "Le renouvellement du {date} a échoué. La règle en cas d’échec décide combien de temps le membre garde l’accès.",
@@ -409,7 +412,9 @@
     "row": {
       "disputed": "Litige ouvert : décidez à sa clôture",
       "due": "Due à partir du {date}",
-      "failed": "Le renouvellement a échoué"
+      "failed": "Le renouvellement a échoué",
+      "failedWhy": "Le renouvellement a échoué : {message}",
+      "disputedOn": "Litige ouvert le {date} : décidez à sa clôture"
     },
     "state": {
       "disputed": "Contesté",
@@ -459,6 +464,16 @@
       "week": "{count, plural, one {semaine} other {# semaines}}",
       "month": "{count, plural, one {mois} other {# mois}}",
       "year": "{count, plural, one {an} other {# ans}}"
+    },
+    "graceEnds": "Le délai de grâce se termine le {date} : le membre garde l’accès jusque-là.",
+    "upgrade": {
+      "title": "Monter en gamme maintenant",
+      "submit": "Monter en gamme maintenant",
+      "dueNow": "Dû maintenant",
+      "until": "pour les jours jusqu’au {date}",
+      "then": "Puis à chaque période",
+      "note": "Ce qui est dû maintenant est une période à part, réglée à l’accueil ou par lien de paiement. Le membre passe à la nouvelle formule une fois qu’elle est payée.",
+      "done": "La montée en gamme vers {plan} est faite. Le membre y passe une fois le montant dû payé."
     }
   }
 }

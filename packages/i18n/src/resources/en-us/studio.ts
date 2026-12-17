@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "Sandbox webhook",
       "addressTest": "Test webhook address",
       "addressLive": "Live webhook address",
-      "addressSandbox": "Sandbox webhook address"
+      "addressSandbox": "Sandbox webhook address",
+      "membershipEvents": "For memberships:"
     },
     "mode": {
       "test": "Test",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "The member's card or PayPal account is charged each period.",
       "wayLink": "Pay link",
       "wayLinkHint": "For members who want no automatic charge. We e-mail a link before the period ends.",
-      "ways": "Ways to renew"
+      "ways": "Ways to renew",
+      "graceRange": "A grace runs 1 to 30 days.",
+      "trialCreditsNone": "This app gives no credits during a free trial.",
+      "portal": {
+        "cancel": "Members can cancel there, without the notice or minimum term Adminium keeps.",
+        "planChanges": "Members can change their plan there, outside the plans Adminium offers.",
+        "loginPage": "Its login link is on: members reach the portal without going through Adminium.",
+        "titleLive": "{service}’s default customer portal allows more than Adminium does",
+        "titleTest": "{service}’s default customer portal allows more than Adminium does (test mode)",
+        "fix": "Turn these off in {service}’s customer portal settings. Adminium sends members to a portal of its own that allows none of them."
+      }
     }
   },
   "appDocuments": {

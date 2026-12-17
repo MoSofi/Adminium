@@ -242,7 +242,8 @@
       "refund": "退还一个周期的款项",
       "resume": "恢复",
       "undoCancel": "撤销取消",
-      "undoPause": "撤销暂停"
+      "undoPause": "撤销暂停",
+      "upgrade": "立即升级"
     },
     "back": "返回",
     "cancel": {
@@ -270,8 +271,8 @@
     "cantUndo": "此操作无法撤销。",
     "change": {
       "done": "已预订更换为 {plan}。",
-      "note": "自 {date} 起。更贵的方案属于涨价：会员今天会收到电子邮件，涨价从至少 30 天后的第一次续订开始生效。",
-      "notePlain": "自下次续订起。更贵的方案属于涨价：会员今天会收到电子邮件，涨价从至少 30 天后的第一次续订开始生效。",
+      "note": "新方案从 {date} 的续订开始生效，无论更贵还是更便宜。只有“改为方案的新价格”需要在发送电子邮件后等待 30 天。",
+      "notePlain": "新方案从下一次续订开始生效，无论更贵还是更便宜。只有“改为方案的新价格”需要在发送电子邮件后等待 30 天。",
       "plan": "方案",
       "submit": "预订更换",
       "title": "续订时更换方案",
@@ -325,7 +326,8 @@
     "kind": {
       "difference": "升级差价",
       "fee": "入会费",
-      "period": "周期"
+      "period": "周期",
+      "trial": "试用额度"
     },
     "label": "会员资格",
     "lapsed": "续订失败，支付服务已放弃重试。会员可以通过付款重新加入。",
@@ -351,7 +353,8 @@
     "nextPlanPlain": "自下次续订起为 {plan}，已预订",
     "noPeriods": "还没有周期。",
     "notice": {
-      "signup": "有一个注册页面处于打开状态。会员完成之前不会扣款。"
+      "signup": "有一个注册页面处于打开状态。会员完成之前不会扣款。",
+      "signupUntil": "有一个注册页面开放至 {date}。会员完成之前不会扣款。"
     },
     "paidThrough": "已付至 {date}",
     "pastDue": "{date} 的续订失败。失败续订规则决定会员可继续使用多久。",
@@ -409,7 +412,9 @@
     "row": {
       "disputed": "争议未结：结案时再决定",
       "due": "自 {date} 起待付",
-      "failed": "续订失败"
+      "failed": "续订失败",
+      "failedWhy": "续订失败：{message}",
+      "disputedOn": "争议于 {date} 发起：结案时再决定"
     },
     "state": {
       "disputed": "有争议",
@@ -459,6 +464,16 @@
       "week": "{count, plural, other {# 周}}",
       "month": "{count, plural, other {# 个月}}",
       "year": "{count, plural, other {# 年}}"
+    },
+    "graceEnds": "宽限期于 {date} 结束：在此之前会员仍可使用。",
+    "upgrade": {
+      "title": "立即升级",
+      "submit": "立即升级",
+      "dueNow": "现在应付",
+      "until": "用于截至 {date} 的天数",
+      "then": "之后每期",
+      "note": "现在应付的是单独的一期，可在前台或通过付款链接支付。付清后会员即转到新方案。",
+      "done": "已升级到 {plan}。应付款项付清后，会员即转到该方案。"
     }
   }
 }

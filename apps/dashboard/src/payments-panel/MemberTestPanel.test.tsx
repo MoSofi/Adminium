@@ -37,6 +37,8 @@ function viewOf(rehearse: RehearseStep[], way: MemberView['way'] = 'provider'): 
       needsLook: false,
       needsLookReason: null,
       signupOpen: false,
+      signupExpiresAt: null,
+      graceEndsAt: null,
       createdAt: '2026-12-01T10:00:00.000Z',
       endedAt: null,
     },

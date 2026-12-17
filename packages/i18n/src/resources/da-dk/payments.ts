@@ -252,7 +252,8 @@ export default {
       "refund": "Refundér en periode",
       "resume": "Genoptag",
       "undoCancel": "Fortryd opsigelsen",
-      "undoPause": "Fortryd pausen"
+      "undoPause": "Fortryd pausen",
+      "upgrade": "Opgrader nu"
     },
     "back": "Tilbage",
     "cancel": {
@@ -280,8 +281,8 @@ export default {
     "cantUndo": "Det kan ikke fortrydes.",
     "change": {
       "done": "Skiftet til {plan} er booket.",
-      "note": "Fra {date}. En dyrere plan er en prisstigning: medlemmet får en e-mail i dag, og den gælder fra den første fornyelse mindst 30 dage ude i fremtiden.",
-      "notePlain": "Fra næste fornyelse. En dyrere plan er en prisstigning: medlemmet får en e-mail i dag, og den gælder fra den første fornyelse mindst 30 dage ude i fremtiden.",
+      "note": "Den nye plan starter ved fornyelsen {date}, dyrere eller billigere. Kun “Flyt til planens nye pris” venter 30 dage efter en e-mail.",
+      "notePlain": "Den nye plan starter ved næste fornyelse, dyrere eller billigere. Kun “Flyt til planens nye pris” venter 30 dage efter en e-mail.",
       "plan": "Plan",
       "submit": "Book skiftet",
       "title": "Skift plan ved fornyelse",
@@ -335,7 +336,8 @@ export default {
     "kind": {
       "difference": "Opgraderingsdifference",
       "fee": "Indmeldelsesgebyr",
-      "period": "Periode"
+      "period": "Periode",
+      "trial": "Prøvekreditter"
     },
     "label": "Medlemskab",
     "lapsed": "Fornyelsen mislykkedes, og betalingstjenesten gav op. Medlemmet kan komme tilbage ved at betale.",
@@ -361,7 +363,8 @@ export default {
     "nextPlanPlain": "{plan} fra næste fornyelse, booket",
     "noPeriods": "Ingen perioder endnu.",
     "notice": {
-      "signup": "En tilmeldingsside er åben. Der opkræves intet, før medlemmet gør den færdig."
+      "signup": "En tilmeldingsside er åben. Der opkræves intet, før medlemmet gør den færdig.",
+      "signupUntil": "En tilmeldingsside er åben til {date}. Der opkræves intet, før medlemmet gør den færdig."
     },
     "paidThrough": "Betalt til {date}",
     "pastDue": "Fornyelsen {date} mislykkedes. Reglen for mislykkede fornyelser afgør, hvor længe medlemmet har adgang.",
@@ -419,7 +422,9 @@ export default {
     "row": {
       "disputed": "Åben indsigelse: beslut, når den lukkes",
       "due": "Forfalder fra {date}",
-      "failed": "Fornyelsen mislykkedes"
+      "failed": "Fornyelsen mislykkedes",
+      "failedWhy": "Fornyelsen mislykkedes: {message}",
+      "disputedOn": "Indsigelse åbnet {date}: beslut, når den lukkes"
     },
     "state": {
       "disputed": "Indsigelse",
@@ -469,6 +474,16 @@ export default {
       "week": "{count, plural, one {uge} other {# uger}}",
       "month": "{count, plural, one {måned} other {# måneder}}",
       "year": "{count, plural, one {år} other {# år}}"
+    },
+    "graceEnds": "Henstanden slutter {date}: medlemmet har adgang indtil da.",
+    "upgrade": {
+      "title": "Opgrader nu",
+      "submit": "Opgrader nu",
+      "dueNow": "Forfalder nu",
+      "until": "for dagene til {date}",
+      "then": "Derefter hver periode",
+      "note": "Det, der forfalder nu, er en periode for sig, betalt i skranken eller via betalingslink. Medlemmet skifter til den nye plan, når den er betalt.",
+      "done": "Opgraderingen til {plan} er lavet. Medlemmet skifter, når det forfaldne er betalt."
     }
   }
 } as const;

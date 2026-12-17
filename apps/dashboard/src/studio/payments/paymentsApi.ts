@@ -101,6 +101,8 @@ export interface ServiceView {
   /** A card reader service with no pay page: connected here, its readers paired in Card readers. */
   readersOnly?: boolean;
   webhookEvents: string[];
+  /** The events its recurring half adds to the same webhook, for memberships; absent from an older server. */
+  subscriptionWebhookEvents?: string[];
   path: 'app' | 'by-hand' | null;
   stopped: boolean;
   liveOn: boolean;

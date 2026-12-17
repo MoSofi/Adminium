@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "Webhook sandbox",
       "addressTest": "Adresa testovacího webhooku",
       "addressLive": "Adresa ostrého webhooku",
-      "addressSandbox": "Adresa webhooku sandbox"
+      "addressSandbox": "Adresa webhooku sandbox",
+      "membershipEvents": "Pro členství:"
     },
     "mode": {
       "test": "Test",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "Karta nebo účet PayPal člena se zatíží každé období.",
       "wayLink": "Platební odkaz",
       "wayLinkHint": "Pro členy, kteří nechtějí automatické platby. Před koncem období pošleme odkaz e-mailem.",
-      "ways": "Způsoby obnovení"
+      "ways": "Způsoby obnovení",
+      "graceRange": "Lhůta odkladu trvá 1 až 30 dní.",
+      "trialCreditsNone": "Tato aplikace během zkušební doby zdarma nedává žádné kredity.",
+      "portal": {
+        "cancel": "Členové tam mohou zrušit členství bez výpovědní lhůty a minimální doby, které Adminium dodržuje.",
+        "planChanges": "Členové tam mohou změnit tarif i mimo tarify, které Adminium nabízí.",
+        "loginPage": "Jeho přihlašovací odkaz je zapnutý: členové se do portálu dostanou mimo Adminium.",
+        "titleLive": "Výchozí zákaznický portál {service} dovoluje víc než Adminium",
+        "titleTest": "Výchozí zákaznický portál {service} dovoluje víc než Adminium (testovací režim)",
+        "fix": "Vypněte je v nastavení zákaznického portálu {service}. Adminium posílá členy do vlastního portálu, který nic z toho nedovoluje."
+      }
     }
   },
   "appDocuments": {

@@ -59,6 +59,16 @@ export interface TrialsEarlyState {
   count: number;
 }
 
+/** What a service's default card page lets a member do beyond the engine's own. */
+export type PortalWarning = 'cancel' | 'plan_changes' | 'login_page';
+
+/** One service's card page warnings in one mode, as the service last said them. */
+export interface PortalWarnings {
+  provider: string;
+  mode: 'test' | 'live';
+  warnings: PortalWarning[];
+}
+
 export interface MemberTable {
   settings: MembershipSettingsView;
   counts: MembershipCounts;
@@ -66,6 +76,10 @@ export interface MemberTable {
   trialsEarly: TrialsEarlyState | null;
   /** Active plans whose minimum term binds members longer than 24 months. */
   longTerms?: { key: string; name: string; months: number }[];
+  /** Whether the app gives credits in a free trial: the switch is offered only then. */
+  trialCredits: boolean;
+  /** The card page warnings of the services its members pay at; empty where none warns, or members pay at none. */
+  portalWarnings: PortalWarnings[];
 }
 
 export interface MemberTablesView {

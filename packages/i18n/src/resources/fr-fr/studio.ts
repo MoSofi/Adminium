@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "Webhook sandbox",
       "addressTest": "Adresse du webhook de test",
       "addressLive": "Adresse du webhook en direct",
-      "addressSandbox": "Adresse du webhook sandbox"
+      "addressSandbox": "Adresse du webhook sandbox",
+      "membershipEvents": "Pour les abonnements :"
     },
     "mode": {
       "test": "Test",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "La carte ou le compte PayPal du membre est prélevé à chaque période.",
       "wayLink": "Lien de paiement",
       "wayLinkHint": "Pour les membres qui ne veulent pas de prélèvement automatique. Nous envoyons un lien par e-mail avant la fin de la période.",
-      "ways": "Moyens de renouveler"
+      "ways": "Moyens de renouveler",
+      "graceRange": "Un délai de grâce dure de 1 à 30 jours.",
+      "trialCreditsNone": "Cette application ne donne aucun crédit pendant un essai gratuit.",
+      "portal": {
+        "cancel": "Les membres peuvent y résilier, sans le préavis ni la durée minimale qu’Adminium applique.",
+        "planChanges": "Les membres peuvent y changer de formule, en dehors des formules qu’Adminium propose.",
+        "loginPage": "Son lien de connexion est activé : les membres accèdent au portail sans passer par Adminium.",
+        "titleLive": "Le portail client par défaut de {service} permet plus qu’Adminium",
+        "titleTest": "Le portail client par défaut de {service} permet plus qu’Adminium (mode test)",
+        "fix": "Désactivez-les dans les réglages du portail client de {service}. Adminium envoie les membres vers son propre portail, qui n’en permet aucun."
+      }
     }
   },
   "appDocuments": {

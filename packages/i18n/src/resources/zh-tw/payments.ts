@@ -252,7 +252,8 @@ export default {
       "refund": "退還一個週期的款項",
       "resume": "恢復",
       "undoCancel": "復原取消",
-      "undoPause": "復原暫停"
+      "undoPause": "復原暫停",
+      "upgrade": "立即升級"
     },
     "back": "返回",
     "cancel": {
@@ -280,8 +281,8 @@ export default {
     "cantUndo": "此操作無法復原。",
     "change": {
       "done": "已預訂更換為 {plan}。",
-      "note": "自 {date} 起。更貴的方案屬於漲價：會員今天會收到電子郵件，漲價從至少 30 天後的第一次續訂開始生效。",
-      "notePlain": "自下次續訂起。更貴的方案屬於漲價：會員今天會收到電子郵件，漲價從至少 30 天後的第一次續訂開始生效。",
+      "note": "新方案從 {date} 的續訂開始生效，無論更貴還是更便宜。只有「改為方案的新價格」需要在寄出電子郵件後等待 30 天。",
+      "notePlain": "新方案從下一次續訂開始生效，無論更貴還是更便宜。只有「改為方案的新價格」需要在寄出電子郵件後等待 30 天。",
       "plan": "方案",
       "submit": "預訂更換",
       "title": "續訂時更換方案",
@@ -335,7 +336,8 @@ export default {
     "kind": {
       "difference": "升級差價",
       "fee": "入會費",
-      "period": "週期"
+      "period": "週期",
+      "trial": "試用額度"
     },
     "label": "會員資格",
     "lapsed": "續訂失敗，付款服務已放棄重試。會員可以透過付款重新加入。",
@@ -361,7 +363,8 @@ export default {
     "nextPlanPlain": "自下次續訂起為 {plan}，已預訂",
     "noPeriods": "還沒有週期。",
     "notice": {
-      "signup": "有一個注冊頁面處於打開狀態。會員完成之前不會扣款。"
+      "signup": "有一個注冊頁面處於打開狀態。會員完成之前不會扣款。",
+      "signupUntil": "有一個註冊頁面開放至 {date}。會員完成之前不會扣款。"
     },
     "paidThrough": "已付至 {date}",
     "pastDue": "{date} 的續訂失敗。失敗續訂規則決定會員可繼續使用多久。",
@@ -419,7 +422,9 @@ export default {
     "row": {
       "disputed": "爭議未結：結案時再決定",
       "due": "自 {date} 起待付",
-      "failed": "續訂失敗"
+      "failed": "續訂失敗",
+      "failedWhy": "續訂失敗：{message}",
+      "disputedOn": "爭議於 {date} 發起：結案時再決定"
     },
     "state": {
       "disputed": "有爭議",
@@ -469,6 +474,16 @@ export default {
       "week": "{count, plural, other {# 週}}",
       "month": "{count, plural, other {# 個月}}",
       "year": "{count, plural, other {# 年}}"
+    },
+    "graceEnds": "寬限期於 {date} 結束：在此之前會員仍可使用。",
+    "upgrade": {
+      "title": "立即升級",
+      "submit": "立即升級",
+      "dueNow": "現在應付",
+      "until": "用於截至 {date} 的天數",
+      "then": "之後每期",
+      "note": "現在應付的是單獨的一期，可在前台或透過付款連結支付。付清後會員即轉到新方案。",
+      "done": "已升級到 {plan}。應付款項付清後，會員即轉到該方案。"
     }
   }
 } as const;

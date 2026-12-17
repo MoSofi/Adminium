@@ -16,9 +16,13 @@
  * own sign-up in test mode, paid through the demo service. A database with no
  * currency is said on its card: its plans have no price, so none is offered.
  *
- * The card footer's webhook check, the Stripe warnings and the plans line with
- * its price move need data the server does not send yet; they are left out
- * rather than drawn from nothing.
+ * What a payment service's default card page lets members do beyond
+ * Adminium's own (cancel, change plan, sign in from its login page) is said
+ * on the card as the service last told it, with where to close it.
+ *
+ * The card footer's webhook check and the plans line with its price move need
+ * data the server does not send yet; they are left out rather than drawn from
+ * nothing.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -33,10 +37,11 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
 import { EndEveryDialog, endEveryErrorText, endEveryUndone, endEveryUndoneText, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
-import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable } from './membershipsApi.js';
+import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
 import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
 import { locale } from './paymentsWords.js';
+import { serviceName } from '../../payments-panel/serviceName.js';
 
 function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : t('studio:payments.error.unknown', 'That did not work. Try again.');
@@ -94,6 +99,40 @@ function lookLine(member: MemberView): string {
       if (member.status === 'past_due') return t('studio:payments.memberships.look.pastDue', 'The last renewal failed.');
       return t('studio:payments.memberships.look.other', 'Something about this membership needs a look.');
   }
+}
+
+function portalWarningWord(warning: PortalWarning): string {
+  switch (warning) {
+    case 'cancel':
+      return t('studio:payments.memberships.portal.cancel', 'Members can cancel there, without the notice or minimum term Adminium keeps.');
+    case 'plan_changes':
+      return t('studio:payments.memberships.portal.planChanges', 'Members can change their plan there, outside the plans Adminium offers.');
+    case 'login_page':
+      return t('studio:payments.memberships.portal.loginPage', 'Its login link is on: members reach the portal without going through Adminium.');
+  }
+}
+
+/** One service's card page warnings in one mode: what its default page allows, and where to close it. */
+function PortalNotice({ notice, settingsId }: { notice: PortalWarnings; settingsId: string }): ReactNode {
+  const service = serviceName(notice.provider);
+  return (
+    <Alert
+      tone="warn"
+      data-testid={`memberships-portal-${settingsId}-${notice.provider}-${notice.mode}`}
+      title={
+        notice.mode === 'live'
+          ? t('studio:payments.memberships.portal.titleLive', '{service}’s default customer portal allows more than Adminium does', { service })
+          : t('studio:payments.memberships.portal.titleTest', '{service}’s default customer portal allows more than Adminium does (test mode)', { service })
+      }
+    >
+      <ul className="m-0 flex list-disc flex-col gap-0.5 ps-4">
+        {notice.warnings.map((warning) => (
+          <li key={warning}>{portalWarningWord(warning)}</li>
+        ))}
+      </ul>
+      <p className="mt-1">{t('studio:payments.memberships.portal.fix', 'Turn these off in {service}’s customer portal settings. Adminium sends members to a portal of its own that allows none of them.', { service })}</p>
+    </Alert>
+  );
 }
 
 /** How this table's members pay, from its ways (the card's line under the app's name). */
@@ -297,6 +336,13 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
           </Alert>
         </div>
       ) : null}
+      {s.enabled && table.portalWarnings.length > 0 ? (
+        <div className="flex flex-col gap-2 px-[var(--card-pad,20px)] pb-3.5">
+          {table.portalWarnings.map((notice) => (
+            <PortalNotice key={`${notice.provider}:${notice.mode}`} notice={notice} settingsId={s.id} />
+          ))}
+        </div>
+      ) : null}
       {s.enabled ? (
         <>
           <Counts table={table} />
@@ -360,7 +406,7 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
             </div>
           )}
           {/* Keyed by version: a save (or anyone's change) starts the form again from what is kept. */}
-          {canManage ? <SettingsForm key={s.version} settings={s} /> : <SettingsReadOnly settings={s} />}
+          {canManage ? <SettingsForm key={s.version} settings={s} trialCredits={table.trialCredits} /> : <SettingsReadOnly settings={s} />}
           {stripe && s.ways.includes('provider') ? (
             <div className="border-t border-border bg-surface-2 px-[var(--card-pad,20px)] py-3 text-[12.5px] text-fg-muted" data-testid={`memberships-fee-${s.id}`}>
               {t('studio:payments.memberships.fee', 'Stripe Billing adds 0.7% of what members pay, charged by Stripe to your account.')}

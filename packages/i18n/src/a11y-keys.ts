@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4859 entries. */
+/** `namespace:key` — 4863 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -1880,6 +1880,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'payments:member.action.resume',
   'payments:member.action.undoCancel',
   'payments:member.action.undoPause',
+  'payments:member.action.upgrade',
   'payments:member.cancelNow.amount',
   'payments:member.cancelNow.question',
   'payments:member.cancelNow.questionRefund',
@@ -1908,6 +1909,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'payments:member.resume.title',
   'payments:member.step1',
   'payments:member.step2',
+  'payments:member.upgrade.title',
   'payments:panel.listLabel',
   'payments:panel.moreFor',
   'payments:panel.toast.copied',
@@ -3245,6 +3247,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:payments.memberships.longTerm.title',
   'studio:payments.memberships.needCard',
   'studio:payments.memberships.noCurrency',
+  'studio:payments.memberships.portal.titleLive',
+  'studio:payments.memberships.portal.titleTest',
   'studio:payments.memberships.readOnly',
   'studio:payments.memberships.renewDays',
   'studio:payments.memberships.saved',

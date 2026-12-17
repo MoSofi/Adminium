@@ -61,7 +61,7 @@ function settingsOf(over: Partial<MembershipSettingsView> = {}): MembershipSetti
 }
 
 function tableOf(over: Partial<MembershipSettingsView> = {}, counts: Partial<MembershipCounts> = {}, endEvery: MemberTable['endEvery'] = null, trialsEarly: MemberTable['trialsEarly'] = null): MemberTable {
-  return { settings: settingsOf(over), counts: { ...ZERO, ...counts }, endEvery, trialsEarly };
+  return { settings: settingsOf(over), counts: { ...ZERO, ...counts }, endEvery, trialsEarly, trialCredits: true, portalWarnings: [] };
 }
 
 const DAY = 86_400_000;
@@ -90,6 +90,8 @@ function memberOf(over: Partial<MemberView> = {}): MemberView {
     needsLook: false,
     needsLookReason: null,
     signupOpen: false,
+    signupExpiresAt: null,
+    graceEndsAt: null,
     createdAt: '2026-10-01T10:00:00.000Z',
     endedAt: null,
     ...over,
@@ -240,6 +242,52 @@ describe('MembershipsTab', () => {
     expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(false);
     await user.click(screen.getByTestId('memberships-save'));
     await waitFor(() => expect(sent(calls, 'PATCH', '/api/v1/payments/memberships/settings')).toEqual([{ id: 'mset_1', version: 4, change: { failedRule: 'provider', linkGraceDays: 7 } }]));
+  });
+
+  it('keeps a grace to 30 days, saying so under the field and holding Save', async () => {
+    const { user } = renderTab({ canManage: true, tables: [tableOf({ ways: ['provider', 'link'], renewDaysBefore: 5 }, { current: 2 })] });
+    const form = await screen.findByTestId('memberships-settings-mset_1');
+    await user.click(within(form).getByRole('radio', { name: /Give a grace period/ }));
+    await user.type(screen.getByTestId('memberships-grace-days'), '31');
+    expect(screen.getByTestId('memberships-grace-days').getAttribute('aria-invalid')).toBe('true');
+    expect(within(form).getByText('A grace runs 1 to 30 days.')).toBeTruthy();
+    expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(true);
+    await user.clear(screen.getByTestId('memberships-grace-days'));
+    await user.type(screen.getByTestId('memberships-grace-days'), '30');
+    expect(within(form).queryByText('A grace runs 1 to 30 days.')).toBeNull();
+    expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(false);
+    await user.click(within(form).getByRole('radio', { name: /Until Stripe or PayPal gives up/ }));
+    await user.type(screen.getByTestId('memberships-link-grace-days'), '45');
+    expect(screen.getByTestId('memberships-link-grace-days').getAttribute('aria-invalid')).toBe('true');
+    expect(within(form).getByText('A grace runs 1 to 30 days.')).toBeTruthy();
+    expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(true);
+  });
+
+  it('offers credits during a free trial only where the app gives them, saying why not', async () => {
+    renderTab({ canManage: true, tables: [{ ...tableOf({}, { current: 2 }), trialCredits: false }] });
+    const credits = await screen.findByTestId('memberships-trial-credits');
+    expect(isDisabled(credits)).toBe(true);
+    expect(document.getElementById(credits.getAttribute('aria-describedby')!)?.textContent).toBe('This app gives no credits during a free trial.');
+    cleanup();
+    renderTab({ canManage: true, tables: [tableOf({}, { current: 2 })] });
+    const offered = await screen.findByTestId('memberships-trial-credits');
+    expect(isDisabled(offered)).toBe(false);
+    expect(document.getElementById(offered.getAttribute('aria-describedby')!)?.textContent).toBe('Off: a trial without a card gives access, not classes.');
+  });
+
+  it("says what a service's default customer portal allows beyond Adminium's, per mode", async () => {
+    renderTab({ canManage: true, tables: [{ ...tableOf({}, { current: 2 }), portalWarnings: [{ provider: 'payments-stripe', mode: 'live', warnings: ['cancel', 'login_page'] }] }] });
+    const notice = await screen.findByTestId('memberships-portal-mset_1-payments-stripe-live');
+    expect(notice.textContent).toContain('Stripe’s default customer portal allows more than Adminium does');
+    expect(within(notice).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Members can cancel there, without the notice or minimum term Adminium keeps.',
+      'Its login link is on: members reach the portal without going through Adminium.',
+    ]);
+    expect(notice.textContent).toContain('Turn these off in Stripe’s customer portal settings.');
+    cleanup();
+    renderTab({ canManage: true, tables: [{ ...tableOf({ enabled: false }), portalWarnings: [{ provider: 'payments-stripe', mode: 'live', warnings: ['cancel'] }] }] });
+    expect(await screen.findByTestId('memberships-card-mset_1')).toBeTruthy();
+    expect(screen.queryByTestId('memberships-portal-mset_1-payments-stripe-live')).toBeNull();
   });
 
   it('switches on in two steps, the failed-renewal rule first', async () => {

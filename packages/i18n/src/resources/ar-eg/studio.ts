@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "Webhook الـ Sandbox",
       "addressTest": "عنوان Webhook الاختبار",
       "addressLive": "عنوان Webhook الحقيقي",
-      "addressSandbox": "عنوان Webhook الـ Sandbox"
+      "addressSandbox": "عنوان Webhook الـ Sandbox",
+      "membershipEvents": "للعضويات:"
     },
     "mode": {
       "test": "اختبار",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "تُحصّل المبالغ من بطاقة العضو أو حساب PayPal في كل فترة.",
       "wayLink": "رابط دفع",
       "wayLinkHint": "للأعضاء الذين لا يريدون تحصيلًا تلقائيًا. نرسل رابطًا بالبريد الإلكتروني قبل نهاية الفترة.",
-      "ways": "طرق التجديد"
+      "ways": "طرق التجديد",
+      "graceRange": "تمتد المهلة من 1 إلى 30 يومًا.",
+      "trialCreditsNone": "لا يمنح هذا التطبيق أي أرصدة خلال الفترة التجريبية المجانية.",
+      "portal": {
+        "cancel": "يمكن للأعضاء الإلغاء هناك، دون مهلة الإشعار أو الحد الأدنى للمدة اللذين يلتزم بهما Adminium.",
+        "planChanges": "يمكن للأعضاء تغيير خطتهم هناك، خارج الخطط التي يعرضها Adminium.",
+        "loginPage": "رابط تسجيل الدخول مفعّل: يصل الأعضاء إلى البوابة دون المرور عبر Adminium.",
+        "titleLive": "بوابة العملاء الافتراضية في {service} تسمح بأكثر مما يسمح به Adminium",
+        "titleTest": "بوابة العملاء الافتراضية في {service} تسمح بأكثر مما يسمح به Adminium (وضع الاختبار)",
+        "fix": "أوقف هذه الخيارات في إعدادات بوابة العملاء في {service}. يرسل Adminium الأعضاء إلى بوابة خاصة به لا تسمح بأي منها."
+      }
     }
   },
   "appDocuments": {

@@ -12,7 +12,9 @@
  * greyed button.
  *
  * Every action is a sheet; the irreversible one (cancel now) has two steps
- * and says so. A period is refunded through the Payment panel's own two-step
+ * and says so. An upgrade at once shows what falls due now and what each
+ * period costs after it, as the server works it out, before it is made. A
+ * period is refunded through the Payment panel's own two-step
  * refund, by the period's online payment. A test membership the person may
  * rehearse gets the test panel beside it.
  *
@@ -39,14 +41,16 @@ import {
   Radio,
   RadioGroup,
   Select,
+  Skeleton,
 } from '@adminium/ui';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Banknote,
   CalendarCheck,
   CalendarX,
   CircleAlert,
+  CircleArrowUp,
   CirclePause,
   CircleX,
   Clock,
@@ -67,7 +71,7 @@ import {
 
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
-import { DESK_ACTIONS, memberAction, memberPanelKey, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
+import { DESK_ACTIONS, memberAction, memberPanelKey, previewUpgrade, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
 import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
 import { actionErrorText, chipWord } from './memberWords.js';
 import MemberTestPanel from './MemberTestPanel.js';
@@ -148,6 +152,7 @@ function planChoice(plan: PlanLine, locale: string): string {
 function kindWord(period: PeriodView): string {
   if (period.kind === 'fee') return t('payments:member.kind.fee', 'Joining fee');
   if (period.kind === 'difference') return t('payments:member.kind.difference', 'Upgrade difference');
+  if (period.kind === 'trial') return t('payments:member.kind.trial', 'Trial credits');
   return t('payments:member.kind.period', 'Period');
 }
 
@@ -246,6 +251,7 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     const failed = view.periods.find((period) => period.state === 'failed');
     if (failed === undefined) put('failed', CircleAlert, 'payments:member.pastDuePlain', 'The last renewal failed. The failure rule decides how long the member keeps access.', {});
     else put('failed', CircleAlert, 'payments:member.pastDue', 'The {date} renewal failed. The failure rule decides how long the member keeps access.', { date: oneDayOf(failed.startsAt, locale) });
+    if (m.graceEndsAt !== null) put('grace', Clock, 'payments:member.graceEnds', 'The grace ends {date}: the member keeps access until then.', { date: dayTimeOf(m.graceEndsAt, locale) });
   }
   if (chip === 'lapsed') put('lapsed', CircleX, 'payments:member.lapsed', 'The renewal failed and the payment service gave up. The member can come back by paying.', {});
   // Still running until the pause begins: "Paused since" is only for a membership the pause has reached.
@@ -257,12 +263,16 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
 
 function PeriodRow({ period, membership, locale, first }: { period: PeriodView; membership: MemberView; locale: string; first: boolean }): ReactNode {
   const dates = period.kind === 'fee' ? oneDayOf(period.startsAt, locale) : spanOf(period, locale);
-  const way = period.state !== 'paid' && period.state !== 'refunded' && period.state !== 'disputed' ? null : period.attemptId === null ? t('payments:member.way.desk', 'Desk') : wayWord({ way: 'provider', provider: membership.provider });
+  const way = period.state !== 'paid' && period.state !== 'refunded' && period.state !== 'disputed' ? null : period.attemptId === null ? t('payments:member.way.desk', 'Desk') : wayWord({ way: 'provider', provider: period.provider ?? membership.provider });
   const sub =
     period.state === 'failed'
-      ? t('payments:member.row.failed', 'The renewal failed')
+      ? period.failureMessage === null
+        ? t('payments:member.row.failed', 'The renewal failed')
+        : t('payments:member.row.failedWhy', 'The renewal failed: {message}', { message: period.failureMessage })
       : period.state === 'disputed'
-        ? t('payments:member.row.disputed', 'Open dispute: decide when it closes')
+        ? period.disputedAt === null
+          ? t('payments:member.row.disputed', 'Open dispute: decide when it closes')
+          : t('payments:member.row.disputedOn', 'Dispute opened {date}: decide when it closes', { date: dayOf(period.disputedAt, locale) })
         : period.state === 'due'
           ? t('payments:member.row.due', 'Due from {date}', { date: dayOf(period.startsAt, locale) })
           : null;
@@ -293,7 +303,7 @@ function PeriodRow({ period, membership, locale, first }: { period: PeriodView; 
 
 // ─── Sheets ─────────────────────────────────────────────────────────────────
 
-type Sheet = 'pause' | 'resume' | 'undoPause' | 'cancel' | 'undoCancel' | 'change' | 'desk' | 'cancelNow' | 'movePrice' | 'endTrial' | 'refundPick';
+type Sheet = 'pause' | 'resume' | 'undoPause' | 'cancel' | 'undoCancel' | 'change' | 'upgrade' | 'desk' | 'cancelNow' | 'movePrice' | 'endTrial' | 'refundPick';
 
 interface SheetProps {
   view: MemberPanelView;
@@ -374,8 +384,8 @@ function ChangeSheet({ view, locale, run, pending, problem, onClose }: SheetProp
             <Info className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
             <span>
               {m.renewsOn === null
-                ? t('payments:member.change.notePlain', 'From the next renewal. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.')
-                : t('payments:member.change.note', 'From {date}. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.', { date: dayOf(m.renewsOn, locale) })}
+                ? t('payments:member.change.notePlain', "The new plan starts at the next renewal, dearer or cheaper. Only “Move to the plan's new price” waits 30 days after an e-mail.")
+                : t('payments:member.change.note', "The new plan starts at the renewal on {date}, dearer or cheaper. Only “Move to the plan's new price” waits 30 days after an e-mail.", { date: dayOf(m.renewsOn, locale) })}
             </span>
           </p>
         </FormDialogBody>
@@ -385,6 +395,93 @@ function ChangeSheet({ view, locale, run, pending, problem, onClose }: SheetProp
           </Button>
           <Button type="submit" aria-disabled={!chosen} loading={pending} data-testid="member-sheet-change-submit">
             {t('payments:member.change.submit', 'Book the change')}
+          </Button>
+        </FormDialogFooter>
+      </form>
+    </FormDialog>
+  );
+}
+
+/** The plans an upgrade at once may go to: dearer, and charged as often as the plan it is on. */
+export function dearerPlans(view: MemberPanelView): PlanLine[] {
+  const now = view.plan;
+  return view.plans.filter((plan) => moreThan(plan.amount, view.membership.priceAmount) && (now === null || (plan.interval === now.interval && plan.intervalCount === now.intervalCount)));
+}
+
+/** A dearer plan from today: what falls due now and what each period costs after it, read from the server before it is made. */
+function UpgradeSheet({ view, locale, run, pending, problem, onClose }: SheetProps): ReactNode {
+  const plans = dearerPlans(view);
+  const [plan, setPlan] = useState(plans.length === 1 ? plans[0]!.key : '');
+  const m = view.membership;
+  const chosen = plans.find((one) => one.key === plan) ?? null;
+  // Apart from the panel's key: the panel read again after the upgrade must not ask for the preview again.
+  const preview = useQuery({ queryKey: ['member-upgrade-preview', m.id, plan], queryFn: () => previewUpgrade(m.id, plan), enabled: chosen !== null, retry: false, staleTime: 0 });
+  const told = chosen === null ? null : (preview.data ?? null);
+  const money = (amount: string, currency: string): string => formatMoney(amount, currency, locale);
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={560}>
+      <form
+        className="flex min-h-0 flex-col"
+        data-testid="member-sheet-upgrade"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (told !== null) run({ id: m.id, action: 'upgrade', plan });
+        }}
+      >
+        <FormDialogHeader title={t('payments:member.upgrade.title', 'Upgrade now')} closeLabel={t('payments:member.close', 'Close')} />
+        <FormDialogBody className="flex flex-col gap-3.5">
+          {problem === null ? null : <Alert tone="danger" role="alert" title={problem} />}
+          <FormField label={t('payments:member.change.plan', 'Plan')} helper={view.plan === null ? t('payments:member.change.nowPlain', 'Now on {plan}.', { plan: planNameOf(view) }) : t('payments:member.change.now', 'Now on {plan} · {price}.', { plan: view.plan.name, price: planPrice(view.plan, locale) })} required>
+            <Select value={plan} onChange={(event) => setPlan(event.target.value)} data-testid="member-upgrade-plan">
+              <option value="" disabled>
+                {t('payments:member.change.choose', 'Choose a plan')}
+              </option>
+              {plans.map((one) => (
+                <option key={one.key} value={one.key}>
+                  {planChoice(one, locale)}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          {chosen === null ? null : preview.isError ? (
+            <Alert tone="danger" role="alert" title={actionErrorText(preview.error, 'upgrade')} />
+          ) : told === null ? (
+            <div className="flex flex-col gap-2" aria-busy="true" data-testid="member-upgrade-loading">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-5 w-1/2" />
+            </div>
+          ) : (
+            <dl className="m-0 flex flex-col rounded-[12px] border border-border-strong px-3.5" data-testid="member-upgrade-preview">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5">
+                <dt className="flex-1 text-[13px] font-bold">{t('payments:member.upgrade.dueNow', 'Due now')}</dt>
+                <dd className="m-0 flex flex-col items-end">
+                  <bdi dir="ltr" className="font-mono text-[17px] font-bold" data-testid="member-upgrade-due">
+                    {money(told.amount, told.currency)}
+                  </bdi>
+                  {told.until === null ? null : <span className="text-[12px] text-fg-muted">{t('payments:member.upgrade.until', 'for the days until {date}', { date: dayOf(told.until, locale) })}</span>}
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-border py-2.5">
+                <dt className="flex-1 text-[13px] font-bold">{t('payments:member.upgrade.then', 'Then each period')}</dt>
+                <dd className="m-0">
+                  <bdi dir="ltr" className="font-mono text-[13px] font-semibold" data-testid="member-upgrade-then">
+                    {t('payments:member.change.price', '{price} / {every}', { price: money(told.then, told.currency), every: intervalWord(chosen) })}
+                  </bdi>
+                </dd>
+              </div>
+            </dl>
+          )}
+          <p className="flex items-start gap-2 rounded-[10px] bg-info-soft px-3 py-2.5 text-[12.5px] text-fg">
+            <Info className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
+            <span>{t('payments:member.upgrade.note', 'What is due now is a period of its own, taken at the desk or by pay link. The member moves to the new plan once it is paid.')}</span>
+          </p>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('payments:member.dismiss', 'Cancel')}
+          </Button>
+          <Button type="submit" aria-disabled={told === null} loading={pending} data-testid="member-sheet-upgrade-submit">
+            {t('payments:member.upgrade.submit', 'Upgrade now')}
           </Button>
         </FormDialogFooter>
       </form>
@@ -718,6 +815,8 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         return t('payments:member.undoCancel.done', 'The cancel is taken back.');
       case 'change':
         return t('payments:member.change.done', 'The change to {plan} is booked.', { plan: otherPlanName(view, input.plan) });
+      case 'upgrade':
+        return t('payments:member.upgrade.done', 'The upgrade to {plan} is made. The member moves to it once what is due is paid.', { plan: otherPlanName(view, input.plan) });
       case 'desk-payment':
         return t('payments:member.desk.done', 'Recorded {amount} · Desk · {way}', { amount: due === null ? '' : money(due.amount), way: deskWayWord(input.way) });
       case 'cancel-now':
@@ -742,6 +841,8 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
     if (has('change') && view.plans.length > 0) front.push({ id: 'change', label: t('payments:member.action.change', 'Change plan at renewal'), icon: Repeat, sheet: 'change' });
     // Only with a Due period: there is nothing to take before one.
     if (has('desk-payment') && due !== null) front.push({ id: 'desk-payment', label: t('payments:member.action.desk', 'Take a desk payment'), icon: Banknote, sheet: 'desk' });
+    // Only with a dearer plan of the same period to go to.
+    if (has('upgrade') && dearerPlans(view).length > 0) extra.push({ id: 'upgrade', label: t('payments:member.action.upgrade', 'Upgrade now'), icon: CircleArrowUp, sheet: 'upgrade' });
     if (has('cancel-now')) extra.push({ id: 'cancel-now', label: t('payments:member.action.cancelNow', 'Cancel now'), icon: CircleX, sheet: 'cancelNow', danger: true });
     if (has('move-price')) extra.push({ id: 'move-price', label: t('payments:member.action.movePrice', "Move to the plan's new price"), icon: Tag, sheet: 'movePrice' });
     if (has('end-trial')) extra.push({ id: 'end-trial', label: t('payments:member.action.endTrial', 'End this trial early'), icon: Hourglass, sheet: 'endTrial' });
@@ -787,7 +888,9 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         </div>
         {m.signupOpen ? (
           <Notice tone="info" icon={Clock} testId="member-notice-signup">
-            {t('payments:member.notice.signup', 'A sign-up page is open. Nothing is charged until the member finishes it.')}
+            {m.signupExpiresAt === null
+              ? t('payments:member.notice.signup', 'A sign-up page is open. Nothing is charged until the member finishes it.')
+              : t('payments:member.notice.signupUntil', 'A sign-up page is open until {date}. Nothing is charged until the member finishes it.', { date: dayTimeOf(m.signupExpiresAt, locale) })}
           </Notice>
         ) : null}
         {m.needsLook ? (
@@ -935,6 +1038,7 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         />
       ) : null}
       {sheet === 'change' ? <ChangeSheet {...sheetProps} /> : null}
+      {sheet === 'upgrade' ? <UpgradeSheet {...sheetProps} /> : null}
       {sheet === 'desk' && due !== null ? <DeskSheet {...sheetProps} period={due} /> : null}
       {sheet === 'cancelNow' ? <CancelNowSheet {...sheetProps} /> : null}
       {sheet === 'endTrial' ? <EndTrialSheet {...sheetProps} /> : null}

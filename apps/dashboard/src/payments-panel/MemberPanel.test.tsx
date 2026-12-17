@@ -42,6 +42,8 @@ function membershipOf(patch: Partial<MemberView> = {}): MemberView {
     needsLook: false,
     needsLookReason: null,
     signupOpen: false,
+    signupExpiresAt: null,
+    graceEndsAt: null,
     createdAt: '2026-10-01T10:00:00.000Z',
     endedAt: null,
     ...patch,
@@ -49,7 +51,7 @@ function membershipOf(patch: Partial<MemberView> = {}): MemberView {
 }
 
 function periodOf(patch: Partial<PeriodView> = {}): PeriodView {
-  return { id: 'per_2', kind: 'period', state: 'paid', amount: '49.00', currency: 'EUR', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-31T23:00:00.000Z', attemptId: 'att_2', periodKey: '2026-12', ...patch };
+  return { id: 'per_2', kind: 'period', state: 'paid', amount: '49.00', currency: 'EUR', startsAt: '2026-12-01T00:00:00.000Z', endsAt: '2026-12-31T23:00:00.000Z', attemptId: 'att_2', periodKey: '2026-12', provider: 'payments-stripe', failureMessage: null, disputedAt: null, ...patch };
 }
 
 function planOf(patch: Partial<PlanLine> = {}): PlanLine {
@@ -178,6 +180,66 @@ describe('the member panel', () => {
     await user.click(screen.getByTestId('member-sheet-change-submit'));
     await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'change', plan: 'ten' }]));
     expect(await screen.findByText('The change to Ten classes is booked.')).toBeTruthy();
+  });
+
+  it('upgrades now to a dearer plan of the same period, showing what is due now and then before it is made', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/preview'] = { data: { amount: '9.33', currency: 'EUR', until: '2026-12-31T23:00:00.000Z', then: '69.00' } };
+    const plans = [...PLANS, planOf({ key: 'plus', name: 'Plus', amount: '69.00' }), planOf({ key: 'basic', name: 'Basic', amount: '29.00' })];
+    await show(viewOf({ actions: ['pause', 'cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now'], plans }, { way: 'link' }));
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Upgrade now' }));
+    const sheet = screen.getByTestId('member-sheet-upgrade');
+    // Only the dearer plan charged as often as the one it is on, chosen at once as the only one.
+    const select = within(sheet).getByTestId('member-upgrade-plan') as HTMLSelectElement;
+    expect([...select.options].map((option) => option.textContent)).toEqual(['Choose a plan', 'Plus · €69.00 / month']);
+    expect(select.value).toBe('plus');
+    expect((await within(sheet).findByTestId('member-upgrade-due')).textContent).toBe('€9.33');
+    expect(within(sheet).getByText(/^for the days until /)).toBeTruthy();
+    expect(within(sheet).getByTestId('member-upgrade-then').textContent).toBe('€69.00 / month');
+    await user.click(within(sheet).getByTestId('member-sheet-upgrade-submit'));
+    await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', plan: 'plus' }, { id: 'ms_1', action: 'upgrade', plan: 'plus' }]));
+    expect(await screen.findByText('The upgrade to Plus is made. The member moves to it once what is due is paid.')).toBeTruthy();
+  });
+
+  it('leaves out Upgrade now with no dearer plan of the same period, and confirms nothing the server refuses', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ actions: ['upgrade', 'cancel-now'] }));
+    await user.click(screen.getByTestId('member-more'));
+    expect(await screen.findByRole('menuitem', { name: 'Cancel now' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Upgrade now' })).toBeNull();
+    cleanup();
+
+    answers['POST /api/v1/payments/memberships/preview'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'This change takes effect at your next renewal.', details: { reason: 'not-an-upgrade' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf({ actions: ['upgrade'], plans: [planOf({ key: 'plus', name: 'Plus', amount: '69.00' })] }, { way: 'link' }));
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Upgrade now' }));
+    expect(await screen.findByText('That plan is not an upgrade.')).toBeTruthy();
+    expect(screen.getByTestId('member-sheet-upgrade-submit').getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByTestId('member-sheet-upgrade-submit'));
+    expect(posts()).toEqual([{ id: 'ms_1', plan: 'plus' }]);
+  });
+
+  it('says why a period failed, when its dispute opened, when a grace ends and when an open sign-up closes', async () => {
+    await show(
+      viewOf(
+        {
+          periods: [
+            periodOf({ id: 'per_3', state: 'failed', attemptId: null, failureMessage: 'Your card was declined.' }),
+            periodOf({ id: 'per_2', state: 'disputed', disputedAt: '2026-12-05T09:00:00.000Z' }),
+            periodOf({ id: 'per_1', kind: 'trial', amount: '0.00', attemptId: null, provider: null }),
+          ],
+        },
+        { status: 'past_due', graceEndsAt: '2027-01-04T23:00:00.000Z' },
+      ),
+    );
+    expect(screen.getByTestId('member-period-per_3').textContent).toContain('The renewal failed: Your card was declined.');
+    expect(screen.getByTestId('member-period-per_2').textContent).toMatch(/Dispute opened .+: decide when it closes/);
+    expect(screen.getByTestId('member-period-per_1').textContent).toContain('Trial credits');
+    expect(screen.getByTestId('member-head').textContent).toMatch(/The grace ends .+: the member keeps access until then\./);
+    cleanup();
+    await show(viewOf({}, { status: 'pending', signupOpen: true, signupExpiresAt: '2026-12-20T12:00:00.000Z' }));
+    expect(screen.getByTestId('member-notice-signup').textContent).toMatch(/^A sign-up page is open until .+\. Nothing is charged until the member finishes it\.$/);
   });
 
   it('leaves out Change plan with no plan to move to, and names the current plan by its key when its row is gone', async () => {

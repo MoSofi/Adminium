@@ -20,7 +20,7 @@
  *     form lists them, and the key's access names Stripe's form and group.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -356,6 +356,18 @@ describe('PaymentsPage', () => {
     renderPage(setup());
     const event = await screen.findAllByTestId('payments-event-checkout.session.completed');
     expect(textOf(event[0]!)).toBe('checkout.session.completedCopy');
+  });
+
+  it('lists the events memberships need beside the payment events, under their own line', async () => {
+    renderPage(setup({ services: [stripe({ subscriptionWebhookEvents: ['customer.subscription.updated', 'invoice.payment_failed'] })] }));
+    const test = await screen.findByTestId('payments-payments-stripe-test-webhook');
+    expect(within(test).getByTestId('payments-payments-stripe-test-membership-events').textContent).toBe('For memberships:');
+    expect(textOf(within(test).getByTestId('payments-event-invoice.payment_failed'))).toBe('invoice.payment_failedCopy');
+    expect(within(test).getByTestId('payments-event-checkout.session.completed')).toBeTruthy();
+    cleanup();
+    renderPage(setup());
+    await screen.findByTestId('payments-payments-stripe-test-webhook');
+    expect(screen.queryByTestId('payments-payments-stripe-test-membership-events')).toBeNull();
   });
 
   it('gives the Stripe App steps from the CLI to the key, with each command as code', async () => {

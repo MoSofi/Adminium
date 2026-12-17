@@ -242,7 +242,8 @@
       "refund": "Vrátit peníze za období",
       "resume": "Obnovit",
       "undoCancel": "Vzít zrušení zpět",
-      "undoPause": "Vzít pozastavení zpět"
+      "undoPause": "Vzít pozastavení zpět",
+      "upgrade": "Přejít na vyšší tarif hned"
     },
     "back": "Zpět",
     "cancel": {
@@ -270,8 +271,8 @@
     "cantUndo": "Tento krok nelze vrátit.",
     "change": {
       "done": "Změna na {plan} je zarezervovaná.",
-      "note": "Od {date}. Dražší tarif je zdražení: člen dostane e-mail ještě dnes a platí od prvního obnovení, které je nejméně 30 dní daleko.",
-      "notePlain": "Od příštího obnovení. Dražší tarif je zdražení: člen dostane e-mail ještě dnes a platí od prvního obnovení, které je nejméně 30 dní daleko.",
+      "note": "Nový tarif začne platit při obnovení {date}, ať je dražší, nebo levnější. Jen „Převést na novou cenu tarifu“ čeká 30 dní po e-mailu.",
+      "notePlain": "Nový tarif začne platit při příštím obnovení, ať je dražší, nebo levnější. Jen „Převést na novou cenu tarifu“ čeká 30 dní po e-mailu.",
       "plan": "Tarif",
       "submit": "Zarezervovat změnu",
       "title": "Změnit tarif při obnovení",
@@ -325,7 +326,8 @@
     "kind": {
       "difference": "Rozdíl za vyšší tarif",
       "fee": "Vstupní poplatek",
-      "period": "Období"
+      "period": "Období",
+      "trial": "Kredity na zkoušku"
     },
     "label": "Členství",
     "lapsed": "Obnovení se nepovedlo a platební služba to vzdala. Člen se může vrátit zaplacením.",
@@ -351,7 +353,8 @@
     "nextPlanPlain": "{plan} od příštího obnovení, zarezervováno",
     "noPeriods": "Zatím žádná období.",
     "notice": {
-      "signup": "Stránka s přihláškou je otevřená. Nic se neúčtuje, dokud ji člen nedokončí."
+      "signup": "Stránka s přihláškou je otevřená. Nic se neúčtuje, dokud ji člen nedokončí.",
+      "signupUntil": "Stránka s přihláškou je otevřená do {date}. Nic se neúčtuje, dokud ji člen nedokončí."
     },
     "paidThrough": "Zaplaceno do {date}",
     "pastDue": "Obnovení z {date} se nepovedlo. Pravidlo pro nezdařená obnovení určuje, jak dlouho člen přístup má.",
@@ -409,7 +412,9 @@
     "row": {
       "disputed": "Otevřený spor: rozhodněte, až se uzavře",
       "due": "Splatné od {date}",
-      "failed": "Obnovení se nepovedlo"
+      "failed": "Obnovení se nepovedlo",
+      "failedWhy": "Obnovení se nepovedlo: {message}",
+      "disputedOn": "Spor otevřen {date}: rozhodněte, až se uzavře"
     },
     "state": {
       "disputed": "Ve sporu",
@@ -459,6 +464,16 @@
       "week": "{count, plural, one {týden} few {# týdny} many {# týdne} other {# týdnů}}",
       "month": "{count, plural, one {měsíc} few {# měsíce} many {# měsíce} other {# měsíců}}",
       "year": "{count, plural, one {rok} few {# roky} many {# roku} other {# let}}"
+    },
+    "graceEnds": "Lhůta odkladu končí {date}: do té doby má člen přístup.",
+    "upgrade": {
+      "title": "Přejít na vyšší tarif hned",
+      "submit": "Přejít na vyšší tarif hned",
+      "dueNow": "Splatné hned",
+      "until": "za dny do {date}",
+      "then": "Pak za každé období",
+      "note": "To, co je splatné hned, je samostatné období, zaplacené na recepci nebo platebním odkazem. Člen přejde na nový tarif, jakmile je zaplaceno.",
+      "done": "Přechod na {plan} je hotový. Člen na něj přejde, jakmile zaplatí, co je splatné."
     }
   }
 }

@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "沙盒 Webhook",
       "addressTest": "測試 Webhook 網址",
       "addressLive": "正式 Webhook 網址",
-      "addressSandbox": "沙盒 Webhook 網址"
+      "addressSandbox": "沙盒 Webhook 網址",
+      "membershipEvents": "用於會員資格："
     },
     "mode": {
       "test": "測試",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "每個週期從會員的卡或 PayPal 帳戶扣款。",
       "wayLink": "付款連結",
       "wayLinkHint": "適合不想自動扣款的會員。我們會在週期結束前透過電子郵件發送連結。",
-      "ways": "續訂方式"
+      "ways": "續訂方式",
+      "graceRange": "寬限期為 1 到 30 天。",
+      "trialCreditsNone": "此應用程式在免費試用期間不提供額度。",
+      "portal": {
+        "cancel": "會員可以在那裡取消，而不受 Adminium 遵守的通知期或最短期限約束。",
+        "planChanges": "會員可以在那裡更換方案，不限於 Adminium 提供的方案。",
+        "loginPage": "其登入連結已開啟：會員無需經過 Adminium 即可進入入口網站。",
+        "titleLive": "{service} 的預設客戶入口網站允許的操作多於 Adminium",
+        "titleTest": "{service} 的預設客戶入口網站允許的操作多於 Adminium（測試模式）",
+        "fix": "請在 {service} 的客戶入口網站設定中關閉這些選項。Adminium 會將會員引導到自己的入口網站，其中不允許任何這些操作。"
+      }
     }
   },
   "appDocuments": {

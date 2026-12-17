@@ -15,7 +15,7 @@ export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
-export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
+export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
 export type StaffAction = (typeof STAFF_ACTIONS)[number];
 
 /** The front desk's own actions; the rest are a payment manager's. */
@@ -47,14 +47,19 @@ export interface MemberView {
   needsLook: boolean;
   needsLookReason: string | null;
   signupOpen: boolean;
+  /** Until when an open sign-up's page lasts; null when none is open or it lasts until used. */
+  signupExpiresAt: string | null;
+  /** When a past-due member's grace ends under the rule in force; null outside a grace. */
+  graceEndsAt: string | null;
   createdAt: string;
   endedAt: string | null;
 }
 
-export type PeriodKind = 'period' | 'difference' | 'fee';
+/** `trial`: a no-card trial's credits, paid and worth nothing. */
+export type PeriodKind = 'period' | 'difference' | 'fee' | 'trial';
 export type PeriodState = 'open' | 'due' | 'paid' | 'failed' | 'refunded' | 'disputed' | 'void';
 
-/** `periodView`: one period, joining fee or upgrade difference. */
+/** `periodView`: one period, joining fee, upgrade difference or trial's credits. */
 export interface PeriodView {
   id: string;
   kind: PeriodKind;
@@ -66,6 +71,12 @@ export interface PeriodView {
   /** The online payment it was paid by, for the refund flow; null for one paid at the desk or not paid. */
   attemptId: string | null;
   periodKey: string | null;
+  /** The service that charged it; null for a period paid by link or at the desk. */
+  provider: string | null;
+  /** The service's own words for its last failed charge; null once paid. */
+  failureMessage: string | null;
+  /** When the member's bank opened a dispute on it. */
+  disputedAt: string | null;
 }
 
 /** `planLine`: one plan as its row in the app's plans table reads now. */
@@ -107,7 +118,7 @@ export interface MemberRecord {
 
 export type MemberActionInput =
   | { id: string; action: 'pause' | 'resume' | 'cancel' | 'undo-cancel' | 'move-price' }
-  | { id: string; action: 'change'; plan: string }
+  | { id: string; action: 'change' | 'upgrade'; plan: string }
   | { id: string; action: 'desk-payment'; periodId: string; way: 'card' | 'cash' | 'bank-transfer'; reference: string | null; key: string }
   | { id: string; action: 'cancel-now'; refund: string | null }
   | { id: string; action: 'end-trial'; endsAt: string };
@@ -142,6 +153,19 @@ export async function fetchMemberById(id: string): Promise<MemberPanelView> {
 
 export async function memberAction(input: MemberActionInput): Promise<{ done: true; refunded: boolean | null }> {
   return (await api.post<{ data: { done: true; refunded: boolean | null } }>('/api/v1/payments/memberships/action', input)).data;
+}
+
+/** What an upgrade at once makes due now (`until` the paid period's end; null with none running), then each period's price. */
+export interface UpgradePreview {
+  amount: string;
+  currency: string;
+  until: string | null;
+  then: string;
+}
+
+/** Asked before a payment manager confirms an upgrade at once; changes nothing. */
+export async function previewUpgrade(id: string, plan: string): Promise<UpgradePreview> {
+  return (await api.post<{ data: UpgradePreview }>('/api/v1/payments/memberships/preview', { id, plan })).data;
 }
 
 export async function rehearseStep(id: string, step: RehearseStep): Promise<{ done: true }> {

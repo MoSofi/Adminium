@@ -554,6 +554,31 @@ export function eventDisplayName(code: string): string | null {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** The event types to tick at the provider, each with its own copy button. */
+function EventList({ events }: { events: readonly string[] }) {
+  if (events.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1">
+      {events.map((event) => {
+        const shown = eventDisplayName(event);
+        return (
+          <li key={event} className="flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid={`payments-event-${event}`}>
+            {shown === null ? null : (
+              <span dir="ltr" className="text-[12.5px] font-semibold">
+                {shown}
+              </span>
+            )}
+            <span dir="ltr" className={shown === null ? 'font-mono text-[12.5px]' : 'font-mono text-[11.5px] text-fg-muted'}>
+              {event}
+            </span>
+            <CopyButton text={event} label={t('studio:payments.webhook.copyEvent', 'Copy {event}', { event })} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function WebhookCard({ service, mode, view, canManage }: { service: ServiceView; mode: PaymentMode; view: ModeView; canManage: boolean }) {
   const provider = knownProvider(service.key);
   const name = providerWord(provider, service.name);
@@ -583,27 +608,18 @@ function WebhookCard({ service, mode, view, canManage }: { service: ServiceView;
           </div>
         )}
       </div>
-      {service.webhookEvents.length > 0 ? (
+      {service.webhookEvents.length > 0 || (service.subscriptionWebhookEvents ?? []).length > 0 ? (
         <div className="flex flex-col gap-1">
           <span className="text-[12.5px] font-semibold">{t('studio:payments.webhook.events', 'Tick these events in {provider}', { provider: name })}</span>
-          <ul className="flex flex-col gap-1">
-            {service.webhookEvents.map((event) => {
-              const shown = eventDisplayName(event);
-              return (
-                <li key={event} className="flex flex-wrap items-center gap-x-2 gap-y-0.5" data-testid={`payments-event-${event}`}>
-                  {shown === null ? null : (
-                    <span dir="ltr" className="text-[12.5px] font-semibold">
-                      {shown}
-                    </span>
-                  )}
-                  <span dir="ltr" className={shown === null ? 'font-mono text-[12.5px]' : 'font-mono text-[11.5px] text-fg-muted'}>
-                    {event}
-                  </span>
-                  <CopyButton text={event} label={t('studio:payments.webhook.copyEvent', 'Copy {event}', { event })} />
-                </li>
-              );
-            })}
-          </ul>
+          <EventList events={service.webhookEvents} />
+          {(service.subscriptionWebhookEvents ?? []).length > 0 ? (
+            <>
+              <span className="mt-1 text-[12.5px] text-fg-muted" data-testid={`payments-${service.key}-${mode}-membership-events`}>
+                {t('studio:payments.webhook.membershipEvents', 'For memberships:')}
+              </span>
+              <EventList events={service.subscriptionWebhookEvents ?? []} />
+            </>
+          ) : null}
         </div>
       ) : null}
       {provider === 'stripe' ? (

@@ -4941,7 +4941,8 @@ export default {
       "headingSandbox": "Sandbox-Webhook",
       "addressTest": "Adresse des Test-Webhooks",
       "addressLive": "Adresse des Live-Webhooks",
-      "addressSandbox": "Adresse des Sandbox-Webhooks"
+      "addressSandbox": "Adresse des Sandbox-Webhooks",
+      "membershipEvents": "Für Mitgliedschaften:"
     },
     "mode": {
       "test": "Test",
@@ -5684,7 +5685,17 @@ export default {
       "wayAutoHint": "Die Karte des Mitglieds oder sein Konto bei PayPal wird jeden Zeitraum belastet.",
       "wayLink": "Zahlungslink",
       "wayLinkHint": "Für Mitglieder, die keine automatische Abbuchung wollen. Wir senden vor Ende des Zeitraums einen Link per E-Mail.",
-      "ways": "Wege zu verlängern"
+      "ways": "Wege zu verlängern",
+      "graceRange": "Eine Kulanzfrist dauert 1 bis 30 Tage.",
+      "trialCreditsNone": "Diese App gibt während einer kostenlosen Testphase kein Guthaben.",
+      "portal": {
+        "cancel": "Mitglieder können dort kündigen, ohne die Frist oder Mindestlaufzeit, die Adminium einhält.",
+        "planChanges": "Mitglieder können dort ihren Tarif wechseln, auch zu Tarifen, die Adminium nicht anbietet.",
+        "loginPage": "Der Anmeldelink ist aktiv: Mitglieder erreichen das Portal, ohne über Adminium zu gehen.",
+        "titleLive": "Das Standard-Kundenportal von {service} erlaubt mehr als Adminium",
+        "titleTest": "Das Standard-Kundenportal von {service} erlaubt mehr als Adminium (Testmodus)",
+        "fix": "Schalten Sie das in den Kundenportal-Einstellungen von {service} aus. Adminium schickt Mitglieder in ein eigenes Portal, das nichts davon erlaubt."
+      }
     }
   },
   "appDocuments": {

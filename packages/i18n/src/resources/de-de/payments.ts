@@ -252,7 +252,8 @@ export default {
       "refund": "Einen Zeitraum erstatten",
       "resume": "Fortsetzen",
       "undoCancel": "Kündigung zurücknehmen",
-      "undoPause": "Pause zurücknehmen"
+      "undoPause": "Pause zurücknehmen",
+      "upgrade": "Jetzt upgraden"
     },
     "back": "Zurück",
     "cancel": {
@@ -280,8 +281,8 @@ export default {
     "cantUndo": "Das lässt sich nicht rückgängig machen.",
     "change": {
       "done": "Der Wechsel zu {plan} ist gebucht.",
-      "note": "Ab {date}. Ein teurerer Tarif ist eine Preiserhöhung: Das Mitglied bekommt heute eine E-Mail, und sie gilt ab der ersten Verlängerung, die mindestens 30 Tage entfernt ist.",
-      "notePlain": "Ab der nächsten Verlängerung. Ein teurerer Tarif ist eine Preiserhöhung: Das Mitglied bekommt heute eine E-Mail, und sie gilt ab der ersten Verlängerung, die mindestens 30 Tage entfernt ist.",
+      "note": "Der neue Tarif gilt ab der Verlängerung am {date}, ob teurer oder günstiger. Nur „Auf den neuen Tarifpreis umstellen“ wartet 30 Tage nach einer E-Mail.",
+      "notePlain": "Der neue Tarif gilt ab der nächsten Verlängerung, ob teurer oder günstiger. Nur „Auf den neuen Tarifpreis umstellen“ wartet 30 Tage nach einer E-Mail.",
       "plan": "Tarif",
       "submit": "Wechsel buchen",
       "title": "Tarif zur Verlängerung wechseln",
@@ -335,7 +336,8 @@ export default {
     "kind": {
       "difference": "Upgrade-Differenz",
       "fee": "Aufnahmegebühr",
-      "period": "Zeitraum"
+      "period": "Zeitraum",
+      "trial": "Testphasen-Guthaben"
     },
     "label": "Mitgliedschaft",
     "lapsed": "Die Verlängerung ist fehlgeschlagen, und der Zahlungsdienst hat aufgegeben. Das Mitglied kann durch Bezahlen zurückkommen.",
@@ -361,7 +363,8 @@ export default {
     "nextPlanPlain": "{plan} ab der nächsten Verlängerung, gebucht",
     "noPeriods": "Noch keine Zeiträume.",
     "notice": {
-      "signup": "Eine Anmeldeseite ist offen. Es wird nichts berechnet, bis das Mitglied sie abschließt."
+      "signup": "Eine Anmeldeseite ist offen. Es wird nichts berechnet, bis das Mitglied sie abschließt.",
+      "signupUntil": "Eine Anmeldeseite ist bis {date} offen. Es wird nichts berechnet, bis das Mitglied sie abschließt."
     },
     "paidThrough": "Bezahlt bis {date}",
     "pastDue": "Die Verlängerung vom {date} ist fehlgeschlagen. Die Regel für fehlgeschlagene Zahlungen entscheidet, wie lange das Mitglied Zugang behält.",
@@ -419,7 +422,9 @@ export default {
     "row": {
       "disputed": "Offener Widerspruch: entscheiden, wenn er abgeschlossen ist",
       "due": "Fällig ab {date}",
-      "failed": "Die Verlängerung ist fehlgeschlagen"
+      "failed": "Die Verlängerung ist fehlgeschlagen",
+      "failedWhy": "Die Verlängerung ist fehlgeschlagen: {message}",
+      "disputedOn": "Widerspruch eingelegt am {date}: entscheiden, wenn er abgeschlossen ist"
     },
     "state": {
       "disputed": "Widersprochen",
@@ -469,6 +474,16 @@ export default {
       "week": "{count, plural, one {Woche} other {# Wochen}}",
       "month": "{count, plural, one {Monat} other {# Monate}}",
       "year": "{count, plural, one {Jahr} other {# Jahre}}"
+    },
+    "graceEnds": "Die Kulanzfrist endet am {date}: Bis dahin behält das Mitglied Zugang.",
+    "upgrade": {
+      "title": "Jetzt upgraden",
+      "submit": "Jetzt upgraden",
+      "dueNow": "Jetzt fällig",
+      "until": "für die Tage bis {date}",
+      "then": "Danach je Zeitraum",
+      "note": "Was jetzt fällig ist, ist ein eigener Zeitraum, am Empfang oder per Zahlungslink bezahlt. Das Mitglied wechselt in den neuen Tarif, sobald er bezahlt ist.",
+      "done": "Das Upgrade auf {plan} ist erfolgt. Das Mitglied wechselt, sobald der fällige Betrag bezahlt ist."
     }
   }
 } as const;

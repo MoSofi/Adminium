@@ -252,7 +252,8 @@ export default {
       "refund": "Refund a period",
       "resume": "Resume",
       "undoCancel": "Undo the cancel",
-      "undoPause": "Undo the pause"
+      "undoPause": "Undo the pause",
+      "upgrade": "Upgrade now"
     },
     "back": "Back",
     "cancel": {
@@ -280,8 +281,8 @@ export default {
     "cantUndo": "This can't be undone.",
     "change": {
       "done": "The change to {plan} is booked.",
-      "note": "From {date}. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.",
-      "notePlain": "From the next renewal. A dearer plan is a price rise: the member is e-mailed today and it starts at the first renewal at least 30 days away.",
+      "note": "The new plan starts at the renewal on {date}, dearer or cheaper. Only “Move to the plan's new price” waits 30 days after an e-mail.",
+      "notePlain": "The new plan starts at the next renewal, dearer or cheaper. Only “Move to the plan's new price” waits 30 days after an e-mail.",
       "plan": "Plan",
       "submit": "Book the change",
       "title": "Change the plan at renewal",
@@ -335,7 +336,8 @@ export default {
     "kind": {
       "difference": "Upgrade difference",
       "fee": "Joining fee",
-      "period": "Period"
+      "period": "Period",
+      "trial": "Trial credits"
     },
     "label": "Membership",
     "lapsed": "The renewal failed and the payment service gave up. The member can come back by paying.",
@@ -361,7 +363,8 @@ export default {
     "nextPlanPlain": "{plan} from the next renewal, booked",
     "noPeriods": "No periods yet.",
     "notice": {
-      "signup": "A sign-up page is open. Nothing is charged until the member finishes it."
+      "signup": "A sign-up page is open. Nothing is charged until the member finishes it.",
+      "signupUntil": "A sign-up page is open until {date}. Nothing is charged until the member finishes it."
     },
     "paidThrough": "Paid through {date}",
     "pastDue": "The {date} renewal failed. The failure rule decides how long the member keeps access.",
@@ -419,7 +422,9 @@ export default {
     "row": {
       "disputed": "Open dispute: decide when it closes",
       "due": "Due from {date}",
-      "failed": "The renewal failed"
+      "failed": "The renewal failed",
+      "failedWhy": "The renewal failed: {message}",
+      "disputedOn": "Dispute opened {date}: decide when it closes"
     },
     "state": {
       "disputed": "Disputed",
@@ -469,6 +474,16 @@ export default {
       "week": "{count, plural, one {week} other {# weeks}}",
       "month": "{count, plural, one {month} other {# months}}",
       "year": "{count, plural, one {year} other {# years}}"
+    },
+    "graceEnds": "The grace ends {date}: the member keeps access until then.",
+    "upgrade": {
+      "title": "Upgrade now",
+      "submit": "Upgrade now",
+      "dueNow": "Due now",
+      "until": "for the days until {date}",
+      "then": "Then each period",
+      "note": "What is due now is a period of its own, taken at the desk or by pay link. The member moves to the new plan once it is paid.",
+      "done": "The upgrade to {plan} is made. The member moves to it once what is due is paid."
     }
   }
 } as const;
