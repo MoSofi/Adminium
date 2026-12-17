@@ -1,5 +1,16 @@
 # @adminium/manifest
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- 8f49f94: A price add-on's groups may name a yes/no column (`adjuster.person.groups.active`): a person whose row says no is out of the group while the row is kept, so a group can follow a membership, joined while it runs and left when it ends.
+- 091405a: A ledger may declare up to 24 actions (16 before); an add-on with more than sixteen needs this release.
+- ac382a7: A membership's periods may name the plan each one pays for (`periods.plan`): the plan in force, or the one a change brings in. An app reads a period's credits from it.
+- fdf9420: A no-card trial gives the plan's credits when the admin switches them on and the app's periods take a `trial` kind (`periods.trials`). A withdrawal gives an upgrade's difference back too; a payment service that changes prices from the next period only (`changesAtOnce: false`) is never offered an upgrade at once; plans priced in a business's own settings currency are offered; a grace is at most 30 days.
+- Updated dependencies [fdf9420]
+  - @adminium/add-on-contracts@0.4.0-rc.14
+
 ## 0.4.0-rc.13
 
 ### Patch Changes

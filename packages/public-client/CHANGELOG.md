@@ -1,5 +1,12 @@
 # @adminium/public-client
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- 334b0da: `memberships.mine` also says when a membership started, which service charges it, when a grace ends, when a pause begins and when a cancel asked now would take effect.
+- 00fd932: An app's own screens can now take memberships through the public client: `client.memberships` reads the plans and the ways open, joins (with its human check), answers what the signed-in person holds and runs each of their actions on it — pay, cancel, take a cancel back, the card page, a change of plan, joining from a trial, withdrawal — and sends the cancel form for anyone. `memberships.preview` answers what an upgrade at once charges today before the member confirms it (`POST /api/v1/public/memberships/preview`): the payment service's own figure where it can say, else Adminium's sum over the paid period running now. The client also knows the `PUBLIC_MEMBERSHIP_REFUSED` and `PUBLIC_NOT_HOLDING` refusals.
+
 ## 0.4.0-rc.13
 
 No changes in this release.

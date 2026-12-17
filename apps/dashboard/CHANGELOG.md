@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- 64b6463: Studio lists the webhook events memberships need for each payment service, and warns of a Stripe card page that lets members change more than the business allows; the member panel's plan-change note says a change starts at the next renewal.
+- Updated dependencies [fdf9420]
+  - @adminium/add-on-contracts@0.4.0-rc.14
+  - @adminium/legal-kit@0.4.0-rc.14
+  - @adminium/widgets@0.4.0-rc.14
+  - @adminium/charts@0.4.0-rc.14
+  - @adminium/engine@0.4.0-rc.14
+  - @adminium/i18n@0.4.0-rc.14
+  - @adminium/site@0.4.0-rc.14
+  - @adminium/tokens@0.4.0-rc.14
+  - @adminium/ui@0.4.0-rc.14
+
 ## 0.4.0-rc.13
 
 ### Patch Changes

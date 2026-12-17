@@ -1,5 +1,12 @@
 # @adminium/add-on-contracts
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- fdf9420: A no-card trial gives the plan's credits when the admin switches them on and the app's periods take a `trial` kind (`periods.trials`). A withdrawal gives an upgrade's difference back too; a payment service that changes prices from the next period only (`changesAtOnce: false`) is never offered an upgrade at once; plans priced in a business's own settings currency are offered; a grace is at most 30 days.
+- @adminium/site@0.4.0-rc.14
+
 ## 0.4.0-rc.13
 
 ### Patch Changes

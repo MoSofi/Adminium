@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- 917596b: A payment manager can upgrade a pay-link member at once from the member panel, after reading what it makes due now. The panel also shows why a period's charge failed, when a dispute opened, when a grace ends and until when an open sign-up lasts.
+- fdf9420: A no-card trial gives the plan's credits when the admin switches them on and the app's periods take a `trial` kind (`periods.trials`). A withdrawal gives an upgrade's difference back too; a payment service that changes prices from the next period only (`changesAtOnce: false`) is never offered an upgrade at once; plans priced in a business's own settings currency are offered; a grace is at most 30 days.
+
 ## 0.4.0-rc.13
 
 ### Patch Changes

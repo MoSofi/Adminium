@@ -1,5 +1,36 @@
 # @adminium/server
 
+## 0.4.0-rc.14
+
+### Patch Changes
+
+- 8f49f94: A price add-on's groups may name a yes/no column (`adjuster.person.groups.active`): a person whose row says no is out of the group while the row is kept, so a group can follow a membership, joined while it runs and left when it ends.
+- 334b0da: `memberships.mine` also says when a membership started, which service charges it, when a grace ends, when a pause begins and when a cancel asked now would take effect.
+- ac382a7: A membership's periods may name the plan each one pays for (`periods.plan`): the plan in force, or the one a change brings in. An app reads a period's credits from it.
+- b0e0b1f: A member's withdrawal, or staff ending a membership now, refunds through the app's own refund rows when the app keeps its refunds that way, instead of being refused.
+- 917596b: A payment manager can upgrade a pay-link member at once from the member panel, after reading what it makes due now. The panel also shows why a period's charge failed, when a dispute opened, when a grace ends and until when an open sign-up lasts.
+- 64b6463: Studio lists the webhook events memberships need for each payment service, and warns of a Stripe card page that lets members change more than the business allows; the member panel's plan-change note says a change starts at the next renewal.
+- fdf9420: A no-card trial gives the plan's credits when the admin switches them on and the app's periods take a `trial` kind (`periods.trials`). A withdrawal gives an upgrade's difference back too; a payment service that changes prices from the next period only (`changesAtOnce: false`) is never offered an upgrade at once; plans priced in a business's own settings currency are offered; a grace is at most 30 days.
+- 00fd932: An app's own screens can now take memberships through the public client: `client.memberships` reads the plans and the ways open, joins (with its human check), answers what the signed-in person holds and runs each of their actions on it — pay, cancel, take a cancel back, the card page, a change of plan, joining from a trial, withdrawal — and sends the cancel form for anyone. `memberships.preview` answers what an upgrade at once charges today before the member confirms it (`POST /api/v1/public/memberships/preview`): the payment service's own figure where it can say, else Adminium's sum over the paid period running now. The client also knows the `PUBLIC_MEMBERSHIP_REFUSED` and `PUBLIC_NOT_HOLDING` refusals.
+- Updated dependencies [8f49f94]
+- Updated dependencies [091405a]
+- Updated dependencies [ac382a7]
+- Updated dependencies [917596b]
+- Updated dependencies [fdf9420]
+  - @adminium/manifest@0.4.0-rc.14
+  - @adminium/meta@0.4.0-rc.14
+  - @adminium/add-on-contracts@0.4.0-rc.14
+  - @adminium/legal-kit@0.4.0-rc.14
+  - @adminium/adapter-mysql@0.4.0-rc.14
+  - @adminium/adapter-postgres@0.4.0-rc.14
+  - @adminium/adapter-sqlite@0.4.0-rc.14
+  - @adminium/engine@0.4.0-rc.14
+  - @adminium/i18n@0.4.0-rc.14
+  - @adminium/llm@0.4.0-rc.14
+  - @adminium/schema-import@0.4.0-rc.14
+  - @adminium/site@0.4.0-rc.14
+  - @adminium/skin-kit@0.4.0-rc.14
+
 ## 0.4.0-rc.13
 
 ### Patch Changes
