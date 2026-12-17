@@ -99,7 +99,7 @@ export function priceKitManifest(over: Doc = {}): Doc {
     license: 'MIT',
     description: { key: 'kit.description', fallback: 'Lowers prices.' },
     categories: ['data'],
-    compatibility: { minAdminiumVersion: '0.3.18' },
+    compatibility: { minAdminiumVersion: '0.4.0-rc.14' },
     addOn: {
       attaches: [{ app: '*', range: '*' }],
       connect: { kind: 'none' },

@@ -210,8 +210,11 @@ describe('the add-on\'s adjuster', () => {
 
   it('keeps a person in a group while its yes/no column says so, when it names one', () => {
     const groups = (over: Doc) => ({ person: { ...ADJUSTER.person, groups: { ...ADJUSTER.person.groups, ...over } } });
-    const withActive = kit({ adjuster: groups({ active: 'active' }), table: ['group_members', (table) => ({ ...table, columns: [...table.columns, { ref: 'active', type: 'bool', default: true }] })] });
+    const unfloored = kit({ adjuster: groups({ active: 'active' }), table: ['group_members', (table) => ({ ...table, columns: [...table.columns, { ref: 'active', type: 'bool', default: true }] })] });
+    expect(issuesOf(unfloored).join('\n')).toContain('"adjuster.person.groups.active" is read by Adminium 0.4.0-rc.14');
+    const withActive = { ...unfloored, compatibility: { ...(unfloored['compatibility'] as Doc), minAdminiumVersion: '0.4.0-rc.14' } };
     expect(issuesOf(withActive)).toEqual([]);
+    expect(installFloorWords(withActive).map((one) => one.word)).toContain('adjuster.person.groups.active');
     expect(issuesOf(kit({ adjuster: groups({ active: 'active' }) })).join('\n')).toContain('addOn.adjuster.person.groups.active');
     expect(issuesOf(kit({ adjuster: groups({ active: 'member_key' }) })).join('\n')).toContain('"group_members.member_key" says whether the person is still in the group: a yes/no');
   });

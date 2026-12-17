@@ -37,7 +37,7 @@ const stateName = z.string().min(1).max(40);
 /** The most ledgers one add-on declares. */
 export const LEDGERS_MAX = 4;
 /** The most actions one ledger declares. */
-export const LEDGER_ACTIONS_MAX = 16;
+export const LEDGER_ACTIONS_MAX = 24;
 /** The most tables one ledger may write. */
 export const LEDGER_WRITES_MAX = 12;
 /** The most reads one action declares. */

@@ -510,6 +510,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.holds',
   // An app role that does the front desk's work on the app's members.
   'roles.membershipsManage',
+  // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
+  'adjuster.person.groups.active',
+  'ledger.manyActions',
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
@@ -941,6 +944,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   memberships: MEMBERSHIPS_MIN,
   'publicAccess.holds': MEMBERSHIPS_MIN,
   'roles.membershipsManage': MEMBERSHIPS_MIN,
+  'adjuster.person.groups.active': '0.4.0-rc.14',
+  'ledger.manyActions': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
@@ -990,6 +995,14 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (block['ledgers'] !== undefined) out.push({ word: 'addOn.ledgers', path: 'addOn.ledgers' });
     if (block['adjuster'] !== undefined) out.push({ word: 'addOn.adjuster', path: 'addOn.adjuster' });
     if (isDoc(block['adjuster']) && isDoc(block['adjuster']['vouchers']) && block['adjuster']['vouchers']['held'] !== undefined) out.push({ word: 'adjuster.vouchers.held', path: 'addOn.adjuster.vouchers.held' });
+    if (isDoc(block['adjuster']) && isDoc(block['adjuster']['person']) && isDoc(block['adjuster']['person']['groups']) && block['adjuster']['person']['groups']['active'] !== undefined) {
+      out.push({ word: 'adjuster.person.groups.active', path: 'addOn.adjuster.person.groups.active' });
+    }
+    if (Array.isArray(block['ledgers'])) {
+      block['ledgers'].forEach((ledger: unknown, index) => {
+        if (isDoc(ledger) && isDoc(ledger['actions']) && Object.keys(ledger['actions']).length > 16) out.push({ word: 'ledger.manyActions', path: `addOn.ledgers.${String(index)}.actions` });
+      });
+    }
     if (block['checker'] !== undefined) out.push({ word: 'addOn.checker', path: 'addOn.checker' });
     if (block['panels'] !== undefined) out.push({ word: 'addOn.panels', path: 'addOn.panels' });
     if (block['words'] !== undefined) out.push({ word: 'addOn.words', path: 'addOn.words' });

@@ -526,6 +526,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.holds',
   // The front desk's right on an app's members (rbac/permissions.ts appMembershipsPermission), read by the staff routes.
   'roles.membershipsManage',
+  // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
+  'adjuster.person.groups.active',
+  'ledger.manyActions',
   // A reminder before a renewal led by the member table's days (outbox/producers.ts), and leads beyond 14 days.
   'outbox.beforeMemberships',
   'outbox.beforeLong',

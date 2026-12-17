@@ -7344,7 +7344,7 @@ whose rows it alone plans, written by Adminium inside the save of the row that
 | `refusal` | `stock` or `value`: which of the two public refusals a guest hears (`PUBLIC_OUT_OF_STOCK`, `PUBLIC_CARD_REFUSED`). |
 | `receipts` | One of the add-on's tables, with exactly the [receipt columns](#the-receipt-table). Adminium alone writes it. |
 | `writes` | Up to twelve of the add-on's own tables, each with the columns an answer may `insert` and, by a key, `update`. Never a delete. Never a total, a balance, a formula, a stamp, a number, a code, a copy or the key. A table an answer inserts into carries `receipt_id`, a link to the receipt table that may be empty; Adminium fills it. Such a table carries no booking rule, no slot or night limit and no number without gaps. |
-| `actions` | 1–16, by name. |
+| `actions` | 1–24, by name (16 before Adminium 0.4.0). |
 
 An **action**:
 

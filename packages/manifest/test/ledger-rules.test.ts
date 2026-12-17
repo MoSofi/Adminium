@@ -68,6 +68,14 @@ describe('a ledger declaration', () => {
     expect(ledgersSchema.safeParse([{ ...LEDGER, refusal: 'money' }]).success).toBe(false);
   });
 
+  it('takes up to 24 actions, and more than sixteen only from the release that reads them', () => {
+    const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`act-${String(i + 1)}`, LEDGER.actions.use]));
+    expect(ledgersSchema.safeParse([{ ...LEDGER, actions: many(24) }]).success).toBe(true);
+    expect(ledgersSchema.safeParse([{ ...LEDGER, actions: many(25) }]).success).toBe(false);
+    expect(installFloorWords(kit({ ledger: { actions: many(16) } })).map((one) => one.word)).not.toContain('ledger.manyActions');
+    expect(installFloorWords(kit({ ledger: { actions: many(17) } })).find((one) => one.word === 'ledger.manyActions')).toEqual({ word: 'ledger.manyActions', path: 'addOn.ledgers.0.actions' });
+  });
+
   it('an action reads at most six times, by known sources, and never deletes', () => {
     const action = LEDGER.actions.use;
     const withReads = (reads: unknown[]) => ledgersSchema.safeParse([{ ...LEDGER, actions: { use: { ...action, reads } } }]).success;
