@@ -83,6 +83,8 @@ export const serviceView = z.object({
   readersOnly: z.boolean(),
   /** The event types to tick at the provider, as its server half lists them (empty when it lists none). */
   webhookEvents: z.array(z.string()),
+  /** The event types its recurring half adds to the same webhook, for memberships (empty when it has none, or lists none beyond the payment half's). */
+  subscriptionWebhookEvents: z.array(z.string()),
   path: z.enum(['app', 'by-hand']).nullable(),
   stopped: z.boolean(),
   liveOn: z.boolean(),

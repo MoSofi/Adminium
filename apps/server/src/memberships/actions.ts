@@ -25,9 +25,9 @@
  *   - withdraw within the legal period: ended now, the unused part refunded
  *     by the refund flow (a period's charge is a payment attempt).
  */
-import { FIRST_CHARGE_MIN_LEAD_MS, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
+import { FIRST_CHARGE_MIN_LEAD_MS, isProviderError, PAYMENT_MODES, PORTAL_WARNINGS, type PaymentMode, type PortalEnsured, type PortalWarning, type ProviderError, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentSettingsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, paymentSettingsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
 import { mirrorMember } from './mirror.js';
@@ -47,7 +47,56 @@ export interface ActionDeps extends SettleDeps {
 }
 
 const PORTAL_DOC = (provider: string, mode: PaymentMode) => `membership-portal:${provider}:${mode}`;
-const portalSchema = z.object({ ref: z.string().min(1).max(255).nullable() }).strict();
+/** The service's card page configuration, and what its default one lets a member do beyond it (absent in one kept before they were). */
+const portalSchema = z.object({ ref: z.string().min(1).max(255).nullable(), warnings: z.array(z.enum(PORTAL_WARNINGS)).max(PORTAL_WARNINGS.length).optional() }).strict();
+
+/**
+ * The card page configuration made or re-checked at the service, kept with
+ * the service's warnings about its default one, so Studio can say them.
+ */
+async function ensuredPortal(deps: Pick<ActionDeps, 'meta' | 'now'>, service: SubscriptionProvider, key: string, mode: PaymentMode): Promise<PortalEnsured | ProviderError> {
+  const docs = paymentSettingsRepo(deps.meta);
+  const kept = await docs.get(PORTAL_DOC(key, mode), portalSchema);
+  const known = kept?.ref ?? null;
+  const portal = await service.ensurePortal({ knownRef: known, idempotencyKey: `mpo:${key}:${mode}:${known ?? 'new'}` });
+  if (isProviderError(portal)) return portal;
+  const warnings = PORTAL_WARNINGS.filter((one) => portal.defaultWarnings.includes(one));
+  const same = kept !== null && kept.warnings !== undefined && kept.warnings.length === warnings.length && warnings.every((one) => kept.warnings!.includes(one));
+  if (portal.configurationRef !== known || !same) await docs.set(PORTAL_DOC(key, mode), portalSchema, { ref: portal.configurationRef, warnings }, (deps.now ?? Date.now)());
+  return portal;
+}
+
+/**
+ * Each service's card page made or re-checked in each mode it has a key for,
+ * when memberships are switched on: its warnings reach Studio before any
+ * member opens the page. A service that cannot be reached is asked again when
+ * a member opens it.
+ */
+export async function checkPortals(deps: ActionDeps, keys: readonly string[]): Promise<void> {
+  for (const key of keys) {
+    for (const mode of PAYMENT_MODES) {
+      try {
+        const lookup = await deps.subscriptionFor(key, mode);
+        if (lookup.ok) await ensuredPortal(deps, lookup.provider, key, mode);
+      } catch {
+        // Asked again when a member opens the card page.
+      }
+    }
+  }
+}
+
+/** What each service's default card page lets a member do beyond the engine's, as last told; only those that warn. */
+export async function portalWarningsOf(meta: MetaDb, keys: readonly string[]): Promise<{ provider: string; mode: PaymentMode; warnings: PortalWarning[] }[]> {
+  const docs = paymentSettingsRepo(meta);
+  const out: { provider: string; mode: PaymentMode; warnings: PortalWarning[] }[] = [];
+  for (const provider of keys) {
+    for (const mode of PAYMENT_MODES) {
+      const warnings = (await docs.get(PORTAL_DOC(provider, mode), portalSchema))?.warnings ?? [];
+      if (warnings.length > 0) out.push({ provider, mode, warnings });
+    }
+  }
+  return out;
+}
 
 async function lookupOf(deps: ActionDeps, membership: Membership) {
   if (membership.way !== 'provider' || membership.provider === null || membership.subscriptionRef === null) return null;
@@ -156,11 +205,8 @@ export async function manageCard(deps: ActionDeps, membership: Membership, input
   const lookup = await lookupOf(deps, membership);
   if (lookup === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const service = lookup.provider;
-  const docs = paymentSettingsRepo(deps.meta);
-  const known = (await docs.get(PORTAL_DOC(membership.provider!, membership.mode), portalSchema))?.ref ?? null;
-  const portal = await service.ensurePortal({ knownRef: known, idempotencyKey: `mpo:${membership.provider!}:${membership.mode}:${known ?? 'new'}` });
-  if (isProviderError(portal)) return isProviderError(portal) && portal.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
-  if (portal.configurationRef !== known) await docs.set(PORTAL_DOC(membership.provider!, membership.mode), portalSchema, { ref: portal.configurationRef }, (deps.now ?? Date.now)());
+  const portal = await ensuredPortal(deps, service, membership.provider!, membership.mode);
+  if (isProviderError(portal)) return portal.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const link = await service.manageLink(membership.customerRef, { returnUrl: input.returnUrl, locale: input.locale, configurationRef: portal.configurationRef });
   if (isProviderError(link)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   if (link.url === null) return refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.');

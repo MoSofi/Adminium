@@ -30,6 +30,9 @@ import {
   PAYMENT_PROVIDER_CONTRACT,
   PAYMENT_PROVIDER_VERSION,
   PAYMENT_WEBHOOK_EVENTS_EXPORT,
+  SUBSCRIPTION_PROVIDER_CONTRACT,
+  SUBSCRIPTION_PROVIDER_VERSION,
+  SUBSCRIPTION_WEBHOOK_EVENTS_EXPORT,
   type CredentialCheck,
   type PaymentMode,
 } from '@adminium/add-on-contracts';
@@ -108,10 +111,11 @@ interface PaymentAddOn {
 
 /**
  * The event types a loaded server half lists for its webhook, read off its
- * optional named export and kept only when it is a short list of short names.
+ * optional named export (the payment half's, or the recurring half's) and
+ * kept only when it is a short list of short names.
  */
-function webhookEventsOf(module: unknown): string[] {
-  const value = (module as Record<string, unknown> | null)?.[PAYMENT_WEBHOOK_EVENTS_EXPORT];
+function webhookEventsOf(module: unknown, name: string = PAYMENT_WEBHOOK_EVENTS_EXPORT): string[] {
+  const value = (module as Record<string, unknown> | null)?.[name];
   if (!Array.isArray(value) || value.length > 30) return [];
   return value.filter((one): one is string => typeof one === 'string' && /^[A-Za-z0-9._*-]{1,120}$/.test(one));
 }
@@ -228,6 +232,8 @@ export function paymentsRoutes(deps: PaymentsRoutesDeps): FastifyPluginAsyncZod 
     const runtime = deps.runtime();
     const readers = readersOnly(manifest);
     const entry = runtime === null ? null : readers ? providerByKey(runtime, CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, manifest.key) : providerByKey(runtime, PAYMENT_PROVIDER_CONTRACT, PAYMENT_PROVIDER_VERSION, manifest.key);
+    const subscriptions = runtime === null ? null : providerByKey(runtime, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, manifest.key);
+    const paymentEvents = entry === null || readers ? [] : webhookEventsOf(entry.module);
     const mode = (which: PaymentMode) => ({
       fields: fields.map((field) => {
         const saved = state[which].fields[field.key];
@@ -250,7 +256,9 @@ export function paymentsRoutes(deps: PaymentsRoutesDeps): FastifyPluginAsyncZod 
       loaded: entry !== null,
       hasPaths: TWO_PATHS.has(manifest.key),
       readersOnly: readers,
-      webhookEvents: entry === null || readers ? [] : webhookEventsOf(entry.module),
+      webhookEvents: paymentEvents,
+      // The same webhook carries the recurring half's events; one the payment half lists already is not said twice.
+      subscriptionWebhookEvents: subscriptions === null || readers ? [] : webhookEventsOf(subscriptions.module, SUBSCRIPTION_WEBHOOK_EVENTS_EXPORT).filter((event) => !paymentEvents.includes(event)),
       path: state.path,
       stopped: state.stopped,
       liveOn: state.liveOn,

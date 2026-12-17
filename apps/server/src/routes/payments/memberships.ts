@@ -29,7 +29,7 @@
  * Switching off while live provider members pay is refused: the screen
  * offers ending every membership at its period's end first.
  */
-import type { DemoSubscriptionBackend } from '@adminium/add-on-contracts';
+import { PAYMENT_MODES, PORTAL_WARNINGS, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { keptPaymentsRepo, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type Membership, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -43,7 +43,7 @@ import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { grantKeyOn } from '../../installs/resolve.js';
-import { cancelAtEnd, changePlan, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
@@ -76,6 +76,8 @@ export interface MembershipStaffDeps {
   plansOf?: (connectionId: string, table: string) => Promise<{ key: string; row: Record<string, unknown> }[]>;
   /** Whether this person reaches a member's row under their own grants and row limits; the record page's own check when not given. */
   reachesRow?: (request: FastifyRequest, connectionId: string, table: string, key: string) => Promise<boolean>;
+  /** The payment services with a recurring half loaded, by key: whose card page warnings Studio shows. None when not given. */
+  subscriptionServices?: () => readonly string[];
 }
 
 const planLine = z.object({ key: z.string(), name: z.string(), amount: z.string(), currency: z.string(), interval: z.string(), intervalCount: z.number().int(), active: z.boolean() });
@@ -113,10 +115,12 @@ const countsView = z.object({
 const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int() }).nullable();
 /** An active plan whose minimum term binds members longer than 24 months, warned of on the card. */
 const longTermView = z.object({ key: z.string(), name: z.string(), months: z.number().int() });
+/** What a service's default card page lets a member do beyond the engine's own, as the service last said: the admin closes it at the service. */
+const portalWarningView = z.object({ provider: z.string(), mode: z.enum(PAYMENT_MODES), warnings: z.array(z.enum(PORTAL_WARNINGS)) });
 const tablesReply = z.object({
   data: z.object({
     canManage: z.boolean(),
-    tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable(), longTerms: z.array(longTermView), trialCredits: z.boolean() })),
+    tables: z.array(z.object({ settings: settingsView, counts: countsView, endEvery: endEveryView, trialsEarly: z.object({ endsAt: z.string(), count: z.number().int() }).nullable(), longTerms: z.array(longTermView), trialCredits: z.boolean(), portalWarnings: z.array(portalWarningView) })),
   }),
 });
 
@@ -354,6 +358,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
     app.get('/payments/memberships', { config: { audit: auditExempt('Reads the member tables, their switches and counts; writes nothing.') }, schema: { response: { 200: tablesReply } } }, async (request) => {
       if (!(await canRead(request))) throw new ForbiddenError('Seeing memberships needs payments.manage or payments.view.');
       const tables: z.infer<typeof tablesReply>['data']['tables'] = [];
+      const portals = await portalWarningsOf(meta, deps.subscriptionServices?.() ?? []);
       for (const connectionId of await repo.connectionsWithSettings()) {
         for (const settings of await repo.settingsOfConnection(connectionId)) {
           const counts = await repo.countsOf(settings);
@@ -366,6 +371,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
             longTerms: entry === null ? [] : longTermPlans(entry, planRows),
             // Whether the app gives credits in a no-card trial when the switch is on.
             trialCredits: entry?.periods.trials === true,
+            // Only where members pay at a service: a pay-link or trial-only table has no card page there.
+            portalWarnings: settings.ways.includes('provider') ? portals : [],
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
             endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
             settings: settingsViewOf(settings),
@@ -404,6 +411,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       if (changed === null) throw new ValidationFailedError('These settings changed meanwhile. Look again.', { reason: 'stale' });
       await deps.app.rbac.audit(request, { category: 'payments', action: 'payments.memberships.settings', changes: { before: settingsViewOf(settings), after: settingsViewOf(changed) } });
       if (switchingOn) await periodsPayable(request, changed);
+      // Each service's card page made or re-checked now, so its warnings show before any member opens it.
+      if (changed.enabled && changed.ways.includes('provider') && (switchingOn || change.ways !== undefined)) await checkPortals(deps.actions, deps.subscriptionServices?.() ?? []);
       return { data: settingsViewOf(changed) };
     });
 

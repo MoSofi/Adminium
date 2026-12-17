@@ -8,6 +8,8 @@
  * audited as Payments → Apps audits it. Switching off while one member pays
  * through a service says "1 member pays". The Ending tile counts each ending
  * membership once, whether its status says cancelling or only its mark does.
+ * Switching on asks each service for its card page, and what the service's
+ * default card page lets a member do beyond it shows on the table's card.
  */
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -34,6 +36,8 @@ for (const engine of META_ENGINES) {
     let app: FastifyInstance;
     let owner: User;
     let settings: MembershipSettings;
+    let services: string[];
+    let portalAsked: string[];
     const name = { connectionId: '', appKey: 'studio', membersTable: 'memberships' };
     const patch = (change: Record<string, unknown>) =>
       app.inject({ method: 'PATCH', url: '/api/v1/payments/memberships/settings', headers: { 'x-test-user-id': owner.id }, payload: { id: settings.id, version: settings.version, change } });
@@ -68,10 +72,17 @@ for (const engine of META_ENGINES) {
       await app.register(rbacPlugin, { meta });
       const table = (tableName: string) => ({ id: tableName, name: tableName, schema: 'main', primaryKey: ['id'], columns: new Map([['id', { name: 'id', logicalType: 'integer' }]]) });
       const sources = { table: async (connectionId: string, tableName: string) => ({ table: table(tableName), target: { connectionId, timezone: 'UTC', table: table(tableName) } }), readRow: async () => null } as never;
-      const actions = { meta, sources, writes: { create: async () => ({}), update: async () => ({ row: {} }) } as never, subscriptionFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'no' }) as never, enqueue: async () => undefined, now: () => T0 };
+      services = [];
+      portalAsked = [];
+      // A service with a live key only: its default card page lets members cancel and change plans.
+      const subscriptionFor = async (key: string, mode: 'test' | 'live') =>
+        (mode === 'live'
+          ? { ok: true, key, mode, redirectHosts: [], provider: { ensurePortal: async () => (portalAsked.push(`${key}:${mode}`), { ok: true, configurationRef: 'bpc_1', defaultWarnings: ['plan_changes', 'cancel'] }) } }
+          : { ok: false, code: 'NO_CREDENTIAL', message: 'no' }) as never;
+      const actions = { meta, sources, writes: { create: async () => ({}), update: async () => ({ row: {} }) } as never, subscriptionFor, enqueue: async () => undefined, now: () => T0 };
       await app.register(
         async (api) => {
-          await api.register(membershipStaffRoutes({ meta, sources, actions, refund: async () => true, policy: { allows: () => ({ allowed: true }) } as never, app, demo: null }));
+          await api.register(membershipStaffRoutes({ meta, sources, actions, refund: async () => true, policy: { allows: () => ({ allowed: true }) } as never, app, demo: null, subscriptionServices: () => services }));
         },
         { prefix: '/api/v1' },
       );
@@ -114,6 +125,23 @@ for (const engine of META_ENGINES) {
       await start('2');
       const two = await patch({ enabled: false });
       expect(two.json().error.message).toBe('2 members pay through a payment service. End every membership at the end of its period first.');
+    });
+
+    it("keeps what a service's default card page allows beyond the engine's when switching on, and shows it where members pay there", async () => {
+      services = ['payments-stripe'];
+      const before = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: { 'x-test-user-id': owner.id } });
+      expect(before.json().data.tables[0].portalWarnings).toEqual([]);
+      expect((await patch({ enabled: true, failedRule: 'lock' })).statusCode).toBe(200);
+      // Asked in the mode it has a key for; the other refuses quietly.
+      expect(portalAsked).toEqual(['payments-stripe:live']);
+      const after = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: { 'x-test-user-id': owner.id } });
+      expect(after.statusCode, after.body).toBe(200);
+      expect(after.json().data.tables[0].portalWarnings).toEqual([{ provider: 'payments-stripe', mode: 'live', warnings: ['cancel', 'plan_changes'] }]);
+      // A table whose members renew by pay link only has no card page at a service.
+      settings = (await membershipsRepo(meta).settingsFor(name))!;
+      expect((await patch({ ways: ['link'], linkGraceDays: 5 })).statusCode).toBe(200);
+      const linkOnly = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: { 'x-test-user-id': owner.id } });
+      expect(linkOnly.json().data.tables[0].portalWarnings).toEqual([]);
     });
 
     it('counts each ending membership once on the Ending tile', async () => {

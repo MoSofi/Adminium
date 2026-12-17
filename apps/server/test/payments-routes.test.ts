@@ -98,7 +98,11 @@ let releaseSlow: () => void = () => undefined;
 let slowCheck: Promise<void> = Promise.resolve();
 
 const runtime: AddOnRuntimeState = {
-  providers: new Map([['payment-provider@1', [{ addOnKey: 'payments-stripe', contract: 'payment-provider', version: 1, module: { createPaymentProvider: fakeProvider, webhookEvents: ['checkout.session.completed', 'refund.failed', 42] } }]]]),
+  providers: new Map([
+    ['payment-provider@1', [{ addOnKey: 'payments-stripe', contract: 'payment-provider', version: 1, module: { createPaymentProvider: fakeProvider, webhookEvents: ['checkout.session.completed', 'refund.failed', 42] } }]],
+    // Its recurring half: one event the payment half lists already, one that is no event name.
+    ['subscription-provider@1', [{ addOnKey: 'payments-stripe', contract: 'subscription-provider', version: 1, module: { subscriptionWebhookEvents: ['customer.subscription.updated', 'invoice.payment_failed', 'refund.failed', 'no spaces'] } }]],
+  ]),
   slots: new Map(),
   conflicts: [],
   problems: [],
@@ -183,6 +187,8 @@ describe('payments setup routes', () => {
     expect(data.services[0]).toMatchObject({ key: 'payments-stripe', name: 'Card payments', loaded: true, hasPaths: true });
     // The list its server half exports, with anything that is not an event name left out.
     expect(data.services[0].webhookEvents).toEqual(['checkout.session.completed', 'refund.failed']);
+    // The recurring half's events on the same webhook, none said twice.
+    expect(data.services[0].subscriptionWebhookEvents).toEqual(['customer.subscription.updated', 'invoice.payment_failed']);
     expect(data.services[0].test.fields.map((one: { key: string; webhook: boolean; set: boolean }) => [one.key, one.webhook, one.set])).toEqual([
       ['secret_key', false, false],
       ['webhook_secret', true, false],
