@@ -144,8 +144,9 @@ import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
 import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseDeskWrite } from '../desk/gate.js';
-import { refuseMembershipWrite } from '../memberships/gate.js';
+import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
+import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
@@ -2087,6 +2088,13 @@ export interface WriteServiceOptions {
    */
   reviewTables?: ((connectionId: string, tableId: string, askedJustNow?: boolean) => Promise<{ kind: 'reviews' | 'totals'; tables: ReviewTables } | null>) | undefined;
   /**
+   * A forms add-on's forms table, and which of its quizzes have attempts
+   * (plan 92, LA4): a form an attempt was drawn from keeps its published
+   * copy and its kind, and is not deleted, by any writer but the quiz door.
+   * Without it, no form is held.
+   */
+  quizForms?: QuizFormsJudge | undefined;
+  /**
    * A review about to be published, by anyone, read on the write's own
    * handle: throws while its app's site shows no reviews, and for a review
    * taken private (`reviews/publish.ts`).
@@ -2436,6 +2444,40 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (opts.sealedRecords === undefined) return;
     if (!(await opts.sealedRecords(target.connectionId, target.table.id))) return;
     throw new ForbiddenError('Only Adminium writes and removes these rows. You can read them.', 'TABLE_FORBIDDEN', { table: target.table.id, reason: 'adminium-keeps' });
+  };
+
+  /**
+   * A change of a quiz's published copy or kind, or a delete of it, once an
+   * attempt was drawn from it: refused for every writer but the quiz door,
+   * the Super Admin's own hand included (`quizzes/keys.ts`). A row named by
+   * no key (a pre-check before the rows are read) is judged when they are.
+   */
+  const refuseQuizFormChange = async (
+    target: Pick<WriteTarget, 'connectionId' | 'table'>,
+    context: WriteContext,
+    action: 'update' | 'delete',
+    rows: readonly { match?: Row | null | undefined; values?: Row | undefined; stored?: Row | null | undefined }[],
+  ): Promise<void> => {
+    if (opts.quizForms === undefined || context.origin === 'quiz' || rows.length === 0) return;
+    const forms = await opts.quizForms.formsTable(target.connectionId, target.table.id);
+    if (forms === null) return;
+    const keys: string[] = [];
+    for (const row of rows) {
+      if (action === 'update') {
+        const changes = QUIZ_HELD_FORM_COLUMNS.some((column) => row.values !== undefined && column in row.values && (row.stored === null || row.stored === undefined || !sameStored(row.values[column], row.stored[column])));
+        if (!changes) continue;
+      }
+      const key = row.stored?.[forms.key] ?? row.match?.[forms.key];
+      if (key !== undefined && key !== null) keys.push(String(key));
+    }
+    if (keys.length === 0) return;
+    const held = await opts.quizForms.attempted(target.connectionId, forms.addOn, keys);
+    if (held.length === 0) return;
+    throw new ConflictError(
+      action === 'delete' ? 'Students have taken this quiz: it is kept. Close it instead.' : 'Students have taken this quiz: its questions, key and kind stay as they are. Close it, or make a copy.',
+      'QUIZ_HAS_ATTEMPTS',
+      { table: target.table.id, forms: held },
+    );
   };
 
   /** Which reviews table a target is, if any ({@link WriteServiceOptions.reviewTables}). */
@@ -4621,6 +4663,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
+      if (action === 'update') await refuseQuizFormChange(target, context, 'update', given.map((values, index) => ({ values, stored: checkOpts?.stored?.[index] })));
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -5496,6 +5539,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -6015,6 +6059,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'delete' });
       refuseQuizWrite(target, context, { action: 'delete' });
+      await refuseQuizFormChange(target, context, 'delete', [{ match: pk }]);
       const hooks = current();
       await refuseSealedDelete(target, context);
       const before = input.before ?? (input.load === undefined ? null : await input.load());
@@ -6087,6 +6132,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);

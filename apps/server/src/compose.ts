@@ -548,6 +548,8 @@ import { legalRoutes } from './routes/legal/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { reviewRoutes } from './routes/reviews/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
+import { quizKeyRoutes } from './routes/quiz-keys/index.js';
+import { quizFormsJudge } from './quizzes/keys.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
 import { registerPrivacyExportHandler, sweepPrivacyExports } from './privacy/export.js';
 import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
@@ -1784,6 +1786,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A landing pages add-on's pages: a page goes live, or its published copy is written, only whole, unmarked and at an address no other page holds.
     // What is installed is read once per write for all of them (`crud/add-on-write-judges.ts`).
     ...addOnWriteJudges(addOnInstalls),
+    // A quiz students have taken keeps its published copy, its kind and its row (`quizzes/keys.ts`).
+    quizForms: quizFormsJudge(meta, () => addOnInstalls.fresh()),
     // A person's move back or to cancelled on an order with a paid label is asked about first (`shipping/order-guard.ts`).
     paidLabelMove: paidLabelJudge(meta, appManifests),
     // A file column names only a file its writer uploaded and no record holds; a picture, one cleaned as it came in.
@@ -4024,6 +4028,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           counting: counting.counter,
         }),
       );
+      // A quiz's key, which Forms' builder writes and reads: kept apart, for those who may change the quiz (`routes/quiz-keys`).
+      await api.register(quizKeyRoutes({ meta, manager }));
       // What the forms builder shows: whether mail a stranger causes goes, and its status read (reach, notice, address, websites, roles).
       await api.register(
         formsStaffRoutes({

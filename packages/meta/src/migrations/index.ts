@@ -185,6 +185,7 @@ import { up as up0184 } from './0184_legal_text_language.js';
 import { up as up0185 } from './0185_review_moderation.js';
 import { up as up0186 } from './0186_memberships.js';
 import { up as up0187 } from './0187_membership_period_notes.js';
+import { up as up0200 } from './0200_quiz_store.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -357,4 +358,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0185_review_moderation', up: up0185 },
   { name: '0186_memberships', up: up0186 },
   { name: '0187_membership_period_notes', up: up0187 },
+  { name: '0200_quiz_store', up: up0200 },
 ];

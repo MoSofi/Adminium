@@ -286,6 +286,8 @@ export class ConflictError extends AppError {
       // A connection delete refused while apps or add-ons are installed on it: `details.installs` names them.
       | 'CONNECTION_HAS_INSTALLS'
       // An uninstall while memberships of the app live: `details.live` counts them.
+      // A quiz students have taken: its published copy, key and kind, and the form itself, are held (plan 92, LA4).
+      | 'QUIZ_HAS_ATTEMPTS'
       | 'MEMBERSHIPS_LIVE' = 'CONFLICT',
     details?: unknown,
   ) {

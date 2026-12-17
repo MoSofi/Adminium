@@ -2634,6 +2634,44 @@ export interface AdminiumReviewHoldsTable {
   createdAt: Ts;
 }
 
+/** Wave 0200 — a quiz's answer key, by its form: never in the add-on's own tables. */
+export interface AdminiumQuizKeysTable {
+  id: Id;
+  connectionId: Id;
+  addOn: string;
+  /** The form row's primary key, as text. */
+  formKey: string;
+  /** The key, as JSON (`@adminium/add-on-contracts/forms` `quizKeySchema`). */
+  key: string;
+  /** SHA-256 of the key as stored, hex: what the audit log keeps of it. */
+  hash: string;
+  /** Came with an app's sample rows: a live exam refuses it until it is written again. */
+  sample: BoolColumn;
+  updatedBy: Id | null;
+  updatedAt: Ts;
+}
+
+/** Wave 0200 — one attempt's copy of a quiz: what it was asked, the key it is scored by, its saved answers. */
+export interface AdminiumQuizDrawsTable {
+  id: Id;
+  connectionId: Id;
+  /** The app's install key, and the attempts table's ref in it. */
+  app: string;
+  attemptTable: string;
+  attemptKey: string;
+  addOn: string;
+  formKey: string;
+  /** The questions as drawn and their key, as JSON. */
+  copy: string;
+  copyHash: string;
+  /** The saved answers, as JSON; null before the first save. */
+  answers: string | null;
+  savedAt: Ts | null;
+  /** The points a person gave the questions they grade, by question, as JSON. */
+  graded: string | null;
+  createdAt: Ts;
+}
+
 /** Wave 0185 — a review deleted: its reason, its stars, who and when; never its words or its name. */
 export interface AdminiumReviewDeletionsTable {
   id: Id;
@@ -3857,6 +3895,8 @@ export interface MetaDB {
   adminium_membership_events: AdminiumMembershipEventsTable;
   adminium_membership_settings: AdminiumMembershipSettingsTable;
   adminium_trial_history: AdminiumTrialHistoryTable;
+  adminium_quiz_keys: AdminiumQuizKeysTable;
+  adminium_quiz_draws: AdminiumQuizDrawsTable;
   adminium_public_uploads: AdminiumPublicUploadsTable;
   adminium_app_saves: AdminiumAppSavesTable;
   adminium_app_after_install: AdminiumAppAfterInstallTable;
@@ -4101,4 +4141,6 @@ export const META_TABLE_NAMES = [
   'adminium_membership_events',
   'adminium_membership_settings',
   'adminium_trial_history',
+  'adminium_quiz_keys',
+  'adminium_quiz_draws',
 ] as const satisfies readonly (keyof MetaDB)[];
