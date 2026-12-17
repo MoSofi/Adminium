@@ -50,6 +50,12 @@ export interface StaffConfig {
   user: { id: string; name: string; email: string } | null;
   csrfToken: string | null;
   /**
+   * A role this person holds needs a second factor they have not set up (Adminium 0.4.0-rc.17, an app role's
+   * `secondFactor`): until they do, it opens these screens and grants nothing else. Send them to set one up
+   * (`POST /api/v1/auth/2fa/enroll`, then `/activate`). False from an earlier Adminium.
+   */
+  secondFactorNeeded: boolean;
+  /**
    * The app's staff-bound browser keys this person may use, by purpose (a
    * kiosk's). A key opens nothing without this same person's sign-in beside
    * it, so it is a handle, not a credential.
@@ -151,6 +157,7 @@ export const PARSED_KEYS = [
   'now',
   'user',
   'csrfToken',
+  'secondFactorNeeded',
   'publicKeys',
   'access',
   'addOns',
@@ -292,6 +299,7 @@ export function parseStaffConfig<Extra extends object>(doc: unknown, options: Pa
     now: text(doc.now),
     user: userId === null ? null : { id: userId, name: text(user.name) ?? '', email: text(user.email) ?? '' },
     csrfToken: text(doc.csrfToken),
+    secondFactorNeeded: doc.secondFactorNeeded === true,
     publicKeys: names(doc.publicKeys),
     access: accessOf(doc.access),
     addOns: addOnsOf(doc.addOns),

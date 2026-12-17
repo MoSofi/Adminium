@@ -112,7 +112,8 @@ export const PUBLIC_ERROR_CODES = [
    * A membership could not be started or changed (409; 503 for
    * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
-   * `same-plan` or `not-an-upgrade`.
+   * `same-plan`, `not-an-upgrade` or `right-ended` (a recorded plan's right of
+   * withdrawal ended at first access; Adminium 0.4.0-rc.17).
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**
@@ -1028,6 +1029,18 @@ export interface PublicConfig {
   assets?: string;
   /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface, and from servers before 0.3.98. */
   door?: string;
+  /**
+   * The ids of the app's modules that are on, on this key's install: a build picks its menus by them. Absent for a key
+   * of no app, an app with no modules, and from servers before 0.4.0-rc.17 (treat absent as "not known").
+   */
+  modules?: string[];
+  /**
+   * Present on the owner's preview of a surface that is not open to customers yet (or of a look not live yet), never on
+   * a customer's read: draw the owner's empty states there ("Preview: not live"). From 0.4.0-rc.17.
+   */
+  preview?: true;
+  /** On the owner's preview only: where Studio keeps this install's legal texts ("Open Studio › Legal texts"). From 0.4.0-rc.17. */
+  console?: { legal: string };
   claim: {
     /**
      * `email-link`: the person asks for a link by address (`requestLink`), and
@@ -1792,6 +1805,12 @@ export interface PublicClient {
    * the person (not a row's own link).
    */
   signOutEverywhere: () => Promise<void>;
+  /**
+   * The person's own data, as a .zip: what the install keeps under their proved address (a JSON and a CSV file per
+   * kind of record). Opened by the identity entry's `download`; needs a mailbox proved minutes ago, as `forgetMe`
+   * does (`PUBLIC_CODE_STEP_UP` asks for a fresh sign-in first). Needs Adminium 0.4.0-rc.17.
+   */
+  downloadMyData: (signal?: AbortSignal) => Promise<PrivateFile>;
   /**
    * Delete the person's details: their own row is emptied (their bookings
    * and tickets stay, and still open by their links), every session ends and
@@ -2705,6 +2724,10 @@ export function createPublicClient(
     async signOutEverywhere() {
       await request('/api/v1/public/session/revoke-all', { method: 'POST', body: JSON.stringify({}) });
       holdSession(null);
+    },
+
+    async downloadMyData(signal) {
+      return download('/api/v1/public/account/data', signal);
     },
 
     async forgetMe() {

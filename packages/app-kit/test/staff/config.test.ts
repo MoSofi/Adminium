@@ -112,6 +112,7 @@ describe('loadStaffConfig', () => {
       now: '2026-07-28T13:05:00.000Z',
       user: { id: 'usr_1', name: 'Cara', email: 'cara@example.com' },
       csrfToken: 'tok',
+      secondFactorNeeded: false,
       publicKeys: { kiosk: 'adm_pub_k' },
       access: { tables: { tickets: ['read', 'update'] }, roles: [{ slug: 'pos-cashier', name: 'POS cashier' }, { slug: 'bare', name: 'bare' }] },
       addOns: { invoices: { version: '1.0.3', settings: { business_name: 'Harbour Café' }, tables: { invoices: 'invoices_invoices' } } },
@@ -175,6 +176,9 @@ describe('loadStaffConfig', () => {
 
   it('keeps a user with no name or email, and drops one with no id', async () => {
     expect((await loadStaffConfig({ ...POS, fetch: ok({ user: { id: 'u1' } }) }))?.user).toEqual({ id: 'u1', name: '', email: '' });
+    // A role that needs a second factor not set up yet (LA23): only a yes is a yes.
+    expect((await loadStaffConfig({ ...POS, fetch: ok({ user: { id: 'u1' }, secondFactorNeeded: true }) }))?.secondFactorNeeded).toBe(true);
+    expect((await loadStaffConfig({ ...POS, fetch: ok({ user: { id: 'u1' }, secondFactorNeeded: 'yes' }) }))?.secondFactorNeeded).toBe(false);
     expect((await loadStaffConfig({ ...POS, fetch: ok({ user: { id: 7, name: 'x' } }) }))?.user).toBeNull();
   });
 
