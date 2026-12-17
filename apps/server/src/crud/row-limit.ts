@@ -41,7 +41,7 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import type { BelongsWay, EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
-import { aRoleWritesUnheld, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
+import { aRoleWritesUnheld, hostReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 
@@ -398,11 +398,46 @@ class Build {
     return this.someone(table, alias, own, far, [me]);
   }
 
+  /**
+   * "This row is a quiz, or an answer to one" on a forms add-on's tables
+   * (plan 92, LA18): a form whose `kind` is quiz; an answer whose link names
+   * one. Two-valued: a form of no kind, an answer to no form, is no quiz.
+   */
+  quiz(table: EffectiveTable, alias: string): Bool {
+    const part = table.formsPart;
+    if (part === undefined) return never();
+    if (part.part === 'forms') return sql<SqlBool>`(${this.ref(alias, 'kind')} is not null and ${this.ref(alias, 'kind')} = ${'quiz'})`;
+    const forms = this.table(part.forms);
+    // The forms table is not there to say: every answer is held as an answer to a quiz.
+    if (forms === undefined || forms.primaryKey.length !== 1) return always();
+    const inner = this.alias();
+    return this.within(this.ref(alias, part.link), forms, inner, forms.primaryKey[0]!, [sql<SqlBool>`${this.ref(inner, 'kind')} = ${'quiz'}`]);
+  }
+
+  /**
+   * A reach through the app's own rows (`host`, plan 92 LA18): the row's key
+   * (or its `via` column) is what one of the host table's rows the person
+   * reaches holds in its link column. `reach` is judged on the host's rows by
+   * the host's own ways (`all`: any of them). A host or a column that is not
+   * there, or a link that compares with nothing, reaches nothing.
+   */
+  hosted(table: EffectiveTable, alias: string, reach: RowReach & { host: NonNullable<RowReach['host']> }): Bool {
+    const host = this.table(reach.host.table);
+    const local = reach.host.via ?? (table.primaryKey.length === 1 ? table.primaryKey[0] : undefined);
+    if (host === undefined || host.private === true || local === undefined) return never();
+    const [mine, theirs] = [this.kind(table, local), this.kind(host, reach.host.column)];
+    if (mine === undefined || theirs === undefined || !comparable(mine, theirs)) return never();
+    const inner = this.alias();
+    const judged = reach.reach === 'all' ? always() : this.role(host, inner, { reach: reach.reach });
+    return this.within(this.ref(alias, local), host, inner, reach.host.column, [judged]);
+  }
+
   /** One role's whole test: who it reaches, and only while. */
   role(table: EffectiveTable, alias: string, reach: RowReach): Bool {
     const who = this.ctx.set.reach;
     const me = who?.userId ?? null;
     if (me === null) return never();
+    if (reach.host !== undefined) return this.hosted(table, alias, { ...reach, host: reach.host });
     const parts: Bool[] = [];
     if (reach.reach === 'all') parts.push(always());
     else if (reach.via !== undefined) {
@@ -443,9 +478,10 @@ class Build {
  * limit on one of their grants, or a private table in the model. False for
  * nearly everyone, and then no request reads a clock or builds a test.
  */
-export function mayBeRowLimited(set: Pick<PermissionSet, 'rowLimits'>, model: Pick<EffectiveModel, 'tables'>): boolean {
+export function mayBeRowLimited(set: Pick<PermissionSet, 'rowLimits'> & { superAdmin?: boolean | undefined }, model: Pick<EffectiveModel, 'tables'>): boolean {
   // A caller that has no model in hand (a bare harness) has no table that could say anything of its rows.
-  return set.rowLimits !== undefined || (model?.tables ?? []).some((table) => table.private === true || table.readLog !== undefined);
+  // …or a forms add-on's tables, where a quiz is reached only through an app's rows (plan 92, LA18), by all but the Super Admin.
+  return set.rowLimits !== undefined || (model?.tables ?? []).some((table) => table.private === true || table.readLog !== undefined || (table.formsPart !== undefined && set.superAdmin !== true));
 }
 
 /** The reaches a person's `action` on a table is held to, one list per test that must pass; empty when nothing holds them. */
@@ -490,7 +526,13 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
   if (table === undefined) return () => never();
   // THE WALL. A read-logged table reads as empty, for everybody and everything, but through a door that logs first.
   if (table.readLog !== undefined && action === 'read' && ctx.loggedTable !== table.id) return () => never();
-  if (ctx.nobody === true) return table.belongs !== undefined || table.private === true ? () => never() : null;
+  if (ctx.nobody === true) {
+    if (table.belongs !== undefined || table.private === true) return () => never();
+    // Nobody asking reaches no quiz of a forms add-on, nor its answers.
+    return table.formsPart === undefined ? null : (db, alias) => not(new Build(db, ctx).quiz(table, alias));
+  }
+  // A forms add-on's forms and answers (plan 92, LA18): a quiz, and an answer to one, only through an app's rows.
+  if (table.formsPart !== undefined && ctx.set.superAdmin !== true) return quizHeld(ctx, table, action);
   const held = heldTo(ctx, table, action);
   if (held.length === 0) return null;
   // Each list: any one role's whole test. Between the lists (the action's own, and the read under it): both.
@@ -516,6 +558,30 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
     };
   }
   return test;
+}
+
+/**
+ * THE TEST OF A FORMS ADD-ON'S FORMS OR ANSWERS (plan 92, LA18). Per action
+ * judged (the action's own, and the read under a change), a row is reached
+ * by one of the person's reaches as ever — but a plain reach, or none, never
+ * reaches a quiz or an answer to one — or by a reach through an app's rows
+ * (`host`), from any role: a teacher reaches the quizzes of their own
+ * courses' assignments, and those alone of all the quizzes; Forms' own
+ * roles, a plain grant and an API key reach none.
+ */
+function quizHeld(ctx: RowLimitContext, table: EffectiveTable, action: RowAction): RowTest {
+  const judged: RowAction[] = action === 'read' ? ['read'] : [action, 'read'];
+  return (db, alias, reads) => {
+    const build = new Build(db, ctx, reads);
+    return every(
+      judged.map((one) => {
+        const reaches = rowReachesOf(ctx.set, ctx.connectionId, table.id, one);
+        const noQuiz = not(build.quiz(table, alias));
+        const plain = reaches === null ? noQuiz : any(reaches.map((reach) => (reach.host !== undefined ? build.role(table, alias, reach) : every([build.role(table, alias, reach), noQuiz]))));
+        return any([plain, ...hostReachesOf(ctx.set, ctx.connectionId, table.id, one).map((reach) => build.role(table, alias, reach))]);
+      }),
+    );
+  };
 }
 
 /**
@@ -546,6 +612,16 @@ export function rowTestTables(model: Pick<EffectiveModel, 'tables' | 'relations'
 
 /** Whether this person is held to some rows of the table for the action. */
 export function isRowLimited(ctx: RowLimitContext, tableId: string, action: RowAction): boolean {
+  /*
+   * A forms add-on's forms and answers: that no plain read reaches a quiz (LA18) holds nobody to some of
+   * the forms. Every whole count or preview of them refuses a quiz itself (D44), so only the person's own
+   * limits say whether they read the rest whole.
+   */
+  const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
+  if (table?.formsPart !== undefined && ctx.set.superAdmin !== true) {
+    if (ctx.nobody === true) return table.belongs !== undefined || table.private === true;
+    return heldTo(ctx, table, action).length > 0 || hostReachesOf(ctx.set, ctx.connectionId, table.id, action).length > 0;
+  }
   return rowLimitFor(ctx, tableId, action) !== null;
 }
 

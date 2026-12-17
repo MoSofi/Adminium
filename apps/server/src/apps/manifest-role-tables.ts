@@ -342,7 +342,8 @@ export async function settleRoleTables(input: { meta: MetaDb; app: Manifest; con
       const read: ReadLimit | undefined = limit?.readable === undefined || !asks('read') ? undefined : { readable: [...limit.readable] };
       const create: UpdateLimit | undefined = limit?.creatable === undefined || !asks('create') ? undefined : { writable: [...limit.creatable], ...(limit.creatableValues === undefined ? {} : { writableValues: limit.creatableValues }) };
       // Which rows the read and the update reach: kept for the actions the entry asks for, as the limits above are.
-      const wholeRows = limit?.rows === undefined ? {} : storedRowLimit(limit.rows);
+      // A reach through the app's own rows names the app's table by its id here (LA18).
+      const wholeRows = limit?.rows === undefined ? {} : storedRowLimit(limit.rows, (ref) => ref, (ref) => tableId(app.key, ref) ?? ref);
       const rows: Record<string, unknown> = Object.fromEntries(Object.entries(wholeRows).filter(([action]) => asks(action as Action)));
       /*
        * A table the add-on shares among the apps it is attached to (`appGrants.appColumn`, a review's app): an app's

@@ -137,6 +137,14 @@ export function personPathIssue<C extends ColumnShape>(index: TableIndex<C>, tab
   return staff(far) ? null : `"${own.references}.${second}" does not hold a staff member (rules.staff)`;
 }
 
+/**
+ * The app's rows a reach on an add-on's table goes through (`host`): a link of
+ * one of the app's tables to this add-on table, or (`via`) to the add-on
+ * table one of this table's own columns links to.
+ */
+export const hostReachSchema = z.object({ table: refSchema, column: refSchema, via: refSchema.optional() }).strict();
+export type HostReach = z.infer<typeof hostReachSchema>;
+
 export const rowReachSchema = z
   .object({
     reach: z.enum(ROW_REACHES),
@@ -166,12 +174,23 @@ export const rowReachSchema = z
      * reads it and changes nothing of it; whoever covers for its owner changes it as before.
      */
     notThrough: z.union([refSchema, z.array(refSchema).min(1).max(NOT_THROUGH_MAX)]).optional(),
+    /**
+     * On a table of an add-on (plan 92, LA18): the rows the app's own rows link to, of those the person reaches. `table`
+     * is one of the app's tables, `column` its link to this table (`rules.addOnLink`), or to the add-on table this one's
+     * `via` column links to; `reach` is then judged on the app's rows: a teacher reaches the quizzes of the assignments
+     * of their own courses (`own`), and their answers. Nothing else of the reach goes beside it.
+     */
+    host: hostReachSchema.optional(),
   })
   .strict()
+  .refine(
+    (reach) => reach.host === undefined || (reach.unowned === undefined && reach.while === undefined && reach.by === undefined && reach.notBy === undefined && reach.via === undefined && reach.notThrough === undefined),
+    { message: 'a reach through the app\'s rows (`host`) is judged on those rows alone: leave the rest out' },
+  )
   .refine((reach) => reach.via === undefined || reach.by !== undefined, { message: '`via` names the parent whose `by` column judges the row: say `by` too' })
   .refine((reach) => reach.via === undefined || reach.unowned === undefined, { message: 'a reach judged by the parent\'s person takes no `unowned`: a row whose parent names nobody is nobody\'s to reach' })
   .refine((reach) => reach.reach !== 'all' || reach.by === undefined, { message: '`by` narrows the person\'s own rows or their team\'s: with every row, say `while`' })
-  .refine((reach) => reach.reach !== 'all' || reach.while !== undefined || reach.notBy !== undefined, { message: 'a reach of every row is no limit: leave the action out, or say `while` or `notBy`' })
+  .refine((reach) => reach.reach !== 'all' || reach.while !== undefined || reach.notBy !== undefined || reach.host !== undefined, { message: 'a reach of every row is no limit: leave the action out, or say `while` or `notBy`' })
   .refine((reach) => reach.reach !== 'all' || reach.unowned === undefined, { message: 'every row includes the rows nobody owns' })
   .refine((reach) => reach.reach !== 'all' || reach.notThrough === undefined, { message: '`notThrough` takes a listing out of the person\'s own rows or their team\'s: every row is reached by no listing' })
   .refine((reach) => reach.via === undefined || reach.notThrough === undefined, { message: 'a reach judged by the parent\'s person (`via`) counts no listing already: leave `notThrough` out' });
@@ -373,6 +392,7 @@ export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape
         reachList(written).forEach((reach, n) => {
           // Where one reach of several is written: its place in the list.
           const where = (...rest: string[]) => at('rows', action, ...(several ? [n] : []), ...rest);
+          if (reach.host !== undefined) out.push({ path: where('host'), message: 'a reach through the app\'s own rows ("host") is for a table of an add-on (roles[].tables)' });
           const key = JSON.stringify(reach);
           if (seen.has(key)) out.push({ path: where(), message: 'this reach is written twice' });
           seen.add(key);
@@ -662,7 +682,14 @@ export type RoleAddOnTable = z.infer<typeof roleAddOnTableSchema>;
 export const roleAddOnTablesSchema = z.array(roleAddOnTableSchema).min(1).max(ROLE_ADD_ON_TABLES_MAX);
 
 /** Every problem of the roles' grants on add-on tables that the app's own manifest can see. */
-export function roleAddOnTableIssues(roles: readonly { key: string; tables?: readonly RoleAddOnTable[] | undefined }[], named: ReadonlySet<string>): ReferenceIssue[] {
+/** What the add-on grants' checks read of the app's own tables: whether people belong to their rows, and their links to add-ons. */
+export interface HostTableShape {
+  ref: string;
+  belongs: boolean;
+  columns: readonly { ref: string; addOnLink?: { addOn: string; table: string } | undefined }[];
+}
+
+export function roleAddOnTableIssues(roles: readonly { key: string; tables?: readonly RoleAddOnTable[] | undefined }[], named: ReadonlySet<string>, hosts: readonly HostTableShape[] = []): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   roles.forEach((role, r) => {
     const seen = new Set<string>();
@@ -688,7 +715,20 @@ export function roleAddOnTableIssues(roles: readonly { key: string; tables?: rea
         if (!(grant.actions as readonly string[]).includes(action)) out.push({ path: at('limit', 'rows', action), message: `the grant has no "${action}", so there is nothing for its rows to limit` });
         // An add-on's table does not say whose its rows are yet: its rows are limited by a value only.
         reachList(written).forEach((reach, n) => {
-          if (reach.reach !== 'all' || reach.unowned !== undefined) out.push({ path: at('limit', 'rows', action, ...(Array.isArray(written) ? [n] : []), 'reach'), message: 'an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … })' });
+          const where = (...rest: (string | number)[]) => at('limit', 'rows', action, ...(Array.isArray(written) ? [n] : []), ...rest);
+          // Through the app's own rows (LA18): judged on those rows, which this manifest sees.
+          if (reach.host !== undefined) {
+            const host = hosts.find((table) => table.ref === reach.host!.table);
+            const link = host?.columns.find((column) => column.ref === reach.host!.column)?.addOnLink;
+            if (host === undefined) out.push({ path: where('host', 'table'), message: `"${reach.host.table}" is not a table of this app` });
+            else if (link === undefined) out.push({ path: where('host', 'column'), message: `"${reach.host.table}.${reach.host.column}" is not a link to a table of "${grant.addOn}" (rules.addOnLink)` });
+            else if (link.addOn !== grant.addOn || (reach.host.via === undefined && link.table !== grant.table)) {
+              out.push({ path: where('host', 'column'), message: `"${reach.host.table}.${reach.host.column}" links to "${link.table}" of "${link.addOn}": ${reach.host.via === undefined ? `a reach of "${grant.table}" goes through a link to it, or names the column of "${grant.table}" that links where it does (via)` : `"${grant.table}" is a table of "${grant.addOn}"`}` });
+            }
+            if (host !== undefined && reach.reach !== 'all' && !host.belongs) out.push({ path: where('reach'), message: `"${host.ref}" does not say how people belong to its rows: give the table "belongs"` });
+            return;
+          }
+          if (reach.reach !== 'all' || reach.unowned !== undefined) out.push({ path: where('reach'), message: 'an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")' });
           // Its columns are the add-on's, which this manifest cannot see: no person of its rows is named.
           if (reach.notBy !== undefined) out.push({ path: at('limit', 'rows', action, ...(Array.isArray(written) ? [n] : []), 'notBy'), message: 'an add-on\'s table is limited by a value only: "notBy" names a staff column of one of the app\'s own tables' });
         });

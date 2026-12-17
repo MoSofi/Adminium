@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MetaValidationError, validateOverrideInput } from '../src/index.js';
+import { rowReachSchema } from '../src/schema/json-payloads.js';
 
 const kept = (op: string, value: Record<string, unknown>, columnName: string | null = null) =>
   validateOverrideInput({ connectionId: 'con_1', op, tableName: 'main.shop_orders', columnName, value }).value;
@@ -157,5 +158,15 @@ describe('column.code, column.normalize, column.lookup', () => {
     expect(kept('table.membership', { role: 'members', columns: ['status'] })).toEqual({ role: 'members', columns: ['status'] });
     expect(() => kept('table.membership', { ...door, role: 'plans' })).toThrow(MetaValidationError);
     expect(() => kept('table.membership', { ...door, extra: true })).toThrow(MetaValidationError);
+  });
+  it("keeps which part of a forms add-on a table is, and a reach through an app's rows (plan 92, LA18)", () => {
+    expect(kept('table.formsPart', { part: 'forms' })).toEqual({ part: 'forms' });
+    const answers = { part: 'answers', forms: 'main.forms_forms', link: 'form_id' };
+    expect(kept('table.formsPart', answers)).toEqual(answers);
+    expect(() => kept('table.formsPart', { part: 'answers' })).toThrow(MetaValidationError);
+    expect(() => kept('table.formsPart', { part: 'forms', forms: 'x', link: 'y' })).toThrow(MetaValidationError);
+    const host = { table: 'main.school_assignments', column: 'form_id', via: 'form_id' };
+    expect(rowReachSchema.parse({ reach: 'own', host })).toEqual({ reach: 'own', host });
+    expect(() => rowReachSchema.parse({ reach: 'own', host: { ...host, extra: 1 } })).toThrow();
   });
 });

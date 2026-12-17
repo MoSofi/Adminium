@@ -155,6 +155,12 @@ export const rowReachSchema = z
      * table is one of them makes no row the person's for this reach. A helper on a deal changes nothing of it. A change only.
      */
     notThrough: z.union([z.string().min(1).max(300), z.array(z.string().min(1).max(300)).min(1).max(4)]).optional(),
+    /**
+     * On an add-on's table (plan 92, LA18): the rows the app's own rows link to, of those the person reaches. `table` is
+     * the app table's id, `column` its link, `via` this table's column the link is compared with (its key when absent);
+     * `reach` is judged on the app's rows. Nothing else of the reach goes beside it.
+     */
+    host: z.object({ table: z.string().min(1).max(300), column: z.string().min(1).max(64), via: z.string().min(1).max(64).optional() }).strict().optional(),
   })
   .strict();
 export type RowReach = z.infer<typeof rowReachSchema>;
@@ -1657,6 +1663,19 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
    * `quiz` word names, made and moved by the quiz door alone, and the states
    * staff may move an attempt to.
    */
+  /*
+   * A forms add-on's forms or answers table (`table.formsPart`, plan 92
+   * LA18): a quiz among its rows, or an answer to one, is reached only
+   * through an app's rows that link to it, or by the Super Admin. On the
+   * answers table, the forms table's id and the link to it.
+   */
+  z.object({
+    op: z.literal('table.formsPart'),
+    value: z.union([
+      z.object({ part: z.literal('forms') }).strict(),
+      z.object({ part: z.literal('answers'), forms: z.string().min(1).max(300), link: z.string().min(1).max(128) }).strict(),
+    ]),
+  }),
   z.object({
     op: z.literal('table.quiz'),
     value: z

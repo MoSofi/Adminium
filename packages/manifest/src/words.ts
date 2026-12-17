@@ -218,6 +218,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'rows.notBy',
   'rows.via',
   'rows.notThrough',
+  // A reach of an add-on's table through the app's own rows: a teacher's own courses' quizzes (plan 92, LA18).
+  'rows.host',
   'states.carries',
   'table.removal',
   'column.history',
@@ -687,6 +689,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rows.via': '0.3.35',
   // A change a role's reach does not count a listing for (a helper on a deal reads it and changes nothing of it).
   'rows.notThrough': '0.3.36',
+  // A reach of an add-on's table through the app's own rows that link to it (plan 92, LA18).
+  'rows.host': QUIZ_FLOOR,
   // A hand-over that moves the old owner's child rows with the record, in the same write (a deal's booked visits).
   'states.carries': '0.3.35',
   // A removal's reason, and a removed row's history read through a row it linked to; a column whose earlier values only the audit log keeps.
@@ -1369,6 +1373,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
           if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['notBy'] !== undefined)) out.push({ word: 'rows.notBy', path: `roles.${String(r)}.tables.${String(g)}.limit.rows.${action}` });
           if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['via'] !== undefined)) out.push({ word: 'rows.via', path: `roles.${String(r)}.tables.${String(g)}.limit.rows.${action}` });
           if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['notThrough'] !== undefined)) out.push({ word: 'rows.notThrough', path: `roles.${String(r)}.tables.${String(g)}.limit.rows.${action}` });
+          if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['host'] !== undefined)) out.push({ word: 'rows.host', path: `roles.${String(r)}.tables.${String(g)}.limit.rows.${action}` });
         }
       }
     });

@@ -591,6 +591,14 @@ export interface TableMembershipRule {
 }
 
 /**
+ * `table.formsPart` (plan 92, LA18): a forms add-on's forms table, or its
+ * answers table (with the forms table's id and the link to it). A quiz among
+ * its rows (`kind` quiz), or an answer to one, is reached only through an
+ * app's rows that link to it (a reach's `host`), or by the Super Admin.
+ */
+export type TableFormsPartRule = { part: 'forms' } | { part: 'answers'; forms: string; link: string };
+
+/**
  * `table.quiz` (plan 92, LA5): this table is an app's attempts table, as its
  * `quiz` word names it. The columns named are made and moved by the quiz door
  * alone (`origin: 'quiz'`); staff move `state` only to `staffMoves`. The
@@ -875,6 +883,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   membership?: TableMembershipRule;
   /** An app's attempts table (`table.quiz`). */
   quiz?: TableQuizRule;
+  /** A forms add-on's forms or answers table (`table.formsPart`): a quiz among them is reached through an app's rows. */
+  formsPart?: TableFormsPartRule;
   /** A row made from a template gets the template's tasks as its own rows (`table.fromTemplate`). */
   fromTemplate?: TableFromTemplateRule;
   /** Its holders are told each morning how many rows run out soon (`table.expiryNotice`). */
@@ -1778,6 +1788,10 @@ export function applyOverrides(
       }
       case 'table.quiz': {
         if (table !== undefined) table.quiz = value as unknown as TableQuizRule;
+        break;
+      }
+      case 'table.formsPart': {
+        if (table !== undefined) table.formsPart = value as unknown as TableFormsPartRule;
         break;
       }
       case 'table.expiryNotice': {

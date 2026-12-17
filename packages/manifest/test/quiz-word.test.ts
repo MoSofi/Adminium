@@ -96,3 +96,34 @@ describe("an attempts table's quiz word", () => {
     expect(text(school((m) => (m.kind = 'add-on')))).not.toBe('');
   });
 });
+
+describe("a teacher's reach of the forms add-on's tables through the app's rows (LA18)", () => {
+  const grant = (m: Doc, n: number): Doc => m.roles[0].tables[n];
+  const reach = (m: Doc, n: number, action = 'read'): Doc => grant(m, n).limit.rows[action];
+
+  it('validates as the school writes it, and carries the floor', () => {
+    expect(text(school())).toBe('');
+    expect(installFloorWords(school()).map((found) => found.word)).toContain('rows.host');
+    expect(WORD_FLOORS['rows.host']).toBe(QUIZ_FLOOR);
+  });
+
+  it("goes through one of the app's tables, by its link to the add-on's table", () => {
+    expect(text(school((m) => (reach(m, 0).host.table = 'nowhere')))).toContain('"nowhere" is not a table of this app');
+    expect(text(school((m) => (reach(m, 0).host.column = 'title')))).toContain('is not a link to a table of "forms"');
+    // A link to the forms table reaches an answer only through the answer's own link to it.
+    expect(text(school((m) => delete reach(m, 1).host.via))).toContain('links to "forms" of "forms"');
+    expect(text(school((m) => (column(m, 'assignments', 'form_id').rules.addOnLink = { addOn: 'other', table: 'forms' })))).toMatch(/links to "forms" of "other"|"other" is not an add-on/);
+  });
+
+  it("is judged on the app's rows: own and team need a table people belong to; nothing else goes beside it", () => {
+    expect(text(school((m) => (reach(m, 0).host.table = 'grades')))).toContain('not a link');
+    expect(text(school((m) => (reach(m, 0).reach = 'all')))).toBe('');
+    expect(text(school((m) => (reach(m, 0).while = { column: 'state', in: ['live'] })))).toContain('judged on those rows alone');
+    expect(text(school((m) => (reach(m, 0).unowned = true)))).toContain('judged on those rows alone');
+    expect(text(school((m) => delete table(m, 'assignments').belongs))).toContain('"assignments" does not say how people belong to its rows');
+  });
+
+  it("is a reach of an add-on's table only, never of the app's own", () => {
+    expect(text(school((m) => (m.roles[0].limits.courses.rows.read = { reach: 'own', host: { table: 'assignments', column: 'form_id' } })))).toContain('is for a table of an add-on');
+  });
+});

@@ -3555,7 +3555,12 @@ export function appReferenceIssues(
         if (role.tables !== undefined) out.push({ path: ['roles', r, 'tables'], message: 'an add-on\'s role grants its own tables (permissions): "tables" is how an app\'s role reaches an add-on\'s' });
       });
     } else {
-      out.push(...roleAddOnTableIssues(roles, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key))));
+      const hosts = m.requiredSchema.tables.map((table) => ({
+        ref: table.ref,
+        belongs: (table as { belongs?: unknown }).belongs !== undefined,
+        columns: table.columns.map((column) => ({ ref: column.ref, addOnLink: (column as { rules?: { addOnLink?: { addOn: string; table: string } } }).rules?.addOnLink })),
+      }));
+      out.push(...roleAddOnTableIssues(roles, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), hosts));
     }
   }
   // The rules it ships: about its own tables, roles and templates, and only what a rule can do.

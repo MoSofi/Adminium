@@ -265,7 +265,7 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
   const limit = entry.limit;
   const all = shape.columns.map((column) => column.ref);
   const columns = new Set(all);
-  const named = [...(limit?.readable ?? []), ...(limit?.writable ?? []), ...(limit?.creatable ?? []), ...Object.keys(limit?.writableValues ?? {}), ...Object.keys(limit?.writableFrom ?? {}), ...Object.keys(limit?.creatableValues ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => (reach.while === undefined ? [] : [reach.while.column])))];
+  const named = [...(limit?.readable ?? []), ...(limit?.writable ?? []), ...(limit?.creatable ?? []), ...Object.keys(limit?.writableValues ?? {}), ...Object.keys(limit?.writableFrom ?? {}), ...Object.keys(limit?.creatableValues ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => [...(reach.while === undefined ? [] : [reach.while.column]), ...(reach.host?.via === undefined ? [] : [reach.host.via])]))];
   // A grant is never written without its limit: a limit that names a column the table has not skips the whole entry.
   const unknown = named.filter((column) => !columns.has(column));
   if (unknown.length > 0) return none('unknown-column');
@@ -315,7 +315,7 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
    */
   if (grants !== undefined) {
     const shown = grants.actions.includes('read') ? (ceilingOf('read') ?? new Set<string>()) : new Set<string>();
-    const judged = [...Object.keys(limit?.writableFrom ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => (reach.while === undefined ? [] : [reach.while.column])))];
+    const judged = [...Object.keys(limit?.writableFrom ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => [...(reach.while === undefined ? [] : [reach.while.column]), ...(reach.host?.via === undefined ? [] : [reach.host.via])]))];
     if (judged.some((column) => !shown.has(column))) return none('ceiling');
   }
   const askedOf = (action: ColumnAction): readonly string[] | undefined => (action === 'read' ? limit?.readable : action === 'update' ? limit?.writable : limit?.creatable);

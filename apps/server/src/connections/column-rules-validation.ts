@@ -1532,6 +1532,17 @@ export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
   return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its quiz door writes.`;
 }
 
+/** A forms add-on's forms table holds its `kind`; its answers table its link to the forms table, which is there (plan 92, LA18). */
+export function formsPartRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
+  const value = (raw ?? {}) as Value;
+  if (value['part'] === 'forms') return table.columns.some((column) => column.name === 'kind') ? null : `${table.name} has no column "kind", which says a quiz.`;
+  const link = value['link'];
+  if (typeof link !== 'string' || !table.columns.some((column) => column.name === link)) return `${table.name} has no column ${JSON.stringify(link)}, which links an answer to its form.`;
+  const forms = model.tables.find((candidate) => candidate.id === value['forms']);
+  if (forms === undefined || !forms.columns.some((column) => column.name === 'kind') || forms.primaryKey?.length !== 1) return `The forms table ${JSON.stringify(value['forms'])} of ${table.name} is not there.`;
+  return null;
+}
+
 export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const tables = ((raw ?? {}) as Value)['tables'] as Record<string, unknown> | undefined;
   if (tables === undefined || typeof tables !== 'object') return `The desk rule of ${table.name} names no tables.`;

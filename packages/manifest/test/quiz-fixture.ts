@@ -72,7 +72,8 @@ export function schoolManifest(over: Record<string, unknown> = {}): Record<strin
             int('minutes', { nullable: true }),
             int('pool_draw', { nullable: true }),
             { ref: 'reveal', type: 'enum', enum: ['after_close', 'after_hand_in', 'never'], default: 'after_close' },
-            { ref: 'form_id', type: 'int', nullable: true, rules: { addOnLink: { addOn: 'forms', table: 'forms' } } },
+            // A form's key is text, as the forms add-on's own key is: a link compares with what it names.
+            { ref: 'form_id', type: 'text', maxLength: 64, nullable: true, rules: { addOnLink: { addOn: 'forms', table: 'forms' } } },
             { ref: 'locked', type: 'bool', default: false },
           ],
         },
@@ -123,7 +124,7 @@ export function schoolManifest(over: Record<string, unknown> = {}): Record<strin
             { ref: 'essay_waiting', type: 'bool', default: false },
             text('copy_hash', 64, { nullable: true }),
             { ref: 'answers', type: 'json', nullable: true },
-            { ref: 'response_id', type: 'int', nullable: true, rules: { addOnLink: { addOn: 'forms', table: 'answers' } } },
+            { ref: 'response_id', type: 'text', maxLength: 64, nullable: true, rules: { addOnLink: { addOn: 'forms', table: 'answers' } } },
           ],
         },
         {
@@ -158,6 +159,11 @@ export function schoolManifest(over: Record<string, unknown> = {}): Record<strin
           assignments: { rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
           attempts: { writable: ['state'], writableValues: { state: ['void'] }, rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
         },
+        // LA18: the quizzes of their own courses' assignments, and their answers; no other form.
+        tables: [
+          { addOn: 'forms', table: 'forms', actions: ['read', 'update'], limit: { rows: { read: { reach: 'own', host: { table: 'assignments', column: 'form_id' } }, update: { reach: 'own', host: { table: 'assignments', column: 'form_id' } } } } },
+          { addOn: 'forms', table: 'answers', actions: ['read'], limit: { rows: { read: { reach: 'own', host: { table: 'assignments', column: 'form_id', via: 'form_id' } } } } },
+        ],
       },
     ],
     publicAccess: [

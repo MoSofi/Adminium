@@ -98,6 +98,8 @@ function reachCovers(
   if (mine.notBy !== undefined) return false;
   if (mine.while !== undefined && canonical(mine.while) !== canonical(theirs.while)) return false;
   if (mine.notThrough !== undefined && canonical(mine.notThrough) !== canonical(theirs.notThrough)) return false;
+  // Through the app's own rows (LA18): only the same rows, by the same link, say the same rows; every row reaches none of them.
+  if ((mine.host !== undefined || theirs.host !== undefined) && canonical(mine.host) !== canonical(theirs.host)) return false;
   // A reach through a parent is judged by that parent's person alone: only the same way there says the same rows.
   if (theirs.via !== undefined || mine.via !== undefined) {
     if (mine.via !== theirs.via || mine.by !== theirs.by) return false;

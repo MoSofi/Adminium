@@ -643,9 +643,15 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
     const { rowLimit, ownerRows } = actions.data as TableActions;
     if (rowLimit === undefined && ownerRows === undefined) continue;
     let changed = false;
-    const moved = (reach: RowReach): RowReach => {
-      if (reach.notThrough === undefined) return reach;
+    const moved = (given: RowReach): RowReach => {
       const one = (id: string): string => byOldId.get(id) ?? id;
+      // …and a reach through the app's own rows (LA18) names their table by its id too.
+      let reach = given;
+      if (reach.host !== undefined && one(reach.host.table) !== reach.host.table) {
+        changed = true;
+        reach = { ...reach, host: { ...reach.host, table: one(reach.host.table) } };
+      }
+      if (reach.notThrough === undefined) return reach;
       const next = typeof reach.notThrough === 'string' ? one(reach.notThrough) : reach.notThrough.map(one);
       if (JSON.stringify(next) === JSON.stringify(reach.notThrough)) return reach;
       changed = true;

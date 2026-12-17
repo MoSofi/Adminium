@@ -60,6 +60,16 @@ export function rowReachIssue(model: EffectiveModel, tableId: string, reach: Row
   const table = model.tables.find((candidate) => candidate.id === tableId);
   if (table === undefined) return { code: 'no-such-table', message: 'That table is not there.' };
   if (table.private === true) return { code: 'private', message: 'A private table is read by its own people only.' };
+  if (reach.host !== undefined) {
+    // Through the app's own rows (LA18): judged on those rows, by their link to this table (or to the row this one's `via` names).
+    const host = model.tables.find((candidate) => candidate.id === reach.host?.table);
+    if (host === undefined) return { code: 'no-such-table', message: 'The rows it reaches through are not there.' };
+    if (host.private === true) return { code: 'private', message: 'A private table is read by its own people only.' };
+    if (host.belongs === undefined && reach.reach !== 'all') return { code: 'no-belongs', message: `"${host.label ?? host.name}" does not say whose its rows are.` };
+    if (!host.columns.some((candidate) => candidate.name === reach.host?.column)) return { code: 'no-such-column', message: `"${host.label ?? host.name}" has no column "${reach.host.column}".`, column: reach.host.column };
+    if (reach.host.via !== undefined && !table.columns.some((candidate) => candidate.name === reach.host?.via)) return { code: 'no-such-column', message: `"${table.label ?? table.name}" has no column "${reach.host.via}".`, column: reach.host.via };
+    return null;
+  }
   if (table.belongs === undefined && reach.reach !== 'all') return { code: 'no-belongs', message: 'This table does not say whose its rows are.' };
   if (reach.while !== undefined) {
     const column = table.columns.find((candidate) => candidate.name === reach.while?.column);

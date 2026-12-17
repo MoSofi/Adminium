@@ -142,3 +142,16 @@ export function aRoleWritesUnheld(
 export function asksForTeam(limits: RowLimits | undefined): boolean {
   return ROW_ACTIONS.some((action) => (limits?.[action] ?? []).some((role) => role.limited.some((entry) => entry.reach.reach === 'team')));
 }
+
+/**
+ * Every reach through the app's own rows (`host`, plan 92 LA18) that this
+ * person's `action` on a table carries, from any role, whether or not
+ * another role grants the action plainly: on a forms add-on's tables a quiz
+ * is reached ONLY by such a reach, so a plain grant beside it never stands
+ * in for it.
+ */
+export function hostReachesOf(set: { superAdmin?: boolean; rowLimits?: RowLimits | undefined; named?: ReadonlySet<string> | undefined }, connectionId: string, tableId: string, action: RowAction): readonly RowReach[] {
+  if (set.superAdmin === true) return [];
+  const permission = `table:${connectionId}:${tableId}:${action}`;
+  return (set.rowLimits?.[action] ?? []).flatMap((role) => role.limited.filter((entry) => entry.reach.host !== undefined && grantApplies(entry.grant, permission, set.named)).map((entry) => entry.reach));
+}

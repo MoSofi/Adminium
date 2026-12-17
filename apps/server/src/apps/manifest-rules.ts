@@ -56,7 +56,7 @@
 import { createHash } from 'node:crypto';
 
 import { parseDatabaseModel, parseEnumCheck, type ColumnModel, type DatabaseModel } from '@adminium/engine';
-import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, membershipEngineColumns, quizDoorColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type States } from '@adminium/manifest';
+import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, formsOf, membershipEngineColumns, quizDoorColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type States } from '@adminium/manifest';
 import {
   MetaValidationError,
   appTablesRepo,
@@ -78,7 +78,7 @@ import { canonicalJson } from './sample-data.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -140,6 +140,7 @@ export type RuleOp =
   | 'table.desk'
   | 'table.membership'
   | 'table.quiz'
+  | 'table.formsPart'
   | 'table.states'
   | 'table.postings'
   | 'table.adjust'
@@ -177,6 +178,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.desk',
   'table.membership',
   'table.quiz',
+  'table.formsPart',
   'table.states',
   'table.postings',
   'table.adjust',
@@ -454,6 +456,19 @@ export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, re
  * columns its `quiz` word names, which the quiz door alone writes, and the
  * states staff may move an attempt to. Null for a table with no quiz word.
  */
+/** Which part of a forms add-on a table of its manifest is, for the rule that holds a quiz to an app's rows (LA18); null for any other. */
+export function formsPartFor(manifest: Manifest, ref: string, realId: (ref: string) => string): { part: 'forms' } | { part: 'answers'; forms: string; link: string } | null {
+  if (manifest.kind !== 'add-on') return null;
+  const block = formsOf(manifest);
+  if (block === null) return null;
+  if (ref === block.forms) return { part: 'forms' };
+  if (ref === block.answers) {
+    const forms = realId(block.forms);
+    return forms === '' ? null : { part: 'answers', forms, link: 'form_id' };
+  }
+  return null;
+}
+
 export function quizRuleFor(manifest: Pick<AppManifest, 'requiredSchema'>, ref: string): { columns: string[]; state: string; staffMoves: string[] } | null {
   const word = (manifest.requiredSchema?.tables ?? []).find((table) => table.ref === ref)?.quiz;
   if (word === undefined) return null;
@@ -996,6 +1011,9 @@ export async function writeManifestRules(input: {
     // An attempts table, as the app's quiz word names it: held to the quiz door.
     const quiz = quizRuleFor(manifest, table.ref);
     if (quiz !== null) desired.push({ ref: table.ref, table: real.id, column: '', op: 'table.quiz', value: quiz });
+    // A forms add-on's forms and answers: a quiz among them is reached only through an app's rows (plan 92, LA18).
+    const formsPart = formsPartFor(manifest, table.ref, realId);
+    if (formsPart !== null) desired.push({ ref: table.ref, table: real.id, column: '', op: 'table.formsPart', value: formsPart });
   }
 
   const overrides = overridesRepo(meta);
@@ -1129,7 +1147,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1145,6 +1163,8 @@ export async function writeManifestRules(input: {
               ? membershipRuleIssue
             : rule.op === 'table.quiz'
               ? quizRuleIssue
+            : rule.op === 'table.formsPart'
+              ? formsPartRuleIssue
             : rule.op === 'table.postings'
               ? postingsRuleIssue
               : rule.op === 'table.adjust'
@@ -1159,7 +1179,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,

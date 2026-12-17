@@ -4,8 +4,9 @@
  * over a forms add-on, its tables on each engine.
  *
  * The key route: read and written by a person who may change the form row
- * (the Super Admin, or the forms table's update grant), never by one who
- * only reads forms; checked against the quiz's draft; refused for a form
+ * (the Super Admin, or a reach through the app's rows: `quiz-reach.test.ts`),
+ * never by one who only reads forms, nor by a plain grant on the forms table,
+ * which reaches no quiz at all (LA18); checked against the quiz's draft; refused for a form
  * that is no quiz; kept in the meta store and never in the add-on's tables;
  * the audit log keeps its hash, never the key.
  *
@@ -139,12 +140,12 @@ describe.each(LEGS)("a quiz's key, and what an attempt holds — %s", (dialect, 
     await h?.close();
   });
 
-  it.skipIf(!available)('answers a quiz with no key, for the Super Admin and for staff who may change it', async () => {
-    for (const who of ['root', 'editor']) {
-      const read = await as(who, 'GET', keyUrl(1));
-      expect(read.statusCode, read.body).toBe(200);
-      expect((read.json() as Doc).data).toEqual({ key: null, sample: false, attempts: 0, issues: [] });
-    }
+  it.skipIf(!available)('answers a quiz with no key to the Super Admin; a plain grant reaches no quiz to change', async () => {
+    const read = await as('root', 'GET', keyUrl(1));
+    expect(read.statusCode, read.body).toBe(200);
+    expect((read.json() as Doc).data).toEqual({ key: null, sample: false, attempts: 0, issues: [] });
+    expect((await as('editor', 'GET', keyUrl(1))).statusCode).toBe(404);
+    expect((await as('editor', 'PUT', keyUrl(1), { key: KEY })).statusCode).toBe(404);
   });
 
   it.skipIf(!available)('answers as if there were no quiz to one who only reads forms, and to a wrong add-on, form or database', async () => {
@@ -158,11 +159,11 @@ describe.each(LEGS)("a quiz's key, and what an attempt holds — %s", (dialect, 
   });
 
   it.skipIf(!available)("refuses a key that does not fit the quiz's questions, and a key for a form", async () => {
-    const wrong = await as('editor', 'PUT', keyUrl(1), { key: { ...KEY, questions: { qcap: { kind: 'one', right: 'rome' } } } });
+    const wrong = await as('root', 'PUT', keyUrl(1), { key: { ...KEY, questions: { qcap: { kind: 'one', right: 'rome' } } } });
     expect(wrong.statusCode, wrong.body).toBe(422);
     expect(JSON.stringify((wrong.json() as Doc).error.details.issues)).toContain('key-choice');
     expect(JSON.stringify((wrong.json() as Doc).error.details.issues)).toContain('key-missing');
-    const shapeless = await as('editor', 'PUT', keyUrl(1), { key: { v: 2 } });
+    const shapeless = await as('root', 'PUT', keyUrl(1), { key: { v: 2 } });
     expect(shapeless.statusCode, shapeless.body).toBe(422);
     const form = await as('root', 'PUT', keyUrl(3), { key: KEY });
     expect(form.statusCode, form.body).toBe(422);
@@ -170,7 +171,7 @@ describe.each(LEGS)("a quiz's key, and what an attempt holds — %s", (dialect, 
   });
 
   it.skipIf(!available)('keeps a fitting key apart from the add-on, and logs its hash, never the key', async () => {
-    const written = await as('editor', 'PUT', keyUrl(1), { key: KEY });
+    const written = await as('root', 'PUT', keyUrl(1), { key: KEY });
     expect(written.statusCode, written.body).toBe(200);
     const read = await as('root', 'GET', keyUrl(1));
     expect((read.json() as Doc).data.key).toMatchObject({ v: 1, pass: 60, questions: { qcap: { kind: 'one', right: 'paris', points: 1 }, qword: { accepted: ['went'], points: 2 } } });
@@ -189,26 +190,27 @@ describe.each(LEGS)("a quiz's key, and what an attempt holds — %s", (dialect, 
     await quizStoreRepo(h.meta).keepDraw({ connectionId: h.connectionId, app: 'school', attemptTable: 'attempts', attemptKey: '1', addOn: 'forms', formKey: '1', copy: '{}', copyHash: 'a'.repeat(64) });
     expect(((await as('root', 'GET', keyUrl(1))).json() as Doc).data.attempts).toBe(1);
     held(await as('root', 'PUT', keyUrl(1), { key: KEY }));
-    for (const who of ['root', 'editor']) {
-      held(await as(who, 'PATCH', row(1), { values: { published: published({ ...QUIZ, title: en('Changed') }, {}) } }));
-      held(await as(who, 'PATCH', row(1), { values: { kind: 'form' } }));
-      held(await as(who, 'DELETE', row(1)));
-      held(await as(who, 'DELETE', `${row(1)}?confirm=true`));
-    }
+    held(await as('root', 'PATCH', row(1), { values: { published: published({ ...QUIZ, title: en('Changed') }, {}) } }));
+    held(await as('root', 'PATCH', row(1), { values: { kind: 'form' } }));
+    held(await as('root', 'DELETE', row(1)));
+    held(await as('root', 'DELETE', `${row(1)}?confirm=true`));
+    // A plain grant reaches no quiz: not there to it, held or not.
+    expect((await as('editor', 'PATCH', row(1), { values: { kind: 'form' } })).statusCode).toBe(404);
+    expect((await as('editor', 'DELETE', `${row(1)}?confirm=true`)).statusCode).toBe(404);
     held(await as('root', 'POST', `/api/v1/data/${h.connectionId}/${formsTable}/bulk`, { action: 'delete', ids: [1] }));
     held(await as('root', 'POST', `/api/v1/data/${h.connectionId}/${formsTable}/bulk`, { action: 'update', ids: [1], values: { kind: 'survey' } }));
     // The builder's draft and the form's state are not what an attempt was drawn from.
-    const draft = await as('editor', 'PATCH', row(1), { values: { definition: JSON.stringify({ ...QUIZ, title: en('Next term') }) } });
+    const draft = await as('root', 'PATCH', row(1), { values: { definition: JSON.stringify({ ...QUIZ, title: en('Next term') }) } });
     expect(draft.statusCode, draft.body).toBe(200);
-    const closed = await as('editor', 'PATCH', row(1), { values: { state: 'closed' } });
+    const closed = await as('root', 'PATCH', row(1), { values: { state: 'closed' } });
     expect(closed.statusCode, closed.body).toBe(200);
     const rows = await h.rows(`SELECT kind, published FROM ${formsTable} WHERE id = '1'`);
     expect(rows[0]!['kind']).toBe('quiz');
     expect(JSON.stringify(rows[0]!['published'])).toContain('Unit 3 check');
     // Another quiz, with no attempt, is not held.
-    const other = await as('editor', 'PATCH', row(2), { values: { published: published({ ...QUIZ, title: en('Changed') }, {}) } });
+    const other = await as('root', 'PATCH', row(2), { values: { published: published({ ...QUIZ, title: en('Changed') }, {}) } });
     expect(other.statusCode, other.body).toBe(200);
-    expect((await as('editor', 'PUT', keyUrl(2), { key: KEY })).statusCode).toBe(200);
+    expect((await as('root', 'PUT', keyUrl(2), { key: KEY })).statusCode).toBe(200);
     expect((await as('editor', 'DELETE', row(3))).statusCode).toBeLessThan(300);
   });
 });

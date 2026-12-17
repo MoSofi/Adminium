@@ -152,7 +152,7 @@ export function limitsOf(role: ManifestRole, roles: readonly ManifestRole[]): Re
  * through an install). A listing `notThrough` names is a table, made real as a `belongs` way's `through.table` is
  * (`realId`: the short ref to the table's id; a ref it cannot place is kept as written, as that way's is).
  */
-export function storedRowLimit(rows: NonNullable<RoleLimit['rows']>, realId: (ref: string) => string = (ref) => ref): RowLimit {
+export function storedRowLimit(rows: NonNullable<RoleLimit['rows']>, realId: (ref: string) => string = (ref) => ref, hostId: (ref: string) => string = realId): RowLimit {
   const out: RowLimit = {};
   const listings = (written: string | readonly string[]): string | string[] => (typeof written === 'string' ? realId(written) : written.map(realId));
   const copied = (reach: RowReach): StoredRowReach => ({
@@ -163,6 +163,8 @@ export function storedRowLimit(rows: NonNullable<RoleLimit['rows']>, realId: (re
     ...(reach.notBy === undefined ? {} : { notBy: reach.notBy }),
     ...(reach.via === undefined ? {} : { via: reach.via }),
     ...(reach.notThrough === undefined ? {} : { notThrough: listings(reach.notThrough) }),
+    // Through the app's own rows (LA18): its table by its id here; a table not found stays a name no model holds, and reaches nothing.
+    ...(reach.host === undefined ? {} : { host: { table: hostId(reach.host.table), column: reach.host.column, ...(reach.host.via === undefined ? {} : { via: reach.host.via }) } }),
   });
   for (const action of ['read', 'update', 'delete'] as const) {
     const written = rows[action];
