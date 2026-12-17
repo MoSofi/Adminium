@@ -67,6 +67,22 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0-rc.14',
+    date: '2026-12-17',
+    title: 'Memberships from an app\u2019s own pages',
+    summary:
+      'An app\u2019s own pages can sell memberships through the public client, staff can upgrade a member at once, and the member panel says why a charge failed.',
+    changes: [
+      { tag: 'New', text: 'The public client\u2019s `memberships` calls: the plans on offer, joining, what a member holds and the dates that matter to them, paying, cancelling, changing or upgrading a plan with its figure first, the card page and withdrawal.' },
+      { tag: 'New', text: 'From the member panel, whoever may set up payments upgrades a pay-link member at once, after reading what it makes due now.' },
+      { tag: 'New', text: 'A free trial without a card can give the plan\u2019s credits, where the business switches it on and the app takes a trial period.' },
+      { tag: 'New', text: 'Each period may name the plan it pays for, so an app gives a renewal into a new plan that plan\u2019s credits. A ledger may declare up to 24 actions, and a price add-on\u2019s group may say whether a person is still in it.' },
+      { tag: 'Improved', text: 'The member panel shows why a period\u2019s charge failed, when a dispute opened, when a grace ends and until when a sign-up lasts. Studio lists the webhook events memberships need and warns of Stripe card-page settings that let members change more than they may.' },
+      { tag: 'Fixed', text: 'A member\u2019s withdrawal, or staff ending a membership now, refunds through the app\u2019s own refund rows where the app keeps them, instead of being refused; a withdrawal gives an upgrade\u2019s difference back too.' },
+      { tag: 'Fixed', text: 'PayPal members are no longer offered an upgrade at once, which PayPal does not take; plans priced in a business\u2019s own settings currency are offered.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.13',
     date: '2026-12-16',
     title: 'Memberships',
