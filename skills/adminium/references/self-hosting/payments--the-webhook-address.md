@@ -21,3 +21,6 @@ https://<your pay address>/api/v1/payments/webhook/<service>/<mode>
 Adminium answers a webhook at once and does the work in a job. An event that is not about one of
 your payments (Stripe sends every event on the account, including your other software's) is
 answered and dropped.
+
+Memberships use the same webhook address, with more events ticked at the service. The list is in
+[Run memberships](https://docs.adminium.dev/guides/run-memberships/#the-webhook-events-each-service-needs).

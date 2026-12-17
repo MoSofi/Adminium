@@ -54,7 +54,7 @@ file. Every file is 8 KB or less.
 | `references/guides/take-payments--activity.md` | Activity | 415 |
 | `references/guides/take-payments--card-testing.md` | Card testing | 1518 |
 | `references/guides/take-payments--stopping.md` | Stopping | 404 |
-| `references/guides/take-payments--what-it-does-not-do.md` | What it does not do | 481 |
+| `references/guides/take-payments--what-it-does-not-do.md` | What it does not do | 578 |
 | `references/guides/take-payments--see-also.md` | See also | 636 |
 | `references/guides/index--overview.md` | Set up texts | 1138 |
 | `references/guides/index--what-you-need.md` | What you need | 770 |
@@ -76,7 +76,7 @@ file. Every file is 8 KB or less.
 | `references/self-hosting/payments--overview.md` | Payments on your server | 584 |
 | `references/self-hosting/payments--what-the-check-needs.md` | What the check needs | 1309 |
 | `references/self-hosting/payments--where-customers-pay.md` | Where customers pay | 825 |
-| `references/self-hosting/payments--the-webhook-address.md` | The webhook address | 1178 |
+| `references/self-hosting/payments--the-webhook-address.md` | The webhook address | 1384 |
 | `references/self-hosting/payments--behind-a-proxy.md` | Behind a proxy | 570 |
 | `references/self-hosting/payments--the-keys.md` | The keys | 579 |
 | `references/self-hosting/payments--backups-and-restores.md` | Backups and restores | 1225 |

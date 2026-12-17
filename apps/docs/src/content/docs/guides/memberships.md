@@ -172,7 +172,8 @@ Adminium moves it, and a state machine of your app's would refuse its moves or l
 | `table` | | The periods table. |
 | `membership` | link to the member table | The membership it belongs to. |
 | `plan` | link to the plans table, optional | The plan this period pays for (Adminium 0.4.0-rc.14). See [Credits per period](#credits-per-period). |
-| `kind` | enum or text | `period`, `difference` (an upgrade's difference) or `fee` (the joining fee; needed only when the plans map `joiningFee`). |
+| `kind` | enum or text | `period`, `difference` (an upgrade's difference) or `fee` (the joining fee; needed only when the plans map `joiningFee`); `trial` too with `trials`. |
+| `trials` | `true`, optional | The kind column also takes `trial`: a no-card trial that gives credits is written as a period of that kind, paid and worth nothing, over the trial's days (Adminium 0.4.0-rc.14). See [Credits per period](#credits-per-period). |
 | `start`, `end` | date or timestamptz | Its first and last day, on the business's calendar. |
 | `amount` | money or decimal | What it costs. |
 | `due` | money or decimal | What is still to pay. |
@@ -292,8 +293,13 @@ lost:
 - `recall-pack` with `even_if_used: true` on the move to `refunded`.
 
 An upgrade's `difference` period gives what the new plan gives more than the old one. A joining fee
-gives none, and a plan with no credit limit makes no pack (a pack holds at most 50 uses). A no-card
-trial has no paid period, so it gives no credits.
+gives none, and a plan with no credit limit makes no pack (a pack holds at most 50 uses).
+
+A no-card trial gives no credits unless the business switches **Credits during a free trial** on and
+your periods map `trials: true`. Then Adminium writes one `trial` period when the trial starts, paid
+and worth nothing, from the start to the trial's end: give its credits as you give a period's
+(Bookings' formula reads `kind` in `period` or `trial`). `available()` says whether a trial gives
+credits (`ways.trialCredits`), so your plans page can say so.
 
 Packs bound to a period (`valid_until`, `quiet`, `even_if_used`) need Offers 1.0.46 or later.
 

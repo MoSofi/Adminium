@@ -135,6 +135,9 @@ A plan offers a free trial when its row in the app has trial days. Your switches
   running continue.
 - **Trials need a card**: on, the member gives a card first and the first charge is taken when the
   trial ends. Off, the member chooses a trial with or without a card.
+- **Credits during a free trial**: off until you switch it on. On, a trial without a card gives the
+  plan's credits (classes, visits) for the trial's days. The switch is greyed out when the app gives
+  no credits during a trial.
 
 One person gets one free trial per app, counted by their address. A trial with a card shorter than
 two days charges at once: Stripe refuses a first charge closer than that.
@@ -264,7 +267,9 @@ A period's payment is a payment like any other: refund it from the member's pane
   still be won. A lost dispute counts as a full refund.
 - **A withdrawal**: within 14 days of joining a member may withdraw from their membership page. It
   ends now and is refunded in full, or for the unused part when they asked to start before the
-  withdrawal period ended. Their joining fee is refunded too. It shows as "Withdrawal by the member".
+  withdrawal period ended. Their joining fee and an upgrade's difference are refunded too. It shows
+  as "Withdrawal by the member". In an app that keeps its refunds as rows of its own, Adminium writes
+  the app's refund row for it, so the app's books say so.
 - **Cancel now** offers the unused part of the period running now, as above.
 
 A refund made in the Stripe or PayPal dashboard is read back and recorded too.
