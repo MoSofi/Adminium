@@ -1,0 +1,551 @@
+---
+title: Sell memberships from your app
+description: For app authors. What the memberships manifest word declares, the period payable, what Adminium writes and what the app never writes, the public client's membership calls, members-only entries, member prices through Offers, the staff panel's rights and the Adminium version each piece needs. Bookings is the worked example.
+---
+
+From Adminium 0.4.0-rc.13. The public client's `client.memberships`, the plan each period pays for
+(`periods.plan`) and the staff upgrade at once came in 0.4.0-rc.14.
+
+An app sells a **membership**: a plan, paid every period until it ends. A member joins on the app's
+own page, pays on the Stripe or PayPal page (or by a pay link each period, or starts a free trial),
+and the app gives them what the plan gives: classes, lessons, a member price, a members-only service.
+
+This page is for the person who writes the app. How a business switches memberships on, chooses its
+rules and looks after its members is in [Run memberships](/guides/run-memberships/).
+
+## Who the seller is
+
+Adminium is software the business runs. **The business is the seller.** It opens its own Stripe or
+PayPal account, decides its plans and prices, and is responsible for the memberships it sells and
+for its members' questions about them. Adminium holds no payment account, no money and no card, and
+charges nothing. The payment service charges the member each period; Adminium listens and writes
+down what was paid.
+
+Your app maps its tables; it never takes money, never decides who is current, and never writes a
+membership itself.
+
+## How it fits together
+
+Adminium keeps each membership in its own record, in the meta store: who holds it, the plan, the
+price the member joined at, how far it is paid, and its status. That record decides who is current.
+
+Your app keeps three tables of its own, which the `memberships` word maps column by column:
+
+- **plans**: what a member can join. Your staff write these rows.
+- **members**: one row per membership. Adminium makes, changes and ends it, as a mirror of its own
+  record, so your screens, rules and emails can read it.
+- **periods**: one row per period paid or owed. Adminium writes each one. A period is paid through
+  your app's own payable on the periods table, so a period's payment lands in your payments table
+  like any other payment.
+
+Your app reads the member row and the period rows. It gives what a period gives when the period is
+paid, and takes it back when the period's money goes back.
+
+## The `memberships` word
+
+A top-level array, one entry per member table, up to four. Bookings declares one:
+
+```json
+"memberships": [{
+  "members": "memberships",
+  "plans": {
+    "table": "membership_plans",
+    "name": "name",
+    "amount": "price",
+    "currency": { "connection": true },
+    "period": "period",
+    "periodCount": "period_count",
+    "trialDays": "trial_days",
+    "active": "active",
+    "quantity": null,
+    "joiningFee": "joining_fee",
+    "maxPeriods": "max_periods",
+    "minimumPeriods": "minimum_periods"
+  },
+  "member": {
+    "customer": "customer_id",
+    "email": "email",
+    "plan": "plan_id",
+    "nextPlan": "next_plan_id",
+    "status": {
+      "column": "status",
+      "values": {
+        "pending": "pending", "trialing": "trial", "active": "active", "pastDue": "past_due",
+        "lapsed": "lapsed", "paused": "paused", "cancelling": "ending", "ended": "ended"
+      }
+    },
+    "paidThrough": "paid_through",
+    "renewsAt": "renews_at",
+    "trialEndsAt": "trial_ends_at",
+    "pausesAt": "pauses_at",
+    "priceMovesAt": "price_moves_at",
+    "way": "way",
+    "legal": { "version": "legal_version", "acceptedAt": "terms_accepted_at", "earlyStart": "early_start" }
+  },
+  "periods": {
+    "table": "membership_periods",
+    "membership": "membership_id",
+    "plan": "plan_id",
+    "kind": "kind",
+    "start": "starts_on",
+    "end": "ends_on",
+    "amount": "amount",
+    "due": "due",
+    "state": { "column": "state", "due": "due", "paid": "paid", "refunded": "refunded", "disputed": "disputed", "void": "void" }
+  },
+  "returnTo": "/membership"
+}]
+```
+
+The plans, the members and the periods are three different tables, each one your app made, and
+no table belongs to two entries. The install checks every column below and refuses the app with a
+sentence naming the column when one is missing or of the wrong type.
+
+### The plans table
+
+| Field | Column | What Adminium reads from it |
+|---|---|---|
+| `table` | | The plans table. |
+| `name` | text | The plan's name, shown on the service's page. |
+| `amount` | money or decimal | The price of one period. |
+| `currency` | | `{ "connection": true }` (the database's currency), `{ "fixed": "EUR" }`, or `{ "column": "currency" }` on the plan row. |
+| `period` | enum or text | `day`, `week`, `month` or `year`. An enum column must hold those four values. |
+| `periodCount` | whole number | Every how many periods it renews: 2 with `month` is every two months. |
+| `trialDays` | whole number, optional | Days free before the first charge. Empty or 0: no trial. |
+| `active` | yes/no | Only an active plan can be joined. |
+| `quantity` | whole number, optional | How many places one membership may take. `null`: always one. |
+| `joiningFee` | money, optional | A one-off fee charged with the first period. |
+| `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods. Empty: until cancelled. |
+| `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
+
+Adminium reads the plan again at every sign-up and every change: the browser names a plan, never
+an amount. A row that does not read whole (no name, an amount with more decimals than its currency,
+a period Adminium does not bill by) is no plan, and is never offered.
+
+A member keeps the price they joined at. A new price in the plans table reaches new members at
+once and existing members only when someone who manages payments moves them to it, with a month's
+notice ([Run memberships](/guides/run-memberships/#a-new-price)).
+
+`currency` may also name a settings row's column (`{ "setting": { "table", "column" } }`), as a
+payable may, but plans priced that way are not offered on the app's page: use one of the three
+forms above.
+
+### The member row
+
+| Field | Column | What Adminium writes |
+|---|---|---|
+| `customer` | link to the app's customer table | The person who holds it: the customer your app's public access signs in. |
+| `email` | text | The address the member proved at sign-up. Emptied once the person is erased and the membership has ended. |
+| `plan` | link to the plans table | The plan in force. |
+| `nextPlan` | link to the plans table, nullable, optional | A plan booked for the next renewal, or an upgrade waiting for its difference to be paid. Empty otherwise. |
+| `status` | enum | `{ "column", "values" }`: your column's value for each of Adminium's eight statuses (below), each a different value. |
+| `paidThrough` | date or timestamptz | The last day paid for, on the business's calendar. |
+| `renewsAt` | timestamptz | The next renewal. Empty when it will not renew. |
+| `trialEndsAt` | timestamptz, optional | When a trial ends. |
+| `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
+| `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
+| `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
+| `legal` | optional | `{ "version", "acceptedAt", "earlyStart" }`: the legal texts' version the member accepted (text), when (timestamptz), and whether they asked to start before the withdrawal period ends (yes/no). |
+
+The moments are timestamptz so an outbox producer can send a mail before them.
+
+The statuses:
+
+| Adminium's word | The membership | Current? |
+|---|---|---|
+| `pending` | A sign-up is open on the service's page. | No |
+| `trialing` | A free trial. | Until the trial ends |
+| `active` | Paid. | Until the end of the paid period, and three days more while a renewal is on its way (a bank debit: 14 more) |
+| `pastDue` | A renewal failed and the service is trying again. | As the business's [failed-renewal rule](/guides/run-memberships/#when-a-renewal-fails) says |
+| `lapsed` | The service gave up. The member comes back by paying. | No |
+| `paused` | Staff paused it. | Until the end of the paid period |
+| `cancelling` | Ends at the end of the paid period. | Until then |
+| `ended` | Over. | No |
+
+The status column must not be the column of the table's own [states](/reference/manifest/#states):
+Adminium moves it, and a state machine of your app's would refuse its moves or let a person make one.
+
+### The period rows
+
+| Field | Column | What Adminium writes |
+|---|---|---|
+| `table` | | The periods table. |
+| `membership` | link to the member table | The membership it belongs to. |
+| `plan` | link to the plans table, optional | The plan this period pays for (Adminium 0.4.0-rc.14). See [Credits per period](#credits-per-period). |
+| `kind` | enum or text | `period`, `difference` (an upgrade's difference) or `fee` (the joining fee; needed only when the plans map `joiningFee`). |
+| `start`, `end` | date or timestamptz | Its first and last day, on the business's calendar. |
+| `amount` | money or decimal | What it costs. |
+| `due` | money or decimal | What is still to pay. |
+| `state` | enum | `{ "column", "due", "paid", "refunded", "disputed", "void" }`: your column's value for each. |
+
+A period paid by the service is written when the service reports it, at what the service took. A
+pay-link period is written `due` a number of days before the end of the paid period, at the
+member's kept price; the business sets the days. A period is `void` when it can no longer be paid
+(a membership ended, a later upgrade replaced an earlier one's difference).
+
+### `returnTo`
+
+A path on the app's customer side, with no query and no fragment: where the member comes back to
+after the service's page, the card page or the pay page. Bookings sends them to `/membership`. The
+page there reads `mine` again.
+
+## The period payable
+
+A period is paid through your app's own payable on the periods table, in `payments.payables`
+([the payments word](/reference/manifest/#payments)). The install checks that it pays a period as
+memberships move it:
+
+- `amount.column` is the periods' `amount`, `due.column` is their `due`;
+- `currency` is taken from the same place as the plans' currency;
+- `status` moves the state column to the `paid` value, and a refund to the `refunded` value, and
+  `status.from` is exactly the `due` value;
+- `payableWhen` holds while the state column is `due`;
+- its payments table's reference column is `unique`. A table built on a shape is refused.
+
+Bookings' period payable:
+
+```json
+{
+  "table": "membership_periods",
+  "label": "code",
+  "amount": { "column": "amount" },
+  "currency": { "connection": true },
+  "due": { "column": "due" },
+  "payments": {
+    "kind": "table", "table": "payments", "link": "period_id", "amount": "amount", "paidAt": "paid_at",
+    "method": { "column": "method", "values": { "*": "online" } }, "reference": "payment_ref",
+    "refunded": "refunded", "provider": "provider", "currency": "currency"
+  },
+  "status": { "column": "state", "paid": "paid", "refunded": "refunded", "from": ["due"] },
+  "customerEmail": "holder_email",
+  "payableWhen": [{ "column": "state", "eq": "due" }],
+  "returnTo": "/membership",
+  "receipt": "engine",
+  "instantOnly": true,
+  "refunds": {
+    "model": "rows", "table": "purchase_refunds", "payment": "payment_id", "amount": "amount",
+    "when": [{ "column": "method", "eq": "online" }], "providerRef": "provider_ref", "state": "refund_state",
+    "auto": { "values": { "automatic": true } }
+  }
+}
+```
+
+A memberships entry whose period payable is refused at install is not set up. When someone who
+manages payments switches memberships on, this payable is switched on with it.
+
+Set `receipt` to `engine` (or `app`, and send your own): one receipt per period, never two. An app
+that keeps refunds as rows (`refunds.model: "rows"`) gets a row for each refund of a period,
+including a member's withdrawal and a staff "cancel now" (Adminium 0.4.0-rc.14; before it, such a
+refund was refused).
+
+## What Adminium writes, and what your app never writes
+
+Adminium alone:
+
+- makes a member row when someone joins, and never deletes one while its membership lives;
+- writes every column the `member` block maps;
+- makes every period row and writes every column the `periods` block maps;
+- writes a period's payment into your payments table, and moves the period to `paid` or `refunded`
+  through the payable, as for any payment.
+
+Everyone else is refused, by name, for those rows and columns: a person's create, change or delete,
+a bulk edit, a file import, an undo, an API key, an automation, the assistant, and your app's public
+entries. The answer is `403 MEMBERSHIP_DOOR_ONLY`
+([errors](/reference/errors/)). Your app's own sample and seed rows are let in as they are.
+
+Your other columns stay yours. Bookings lets staff write a `staff_note` on a member, and fills its
+own columns with [copies that follow](/reference/manifest/#copies-that-follow) and formulas
+(the plan's name, the credits, whether the membership counts for the member price).
+
+At install, a public entry that names one of these columns as `writable` or as a `default` is
+refused. In your roles, give staff `read` on the periods table, and `read` and `update` on the
+member table for your own columns; the door refuses the rest anyway, but a role that seems to allow
+it confuses the people reading it.
+
+Every write Adminium makes is announced like any other write: your outbox and live screens hear of
+a status move, a new period or a paid one.
+
+## Credits per period
+
+A plan that gives credits each period (Bookings: ten classes a month) gives them when the period's
+money stands, as a pack in Offers, and takes them back when it goes back.
+
+**Read the credits from the plan the period pays for.** With `periods.plan` mapped (Adminium
+0.4.0-rc.14), Adminium names on every period the plan it pays for: the plan in force, or the plan a
+change brings in at the renewal. The renewal into a booked plan is written before the member row's
+own `plan` moves, so a period that copied its credits from the member row would give the old plan's
+credits. Bookings copies them from the period's own plan, once, when the period is written:
+
+```json
+{ "ref": "plan_id", "type": "fk", "references": "membership_plans", "nullable": true },
+{ "ref": "credits", "type": "int", "nullable": true,
+  "rules": { "copy": { "via": "plan_id", "from": "credits", "mode": "always" } } }
+```
+
+Then a [posting](/guides/apps/postings/) on the periods table makes the pack once the period is paid
+(or disputed and not lost yet), and recalls it when the period is refunded in full or its dispute is
+lost:
+
+- `sell-pack` with `amount: 0` (the period's payment is the sale), the period's credits as `uses`,
+  `valid_until` set to the period's `end` (its last day), `quiet: true` (no pack mail; your period
+  mail shows the credits) and `proved: true`;
+- `recall-pack` with `even_if_used: true` on the move to `refunded`.
+
+An upgrade's `difference` period gives what the new plan gives more than the old one. A joining fee
+gives none, and a plan with no credit limit makes no pack (a pack holds at most 50 uses). A no-card
+trial has no paid period, so it gives no credits.
+
+Packs bound to a period (`valid_until`, `quiet`, `even_if_used`) need Offers 1.0.46 or later.
+
+## Members-only entries
+
+A public entry can be open only to a person who holds a current membership, for reads and for
+creates, with `holds` (Adminium 0.4.0-rc.13):
+
+```json
+"holds": {
+  "membership": {
+    "table": "memberships",
+    "cover": { "table": "plan_services", "plan": "plan_id", "column": "service_id", "row": "service_id" }
+  }
+}
+```
+
+- `membership.table` is a member table of your `memberships`. Any current membership of it is
+  enough, or only one of `plans` (up to 20 plan keys).
+- `cover` limits it to rows a plan of theirs covers, through a link table: here, a booking whose
+  `service_id` is one of the services in `plan_services` for the member's plan.
+- `rows` (up to eight) lets a row of your own count too: an enrolment, a ticket, with `by` (the
+  column naming the person), `where` and an optional `match`. Any one source is enough.
+
+A person who holds none, or asks for a row their plan does not cover, gets `403
+PUBLIC_NOT_HOLDING`: show them the plans that do. The entry needs a signed-in person; a row's own
+link never counts. `holds` reads Adminium's record, never your mirror, and goes on answering while
+the business has payments switched off, so paying members are never locked out by it.
+
+Bookings books a members-only service through its own entry, `DOOR_MEMBER`, with no money taken
+online: what a member owes past their credits is paid at the studio.
+
+## Member prices
+
+A member price is an Offers offer limited to a customer group, with the member kept in that group
+while their membership counts. Your app posts Offers' `group-member` action from the member table:
+
+```json
+"postings": [{
+  "id": "member-price",
+  "into": { "addOn": "offers", "ledger": "value", "action": "group-member" },
+  "needs": "memberships",
+  "only": { "column": "offers_group", "set": true },
+  "post": { "on": { "column": "counts", "in": [1] } },
+  "reverse": { "on": { "column": "counts", "in": [0], "from": [1] } },
+  "map": { "group": "offers_group", "email": "email" }
+}]
+```
+
+`counts` is a formula of Bookings' own: 1 while the status is trial, active, past due or ending.
+The post puts the person in the group by their address; the reverse takes them out. Offers keeps the
+group's row when they leave and marks it not active (Offers declares the yes/no column with
+`adjuster.person.groups.active`), so a person who comes back is the same row. Two memberships hold a
+person twice, and the first to end leaves them in. A row staff added by hand is left alone.
+
+Member prices need the Offers release with `group-member` (Offers 1.0.47), which needs Adminium
+0.4.0-rc.14.
+
+## The customer side: `client.memberships`
+
+The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under the app's own key.
+`members` names the member table when your app has more than one; leave it out otherwise.
+
+| Call | Sign-in | What it does |
+|---|---|---|
+| `available({ members? })` | none | The active plans and which ways of joining are open: `{ plans, ways: { provider, trial, trialWithCard, link } }`. Every way is `false` while memberships are off, the app's payments are off, or no live payment service can take them: show no Join button then. |
+| `start({ plan, way, quantity?, legal?, locale? })` | proved | Joins. Answers `{ id, next, url }`: `next: 'page'` with the service's page (or the pay page for a pay link) to send the person to, or `next: 'trialing'` when a no-card trial began at once. A human-check proof is owed; the client solves it. |
+| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. |
+| `pay(id)` | proved | A pay-link member's period due: the pay page. |
+| `cancel(id, { locale? })` | proved | At the end of the paid period, or of the minimum term when that is later. |
+| `undoCancel(id)` | proved | Takes a cancel back while the paid time runs, where the service can. |
+| `manage(id, { locale? })` | proved | The service's own card page for this member (Stripe). PayPal has none: the member changes how they pay in their PayPal account. |
+| `change(id, plan, 'renewal' \| 'now')` | proved | Another plan from the next renewal (up or down), or at once: an upgrade only, to a dearer plan of the same period and currency, while the business allows upgrades at once. |
+| `preview(id, plan)` | proved | What an upgrade at once would charge now: `{ amount, currency, until, then }`. Show it before the member confirms. |
+| `join(id, { locale? })` | proved | A no-card trial into a paid membership: the service's page, with the first charge at the trial's end (now, when the trial ends in under two days). |
+| `withdraw(id)` | proved | Withdrawal within 14 days of joining: ended now, and refunded (below). |
+| `cancelForm({ name, email, plan?, members?, locale? })` | none | The cancel form anyone may use. Answers `{ sentTo }` with the address masked, the same for every address. A proof is owed. |
+
+**Proved** means a session that proved the person's mailbox: signed in by an
+[emailed link](/guides/apps/public-access/#signing-in-with-an-emailed-link) or by an
+[emailed code](/guides/apps/public-access/#the-emailed-code). A session that only found the person
+by their details is refused `PUBLIC_CLAIM_LEVEL`, and learns nothing about whether they are a member.
+The person joining is the customer your app's public access signs in, and the member row's
+`customer` column links to that customer.
+
+The actions answer `{ url }`: a page to send the person to (the card page, an approval at PayPal,
+the pay page of a period now due), or `null`.
+
+`available` reads the plans through your key's public read entry on the plans table: give the key
+one. A plan that entry's filter hides is not offered, and at most 200 are read.
+
+### Joining and coming back
+
+```ts
+const memberships = client.memberships;
+const { plans, ways } = await memberships.available();
+
+// Signed in by link or code, the terms ticked:
+const started = await memberships.start({
+  plan: plans[0].key,
+  way: ways.provider ? 'provider' : 'link',
+  legal: { version: legalVersion, earlyStart: askedToStartNow },
+  locale: 'de_DE',
+});
+if (started.next === 'page' && started.url !== null) window.location.assign(started.url);
+
+// Back on returnTo, read again: a sign-up still open is asked how it stands first.
+const { member, memberships: held } = await memberships.mine();
+```
+
+The page the person comes back to carries no token. `mine` asks the service about a sign-up that is
+still open before it answers, so the status may already read `active` on the first read. If it
+still reads `pending`, say the payment is being checked and read again in a few seconds. A person
+who left the service's page without paying comes back with `?left=1`.
+
+A trial with a card is `way: 'provider'` on a plan with trial days, while trials are on and need a
+card (`ways.trialWithCard`): the first charge waits until the trial ends. A no-card trial is
+`way: 'trial'`. One person gets one free trial per app, counted by their normalised address; a
+second is refused `trial-used`, and a paid sign-up of a plan with trial days then charges at once.
+
+When the member row maps `legal`, `start` without `legal` is refused `400 PUBLIC_WRITE_REFUSED`
+("Accept the terms first."). Send the version of the legal texts the person was shown
+([Legal texts](/guides/legal-texts/#for-app-authors)).
+
+### The actions open
+
+Draw a button for each entry of `actions`, and nothing else:
+
+| Action | Open when |
+|---|---|
+| `pay` | A pay-link member has a period due. |
+| `cancel` | Running (trial, active, past due or paused) and not cancelled already. |
+| `undo-cancel` | Cancelled and the paid time still runs. A card membership paused and ended at once at its service has nothing to take back. |
+| `manage` | Paid through a service that has a card page. |
+| `change` | Active or in a trial, not cancelled. |
+| `upgrade` | The same, while the business allows upgrades at once. Call `preview`, then `change(id, plan, 'now')`. |
+| `join` | A no-card trial, while the business takes payments through a service. |
+| `withdraw` | Within 14 days of joining. |
+
+A member who pays through PayPal can be shown `upgrade`, but PayPal changes what a member pays only
+from the next period: `change(id, plan, 'now')` is then refused `not-an-upgrade`. Offer the change
+at the renewal when it is.
+
+### Withdrawal
+
+Within 14 days of joining, `withdraw` ends the membership now, at the service and in Adminium, and
+refunds through the refund flow: each paid period in full when the member did not ask to start
+early, otherwise its unused part, pro rata to the day. A joining fee is refunded in full; an
+upgrade's difference is not refunded. Staff see
+the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
+member's early-start request at sign-up (`legal.earlyStart`).
+
+### The cancel form
+
+Consumer law asks that anything signed up for online can be cancelled online without signing in.
+`cancelForm` takes a name and an address. It answers at once with the address masked, whatever the
+address is. Adminium then looks the person up as a sign-in would: one live membership whose
+person's name agrees is cancelled at the end of its period (or minimum term), and the address gets
+a receipt at once with the moment it was received and the day it ends. Anything else (no such
+person, a name that does not agree, two memberships and no `plan`) is not guessed at: the address
+is told someone will look, and the payment managers are told whom to look up. An address gets at
+most three receipts a day.
+
+### Refusals
+
+| Code | Status | When |
+|---|---|---|
+| `PUBLIC_MEMBERSHIP_REFUSED` | 409, or 503 for `service-away` | `params.reason`: `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (no payment service can take it now: try again later), `not-now`, `not-supported`, `same-plan` or `not-an-upgrade` (the change waits for the renewal). |
+| `PUBLIC_CLAIM_LEVEL` | 403 | The session has not proved the mailbox. |
+| `PUBLIC_NOT_HOLDING` | 403 | A members-only entry, and the person holds nothing it accepts. |
+| `PUBLIC_REF_NOT_FOUND` | 404 | No such membership of this person, no such plan, or no such member table. |
+| `PUBLIC_RATE_LIMITED` | 429 | Too many sign-ups from one address or for the install. |
+
+The client throws a `PublicApiError` with `code`, `status` and `params`. All codes are in the
+[error reference](/reference/errors/).
+
+While cards are being tested against the install (many declined from many addresses), `start`
+answers `service-away` for every way but a no-card trial.
+
+## Emails
+
+Your app's own outbox sends the member's mails, keyed on what Adminium writes:
+
+- a status move (`onChange` on the status column): welcome on `active`, payment failed on
+  `past_due`, lapsed, ending, ended;
+- a new pay-link period `due` (`onCreate` on the periods table): its pay link;
+- a renewal reminder before `renewsAt`, with the lead the business set:
+  `"before": { "table": "memberships", "at": "renews_at", "lead": { "memberships": "renewal", "max": 1440 } }`.
+  `max` is in hours and at least 720, because a yearly plan's renewal is told at least 30 days ahead,
+  whatever lead the business chose;
+- a trial's end (`before` on `trialEndsAt`), a booked pause (`pausesAt`), a new price
+  (`priceMovesAt`), a change booked (`nextPlan`).
+
+The receipt for each period is the payable's (`receipt`). The cancel form's receipt is Adminium's own.
+Bookings' outbox has fourteen member mails; read them in its `outbox.ts` for a full set.
+
+## Staff screens and their rights
+
+Adminium draws the **member panel** on a member row's record page: status, plan, next plan, paid
+through, renewal, way, every period with its payment, failure and dispute, and the actions the
+person may take. Your app adds nothing for it. Two rights decide the actions:
+
+| Right | Who | What it allows |
+|---|---|---|
+| `memberships:@:manage` (in an app role) | The front desk | The panel of a member whose row they can read, under their own row limits. Pause, resume, cancel at the end of the period and undo it, change the plan at the renewal, take a desk payment for a period due. |
+| `payments.manage` (**Set up payments**) | Whoever manages payments | Everything above, and: switching memberships on and off and every setting, cancel now with a refund of the unused part, an upgrade at once for a pay-link member (Adminium 0.4.0-rc.14), moving a member to the plan's new price, ending a trial early, ending every no-card trial early, ending every membership, the test panel. |
+| `payments.view` (**See payment activity**) | | Reads Studio's Memberships tab. |
+| Give refunds (`payments:@:refund` in an app role) | | Refunds a period, through the refund flow. |
+
+Every action is a signed-in person's, never an API key's, and is audited. Bookings gives its owner
+and front-desk roles `memberships:@:manage`, and its owner `payments:@:refund`.
+
+## Updates and uninstalls
+
+The memberships arrive switched off, with no failed-renewal rule; nothing in your manifest, sample
+data or column defaults can choose one. An update that changes how a member table is mapped
+switches its memberships off and tells the payment managers. A member table the new version no
+longer names is let go, unless memberships live there: then it stays, switched off.
+
+An uninstall is refused while a membership of the app lives (`409 MEMBERSHIPS_LIVE`). The business
+ends every membership at its period's end first.
+
+## Which Adminium each word needs
+
+Raise [`minAdminiumVersion`](/reference/manifest/#compatibility) to the highest release your
+manifest uses:
+
+| What the manifest uses | From |
+|---|---|
+| `memberships` | 0.4.0-rc.13 |
+| `holds` on a public entry | 0.4.0-rc.13 |
+| `memberships:@:manage` in a role | 0.4.0-rc.13 |
+| An outbox `before` whose lead is `{ "memberships": "renewal" }`, or whose `max` is over 336 hours | 0.4.0-rc.13 |
+| `periods.plan` | 0.4.0-rc.14 |
+| A screen that uses `client.memberships` | 0.4.0-rc.14 (and the public client of that release) |
+| Member prices: Offers' `group-member` (Offers declares `adjuster.person.groups.active` and more than 16 ledger actions) | 0.4.0-rc.14 |
+
+Bookings needs 0.4.0-rc.14. A server below the floor tells the operator to upgrade instead of
+reporting the manifest as invalid.
+
+## Try it
+
+Before you ship, walk your app as a member in a rehearsal: in Studio → Payments, **Try {app} as a
+customer** ([Take payments](/guides/take-payments/#try-an-app-as-a-customer)). A membership started
+there is a test membership on sample rows, paid through a payment service's test mode or the demo
+service, and its member panel has a test panel that moves it to the next renewal, fails a renewal,
+opens a dispute and more ([Run memberships](/guides/run-memberships/#test-memberships)).
+
+## See also
+
+- [Run memberships](/guides/run-memberships/): the business's side.
+- [Take payments](/guides/take-payments/): pay links, the pay page, refunds and disputes.
+- [Rows that post into an add-on's ledger](/guides/apps/postings/).
+- [Legal texts](/guides/legal-texts/).
+- [Error reference](/reference/errors/).

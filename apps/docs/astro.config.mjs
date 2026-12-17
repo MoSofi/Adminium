@@ -213,7 +213,11 @@ export default defineConfig({
             },
             {
               label: 'Payments',
-              items: [{ label: 'Take payments', link: '/guides/take-payments/' }],
+              items: [
+                { label: 'Take payments', link: '/guides/take-payments/' },
+                { label: 'Run memberships', link: '/guides/run-memberships/' },
+                { label: 'Sell memberships from your app', link: '/guides/memberships/' },
+              ],
             },
             {
               label: 'Shipping',

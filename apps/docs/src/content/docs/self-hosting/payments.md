@@ -65,6 +65,9 @@ Adminium answers a webhook at once and does the work in a job. An event that is 
 your payments (Stripe sends every event on the account, including your other software's) is
 answered and dropped.
 
+Memberships use the same webhook address, with more events ticked at the service. The list is in
+[Run memberships](/guides/run-memberships/#the-webhook-events-each-service-needs).
+
 ## Behind a proxy
 
 Set `ADMINIUM_TRUST_PROXY=on` when Adminium runs behind Caddy, nginx or a load balancer. See
