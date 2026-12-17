@@ -285,9 +285,11 @@ export class ConflictError extends AppError {
       | 'APP_INSTALL_AMBIGUOUS'
       // A connection delete refused while apps or add-ons are installed on it: `details.installs` names them.
       | 'CONNECTION_HAS_INSTALLS'
-      // An uninstall while memberships of the app live: `details.live` counts them.
       // A quiz students have taken: its published copy, key and kind, and the form itself, are held (plan 92, LA4).
       | 'QUIZ_HAS_ATTEMPTS'
+      // Points for a go that is not handed in (open, or void), or was drawn no copy (plan 92, LA5).
+      | 'QUIZ_NOT_GRADABLE'
+      // An uninstall while memberships of the app live: `details.live` counts them.
       | 'MEMBERSHIPS_LIVE' = 'CONFLICT',
     details?: unknown,
   ) {

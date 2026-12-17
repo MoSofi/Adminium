@@ -45,6 +45,7 @@ import type { Dialect } from '@adminium/engine';
 import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import type { RecordWriteService } from '../crud/write-service.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
+import { ConflictError, ValidationFailedError } from '../errors.js';
 import { jsonOf } from '../forms/catalog.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { hashOf } from './keys.js';
@@ -406,8 +407,87 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     return { definition: definition.data, key: key.data, form };
   };
 
+  /** An attempt's answers row of the forms add-on, scored again where its answers table has the columns. */
+  const rescoreAnswer = async (at: QuizAt, row: Row, scored: ReturnType<typeof scoreQuiz>): Promise<void> => {
+    const word = at.setup.word;
+    const forms = at.setup.forms;
+    const table = forms === null ? null : at.view.linkTable(forms.answers);
+    const key = word.answers === undefined ? null : row[word.answers];
+    if (table === null || key === null || key === undefined || table.primaryKey.length !== 1 || !table.columns.has('score')) return;
+    const kept = (await at.db.selectFrom(table.id).selectAll().where(ref(at.db, table.primaryKey[0]!), '=', key as never).executeTakeFirst()) as Row | undefined;
+    if (kept === undefined) return;
+    await update(at, table, kept, { score: scored.score, ...(table.columns.has('score_of') ? { score_of: scored.scoreOf } : {}) });
+  };
+
   return {
     rulesOf,
+
+    /**
+     * One go as a person who grades it sees it (LA5): its copy's questions as
+     * drawn, the answers, each question's worth and points, the right answer
+     * of each one the scorer marks, and which wait for a person's points.
+     */
+    async marking(at: QuizAt, row: Row) {
+      const word = at.setup.word;
+      const kept = await copyOf(at, row);
+      const scored = kept === null ? null : scoreQuiz(kept.copy, kept.answers, kept.graded);
+      const number = (value: unknown): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
+      return {
+        attempt: viewOf(at, row),
+        score: number(row[word.score]),
+        scoreOf: number(row[word.scoreOf]),
+        passed: word.passed === undefined || row[word.passed] === null || row[word.passed] === undefined ? null : yes(row[word.passed]),
+        waiting: scored?.waiting ?? [],
+        questions:
+          kept === null || scored === null
+            ? []
+            : kept.copy.questions.map((question) => {
+                const entry = kept.copy.key[question.id];
+                const mark = scored.questions.find((one) => one.id === question.id);
+                return {
+                  question,
+                  answer: kept.answers[question.id] ?? null,
+                  worth: mark?.worth ?? 0,
+                  got: mark?.got ?? null,
+                  byHand: entry?.kind === 'long',
+                  right: entry === undefined ? null : rightOf(entry),
+                };
+              }),
+      };
+    },
+
+    /**
+     * A person's points for the questions they grade (an essay), over the
+     * ones given before (LA5). Only a go handed in, or graded already; only a
+     * question the key leaves to a person, from 0 to its worth. The go is
+     * scored again on its own copy, through the quiz door: it moves to
+     * graded once no question waits, and the forms add-on's answers row
+     * takes the score.
+     */
+    async grade(at: QuizAt, row: Row, points: Readonly<Record<string, number>>): Promise<Row> {
+      const word = at.setup.word;
+      const state = String(row[word.state]);
+      if (state !== 'handed_in' && state !== 'graded') throw new ConflictError('Only a go handed in is graded.', 'QUIZ_NOT_GRADABLE', { state });
+      const kept = await copyOf(at, row);
+      if (kept === null) throw new ConflictError('This go was drawn no copy to grade.', 'QUIZ_NOT_GRADABLE', { state });
+      for (const [id, given] of Object.entries(points)) {
+        const entry = kept.copy.key[id];
+        if (entry === undefined || entry.kind !== 'long') throw new ValidationFailedError('Points are given only to a question a person grades.', { question: id });
+        if (!Number.isFinite(given) || given < 0 || given > entry.points) throw new ValidationFailedError(`Points for "${id}" are from 0 to ${String(entry.points)}.`, { question: id, most: entry.points });
+      }
+      const graded = { ...kept.graded, ...points };
+      await store.grade(nameOf(at, row), JSON.stringify(graded));
+      const scored = scoreQuiz(kept.copy, kept.answers, graded);
+      await update(at, at.setup.attempts, row, {
+        [word.score]: scored.score,
+        [word.scoreOf]: scored.scoreOf,
+        ...(word.essayWaiting === undefined ? {} : { [word.essayWaiting]: scored.waiting.length > 0 }),
+        ...(word.passed === undefined ? {} : { [word.passed]: scored.passed }),
+        ...(scored.waiting.length === 0 && state !== 'graded' ? { [word.state]: 'graded' } : {}),
+      });
+      await rescoreAnswer(at, row, scored);
+      return reread(at, row);
+    },
 
     /** The rules as the student sees them, their goes, and whether one may start now (and why not). */
     async state(at: QuizAt) {

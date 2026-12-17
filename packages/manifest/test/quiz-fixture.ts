@@ -22,6 +22,8 @@ const fk = (ref: string, references: string, nullable = false) => ({ ref, type: 
 const int = (ref: string, extra: Record<string, unknown> = {}) => ({ ref, type: 'int', ...extra });
 
 export const SCHOOL = 'school';
+/** A course's listing of a teacher counts for a change of its goes and marks only while it says they grade (LA5). */
+const GRADES = { table: 'course_staff', column: 'grades', in: [true] };
 export const QUIZ_FLOOR_FIXTURE = '0.4.0-rc.16';
 
 /** The forms add-on, with quizzes: its answers keep a quiz's score where it has the columns (CR-FORMS-2). */
@@ -160,7 +162,9 @@ export function schoolManifest(over: Record<string, unknown> = {}): Record<strin
         limits: {
           courses: { rows: { read: { reach: 'own' } } },
           assignments: { rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
-          attempts: { writable: ['state'], writableValues: { state: ['void'] }, rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
+          // LA5: a teacher reads every go and mark of their courses, and grades only where their listing says they grade.
+          attempts: { writable: ['state'], writableValues: { state: ['void'] }, rows: { read: { reach: 'own' }, update: { reach: 'own', listedWhile: GRADES } } },
+          grades: { rows: { read: { reach: 'own' }, update: { reach: 'own', listedWhile: GRADES } } },
         },
         // LA18: the quizzes of their own courses' assignments, and their answers; no other form.
         tables: [

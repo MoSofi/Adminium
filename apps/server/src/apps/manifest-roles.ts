@@ -70,6 +70,7 @@
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import type { Manifest, RowReach } from '@adminium/manifest';
+import { listedWhileList } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
 import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appMembershipsPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
@@ -163,6 +164,8 @@ export function storedRowLimit(rows: NonNullable<RoleLimit['rows']>, realId: (re
     ...(reach.notBy === undefined ? {} : { notBy: reach.notBy }),
     ...(reach.via === undefined ? {} : { via: reach.via }),
     ...(reach.notThrough === undefined ? {} : { notThrough: listings(reach.notThrough) }),
+    // A listing counted only while its row holds a value (LA5): its table made real as `notThrough`'s is.
+    ...(reach.listedWhile === undefined ? {} : { listedWhile: listedWhileList(reach).map((one) => ({ ...one, table: realId(one.table), ...('in' in one ? { in: [...one.in] } : {}) })) }),
     // Through the app's own rows (LA18): its table by its id here; a table not found stays a name no model holds, and reaches nothing.
     ...(reach.host === undefined ? {} : { host: { table: hostId(reach.host.table), column: reach.host.column, ...(reach.host.via === undefined ? {} : { via: reach.host.via }) } }),
   });

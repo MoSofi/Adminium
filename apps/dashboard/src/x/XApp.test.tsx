@@ -82,7 +82,8 @@ function live(definition: FormDefinition, patch: Partial<Extract<XPage, { state:
     business: BUSINESS,
     accent: 'teal',
     today: '2026-11-01',
-    form: { kind: definition.kind, language: definition.defaultLanguage, languages: definition.languages, definition, anonymous },
+    // The forms door serves no quiz (D44): a page here is a form or a survey.
+    form: { kind: definition.kind as 'form' | 'survey', language: definition.defaultLanguage, languages: definition.languages, definition, anonymous },
     ...patch,
   };
 }

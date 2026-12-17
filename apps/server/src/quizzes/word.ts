@@ -48,6 +48,16 @@ export async function quizOfHost(meta: MetaDb, installs: AddOnInstalls, view: Sn
   return (await quizzesOf(meta, installs, view, appKey)).find((one) => one.host.id === hostTableId) ?? null;
 }
 
+/** The quiz word on this attempts table, of whichever app made it; null when none is. */
+export async function quizOfAttempts(meta: MetaDb, installs: AddOnInstalls, view: SnapshotView, attemptsTableId: string): Promise<QuizSetup | null> {
+  const apps = new Set((await appTablesRepo(meta).forConnection(view.connectionId)).filter((record) => record.role === 'app').map((record) => record.appKey));
+  for (const app of apps) {
+    const found = (await quizzesOf(meta, installs, view, app)).find((one) => one.attempts.id === attemptsTableId);
+    if (found !== undefined) return found;
+  }
+  return null;
+}
+
 /** Every attempts table of an app here, with whether quizzes are on for it. */
 export async function quizzesOf(meta: MetaDb, installs: AddOnInstalls, view: SnapshotView, appKey: string): Promise<QuizSetup[]> {
   const connectionId = view.connectionId;

@@ -548,6 +548,7 @@ import { legalRoutes } from './routes/legal/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { reviewRoutes } from './routes/reviews/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
+import { quizAttemptRoutes } from './routes/quiz-attempts/index.js';
 import { quizKeyRoutes } from './routes/quiz-keys/index.js';
 import { quizFormsJudge } from './quizzes/keys.js';
 import { mailSettingsRoutes } from './routes/mail-settings/index.js';
@@ -4030,6 +4031,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       );
       // A quiz's key, which Forms' builder writes and reads: kept apart, for those who may change the quiz (`routes/quiz-keys`).
       await api.register(quizKeyRoutes({ meta, manager }));
+      await api.register(quizAttemptRoutes({ meta, manager, writes: recordWrites, installs: () => addOnInstalls.fresh() }));
       // What the forms builder shows: whether mail a stranger causes goes, and its status read (reach, notice, address, websites, roles).
       await api.register(
         formsStaffRoutes({

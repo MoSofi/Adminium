@@ -220,6 +220,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'rows.notThrough',
   // A reach of an add-on's table through the app's own rows: a teacher's own courses' quizzes (plan 92, LA18).
   'rows.host',
+  // A listing a reach counts only while its row holds a value: a teacher grades where their listing says so (plan 92, LA5).
+  'rows.listedWhile',
   'states.carries',
   'table.removal',
   'column.history',
@@ -693,6 +695,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rows.notThrough': '0.3.36',
   // A reach of an add-on's table through the app's own rows that link to it (plan 92, LA18).
   'rows.host': QUIZ_FLOOR,
+  'rows.listedWhile': QUIZ_FLOOR,
   // A hand-over that moves the old owner's child rows with the record, in the same write (a deal's booked visits).
   'states.carries': '0.3.35',
   // A removal's reason, and a removed row's history read through a row it linked to; a column whose earlier values only the audit log keeps.
@@ -1366,6 +1369,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['notBy'] !== undefined)) out.push({ word: 'rows.notBy', path: `roles.${String(r)}.limits.${ref}.rows.${action}` });
         if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['via'] !== undefined)) out.push({ word: 'rows.via', path: `roles.${String(r)}.limits.${ref}.rows.${action}` });
         if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['notThrough'] !== undefined)) out.push({ word: 'rows.notThrough', path: `roles.${String(r)}.limits.${ref}.rows.${action}` });
+        if ((Array.isArray(reach) ? reach : [reach]).some((one) => isDoc(one) && one['listedWhile'] !== undefined)) out.push({ word: 'rows.listedWhile', path: `roles.${String(r)}.limits.${ref}.rows.${action}` });
       }
     }
     if (list(role['tables']).length > 12) out.push({ word: 'roles.addOnActions', path: `roles.${String(r)}.tables` });

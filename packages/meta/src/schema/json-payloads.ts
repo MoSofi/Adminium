@@ -139,6 +139,13 @@ export type ReadLimit = z.infer<typeof readLimitSchema>;
  * only those a staff column of the row names them in (`by`).
  * Whose a row is, is the table's to say (`table.belongs`).
  */
+/** A listing counted only while its row holds a value (`RowReach.listedWhile`). */
+export const listedWhileSchema = z.union([
+  z.object({ table: z.string().min(1).max(300), column: z.string().min(1).max(64), in: z.array(z.union([z.string(), z.number(), z.boolean()])).min(1).max(32) }).strict(),
+  z.object({ table: z.string().min(1).max(300), column: z.string().min(1).max(64), isNull: z.boolean() }).strict(),
+]);
+export type ListedWhile = z.infer<typeof listedWhileSchema>;
+
 export const rowReachSchema = z
   .object({
     reach: z.enum(['own', 'team', 'all']),
@@ -161,6 +168,11 @@ export const rowReachSchema = z
      * `reach` is judged on the app's rows. Nothing else of the reach goes beside it.
      */
     host: z.object({ table: z.string().min(1).max(300), column: z.string().min(1).max(64), via: z.string().min(1).max(64).optional() }).strict().optional(),
+    /**
+     * Listings (each by its table's id) that count for this reach only while their row holds one of some values, or a
+     * column empty or not (plan 92, LA5): a teacher listed on a course changes its marks where the listing says they grade.
+     */
+    listedWhile: z.array(listedWhileSchema).min(1).max(4).optional(),
   })
   .strict();
 export type RowReach = z.infer<typeof rowReachSchema>;

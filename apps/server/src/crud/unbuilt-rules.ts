@@ -173,6 +173,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'states.supersedes',
   // A sample's own files: an add-on section's (`apps/sample-data.ts`), and an SVG or model for a product-asset column.
   'sampleData.addOns.assets',
+  // An app's sample quiz keys: kept marked sample with the rows for the forms add-on (quizzes/sample-keys.ts).
+  'sampleData.addOns.quizKeys',
   'sampleData.productAssets',
   'sampleData.pdfAssets',
   // A column a public write fills only with some values of another: asked for then, refused at any other time.
@@ -326,6 +328,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'rows.via',
   // A change a role's reach does not count a listing for: the listing's way is skipped in the row test (crud/row-limit.ts belongs()).
   'rows.notThrough',
+  // A listing a reach counts only while its row holds a value: the listing's way narrowed in the row test (crud/row-limit.ts belongs()).
+  'rows.listedWhile',
+  // A reach of an add-on's table through the app's own rows: judged on those rows in the row test (crud/row-limit.ts hosted()).
+  'rows.host',
   // Rows read by the people they belong to and by nothing else: not in the view a rule, a public door, a kiosk's key or an owner's
   // code reads through, and refused by name as a file out, a file in, a scheduled report and a document.
   'table.private',

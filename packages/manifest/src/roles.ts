@@ -102,6 +102,17 @@
  *
  * Every other way counts as it did: a staff column, another listing, the
  * rows nobody owns.
+ *
+ * `listedWhile` keeps a listing, but counts only its rows that also hold a
+ * value (plan 92, LA5): a teacher listed on a course reads its marks, and
+ * changes them only where their listing says they grade —
+ *
+ * ```json
+ * "rows": { "update": { "reach": "own", "listedWhile": { "table": "course_staff", "column": "grades", "in": [true] } } }
+ * ```
+ *
+ * The listing is a `through` way of the table or of a row it hangs off, as
+ * for `notThrough`; its own `while` holds as well.
  */
 import { z } from 'zod';
 
@@ -112,6 +123,13 @@ export const ROW_REACHES = ['own', 'team', 'all'] as const;
 
 /** The most listings one reach's `notThrough` names. */
 export const NOT_THROUGH_MAX = 4;
+
+/** A listing a reach counts only while one of its rows holds a value, or a column empty (or not): `listedWhile`. */
+export const listedWhileSchema = z.union([
+  z.object({ table: refSchema, column: refSchema, in: z.array(scalarSchema).min(1).max(32) }).strict(),
+  z.object({ table: refSchema, column: refSchema, isNull: z.boolean() }).strict(),
+]);
+export type ListedWhile = z.infer<typeof listedWhileSchema>;
 
 /**
  * A person a row names: a staff column of the row (`rep_id`), or
@@ -181,10 +199,18 @@ export const rowReachSchema = z
      * of their own courses (`own`), and their answers. Nothing else of the reach goes beside it.
      */
     host: hostReachSchema.optional(),
+    /**
+     * Listings that count for this reach only while their row holds a value (plan 92, LA5): a teacher listed on a
+     * course changes its marks only where the listing says they grade. Each names the table of a `through` way of the
+     * table, or of a row it hangs off, as `notThrough` does; the way's own `while` holds as well.
+     */
+    listedWhile: z.union([listedWhileSchema, z.array(listedWhileSchema).min(1).max(NOT_THROUGH_MAX)]).optional(),
   })
   .strict()
   .refine(
-    (reach) => reach.host === undefined || (reach.unowned === undefined && reach.while === undefined && reach.by === undefined && reach.notBy === undefined && reach.via === undefined && reach.notThrough === undefined),
+    (reach) =>
+      reach.host === undefined ||
+      (reach.unowned === undefined && reach.while === undefined && reach.by === undefined && reach.notBy === undefined && reach.via === undefined && reach.notThrough === undefined && reach.listedWhile === undefined),
     { message: 'a reach through the app\'s rows (`host`) is judged on those rows alone: leave the rest out' },
   )
   .refine((reach) => reach.via === undefined || reach.by !== undefined, { message: '`via` names the parent whose `by` column judges the row: say `by` too' })
@@ -193,13 +219,21 @@ export const rowReachSchema = z
   .refine((reach) => reach.reach !== 'all' || reach.while !== undefined || reach.notBy !== undefined || reach.host !== undefined, { message: 'a reach of every row is no limit: leave the action out, or say `while` or `notBy`' })
   .refine((reach) => reach.reach !== 'all' || reach.unowned === undefined, { message: 'every row includes the rows nobody owns' })
   .refine((reach) => reach.reach !== 'all' || reach.notThrough === undefined, { message: '`notThrough` takes a listing out of the person\'s own rows or their team\'s: every row is reached by no listing' })
-  .refine((reach) => reach.via === undefined || reach.notThrough === undefined, { message: 'a reach judged by the parent\'s person (`via`) counts no listing already: leave `notThrough` out' });
+  .refine((reach) => reach.via === undefined || reach.notThrough === undefined, { message: 'a reach judged by the parent\'s person (`via`) counts no listing already: leave `notThrough` out' })
+  .refine((reach) => reach.reach !== 'all' || reach.listedWhile === undefined, { message: '`listedWhile` narrows a listing of the person\'s own rows or their team\'s: every row is reached by no listing' })
+  .refine((reach) => reach.via === undefined || reach.listedWhile === undefined, { message: 'a reach judged by the parent\'s person (`via`) counts no listing already: leave `listedWhile` out' });
 export type RowReach = z.infer<typeof rowReachSchema>;
 
 /** The listings a reach's `notThrough` names, as a list, however it was written. */
 export function notThroughList(reach: { notThrough?: string | readonly string[] | undefined }): readonly string[] {
   const written = reach.notThrough;
   return written === undefined ? [] : typeof written === 'string' ? [written] : written;
+}
+
+/** The listings a reach's `listedWhile` narrows, as a list, however it was written. */
+export function listedWhileList(reach: { listedWhile?: ListedWhile | readonly ListedWhile[] | undefined }): readonly ListedWhile[] {
+  const written = reach.listedWhile;
+  return written === undefined ? [] : Array.isArray(written) ? written : [written as ListedWhile];
 }
 
 /** The actions a row limit narrows. A create makes a new row: it is held by the links and people it names. */
@@ -434,6 +468,24 @@ export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape
             const issue = personPathIssue(index, ref, reach.notBy);
             if (issue !== null) out.push({ path: where('notBy'), message: `${issue}: \`notBy\` names the person who may not change the row` });
           }
+          if (reach.listedWhile !== undefined) {
+            // A listing counted only while its row holds a value: a table of a `through` way, with that column.
+            const listings = rowTables?.ways === undefined ? null : listingsOf(ref, index, rowTables.ways);
+            const named = listedWhileList(reach);
+            named.forEach((one, l) => {
+              const at = Array.isArray(reach.listedWhile) ? [...where('listedWhile'), l] : where('listedWhile');
+              if (named.findIndex((other) => other.table === one.table) !== l) out.push({ path: at, message: `"${one.table}" is named twice` });
+              else if (listings !== null && !listings.has(one.table)) {
+                out.push({ path: [...at, 'table'], message: `"${one.table}" is no listing "${ref}" is read through: name the table of a "through" way of "${ref}", or of a row it hangs off ("via")` });
+              } else {
+                const found = index.column(one.table, one.column);
+                if (found === undefined) out.push({ path: [...at, 'column'], message: `"${one.table}" has no column "${one.column}"` });
+                else if ('in' in one) {
+                  for (const value of one.in) if (!valueFits(found, value)) out.push({ path: [...at, 'in'], message: `${JSON.stringify(value)} is not a value of "${one.table}.${one.column}"` });
+                } else if (one.isNull && found.nullable !== true) out.push({ path: [...at, 'isNull'], message: `"${one.table}.${one.column}" is never empty` });
+              }
+            });
+          }
           if (reach.notThrough !== undefined) {
             // A change the listed person may not make; they still read the row, by the listing, as before.
             if (action === 'read') out.push({ path: where('notThrough'), message: '`notThrough` holds a change (update or delete): a person listed on a row still reads it' });
@@ -457,7 +509,7 @@ export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape
         if (!grants.has(`table:@${ref}:${action}`)) continue;
         const written = limit?.rows?.[action];
         const reach = Array.isArray(written) ? (written.length === 1 ? written[0] : undefined) : written;
-        if (reach === undefined || reach.reach !== 'own' || reach.unowned !== undefined || reach.while !== undefined || reach.by !== undefined || reach.notBy !== undefined || reach.via !== undefined || reach.notThrough !== undefined) {
+        if (reach === undefined || reach.reach !== 'own' || reach.unowned !== undefined || reach.while !== undefined || reach.by !== undefined || reach.notBy !== undefined || reach.via !== undefined || reach.notThrough !== undefined || reach.listedWhile !== undefined) {
           out.push({ path: ['roles', r, 'limits', ref, 'rows', action], message: `"${ref}" is private: the role's ${action} reaches the person's own rows only ({ "reach": "own" })` });
         }
       }

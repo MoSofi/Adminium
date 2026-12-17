@@ -1028,6 +1028,14 @@ export function reachSentence(table: Pick<RoleRowsTable, 'label' | 'ways' | 'lis
     ...(reach.by === undefined || via !== undefined ? [] : [t('roles:rows.sentence.by', 'and only the ones {column} names them in', { column: reach.by })]),
     // A listing the app leaves out of a change: named by the listing's own label, never its id.
     ...(notThrough.length === 0 ? [] : [t('roles:rows.sentence.notThrough', 'but not as someone listed in {listings}', { listings: anyOf(notThrough.map(listingLabel)) })]),
+    // A listing that counts only while its row holds a value: a teacher listed on a course changes its marks where the listing says they grade.
+    ...(reach.listedWhile ?? []).map((one) =>
+      'in' in one
+        ? t('roles:rows.sentence.listedWhile', 'and as someone listed in {listing} only while {column} there is {values}', { listing: listingLabel(one.table), column: one.column, values: anyOf(one.in.map(String)) })
+        : one.isNull
+          ? t('roles:rows.sentence.listedWhileEmpty', 'and as someone listed in {listing} only while {column} there is empty', { listing: listingLabel(one.table), column: one.column })
+          : t('roles:rows.sentence.listedWhileSet', 'and as someone listed in {listing} only while {column} there is filled in', { listing: listingLabel(one.table), column: one.column }),
+    ),
   ];
   return `${parts.join(', ')}.`;
 }
@@ -1194,7 +1202,7 @@ function RoleRowsTableCard(props: {
                       options={[
                         // "Only the ones a column names them in" is the app's own narrowing, and every row has no such thing: not offered over it.
                         // …nor over a listing the app leaves out of a change: every row would drop it, unsaid.
-                        { value: 'all', label: t('roles:rows.reach.all', 'All rows'), disabled: reach?.by !== undefined || reach?.notThrough !== undefined },
+                        { value: 'all', label: t('roles:rows.reach.all', 'All rows'), disabled: reach?.by !== undefined || reach?.notThrough !== undefined || reach?.listedWhile !== undefined },
                         { value: 'team', label: t('roles:rows.reach.team', 'Their team’s') },
                         { value: 'own', label: t('roles:rows.reach.own', 'Their own') },
                       ]}

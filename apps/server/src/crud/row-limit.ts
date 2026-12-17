@@ -35,7 +35,7 @@
  */
 import { ForbiddenError } from '../errors.js';
 import { BELONGS_VIA_MAX_STEPS } from '@adminium/manifest';
-import { notThroughOf } from '@adminium/meta';
+import { notThroughOf, type ListedWhile } from '@adminium/meta';
 import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from 'kysely';
 
 import type { BelongsWay, EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
@@ -111,7 +111,24 @@ interface Sets {
 }
 
 /** No listing left out of a reach. */
-const NO_LISTINGS: ReadonlySet<string> = new Set();
+/**
+ * The listings one reach counts differently: those it does not count at all
+ * (`notThrough`), and those it counts only while their row holds a value
+ * (`listedWhile`, by the listing's table id).
+ */
+interface ListingRule {
+  skipped: ReadonlySet<string>;
+  held: ReadonlyMap<string, readonly ListedWhile[]>;
+}
+const NO_LISTINGS: ListingRule = { skipped: new Set(), held: new Map() };
+
+/** A reach's listing rule. */
+function listingRuleOf(reach: RowReach): ListingRule {
+  if (reach.notThrough === undefined && reach.listedWhile === undefined) return NO_LISTINGS;
+  const held = new Map<string, ListedWhile[]>();
+  for (const one of reach.listedWhile ?? []) held.set(one.table, [...(held.get(one.table) ?? []), one]);
+  return { skipped: new Set(notThroughOf(reach)), held };
+}
 
 const never = (): RawBuilder<SqlBool> => sql<SqlBool>`1 = 0`;
 const always = (): RawBuilder<SqlBool> => sql<SqlBool>`1 = 1`;
@@ -295,10 +312,13 @@ class Build {
 
   /**
    * "One of `ids` belongs to this row", by any of the table's ways — but by
-   * no listing in `skipped` (a reach's `notThrough`): here, and in every row
-   * it hangs off, a way through one of those tables makes nobody's row.
+   * no listing in `rule.skipped` (a reach's `notThrough`): here, and in every
+   * row it hangs off, a way through one of those tables makes nobody's row.
+   * A listing in `rule.held` (`listedWhile`) counts only its rows that hold
+   * what it names: a teacher listed on a course grades it only where the
+   * listing says they grade.
    */
-  belongs(table: EffectiveTable, alias: string, ids: readonly string[], steps: number, seen: ReadonlySet<string>, skipped: ReadonlySet<string> = NO_LISTINGS): Bool {
+  belongs(table: EffectiveTable, alias: string, ids: readonly string[], steps: number, seen: ReadonlySet<string>, rule: ListingRule = NO_LISTINGS): Bool {
     if (ids.length === 0) return never();
     const parts: Bool[] = [];
     for (const way of table.belongs ?? []) {
@@ -307,17 +327,21 @@ class Build {
         if (who !== null) parts.push(who);
       } else if ('through' in way) {
         // A listing the reach does not count: the people it lists are not, by it, the row's.
-        if (skipped.has(way.through.table)) continue;
+        if (rule.skipped.has(way.through.table)) continue;
         // The rows these people are listed against, as one set: this row's value is in it or is not.
         const listing = this.listed(table, alias, way.through, ids);
-        if (listing !== null) parts.push(this.within(this.ref(alias, listing.on), listing.list, listing.inner, way.through.link, listing.own));
+        if (listing === null) continue;
+        // Only the listing rows that hold what the reach names; a column the listing no longer has lists nobody.
+        const held = (rule.held.get(way.through.table) ?? []).map((one) => ('in' in one ? this.whilst(listing.list, listing.inner, one) : this.emptiness(listing.list, listing.inner, one.column, one.isNull)));
+        if (held.some((one) => one === null)) continue;
+        parts.push(this.within(this.ref(alias, listing.on), listing.list, listing.inner, way.through.link, [...listing.own, ...(held as Bool[])]));
       } else {
         // Whoever belongs to the row this link points at: followed a few links up, and never round a ring.
         const parent = steps >= BELONGS_VIA_MAX_STEPS ? null : this.target(table, way.via);
         if (parent === null || seen.has(parent.table.id)) continue;
         const inner = this.alias();
         // The parent rows these people belong to, as one set: a child's page is not one parent looked up a row.
-        parts.push(this.within(this.ref(alias, way.via), parent.table, inner, parent.key, [this.belongs(parent.table, inner, ids, steps + 1, new Set([...seen, table.id]), skipped)]));
+        parts.push(this.within(this.ref(alias, way.via), parent.table, inner, parent.key, [this.belongs(parent.table, inner, ids, steps + 1, new Set([...seen, table.id]), rule)]));
       }
     }
     return any(parts);
@@ -456,9 +480,9 @@ class Build {
       parts.push((declared && reach.by !== undefined ? this.someone(table, alias, reach.via, reach.by, ids) : null) ?? never());
     } else {
       const ids = reach.reach === 'team' ? [me, ...(who?.ledIds ?? [])] : [me];
-      // …by every way the table says, but the listings the reach does not count (`notThrough`: a helper on the deal changes nothing of it).
-      const skipped = reach.notThrough === undefined ? NO_LISTINGS : new Set(notThroughOf(reach));
-      parts.push(any([this.belongs(table, alias, ids, 0, new Set(), skipped), ...(reach.unowned === true ? [this.unowned(table, alias, 0, new Set())] : [])]));
+      // …by every way the table says, but the listings the reach does not count (`notThrough`: a helper on the deal changes nothing of it)…
+      // …and the listings it counts only while their row holds a value (`listedWhile`: a teacher grades where their listing says so).
+      parts.push(any([this.belongs(table, alias, ids, 0, new Set(), listingRuleOf(reach)), ...(reach.unowned === true ? [this.unowned(table, alias, 0, new Set())] : [])]));
       // …and only the rows this staff column names them in: of the notes on a deal they reach, the ones they wrote.
       // A column that is not there, or holds no staff member, names nobody.
       if (reach.by !== undefined) parts.push(this.someone(table, alias, reach.by, undefined, ids) ?? never());

@@ -651,6 +651,11 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
         changed = true;
         reach = { ...reach, host: { ...reach.host, table: one(reach.host.table) } };
       }
+      // …and a listing counted only while its row holds a value (LA5): left on the old id it would count no listing at all.
+      if (reach.listedWhile !== undefined && reach.listedWhile.some((listing) => one(listing.table) !== listing.table)) {
+        changed = true;
+        reach = { ...reach, listedWhile: reach.listedWhile.map((listing) => ({ ...listing, table: one(listing.table) })) };
+      }
       if (reach.notThrough === undefined) return reach;
       const next = typeof reach.notThrough === 'string' ? one(reach.notThrough) : reach.notThrough.map(one);
       if (JSON.stringify(next) === JSON.stringify(reach.notThrough)) return reach;

@@ -111,6 +111,17 @@ export function rowReachIssue(model: EffectiveModel, tableId: string, reach: Row
       if (person.staff !== true) return { code: 'not-a-staff-column', message: `"${far}" does not hold a staff member, so it names nobody who may not change the row.`, column: reach.notBy };
     }
   }
+  if (reach.listedWhile !== undefined) {
+    // A listing counted only while its row holds a value (LA5): one the table is read through, with that column.
+    if (reach.reach === 'all') return { code: 'not-a-listing', message: 'Every row is reached by no listing: there is none to narrow.' };
+    if (reach.via !== undefined) return { code: 'not-a-listing', message: 'A reach judged by the parent\'s person counts no listing already.', column: reach.via };
+    const listings = listingsOfTable(model, table.id);
+    for (const listing of reach.listedWhile) {
+      const named = model.tables.find((candidate) => candidate.id === listing.table);
+      if (!listings.has(listing.table)) return { code: 'not-a-listing', message: `"${table.label ?? table.name}" is not read through "${named?.label ?? named?.name ?? listing.table}".`, listing: listing.table };
+      if (named?.columns.some((column) => column.name === listing.column) !== true) return { code: 'no-such-column', message: `"${named?.label ?? named?.name ?? listing.table}" has no column "${listing.column}".`, column: listing.column, listing: listing.table };
+    }
+  }
   if (reach.notThrough !== undefined) {
     // A listing the reach does not count: one the table, or a row it hangs off, is read through; on a reach that counts listings at all.
     if (reach.reach === 'all') return { code: 'not-a-listing', message: 'Every row is reached by no listing: there is none to leave out.' };

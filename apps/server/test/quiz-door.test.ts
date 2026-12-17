@@ -19,14 +19,16 @@
  */
 import { quizKeySchema, type FormDefinitionInput, type QuizKeyInput } from '@adminium/add-on-contracts/forms';
 import { parseDatabaseModel } from '@adminium/engine';
-import { publicSessionsRepo, quizStoreRepo, snapshotsRepo } from '@adminium/meta';
+import { publicSessionsRepo, quizStoreRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { quizFormsAddOn, schoolManifest } from '../../../packages/manifest/test/quiz-fixture.js';
 import { recordDeciderTrust } from '../src/add-ons/decider-trust.js';
+import { roleSlugFor } from '../src/apps/manifest-roles.js';
 import { hashPublishableKey } from '../src/public-api/keys.js';
 import { hashOf } from '../src/quizzes/keys.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { published } from './forms-door.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -60,6 +62,7 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
   let served: Served;
   let attemptsTable = '';
   let answersTable = '';
+  let attemptsTableId = '';
   const sessions: Record<string, string> = {};
   let at = 0;
   const fresh = () => {
@@ -109,7 +112,7 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
     const named = async (app: string, ref: string) => (await h.meta.db.selectFrom('adminium_app_tables').select(['tableName']).where('appKey', '=', app).where('ref', '=', ref).executeTakeFirstOrThrow()).tableName.split('.').pop()!;
     attemptsTable = await named('school', 'attempts');
     answersTable = await named('forms', 'answers');
-    expect(model.tables.some((one) => one.name === attemptsTable)).toBe(true);
+    attemptsTableId = model.tables.find((one) => one.name === attemptsTable)!.id;
 
     const { db } = await h.manager.data(h.connectionId);
     const put = async (ref: string, app: string, rows: Doc[]) => {
@@ -288,6 +291,64 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
     const read = await call('GET', url(2, '/attempts/1'), 'ada2');
     expect(read.statusCode, read.body).toBe(200);
     expect(String((await attemptRows(2, 1))[0]!['ends_at'])).toBe(String(before['ends_at']));
+  });
+
+  it.skipIf(!available)('is graded by a teacher whose listing grades the course, and by nobody else (LA5)', async () => {
+    const cookies: Record<string, string> = {};
+    const { db } = await h.manager.data(h.connectionId);
+    const named = async (ref: string) => (await h.meta.db.selectFrom('adminium_app_tables').select(['tableName']).where('appKey', '=', 'school').where('ref', '=', ref).executeTakeFirstOrThrow()).tableName.split('.').pop()!;
+    let n = 0;
+    for (const [key, grades] of [['tina', true], ['tom', false]] as const) {
+      const user = await usersRepo(h.meta).create({ email: `${key}@staff.example`, name: key, passwordHash: await adminPasswordHash() });
+      await rolesRepo(h.meta).assignToUser(user.id, (await rolesRepo(h.meta).findBySlug(roleSlugFor('school', 'teacher')))!.id);
+      n += 1;
+      await db.insertInto(await named('staff')).values({ id: n, name: key, user_id: user.id } as never).execute();
+      await db.insertInto(await named('course_staff')).values({ id: n, course_id: 1, staff_id: n, grades: dialect === 'postgres' ? grades : Number(grades) } as never).execute();
+      const signed = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: fresh(), payload: { email: `${key}@staff.example`, password: ADMIN_PASSWORD } });
+      expect(signed.statusCode, signed.body).toBe(200);
+      cookies[key] = sessionCookie(signed.headers['set-cookie']);
+    }
+    const go = (await attemptRows(2, 1))[0]!;
+    const goUrl = `/api/v1/quiz-attempts/${h.connectionId}/${encodeURIComponent(attemptsTableId)}/${String(go['id'])}`;
+    const staff = (who: string, method: 'GET' | 'PUT', path: string, payload?: unknown) =>
+      served.composed.app.inject({ method, url: path, headers: { cookie: cookies[who]! }, ...(payload === undefined ? {} : { payload: payload as Doc }) });
+
+    // Tom teaches the course and does not grade it: the go is not there to him.
+    expect((await staff('tom', 'GET', goUrl)).statusCode).toBe(404);
+    expect((await staff('tom', 'PUT', `${goUrl}/grades`, { points: { qwhy: 4 } })).statusCode).toBe(404);
+    const marking = await staff('tina', 'GET', goUrl);
+    expect(marking.statusCode, marking.body).toBe(200);
+    const seen = (marking.json() as Doc).data;
+    expect(seen).toMatchObject({ attempt: { state: 'handed_in' }, waiting: ['qwhy'] });
+    expect(seen.questions.find((one: Doc) => one.question.id === 'qwhy')).toMatchObject({ answer: 'Because.', worth: 4, got: null, byHand: true, right: null });
+    expect(seen.questions.find((one: Doc) => one.question.id === 'qcap')).toMatchObject({ answer: 'paris', got: 1, byHand: false, right: 'paris' });
+
+    // Points only for a question a person grades, from 0 to its worth.
+    expect((await staff('tina', 'PUT', `${goUrl}/grades`, { points: { qcap: 0 } })).statusCode).toBe(422);
+    expect((await staff('tina', 'PUT', `${goUrl}/grades`, { points: { qwhy: 5 } })).statusCode).toBe(422);
+    const graded = await staff('tina', 'PUT', `${goUrl}/grades`, { points: { qwhy: 3 } });
+    expect(graded.statusCode, graded.body).toBe(200);
+    expect((graded.json() as Doc).data).toMatchObject({ attempt: { state: 'graded' }, score: 6, scoreOf: 7, passed: true, waiting: [] });
+    const row = (await attemptRows(2, 1))[0]!;
+    expect(row['state']).toBe('graded');
+    expect(Number(row['score'])).toBe(6);
+    expect([false, 0, '0']).toContain(row['essay_waiting']);
+    // The forms add-on's answers row takes the score too.
+    const kept = (await h.rows(`SELECT score FROM ${answersTable} WHERE id = '${String(row['response_id'])}'`))[0]!;
+    expect(Number(kept['score'])).toBe(6);
+    // The student sees the score now; the answers wait for the close, by the reveal rule.
+    const result = await call('GET', url(2, '/attempts/1/result'), 'ada');
+    expect((result.json() as Doc).data).toMatchObject({ score: 6, scoreOf: 7, passed: true, waiting: false, revealed: false, questions: null });
+    // A grade given again moves the score, and the go stays graded.
+    const again = await staff('tina', 'PUT', `${goUrl}/grades`, { points: { qwhy: 4 } });
+    expect((again.json() as Doc).data).toMatchObject({ attempt: { state: 'graded' }, score: 7 });
+    // Only a go handed in is graded.
+    const open = await call('POST', url(7, '/attempts'), 'ada');
+    expect(open.statusCode, open.body).toBe(201);
+    const openGo = (await attemptRows(7, 1))[0]!;
+    const notYet = await staff('tina', 'PUT', goUrl.replace(/\/[^/]+$/, `/${String(openGo['id'])}`) + '/grades', { points: { qwhy: 1 } });
+    expect(notYet.statusCode, notYet.body).toBe(409);
+    expect(code(notYet)).toBe('QUIZ_NOT_GRADABLE');
   });
 
   it.skipIf(!available)('refuses a quiz not open yet, closed, with no key, or longer than the session lasts', async () => {

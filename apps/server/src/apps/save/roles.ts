@@ -103,6 +103,15 @@ function rowsOf(stored: RowLimit, tableRef: (id: string) => string | null, dropp
       if (refs.length === 1) out['notThrough'] = refs[0];
       else if (refs.length > 1) out['notThrough'] = refs;
     }
+    if (one.listedWhile !== undefined) {
+      const kept = one.listedWhile.flatMap((listing) => {
+        const ref = tableRef(listing.table);
+        if (ref === null) dropped('listedWhile');
+        return ref === null ? [] : [{ ...listing, table: ref }];
+      });
+      if (kept.length === 1) out['listedWhile'] = kept[0];
+      else if (kept.length > 1) out['listedWhile'] = kept;
+    }
     return out;
   };
   const out: Record<string, unknown> = {};

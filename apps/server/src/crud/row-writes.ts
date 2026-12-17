@@ -173,7 +173,9 @@ async function assertParentReached(ctx: RowLimitContext, db: Db, table: Effectiv
    * writer sends (an agreed point under a visit's write-up): the copy is read
    * through the link it copies by, as the write will fill it.
    */
-  const leavesListingOut = reachesNow !== null && reachesNow.length > 0 && reachesNow.every((reach) => reach.via !== undefined || reach.notThrough !== undefined) && reachesNow.some((reach) => reach.notThrough !== undefined);
+  // So is one whose every reach counts a listing only while its row holds a value (`listedWhile`: a teacher who does not grade the course).
+  const narrows = (reach: { notThrough?: unknown; listedWhile?: unknown }): boolean => reach.notThrough !== undefined || reach.listedWhile !== undefined;
+  const leavesListingOut = reachesNow !== null && reachesNow.length > 0 && reachesNow.every((reach) => reach.via !== undefined || narrows(reach)) && reachesNow.some(narrows);
   if (!leavesListingOut && ways.some((way) => 'through' in way || ('column' in way && way.person !== undefined))) return;
   const values = leavesListingOut && before === null ? await withCopiedLinks(ctx, db, table, vias, givenValues) : givenValues;
   // Set by this write: sent, with a value the stored row does not already hold there.
@@ -204,7 +206,7 @@ async function assertParentReached(ctx: RowLimitContext, db: Db, table: Effectiv
    * under no parent is hers by her column as before.
    */
   const hungUnder = moved.some((way) => !empty(next[way.via]));
-  const byParentOnly = hungUnder && reaches.every((reach) => reach.notThrough !== undefined);
+  const byParentOnly = hungUnder && reaches.every(narrows);
   // Theirs by a staff column of its own: as the row will hold it, or as a stamp of its maker will fill it.
   for (const way of byParentOnly ? [] : ways) {
     if (!('column' in way)) continue;
@@ -235,7 +237,7 @@ async function assertParentReached(ctx: RowLimitContext, db: Db, table: Effectiv
     // Each reach as it judges the parent: who it belongs to, and by no listing the reach leaves out.
     const limited = reaches.map((reach) => ({
       grant: `table:${ctx.connectionId}:${parentId}:read`,
-      reach: { reach: reach.reach, ...(reach.unowned === true ? { unowned: true as const } : {}), ...(reach.notThrough === undefined ? {} : { notThrough: reach.notThrough }) },
+      reach: { reach: reach.reach, ...(reach.unowned === true ? { unowned: true as const } : {}), ...(reach.notThrough === undefined ? {} : { notThrough: reach.notThrough }), ...(reach.listedWhile === undefined ? {} : { listedWhile: reach.listedWhile }) },
     }));
     const judged = { ...asParent, set: { ...asParent.set, rowLimits: { read: [{ limited, unlimited: new Set<string>() }] } } };
     if (await reachesKey(judged, db, parentId, relation.to.columns[0]!, link)) return;

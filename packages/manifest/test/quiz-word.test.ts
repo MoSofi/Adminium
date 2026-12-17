@@ -145,3 +145,26 @@ describe("an app's sample quiz keys (plan 92, CF22)", () => {
     expect(quizKeysFileSchema.safeParse({ format: 'adminium.sample/1', keys: {} }).success).toBe(false);
   });
 });
+
+describe('a listing a reach counts only while it says so (plan 92, LA5)', () => {
+  const marks = (m: Doc): Doc => m.roles[0].limits.grades.rows.update;
+
+  it('narrows a listing of the table, or of a row it hangs off, and carries the floor', () => {
+    expect(text(school())).toBe('');
+    expect(installFloorWords(school()).map((found) => found.word)).toContain('rows.listedWhile');
+    expect(WORD_FLOORS['rows.listedWhile']).toBe(QUIZ_FLOOR);
+  });
+
+  it('names a listing the table is read through, a column of it, and a value that fits', () => {
+    expect(text(school((m) => (marks(m).listedWhile.table = 'classes')))).toContain('"classes" is no listing "grades" is read through');
+    expect(text(school((m) => (marks(m).listedWhile.column = 'nothing')))).toContain('"course_staff" has no column "nothing"');
+    expect(text(school((m) => (marks(m).listedWhile.in = ['yes'])))).toContain('"yes" is not a value of "course_staff.grades"');
+    expect(text(school((m) => (marks(m).listedWhile = [marks(m).listedWhile, marks(m).listedWhile])))).toContain('"course_staff" is named twice');
+    expect(text(school((m) => (marks(m).listedWhile = { table: 'course_staff', column: 'grades', isNull: true })))).toContain('"course_staff.grades" is never empty');
+  });
+
+  it('is for a reach that counts listings', () => {
+    expect(text(school((m) => (m.roles[0].limits.grades.rows.update = { reach: 'all', while: { column: 'mark', in: [1] }, listedWhile: marks(m).listedWhile })))).toContain('every row is reached by no listing');
+  });
+});
+

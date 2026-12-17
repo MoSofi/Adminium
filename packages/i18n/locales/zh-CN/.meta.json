@@ -31975,6 +31975,18 @@
     "status": "mt",
     "srcHash": "f941ade6155c"
   },
+  "roles.rows.sentence.listedWhile": {
+    "status": "mt",
+    "srcHash": "a98eaf3c8a5c"
+  },
+  "roles.rows.sentence.listedWhileEmpty": {
+    "status": "mt",
+    "srcHash": "1c802fd797cc"
+  },
+  "roles.rows.sentence.listedWhileSet": {
+    "status": "mt",
+    "srcHash": "095ecdf92e8d"
+  },
   "roles.rows.sentence.notThrough": {
     "status": "mt",
     "srcHash": "6ddd24404af3"

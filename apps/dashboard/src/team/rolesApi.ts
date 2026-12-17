@@ -416,6 +416,8 @@ export interface RowReach {
   via?: string;
   /** A change that does not count these listings (table ids): a helper listed on a deal changes nothing of it. Set by an app, kept here. */
   notThrough?: string | string[];
+  /** Listings (table ids) counted only while their row holds a value: a teacher grades where the listing says so. Set by an app, kept here. */
+  listedWhile?: ({ table: string; column: string; in: (string | number | boolean)[] } | { table: string; column: string; isNull: boolean })[];
 }
 export type RowAction = 'read' | 'update' | 'delete';
 export const ROW_ACTIONS: readonly RowAction[] = ['read', 'update', 'delete'];
