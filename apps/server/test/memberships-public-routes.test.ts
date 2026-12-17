@@ -84,7 +84,7 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     expect(res.json()).toEqual({
       data: {
         plans: [{ key: '7', name: 'Monthly', amount: '30.00', currency: 'EUR', period: 'month', periodCount: 1, trialDays: 14, joiningFee: null, minimumPeriods: null, maxPeriods: null, maxQuantity: 1 }],
-        ways: { provider: false, trial: false, trialWithCard: false, link: false },
+        ways: { provider: false, trial: false, trialWithCard: false, link: false, trialCredits: false },
       },
     });
     const other = await g.request('GET', '/memberships/available?members=nobody');

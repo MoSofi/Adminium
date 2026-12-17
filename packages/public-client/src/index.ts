@@ -583,6 +583,8 @@ export interface PublicMembershipWays {
   trialWithCard: boolean;
   /** Paid each period by a pay link. */
   link: boolean;
+  /** Whether a free trial without a card gives the plan's credits (the business's switch, where the app can). */
+  trialCredits: boolean;
 }
 
 export type PublicMembershipStatus = 'pending' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';

@@ -38,8 +38,8 @@ const HELD = { id: 'mbr_1', status: 'active', current: true, plan: '7', nextPlan
 
 describe('the plans, and joining', () => {
   it('reads the plans and the ways open, of the only member table or the one named', async () => {
-    const { c, calls } = client(() => ({ data: { plans: [PLAN], ways: { provider: true, trial: false, trialWithCard: true, link: false } } }));
-    expect(await c.memberships.available()).toEqual({ plans: [PLAN], ways: { provider: true, trial: false, trialWithCard: true, link: false } });
+    const { c, calls } = client(() => ({ data: { plans: [PLAN], ways: { provider: true, trial: false, trialWithCard: true, link: false, trialCredits: false } } }));
+    expect(await c.memberships.available()).toEqual({ plans: [PLAN], ways: { provider: true, trial: false, trialWithCard: true, link: false, trialCredits: false } });
     await c.memberships.available({ members: 'family' });
     expect(away(calls)).toEqual([
       ['GET', '/api/v1/public/memberships/available'],

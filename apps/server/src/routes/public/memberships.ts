@@ -149,9 +149,8 @@ export const membershipsAvailableReply = z.object({
   data: z.object({
     plans: z.array(planLine),
     /** Which ways are open now: `false` for all of them while no live service is on. */
-    ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean() }),
-    /** Whether a free trial without a card gives the plan's credits. */
-    trialCredits: z.boolean(),
+    /** `trialCredits`: whether a free trial without a card gives the plan's credits. */
+    ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean(), trialCredits: z.boolean() }),
   }),
 });
 export const membershipStartReply = z.object({
@@ -304,8 +303,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             trial: open && settings.trialsOn && !settings.trialsNeedCard,
             trialWithCard: open && settings.trialsOn && settings.trialsNeedCard && settings.ways.includes('provider'),
             link: open && settings.ways.includes('link'),
+            trialCredits: settings.trialCredits && found.entry.periods.trials === true,
           },
-          trialCredits: settings.trialCredits && found.entry.periods.trials === true,
         },
       });
     },
