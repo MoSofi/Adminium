@@ -35,12 +35,21 @@ function manifest(): Doc {
   const { membership: _all, ...holds } = lessonsHolds();
   const doc = school({ lessons: { holds } });
   doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.16' };
+  // A second key a person opens by their own row's link: such a session is no person, and holds nothing.
+  const customers = (doc['requiredSchema'] as { tables: Doc[] }).tables.find((table) => table['ref'] === 'customers')!;
+  (customers['columns'] as Doc[]).push({ ref: 'link_token', type: 'text', maxLength: 32, nullable: true, rules: { code: { length: 16 } } });
+  doc['publicKeys'] = { card: {} };
+  (doc['publicAccess'] as Doc[]).push(
+    { table: 'customers', methods: ['GET'], select: ['name'], claim: { by: 'token', column: 'link_token' }, key: 'card' },
+    { table: 'lessons', methods: ['GET'], select: ['id', 'title'], holds, key: 'card' },
+  );
   return doc;
 }
 
 describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) => {
   let h: InvoicingHarness & { reply: Record<string, unknown> };
   let shop: Served;
+  let card: Served;
   let g: ReturnType<typeof guest>;
   let mia: string;
   let membersTable: string;
@@ -72,12 +81,14 @@ describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) =>
     await h.rows(`insert into memberships (id, customer_id, email, plan_id, status) values (1, 1, 'mia@example.com', 7, 'active')`);
     const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
     shop = await servePublic(h, keys['customer']!);
+    card = await servePublic(h, keys['card']!);
     g = guest(shop, h);
     mia = await g.signIn('mia@example.com');
   }, 240_000);
   afterAll(async () => {
     if (!available) return;
     await shop.close();
+    await card.close();
     await h.close();
   });
 
@@ -150,12 +161,34 @@ describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) =>
     if (!live.ok) throw new Error('slot taken');
     const paid = await membershipsRepo(h.meta).move(live.membership.id, live.membership.version, { paidThrough: Date.now() + 20 * DAY });
     expect(await titles()).toEqual(['Ola']);
-    // Recalled (D35): shut at once.
+    // Recalled: shut at once.
     await h.rows(`update course_unlocks set recalled_at = '${when(0)}' where id = 1`);
     expect(await titles()).toBe(403);
     await h.rows(`update course_unlocks set recalled_at = null where id = 1`);
+    // A credit naming somebody else's current membership opens nothing: Noor's, spent by Mia.
+    const hers = await membershipsRepo(h.meta).start({ connectionId: h.connectionId, appKey: 'studio', membersTable, customerKey: '2', memberKey: '2', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
+    if (!hers.ok) throw new Error('slot taken');
+    await membershipsRepo(h.meta).move(hers.membership.id, hers.membership.version, { paidThrough: Date.now() + 20 * DAY });
+    await h.rows(`insert into memberships (id, customer_id, email, plan_id, status) values (2, 2, 'noor@example.com', 7, 'active')`);
+    await h.rows(`update course_unlocks set membership_id = 2 where id = 1`);
+    expect(await titles()).toBe(403);
+    await h.rows(`update course_unlocks set membership_id = 1 where id = 1`);
     // The membership lapses: the credit opens nothing.
     await membershipsRepo(h.meta).move(paid!.id, paid!.version, { paidThrough: Date.now() - DAY });
     expect(await titles()).toBe(403);
+  });
+
+  it.skipIf(!available)('holds nothing for a session opened by a row’s own link', async () => {
+    await h.rows(`insert into enrolments (id, person_id, course_id, class_id, state, starts_at, ends_at) values (9, 1, 2, null, 'active', '${when(-DAY)}', null)`);
+    expect(await titles()).toEqual(['Bonjour']);
+    const token = 'MXAQWNPXNK234567';
+    await h.rows(`update customers set link_token = '${token}' where id = 1`);
+    const opened = await card.composed.app.inject({ method: 'POST', url: '/api/v1/public/claim/token', remoteAddress: g.from(), headers: card.headers(), payload: { token } });
+    expect(opened.statusCode, opened.body).toBe(200);
+    const session = (opened.json() as { data: { session: string } }).data.session;
+    const read = await card.get('/records/lessons_claimed', session);
+    expect(read.statusCode, read.body).toBe(403);
+    expect(read.json()).toMatchObject({ error: { code: 'PUBLIC_NOT_HOLDING' } });
+    await h.rows(`delete from enrolments where id = 9`);
   });
 });
