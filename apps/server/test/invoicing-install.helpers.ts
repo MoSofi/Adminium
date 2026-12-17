@@ -43,7 +43,7 @@ import { registerAdapters } from '../src/connections/register-adapters.js';
 import { applyOverrides } from '../src/connections/effective-schema.js';
 import { SnapshotView } from '../src/crud/identifiers.js';
 import { writeStores } from '../src/crud/write-stores.js';
-import { createWriteService, type WriteContext, type WriteTarget } from '../src/crud/write-service.js';
+import { createWriteService, type WriteContext, type WriteServiceOptions, type WriteTarget } from '../src/crud/write-service.js';
 import { normalizeWriteValue } from '../src/crud/write-values.js';
 import type { FileStore } from '../src/files/store.js';
 import { createEndpointService, type EndpointService } from '../src/public-api/endpoint-service.js';
@@ -451,7 +451,7 @@ export async function installInvoicing(
 }
 
 /** The write service over the installed tables, as the dashboard writes. */
-export async function writerFor(h: InvoicingHarness, timezone = 'Europe/London') {
+export async function writerFor(h: InvoicingHarness, timezone = 'Europe/London', extra: Partial<WriteServiceOptions> = {}) {
   const snapshot = (await snapshotsRepo(h.meta).latest(h.connectionId))!;
   const view = new SnapshotView(
     h.connectionId,
@@ -468,7 +468,7 @@ export async function writerFor(h: InvoicingHarness, timezone = 'Europe/London')
     timezone,
   });
   // Every store a write reads — numbers, the connection's currency and clock, settings — as the server has them.
-  const writes = createWriteService(writeStores(h.meta));
+  const writes = createWriteService({ ...writeStores(h.meta), ...extra });
   const desk: WriteContext = { origin: 'dashboard', hops: 0, actor: { kind: 'user', id: 'usr_ivy', label: 'Ivy Ferreira' }, request: null };
   const prepared = (ref: string, values: Record<string, unknown>) => {
     const table = targetOf(ref).table;

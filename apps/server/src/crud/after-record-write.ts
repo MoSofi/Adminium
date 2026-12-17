@@ -57,6 +57,7 @@ import { keptImages, type Row } from './mask.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
 import { occurredAtOf } from './occurred-at.js';
 import { pkLabel } from './records.js';
+import type { WriteOrigin } from './write-context.js';
 import { ruledBlocksOf } from '../files/column-blocks.js';
 import type { FileReconciler } from '../files/reconcile.js';
 import type { ReleasedLink } from '../outbox/release.js';
@@ -224,6 +225,31 @@ export interface AfterRecordWriteInput extends RecordWriteEvent {
   filesLettingGoOnly?: boolean | undefined;
   /** The store the audit row goes to when there is no request. */
   meta?: MetaDb | undefined;
+}
+
+/**
+ * The origin a rule hears for a write whose door is not its own (a figure a
+ * save moved under it): a person's own door as itself, an import as bulk, and
+ * Adminium's doors — a ledger, the leave, desk, shipping or membership door —
+ * as an automation, so the loop guard counts them.
+ */
+export function heardOrigin(origin: WriteOrigin): AutomationOrigin {
+  switch (origin) {
+    case 'dashboard':
+    case 'undo':
+      return 'dashboard';
+    case 'bulk':
+    case 'import':
+      return 'bulk';
+    case 'public':
+    case 'hook':
+    case 'action':
+    case 'payment':
+    case 'automation':
+      return origin;
+    default:
+      return 'automation';
+  }
 }
 
 /**

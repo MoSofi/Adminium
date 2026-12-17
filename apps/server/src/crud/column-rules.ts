@@ -1310,20 +1310,17 @@ const ROLLUPS = new WeakMap<object, Map<string, RollupInto[]>>();
  * one table higher that add up what it moves (`RollupInto.climbs`).
  */
 /**
- * The columns a working-day stamp reads or watches: its `from`, its `days`,
- * the columns its triggers name. A settle that moves one of them works the
- * stamp out again (`decide.ts` `workingDaysAfterSettle`); any other stamp
- * reads none (it is not worked out by a settle).
+ * The columns a stamp watches (the columns its triggers name), and a
+ * working-day stamp reads besides (its `from`, its `days`). A settle that
+ * moves one of them works the stamp out again (`decide.ts`
+ * `stampsAfterSettle`): an enrolment's `completed_at` once its lessons are.
  */
 function settleStampReads(stamp: ColumnStampRule): string[] {
-  if (typeof stamp.set !== 'object' || !('addWorkingDays' in stamp.set)) return [];
-  const rule = stamp.set.addWorkingDays;
   const triggers = Array.isArray(stamp.on) ? stamp.on : [stamp.on];
-  return [
-    ...(rule.from === 'now' ? [] : [rule.from]),
-    ...(typeof rule.days === 'string' ? [rule.days] : []),
-    ...triggers.flatMap((trigger) => (trigger === 'create' ? [] : 'columns' in trigger ? trigger.columns : [trigger.column])),
-  ];
+  const watched = triggers.flatMap((trigger) => (trigger === 'create' ? [] : 'columns' in trigger ? trigger.columns : [trigger.column]));
+  if (typeof stamp.set !== 'object' || !('addWorkingDays' in stamp.set)) return watched;
+  const rule = stamp.set.addWorkingDays;
+  return [...(rule.from === 'now' ? [] : [rule.from]), ...(typeof rule.days === 'string' ? [rule.days] : []), ...watched];
 }
 
 function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: readonly Relation[] }): Map<string, RollupInto[]> {
@@ -1337,7 +1334,7 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
   const all = [...out.values()].flat();
   for (const rollup of all) {
     const moved = new Set([rollup.column, ...rollup.derived, ...rollup.balances.map((balance) => balance.column)]);
-    // A working-day stamp the settle sets off is a column it moves too: the order's newest ready-by climbs from a job's.
+    // A stamp the settle sets off is a column it moves too: the order's newest ready-by climbs from a job's.
     const parent = model.tables.find((table) => table.id === rollup.parent);
     for (const column of parent?.columns ?? []) if (column.stamp !== undefined && settleStampReads(column.stamp).some((read) => moved.has(read))) moved.add(column.name);
     rollup.climbs = all.filter(
