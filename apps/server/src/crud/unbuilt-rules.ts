@@ -535,6 +535,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.many',
   // The front desk's right on an app's members (rbac/permissions.ts appMembershipsPermission), read by the staff routes.
   'roles.membershipsManage',
+  // Who may enrol outside the public door (rbac/permissions.ts appHoldsEnrolPermission), read by the source door (crud/holds-source-door.ts).
+  'roles.holdsEnrol',
   // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',

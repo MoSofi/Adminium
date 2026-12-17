@@ -509,7 +509,7 @@ export {
   type LeadsPart,
   type LeadsTableShape,
 } from './leads.js';
-export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
+export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';
 export {
   addOnReviewsSchema,

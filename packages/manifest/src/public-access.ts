@@ -125,7 +125,7 @@ export const SITE_KEY = 'site';
 export const SITE_ENTRY_WORDS = ['table', 'key', 'methods', 'select', 'filters', 'orderable', 'filterable', 'searchable', 'pagination', 'pictures', 'requireSetting'] as const;
 
 /**
- * The most public entries a manifest declares (LA15): a school's site reads
+ * The most public entries a manifest declares: a school's site reads
  * and writes some eighty kinds of row. Each is its own narrow door; sharing
  * one grant between entries would widen what each reads.
  */
@@ -1688,6 +1688,30 @@ export function heldColumns(holds: Holds): string[] {
   }
   for (const requirement of holds.requires ?? []) out.add(requirement.row);
   return [...out];
+}
+
+/**
+ * The rows a gate is held by, as a writer outside the public door meets them:
+ * each table a holds source reads rows of (an enrolment, a credit, an
+ * application, a class place), with the columns it reads — whose row it is,
+ * its conditions, the course it names, the moment a drip counts from. Making
+ * such a row, or moving one of those columns, opens paid content: the server's
+ * source door keeps that to the payments engine, the app's own rules and staff
+ * with the enrol right (`holds:@:enrol`). By table ref.
+ */
+export function holdsSources(entries: readonly { holds?: Holds | undefined }[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    for (const source of entry.holds?.rows ?? []) {
+      const columns = out.get(source.table) ?? new Set<string>();
+      columns.add(source.by);
+      for (const condition of source.where) columns.add(condition.column);
+      if (source.match !== undefined) columns.add(source.match.column);
+      if (source.after !== undefined) columns.add(source.after.from);
+      out.set(source.table, columns);
+    }
+  }
+  return out;
 }
 
 /**

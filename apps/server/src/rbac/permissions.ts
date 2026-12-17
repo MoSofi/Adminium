@@ -307,6 +307,19 @@ export function appMembershipsPermission(grantKey: string): string {
 }
 const APP_MEMBERSHIPS_REF_PREFIX = 'memberships-manage/';
 
+/**
+ * `holds:<grantKey>:enrol`: making, and moving the columns of, the rows one
+ * install's course gate is held by — an enrolment, a credit, an accepted
+ * application, a class place — from the dashboard, a person's import or an
+ * undo (`crud/holds-source-door.ts`). The payments engine and the app's own
+ * rules need no right. Stored like the memberships right, as an `app` row
+ * whose ref holds a `/` no app key can. Concrete only.
+ */
+export function appHoldsEnrolPermission(grantKey: string): string {
+  return `holds:${grantKey}:enrol`;
+}
+const APP_HOLDS_ENROL_REF_PREFIX = 'holds-enrol/';
+
 /** The installs (by grant key) whose legal texts a set of grants lets this person write. */
 export function legalAppGrants(grants: Iterable<string>): string[] {
   const apps = new Set<string>();
@@ -335,6 +348,7 @@ export type ParsedGrant =
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'memberships'; appKey: string; action: 'manage' }
+  | { kind: 'holds'; appKey: string; action: 'enrol' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -352,6 +366,7 @@ export type ParsedPermission =
   | { kind: 'leave'; appKey: string; action: 'report' }
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'memberships'; appKey: string; action: 'manage' }
+  | { kind: 'holds'; appKey: string; action: 'enrol' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -470,6 +485,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'memberships', appKey, action: 'manage' };
   }
 
+  if (kind === 'holds' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's gate, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'enrol') return null;
+    return { kind: 'holds', appKey, action: 'enrol' };
+  }
+
   return null;
 }
 
@@ -554,6 +576,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'memberships': {
       const gm = g as Extract<ParsedGrant, { kind: 'memberships' }>;
       return gm.appKey === r.appKey && gm.action === r.action;
+    }
+    case 'holds': {
+      const gh = g as Extract<ParsedGrant, { kind: 'holds' }>;
+      return gh.appKey === r.appKey && gh.action === r.action;
     }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
@@ -651,6 +677,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appLegalPermission(row.resourceRef.slice(APP_LEGAL_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_MEMBERSHIPS_REF_PREFIX)) {
         grants.push(appMembershipsPermission(row.resourceRef.slice(APP_MEMBERSHIPS_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_HOLDS_ENROL_REF_PREFIX)) {
+        grants.push(appHoldsEnrolPermission(row.resourceRef.slice(APP_HOLDS_ENROL_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (desk !== null) {
@@ -746,6 +774,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'memberships') {
       appRefs.add(`${APP_MEMBERSHIPS_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'holds') {
+      appRefs.add(`${APP_HOLDS_ENROL_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {

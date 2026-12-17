@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A small school on the studio's memberships (plan 92's ways into a course):
+ * A small school on the studio's memberships:
  * courses and their lessons; enrolments the office or a payment writes; a
  * credit spent from a membership; an accepted application to a programme
  * that runs between two days, and the programme's courses; a class's
@@ -22,7 +22,7 @@ export const SCHOOL_TABLES: Doc[] = [
       pk,
       fk('course_id', 'courses'),
       { ref: 'title', type: 'text', maxLength: 120 },
-      // Released for everyone on the course at this moment (LA2); empty: open with the course.
+      // Released for everyone on the course at this moment; empty: open with the course.
       at('opens_at'),
       // Drip: open this many days after the enrolment starts; empty: at once.
       { ref: 'drip_days', type: 'int', nullable: true },
@@ -62,7 +62,7 @@ export const SCHOOL_TABLES: Doc[] = [
       fk('person_id', 'customers'),
       fk('lesson_id', 'lessons'),
       { ref: 'seconds', type: 'int', default: 0 },
-      // Filled by the server alone (D46): never a browser's.
+      // Filled by the server alone: never a browser's.
       at('completed_at'),
     ],
   },
@@ -85,7 +85,7 @@ export function lessonsHolds(): Doc {
         match: { column: 'course_id', row: 'course_id' },
         after: { from: 'starts_at', days: 'drip_days' },
       },
-      // A credit spent, while the membership it came from is current (M9), until recalled.
+      // A credit spent, while the membership it came from is current, until recalled.
       {
         table: 'course_unlocks',
         by: 'person_id',

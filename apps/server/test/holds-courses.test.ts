@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * THE HOLDS GATE FOR COURSES (plan 92 LA1, LA2), through the public door, on
+ * THE HOLDS GATE FOR COURSES, through the public door, on
  * SQLite, Postgres and MySQL. A learner reads a course's lessons by any way
  * in — an enrolment while active and not past its end, a credit while the
- * membership it came from is current (M9), an accepted application to a
+ * membership it came from is current, an accepted application to a
  * programme between its dates, a class's own releases — and only the
  * lessons that have opened (released, dripped from the enrolment's start,
  * the earlier lesson complete). Their progress is held through the lesson
@@ -142,7 +142,7 @@ describe.each(LEGS)('the holds gate for courses — %s', (dialect, available) =>
     expect(await titles()).toBe(403);
   });
 
-  it.skipIf(!available)('opens a credit’s course only while the membership it came from is current (M9)', async () => {
+  it.skipIf(!available)('opens a credit’s course only while the membership it came from is current', async () => {
     await h.rows(`insert into course_unlocks (id, person_id, course_id, membership_id, recalled_at) values (1, 1, 5, 1, null)`);
     // The membership row is there, but Adminium's own record has no current membership for it.
     expect(await titles()).toBe(403);

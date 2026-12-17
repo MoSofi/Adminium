@@ -145,6 +145,7 @@ import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseDeskWrite } from '../desk/gate.js';
 import { refuseMembershipWrite } from '../memberships/gate.js';
+import type { HoldsSourceDoor } from './holds-source-door.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
 import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
@@ -1960,6 +1961,11 @@ export interface WriteServiceOptions {
    * Told once a write has committed: the rows whose announced figures its settles moved (an enrolment whose lessons
    * are all complete), each once, as a change nobody made by hand (`cause: 'settled'`). Absent: nobody is told.
    */
+  /**
+   * The source door (`crud/holds-source-door.ts`): a row a course's gate is held by is made, and its read columns
+   * moved, from the dashboard, a bulk edit, an undo or a person's file only by a holder of the enrol right.
+   */
+  holdsSourceDoor?: HoldsSourceDoor | undefined;
   settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
   /** Read on every write, so a reload swaps the hooks for the next one. */
   hooks?: (() => RecordHooks) | undefined;
@@ -4657,6 +4663,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
+      await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);
@@ -4786,6 +4793,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'create' });
+      await opts.holdsSourceDoor?.(target, context, { action: 'create' });
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
       const clock = writeClock(context);
@@ -5037,6 +5045,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       for (const row of everyRow) refuseDeskWrite(row.target, context);
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create' });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
       for (const row of everyRow) await refuseOwnRecords(row.target, context);
@@ -5531,6 +5540,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      await opts.holdsSourceDoor?.(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, 'update');
       await refuseOwnRecords(target, context);
@@ -6122,6 +6132,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
       await refuseHeldWrite(target.db, action);
       if (action !== 'delete') await refuseOwnRecords(target, context);

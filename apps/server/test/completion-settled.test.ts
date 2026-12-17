@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A COURSE'S COMPLETION IS WORKED OUT ON THE SERVER (plan 92 LA9, D46), on
+ * A COURSE'S COMPLETION IS WORKED OUT ON THE SERVER, on
  * SQLite, Postgres and MySQL.
  *
  * A learner's progress row keeps the seconds watched; the lesson's length is

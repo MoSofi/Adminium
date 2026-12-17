@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The holds gate grown for a school (plan 92 LA1, LA2, LA15): the grammar a
+ * The holds gate grown for a school: the grammar a
  * school's lessons are gated by validates whole and names its floor; each
  * piece is refused when it points at nothing or at the wrong kind of column;
- * and no public entry of any key writes what a gate reads (D43), save a
+ * and no public entry of any key writes what a gate reads, save a
  * learner's own row that holds nothing until Adminium fills its guard.
  */
 import { describe, expect, it } from 'vitest';
@@ -81,7 +81,7 @@ describe('the holds gate for courses', () => {
     expect(found(floored(school({ lessons: { holds: undefined } })))).toContain("files and documents are a signed-in person's own: the entry needs a claim");
   });
 
-  it('lets no public entry write what a gate reads (D43)', () => {
+  it('lets no public entry write what a gate reads', () => {
     const write = (entry: Doc) => found(floored(school({ more: [entry] })));
     const mine = { claimedBy: { table: 'customers', column: 'person_id' }, level: 'verified' };
     // A held row's condition, by any key.
@@ -111,5 +111,28 @@ describe('the holds gate for courses', () => {
     expect(words(many(65))).toContain('publicAccess.many');
     expect(issues(many(128))).toEqual([]);
     expect(found(many(129))).toContain('publicAccess: Too big: expected array to have <=128 items');
+  });
+  it('gives the enrol right by an app’s role, from the release that reads it', () => {
+    const doc = floored(school());
+    doc['roles'] = [{ key: 'registrar', name: 'Registrar', permissions: ['holds:@:enrol'] }];
+    expect(issues(doc)).toEqual([]);
+    expect(words(doc)).toContain('roles.holdsEnrol');
+    expect(WORD_FLOORS['roles.holdsEnrol']).toBe(LEARNING_GATES_FLOOR);
+    const addOn: Doc = {
+      kind: 'add-on',
+      manifestVersion: 1,
+      key: 'enrol-tools',
+      name: 'Enrol tools',
+      version: '1.0.0',
+      publisher: { id: 'adminium', name: 'Adminium' },
+      license: 'MIT',
+      description: { key: 'kit.description', fallback: 'Tools.' },
+      categories: ['data'],
+      compatibility: { minAdminiumVersion: LEARNING_GATES_FLOOR },
+      addOn: { attaches: [{ app: '*', range: '*' }], connect: { kind: 'none' }, hostApi: 1 },
+      requiredSchema: { prefixed: true, tables: [{ ref: 'packs', columns: [{ ref: 'id', type: 'int', role: 'pk' }] }] },
+      roles: [{ key: 'lead', name: 'Lead', permissions: ['holds:@:enrol'] }],
+    };
+    expect(found(addOn)).toContain('"holds:@:enrol" is given by an app\'s role, never an add-on\'s');
   });
 });

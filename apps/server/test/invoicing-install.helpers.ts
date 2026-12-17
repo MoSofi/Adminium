@@ -462,7 +462,8 @@ export async function writerFor(h: InvoicingHarness, timezone = 'Europe/London',
   const targetOf = (ref: string): WriteTarget => ({
     connectionId: h.connectionId,
     view,
-    table: view.table(view.model.tables.find((t) => t.name === h.real(ref))!.id),
+    // An app that keeps its tables' own names (`prefixed: false`) is found by the ref itself.
+    table: view.table((view.model.tables.find((t) => t.name === h.real(ref)) ?? view.model.tables.find((t) => t.name === ref))!.id),
     db,
     dialect,
     timezone,

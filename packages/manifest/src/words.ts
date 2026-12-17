@@ -43,8 +43,7 @@ export const SMS_WORDS_FLOOR = '0.3.76';
 
 /**
  * The first Adminium whose holds gate reads conditions, link paths, drip, requirements, rows held through another,
- * gated changes and files, whose filters read released rows, and which takes more than 64 public entries (plan 92's
- * courses). The release round sets the real version here, in this one edit.
+ * gated changes and files, whose filters read released rows, and which takes more than 64 public entries. The release round sets the real version here, in this one edit.
  */
 export const LEARNING_GATES_FLOOR = '0.4.0-rc.16';
 
@@ -551,6 +550,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.many',
   // An app role that does the front desk's work on the app's members.
   'roles.membershipsManage',
+  'roles.holdsEnrol',
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
@@ -997,6 +997,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.filters.released': LEARNING_GATES_FLOOR,
   'publicAccess.many': LEARNING_GATES_FLOOR,
   'roles.membershipsManage': MEMBERSHIPS_MIN,
+  // Who may enrol: make and move the rows a course's gate is held by, outside the public door.
+  'roles.holdsEnrol': LEARNING_GATES_FLOOR,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
@@ -1162,6 +1164,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'leave:@:report') out.push({ word: 'roles.leaveReport', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^desk:@:(assign|merge|release|macros|reports|settings)$/.test(grant)) out.push({ word: 'roles.desk', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'memberships:@:manage') out.push({ word: 'roles.membershipsManage', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'holds:@:enrol') out.push({ word: 'roles.holdsEnrol', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === LEGAL_EDIT_GRANT) out.push({ word: 'roles.legalEdit', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^texts:@:(read|reply)$/.test(grant)) out.push({ word: 'roles.texts', path: `roles.${String(r)}.permissions.${String(g)}` });
       });
