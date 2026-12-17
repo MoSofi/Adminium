@@ -111,6 +111,7 @@ import { isMintedKey } from '../add-ons/install-ddl.js';
 import { createWriteService, deleteRows, insertRow, updateRows, type RecordWriteService, type WriteContext, type WriteTarget } from '../crud/write-service.js';
 import { ledgersOf } from '../ledgers/rules.js';
 import { fetchByPk, pkLabel } from '../crud/records.js';
+import { dropSampleQuizKeys, keepSampleQuizKeys } from '../quizzes/sample-keys.js';
 import { writeStores } from '../crud/write-stores.js';
 import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { createFileColumnJudge, storedBytes } from '../files/column-judge.js';
@@ -1915,6 +1916,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
         throw new ValidationFailedError(`The sample rows of "${app.key}" for "${pass.section ?? ''}" ask for moves, which this instance cannot make.`, { reason: 'SAMPLE_MOVES_UNAVAILABLE' });
       }
       const wrote: { ref: string; label: string | null; table: ResolvedTable; key: Row; seq: number }[] = [];
+      const quizKeysFile = pass.section === undefined || app.manifest.kind !== 'app' ? undefined : app.manifest.sampleData?.addOns?.[pass.section]?.quizKeys;
       let reused = 0;
       /** Rows taken from another app's sample rather than written. */
       let takenShared = 0;
@@ -2371,7 +2373,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
               } as never)
               .execute();
             counts[table.ref] = (counts[table.ref] ?? 0) + 1;
-            if (moves.length > 0) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
+            // A move names a row this add wrote; so does a sample quiz's key (its form).
+            if (moves.length > 0 || quizKeysFile !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
             done += 1;
             if (done % 25 === 0) opts.progress?.(20 + Math.round((done / total) * 70), `Wrote ${String(done)} of ${String(total)}`);
           }
@@ -2490,6 +2493,21 @@ export function createSampleDataService(deps: SampleDataDeps) {
 
       committed = true;
       if (unused) for (const id of [...fileIds.values(), ...copies]) await files.markDeleted(id).catch(() => undefined);
+      if (pass.section !== undefined && !unused && quizKeysFile !== undefined) {
+        const addOn = await liveAddOn(app, connectionId, pass.section);
+        if (addOn !== null) {
+          await keepSampleQuizKeys({
+            meta: deps.meta,
+            connectionId,
+            app,
+            readFile: (key, version, path) => appFiles.readVerifiedFile(key, version, path),
+            addOn,
+            wrote,
+            readRow: async (table, key) => (await fetchByPk(asDb(handle.db), table, key)) ?? null,
+            warn: deps.warn,
+          }).catch((err: unknown) => deps.warn?.({ app: app.key, addOn: pass.section, err }, 'sample quiz keys: not kept'));
+        }
+      }
       if (moves.length > 0 && pass.section !== undefined) {
         const posted = await makeMoves({ app, section: pass.section, moves, wrote, connectionId, handle, view, names, timeZone, refOf: (tableId) => storedTableRef(refIndex, tableId), opts, now });
         for (const [ref, n] of Object.entries(posted)) counts[ref] = (counts[ref] ?? 0) + n;
@@ -2855,6 +2873,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       const fed: { table: ResolvedTable; record: Row }[] = [];
       /** The rows this removal deleted, for whoever must hear of it once it is done. */
       const gone: { table: ResolvedTable; pk: Row }[] = [];
+      const goneForms: { addOn: string; table: ResolvedTable; pk: Row }[] = [];
 
       await handle.db.transaction().execute(async (trx) => {
         const db = asDb(trx);
@@ -2897,6 +2916,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
             }
             byTable[row.table_ref] = (byTable[row.table_ref] ?? 0) + 1;
             gone.push({ table, pk });
+            // A sample quiz's key leaves with its form (plan 92, CF22): the add-on is the ref's maker, or the owner itself.
+            if (table.table.formsPart?.part === 'forms') goneForms.push({ addOn: row.table_ref.includes(':') ? row.table_ref.slice(0, row.table_ref.indexOf(':')) : app.key, table, pk });
             const was = analysis.current.get(row.seq);
             // A row an app shipped for an add-on (`<addOn>:<ref>`), or any row of a removal narrowed to one section.
             if ((only !== undefined || row.table_ref.includes(':')) && was !== undefined && was !== null && (tableRulesFor({ view, table })?.rollupsInto?.length ?? 0) > 0) fed.push({ table, record: was });
@@ -3000,6 +3021,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
         changes: { after: { key: app.key, removed: byTable, kept: analysis.keep.size, keepChanged: opts.keepChanged } },
       });
       await deps.publish?.(connectionId);
+      if (goneForms.length > 0) await dropSampleQuizKeys(deps.meta, connectionId, goneForms).catch((err: unknown) => deps.warn?.({ app: app.key, err }, 'sample quiz keys: not removed'));
       if (gone.length > 0) await deps.onRowsRemoved?.(connectionId, gone).catch(() => undefined);
       return { removed, kept: analysis.keep.size, byTable };
     }

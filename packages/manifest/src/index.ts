@@ -532,7 +532,7 @@ export {
   type ReviewPublish,
   type ReviewPublishMode,
 } from './review.js';
-export { QUIZ_COPY_HASH_LENGTH, QUIZ_DOOR_STATES, QUIZ_REVEALS, QUIZ_STATES, quizDoorColumns, quizHiddenColumns, quizSchema, type Quiz, type QuizReveal } from './quiz.js';
+export { QUIZ_COPY_HASH_LENGTH, QUIZ_DOOR_STATES, QUIZ_KEYS_FORMAT, QUIZ_REVEALS, QUIZ_STATES, quizDoorColumns, quizHiddenColumns, quizKeysFileSchema, quizSchema, type Quiz, type QuizKeysFile, type QuizReveal } from './quiz.js';
 export {
   SHOPPER_COUNT_MOST,
   SHOPPER_DEFAULT_OPS,

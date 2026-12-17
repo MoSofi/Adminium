@@ -434,6 +434,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // a sample that gives an SVG or a model to a column of product assets. `installFloorWords` cannot see them;
   // the app check reads the sample files and holds the floor to them.
   'sampleData.addOns.assets',
+  // An app's sample quiz keys, in a file of their own: kept marked sample in Adminium's store (plan 92, CF22).
+  'sampleData.addOns.quizKeys',
   'sampleData.productAssets',
   // A sample that ships a PDF into a column of one download (a help article's manual).
   'sampleData.pdfAssets',
@@ -848,6 +850,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // A release before adds an add-on section with none of its files (its rows that name one are refused), and
   // gives a sample's file to a picture column only.
   'sampleData.addOns.assets': '0.3.51',
+  'sampleData.addOns.quizKeys': QUIZ_FLOOR,
   'sampleData.productAssets': '0.3.51',
   'sampleData.pdfAssets': '0.4.0',
   // A release before drops the key at install, and the picker offers every row.
@@ -1090,6 +1093,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     // An app has always had the other blocks: these two it has only since the install floor.
     if (document['automations'] !== undefined) out.push({ word: 'automations', path: 'automations' });
     if (isDoc(document['sampleData']) && document['sampleData']['addOns'] !== undefined) out.push({ word: 'sampleData.addOns', path: 'sampleData.addOns' });
+    if (isDoc(document['sampleData']) && isDoc(document['sampleData']['addOns'])) {
+      for (const [key, section] of Object.entries(document['sampleData']['addOns'])) {
+        if (isDoc(section) && section['quizKeys'] !== undefined) out.push({ word: 'sampleData.addOns.quizKeys', path: `sampleData.addOns.${key}.quizKeys` });
+      }
+    }
     for (const key of ['people', 'teams'] as const) {
       if (isDoc(document['sampleData']) && document['sampleData'][key] !== undefined) out.push({ word: 'sampleData.people', path: `sampleData.${key}` });
     }

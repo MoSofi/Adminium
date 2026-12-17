@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, QUIZ_FLOOR, quizDoorColumns, quizHiddenColumns, validateManifest, WORD_FLOORS, type Quiz } from '../src/index.js';
+import { installFloorWords, QUIZ_FLOOR, QUIZ_KEYS_FORMAT, quizDoorColumns, quizHiddenColumns, quizKeysFileSchema, validateManifest, WORD_FLOORS, type Quiz } from '../src/index.js';
 import { schoolManifest } from './quiz-fixture.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a manifest edited freely
@@ -125,5 +125,23 @@ describe("a teacher's reach of the forms add-on's tables through the app's rows 
 
   it("is a reach of an add-on's table only, never of the app's own", () => {
     expect(text(school((m) => (m.roles[0].limits.courses.rows.read = { reach: 'own', host: { table: 'assignments', column: 'form_id' } })))).toContain('is for a table of an add-on');
+  });
+});
+
+describe("an app's sample quiz keys (plan 92, CF22)", () => {
+  const withKeys = (file: unknown) =>
+    school((m) => (m.sampleData = { file: 'seeds/school.sample.json', addOns: { forms: { file: 'seeds/school.forms.sample.json', quizKeys: file } } }));
+
+  it('names a file of their own beside the rows for the forms add-on, and carries the floor', () => {
+    expect(text(withKeys('seeds/school.quiz-keys.json'))).toBe('');
+    expect(installFloorWords(withKeys('seeds/school.quiz-keys.json'))).toContainEqual({ word: 'sampleData.addOns.quizKeys', path: 'sampleData.addOns.forms.quizKeys' });
+    expect(WORD_FLOORS['sampleData.addOns.quizKeys']).toBe(QUIZ_FLOOR);
+    expect(text(withKeys('keys.json'))).toContain('a file in seeds/');
+  });
+
+  it('holds each key by the label of its form row', () => {
+    expect(quizKeysFileSchema.safeParse({ format: QUIZ_KEYS_FORMAT, keys: { 'quiz-1': { v: 1, questions: {} } } }).success).toBe(true);
+    expect(quizKeysFileSchema.safeParse({ format: QUIZ_KEYS_FORMAT, keys: { 'not a label': {} } }).success).toBe(false);
+    expect(quizKeysFileSchema.safeParse({ format: 'adminium.sample/1', keys: {} }).success).toBe(false);
   });
 });

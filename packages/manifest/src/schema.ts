@@ -1996,7 +1996,19 @@ export const sampleDataSchema = z
     addOns: z
       .record(
         z.string().regex(/^[a-z][a-z0-9-]{1,79}$/, 'an add-on key'),
-        z.object({ file: z.string().regex(/^seeds\/[a-z0-9][a-z0-9._-]*\.json$/, 'a file in seeds/, ending .json') }).strict(),
+        z
+          .object({
+            file: z.string().regex(/^seeds\/[a-z0-9][a-z0-9._-]*\.json$/, 'a file in seeds/, ending .json'),
+            /**
+             * A forms add-on's quizzes among those rows: their keys, by the
+             * `@label` of each form's row, in a file of their own
+             * (`adminium.quiz-keys/1`, see `quiz.ts`). Kept in Adminium's own
+             * store, never in a table, marked sample: one serves an attempt
+             * only while its form is still a sample row (plan 92, CF22).
+             */
+            quizKeys: z.string().regex(/^seeds\/[a-z0-9][a-z0-9._-]*\.json$/, 'a file in seeds/, ending .json').optional(),
+          })
+          .strict(),
       )
       .optional(),
     /**

@@ -35,6 +35,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { sampleListsNaming } from '../apps/sample-data.js';
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -376,6 +377,13 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     return out;
   };
 
+  /** Whether a quiz's form row and its host row are both sample rows still. */
+  const bothSample = async (at: QuizAt, formsTable: ResolvedTable, formRow: Row): Promise<boolean> => {
+    const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+    if ((await sampleListsNaming(deps.meta, at.db, at.connectionId, formsTable, keyOf(formsTable, formRow))).length === 0) return false;
+    return (await sampleListsNaming(deps.meta, at.db, at.connectionId, at.setup.host, keyOf(at.setup.host, at.hostRow))).length > 0;
+  };
+
   /** The published copy and the key, when they fit; why not, when they do not. */
   const sourceOf = async (at: QuizAt): Promise<{ definition: FormDefinition; key: QuizKey; form: string } | null> => {
     const forms = at.setup.forms;
@@ -390,6 +398,9 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     if (!definition.success || definition.data.kind !== 'quiz') return null;
     const stored = await store.keyOf({ connectionId: at.connectionId, addOn: forms.addOn, formKey: form });
     if (stored === null) return null;
+    // A key that came with the sample serves the sample's own quiz, and no live exam (plan 92, CF22): the form and
+    // the host row must both still be sample rows, or the key waits to be written again.
+    if (stored.sample && !(await bothSample(at, table, row))) return null;
     const key = quizKeySchema.safeParse(JSON.parse(stored.key));
     if (!key.success || quizKeyIssues(definition.data, key.data).length > 0) return null;
     return { definition: definition.data, key: key.data, form };

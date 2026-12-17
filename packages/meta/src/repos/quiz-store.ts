@@ -124,6 +124,19 @@ export function quizStoreRepo(meta: MetaDb) {
       return Number(row?.n ?? 0);
     },
 
+    /** The sample keys of these forms, gone with their sample rows; a key staff wrote stays. */
+    async dropSampleKeys(connectionId: string, addOn: string, formKeys: readonly string[]): Promise<number> {
+      if (formKeys.length === 0) return 0;
+      const result = await db
+        .deleteFrom('adminium_quiz_keys')
+        .where('connectionId', '=', connectionId)
+        .where('addOn', '=', addOn)
+        .where('formKey', 'in', [...formKeys])
+        .where('sample', '=', writeBool(meta, true) as never)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows);
+    },
+
     /** An attempt's copy, kept as it was drawn. False when the attempt has one already. */
     async keepDraw(draw: Omit<QuizDrawRecord, 'answers' | 'savedAt' | 'graded' | 'createdAt'>, at: number = Date.now()): Promise<boolean> {
       fitsAttempt(draw);

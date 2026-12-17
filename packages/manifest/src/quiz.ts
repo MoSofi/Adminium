@@ -120,6 +120,21 @@ export const quizSchema = z
   .strict();
 export type Quiz = z.infer<typeof quizSchema>;
 
+/** The format of an app's file of sample quiz keys (`sampleData.addOns.<key>.quizKeys`). */
+export const QUIZ_KEYS_FORMAT = 'adminium.quiz-keys/1';
+/**
+ * An app's sample quiz keys: each by the `@label` of its form's row in the
+ * app's rows for the forms add-on. A key's own shape is the forms add-on's
+ * vocabulary (`@adminium/add-on-contracts/forms`), checked when it is kept.
+ */
+export const quizKeysFileSchema = z
+  .object({
+    format: z.literal(QUIZ_KEYS_FORMAT),
+    keys: z.record(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,95}$/, 'a row\'s label'), z.unknown()).refine((keys) => Object.keys(keys).length <= 200, 'at most 200 keys'),
+  })
+  .strict();
+export type QuizKeysFile = z.infer<typeof quizKeysFileSchema>;
+
 /** The attempt's columns the word names that Adminium alone writes: every one but the host's rules and the other tables'. */
 export function quizDoorColumns(word: Quiz): string[] {
   const named = [word.host, word.person, word.number, word.state, word.started, word.ends, word.handedIn, word.score, word.scoreOf, word.copyHash, word.answers, word.essayWaiting, word.extraTime, word.kept, word.passed, ...Object.keys(word.fill ?? {})];

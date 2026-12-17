@@ -228,7 +228,7 @@ describe('a role’s rows', () => {
     const named = { addOns: { requires: [{ key: 'invoices', range: '>=1.0.8', reason: { 'en-US': 'Prints quotes.' } }] } };
     const said = (limit: Doc) => messages(manifest({ roles: [grant(limit)], extra: named })).filter((message) => message.startsWith('roles.0.tables'));
     expect(said({ rows: { read: { reach: 'all', while: { column: 'status', in: ['sent'] } } } })).toEqual([]);
-    expect(said({ rows: { read: own } })).toEqual(['roles.0.tables.0.limit.rows.read.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … })']);
+    expect(said({ rows: { read: own } })).toEqual(['roles.0.tables.0.limit.rows.read.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")']);
     expect(said({ rows: { update: { reach: 'all', while: { column: 'status', in: ['sent'] } } } })).toEqual(['roles.0.tables.0.limit.rows.update: the grant has no "update", so there is nothing for its rows to limit']);
   });
 });
@@ -277,7 +277,7 @@ describe('several reaches for one action', () => {
     const grant = (read: unknown) => ({ ...accounts, tables: [{ addOn: 'invoices', table: 'invoices', actions: ['read'], limit: { rows: { read } } }] });
     const said = (read: unknown) => messages(manifest({ roles: [grant(read)], extra: named })).filter((message) => message.startsWith('roles.0.tables'));
     expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, { reach: 'all', while: { column: 'status', in: ['paid'] } }])).toEqual([]);
-    expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, own])).toEqual(['roles.0.tables.0.limit.rows.read.1.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … })']);
+    expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, own])).toEqual(['roles.0.tables.0.limit.rows.read.1.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")']);
   });
 });
 
