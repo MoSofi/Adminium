@@ -72,7 +72,7 @@ async function holdersCount(store: SeatStore, place: SeatPlace, purchase: unknow
   const row = (await db
     .selectFrom(place.holders.id)
     .select(sql<number>`count(*)`.as('n') as never)
-    .where(where(store, place.holders, all))
+    .where(where(store, place.holders, all) as never)
     .executeTakeFirst()) as { n?: unknown } | undefined;
   return Number(row?.n ?? 0);
 }
@@ -89,7 +89,7 @@ export async function openPurchase(store: SeatStore, place: SeatPlace, purchase:
   const row = (await db
     .selectFrom(place.purchase.id)
     .select(sql.ref(place.spec.count).as('n') as never)
-    .where(where(store, place.purchase, open))
+    .where(where(store, place.purchase, open) as never)
     .limit(1)
     .executeTakeFirst()) as { n?: unknown } | undefined;
   if (row === undefined) return null;
@@ -115,7 +115,7 @@ export async function inviteRefusal(store: SeatStore, place: SeatPlace, purchase
   const held = (await db
     .selectFrom(place.holders.id)
     .select(sql.ref(place.spec.email).as('e') as never)
-    .where(where(store, place.holders, { and: [{ column: place.via.local, op: 'eq', value: purchase }, live(place.spec)] }))
+    .where(where(store, place.holders, { and: [{ column: place.via.local, op: 'eq', value: purchase }, live(place.spec)] }) as never)
     .limit(open.count + 1)
     .execute()) as { e?: unknown }[];
   const asked = normaliseAddress(email);
@@ -135,7 +135,7 @@ export async function moveRefusal(store: SeatStore, place: SeatPlace, purchase: 
   const row = (await db
     .selectFrom(place.purchase.id)
     .select(sql.ref(place.spec.count).as('n') as never)
-    .where(where(store, place.purchase, { column: place.via.foreign, op: 'eq', value: purchase }))
+    .where(where(store, place.purchase, { column: place.via.foreign, op: 'eq', value: purchase }) as never)
     .limit(1)
     .executeTakeFirst()) as { n?: unknown } | undefined;
   const count = Number(row?.n ?? 0);

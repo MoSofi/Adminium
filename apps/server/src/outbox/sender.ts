@@ -2668,7 +2668,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
   }
 
   /** Stamps `recipient.bounced` on the person a bounced message was to, while their row holds that address. */
-  async function markBounced(definition: LiveOutbox['definition'], view: SnapshotView, handle: { db: Kysely<SourceDatabase>; dialect: Dialect }, report: EmailSendReport, message: Row): Promise<void> {
+  async function markBounced(definition: LiveOutbox['definition'], view: SnapshotView, handle: { db: Kysely<SourceDatabase>; dialect: Parameters<typeof bindWriteValue>[2] }, report: EmailSendReport, message: Row): Promise<void> {
     const recipient = definition.recipient;
     const column = recipient.bounced;
     const person = message[recipient.via];

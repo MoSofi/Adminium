@@ -22,9 +22,15 @@ describe.each(LEGS)('one message to each of many — %s', (dialect, available) =
   let h: InvoicingHarness;
   let producers: ReturnType<typeof createOutboxProducers>;
   let views: ReturnType<typeof createPublicViews>;
+  /** A table of the app's, by its manifest name, as the snapshot holds it. */
+  const tableOf = async (ref: string) => {
+    const view = (await views.viewFor(h.connectionId))!;
+    const real = h.real(ref);
+    return view.table((view.model.tables.find((table) => table.name === real) ?? view.model.tables.find((table) => table.name === ref)!).id);
+  };
 
   const changed = async (id: number) => {
-    const table = (await views.viewFor(h.connectionId))!.table(h.real('timetable_changes'));
+    const table = (await tableOf('timetable_changes'));
     const after = (await h.rows(`select * from timetable_changes where id = ${String(id)}`))[0]!;
     await producers.onRecordEvent({ connectionId: h.connectionId, table, action: 'create', entity: { connectionId: h.connectionId, table: table.id, pk: { id }, label: '' }, before: null, after } as never);
   };

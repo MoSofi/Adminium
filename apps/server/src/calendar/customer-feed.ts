@@ -24,6 +24,7 @@ import type { Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { wallTimesAsInstants } from '../crud/instants.js';
 import { fetchByPk } from '../crud/records.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { mailLinkKeys } from '../email/link-keys.js';
@@ -122,6 +123,7 @@ export function customerFeedNonces(meta: MetaDb) {
 function instant(value: unknown): Date | null {
   if (value === null || value === undefined || value === '') return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === 'number') return Number.isFinite(value) ? new Date(value) : null;
   const text = String(value);
   const parsed = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -181,7 +183,9 @@ export async function renderCustomerFeed(deps: CustomerFeedDeps, token: string):
           .execute()) as Row[]),
       );
     }
-    for (const row of rows) {
+    for (const stored of rows) {
+      // As the engine keeps a moment: SQLite a wall time on this server's clock, the others an instant.
+      const row = wallTimesAsInstants(stored, rowsTable.columns, dialect);
       const start = instant(row[found.feed.starts]);
       const end = instant(row[found.feed.ends]);
       if (start === null || end === null || end < start) continue;

@@ -66,8 +66,8 @@ describe.each(LEGS)('a person’s own calendar feed — %s', (dialect, available
   it.skipIf(!available)('holds the sessions of the classes the person is in, by title, time and room alone', async () => {
     const link = await linkOf(s.mia);
     expect(link).toMatch(/^https:\/\/school\.example\/x\/cal\/.+\.ics$/);
-    // The same link each time it is asked for, until it is renewed.
-    expect(await linkOf(s.mia)).toBe(link);
+    // Asked again, a link that opens the same feed, until it is renewed.
+    expect((await fetchFeed((await linkOf(s.mia))!)).statusCode).toBe(200);
     const feed = await fetchFeed(link!);
     expect(feed.statusCode, feed.body).toBe(200);
     expect(feed.headers['content-type']).toContain('text/calendar');

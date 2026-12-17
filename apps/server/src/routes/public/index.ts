@@ -3966,7 +3966,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const typed = typedCodeOf(request);
           if (typed === null) return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'Type the code shown in the session.');
           if (!admitGuess(request, reply, ok, [typed])) return reply;
-          const answer = await sessionCodeAnswer({ db: found.db as never, view: found.view, spec: found.resource.sessionCode, session: values[found.resource.sessionCode.link], typed, now: Date.now() });
+          const answer = await sessionCodeAnswer({ db: found.db as never, view: found.view, dialect: found.dialect, spec: found.resource.sessionCode, session: values[found.resource.sessionCode.link], typed, now: Date.now() });
           if (answer === 'wrong') {
             guesses.missed(request);
             return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That is not the code shown in the session.');
@@ -6871,7 +6871,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-write');
         if (ok === null) return reply;
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'update');
+        // The holder as the buyer reads it: the write is Adminium's own, so the entry need not take a change.
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
         if (found === null) return reply;
         const place = seatPlaceOf(ok.key.scope, found.view, found.resource);
         if (place === null || ok.session === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');

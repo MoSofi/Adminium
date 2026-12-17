@@ -225,7 +225,7 @@ function linkedBy(view: SnapshotView, table: ResolvedTable, column: string, by: 
   const target = view.table(relation.to.tableId);
   const found = target.table.columns.find((candidate) => candidate.name === by);
   const alone = (target.table.uniques ?? []).some((unique) => unique.columns.length === 1 && unique.columns[0] === by);
-  if (found === undefined || !(found.unique === true || alone || target.primaryKey.length === 1 && target.primaryKey[0] === by)) {
+  if (found === undefined || !(found.isUnique === true || alone || target.primaryKey.length === 1 && target.primaryKey[0] === by)) {
     throw new Error(`${by} is not a column of ${target.name} that no two rows share, so a cell cannot name a row by it`);
   }
   return { table: target, column: by, key: relation.to.columns[0]! };

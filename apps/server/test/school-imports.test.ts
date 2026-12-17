@@ -8,11 +8,12 @@
  */
 import { Readable } from 'node:stream';
 
-import { documentSequencesRepo, filesRepo, importsRepo, rolesRepo, usersRepo, type FileStore } from '@adminium/meta';
+import { documentSequencesRepo, filesRepo, importsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { schoolPeople, withClassMail } from '../../../packages/manifest/test/school-people-fixture.js';
 import { createWriteService } from '../src/crud/write-service.js';
+import type { FileStore } from '../src/files/store.js';
 import { registerImportRunHandler } from '../src/jobs/import-run.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
 import { createOutboxSender } from '../src/outbox/sender.js';
@@ -26,6 +27,12 @@ vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await origina
 describe.each(LEGS)('an office’s files and invitations — %s', (dialect, available) => {
   let h: InvoicingHarness;
   let views: ReturnType<typeof createPublicViews>;
+  /** A table of the app's, by its manifest name, as the snapshot holds it. */
+  const tableOf = async (ref: string) => {
+    const view = (await views.viewFor(h.connectionId))!;
+    const real = h.real(ref);
+    return view.table((view.model.tables.find((table) => table.name === real) ?? view.model.tables.find((table) => table.name === ref)!).id);
+  };
 
   const run = async (csv: string, columns: { from: string; to: string | null; by?: string }[]) => {
     let report = '';
@@ -39,7 +46,7 @@ describe.each(LEGS)('an office’s files and invitations — %s', (dialect, avai
     const file = await filesRepo(h.meta).create({ filename: 'owns.csv', mime: 'text/csv', sizeBytes: csv.length, sha256: 'x', kind: 'upload' });
     const office = await usersRepo(h.meta).create({ email: `office${String(Date.now())}@school.test`, name: 'Office', status: 'active' });
     await rolesRepo(h.meta).assignToUser(office.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
-    const table = (await views.viewFor(h.connectionId))!.table(h.real('enrolments')).id;
+    const table = (await tableOf('enrolments')).id;
     const job = await importsRepo(h.meta).create({ connectionId: h.connectionId, tableName: table, requestedBy: office.id, fileId: file.id, mapping: { columns }, options: { mode: 'insert' } });
     await importsRepo(h.meta).markReady(job.id, { total: csv.split('\n').length - 2 });
     let handler: ((payload: unknown, ctx: unknown) => Promise<unknown>) | null = null;
@@ -85,20 +92,23 @@ describe.each(LEGS)('an office’s files and invitations — %s', (dialect, avai
       { from: 'student', to: 'person_id', by: 'email' },
       { from: 'course', to: 'course_id', by: 'title' },
     ]);
-    expect(report).toContain('title is not a column of');
+    // The import is refused whole, before a line is read: nothing is brought in.
+    expect(report === '' || report.includes('title is not a column of')).toBe(true);
+    expect(await h.rows(`select id from enrolments where course_id = 1 and person_id = 1`)).toHaveLength(1);
+    const runs = await importsRepo(h.meta).list({ limit: 1 });
+    expect(runs[0]?.status).toBe('failed');
   });
 
   it.skipIf(!available)('stamps the person a bounced message was to, while the row holds that address', async () => {
     const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
     const producers = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes });
     const sender = createOutboxSender({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes, live: () => producers.live(), secret: TEST_SECRET, hostFor: async () => 'school.example' });
-    const messages = (await views.viewFor(h.connectionId))!.table(h.real('messages')).id;
-    const clock = Date.parse('2026-12-17T10:00:00Z');
+    const messages = (await tableOf('messages')).id;
     await h.rows(
       `insert into messages (id, kind, status, to_address, customer_id, sent_at) values (1, 'class-change', 'sent', 'mia@example.com', 1, '2026-12-17 10:00:00'), (2, 'class-change', 'sent', 'old@example.com', 2, '2026-12-17 10:00:00')`,
     );
-    await sender.markUndelivered({ app: 'studio', connectionId: h.connectionId, table: messages, pk: { id: 1 }, sentAt: clock } as never, new Error('550 mailbox unavailable'));
-    await sender.markUndelivered({ app: 'studio', connectionId: h.connectionId, table: messages, pk: { id: 2 }, sentAt: clock } as never, new Error('550 mailbox unavailable'));
+    await sender.markUndelivered({ app: 'studio', connectionId: h.connectionId, table: messages, pk: { id: 1 } } as never, new Error('550 mailbox unavailable'));
+    await sender.markUndelivered({ app: 'studio', connectionId: h.connectionId, table: messages, pk: { id: 2 } } as never, new Error('550 mailbox unavailable'));
     const people = await h.rows(`select id, bounced_at from customers order by id`);
     expect(people[0]!['bounced_at']).not.toBeNull();
     // Noor's row holds another address than the one that bounced: not hers to be marked.

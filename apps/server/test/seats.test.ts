@@ -30,7 +30,10 @@ describe.each(LEGS)('seats — %s', (dialect, available) => {
   const invite = (seat: number, email: string, session = s.bea) => g.request('POST', '/records/seat_holders_verified', { payload: { values: { seat_id: seat, email } }, session });
   const reason = (res: { statusCode: number; json: () => unknown }) => (res.statusCode === 201 ? 'made' : `${String(res.statusCode)} ${String((res.json() as { error: { params?: { reason?: string }; code: string } }).error.params?.reason ?? (res.json() as { error: { code: string } }).error.code)}`);
   const door = (verb: 'remove' | 'take', id: unknown, session: string) => g.request('POST', `/seats/seat_holders_verified/${String(id)}/${verb}`, { payload: {}, session });
-  const idOf = (res: { json: () => unknown }) => (res.json() as { data: { id: number } }).data.id;
+  const idOf = (res: { statusCode: number; body: string; json: () => unknown }) => {
+    expect(res.statusCode, res.body).toBe(201);
+    return (res.json() as { data: { id: number } }).data.id;
+  };
   const lessons = async (session: string) => {
     const res = await g.request('GET', '/records/lessons_verified', { session });
     return res.statusCode === 200 ? (res.json() as { data: { title: string }[] }).data.map((row) => row.title).sort() : res.statusCode;
@@ -130,12 +133,13 @@ describe.each(LEGS)('seats — %s', (dialect, available) => {
   });
 
   it.skipIf(!available)('never holds more than it has, when invites race', async () => {
-    await h.rows(`insert into seats (id, buyer_id, course_id, count, state) values (5, 5, 1, 2, 'open')`);
-    const raced = await Promise.all(['r1', 'r2', 'r3', 'r4'].map((name) => invite(5, `${name}@example.com`)));
+    // Ben's own purchase: a buyer whose requests this file has not spent yet.
+    await h.rows(`insert into seats (id, buyer_id, course_id, count, state) values (5, 7, 1, 2, 'open')`);
+    const raced = await Promise.all(['r1', 'r2', 'r3', 'r4'].map((name) => invite(5, `${name}@example.com`, s.ben)));
     expect(raced.filter((res) => res.statusCode === 201).length).toBeLessThanOrEqual(2);
     expect(await live(5)).toBeLessThanOrEqual(2);
     // Lowering the count hands nothing more out; the holders already there stay.
     await h.rows(`update seats set count = 1 where id = 5`);
-    expect(reason(await invite(5, 'r9@example.com'))).toBe('409 full');
+    expect(reason(await invite(5, 'r9@example.com', s.ben))).toBe('409 full');
   });
 });

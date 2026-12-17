@@ -210,7 +210,7 @@ export function withClassMail(doc: Doc): Doc {
     classes: { 'class-change': 'service', 'class-change-guardian': 'service' },
     links: { change: 'change_id', customer: 'customer_id' },
     recipient: { via: 'customer_id', table: 'customers', email: 'email', name: 'name', bounced: 'bounced_at' },
-    kinds: { 'class-change': 'school-class-change', 'class-change-guardian': 'school-class-change-guardian' },
+    kinds: { 'class-change': 'studio-class-change', 'class-change-guardian': 'studio-class-change-guardian' },
     producers: [
       { kind: 'class-change', link: 'change_id', onCreate: { table: 'timetable_changes' }, each: { from: 'class_id', through: [members] } },
       {
@@ -225,6 +225,6 @@ export function withClassMail(doc: Doc): Doc {
     ],
   };
   const template = (key: string, subject: string) => ({ key, name: subject, locales: { 'en-US': { subject, blocks: [{ block: 'email.text', data: { text: '{{change.note}}' } }] } } });
-  doc['emailTemplates'] = [template('school-class-change', 'Your class changed'), template('school-class-change-guardian', 'A class changed')];
+  doc['emailTemplates'] = [template('studio-class-change', 'Your class changed'), template('studio-class-change-guardian', 'A class changed')];
   return doc;
 }

@@ -31,6 +31,7 @@ describe.each(LEGS)('a session code — %s', (dialect, available) => {
   let g: ReturnType<typeof guest>;
   let w: Awaited<ReturnType<typeof writerFor>>;
   const s: Record<'mia' | 'noor', string> = {} as never;
+  let two = '';
 
   const mark = (session: number, code: string | null, who = s.mia, address?: string) =>
     shop.composed.app.inject({
@@ -61,6 +62,9 @@ describe.each(LEGS)('a session code — %s', (dialect, available) => {
     g = guest(shop, h);
     s.mia = await g.signIn('mia@example.com');
     s.noor = await g.signIn('noor@example.com');
+    // Session 2's code opened a minute ago, as the teacher's button writes it (a new code in the same write).
+    await w.update('sessions', 2, { code_opened_at: new Date(Date.now() - MINUTE).toISOString() }, TEACHER);
+    two = await codeOf(2);
   }, 240_000);
   afterAll(async () => {
     if (!available) return;
@@ -73,19 +77,19 @@ describe.each(LEGS)('a session code — %s', (dialect, available) => {
     // Session 1's code, not opened yet.
     expect(said(await mark(1, 'K7M2QX'))).toBe('410 PUBLIC_CODE_EXPIRED');
     // Session 2's open code, for session 1: another session's code is no code here.
-    expect(said(await mark(1, 'P3R8TV'))).toBe('403 PUBLIC_CODE_WRONG');
+    expect(said(await mark(1, two))).toBe('403 PUBLIC_CODE_WRONG');
     expect(said(await mark(2, 'ZZZZZZ'))).toBe('403 PUBLIC_CODE_WRONG');
-    expect(said(await mark(2, 'p3r8-tv'))).toBe('made');
+    expect(said(await mark(2, `${two.slice(0, 3).toLowerCase()}-${two.slice(3).toLowerCase()}`))).toBe('made');
     const rows = await h.rows(`select person_id, session_id, ${dialect === 'mysql' ? '`by`' : '"by"'} as way from attendance`);
     expect(rows.map((row) => [Number(row['person_id']), Number(row['session_id']), row['way']])).toEqual([[1, 2, 'code']]);
     // Once: the same mark again makes nothing more.
-    expect((await mark(2, 'P3R8TV')).statusCode).not.toBe(201);
+    expect((await mark(2, two)).statusCode).not.toBe(201);
     expect(await h.rows(`select id from attendance`)).toHaveLength(1);
   });
 
   it.skipIf(!available)('stops a code when its minutes are up, and one the teacher renewed', async () => {
-    await h.rows(`update sessions set code_opened_at = '${when(-16 * MINUTE)}' where id = 2`);
-    expect(said(await mark(2, 'P3R8TV', s.noor))).toBe('410 PUBLIC_CODE_EXPIRED');
+    await h.rows(`update sessions set code_opened_at = '${when(-90 * MINUTE)}' where id = 2`);
+    expect(said(await mark(2, two, s.noor))).toBe('410 PUBLIC_CODE_EXPIRED');
     // Opening the code again makes a new one in the same write: the old one is no code.
     await w.update('sessions', 1, { code_opened_at: new Date().toISOString() }, TEACHER);
     const fresh = await codeOf(1);
@@ -104,7 +108,6 @@ describe.each(LEGS)('a session code — %s', (dialect, available) => {
     }
     expect(answers.at(-1)).toMatch(/^429 /);
     // Spent: even the right code waits.
-    await h.rows(`update sessions set code_opened_at = '${when(-MINUTE)}' where id = 2`);
-    expect((await mark(2, 'P3R8TV', s.noor, address)).statusCode).toBe(429);
+    expect((await mark(1, await codeOf(1), s.noor, address)).statusCode).toBe(429);
   });
 });
