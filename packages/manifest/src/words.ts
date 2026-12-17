@@ -513,6 +513,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
+  // The plan a membership's period is paid for, written by the engine.
+  'memberships.periodPlan',
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
@@ -946,6 +948,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.membershipsManage': MEMBERSHIPS_MIN,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
+  'memberships.periodPlan': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
@@ -1457,6 +1460,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (document['textTemplates'] !== undefined) out.push({ word: 'textTemplates', path: 'textTemplates' });
   if (document['textReplies'] !== undefined) out.push({ word: 'textReplies', path: 'textReplies' });
   if (document['memberships'] !== undefined) out.push({ word: 'memberships', path: 'memberships' });
+  if (Array.isArray(document['memberships'])) {
+    document['memberships'].forEach((entry: unknown, index) => {
+      if (isDoc(entry) && isDoc(entry['periods']) && entry['periods']['plan'] !== undefined) out.push({ word: 'memberships.periodPlan', path: `memberships.${String(index)}.periods.plan` });
+    });
+  }
   if (outbox['channels'] !== undefined) out.push({ word: 'outbox.channels', path: 'outbox.channels' });
   if (outbox['waiting'] !== undefined) out.push({ word: 'outbox.waiting', path: 'outbox.waiting' });
   if (isDoc(outbox['settings']) && outbox['settings']['textName'] !== undefined) out.push({ word: 'outbox.settings.textName', path: 'outbox.settings.textName' });

@@ -35,7 +35,8 @@ import { staffActionsOf } from '../src/routes/payments/memberships.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
-const mapping = membershipEntrySchema.parse(entry());
+// The periods keep the plan each pays for.
+const mapping = membershipEntrySchema.parse(entry({ periods: { ...(entry()['periods'] as Record<string, unknown>), plan: 'plan_id' } }));
 const T0 = Date.UTC(2026, 11, 1, 9);
 
 function planRow(id: string, price: string, maxPeriods: number | null = null): Row {
@@ -168,6 +169,8 @@ for (const engine of META_ENGINES) {
       expect(await renewLink(deps(), mapping, one, null, clock)).toBe('written');
       const renewal = (await repo().periodsOf(one.id)).find((period) => period.state === 'due')!;
       expect(renewal.amount).toBe('45.00');
+      // Written as the booked plan's before the member's own plan moves.
+      expect(app.rows.get('membership_periods')!.find((row) => String(row['id']) === renewal.periodKey)).toMatchObject({ plan_id: '8' });
       expect(await pay(renewal.periodKey!)).toBe('moved');
       expect(await repo().get(one.id)).toMatchObject({ planKey: '8', priceAmount: '45.00', nextPlanKey: null });
 
@@ -201,6 +204,7 @@ for (const engine of META_ENGINES) {
       clock = T0 + 10 * DAY_MS;
       const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
       if (!up.ok || up.pay === undefined) throw new Error(JSON.stringify(up));
+      expect(app.rows.get('membership_periods')!.find((row) => String(row['id']) === up.pay!.periodKey)).toMatchObject({ kind: 'difference', plan_id: '8' });
       expect(await pay(up.pay.periodKey)).toBe('moved');
       expect(await repo().get(one.id)).toMatchObject({ planKey: '8', priceAmount: '45.00', nextPlanKey: null, paidThrough: one.paidThrough });
     });

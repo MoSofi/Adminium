@@ -90,6 +90,20 @@ describe('the memberships word', () => {
     expect(found(text)).toContain('"memberships.customer_id" must be a link (fk)');
   });
 
+  it('may keep the plan a period pays for, linked to the plans, from the release that writes it', () => {
+    const withPlan = (references: string) => {
+      const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), plan: 'plan_id' } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });
+      columnsOf(doc, 'membership_periods').push({ ref: 'plan_id', type: 'fk', references, nullable: true });
+      return doc;
+    };
+    expect(issues(withPlan('membership_plans'))).toEqual([]);
+    expect(found(withPlan('customers'))).toContain('"membership_periods.plan_id" must link to "membership_plans"');
+    expect(membershipEngineColumns(membershipEntrySchema.parse({ ...entry(), periods: { ...(entry()['periods'] as Doc), plan: 'plan_id' } })).periods).toContain('plan_id');
+    const floor = installFloorWords(withPlan('membership_plans')).find((one) => one.word === 'memberships.periodPlan');
+    expect(floor).toEqual({ word: 'memberships.periodPlan', path: 'memberships.0.periods.plan' });
+    expect(WORD_FLOORS['memberships.periodPlan']).toBe('0.4.0-rc.14');
+  });
+
   it('needs the values the engine writes: the plan periods, the ways, the period kinds', () => {
     const doc = app();
     columnOf(doc, 'membership_plans', 'period')['enum'] = ['month', 'year'];

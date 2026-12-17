@@ -76,7 +76,7 @@ function toWordStatus(status: Membership['status']): keyof MembershipEntry['memb
 }
 
 /** A period row as the app holds it: what it pays for, and what is due on it. */
-export function periodValues(entry: Pick<MembershipEntry, 'periods'>, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, memberKey: unknown, timeZone: string): Row {
+export function periodValues(entry: Pick<MembershipEntry, 'periods'>, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, memberKey: unknown, timeZone: string, planKey?: string | null): Row {
   const periods = entry.periods;
   const out: Row = {
     [periods.membership]: memberKey,
@@ -88,6 +88,8 @@ export function periodValues(entry: Pick<MembershipEntry, 'periods'>, period: Pi
     [periods.state.column]: periods.state.due,
     [periods.kind]: period.kind,
   };
+  // The plan it pays for, where the app keeps it: the member's own plan can move after the period is written.
+  if (periods.plan !== undefined && planKey !== undefined && planKey !== null) out[periods.plan] = planKey;
   return out;
 }
 
@@ -221,7 +223,7 @@ export async function mirrorNewMember(
 }
 
 /** Makes a period's row in the app's periods table and answers its key. A test membership's is listed with its member row before anything hears of it. */
-export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>): Promise<string> {
+export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, planKey: string = membership.planKey): Promise<string> {
   if (membership.memberKey === null) throw new Error('The membership has no member row yet.');
   const members = await found(deps, membership.connectionId, entry.members);
   const memberPk = pkOfRowKey(members.table, membership.memberKey);
@@ -231,7 +233,7 @@ export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, 
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   const row = await writes.create({
     target,
-    values: prepared(table, periodValues(entry, period, memberKey, target.timezone ?? 'UTC')),
+    values: prepared(table, periodValues(entry, period, memberKey, target.timezone ?? 'UTC', planKey)),
     context: context(),
     announce: async (created) => {
       const pk = pkOf(table, created);

@@ -91,6 +91,8 @@ export const membershipPeriodsSchema = z
   .object({
     table: refSchema,
     membership: refSchema,
+    /** The plan a period is paid for, written by the engine: a renewal into a booked plan is the new plan's, before the member's own plan moves. */
+    plan: refSchema.optional(),
     kind: refSchema,
     start: refSchema,
     end: refSchema,
@@ -143,7 +145,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
     member.legal?.acceptedAt,
     member.legal?.earlyStart,
   ];
-  const period = [periods.membership, periods.kind, periods.start, periods.end, periods.amount, periods.due, periods.state.column];
+  const period = [periods.membership, periods.plan, periods.kind, periods.start, periods.end, periods.amount, periods.due, periods.state.column];
   const named = (list: readonly (string | null | undefined)[]) => [...new Set(list.filter((one): one is string => typeof one === 'string'))];
   return { members: named(members), periods: named(period) };
 }
@@ -285,6 +287,7 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     // The periods.
     const { periods } = entry;
     linkTo(periods.table, periods.membership, members, 'periods', 'membership');
+    if (periods.plan !== undefined) linkTo(periods.table, periods.plan, plans.table, 'periods', 'plan');
     column(periods.table, periods.kind, 'choice', 'periods', 'kind');
     const kinds: [string, string][] = [
       ['period', 'period'],

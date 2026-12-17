@@ -100,10 +100,10 @@ export async function voidAhead(deps: LinkDeps, entry: MembershipEntry, membersh
 }
 
 /** Writes a period due, here and in the app. */
-export async function writeDue(deps: LinkDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, at: number): Promise<MembershipPeriod> {
+export async function writeDue(deps: LinkDeps, entry: MembershipEntry, membership: Membership, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, at: number, planKey: string = membership.planKey): Promise<MembershipPeriod> {
   const repo = membershipsRepo(deps.meta);
   const made = await repo.addPeriod({ membershipId: membership.id, attemptId: null, providerRef: null, periodKey: null, currency: membership.currency, state: 'due', ...period }, at);
-  const periodKey = await mirrorNewPeriod(deps, entry, membership, made);
+  const periodKey = await mirrorNewPeriod(deps, entry, membership, made, planKey);
   await repo.movePeriod(made.id, ['due'], { periodKey }, at);
   return { ...made, periodKey };
 }
@@ -137,7 +137,7 @@ export async function renewLink(deps: LinkDeps, entry: MembershipEntry, membersh
   const moving = booked === null && membership.priceMoveFrom !== null && through >= membership.priceMoveFrom;
   const unit = booked !== null ? booked.amount : moving ? current.amount : membership.priceAmount;
   await voidDifferences(deps, entry, membership, at);
-  await writeDue(deps, entry, membership, { kind: 'period', amount: quantityTimes(unit, membership.quantity), startsAt: through, endsAt: addInterval(through, plan.interval, plan.intervalCount) }, at);
+  await writeDue(deps, entry, membership, { kind: 'period', amount: quantityTimes(unit, membership.quantity), startsAt: through, endsAt: addInterval(through, plan.interval, plan.intervalCount) }, at, plan.key);
   const renews = await repo.move(membership.id, membership.version, { renewsOn: through, ...(moving ? { priceAmount: current.amount, priceMoveFrom: null } : {}) }, at);
   if (renews !== null) await mirrorMember(deps, entry, renews);
   return 'written';
@@ -153,7 +153,7 @@ export async function upgradeLinkNow(deps: LinkDeps, entry: MembershipEntry, mem
   if (isZero(owed)) return null;
   // One difference at a time: a second upgrade replaces the first.
   await voidDifferences(deps, entry, membership, at);
-  return await writeDue(deps, entry, membership, { kind: 'difference', amount: owed, startsAt: at, endsAt: paying.endsAt }, at);
+  return await writeDue(deps, entry, membership, { kind: 'difference', amount: owed, startsAt: at, endsAt: paying.endsAt }, at, plan.key);
 }
 
 /**
