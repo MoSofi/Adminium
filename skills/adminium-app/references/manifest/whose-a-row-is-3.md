@@ -2,6 +2,24 @@
 
 # Manifest spec: Whose a row is
 
+Anybody, that is, who can work the row: an active person whose roles read and change the table,
+with a reach that holds the row in the state it is in (an account manager who reaches a deal
+once it is won is not given an open one). Anyone else is refused 422, the field marked
+`cannot-open`. A writer held to some rows who names somebody by a plain change, in a column
+whose `belongs` way says `set: "anyone"`, is held to the same: the button is not the only door
+to the column.
+
+**`carries`**, beside `handOver`, moves the old person's child rows to the new one in the
+hand-over's own write: a deal handed over takes its owner's booked visits and open follow-ups
+along, and leaves a visit already made, and a colleague's rows on the deal, where they are.
+
+```json
+{ "id": "hand-over", "label": { "en-US": "Hand over" }, "set": {}, "in": ["open"], "ask": ["owner_id"], "handOver": true,
+  "carries": [
+    { "table": "site_visits", "via": "deal_id", "column": "rep_id", "where": [{ "column": "state", "in": ["booked"] }] },
+    { "table": "follow_ups", "via": "deal_id", "column": "owner_id", "where": [{ "column": "done", "eq": false }] } ] }
+```
+
 | Key | Meaning |
 | --- | --- |
 | `table` | A table of the app with a foreign key to this one. |

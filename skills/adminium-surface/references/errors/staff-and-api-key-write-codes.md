@@ -39,6 +39,9 @@ role-bound key answers with the staff envelope:
 | `TABLE_FORBIDDEN` | 403 | The caller's role lacks the table permission the write needs, on the table or a child table. Also a write no role may make: rows only Adminium writes (`reason: adminium-writes`), a payment taken online, which only a refund changes (`online-payment`), and a column only a payment fills (`payment-column`, with `column`). | `permission`, `reason`, `column` |
 | `PAYMENT_REFUND_NOT_ALLOWED` | 403 | A write that makes, or turns into, a row of an app's refund table that sends money back (its `refunds.when`), by someone who may not refund payments (the install's refund right, or the app's own). | `table` |
 | `MEMBERSHIP_DOOR_ONLY` | 403 | A write of a member row or a period of an app's memberships that only memberships make: a create or a delete of either, or a change of a column the app's `memberships` word maps (the status, the plan, the days paid through, a period's amount or state). The app's other columns change as usual. | `table`, and `columns` for a change or `action` for a create or a delete |
+| `QUIZ_DOOR_ONLY` | 403 | A write of a go at a quiz that only the quiz door makes: a create or a delete of one, or a change of a column the app's `quiz` word names (the score, the moments, the copy's hash, a state of the door's own). Staff move the state only into the word's `staffMoves` (void a go). | `table`, and `columns` for a change or `action` for a create or a delete |
+| `QUIZ_HAS_ATTEMPTS` | 409 | A change of a quiz students have taken: its key, "Publish changes", a change of its kind, or a delete of the form. Close it, or make a copy. | `forms`, and `table` for a write of the form |
+| `QUIZ_NOT_GRADABLE` | 409 | Points for a go that is not handed in (open, or void), or that was drawn no copy. | `state` |
 
 A bulk edit or delete adds the row's `id` to a state refusal's details. The rest of this section
 takes the codes with the most to say.

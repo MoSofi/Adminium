@@ -27,6 +27,7 @@
 | `PUBLIC_SWITCHED_OFF` | 403 | The app switched this off in its settings. See [below](https://docs.adminium.dev/reference/errors/#switched-off). | none |
 | `PUBLIC_PAY_REFUSED` | 409 | A payment could not be started for this record: `params.reason` is `off` (the app takes no payments online right now), `nothing-due`, `not-now` (not in a state it is paid in) or `not-payable`. Never more. | `reason` |
 | `PUBLIC_MEMBERSHIP_REFUSED` | 409 | A membership could not be started or changed: `params.reason` is `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (503: no payment service can take it now), `not-now`, `not-supported`, `same-plan` or `not-an-upgrade` (the change waits for the renewal). Never more. | `reason` |
+| `PUBLIC_QUIZ_REFUSED` | 409 | A go at a quiz could not be started, saved or handed in: `params.reason` is `not-open`, `closed`, `no-tries`, `unavailable` (no key, no quiz, or quizzes are off), `sign-in-again` (the session ends before the go would), `time-up` (a save past the end, or a hand-in past its grace) or `not-open-attempt` (the go is handed in). Never more. See [Quizzes](https://docs.adminium.dev/guides/apps/quizzes/#the-quiz-door). | `reason` |
 | `PUBLIC_NOT_HOLDING` | 403 | The entry is open only to members (or to people holding a row the app keeps: an enrolment, a ticket), and the signed-in person holds none, or the row asked for is one their plan does not cover. Never more. | — |
 | `PUBLIC_WRITE_REFUSED` | 400, or 409 | A write refused. See [below](https://docs.adminium.dev/reference/errors/#a-refused-write). | several shapes |
 | `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |
@@ -43,8 +44,3 @@
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
 | `PUBLIC_CLAIM_LEVEL` | 403 | The session found the person but has not confirmed the emailed code, on an entry that needs it. | none |
-| `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address a code could go to. | none |
-| `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong codes for this person today. | none |
-| `PUBLIC_CODE_TOO_SOON` | 429 | A code went a moment ago. | `retryAfter` |
-| `PUBLIC_CODE_LIMIT` | 429 | This session has asked for as many codes as it may. | none |
-| `PUBLIC_CODE_LOCKED` | 429 | The last code died of wrong tries; the session waits. | `retryAfter` |

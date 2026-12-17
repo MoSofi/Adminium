@@ -7,8 +7,9 @@
  *  - the questions, a form of kind `quiz` in a forms add-on (`forms.ts`): never
  *    served by a forms door, drawn only by the quiz door for an attempt;
  *  - the key, in Adminium's own store (never in the form, an app's table, a
- *    door, an export or a sample file), written by staff who may change the
- *    form;
+ *    door, an export or a sample row), written by staff who may change the
+ *    form; an app's sample quizzes bring theirs in a file of their own,
+ *    kept marked sample (`sampleData.addOns.<key>.quizKeys`);
  *  - its rules, on an app row that links the form (the HOST: a lesson's quiz,
  *    with its attempts allowed, its time limit, its window, its reveal rule).
  *

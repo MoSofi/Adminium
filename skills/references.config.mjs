@@ -46,6 +46,7 @@ export default {
     { area: 'guides', page: 'guides/apps/maps.md' },
     { area: 'guides', page: 'guides/apps/working-days.md' },
     { area: 'guides', page: 'guides/apps/course-gates.md' },
+    { area: 'guides', page: 'guides/apps/quizzes.md' },
     { area: 'guides', page: 'guides/apps/quantity-prices.md' },
     { area: 'guides', page: 'guides/apps/public-assets.md' },
     { area: 'guides', page: 'guides/apps/guest-uploads.md' },

@@ -94,3 +94,12 @@ of the app's own rows, and a file takes at most 50.
   out again, and the add says which move was refused and why. The app's own sample file stays in.
 - `moves` are for an app's rows for an add-on only. A manifest's own sample file, an app's or an
   add-on's, writes its rows as they should stand.
+
+### A quiz's key
+
+A quiz among the rows for a forms add-on brings its answer key in a file of its own, never in a row:
+`"quizKeys": "seeds/school.quiz-keys.json"` beside the section's `file`, holding
+`{ "format": "adminium.quiz-keys/1", "keys": { "<form row's @label>": <key> } }`. Adminium keeps each
+key that fits its quiz, marked sample, and serves it only while the quiz and its host row are still
+sample rows; "Remove sample data" takes it with the form. See
+[Quizzes](https://docs.adminium.dev/guides/apps/quizzes/#sample-quizzes). Needs Adminium 0.4.0-rc.16.

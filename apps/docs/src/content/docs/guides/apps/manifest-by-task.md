@@ -813,6 +813,9 @@ Some of these have a guide of their own:
   filter, search, sort and count on a list anyone reads, and filter through another list (from 0.3.68).
 - [Customer reviews](/guides/apps/reviews/): a `review` word on the table of the rows customers review,
   kept by an add-on, with totals Adminium keeps (from 0.3.68).
+- [Quizzes](/guides/apps/quizzes/): a `quiz` word on an attempts table, a key Adminium keeps, goes
+  started, timed, scored and revealed by the quiz door, and grading by a listing that says who grades
+  (from 0.4.0-rc.16).
 
 Reference: [Column rules](/reference/manifest/#column-rules).
 

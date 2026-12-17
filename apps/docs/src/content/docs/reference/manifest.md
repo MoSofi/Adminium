@@ -3511,6 +3511,25 @@ parent is theirs by its own column as before, and a row of theirs made before is
 removed as before. The role editor keeps it through a save and says it in words ("but not as
 someone listed in Deal members"). Needs Adminium 0.3.36 (`rows.notThrough`).
 
+**`listedWhile`** keeps a listing, and counts only its rows that also hold a value: `in` some
+values, or `isNull` (empty, or not). A teacher listed on a course reads its goes and marks, and
+changes them only where the listing says they grade:
+
+```json
+"limits": {
+  "grades": { "rows": { "read": { "reach": "own" },
+                        "update": { "reach": "own", "listedWhile": { "table": "course_staff", "column": "grades", "in": [true] } } } } }
+```
+
+It is one listing, or a list of one to four, each named once. Each `table` is the `table` of a
+`through` way of this table, or of a table it hangs off by `via`, as for `notThrough`; its `column`
+is a column of the listing, and each value fits it. The way's own `while` holds as well. It is
+refused beside `via` and with `reach: all`, and on a private table. It holds on every door the
+reach holds on: a row it leaves out is not there to the person for that action (`404`), and a new
+row hung under a parent is judged by the parent with the listing narrowed too (`403`, reason
+`parent-not-theirs`). The role editor keeps it through a save and says it in words. Needs Adminium
+0.4.0-rc.16 (`rows.listedWhile`). See [Quizzes](/guides/apps/quizzes/#grading-a-listing-that-says-who-grades).
+
 An action may name **several reaches**, as a list of one to four: any one of them is enough, and
 each is its own whole test (its `while`, `unowned` and `by` hold for it alone), as two roles'
 reaches are. An account manager reads every won deal, and an open one only while he is listed on
@@ -3782,6 +3801,19 @@ only where the add-on's `appGrants` allows them.
 the entry gives: `readable` needs `read`, `writable` needs `update`, `creatable` needs `create`.
 The grant is live while the add-on is connected to the app; the add-on's table and column names
 are checked then. An add-on's own roles grant its tables through `permissions`, not `tables`.
+
+A reach on an add-on's table may go **through the app's own rows** (`host`): the rows the app's rows
+link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
+link to the add-on's table (`rules.addOnLink`), or, with `via`, to the add-on table this table's
+`via` column links to. The reach is judged on the app's rows, and nothing else goes beside it:
+
+```json
+{ "addOn": "forms", "table": "forms", "actions": ["read", "update"],
+  "limit": { "rows": { "read": { "reach": "own", "host": { "table": "assignments", "column": "form_id" } } } } }
+```
+
+A forms add-on's quizzes, and the answers to them, are reached only this way (or by the Super
+Admin). Needs Adminium 0.4.0-rc.16 (`rows.host`). See [Quizzes](/guides/apps/quizzes/#who-reaches-a-quiz-through-the-apps-own-rows).
 
 The add-on may say how far an app's role goes on each of its tables
 ([`appGrants`](#what-an-apps-role-may-hold-of-an-add-ons-table)). An entry is then cut to it: an
