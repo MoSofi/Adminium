@@ -216,6 +216,12 @@ export const PUBLIC_ERROR_CODES = [
   /** A customer's review: the row cannot be reviewed yet, an order not shipped (409). */
   'PUBLIC_REVIEW_NOT_YET',
   /**
+   * The quiz door refused a start, a save or a hand-in (409). `error.params.reason`: `not-open`, `closed`,
+   * `no-tries`, `unavailable`, `time-up`, `sign-in-again` (sign in again first: the session ends before
+   * the go would) or `not-open-attempt` (handed in already).
+   */
+  'PUBLIC_QUIZ_REFUSED',
+  /**
    * The legal texts version an order sent is not one this install takes now
    * (409): someone published new texts while the page was open.
    * `error.legalVersionMoved.latest` is the newest number: read the texts

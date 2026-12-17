@@ -132,6 +132,7 @@ import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
+import { registerQuizPublic } from './quiz.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
 import { holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
@@ -410,6 +411,8 @@ export interface PublicRoutesDeps {
    * a read of a table that keeps no reviews costs no meta read). Absent `readInstalls`: `installs`.
    */
   reviews?: { installs: () => Promise<AddOnInstalls>; readInstalls?: (() => Promise<AddOnInstalls>) | undefined } | undefined;
+  /** The quiz door (plan 92, LA4): what is installed, for a host's quiz word. Absent = no quiz door. */
+  quizzes?: { installs: () => Promise<AddOnInstalls> } | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -1639,7 +1642,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (row !== null && live && row.keyId === key.keyId && row.endedAt === null) {
         const grant = parseGrant(row.grants);
         const openedAt = Number(row.createdAt);
-        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null };
+        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null, expiresAt: Number(row.expiresAt) };
         if (grant !== null && (row.kind === 'link' || row.kind === 'account')) slidesFrom = openedAt;
       } else if (row !== null && live && row.keyId === key.keyId && typeof row.endedReason === 'string') {
         /*
@@ -6448,6 +6451,65 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         subject: subjectOf(ok.key.connectionId, found.table.id, session.grant.column, session.grant.value),
       };
     };
+
+    /* ---------------------------------------------------------------- quizzes */
+
+    // A student's goes at the quiz a host row holds, through their own signed-in session (plan 92, LA4; `quiz.ts`).
+    if (deps.quizzes !== undefined) {
+      const quizzes = deps.quizzes;
+      registerQuizPublic(app as unknown as FastifyInstance, {
+        meta,
+        writes,
+        installs: quizzes.installs,
+        gate: (request, reply, limit) => gate(request, reply, limit),
+        fail,
+        preflight,
+        hostRow: async (request, reply, ok, ref, id) => {
+          const found = await resolveResource(request, reply, ok, ref, 'read');
+          if (found === null) return null;
+          let pk: Row;
+          try {
+            pk = parseRecordId(found.table, id);
+          } catch {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+            return null;
+          }
+          // Read as `GET /public/records/:ref/:id` reads it: the entry's own filters, the session's claim, a parent the session reaches.
+          const byKey: RecordFilter[] = Object.entries(pk).map(([column, value]) => ({ column, op: 'eq', value }) as RecordFilter);
+          const only = combinePredicates(found.predicate, byKey.length === 1 ? byKey[0]! : { and: byKey })!;
+          const reader = readerFor(found, found.table, found.visibility);
+          let row: Row | null;
+          try {
+            row =
+              ((await reader
+                .selectFrom(found.table.id)
+                .selectAll()
+                .where((eb) => compileFilter(eb as never, { view: found.view, table: found.table, canReadPii: true, dynamic: reader.dynamic, dialect: found.dialect }, only))
+                .executeTakeFirst()) as Row | undefined) ?? null;
+          } catch {
+            row = null;
+          }
+          if (row === null) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+            return null;
+          }
+          return { row, table: found.table, view: found.view, db: found.db, dialect: found.dialect };
+        },
+        person: async (request, reply, ok) => {
+          const account = await accountOf(request, reply, ok);
+          if (account === null) return null;
+          if (account.row === null) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+            return null;
+          }
+          const session = account.session;
+          // A link's or an account's session slides while used, up to its cap; any other ends when it says.
+          const cap = session.kind === 'link' ? LINK_SESSION_MAX_MS : session.kind === 'account' ? ACCOUNT_SESSION_MAX_MS : null;
+          const sessionEnds = cap !== null && session.openedAt !== undefined ? session.openedAt + cap : (session.expiresAt ?? null);
+          return { table: account.found.table, row: account.row, sessionEnds };
+        },
+      });
+    }
 
     /* ------------------------------------------------------------ memberships */
 

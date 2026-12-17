@@ -5787,6 +5787,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         ledgers,
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
+        quizzes: { installs: () => addOnInstalls.fresh() },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,

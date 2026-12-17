@@ -24,9 +24,12 @@ const int = (ref: string, extra: Record<string, unknown> = {}) => ({ ref, type: 
 export const SCHOOL = 'school';
 export const QUIZ_FLOOR_FIXTURE = '0.4.0-rc.16';
 
-/** The forms add-on, with quizzes. */
+/** The forms add-on, with quizzes: its answers keep a quiz's score where it has the columns (CR-FORMS-2). */
 export function quizFormsAddOn(): Record<string, unknown> {
-  return formsAddOn();
+  const addOn = formsAddOn() as { requiredSchema: { tables: { ref: string; columns: unknown[] }[] } };
+  const answers = addOn.requiredSchema.tables.find((table) => table.ref === 'answers')!;
+  answers.columns.push({ ref: 'score', type: 'decimal', scale: 2, nullable: true }, { ref: 'score_of', type: 'decimal', scale: 2, nullable: true });
+  return addOn as unknown as Record<string, unknown>;
 }
 
 /** The school app. `over` replaces top-level parts. */

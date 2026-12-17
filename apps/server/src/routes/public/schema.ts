@@ -712,6 +712,11 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_REVIEW_DONE',
   'PUBLIC_REVIEW_NOT_YET',
   /**
+   * The quiz door refused a start, a save or a hand-in (409): `params.reason` says why — `not-open`, `closed`,
+   * `no-tries`, `unavailable`, `time-up`, `sign-in-again` (the session ends before the go would), `not-open-attempt`.
+   */
+  'PUBLIC_QUIZ_REFUSED',
+  /**
    * The legal texts version an order sent is not one this install takes now
    * (409, `params.latest` the newest number): the page reads the texts again
    * and shows them before the order is placed again.

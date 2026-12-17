@@ -73,6 +73,8 @@ export interface PublicSessionContext {
   openedAt?: number | undefined;
   /** The customer surface it was opened on; null or absent is surface one. */
   surface?: string | null | undefined;
+  /** When it ends as it stands (ms), before a use slides it on: a quiz is not started past it (plan 92, LA4). */
+  expiresAt?: number | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {
